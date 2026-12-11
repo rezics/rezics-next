@@ -11,7 +11,7 @@ test('Book peers share a native cut only on the FINAL client and compare their o
   const otherTime = {} as AuthoritativeTime;
   const deadline = (at: number) => new Date(at).toISOString();
   const check = mock(async () => ({ active: true, live: true }));
-  const observe = mock(async () => ({ active: true, atMs: 50 }));
+  const observe = mock(async (_client: AccessClient) => ({ active: true, atMs: 50 }));
   const reader = { check, observe };
   let bound!: AccessClient;
 
@@ -22,6 +22,7 @@ test('Book peers share a native cut only on the FINAL client and compare their o
     await checkBookGlobalRead(reader, bound, deadline(50), otherTime);
     await checkBookGlobalRead(reader, otherClient, deadline(50), time);
     expect(observe).toHaveBeenCalledTimes(1);
+    expect(observe).toHaveBeenCalledWith(client);
     expect(check).toHaveBeenCalledTimes(2);
   });
 

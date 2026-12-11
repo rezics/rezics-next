@@ -113,6 +113,63 @@ test('a missing shared Book rank sends the follower to ordinary admission with o
   expect(admission.waiting).toBe(0);
 });
 
+test('a failed opening checkout retries live peers before the rank roster is admitted', async () => {
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 4 });
+  const job = { deadline: Date.now() + 5_000 };
+  const unblock = await holdNormalPermit(admission, job);
+  const client = {} as AccessClient;
+  const open = createStockBookRankOpenings<string, string>(undefined, (_deadline, check) => check(client));
+  const checked: string[] = [];
+  const share = {
+    async check() {
+      return true;
+    },
+    reply() {
+      return undefined;
+    },
+  };
+  const rank = { execution: 'fixture-execution' } as StockBookRankLocator;
+  const leader = open('same Book query', admission, job, {
+    async prepare() {
+      return 'leader';
+    },
+    async read(_permit, prepared, stock) {
+      if (stock?.kind !== 'open') throw new Error('Missing rank roster');
+      expect(stock.members).toHaveLength(2);
+      expect(checked).toEqual(['first:shared', 'denied:shared', 'last:shared', 'first:scalar', 'last:scalar']);
+      stock.retained(rank);
+      return prepared;
+    },
+    share,
+  });
+  const followers = ['first', 'denied', 'last'].map((name) =>
+    open('same Book query', admission, job, {
+      async prepare(_permit, _opening, defer) {
+        if (!defer) throw new Error('Missing grouped opening');
+        defer(async (shared) => {
+          checked.push(`${name}:${shared ? 'shared' : 'scalar'}`);
+          if (name === 'denied') throw new ProblemError('forbidden');
+          if (name === 'last' && shared) throw new Error('Lost shared opening transport');
+        });
+        return name;
+      },
+      async read(_permit, prepared, stock) {
+        expect(stock?.kind).toBe('borrow');
+        return prepared;
+      },
+      share,
+    }),
+  );
+  const results = Promise.allSettled([leader, ...followers]);
+  await unblock();
+  expect(await results).toEqual([
+    { status: 'fulfilled', value: 'leader' },
+    { status: 'fulfilled', value: 'first' },
+    { status: 'rejected', reason: expect.objectContaining({ code: 'forbidden' }) },
+    { status: 'fulfilled', value: 'last' },
+  ]);
+});
+
 test('a paid Book opening can enroll at the queue cap until its native roster seals', async () => {
   const admission = new Admission({ permits: 1, reserved: 1, queue: 4, normalQueue: 4 });
   const deadline = Date.now() + 5_000;

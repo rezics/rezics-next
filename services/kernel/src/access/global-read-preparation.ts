@@ -1,5 +1,5 @@
 import type { AuthoritativeTime } from '../command/command.ts';
-import type { Access, AccessClient, AccessContext, Actor, Resource } from '../request/access.ts';
+import type { Access, AccessCheck, AccessClient, AccessContext, Actor, Resource } from '../request/access.ts';
 import { ACCESS_EVIDENCE_TTL_MS, accessEvidenceDeadline } from './evidence-deadline.ts';
 import type { ResourceEligibility } from './eligibility.ts';
 
@@ -26,11 +26,43 @@ type BookGlobalRead = Readonly<{
 }>;
 const bookGlobalReads = new WeakMap<ResourceEligibility, BookGlobalRead>();
 type BookPeerRead = {
-  time: AuthoritativeTime;
+  client: AccessClient;
+  time: AuthoritativeTime | undefined;
   active: boolean;
   observation?: { reader: BookGlobalRead; result: Promise<BookGlobalObservation> };
 };
 const bookPeerReads = new WeakMap<AccessClient, BookPeerRead>();
+const bookGlobalAuthorizers = new WeakSet<Access['authorize']>();
+const bookGlobalOpeningChecks = new WeakSet<AccessCheck>();
+
+/** Only the installed native authorizer can use the Book opening packet. */
+export function installBookGlobalAuthorizer(authorize: Access['authorize']): void {
+  bookGlobalAuthorizers.add(authorize);
+}
+
+export function inheritBookGlobalAuthorizer(source: Access['authorize'], bound: Access['authorize']): void {
+  if (bookGlobalAuthorizers.has(source)) bookGlobalAuthorizers.add(bound);
+}
+
+export function retainBookGlobalOpeningCheck(
+  access: Access,
+  actor: Actor,
+  action: string,
+  resource: Resource,
+  check: AccessCheck,
+): void {
+  if (
+    actor.kind === 'anonymous' &&
+    action === 'subject:read' &&
+    bookGlobalAuthorizers.has(access.authorize) &&
+    bookGlobalRead(resource.eligibility)
+  )
+    bookGlobalOpeningChecks.add(check);
+}
+
+export function canShareBookGlobalOpening(check: AccessCheck): boolean {
+  return bookGlobalOpeningChecks.has(check);
+}
 
 /** The Semantic owner supplies only its current Global Context and the evaluator's native deadline. */
 export function installBookGlobalRead(eligibility: ResourceEligibility, read: BookGlobalRead): void {
@@ -41,14 +73,14 @@ export function bookGlobalRead(eligibility: ResourceEligibility | undefined): Bo
   return eligibility && bookGlobalReads.get(eligibility);
 }
 
-/** Lend the sealed peer checks one current cut of their owned FINAL client. */
+/** Lend the sealed peer checks one current observation on their owned client. */
 export async function withBookGlobalPeerRead<T>(
   client: AccessClient,
-  time: AuthoritativeTime,
+  time: AuthoritativeTime | undefined,
   check: () => Promise<T>,
 ): Promise<T> {
   if (bookPeerReads.get(client)?.active) throw new TypeError('Book Global peer read already owns this client');
-  const cut = { time, active: true };
+  const cut = { client, time, active: true };
   bookPeerReads.set(client, cut);
   try {
     return await check();
@@ -73,7 +105,7 @@ export async function checkBookGlobalRead(
   const cut = bookPeerReads.get(client);
   if (!cut?.active || cut.time !== time || (cut.observation && cut.observation.reader !== reader))
     return reader.check(client, deadline);
-  cut.observation ??= { reader, result: reader.observe(client) };
+  cut.observation ??= { reader, result: reader.observe(cut.client) };
   const { active, atMs } = await cut.observation.result;
   // Access creates database deadlines as integer epoch milliseconds. Flooring
   // the native sample preserves the strict timestamp comparison at that precision.

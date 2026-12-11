@@ -57,7 +57,7 @@ import {
 } from '../../http/request.ts';
 import type { Access, AccessFactory } from '../../request/access.ts';
 import { GLOBAL_CONTEXT } from '../../semantic/definitions.ts';
-import { withBookGlobalPeerRead } from '../../access/global-read-preparation.ts';
+import { canShareBookGlobalOpening, withBookGlobalPeerRead } from '../../access/global-read-preparation.ts';
 import { globalReadEligibility, observeAnonymousBookSearchOpening } from '../../semantic/eligibility.ts';
 import { admitAnonymousGroups, admitGroup } from '../../access/gates/admission.ts';
 import { GEO_READ_GATE, withCurrentExposureGroups } from '../../access/gates/catalogue.ts';
@@ -70,7 +70,11 @@ import { PublicFigureSchema } from '../../rating/public-figure-http.ts';
 import { readEmptyRecovery, type EmptyRecoveryAction, type EmptyRecoveryCandidate } from '../empty-recovery.ts';
 import { EmptyRecoveryActionsSchema, EmptyRecoverySchema } from './empty-recovery-schemas.ts';
 import { searchHttpExecute, searchHttpPrincipal } from './search.ts';
-import { createBookRankContinuations, createStockBookRankOpenings } from './stock-book-rank-openings.ts';
+import {
+  createBookRankContinuations,
+  createStockBookRankOpenings,
+  type DeferBookOpeningCheck,
+} from './stock-book-rank-openings.ts';
 import type { StockBookRankOpening } from '../stock-book-rank-window.ts';
 import type { GeoClusterPage } from '@rezics/geo-contract';
 import {
@@ -228,12 +232,21 @@ export function searchRoutes<App>(
     { needsAdvanced: boolean; check: AccessCheck },
     DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage,
     BookGroupOpening
-  >(async (deadline) => {
-    const at = clock();
-    if (includeEligibility) return observeAnonymousBookSearchOpening({ pool, deadline }, bookSearchOpeningGroups, at);
-    await admitAnonymousGroups(pool, bookSearchOpeningGroups, at, deadline);
-    return true;
-  });
+  >(
+    async (deadline) => {
+      const at = clock();
+      if (includeEligibility) return observeAnonymousBookSearchOpening({ pool, deadline }, bookSearchOpeningGroups, at);
+      await admitAnonymousGroups(pool, bookSearchOpeningGroups, at, deadline);
+      return true;
+    },
+    (deadline, check) =>
+      withBoundedReadConnection(
+        pool,
+        deadline,
+        (client) => withBookGlobalPeerRead(client, undefined, () => check(client)),
+        { deadlineError: () => new ProblemError('deadline_exceeded') },
+      ),
+  );
   const bookRankContinuations = createBookRankContinuations();
 
   const trending = createTrendingSearchesService({ pool, clock });
@@ -685,7 +698,11 @@ export function searchRoutes<App>(
             },
           });
         }
-        async function prepareMixed(permit: AdmissionYield, groupOpening?: BookGroupOpening) {
+        async function prepareMixed(
+          permit: AdmissionYield,
+          groupOpening?: BookGroupOpening,
+          deferCheck?: DeferBookOpeningCheck,
+        ) {
           const accessContext = { pool, deadline: job.deadline };
           let eligibility = typeof groupOpening === 'function' ? groupOpening(actor, accessContext) : undefined;
           const { needsAdvanced } = await admitOpening(
@@ -702,12 +719,16 @@ export function searchRoutes<App>(
               : undefined,
           );
           const check = await prepare(permit, eligibility);
-          if (
-            !(await withBoundedReadConnection(pool, job.deadline, (client) => check(client), {
-              deadlineError: () => new ProblemError('deadline_exceeded'),
-            }))
-          )
-            throw new ProblemError('forbidden');
+          const verify = async (client?: Parameters<AccessCheck>[0]) => {
+            const allowed = client
+              ? await check(client)
+              : await withBoundedReadConnection(pool, job.deadline, (resourceClient) => check(resourceClient), {
+                  deadlineError: () => new ProblemError('deadline_exceeded'),
+                });
+            if (!allowed) throw new ProblemError('forbidden');
+          };
+          if (deferCheck && canShareBookGlobalOpening(check)) deferCheck(verify);
+          else await verify();
           return { needsAdvanced, check };
         }
         async function readMixed(

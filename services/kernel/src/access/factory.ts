@@ -1,6 +1,6 @@
 import { ACCOUNT_AUTHENTICATOR_GATE } from '@rezics/auth-contract';
 import { forwardAnonymousSubjectRead } from './anonymous-subject-read.ts';
-import { bindGlobalReadPreparation } from './global-read-preparation.ts';
+import { bindGlobalReadPreparation, installBookGlobalAuthorizer } from './global-read-preparation.ts';
 import { platformGateChecks, preparedReadTimes } from './read-bindings.ts';
 
 import { memoizedValue } from '../memoized.ts';
@@ -768,6 +768,7 @@ export function createAccess(config: AccessConfig): Access {
       ).allowed;
     },
   };
+  installBookGlobalAuthorizer(access.authorize);
   installPreparedAccessCheckWork(access, (actor, action, resource, evidence, dispatch) =>
     nativePreparedAccessCheckWork(permissions, actor, action, resource, evidence, dispatch),
   );

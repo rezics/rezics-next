@@ -30,6 +30,7 @@ import { createModerationDirectoryReaders } from './moderation-directory-composi
 import { createOperationCatalogue } from '@rezics/operations';
 import { readCommerceMoneyPolicy, type CommerceMoneyPolicy } from '../commerce/money.ts';
 import type { CurrentConsentReader } from '../access/auth-consent.ts';
+import { inheritBookGlobalAuthorizer } from '../access/global-read-preparation.ts';
 import { createContentEditionBuyerFactReader } from '../commerce/content-edition-buyer-fact.ts';
 import { createContentPostBuyerFactReader } from '../commerce/content-post-buyer-fact.ts';
 import { MAX_CONSENTED_SCOPES } from '@rezics/auth-contract';
@@ -411,6 +412,9 @@ export function realmAwareContentAccess(access: Access): Access {
       return accessCheck;
     },
   });
+  // The recognized Book action delegates to the native authorizer. Realm
+  // association proofs are minted only for thread and post reads.
+  inheritBookGlobalAuthorizer(access.authorize, wrapped.authorize);
   const catalogue = resourceRoleCatalogue(access);
   if (catalogue) installResourceRoleCatalogue(wrapped, catalogue);
   realmAwareAccesses.set(access, wrapped);

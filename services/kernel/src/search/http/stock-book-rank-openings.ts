@@ -19,8 +19,11 @@ import {
   type StockBookRankOpening,
 } from '../stock-book-rank-window.ts';
 
+type OpeningCheck = (client?: AccessClient) => Promise<void>;
+export type DeferBookOpeningCheck = (check: OpeningCheck) => void;
+
 type Opening<Prepared, Page, GroupOpening> = {
-  prepare(permit: AdmissionYield, groupOpening?: GroupOpening): Promise<Prepared>;
+  prepare(permit: AdmissionYield, groupOpening?: GroupOpening, deferCheck?: DeferBookOpeningCheck): Promise<Prepared>;
   read(permit: AdmissionYield, prepared: Prepared, stock?: StockBookRankOpening): Promise<Page>;
   share?: Readonly<{
     check(prepared: Prepared, client: AccessClient, time: AuthoritativeTime): Promise<boolean>;
@@ -53,6 +56,7 @@ export function createBookRankContinuations() {
 /** Enroll exact Book openings until the paid group seals its native roster. */
 export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>(
   observeOpening?: (deadline: number) => Promise<GroupOpening>,
+  checkOpenings?: <T>(deadline: number, check: (client: AccessClient) => Promise<T>) => Promise<T>,
 ) {
   type Member = Opening<Prepared, Page, GroupOpening> & {
     job: JobContext;
@@ -106,6 +110,7 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
         const opened = new Map<Member, { prepared: Prepared }>();
         const peers: StockBookPagePeer[] = [];
         if (leader.member.share) {
+          const deferred: { member: Member; prepared: Prepared; check: OpeningCheck }[] = [];
           const late = followers.filter(
             ({ beforeDispatch, share, settled, job }) =>
               !beforeDispatch && share && !settled && !job.signal?.aborted && job.deadline > Date.now(),
@@ -121,25 +126,68 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
             }
           }
           for (const member of followers) {
-            const share = member.share;
-            if (!share || member.settled) continue;
+            if (!member.share || member.settled) continue;
+            let openingCheck: OpeningCheck | undefined;
             try {
               const prepared = await admission.runNormalMember(permit, member.job, () =>
-                member.prepare(permit, member.beforeDispatch ? groupOpening : lateOpening),
+                member.prepare(
+                  permit,
+                  member.beforeDispatch ? groupOpening : lateOpening,
+                  checkOpenings && ((check) => (openingCheck = AsyncLocalStorage.bind(check))),
+                ),
               );
               if (member.settled) continue;
-              opened.set(member, { prepared });
-              peers.push({
-                member: member.rankMember,
-                async check(client, time) {
-                  const current = () =>
-                    !member.settled && !member.job.signal?.aborted && member.job.deadline > Date.now();
-                  return current() && (await share.check(prepared, client, time)) && current();
-                },
-              });
+              if (openingCheck) deferred.push({ member, prepared, check: openingCheck });
+              else opened.set(member, { prepared });
             } catch (error) {
               member.answer.reject(error);
             }
+          }
+          const verify = async (client?: AccessClient) => {
+            const accepted: typeof deferred = [];
+            for (const entry of deferred) {
+              const { member, check } = entry;
+              if (member.settled) continue;
+              try {
+                requireLiveJob(member.job);
+                await check(client);
+                requireLiveJob(member.job);
+                accepted.push(entry);
+              } catch (error) {
+                if (
+                  client &&
+                  !member.settled &&
+                  !member.job.signal?.aborted &&
+                  member.job.deadline > Date.now() &&
+                  !(error instanceof ProblemError && error.code === 'forbidden')
+                )
+                  throw error;
+                member.answer.reject(error);
+              }
+            }
+            return accepted;
+          };
+          if (deferred.length) {
+            const accepted =
+              checkOpenings && deferred.length > 1
+                ? await checkOpenings(Math.max(...deferred.map(({ member }) => member.job.deadline)), verify).catch(
+                    () => verify(),
+                  )
+                : await verify();
+            for (const { member, prepared } of accepted) if (!member.settled) opened.set(member, { prepared });
+          }
+          for (const member of followers) {
+            const ready = opened.get(member);
+            const share = member.share;
+            if (member.settled || !ready || !share) continue;
+            peers.push({
+              member: member.rankMember,
+              async check(client, time) {
+                const current = () =>
+                  !member.settled && !member.job.signal?.aborted && member.job.deadline > Date.now();
+                return current() && (await share.check(ready.prepared, client, time)) && current();
+              },
+            });
           }
         }
         const borrowers = followers.filter((member) => !member.settled).map((member) => member.rankMember);

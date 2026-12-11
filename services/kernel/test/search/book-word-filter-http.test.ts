@@ -577,8 +577,11 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       typeof query === 'object' && query && 'name' in query ? query.name : undefined;
     const closingCalls = sql.mock.calls.slice(closingAt + 1, sealedAt);
     const closing = closingCalls.map(nameOf);
-    expect(preparation.filter((name) => name === bookGlobalAccess)).toHaveLength(8);
-    expect(preparation).not.toContain(bookGlobalPeerAccess);
+    expect(preparation.filter((name) => name === bookGlobalAccess)).toHaveLength(1);
+    expect(preparation.filter((name) => name === bookGlobalPeerAccess)).toHaveLength(1);
+    const openingPeers = sql.mock.calls.indexOf(queries(bookGlobalPeerAccess)[0]!);
+    expect(openingPeers).toBeGreaterThan(lateObserved);
+    expect(openingPeers).toBeLessThan(preparedThrough);
     expect(closing.filter((name) => name === bookGlobalAccess || name === bookGlobalPeerAccess)).toEqual([
       bookGlobalAccess,
       bookGlobalPeerAccess,
