@@ -1,4 +1,5 @@
-import { Type } from 'typebox';
+import { Type, type Static } from 'typebox';
+import { LIST_CURSOR_BOUNDS } from '../tokens/list-cursor.ts';
 
 const nullableText = Type.Union([Type.String(), Type.Null()]);
 const key = Type.Union([
@@ -41,10 +42,21 @@ const pending = Type.Object({
   conjunct: Type.Optional(Type.Union([Type.Literal('source'), Type.Literal('zone')])),
   zoneSource: Type.Optional(Type.Number()),
 });
+// Only the private seek position and exact Content locators can cross preparation requests.
+const reviewId = Type.String({ minLength: 36, maxLength: 36 });
+const reviewWindow = Type.Object({
+  position: Type.String({ minLength: 1, maxLength: LIST_CURSOR_BOUNDS.default.maxTokenLength }),
+  retained: Type.Array(
+    Type.Object({ threadId: reviewId, workId: reviewId, publishedAt: Type.String({ minLength: 1, maxLength: 64 }) }),
+    { maxItems: 12 },
+  ),
+});
+export type ZoneReviewWindow = Static<typeof reviewWindow>;
 const position = Type.Object({
   basis: Type.String(),
   // The classification owner validates its bounded witness locators against its current basis on every use.
   book: Type.Optional(Type.Unknown()),
+  reviews: Type.Optional(reviewWindow),
   after: Type.Union([key, Type.Null()]),
   rows: Type.Array(candidate),
   pending: Type.Optional(pending),
