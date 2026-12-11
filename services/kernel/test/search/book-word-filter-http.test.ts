@@ -89,10 +89,17 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   const isKeywordClosing = (name?: string) => name === keywordClosingPacket || name === keywordClosingWithContent;
   const sharedOpeningRead = 'semantic_book_search_opening_v1';
   const bookGlobalAccess = 'semantic_book_global_access_v1';
+  const bookGlobalPeerAccess = 'semantic_book_global_peer_access_v1';
+  const globalAccessClients = new WeakMap<object, Client>();
   let refuseBookGlobal: 'deadline' | 'context' | undefined;
   let pauseOpening: { reached: PromiseWithResolvers<void>; released: PromiseWithResolvers<void> } | undefined;
   sql.mockImplementation(function (this: Client, ...args: unknown[]) {
     const query = args[0] as { name?: string; text?: string; values?: unknown[] } | string;
+    if (
+      typeof query === 'object' &&
+      (query.name === bookGlobalAccess || query.name === bookGlobalPeerAccess || query.name === retainedFinal)
+    )
+      globalAccessClients.set(query, this);
     if (refuseBookGlobal && typeof query === 'object' && query.name === bookGlobalAccess && query.values) {
       const values = [...query.values];
       if (refuseBookGlobal === 'deadline') values[2] = '2000-01-01T00:00:00Z';
@@ -557,9 +564,18 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(sealedAt).toBeGreaterThan(closingAt);
     const nameOf = ([query]: readonly unknown[]) =>
       typeof query === 'object' && query && 'name' in query ? query.name : undefined;
-    const closing = sql.mock.calls.slice(closingAt + 1, sealedAt).map(nameOf);
+    const closingCalls = sql.mock.calls.slice(closingAt + 1, sealedAt);
+    const closing = closingCalls.map(nameOf);
     expect(preparation.filter((name) => name === bookGlobalAccess)).toHaveLength(8);
-    expect(closing.filter((name) => name === bookGlobalAccess)).toHaveLength(8);
+    expect(preparation).not.toContain(bookGlobalPeerAccess);
+    expect(closing.filter((name) => name === bookGlobalAccess || name === bookGlobalPeerAccess)).toEqual([
+      bookGlobalAccess,
+      bookGlobalPeerAccess,
+    ]);
+    const closingClient = globalAccessClients.get(queries(retainedFinal)[0]![0] as object);
+    const [peerRead] = closingCalls.find((call) => nameOf(call) === bookGlobalPeerAccess)!;
+    expect(closingClient).toBeDefined();
+    expect(globalAccessClients.get(peerRead as object)).toBe(closingClient);
     expect(closing).not.toContain('access_anonymous_permission_formula_v1');
     sql.mockClear();
     const [ordinarySplit, peerSplit, lastSplit] = opened.map(({ response, body, detail }) => {

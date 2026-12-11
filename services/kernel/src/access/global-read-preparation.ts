@@ -1,3 +1,4 @@
+import type { AuthoritativeTime } from '../command/command.ts';
 import type { Access, AccessClient, AccessContext, Actor, Resource } from '../request/access.ts';
 import { ACCESS_EVIDENCE_TTL_MS, accessEvidenceDeadline } from './evidence-deadline.ts';
 import type { ResourceEligibility } from './eligibility.ts';
@@ -17,8 +18,19 @@ type Page = {
 const pages = new WeakMap<ResourceEligibility, Page>();
 const preparations = new WeakMap<AccessContext['pool'], Inputs>();
 
-type BookGlobalRead = (client: AccessClient, deadline: string) => Promise<Readonly<{ active: boolean; live: boolean }>>;
+type BookGlobalVerdict = Readonly<{ active: boolean; live: boolean }>;
+type BookGlobalObservation = Readonly<{ active: boolean; atMs: number }>;
+type BookGlobalRead = Readonly<{
+  check(client: AccessClient, deadline: string): Promise<BookGlobalVerdict>;
+  observe(client: AccessClient): Promise<BookGlobalObservation>;
+}>;
 const bookGlobalReads = new WeakMap<ResourceEligibility, BookGlobalRead>();
+type BookPeerRead = {
+  time: AuthoritativeTime;
+  active: boolean;
+  observation?: { reader: BookGlobalRead; result: Promise<BookGlobalObservation> };
+};
+const bookPeerReads = new WeakMap<AccessClient, BookPeerRead>();
 
 /** The Semantic owner supplies only its current Global Context and the evaluator's native deadline. */
 export function installBookGlobalRead(eligibility: ResourceEligibility, read: BookGlobalRead): void {
@@ -27,6 +39,45 @@ export function installBookGlobalRead(eligibility: ResourceEligibility, read: Bo
 
 export function bookGlobalRead(eligibility: ResourceEligibility | undefined): BookGlobalRead | undefined {
   return eligibility && bookGlobalReads.get(eligibility);
+}
+
+/** Lend the sealed peer checks one current cut of their owned FINAL client. */
+export async function withBookGlobalPeerRead<T>(
+  client: AccessClient,
+  time: AuthoritativeTime,
+  check: () => Promise<T>,
+): Promise<T> {
+  if (bookPeerReads.get(client)?.active) throw new TypeError('Book Global peer read already owns this client');
+  const cut = { time, active: true };
+  bookPeerReads.set(client, cut);
+  try {
+    return await check();
+  } finally {
+    cut.active = false;
+    bookPeerReads.delete(client);
+  }
+}
+
+/** Access's deadline facade still executes on the exact originating client. */
+export function bindBookGlobalPeerRead(client: AccessClient, bounded: AccessClient): void {
+  const cut = bookPeerReads.get(client);
+  if (cut?.active) bookPeerReads.set(bounded, cut);
+}
+
+export async function checkBookGlobalRead(
+  reader: BookGlobalRead,
+  client: AccessClient,
+  deadline: string,
+  time: AuthoritativeTime | undefined,
+): Promise<BookGlobalVerdict> {
+  const cut = bookPeerReads.get(client);
+  if (!cut?.active || cut.time !== time || (cut.observation && cut.observation.reader !== reader))
+    return reader.check(client, deadline);
+  cut.observation ??= { reader, result: reader.observe(client) };
+  const { active, atMs } = await cut.observation.result;
+  // Access creates database deadlines as integer epoch milliseconds. Flooring
+  // the native sample preserves the strict timestamp comparison at that precision.
+  return { active: cut.active && active, live: atMs < Date.parse(deadline) };
 }
 
 /** These two distinct capabilities may share only their preparatory native inputs. */

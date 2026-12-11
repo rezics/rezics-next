@@ -1,6 +1,7 @@
 import type { QueryConfig } from 'pg';
 import { boundedReadCoversDeadline } from '../database/bounded-read-lifetime.ts';
 import type { AccessClient } from '../request/access.ts';
+import { bindBookGlobalPeerRead } from './global-read-preparation.ts';
 import { AuthenticationError } from './contract/index.ts';
 import { AccessUnavailableError, throwAccessUnavailable } from './unavailable.ts';
 
@@ -51,5 +52,6 @@ export function deadlineClient(client: AccessClient, deadline: number): AccessCl
     };
     return boundWork(deadline, () => client.query(config), boundTransport);
   }) as AccessClient['query'];
+  bindBookGlobalPeerRead(client, bounded);
   return bounded;
 }

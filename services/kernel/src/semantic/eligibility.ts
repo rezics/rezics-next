@@ -256,6 +256,23 @@ async function readBookGlobalContextDeadline(client: AccessClient, databaseDeadl
   return observed;
 }
 
+const currentBookGlobalRead = {
+  check: readBookGlobalContextDeadline,
+  async observe(client: AccessClient) {
+    const {
+      rows: [observed],
+    } = await client.query<{ active: boolean; atMs: number }>({
+      name: 'semantic_book_global_peer_access_v1',
+      text: `SELECT EXISTS (${contextPublicExists.sql.trim().replace(/;$/, '')}) AS active,
+        floor(extract(epoch FROM clock_timestamp()) * 1000)::float8 AS "atMs"`,
+      values: [0, GLOBAL_CONTEXT],
+    });
+    if (typeof observed?.active !== 'boolean' || !Number.isSafeInteger(observed.atMs))
+      throw new Error('Book Global peer observation is invalid');
+    return observed;
+  },
+};
+
 /** Observe the native opening inputs once for the anonymous requests already waiting. */
 export async function observeAnonymousBookSearchOpening(
   context: AccessContext,
@@ -281,7 +298,7 @@ export async function observeAnonymousBookSearchOpening(
     const eligibility = globalReadEligibility('subject:read');
     if (request.pool === pool && request.deadline <= deadline) {
       retainGlobalReadPreparation(actor, request, eligibility, currentContext, clock);
-      if (actor.kind === 'anonymous') installBookGlobalRead(eligibility, readBookGlobalContextDeadline);
+      if (actor.kind === 'anonymous') installBookGlobalRead(eligibility, currentBookGlobalRead);
     }
     return eligibility;
   };

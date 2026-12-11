@@ -57,6 +57,7 @@ import {
 } from '../../http/request.ts';
 import type { Access, AccessFactory } from '../../request/access.ts';
 import { GLOBAL_CONTEXT } from '../../semantic/definitions.ts';
+import { withBookGlobalPeerRead } from '../../access/global-read-preparation.ts';
 import { globalReadEligibility, observeAnonymousBookSearchOpening } from '../../semantic/eligibility.ts';
 import { admitAnonymousGroups, admitGroup } from '../../access/gates/admission.ts';
 import { GEO_READ_GATE, withCurrentExposureGroups } from '../../access/gates/catalogue.ts';
@@ -744,7 +745,11 @@ export function searchRoutes<App>(
               if (!(await check(client, time))) throw new ProblemError('forbidden');
               if (includePeers && share) {
                 const current = new Set<string>();
-                for (const peer of share.peers) if (await peer.check(client, time)) current.add(peer.member.id);
+                const peers = async () => {
+                  for (const peer of share.peers) if (await peer.check(client, time)) current.add(peer.member.id);
+                };
+                if (share.peers.length > 1) await withBookGlobalPeerRead(client, time, peers);
+                else await peers();
                 authorized = current;
               }
               bookDisclosure.state = 'checked';

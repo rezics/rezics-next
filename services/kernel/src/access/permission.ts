@@ -1,4 +1,4 @@
-import { bookGlobalRead, globalReadPreparation } from './global-read-preparation.ts';
+import { bookGlobalRead, checkBookGlobalRead, globalReadPreparation } from './global-read-preparation.ts';
 import { installAnonymousSubjectRead } from './anonymous-subject-read.ts';
 import {
   subjectDetailBatchPermissionTime,
@@ -604,7 +604,7 @@ async function checkPreparedPermission(
     if (bookRead) {
       // The anonymous platform formula has no principal, assignment, policy profile or grant operands.
       // Its ordinary decision is the current public floor and this evidence's database deadline.
-      const { active, live } = await bookRead(client, facts.databaseDeadline);
+      const { active, live } = await checkBookGlobalRead(bookRead, client, facts.databaseDeadline, time);
       if (!stillValid() || !active || !facts.admitsAnonymous) return { allowed: false, explicit: false };
       return { allowed: live, explicit: false, decisions: Object.freeze({ [resource.id]: live }) };
     }
