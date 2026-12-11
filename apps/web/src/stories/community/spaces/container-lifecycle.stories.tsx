@@ -5,10 +5,7 @@ import { ContainerLifecycleControls } from '../../../community/container-lifecyc
 import type { ContainerLifecycleAdapter } from '../../../community/container-lifecycle';
 import { localizeHref } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
-import { RealmPage } from '../../../session/community-application';
-import type { RealmPageData } from '../../../community/realm-page-model';
 import { AppShell } from '../../../shell/shell';
-import realm from '../../../kernel/recorded/realm.json';
 import { PatternStory } from '../../page';
 import {
   exampleTarget,
@@ -19,22 +16,15 @@ import {
 } from './container-lifecycle-example';
 import { removeAndRestore } from './container-lifecycle-controls.stories';
 
-const page: RealmPageData = {
-  realm: {
-    id: realm.realm.realmId,
-    title: realm.realm.title,
-    summary: realm.realm.summary,
-    visibility: 'public',
-    viewer: null,
-    published: [],
-  },
-};
 function Example() {
   const adapter = useMemo(() => lifecycleExampleAdapter('active'), []);
   return (
-    <PatternStory visitor="Signed In" path="/realms/by-address/quiet-novel-club">
+    <PatternStory visitor="Signed In" path={`/realms/${exampleTarget.id}/manage?section=lifecycle`}>
       <AppShell>
-        <RealmPage page={page} lifecycleAdapter={adapter} />
+        <div className="mx-auto max-w-3xl space-y-5">
+          <h1 className="text-xl font-semibold">{m.rw_realm_manage()}</h1>
+          <ContainerLifecycleControls target={exampleTarget} title={exampleTitle} adapter={adapter} />
+        </div>
       </AppShell>
     </PatternStory>
   );

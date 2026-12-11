@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { m } from '../paraglide/messages.js';
 import { personalRead } from '../kernel/query';
 import { useSession } from '../session/query';
 import { draftFetch } from '../threads/composer';
@@ -17,7 +18,7 @@ import { useRealmAppearanceCaller } from './realm-appearance-caller-lifetime';
 
 const unavailable: RealmAppearanceRead = { kind: 'unavailable' };
 
-export function RealmAppearancePanel({ realmId }: { realmId: string }) {
+export function RealmAppearancePanel({ realmId, workspace = false }: { realmId: string; workspace?: boolean }) {
   const { state, csrfToken, subject } = useSession();
   const viewer = state === 'signed-in' && subject ? subject : null;
   const queries = useQueryClient();
@@ -79,7 +80,9 @@ export function RealmAppearancePanel({ realmId }: { realmId: string }) {
     retry: false,
   });
   const initial = isError ? unavailable : data;
-  if (viewer === null || !caller.ready || !initial || initial.kind === 'hidden') return null;
+  if (viewer === null || !caller.ready || initial?.kind === 'hidden')
+    return workspace ? <p role="status">{m.access_denied()}</p> : null;
+  if (!initial) return workspace ? <p role="status">{m.rw_realm_checking()}</p> : null;
   return (
     <RealmAppearanceSettings
       // Base key retained for compatibility: key={`${realmId}:${viewer}`}; this key also includes the visit ID.
