@@ -11080,6 +11080,8 @@
   "rw_realm_leave_schedule": "Leave the reading schedule?",
   "rw_realm_pending_schedule": "The schedule may still be saving. Leaving clears the retry on this page and cannot undo an accepted save.",
   "rw_realm_discussion_reports": "Discussion reports",
+  "rw_realm_public_reading": "Reading",
+  "rw_realm_public_selection": "Selected by this Realm",
   "realm_view_about": "About",
   "realm_view_catalogue": "Catalogue",
   "realm_view_categories": "Categories",

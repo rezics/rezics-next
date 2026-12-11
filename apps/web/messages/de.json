@@ -10783,6 +10783,8 @@
   "rw_realm_leave_schedule": "Leseplan verlassen?",
   "rw_realm_pending_schedule": "Der Leseplan wird möglicherweise noch gespeichert. Beim Verlassen entfällt die Wiederholungsoption. Ein bestätigter Speichervorgang lässt sich dadurch nicht rückgängig machen.",
   "rw_realm_discussion_reports": "Meldungen zu Diskussionen",
+  "rw_realm_public_reading": "Lektüre",
+  "rw_realm_public_selection": "Von diesem Realm ausgewählt",
   "realm_view_about": "Überblick",
   "realm_view_catalogue": "Katalog",
   "realm_view_categories": "Kategorien",
