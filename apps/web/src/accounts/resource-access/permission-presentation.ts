@@ -16,7 +16,6 @@ const actionCopy: Record<string, Copy> = {
   'collection:delete': m.access_permission_delete,
   'realm:ban': m.access_permission_ban,
   'realm:publish': m.access_permission_publish,
-  'board:create': m.access_permission_boards,
   'access:grant': m.access_permission_access,
   'moderation:takedown': m.access_permission_moderate,
   'realm:join': m.access_permission_join,

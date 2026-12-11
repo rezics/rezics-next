@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
@@ -35,7 +36,9 @@ export function BoardModerationHeader({
   admitted: boolean;
   onNavigate?: (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
 }) {
-  const boardHref = boardId ? localizeHref('/discussions') : undefined;
+  const publicationHref = boardId
+    ? localizeHref(boardId === PAGE_GLOBAL_CONTEXT ? '/discussions' : `/realms/${encodeURIComponent(boardId)}`)
+    : undefined;
   const queuePath = boardId ? localizeHref('/moderation/workbench') : '';
   const query = new URLSearchParams(selection);
   if (boardId) query.set('place', boardId);
@@ -49,12 +52,12 @@ export function BoardModerationHeader({
   return (
     <>
       <header className="space-y-4">
-        {boardId && boardHref ? (
+        {boardId && publicationHref ? (
           <>
             <a
               className={`${moderationLink} min-h-11`}
-              href={boardHref}
-              onClick={(event) => onNavigate?.(event, boardHref)}
+              href={publicationHref}
+              onClick={(event) => onNavigate?.(event, publicationHref)}
             >
               {m.moderation_queue_back()}
             </a>

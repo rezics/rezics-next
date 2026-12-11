@@ -9,7 +9,6 @@ import { RealmPage } from '../../../session/community-application';
 import type { RealmPageData } from '../../../community/realm-page-model';
 import { AppShell } from '../../../shell/shell';
 import realm from '../../../kernel/recorded/realm.json';
-import boards from '../../../kernel/recorded/realm-boards.json';
 import { PatternStory } from '../../page';
 import {
   exampleTarget,
@@ -28,12 +27,6 @@ const page: RealmPageData = {
     visibility: 'public',
     viewer: null,
     published: [],
-    boards: boards.items.map((board) => ({
-      id: board.id,
-      title: board.title,
-      purpose: 'discussion',
-      visibility: 'published',
-    })),
   },
 };
 function Example() {

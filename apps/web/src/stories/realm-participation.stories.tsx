@@ -17,7 +17,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The Space home reuses this membership region. Acceptance remains pending until current members/me and participation reads settle. Four reads exhaust into Check membership, which never resends a command. Browser membership and Board callers bind standing to the current session-cache revision; CSRF/readiness or account changes withhold old actions until a current standing read completes. A retry keeps its original action, key and CSRF token. Protected self-join is unavailable; owners use direct add-member. Space following uses the shared Library control independently. These deterministic behavior fixtures are not native workflow proof. Review the same IDs at phone 390 and desktop 1280 using locale and theme globals.',
+          'Realm Home uses this membership region. Join and Leave remain pending until the current membership read settles. Check membership refreshes standing after the automatic reads finish. An account or credential change requires a fresh read before actions return. The Realm follow remains a separate Library action.',
       },
     },
   },
@@ -150,7 +150,7 @@ export const IndependentUnfollow: Story = {
       <Journey />
       <section aria-label={m.realm_follow_label()}>
         <FollowControl
-          targetId="space-fixture"
+          targetId="realm-fixture"
           initial={{ state: 'ready', following: true }}
           ready
           canFollow

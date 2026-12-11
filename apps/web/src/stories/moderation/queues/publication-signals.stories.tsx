@@ -120,6 +120,10 @@ export const ReviewQueue: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByRole('heading', { name: m.moderation_signals_title(), level: 1 });
+    await expect(view.getByRole('link', { name: m.moderation_queue_back() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/realms/${placeId}`,
+    );
     const link = await view.findByRole('link', { name: m.moderation_signals_open_exact({ id: postId }) });
     await expect(link).toHaveAttribute(
       'href',
