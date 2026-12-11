@@ -158,7 +158,16 @@ function postgresCode(error: unknown): string | undefined {
 }
 
 function memberRoleConflict(error: unknown): boolean {
-  if (!error || typeof error !== 'object' || !('constraint' in error)) return false;
+  if (
+    !error ||
+    typeof error !== 'object' ||
+    !('schema' in error) ||
+    error.schema !== 'access' ||
+    !('table' in error) ||
+    error.table !== 'resource_role_grant' ||
+    !('constraint' in error)
+  )
+    return false;
   const code = postgresCode(error);
   return (
     (code === '23P01' && error.constraint === 'resource_role_grant_pkey') ||

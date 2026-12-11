@@ -1031,6 +1031,56 @@ test('a revoked, suspended or fenced initiator is denied at the workflow step wi
   }
 }, 240_000);
 
+test('ban cleanup requires the exact publication receipt when its implied follow has not arrived', async () => {
+  const installed = await install(0x23c0, 'public');
+  const { memberId, managerId, realmId, route } = installed;
+  consent.set(memberId, scopes);
+  consent.set(managerId, scopes);
+  const joined = await runSealed(installed, await accept(installed, memberId));
+  if (joined.status !== 'completed') throw new Error('Join did not complete');
+  const { reservationId } = joined;
+  await admin.query(
+    `INSERT INTO access.resource_grant (route, resource_id, subject_id, action, valid, transaction_id)
+     VALUES ($1,$2,$3,'realm:ban','(,)',$3)`,
+    [route, realmId, managerId],
+  );
+  const held = holdingClient();
+  const result = await enqueueRealmRemoval(acceptanceDependencies(held), {
+    actor: await production.authenticate(pool, managerId, scopes),
+    realmId,
+    memberAccountId: memberId,
+    reservationId,
+    banId: newId(route),
+    deadline: Date.now() + 30_000,
+  });
+  const pending = accepted(held, result.workflowId);
+  const reservation = { accountId: memberId, principal: { kind: 'realm' as const, id: realmId }, reservationId };
+  const work = ports();
+  const input = {
+    kind: 'membership' as const,
+    principal: reservation.principal,
+    memberAccountId: memberId,
+    role: null,
+    reservationId,
+    authorization: pending.authorization,
+  };
+  const approved = await work.authorize(input.authorization, input);
+  const published = command(await work.publish(approved, input, reservation, crypto.randomUUID()));
+  const release = { ...reservation, key: crypto.randomUUID() };
+  const cleanup = { realmId, publicationTransactionId: published.transactionId };
+  expect(published).toMatchObject({ banFollowRemoval: cleanup });
+  await expect(work.release(release, { realmId, publicationTransactionId: newId(route) })).rejects.toThrow();
+  const released = command(await work.release(release, cleanup));
+  expect(released.replayed).toBe(false);
+  expect(await work.release(release, cleanup)).toMatchObject({ replayed: true, transactionId: released.transactionId });
+  expect((await admin.query('SELECT 1 FROM access.membership_inverse WHERE account_id=$1', [memberId])).rows).toEqual(
+    [],
+  );
+  expect(
+    (await admin.query('SELECT 1 FROM library.follow WHERE account_id=$1 AND target_id=$2', [memberId, realmId])).rows,
+  ).toEqual([]);
+}, 120_000);
+
 test('a ban removal restores the moderator and needs their own realm:ban at the step', async () => {
   const installed = await install(0x2380, 'public');
   consent.set(installed.memberId, scopes);
