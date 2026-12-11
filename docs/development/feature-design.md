@@ -9,9 +9,8 @@ For a complete product structure, use the [reference-led design guide](reference
 
 ## Shared interface components
 
-Use the installed shared component for each standard control. Put any missing standard behavior in its owning
-shared component and reuse it in product routes and Storybook. A feature supplies its content, labels, state and
-destinations through that component.
+Use the installed shared component for each standard control in routes and Storybook. Add missing behavior
+at the component owner. Features supply content, labels, state and destinations.
 
 Use the shared resource More actions control in detail headers, feed cards and Realm and Zone directory cards.
 Supply the exact disclosed resource identity, its admitted copy destination, current visit and optional actions.
@@ -29,33 +28,23 @@ Use a link for a different page or view. A trailing chevron can mark that destin
 
 ## Presentation surfaces
 
-Use page typography, spacing and alignment for ordinary content. Use a flat feed with row dividers for repeated
-content or a shared surface color for a standalone preview such as a parental guide. Presentation cards have
-no enclosing outline. Keep borders that communicate the boundary or state of an input, an actionable control,
-a selection, a focus indicator or a data table. Keep section and row separators where they help scanning.
+Use typography, spacing and alignment for ordinary content, flat rows for feeds and a shared surface color
+for standalone previews. Leave presentation cards unoutlined. Keep meaningful section and row dividers,
+input and control boundaries, selection and focus indicators and table borders.
 
-Review the actual mounted phone and desktop layouts when arranging controls together. Align their text,
-spacing and hit targets with the shared control sizes. For a reference-derived interaction, verify the
-visual order and geometry of the visible controls on the matched viewport.
+Review mounted phone and desktop layouts. Align text, spacing and hit targets to shared control sizes.
+Match the reference viewport when comparing control order and geometry.
 
-1. **Find the interaction.** Describe each substantial region in the reader's terms, such as browsing a shelf of
-   works or refining a result list. Search the [Storybook catalogue](storybook.md), shared UI and Web feature
-   code. Inspect routes that serve the same task, including ones that use different names. Compare what people
-   see and do with the components each route actually mounts. Use this comparison to find duplicates beyond
-   the reported example.
-2. **Choose the owner.** Reuse the component that already delivers the interaction. If it lacks a needed
-   behaviour, identify the gap against real callers and extend it at its owner. Where several pages assemble
-   the same behaviour from primitives, extract the common part from the best working implementation. Keep
-   layout, interaction and accessibility together. Let each feature supply its data, permitted actions and
-   destinations. Keep a distinct interaction local when its user task calls for different behaviour.
-3. **Adopt it in the product.** Migrate affected callers in scope and remove the rendering paths they replace.
-   Give other affected owners the concrete caller and shared replacement. Make the shared component findable
-   by its product name in Storybook and show how a real caller uses it. Use the same component in previews
-   and production wherever they demonstrate the same behaviour.
-4. **Review the result across pages.** Identify the shared component and its callers in the change. For an
-   abstraction shared across surfaces, exercise the same interaction through two real entry points. Check the
-   states that motivated it, such as keyboard navigation on a shelf or a missing count in an action row.
-   Verify that one change reaches both callers and that each retains its own data and navigation.
+1. **Find the interaction.** Describe each region in the reader's terms. Search [Storybook](storybook.md),
+   shared UI and Web for the same task under different names. Compare mounted behavior and source across
+   routes to find duplicates beyond the reported example.
+2. **Choose the owner.** Reuse or extend the existing component against real caller needs. For repeated
+   assemblies, extract layout, interaction and accessibility together from the best working example.
+   Features retain data and permitted actions. Keep genuinely distinct tasks local.
+3. **Adopt it.** Migrate in-scope callers and remove replaced paths. Give other owners the exact caller and
+   replacement. Show a real use under the component's product name in Storybook.
+4. **Review across pages.** Name the component and callers. Exercise the motivating states through two real
+   entry points and check that both receive the change while retaining their own data and navigation.
 
 ## Keep loaded content visible during updates
 
@@ -109,16 +98,27 @@ Verify the initial load and a change of reading scope separately.
 
 ## Information placement
 
-Use the overview for information and actions that help almost everyone complete the primary job (roughly 90%).
-Use a tab for a distinct, recurring journey that helps a large majority (roughly 70%). Treat both figures as design
-heuristics. Link less frequent material to its owning page or disclose it inline when it supports the current job.
-For a Book overview, show identity, synopsis, ratings and a small review sample. Put related works in their own view
-and keep the full secondary list there.
+Start with the page's audience and primary task. Put what almost everyone needs (roughly 90%) on the overview.
+For a Book, show identity, synopsis, ratings and a few reviews. Link to the full list and a separate related works view.
 
-Write interface text around the action, outcome, meaningful consequences and recovery. Preserve uncertainty, privacy,
-licensing and destructive effects. Remove repeated headings and explanations of obvious controls. Document internal
-design, transport, projection, native, bounds and readback mechanics with the owner. Use existing inline disclosure
-for useful uncommon detail.
+**Give independent tasks their own pages.** A route, a permission or a new feature never earns a tab by itself.
+Keep routable destinations separate from the list promoted in the header. Settings, management, moderation and
+creator tools have their own entry points. Keep them out of public tabs, including for owners. A Realm manager
+enters through Manage Realm. For complex work, use a dedicated layout with the current identity, section links
+in a contextual sidebar, a phone menu and a way back to the source. Recheck access at each destination and action.
+
+Reserve a tab strip for frequent switches between peer views of the same object, audience and task. Expect a large
+majority (roughly 70%) to need the switch. Both percentages are heuristics. Omit a lone tab or a view that simply
+repeats a complete preview. Use filters for one changing list and disclosure for supporting detail.
+Use real links with `aria-current` for page destinations, even in a strip. Use the
+[tabs pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/) with its keyboard behavior only for in-place panels.
+
+Review the entry, direct visit and return on desktop and phone. Check the ordinary reader, a limited role and
+the owner. Verify Back, focus, unsaved work and access loss. Update stories that encode the old placement.
+
+Explain actions, outcomes and recovery. Preserve uncertainty, privacy, licensing and destructive effects.
+Remove repeated headings and obvious instructions. Keep technical mechanics in owner docs and disclose useful
+uncommon details inline.
 
 Use the action's label on a control that requires an account. Activating it while signed out opens the shared
 account dialog. For gated content or a gated composer, explain what is available there and provide a sign-in link
