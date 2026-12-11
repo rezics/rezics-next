@@ -10,7 +10,7 @@ import {
 } from '../../src/access/membership-work.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
 import { createInitiatorRestorer, DurableInitiatorUnavailableError } from '../../src/access/durable-initiator.ts';
-import type { LifecycleRequest } from '../../src/access/lifecycle.ts';
+import { LifecycleDeniedError, type LifecycleRequest } from '../../src/access/lifecycle.ts';
 import {
   createRealmMembership,
   readMembershipInitiator,
@@ -1065,11 +1065,25 @@ test('ban cleanup requires the exact publication receipt when its implied follow
     authorization: pending.authorization,
   };
   const approved = await work.authorize(input.authorization, input);
-  const published = command(await work.publish(approved, input, reservation, crypto.randomUUID()));
+  const publicationKey = crypto.randomUUID();
+  const published = command(await work.publish(approved, input, reservation, publicationKey));
   const release = { ...reservation, key: crypto.randomUUID() };
   const cleanup = { realmId, publicationTransactionId: published.transactionId };
   expect(published).toMatchObject({ banFollowRemoval: cleanup });
-  await expect(work.release(release, { realmId, publicationTransactionId: newId(route) })).rejects.toThrow();
+  expect(await work.publish(approved, input, reservation, publicationKey)).toMatchObject({
+    replayed: true,
+    transactionId: published.transactionId,
+    banFollowRemoval: cleanup,
+  });
+  await expect(work.release(release, { ...cleanup, publicationTransactionId: newId(route) })).rejects.toBeInstanceOf(
+    LifecycleDeniedError,
+  );
+  await expect(work.release(release, { ...cleanup, realmId: newId(route) })).rejects.toBeInstanceOf(
+    LifecycleDeniedError,
+  );
+  expect(
+    (await admin.query('SELECT reservation_id FROM access.membership_inverse WHERE account_id=$1', [memberId])).rows,
+  ).toEqual([{ reservation_id: reservationId }]);
   const released = command(await work.release(release, cleanup));
   expect(released.replayed).toBe(false);
   expect(await work.release(release, cleanup)).toMatchObject({ replayed: true, transactionId: released.transactionId });

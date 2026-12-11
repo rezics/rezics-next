@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { closeCommunityDrivers, createCommunityDriver, queryCommunityDatabase } from './community-driver.ts';
+import { characterRequest } from './character-journey.ts';
 import type { CommunityDriver } from '../../../../specs/community-driver.ts';
 
 setDefaultTimeout(180_000);
@@ -147,4 +148,73 @@ test('the first two protected admissions share one member role without disclosin
   }
   for (const actor of [fixture.outsider, null])
     expect((await driver.request({ actor, method: 'GET', path })).status).toBe(404);
+});
+
+test('replaying a protected Realm ban clears only its membership follow and preserves an explicit follow', async () => {
+  const { owner, member } = fixture;
+  const join = async (title: string) => {
+    const { realm } = await characterRequest<{ realm: { realmId: string } }>(
+      driver,
+      {
+        actor: owner,
+        method: 'POST',
+        path: '/v1/realms',
+        body: { title, visibility: 'protected', contextId: fixture.contextId },
+      },
+      201,
+    );
+    await characterRequest(
+      driver,
+      { actor: owner, method: 'POST', path: `/v1/realms/${realm.realmId}/members`, body: { accountId: member.id } },
+      202,
+    );
+    await driver.settle();
+    return realm.realmId;
+  };
+  const implied = await join('Implied reader follow');
+  const explicit = await join('Explicit reader follow');
+  await characterRequest(driver, { actor: member, method: 'PUT', path: `/v1/follows/${explicit}` });
+  await driver.settle();
+  const state = async (realmId: string) =>
+    (
+      await queryCommunityDatabase<{ reason: string | null; held: boolean; events: number }>(
+        `SELECT
+         (SELECT reason FROM library.follow WHERE account_id = $1 AND target_id = $2) AS reason,
+         EXISTS(SELECT 1 FROM access.membership_inverse WHERE account_id = $1 AND kind='realm' AND group_id = $2) AS held,
+         (SELECT count(*)::int FROM core.outbox WHERE type='com.rezics.library.follow.updated.v1'
+          AND subject=$1::text AND data->>'targetId'=$2::text) AS events`,
+        [member.id, realmId],
+      )
+    )[0]!;
+  const retained = await state(explicit);
+  expect(retained).toMatchObject({ reason: 'explicit', held: true });
+  for (const realmId of [implied, explicit]) {
+    const path = `/v1/realms/${realmId}`;
+    const before = await state(realmId);
+    expect(before).toMatchObject({ reason: realmId === implied ? 'membership' : 'explicit', held: true });
+    expect((await driver.request({ actor: member, method: 'GET', path })).status).toBe(200);
+    const banKey = key(crypto.randomUUID());
+    const ban = () =>
+      characterRequest<{ ban: { workflowId: string } }>(driver, {
+        actor: owner,
+        method: 'PUT',
+        path: `${path}/bans/${member.id}`,
+        key: banKey,
+        body: { reason: 'Protected access removal' },
+      });
+    const accepted = await ban();
+    expect(accepted.ban.workflowId).toEqual(expect.any(String));
+    await driver.settle();
+    const after = await state(realmId);
+    expect(after).toEqual({
+      reason: realmId === implied ? null : 'explicit',
+      held: false,
+      events: before.events + (realmId === implied ? 1 : 0),
+    });
+    expect((await driver.request({ actor: member, method: 'GET', path })).status).toBe(404);
+    expect((await ban()).ban).toEqual(accepted.ban);
+    await driver.settle();
+    expect(await state(realmId)).toEqual(after);
+    if (realmId === implied) expect(await state(explicit)).toEqual(retained);
+  }
 });

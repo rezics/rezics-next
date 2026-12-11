@@ -877,6 +877,15 @@ The durable join step can add the corresponding Realm follow. An explicit unfoll
 implied follow when a later join settles. Leaving or manager removal preserves the existing follow. A ban can remove a membership-implied follow without altering an explicit follow.
 Roles alone create neither membership nor a My Realms entry.
 
+The first protected joins can reach publication in reverse permission-time order. A losing first installation
+of the shared member role retries the whole command once on its exact grant constraint, under the original
+deadline. The retry restores current initiator consent, membership, grants and ban checks. A persistent conflict
+or revoked permission still refuses publication. Ban publication and its receipt replay pass the actual Realm
+and publication transaction to [Accounts](../access/README.md#membership-work) for follow cleanup.
+[Native role races](../../test/community/membership.test.ts) and
+[protected membership visits](../../test/community/membership-publication-authority.test.ts) exercise the grant,
+terminal release, replay and independent explicit follow.
+
 After accepted self-join or leave, Web refreshes `GET /v1/realms/{realmId}/members/me` and
 `GET /v1/realms/{realmId}/participation` at most four times per refresh. An unsettled result retains a pending
 state and a manual read retry. Settlement refreshes My Realms and the independent Realm follow read.
