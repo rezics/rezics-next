@@ -6368,6 +6368,40 @@ for route attribution and run the pending standard offer alone.
 [Standard full offer command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/run-mix-a.sh) ·
 [C fallback command when A is unavailable](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/run-mix-c.sh)
 
+##### Single A with the latest Source changes
+
+A `mxj8fu3u-519e4d3c` ran the standard fixture on
+`6f4b954a2c7ebae163e3eda90b011af95b801790` through direct SSH.
+The source includes the durable multi-component Book birth changes
+and the stock Subject Source checkpoint change. Preparation took
+404.682 seconds, including 362.552 in host pressure and healthy
+dwell and 3.934 restoring the dependency artifact. The native
+command took 432.607 seconds.
+
+General Subject and Discovery seed coverage appeared 209.602 seconds
+after publisher boot. The exact native Book view still reported
+`missing-view` through the reference cutoff. Search first returned
+503, then returned the expected first Book ID with HTTP 200. The
+strict page comparison still failed. Its original trace does not
+identify which of continuation, confirmed disclosure or current hit
+evidence failed. All 20,000 scheduled originals stayed unissued.
+The command exited 1 and produced no throughput, planned-arrival
+p95 or in-offer publisher queue result.
+
+The retry places the authoritative Book view and its current coverage
+in the original 520-second seed window. The exact ordered Book,
+continuation and Detail reference follows that readiness check. The
+readiness probe runs once per second and the fixture records the
+disclosure and continuation flags if a 200 response fails the
+reference. The same product commit, workload, durability settings
+and grading contract stay pinned.
+
+[Failed A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/run-mix-a-direct.sh) ·
+[First A lifecycle](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/mixed-a/6f4b954a2c7ebae163e3eda90b011af95b801790/native-a.jsonl) ·
+[Original expected Book pages](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/mixed-a/6f4b954a2c7ebae163e3eda90b011af95b801790/artifacts/ordered-case.json) ·
+[Failed reference observation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/mixed-a/6f4b954a2c7ebae163e3eda90b011af95b801790/artifacts/candidate/reference-error.json) ·
+[Native readiness retry](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/run-mix-a-readiness.sh)
+
 ##### Standard mixed follow-up
 
 A `mxj2n77k-93c35ce7` started the standard command on
