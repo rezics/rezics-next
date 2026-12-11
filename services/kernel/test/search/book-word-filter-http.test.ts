@@ -2,6 +2,7 @@ import { expect, spyOn, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { Client } from 'pg';
 import type { DiscoveryFilterDocument } from '@rezics/filter';
+import { createPool } from '../../src/database/pool.ts';
 import { partitionOf, routeOf } from '../../src/route/contract.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { bookPopulationGenericPlans } from '../../src/semantic/public-filter-coverage-population.ts';
@@ -53,7 +54,15 @@ async function reach(reached: Promise<void>, label: string, budgetMs: number): P
 }
 
 test('ordinary Book filter HTTP serves exact pages and current details across a Discovery rebuild', async () => {
-  const fixture = await createReleasedDiscoveryFixture({ version: 1, search: 'native' });
+  let fixtureDatabaseUrl: string | undefined;
+  const fixture = await createReleasedDiscoveryFixture({
+    version: 1,
+    search: 'native',
+    kernelPool(url) {
+      fixtureDatabaseUrl = url;
+      return createPool(url);
+    },
+  });
   const compiler = spyOn(discoveryFilter, 'compileDiscoveryConsumerCapture');
   const queryNative = Client.prototype.query;
   const sql = spyOn(Client.prototype, 'query');
@@ -79,7 +88,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   let lostFinalCommit = false;
   const retainedFinal = 'semantic_privacy_discovery_named_book_retained_final_v1';
   const retainedWindowCompletion = 'search_page_completeStableRetainedBookFirstWindow_v2';
-  let advanceBookRank: string | undefined;
+  let pauseFinal: { reached: PromiseWithResolvers<void>; released: PromiseWithResolvers<void> } | undefined;
   let changedKeyword: string | undefined;
   let changedContentFingerprint = false;
   let changedContentReads = 0;
@@ -113,12 +122,11 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       refuseBookGlobal = undefined;
       return Reflect.apply(queryNative, this, [{ ...query, values }, ...args.slice(1)]);
     }
-    if (advanceBookRank && typeof query === 'object' && query.name === bookFinalOpening) {
-      const index = advanceBookRank;
-      advanceBookRank = undefined;
-      return fixture
-        .inspect('SELECT search.advance_discovery_book_rank($1,0,false)', [index])
-        .then(() => Reflect.apply(queryNative, this, args));
+    if (pauseFinal && typeof query === 'object' && query.name === bookFinalOpening) {
+      const pause = pauseFinal;
+      pauseFinal = undefined;
+      pause.reached.resolve();
+      return pause.released.promise.then(() => Reflect.apply(queryNative, this, args));
     }
     const result = Reflect.apply(queryNative, this, args);
     if (pauseOpening && typeof query === 'object' && query.name === sharedOpeningRead) {
@@ -687,9 +695,23 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(queries('stock_book_rank_disclosure_v1').length).toBeGreaterThan(0);
     expect(await retainedRank()).toEqual(paid);
     sql.mockClear();
-    advanceBookRank = predecessor.index;
-    const movedRank = page(await send(1), predecessor.generation);
-    expect(advanceBookRank).toBeUndefined();
+    if (!fixtureDatabaseUrl) throw new Error('Missing disposable Book fixture database');
+    const rankWriter = new Client({ connectionString: fixtureDatabaseUrl });
+    await rankWriter.connect();
+    const closingBarrier = { reached: Promise.withResolvers<void>(), released: Promise.withResolvers<void>() };
+    pauseFinal = closingBarrier;
+    const movingRank = send(1);
+    try {
+      await reach(closingBarrier.reached.promise, 'The Book page did not reach its native closing read', 2_000);
+      const { rowCount } = await rankWriter.query('SELECT search.advance_discovery_book_rank($1,0,false)', [
+        predecessor.index,
+      ]);
+      expect(rowCount).toBe(1);
+    } finally {
+      closingBarrier.released.resolve();
+      await rankWriter.end();
+    }
+    const movedRank = page(await movingRank, predecessor.generation);
     expect(movedRank.hits).toEqual(first.hits.slice(0, 1));
     expect(movedRank.next).toEqual(expect.any(String));
     expect(queries(retainedWindowCompletion)).toHaveLength(1);
