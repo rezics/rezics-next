@@ -162,6 +162,15 @@ test('a visitor can read a cited Character before two independent Realms adopt i
   const second = await adopt('Character archive');
   // Pause the first visible publication inside the directory snapshot to test both final checks.
   const [one, two] = first.realm.realmId < second.realm.realmId ? [first, second] : [second, first];
+  const firstPage = await readDirectory('?limit=1');
+  expect(firstPage.realms.map(({ id }) => id)).toEqual([one.realm.realmId]);
+  expect(firstPage.next).toBeString();
+  const continuation = `?limit=1&cursor=${encodeURIComponent(firstPage.next!)}`;
+  const lastPage = await readDirectory(continuation);
+  expect(lastPage.realms.map(({ id }) => id)).toEqual([two.realm.realmId]);
+  expect(lastPage.next).toBeNull();
+  await characterRequest(driver, { method: 'GET', actor: outsider, path: directoryPath + continuation }, 400);
+
   const changeDuringAdmission = async (mutation: () => Promise<void>) => {
     const hold = observer.hold({ statement: readPublication['~standard'].query.text }, 'after');
     const inFlight = readDirectory('?limit=1');
@@ -341,6 +350,35 @@ test('a visitor can read a cited Character before two independent Realms adopt i
   await visibleAlias(GLOBAL_CONTEXT, candidate);
   await visibleAlias(one.realm.contextId, candidate);
   await visibleAlias(two.realm.contextId, statementId);
+  const selectedPage = async (realm: Realm, expected: string, adopted: boolean) => {
+    const { result, ms, sql } = await measured(() =>
+      characterRequest<{
+        context: unknown;
+        reads: Record<string, { status: number; body?: { subject?: Subject } }>;
+      }>(driver, {
+        method: 'POST',
+        actor: null,
+        path: '/v1/pages:read',
+        body: { target: { subject: characterId, realm: realm.realmId }, languages: ['zh-Hant'] },
+      }),
+    );
+    const context = adopted ? realm.contextId : GLOBAL_CONTEXT;
+    const population = adopted ? { kind: 'realm', id: realm.realmId, title: realm.title } : { kind: 'global' };
+    expect(result.context).toEqual({ id: context, population });
+    const entry = Object.values(result.reads).find(
+      ({ status, body }) => status === 200 && body?.subject?.id === characterId,
+    )?.body?.subject;
+    expect(entry?.context).toBe(context);
+    expect(entry?.statements[aliasProperty]?.map(({ id }) => id)).toEqual([expected]);
+    expect(entry?.statements[aliasProperty]?.[0]?.references).toEqual([citation]);
+    const wire = JSON.stringify(result);
+    expect(wire).not.toContain(privateDiscussion.title);
+    if (!adopted)
+      for (const hidden of [realm.realmId, realm.title, realm.contextId]) expect(wire).not.toContain(hidden);
+    console.info('character-selected', JSON.stringify({ adopted, pinned: expected === statementId, ms, sql }));
+  };
+  await selectedPage(one.realm, candidate, true);
+  await selectedPage(two.realm, statementId, true);
   const shelf = async (realm: Realm) => {
     const { items } = await characterRequest<{ items: { summary: { id: string } }[] }>(driver, {
       actor: null,
@@ -366,6 +404,8 @@ test('a visitor can read a cited Character before two independent Realms adopt i
     404,
   );
   expect(await shelf(one.realm)).toEqual([]);
+  await selectedPage(one.realm, candidate, false);
+  await selectedPage(two.realm, statementId, true);
   expect(await shelf(two.realm)).toEqual([characterId]);
   await visibleAlias(GLOBAL_CONTEXT, candidate);
   await visibleAlias(two.realm.contextId, statementId);
