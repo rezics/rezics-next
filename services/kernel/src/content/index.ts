@@ -41,6 +41,13 @@ export {
 export { listOwnHostedCatalogues, readOwnHostedCatalogue } from './hosted-chapters-owner.ts';
 export { listHostedCataloguesForSubject } from './hosted-catalogue-subject.ts';
 export {
+  listHostedChapterReleases,
+  type HostedChapterRelease,
+  type HostedChapterReleasePage,
+  type HostedChapterReleaseQuery,
+  type HostedChapterStream,
+} from './hosted-chapter-releases.ts';
+export {
   issueRevisionDisclosure,
   lookupRevisionDisclosure,
   observeIssuedRevisionDisclosure,
