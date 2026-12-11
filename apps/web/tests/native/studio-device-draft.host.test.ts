@@ -1,13 +1,15 @@
 import { expect } from 'bun:test';
+import { createHash } from 'node:crypto';
 import { documentText, fromPlainText } from '@rezics/document';
-import type { BrowserContext, Page } from 'playwright';
+import type { BrowserContext, Page, Route } from 'playwright';
 import { expect as browserExpect } from 'playwright/test';
 import { PLATFORM_RESOURCE } from '../../../../services/kernel/src/access/governance-reach.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { nativeKernelClient, readNativePost } from './hosted-book-journey-fixture.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
-import { createPublishAttachmentWorkBoard } from './publish-attachment-reply-fixture.ts';
+import { createPublishAttachmentWorkPlace } from './publish-attachment-reply-fixture.ts';
 import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeWebStack } from './stack.ts';
+import { expectStudioController, stageStudioUpdate, type StudioGeneration } from './studio-offline-update-fixture.ts';
 
 const lifecycle = new NativeTestLifecycle('native Studio device draft');
 const expectPage = browserExpect.configure({ timeout: 45_000 });
@@ -29,7 +31,7 @@ let stack: NativeWebStack;
 let auth: NativeAuthStack;
 
 nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
-  stack = await startNativeWebStack({ bundledClient: true, localShowcaseBoardCreation: true });
+  stack = await startNativeWebStack({ bundledClient: true });
   auth = await startAuthStack(stack);
 });
 nativeAfterAll(lifecycle, 180_000);
@@ -61,6 +63,12 @@ const studioEditor = (page: Page) => page.locator('.ProseMirror[contenteditable=
 const paragraph = (page: Page) => studioEditor(page).locator('p[data-block-id]');
 const studioTitle = (page: Page) => page.locator('input[data-studio-title="true"]');
 const devicePanel = (page: Page) => page.getByRole('region', { name: heading, exact: true });
+const preparation = (page: Page) => devicePanel(page).locator('[data-slot="studio-device-offline-preparation"]');
+const announcement = (page: Page) => preparation(page).locator('[aria-live="polite"]');
+const retryPreparation = (page: Page) =>
+  preparation(page).getByRole('button', { name: 'Retry offline preparation', exact: true });
+const recoveryLink = (page: Page) =>
+  devicePanel(page).getByRole('link', { name: 'Open or bookmark the offline draft', exact: true });
 
 async function installStudioConnectivityHint(context: BrowserContext, origin: string) {
   // Loopback-only Chromium reports offline even when the allowlisted proxy can reach Web.
@@ -88,6 +96,17 @@ async function setStudioTransport(context: BrowserContext, origin: string, offli
       page.evaluate((offline) => window.dispatchEvent(new Event(offline ? 'offline' : 'online')), offline),
     ),
   );
+}
+
+async function expectTransportCut(page: Page) {
+  expect(
+    await page.evaluate(() =>
+      fetch(location.pathname + '?fixture-transport=' + crypto.randomUUID(), { cache: 'no-store' }).then(
+        () => false,
+        (error: unknown) => error instanceof TypeError,
+      ),
+    ),
+  ).toBe(true);
 }
 
 async function addText(page: Page, suffix: string) {
@@ -126,6 +145,8 @@ async function openOffline(context: BrowserContext, href: string, onlineHint = f
   const page = await context.newPage();
   const response = await page.goto(href, { waitUntil: 'domcontentloaded' });
   expect(response?.fromServiceWorker()).toBe(true);
+  expect(page.url()).toBe(href);
+  expect(page.viewportSize()?.width).toBe(390);
   expect(await page.evaluate(() => navigator.onLine)).toBe(onlineHint);
   await expectPage(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
   return page;
@@ -176,17 +197,60 @@ async function expectNoOfflineUnlock(page: Page) {
   await expectPage(studioEditor(page)).toHaveCount(0);
 }
 
+async function sealedDraftDigest(page: Page, href: string) {
+  const scope = new URLSearchParams(new URL(href).hash.slice(1));
+  const address = JSON.stringify(
+    ['accountId', 'authorizationEpoch', 'projectId', 'postId'].map((name) => scope.get(name)),
+  );
+  const key = createHash('sha256')
+    .update(JSON.stringify(['rezics-studio-device-draft', address]))
+    .digest('hex');
+  return page.evaluate(async (key) => {
+    const row = await new Promise<{ ciphertext: ArrayBuffer } | undefined>((resolve, reject) => {
+      const open = indexedDB.open('rezics-studio-device-drafts');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const store = db.transaction('drafts').objectStore('drafts');
+        const read = store.get(key);
+        read.onsuccess = () => resolve(read.result);
+        read.onerror = () => reject(read.error);
+        db.close();
+      };
+    });
+    const ciphertext = row?.ciphertext;
+    if (!(ciphertext instanceof ArrayBuffer) || ciphertext.byteLength <= 16)
+      throw new Error('Expected an encrypted Studio draft at the bookmarked address');
+    return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', ciphertext)));
+  }, key);
+}
+
+async function expectRecoveredDraft(context: BrowserContext, href: string, block: string, version: StudioGeneration) {
+  const page = await openOffline(context, href);
+  await expectStudioController(page, version);
+  await expectPage(studioEditor(page)).toHaveCount(0);
+  await unlockOffline(page, passphrase);
+  await expectPage(page.getByLabel('Draft title', { exact: true })).toHaveValue(offlineTitle);
+  await expectPage(paragraph(page)).toHaveText(baseText + localSuffix + offlineSuffix);
+  await expectPage(paragraph(page)).toHaveAttribute('data-block-id', block);
+  await page.locator('summary', { hasText: 'Compare draft versions' }).click();
+  const base = page.getByRole('heading', { name: 'Version you started from', exact: true }).locator('xpath=..');
+  await expectPage(base.getByText(baseTitle, { exact: true })).toBeVisible();
+  await expectPage(base.getByText(baseText, { exact: true })).toBeVisible();
+  await page.close();
+}
+
 nativeTest(
-  'Studio reopens a closed device draft offline and preserves its original versions through native conflict and revocation',
+  'Studio reopens one device draft across offline updates and preserves its original versions through native conflict and revocation',
   420_000,
   async () => {
     const { accountId } = await stack.authPersona('alice');
     await setGrant(accountId, true);
-    const { boardId, conceptId } = await createPublishAttachmentWorkBoard(stack);
+    const { placeId, conceptId } = await createPublishAttachmentWorkPlace(stack);
     const writer = nativeKernelClient(stack, 'alice');
     const created = await writer.threads.post(
       {
-        boardId,
+        placeId,
         title: baseTitle,
         body: fromPlainText(baseText, 'blocks'),
         licence: 'LicenseRef-rezics-terms',
@@ -196,12 +260,14 @@ nativeTest(
       { headers: headers() },
     );
     expect(created.status).toBe(201);
+    expect(created.data?.thread).toMatchObject({ placeId, visibility: 'draft', subjectIds: [conceptId] });
     const postId = created.data?.thread.firstPost.id;
     if (!postId) throw new Error('Native Studio draft omitted its Post ID');
     const original = await readNativePost(writer, postId);
     const path = '/en/studio?' + new URLSearchParams({ postId });
     const studioHref = new URL(path, stack.web).href;
     const origin = new URL(studioHref).origin;
+    const update = await stageStudioUpdate(origin);
     const context = await auth.newContext('alice', {
       viewport: { width: 390, height: 844 },
       isMobile: true,
@@ -227,19 +293,20 @@ nativeTest(
       expect(await exactHead.text()).toContain(original.revisionId);
       expect(await first.evaluate(() => navigator.onLine)).toBe(false);
       await expectPage(panel.getByRole('status')).toHaveText('Device draft protection is active.');
-      await expectPage
-        .poll(() =>
-          first.evaluate(async () => {
-            const registration = await navigator.serviceWorker.getRegistration('/studio-offline/');
-            return registration?.active?.state;
-          }),
-        )
-        .toBe('activated');
-      const preparation = panel.locator('[data-slot="studio-device-offline-preparation"]');
-      await expectPage(preparation.getByText('The offline editor is ready.', { exact: true })).toBeVisible();
-      // Establish both shell readiness and a committed device copy before interrupting transport.
+      await update.expectHeld(first);
+      await expectPage(announcement(first)).toHaveText('Preparing the offline editor…');
       await studioTitle(first).fill(preparedTitle);
-      const recovery = panel.getByRole('link', { name: 'Open or bookmark the offline draft', exact: true });
+      await expectPage(panel.getByRole('status')).toHaveText('Device draft protection is active.');
+      const recovery = recoveryLink(first);
+      await expectPage(recovery).toHaveCount(0);
+      update.interrupt();
+      await expectPage(announcement(first)).toHaveText('The offline editor could not be prepared.');
+      await expectPage(recovery).toHaveCount(0);
+      await expectPage(studioTitle(first)).toHaveValue(preparedTitle);
+      await update.expectFailed(first);
+      await retryPreparation(first).tap();
+      await expectPage(announcement(first)).toHaveText('The offline editor is ready.');
+      await update.expectReady(first);
       await expectPage(recovery).toBeVisible();
       const bookmark = await recovery.getAttribute('href');
       if (!bookmark) throw new Error('Native Studio recovery link omitted its address');
@@ -251,14 +318,7 @@ nativeTest(
       await setStudioConnectivityHint(context, origin, false);
       await setStudioTransport(context, origin, true);
       expect(await first.evaluate(() => navigator.onLine)).toBe(true);
-      expect(
-        await first.evaluate(() =>
-          fetch(location.pathname + '?fixture-transport=' + crypto.randomUUID(), { cache: 'no-store' }).then(
-            () => false,
-            (error: unknown) => error instanceof TypeError,
-          ),
-        ),
-      ).toBe(true);
+      await expectTransportCut(first);
       await expectPage(panel.getByRole('status')).toContainText('Offline.');
       await expectPage(recovery).toBeVisible();
       await expectPage(recovery).toHaveAttribute('href', bookmark);
@@ -279,6 +339,7 @@ nativeTest(
       await setStudioConnectivityHint(context, origin, true);
 
       const offline = await openOffline(context, offlineHref);
+      await expectStudioController(offline, update.active);
       await unlockOffline(offline, 'A distinct recovery phrase');
       await expectPage(offline.getByRole('status')).toHaveText('The recovery passphrase did not unlock this draft.');
       await expectPage(studioEditor(offline)).toHaveCount(0);
@@ -317,12 +378,49 @@ nativeTest(
       await setObservedDeviceViewer(staleEpoch, aliceViewer);
       await staleEpoch.close();
 
-      const sameCopy = await openOffline(context, offlineHref);
-      await unlockOffline(sameCopy, passphrase);
-      await expectPage(sameCopy.getByLabel('Draft title', { exact: true })).toHaveValue(offlineTitle);
-      await expectPage(paragraph(sameCopy)).toHaveText(baseText + localSuffix + offlineSuffix);
-      await expectPage(paragraph(sameCopy)).toHaveAttribute('data-block-id', block);
-      await sameCopy.close();
+      await expectRecoveredDraft(context, offlineHref, block, update.active);
+
+      await setStudioTransport(context, origin, false);
+      const updating = await openStudio(context, studioHref);
+      await expectPage(paragraph(updating)).toHaveText(baseText);
+      const sealed = await sealedDraftDigest(updating, offlineHref);
+      update.publish();
+      await unlockStudio(updating);
+      await update.expectHeld(updating);
+      const link = recoveryLink(updating);
+      const status = announcement(updating);
+      await expectPage(status).toHaveText('The offline editor is ready. Downloading an update…');
+      await expectPage(link).toBeVisible();
+      await expectPage(link).toHaveAttribute('href', bookmark);
+      await expectPage(paragraph(updating)).toHaveText(baseText + localSuffix + offlineSuffix);
+      // Refuse new network requests without cancelling the in-flight response that must deliver the 503.
+      const disconnected = (route: Route) => route.abort('internetdisconnected');
+      await context.route('**/*', disconnected);
+      try {
+        await expectTransportCut(updating);
+        await expectRecoveredDraft(context, offlineHref, block, update.active);
+        await expectPage(status).toHaveText('The offline editor is ready. Downloading an update…');
+      } finally {
+        await context.unroute('**/*', disconnected);
+      }
+      update.interrupt();
+      await expectPage(status).toHaveText('The offline editor is ready. The update could not be installed.');
+      await update.expectFailed(updating);
+      await expectPage(link).toBeVisible();
+      await expectPage(link).toHaveAttribute('href', bookmark);
+      await setStudioTransport(context, origin, true);
+      await expectRecoveredDraft(context, offlineHref, block, update.active);
+
+      await setStudioTransport(context, origin, false);
+      await retryPreparation(updating).tap();
+      await expectPage(status).toHaveText('The offline editor is ready.');
+      await update.expectReady(updating);
+      await expectPage(link).toHaveAttribute('href', bookmark);
+      await expectPage(paragraph(updating)).toHaveText(baseText + localSuffix + offlineSuffix);
+      expect(await sealedDraftDigest(updating, offlineHref)).toEqual(sealed);
+      await updating.close();
+      await setStudioTransport(context, origin, true);
+      await expectRecoveredDraft(context, offlineHref, block, update.candidate);
       expect(await readNativePost(writer, postId)).toMatchObject({
         revisionId: original.revisionId,
         sha256: original.sha256,
@@ -420,6 +518,7 @@ nativeTest(
       await expectNoOfflineUnlock(revoked);
       await revoked.close();
     } finally {
+      update.close();
       await context.close();
     }
   },
