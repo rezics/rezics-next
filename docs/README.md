@@ -1,29 +1,33 @@
 # How REZICS works
 
-People come to REZICS to take part in a community, build an encyclopedia, or publish and read books.
+People come to REZICS to share posts and run communities, build an encyclopedia, or publish and read books.
 Each has its own audience and activities. A person can spend all their time in one, or follow connections
 between them. These examples describe the product. [First public scope](scope.md) identifies what belongs
 in the first release.
 
-## Communities
+## Posts and communities
 
-Discussions can start in the general forum or within a community. The place where someone posts
-determines which rules apply. The topic of the post is a separate choice.
+**Browse and post.** On Home, a writer spots a short post asking how to end a story. They share a
+suggestion, follow the author, and check Following the next day for new posts. People can contribute
+at different times. A short exchange can end there.
 
-A group of writers starts a weekly workshop. The organizers open a **Realm**, the community's home,
-set participation rules, and decide who can join. The first post asks how to write a convincing ending.
-The group can run the whole workshop without creating or adopting an encyclopedia entry.
+**Follow a discussion.** The same question comes up in a weekly writing workshop. This time it draws
+hundreds of replies. A reader opens one critique directly, reads its parent for context, replies, and
+later returns to that part of the thread. The feed helps them find the conversation. The thread keeps
+the exchange understandable as new replies arrive.
 
-- **Finding people and conversations.** A visitor discovers a public post on Home and follows the
-  workshop. Following keeps the visitor up to date. Joining is a separate decision, and following
-  alone gives no access to members-only discussions.
-- **Taking part.** A member starts a thread, replies to a particular critique, and edits their reply.
-  Other readers can react, follow the exchange, and return to that reply in a long conversation.
-- **Running the group.** Moderators review reports, apply local rules, and handle appeals. Membership,
-  posting rights, and the visibility of a particular reply can change independently.
+**Run a community.** The workshop has a **Realm**, a community with its own home, membership, and
+rules. Organizers decide who may join. Moderators review reports and handle appeals. Following the
+workshop alone gives no access to members-only discussions. The workshop can run without adopting
+any encyclopedia entry. Discussions can also take place outside a Realm in the general forum.
 
-[Home and Following](feeds.md) · [Membership and following](../services/kernel/src/community/README.md#realm-participation-and-following) ·
-[Thread reading](../services/kernel/src/content/README.md#current-thread-reading-page) · [Community moderation](goals/content.md#done-when)
+**React to a post.** Where voting is enabled, a reader can vote, change their choice, or clear it.
+Their own confirmed choice and the public total answer different questions. A retry must preserve
+the reader's latest choice even while the count catches up.
+
+[Home and Following](feeds.md) · [Thread reading](../services/kernel/src/content/README.md#current-thread-reading-page) ·
+[Membership and following](../services/kernel/src/community/README.md#realm-participation-and-following) ·
+[Moderation](goals/content.md#done-when) · [Reactions](feeds.md#content-reaction-summaries)
 
 ## Encyclopedia
 
