@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import { knowledgeControl, knowledgeLink } from './workspace';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useLayoutEffect } from 'react';
@@ -62,7 +63,7 @@ export function KnowledgeNavigationReturnLink({
         to="/knowledge/notebooks/$notebookId"
         params={{ notebookId: address.notebookId }}
         preload={false}
-        className={knowledgeNavigationLink}
+        className={`${knowledgeNavigationLink} min-h-10 gap-2 text-sm`}
         onClick={(event) => {
           if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           const orientation = createKnowledgeNavigationFocus();
@@ -70,6 +71,7 @@ export function KnowledgeNavigationReturnLink({
           returning.returnTo(binding, address, keyboard ? orientation : undefined);
         }}
       >
+        <ArrowLeft aria-hidden className="size-4 shrink-0" />
         {m.knowledge_navigation_return({}, { locale: locale as never })}
       </Link>
     </div>

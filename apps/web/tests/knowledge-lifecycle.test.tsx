@@ -131,6 +131,8 @@ test('dirty draft prevents trash; review locks editing and an uncertain command 
   try {
     const view = await page.mount(address, ops, admitted);
     const title = await view.findInput('Document title');
+    const tools = document.querySelector('#knowledge-publication')!.closest('details')!;
+    await view.click(tools.querySelector('summary')!);
     await view.setInput(title, 'Unsaved title');
     expect(view.button('Move document to trash').disabled).toBe(true);
     await view.setInput(title, head.title);
@@ -142,6 +144,8 @@ test('dirty draft prevents trash; review locks editing and an uncertain command 
     await view.click(view.button('Move document to trash'));
     await view.click(view.button('Confirm move to trash'));
     await view.findText('The command outcome is unknown.');
+    await view.click(tools.querySelector('summary')!);
+    expect(tools.open).toBe(true);
     expect(title.disabled).toBe(true);
     await view.click(view.button('Retry exact command'));
     await view.findText('Document in trash');
