@@ -5656,6 +5656,49 @@ and the full compiler and quality passes remain open at this revision.
 [C output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-peer-final/native-c.log) ·
 [C terminal receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-peer-final/native-c.jsonl)
 
+##### Include the original requester in the FINAL observation
+
+The C standard mix on `cc8bdbce28c3b` recorded 68,835.29
+first-page permit-ms during the 20-second offer and 540 exact
+first pages through drain. Scaling that price linearly to 150
+first pages/s consumes 19.12 of the 32 Normal permits before
+retained pages, linked Details, ordinary Details and Create.
+Fixing all 81 continuation restarts in that same fixed ledger
+could recover at most 4.05 journeys/s. Turning every observed
+first page into a timely journey would still cap that offer at
+27 journeys/s. This prioritizes lowering paid first-page work.
+[C control pricing](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-final-leader-access/control-price.json) ·
+[Price reducer](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-final-leader-access/price-control.py)
+
+`a592871fdaa5f` includes the leader in the existing FINAL
+Global Context observation when the prepared native Access
+check is eligible and the roster has peers. The same installed
+authorizer evaluates each original's own deadline and request
+evidence. The leader is evaluated first, after the native
+exposure check. A refusal stops disclosure before peers are
+evaluated. A custom authorizer retains its independent call.
+The grouped native case requires one Access submission on
+the same Source FINAL client and distinct retained cursors.
+
+C `mxj47jgx-866f7190` ran both selected Access checks and the
+mounted Book journey on durable PostgreSQL. The Access checks
+passed 11 assertions. The first mounted attempt passed the
+cohort SQL and cursor assertions, then stopped after 349
+assertions when an independent request for the withdrawal
+test's starting cursor saw Subject home 2068 move from
+position 66 to 67 during current validation. The route
+returned 409 at `subject_home_position_changed`. The runner's
+single retry passed the mounted journey with 475 assertions.
+It covered the exact first page, retained page, linked Detail,
+current denial and withdrawal, lost reply, Create replay,
+and both publishing and recovery paths. The two-to-one
+submission reduction is measured on the qualifying grouped
+closure. Mixed capacity remains unmeasured on this change.
+Formatting and lint passed for all five changed files.
+[Selected C command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-final-leader-access/run-c.sh) ·
+[C output and both attempts](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-final-leader-access/native-c.log) ·
+[C terminal receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-final-leader-access/native-c.jsonl)
+
 #### Identify repeated Book closing transactions
 
 The same C mixed trace contains 181 serialized FINAL transactions
