@@ -8,7 +8,7 @@ import {
 } from '../community/community-driver.ts';
 import { aliasProperty, correctCharacter, readCharacter } from '../community/character-journey.ts';
 import { replayJourneys, scoreJourneys, type Journey, type Observation } from './support/scheduled-journeys.ts';
-import { sharedSubjectClient } from './support/shared-subject.ts';
+import { settleJourneyEffects, sharedSubjectClient } from './support/shared-subject.ts';
 
 afterAll(closeCommunityDrivers);
 
@@ -69,7 +69,7 @@ test('readers follow a discussion, cited Character and exact saved chapter durin
       expect(confirmed.posts[0]).toMatchObject({ id: target.firstPost.id, viewerReaction: kind });
     };
     // The worker must have delivered the original thread before the clock starts.
-    await driver.settle();
+    await settleJourneyEffects();
     await feed();
     await posts();
     for (const pair of [primary, other]) {
@@ -157,7 +157,7 @@ test('readers follow a discussion, cited Character and exact saved chapter durin
           },
         });
       }
-      await driver.settle();
+      const initial = await settleJourneyEffects();
       const before = await counters();
       const sql = observer.records.length;
       const cpu = process.cpuUsage();
@@ -167,7 +167,7 @@ test('readers follow a discussion, cited Character and exact saved chapter durin
       const usage = process.cpuUsage(cpu);
       const requestsSql = observer.records.length - sql;
       history.push({ phase: name, rows });
-      await driver.settle();
+      const settled = await settleJourneyEffects();
       const drainMs = performance.now() - finished;
       const after = await counters();
       console.info(
@@ -186,7 +186,8 @@ test('readers follow a discussion, cited Character and exact saved chapter durin
           lag,
           elapsedMs: finished - start,
           drainMs,
-          foregroundStatements: requestsSql,
+          statementsDuringVisits: requestsSql,
+          maintenancePending: [initial.maintenance, settled.maintenance],
           processCpuUs: usage,
           partitionAdvance: Number(after.events) - Number(before.events),
           workflowRowsDelta: Number(after.operations) - Number(before.operations),
@@ -220,4 +221,4 @@ test('readers follow a discussion, cited Character and exact saved chapter durin
   } finally {
     await driver.close();
   }
-}, 300_000);
+}, 540_000);
