@@ -102,7 +102,11 @@ test('mixed Subject community deduplicates cards, carries independent continuati
       locale="en"
     />,
   );
-  expect(html.indexOf('Related Realms')).toBeLessThan(html.indexOf('data-feed-kind="discussion"'));
+  expect(html).toContain('href="#subject-community-realms"');
+  expect(html.indexOf('data-feed-kind="discussion"')).toBeLessThan(html.indexOf('id="subject-community-realms"'));
+  expect(html).toContain(`href="${address}/questions"`);
+  expect(html).toContain(`href="${address}/questions?realm=${realm.id}"`);
+  expect(html).toContain(`href="${address}/quotations"`);
   expect(html).toContain(`/en/realms/${realm.id}`);
   expect(html).toContain(
     `/subjects/${quoteId}/the-fox-speaks/quotations?returnTo=${encodeURIComponent(`${visitHref}#subject-community-feed`)}`,
@@ -140,6 +144,9 @@ test('Questions asks only for directly related questions and preserves the selec
       locale="en"
     />,
   );
+  expect(html).toContain(`href="${visitHref}" aria-current="page"`);
+  expect(html).toContain(`href="${address}/discussion"`);
+  expect(html).not.toContain('id="subject-community-realms"');
   const returnHref = `${visitHref}#subject-community-feed`;
   expect(html).toContain(`/publish/${realm.id}/question?returnTo=${encodeURIComponent(returnHref)}`);
   expect(subjectPublicationReturn(returnHref, [subject.id], 'en')).toBe(returnHref);
@@ -147,6 +154,36 @@ test('Questions asks only for directly related questions and preserves the selec
   expect(
     subjectPublicationReturn(`${address}/questions?realmsCursor=foreign#subject-community-feed`, [subject.id], 'en'),
   ).toBeUndefined();
+});
+
+test('Questions keeps the current filter window without assuming permission to ask', async () => {
+  const { client } = feedClient({
+    feed: { entries: [resultRow('question', question)], next: 'later' },
+  });
+  const read = await readSubjectDiscussion(client, {
+    id: subject.id,
+    locale: 'en',
+    view: 'questions',
+    communityCursor: 'second',
+    realm: realm.id,
+  });
+  const visitHref = `${address}/questions?realm=${realm.id}&communityCursor=second`;
+  const html = renderToStaticMarkup(
+    <SubjectDiscussionView
+      read={read}
+      view="questions"
+      base={address}
+      visitHref={visitHref}
+      subjectId={subject.id}
+      selectedRealm={realm.id}
+      locale="en"
+    />,
+  );
+  expect(html).not.toContain('/publish/');
+  expect(html).toContain(`href="${address}/questions?communityCursor=second"`);
+  expect(html).toContain(`href="${address}/questions?realm=${realm.id}&amp;communityCursor=second" aria-current="page"`);
+  expect(html).toContain(`href="${address}/questions?realm=${realm.id}&amp;communityCursor=later#subject-community-feed"`);
+  expect(html).toContain(`subjectReturn=${encodeURIComponent(`${visitHref}#subject-question-${question.id}`)}`);
 });
 
 test('Questions restores only the originating link in a continued Realm window', async () => {

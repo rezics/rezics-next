@@ -6,7 +6,6 @@ export { returnTarget };
 
 export const settingsReturnSections: readonly string[] = [
   '#account',
-  '#account-tools',
   '#display',
   '#notifications',
   '#privacy',

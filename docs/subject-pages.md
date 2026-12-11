@@ -27,8 +27,8 @@ determines the order of information. Each family reuses its existing release, co
   contributor credits, rating, synopsis, editions and other leading facts scroll with the document in the right
   column. The sticky column ends with the two-column region. Both columns then leave the viewport as the full-width
   view navigation arrives. About the author presents the first admitted author in the native author order below
-  the tabs. The title byline and Credits view retain the other admitted credits. Related works and community
-  content remain below the tabs. Narrow screens use document flow for the same content and actions.
+  the navigation. The title byline and Credits view retain the other admitted credits. Related works and community
+  content remain below the navigation. Narrow screens use document flow for the same content and actions.
   Present the Library state and collection actions as two aligned controls with the same width and height.
   Use the theme's primary fill for Library state and its outline treatment for the collection action. Link to
   hosted reading alongside the other reading destinations.
@@ -41,7 +41,7 @@ determines the order of information. Each family reuses its existing release, co
 
 Principal contributor groups can show multiple independently linked people or organizations, with admitted roles and
 native ordering. Keep Book bibliography, editions and series, Game platforms and releases, and Screen seasons,
-episodes and progress with their existing destination owners. Detailed relations retain canonical tabs when their
+episodes and progress with their existing destination owners. Detailed relations retain canonical links when their
 previews fit. Use only supplied facts, counts, media and action availability.
 
 Dense facts use compact label and value rows with separators between rows. Keep the list flush with its section
@@ -1738,7 +1738,7 @@ Decision: Overview and configured named-view aggregate reads follow the lifetime
 The anonymous Global subview visit asks the public Overview for its canonical
 address before opening the named view. A stale address returns the canonical
 destination and preserves the visit's search and fragment. An admitted Overview
-supplies the frame, tabs and previews to the named-view response. The named view
+supplies the frame, navigation and previews to the named-view response. The named view
 and each continuation still run their own current read and must agree with the
 Overview's Subject and Context. When the Overview supplies a Book type frame,
 the same response carries it. The exact loader Query owns the composed visit.
@@ -1761,22 +1761,24 @@ they voiced or played) when any exist. A character shows Appearances (works, wit
 A Realm-routed page adds nothing to this list; it changes the population of scores, reviews and discussion (see
 [Realm context](#realm-context)).
 
-Repeated previews of the same planned list, including different limits, contribute its strongest supplied count once (an exact total before a lower bound); any unknown total stays unknown, distinct lists add as before, and every preview must independently fit before its tab is hidden.
+Repeated previews of the same planned list, including different limits, contribute its strongest supplied count once (an exact total before a lower bound); any unknown total stays unknown, distinct lists add as before, and every preview must independently fit before its link is hidden.
 
-Views appear in the order above. Each tab shows its count when the count is known. A view whose feature is not open is
-left out, with no panel or notice; its URL redirects to the overview. A view with no data is left out, except Reviews
-and Discussion, whose open reads invite the first contribution when empty. A list view whose items all fit in
-its overview preview, with nothing to filter, has no tab: the overview section shows all of it without a "See all"
-link, and the view's URL still renders. With typical catalogue data (a median work has about five characters, two
-credits and one relation) most subjects show Overview, Reviews, Discussion, Lists and Details, and no tab repeats
-the overview. A template may give a view the vertical's word (Contents is "Episodes" on an anime, "Volumes" on a
-manga). The tab bar stays in view under the top bar while the page scrolls. On narrow screens it scrolls
-horizontally with the active view in sight; it never wraps into several rows.
-The bar is navigation between URLs: ordinary links expose the current page with `aria-current`, and retain native
-keyboard and modified-click behaviour. A defined list whose read is unavailable stays reachable without an invented
-count; a concealed or closed read does not expose a tab. A full-view frame supplies one compact identity. A single
-paged list owns its own heading and continuation; the frame adds a page heading only for documents with several
-groups or without a list heading, and never repeats a list's continuation.
+Separate available destinations from the few links promoted for readers. A closed feature has no link and its
+URL redirects to the overview. Omit empty views except Reviews and Discussion, whose open reads invite the first
+contribution. When an unfiltered list fits in its overview preview, omit its navigation and See all links. Its
+direct URL still renders. Keep a defined but temporarily unavailable list reachable without an invented count.
+
+Promote Overview, one structural destination (Contents, Works or Appearances in that order) and Reviews when
+offered. Outside Books and manga, Discussion can fill the community position when Reviews is absent. Keep the
+remaining admitted links in their original order in More, with their counts when known. More shows the current
+secondary destination by name. A single current link needs no bar unless the reader can also change language.
+A template can label Contents as Episodes or Volumes. On narrow screens the primary links scroll horizontally
+beside More. Keep the bar below the shell header and preserve the Book cover handoff. Use ordinary links with
+`aria-current` for page destinations. Escape closes the current disclosure and restores focus to its control.
+
+A full-view frame supplies one compact identity. A single paged list owns its heading and continuation.
+The frame adds a page heading only for documents with several groups or without a list heading. It never repeats
+a list's continuation.
 
 Relations retain one native page per stream: successful More replaces it, pending or transport failure preserves its exact retry, native refusal removes it, and repeated cursors or 64 successful requests (including the supplied page, excluding retries) require a native first-page restart; empty pages follow their actual continuation and announcements count only the accepted window.
 
@@ -2372,9 +2374,18 @@ Cost:
 
 ## Subject Discussion and Questions
 
-The general Discussion page has a separately paged Realms section above the community feed. An adopted
-Realm can appear in the directory. Subject editors can mark one associated Realm as official and opt in
-dedicated Realms as additional feed sources. Within the feed, opening discussions, reviews, questions and
+Offer Questions alongside the open Discussion preview on the general Subject overview and as a link at the
+mixed feed. It filters that feed at `/questions`. Keep it out of the Subject header. Use the current window
+for the active filter link. A rating question defines a score, and Realm question management configures rating
+questions. Neither belongs in reader Q&A. The overview link adds no feed read and carries no question count.
+
+On wide screens show related Realms beside Discussion. On phones put the feed first and link to the directory
+below it. Each list keeps its own continuation. The Questions page shows only the filtered list. Choosing Ask
+in a related Realm selects the publication place without restricting the list or granting permission to post.
+Switching back to Global keeps the question cursor. Use current publication advice for the composer.
+
+An adopted Realm can appear in the directory. Subject editors can mark one associated Realm as official and
+opt in dedicated Realms as additional feed sources. Within the feed, opening discussions, reviews, questions and
 direct quotations link to their existing details. A Realm with multiple subjects contributes directly
 referenced content through the ordinary Subject index. Questions lists classified openings for the same
 Subject. A reader can ask from that Subject with the selected publication place and return to Questions

@@ -2,6 +2,7 @@ import { useLayoutEffect, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { View } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { revealSubjectView } from '../open-view';
 import { WorkRatingSourcesContext } from '../../../features/pages/work-rating-sources';
 import { animeWorkRatingSources } from '../../work-rating-sources';
 import { m } from '../../../paraglide/messages.js';
@@ -177,7 +178,7 @@ export const Series: Story = {
 
     const activeTab = (view: View) => slot('view-tabs')?.querySelector<HTMLAnchorElement>(`[data-view="${view}"]`);
     await expect(activeTab('overview')).toHaveAttribute('aria-current', 'page');
-    const credits = activeTab('credits')!;
+    const credits = await revealSubjectView(activeTab('credits')!);
     await expect(credits).toHaveAttribute('href', subjectViewHref(anime, locale, 'credits'));
     credits.focus();
     await userEvent.keyboard('{Enter}');
@@ -250,7 +251,7 @@ export const FilmInteractions: Story = {
 
     const details = canvasElement.querySelector<HTMLAnchorElement>('[data-slot="view-tabs"] [data-view="details"]')!;
     await expect(details).toHaveAttribute('href', subjectViewHref(animeSpecial, getLocale(), 'details'));
-    await userEvent.click(details);
+    await userEvent.click(await revealSubjectView(details));
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-slot="view-tabs"] [data-view="details"]')).toHaveAttribute(
         'aria-current',

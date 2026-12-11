@@ -17,10 +17,12 @@ type Owner = {
   identity: object;
   scope: object;
   depth: number;
+  workspace: boolean;
 };
 type ContextNavigation = {
   scope: object;
   active: object | null;
+  workspace: boolean;
   target: HTMLDivElement | null;
   register(owner: Owner): () => void;
   attach(target: HTMLDivElement | null): void | (() => void);
@@ -50,10 +52,21 @@ export function ShellContextNavigationProvider({ children }: { children: ReactNo
     null,
   );
   const value = useMemo(
-    () => ({ scope, active: active?.identity ?? null, target, register, attach }),
+    () => ({
+      scope,
+      active: active?.identity ?? null,
+      workspace: active?.workspace ?? false,
+      target,
+      register,
+      attach,
+    }),
     [scope, active, target, register, attach],
   );
   return <ContextNavigation value={value}>{children}</ContextNavigation>;
+}
+
+export function useShellWorkspaceNavigation() {
+  return useContext(ContextNavigation)?.workspace ?? false;
 }
 
 /** Menu focus work follows route/reader identities even after its physical panel closes. */
@@ -63,7 +76,7 @@ export function useShellContextNavigationMenuScope() {
 }
 
 /** Only the expanded desktop rail or the mounted phone Menu supplies this host. */
-export function ShellContextNavigationOutlet() {
+export function ShellContextNavigationOutlet({ primary, following }: { primary?: ReactNode; following?: ReactNode }) {
   const context = useContext(ContextNavigation);
   const host = useRef<HTMLDivElement | null>(null);
   const previousOwner = useRef(context?.active);
@@ -79,10 +92,18 @@ export function ShellContextNavigationOutlet() {
     if (previousOwner.current && previousOwner.current !== context?.active) dismissMenuForNavigation(host.current);
     previousOwner.current = context?.active;
   }, [context?.active]);
-  return <div ref={ref} data-shell-context-navigation-host className="min-w-0 empty:hidden" />;
+  return (
+    <>
+      {!context?.workspace && primary}
+      <div ref={ref} data-shell-context-navigation-host className="min-w-0 empty:hidden" />
+      {!context?.workspace && following}
+    </>
+  );
 }
 
 export type ShellContextNavigationProps = {
+  /** Give an admitted workspace the whole rail or phone navigation menu. */
+  workspace?: boolean | undefined;
   /** When the destination itself is the contents page, show its single navigation in the document. */
   documentOutlet?: HTMLElement | null | undefined;
   label: string;
@@ -160,16 +181,16 @@ export function useShellContextNavigationSelection(lifetime?: object) {
  * Declare navigation next to the reading/editing canvas, inside its existing reader and data providers.
  * The portal retains that React ancestry and disappears with the consumer's admission or lifetime.
  */
-export function ShellContextNavigation({ label, children, documentOutlet }: ShellContextNavigationProps) {
+export function ShellContextNavigation({ label, children, documentOutlet, workspace }: ShellContextNavigationProps) {
   const context = useContext(ContextNavigation);
   if (!context)
     return (
-      <ContextNavigationRegion label={label} standalone>
+      <ContextNavigationRegion label={label} workspace={workspace} standalone>
         {children}
       </ContextNavigationRegion>
     );
   return (
-    <HostedContextNavigation context={context} label={label} documentOutlet={documentOutlet}>
+    <HostedContextNavigation context={context} label={label} documentOutlet={documentOutlet} workspace={workspace}>
       {children}
     </HostedContextNavigation>
   );
@@ -178,6 +199,7 @@ export function ShellContextNavigation({ label, children, documentOutlet }: Shel
 function HostedContextNavigation({
   context,
   documentOutlet,
+  workspace = false,
   label,
   children,
 }: ShellContextNavigationProps & { context: ContextNavigation }) {
@@ -185,14 +207,21 @@ function HostedContextNavigation({
   const depth = useRouterState({ select: (state) => state.matches.findIndex((match) => match.routeId === routeId) });
   const [identity] = useState(() => ({}));
   const { register, scope } = context;
+  const ownsRail = workspace && !documentOutlet;
   useLayoutEffect(() => {
-    return register({ identity, scope, depth });
-  }, [register, identity, scope, depth]);
+    return register({ identity, scope, depth, workspace: ownsRail });
+  }, [register, identity, scope, depth, ownsRail]);
 
   const target = documentOutlet ?? context.target;
   if (!target || context.active !== identity) return null;
   return createPortal(
-    documentOutlet ? children : <ContextNavigationRegion label={label}>{children}</ContextNavigationRegion>,
+    documentOutlet ? (
+      children
+    ) : (
+      <ContextNavigationRegion label={label} workspace={workspace}>
+        {children}
+      </ContextNavigationRegion>
+    ),
     target,
   );
 }
@@ -200,6 +229,7 @@ function HostedContextNavigation({
 function ContextNavigationRegion({
   label,
   children,
+  workspace,
   standalone = false,
 }: ShellContextNavigationProps & { standalone?: boolean }) {
   const headingId = useId();
@@ -208,7 +238,7 @@ function ContextNavigationRegion({
     <Region
       aria-labelledby={headingId}
       data-shell-context-navigation
-      className="mt-3 min-w-0 border-t border-sidebar-border pt-3"
+      className={workspace ? 'min-w-0 py-2' : 'mt-3 min-w-0 border-t border-sidebar-border pt-3'}
     >
       <h2 id={headingId} className="mb-2 px-2 text-xs font-semibold wrap-anywhere text-muted-foreground">
         {label}
