@@ -14,6 +14,7 @@ and acceptance check. Use a fresh session and worktree for a new assignment.
 | P1 | [Offline draft preparation](offline-draft.md) | Studio | A phone opens the saved draft during an interrupted update. |
 | P1 | [Following history](following.md) | Home Web | Physical Back restores the same reader's older window. |
 | P1 | [Question previews](question-previews.md) | Subject and Thread Web | Keyboard and touch reach the selected answer and return to the original row. |
+| P1 | [Browse and return in Books](books.md) | Zones, Web and source owners | A shared tag opens its scoped works and a genre narrows that same list. |
 
 ## Conditional work
 
