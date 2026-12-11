@@ -85,6 +85,16 @@ export async function createCharacterAndCredit(stack: NativeWebStack) {
     return subject;
   };
   const original = await current();
+  console.info(
+    'linked-reading-origin',
+    JSON.stringify({
+      character,
+      work,
+      cast,
+      selected: original.statements['schema:url'],
+      type: original.type,
+    }),
+  );
   return { character, work, cast, current, original };
 }
 
@@ -137,6 +147,16 @@ export async function prepareLinkedReading(
   expect(after.statements).toEqual(catalogue.original.statements);
   await trustAccount(stack, (await stack.authPersona('alice')).accountId);
   const title = 'The navigator in the final chapter';
+  const thread = await publishCharacterThread(stack, realmId, catalogue.character.id, title);
+  return { ...catalogue, realmId, thread, discussionPath: `${catalogue.character.path}/discussion?realm=${realmId}` };
+}
+
+export async function publishCharacterThread(
+  stack: NativeWebStack,
+  realmId: string,
+  characterId: string,
+  title: string,
+) {
   const { thread } = await checked<{ thread: Thread }>(
     stack.kernel(
       '/v1/threads',
@@ -145,7 +165,7 @@ export async function prepareLinkedReading(
         headers: headers(),
         body: JSON.stringify({
           placeId: realmId,
-          subjectIds: [catalogue.character.id],
+          subjectIds: [characterId],
           title,
           body: fromPlainText('Which route does Mara take?'),
           licence,
@@ -158,7 +178,7 @@ export async function prepareLinkedReading(
     201,
   );
   expect(thread.title).toBe(title);
-  return { ...catalogue, realmId, thread, discussionPath: `${catalogue.character.path}/discussion?realm=${realmId}` };
+  return thread;
 }
 
 export async function reply(stack: NativeWebStack, threadId: string, text: string, parentId?: string) {

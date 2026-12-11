@@ -343,6 +343,65 @@ for (const boundary of boundaries) {
   });
 }
 
+test('the first vote on a linked reply needs its current slot and revision advice, independently of page totals', async () => {
+  const { authoredReadingPage } = await import('../src/kernel/fake/thread-reading-page');
+  const readerId = viewer().subject;
+  for (const { slot, operation, enabled, stale } of [
+    { slot: null, operation: 'available', enabled: true, stale: false },
+    { slot: 'upvote', operation: 'available', enabled: true, stale: false },
+    { slot: undefined, operation: 'available', enabled: false, stale: false },
+    { slot: null, operation: 'denied', enabled: false, stale: false },
+    { slot: null, operation: 'available', enabled: false, stale: true },
+  ] as const) {
+    const current = page();
+    const reply = current.posts.posts[1]!;
+    if (reply.availability !== 'available') throw new Error('The linked reply must be readable');
+    const { viewerReaction: _viewer, reactions: _counts, ...source } = reply;
+    current.posts.posts[1] = { ...source, ...(slot === undefined ? {} : { viewerReaction: slot }) };
+    const composed = authoredReadingPage(current.thread);
+    composed.viewer = { kind: 'account', id: readerId };
+    composed.actions = {
+      state: 'current',
+      retryable: false,
+      reply: { state: 'denied' },
+      references: [
+        {
+          type: 'content.post',
+          id: reply.id,
+          sourceRevisionId: stale ? id(827) : reply.revisionId,
+          state: 'current',
+          operations: [
+            { action: 'reaction:set', operationId: 'post.set_reaction', state: 'available' },
+            { action: 'reaction:set', operationId: 'post.clear_reaction', state: operation },
+          ],
+        },
+      ],
+    };
+    composed.currentness = { ...composed.currentness, actions: 'current', reactions: 'unavailable' };
+    await paint({ page: { ...current, viewerId: readerId, composed }, readAuthority: {} });
+    const vote = host.querySelector<HTMLButtonElement>(`#post-${reply.id} button[data-slot="reaction-vote-button"]`);
+    expect(vote?.disabled).toBe(!enabled);
+    expect(vote?.getAttribute('aria-label')).toBe(m.reaction_upvote());
+    expect(vote?.getAttribute('aria-pressed')).toBe(String(slot === 'upvote'));
+    expect(vote?.closest('[data-slot="reactions"]')?.querySelector('output')?.textContent).not.toBe('0');
+    expect(requests).toHaveLength(0);
+  }
+});
+
+test('the off-page parent is a direct link with the exact target before any preview read', async () => {
+  await paint();
+  for (const index of [0, 1]) {
+    const parent = context(index).querySelector<HTMLAnchorElement>('a[href*="post="]');
+    expect(parent?.textContent?.trim()).toBe(m.thread_branch_parent_destination());
+    expect(parent?.getAttribute('role')).toBeNull();
+    const destination = new URL(parent!.getAttribute('href')!, 'https://rezics.example');
+    expect(destination.pathname).toContain('/threads/' + props.page.thread.id + '/');
+    expect(destination.searchParams.get('post')).toBe(parentId);
+    expect(destination.hash).toBe('#post-' + parentId);
+  }
+  expect(requests).toHaveLength(0);
+});
+
 test('explicit recovery shares one pending read, refreshes settled previews and supports retry', async () => {
   await paint();
   const current = reader!;

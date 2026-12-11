@@ -13,6 +13,7 @@ import { startNativeWebStack, type NativeWebStack } from './stack.ts';
 
 const lifecycle = new NativeTestLifecycle('production Search startup');
 const matrix = process.env.NATIVE_WEB_STARTUP_MATRIX === '1';
+const registration = matrix && process.env.NATIVE_WEB_REGISTRATION_MATRIX === '1';
 const titles = { en: 'Nightfall', 'zh-Hant': '星河入夢' };
 const network = { offline: false, latency: 40, downloadThroughput: 10_000_000 / 8, uploadThroughput: 2_000_000 / 8 };
 const shell = '[data-shell-header-search]';
@@ -24,11 +25,97 @@ let auth: NativeAuthStack;
 let subjectId: string;
 let compressed: ReturnType<typeof startCompressedPreview>;
 
+async function discoverySample(locale: keyof typeof titles, phase?: string, authorization?: string) {
+  const response = await stack.kernel('/v1/subjects:search', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(authorization && { authorization }) },
+    body: JSON.stringify(discoveryRequest(searchLoaderDeps({ q: titles[locale] }), requestLanguages(locale))),
+  });
+  const body = (await response.json()) as { hits?: { key: { id: string } }[] };
+  const ready = response.ok && body.hits?.some((hit) => hit.key.id === subjectId) === true;
+  const sample = stack.kernelRequests().findLast((request) => request.url === '/v1/subjects:search');
+  const result = { locale, ready, status: response.status, problem: problemCode(body), ...sample?.discovery };
+  if (phase) console.info('search-startup-discovery', JSON.stringify({ phase, ...result }));
+  return result;
+}
+
+/** Registration changes the public population. Keep the existing-member trial and the mutation clock independent. */
+async function registrationRecovery() {
+  const existing = await stack.authPersona('alice', 'renew');
+  let authorization = existing.authorization;
+  const before = await discoverySample('zh-Hant', 'before-registration');
+  const member = await discoverySample('zh-Hant', 'before-registration-member', authorization);
+  if (!before.ready || !member.ready) return 'initial-query-unavailable';
+
+  // Use the native account workflow. No browser route, cookie, extra Search or prior login for the new reader.
+  const start = performance.now();
+  await stack.authPersona('bob');
+  const published = performance.now();
+  const intervalMs = 10_000;
+  const limit = 120;
+  const observations = [];
+  let stable = 0;
+  let refreshed = start;
+  for (let i = 0; i <= limit; i++) {
+    const scheduled = published + i * intervalMs;
+    const remaining = scheduled - performance.now();
+    if (remaining > 0) await Bun.sleep(remaining);
+    if (performance.now() - refreshed >= 180_000) {
+      authorization = (await stack.authPersona('alice', 'renew')).authorization;
+      refreshed = performance.now();
+    }
+    const atMs = performance.now() - published;
+    const guest = await discoverySample('zh-Hant');
+    const reader = await discoverySample('zh-Hant', undefined, authorization);
+    const observation = {
+      atMs,
+      finishedMs: performance.now() - published,
+      guest: {
+        ready: guest.ready,
+        status: guest.status,
+        problem: guest.problem,
+        elapsedMs: guest.elapsedMs,
+        stage: guest.stages?.at(-1),
+      },
+      member: {
+        ready: reader.ready,
+        status: reader.status,
+        problem: reader.problem,
+        elapsedMs: reader.elapsedMs,
+        stage: reader.stages?.at(-1),
+      },
+    };
+    observations.push(observation);
+    stable = guest.ready && reader.ready ? stable + 1 : 0;
+    console.info('search-startup-registration', JSON.stringify({ i, ...observation }));
+    if (stable === 3) break;
+  }
+  const recovered = stable === 3;
+  const ready = recovered ? observations.at(-3) : undefined;
+  console.info(
+    'search-startup-registration-summary',
+    JSON.stringify({
+      registrationMs: published - start,
+      intervalMs,
+      pairs: observations.length,
+      stable,
+      recovered,
+      firstStableMs: ready?.finishedMs,
+      confirmedMs: observations.at(-1)?.finishedMs,
+      refused: observations.filter(({ guest, member }) => !guest.ready || !member.ready).length,
+    }),
+  );
+  return recovered ? 'recovered' : 'unrecovered';
+}
+
 // The search fixture is ready only once the ordinary public page and the discovery index agree on its identity.
 nativeBeforeAll(lifecycle, 720_000, async () => {
   if (matrix) await prepareNativeAuthMessages();
   await prepareBookCatalogueSearch();
   stack = await startNativeWebStack({ bundledClient: true, mixedDiscovery: true, observeDiscovery: true });
+  // The first lookup registers a native account. Create it with the rest of this public population,
+  // so signing in below exercises an existing reader without a simultaneous unrelated registration.
+  if (matrix) await stack.authPersona('alice');
   for (let i = 0; i < 12; i++) {
     const labels = i === 0 ? titles : { en: `Volume ${i}`, 'zh-Hant': `卷冊 ${i}` };
     const response = await stack.kernel(
@@ -46,23 +133,43 @@ nativeBeforeAll(lifecycle, 720_000, async () => {
   }
   const pending = new Set(Object.keys(titles) as (keyof typeof titles)[]);
   const deadline = performance.now() + 180_000;
+  let attempts = 0;
   while (pending.size && performance.now() < deadline) {
+    attempts++;
     for (const locale of pending) {
-      const discovery = await stack.kernel('/v1/subjects:search', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(discoveryRequest(searchLoaderDeps({ q: titles[locale] }), requestLanguages(locale))),
-      });
-      const body = (await discovery.json()) as { hits?: { key: { id: string } }[] };
-      if (discovery.ok && body.hits?.some((hit) => hit.key.id === subjectId)) pending.delete(locale);
+      if ((await discoverySample(locale, attempts % 20 === 1 ? 'preparation' : undefined)).ready)
+        pending.delete(locale);
     }
     if (pending.size) await Bun.sleep(500);
   }
-  console.info('search-startup-ready', JSON.stringify({ pending: [...pending] }));
+  console.info('search-startup-ready', JSON.stringify({ attempts, pending: [...pending] }));
   expect([...pending]).toEqual([]);
-  const home = await stack.request('/en');
-  expect(home.status).toBe(200);
-  expect((await home.text()).includes('data-feed-id=')).toBe(true);
+  // The public feed and Discovery projections advance independently. A missing feed is recorded as a failed
+  // Home sample without suppressing the independent Books or signed-in Search actions.
+  const feedDeadline = performance.now() + 30_000;
+  for (let i = 0; ; i++) {
+    const start = (await stack.sampleKernelRequests()).length;
+    const home = await stack.request('/en');
+    const html = await home.text();
+    const ready = home.ok && html.includes('data-feed-id=');
+    const done = ready || performance.now() >= feedDeadline;
+    if (!i || done) {
+      const feed = (await stack.sampleKernelRequests()).slice(start).find((r) => r.url.startsWith('/v1/feedItems'));
+      console.info(
+        'search-startup-feed',
+        JSON.stringify({
+          attempt: i + 1,
+          status: home.status,
+          ready,
+          catalogue: html.includes('id="home-catalogue"'),
+          feedStatus: feed?.responseStatus,
+          problem: problemCode(feed?.failure?.body),
+        }),
+      );
+    }
+    if (done) break;
+    await Bun.sleep(2000);
+  }
   browser = await chromium.launch();
   lifecycle.register({ label: 'Search Chromium', close: () => browser.close() });
   if (matrix) {
@@ -347,7 +454,7 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
 
 nativeTest(
   'the first Search tap and composition survive hydration and reach the intended Book',
-  1_200_000,
+  registration ? 2_520_000 : 1_200_000,
   async () => {
     const trials: Trial[] = [];
     for (const path of ['home', 'books'] as const) {
@@ -370,6 +477,8 @@ nativeTest(
     }
     const samples: Record<string, unknown>[] = [];
     console.info('search-startup-plan', JSON.stringify({ trials, repeat: matrix }));
+    const signIn = [];
+    let observedLogin = false;
     for (const trial of trials) {
       const phone = trial.device === 'phone';
       const options = {
@@ -382,8 +491,11 @@ nativeTest(
         : await browser.newContext({ ...options, reducedMotion: 'reduce', colorScheme: 'light' });
       try {
         if (trial.member) {
+          if (!observedLogin) signIn.push((await discoverySample(trial.locale, 'before-sign-in')).ready);
           const journey = await auth.signIn('alice', { context, sessionOnly: true });
           await journey.continueOnPage().close();
+          if (!observedLogin) signIn.push((await discoverySample(trial.locale, 'after-sign-in')).ready);
+          observedLogin = true;
           const source = await context.newPage();
           const cdp = await context.newCDPSession(source);
           await cdp.send('Network.clearBrowserCache');
@@ -395,8 +507,23 @@ nativeTest(
         await context.close();
       }
     }
-    expect(
-      samples
+    await stack.injectKernelFailureOnce({
+      method: 'GET',
+      path: '/v1/feedItems',
+      status: 503,
+      body: JSON.stringify({ code: 'dependency_unavailable' }),
+    });
+    const fallback = await stack.request('/en');
+    const html = await fallback.text();
+    const publicRecovery =
+      fallback.ok && html.includes('id="home-catalogue"') && !html.includes('data-feed-source="continue"');
+    console.info('search-startup-recovery', JSON.stringify({ status: fallback.status, publicRecovery }));
+    const recovery = registration ? await registrationRecovery() : undefined;
+    expect({
+      publicRecovery,
+      signIn,
+      recovery,
+      failed: samples
         .filter((entry) => !entry.ok)
         .map(({ path, device, member, input, visit, stage, compression }) => ({
           path,
@@ -407,7 +534,12 @@ nativeTest(
           stage,
           compression,
         })),
-    ).toEqual([]);
+    }).toEqual({
+      publicRecovery: true,
+      signIn: matrix ? [true, true] : [],
+      recovery: registration ? 'recovered' : undefined,
+      failed: [],
+    });
   },
   lifecycle,
 );

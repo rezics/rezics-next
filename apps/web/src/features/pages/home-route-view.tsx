@@ -21,11 +21,13 @@ import type { HomeRealmRequest } from './home-feed-realms';
 import { homeFeedViewer, type FeedInput } from './home-feed-read';
 
 // Keep recovery links in the initial HTML. A healthy feed never needs the full page composer in the browser.
-const HomeCatalogue = createIsomorphicFn()
+const ClientHomeCatalogue = lazy(async () => ({ default: (await import('./home-catalogue')).HomeCatalogue }));
+const homeCatalogue = createIsomorphicFn()
   .server(() => ServerHomeCatalogue)
-  .client(() => lazy(async () => ({ default: (await import('./home-catalogue')).HomeCatalogue })))();
+  .client(() => ClientHomeCatalogue);
 
 export function Home() {
+  const HomeCatalogue = homeCatalogue();
   const locale = getLocale();
   const { data: loaded } = useSuspenseQuery(homePageQuery(locale));
   const sessionSource = readerSessionSource(useQueryClient());

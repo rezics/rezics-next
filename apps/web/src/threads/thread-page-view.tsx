@@ -3,7 +3,7 @@ import { ThreadPublicationPin } from '../community/realm-community/publication-c
 import { subjectPublicationReturn } from '../features/pages/subject-community-navigation';
 import { FavoriteButton, ThreadFavoriteProvider } from '../favorites/entry';
 import { RemovedPost } from './post-removed';
-import { ReplyContext, type ReplyParents } from './reply-context';
+import { ReplyContext, type ReplyParentReader, type ReplyParents } from './reply-context';
 import { draftFetch, InlinePostEditor, SignInPrompt } from './composer';
 import { erasePost, restorePost as restorePostAction, revisePost, type WriteFailure } from './actions';
 import type { ThreadSubject } from './subjects';
@@ -794,7 +794,7 @@ export function ThreadReadingPost({
   onPageRefresh: (reason?: ThreadPageRefreshReason) => Promise<ThreadReadingPage | undefined>;
   onOpeningPostChange: (restored: boolean) => void;
   replyParents: ReplyParents;
-  replyParentReader?: import('../../threads/reply-context').ReplyParentReader | undefined;
+  replyParentReader?: ReplyParentReader | undefined;
   replyCount?: ConversationReplyCount | undefined;
   replyPending: boolean;
   onReply: () => void;
@@ -814,7 +814,9 @@ export function ThreadReadingPost({
     (composedViewerCurrent &&
       threadPageOperation(composed, target, `${target.kind}.set_reaction`, post) === 'available' &&
       threadPageOperation(composed, target, `${target.kind}.clear_reaction`, post) === 'available');
-  const reactionsAvailable = reactionFieldsAvailable && (!composed || composed.currentness.reactions === 'current');
+  const countsAvailable = reactionFieldsAvailable && (!composed || composed.currentness.reactions === 'current');
+  // The member slot can be known before any public total exists. A private vote never establishes a score.
+  const privateVote = signedIn && composed?.viewer.kind === 'account' && canReact && reactionViewerAvailable;
   const [editing, setEditing] = useState(false);
   const [editSelectionLocked, setEditSelectionLocked] = useState(false);
   const [editCitations, setEditCitations] = useState<VoteCitation[] | undefined>();
@@ -1296,10 +1298,11 @@ export function ThreadReadingPost({
           layout="detail"
           origin={{ key: String(lifetime.id), isCurrent: () => current() }}
           reaction={
-            reactionsAvailable
+            countsAvailable || privateVote
               ? {
                   target,
-                  counts,
+                  counts: countsAvailable ? counts : {},
+                  completeCounts: countsAvailable,
                   value,
                   onMutation,
                   personalReady: personalReady && canReact && reactionViewerAvailable,

@@ -1,0 +1,168 @@
+import { expect } from 'bun:test';
+import type { Page } from 'playwright';
+import { publishCharacterThread, type ReadingFixture } from './linked-reading-fixture.ts';
+import { clickVote } from './linked-reading-reaction.ts';
+import { fixtureKey, nativeFollowingJson } from './native-following-fixture.ts';
+import type { NativeWebStack } from './stack.ts';
+
+type Thread = ReadingFixture['thread'];
+type Feed = {
+  feedItems: { source: string; key: { kind: string; id: string } }[];
+  next: string | null;
+  sources: { following: string };
+};
+
+type Step = (action: string, run: () => Promise<void>) => Promise<void>;
+
+/** The fixture author publishes after the follow. Only production delivery can fill this reader's inbox. */
+export async function prepareFollowing(stack: NativeWebStack, fixture: ReadingFixture) {
+  // These setup identities may outlive their original short-lived bearer during the public browser matrix.
+  for (const actor of ['governor', 'alice', 'bob']) await stack.authPersona(actor, 'renew');
+  await nativeFollowingJson(stack, 'governor', '/v1/platform/exposure/personal_library:open', {
+    method: 'POST',
+    key: fixtureKey(),
+  });
+  await nativeFollowingJson(stack, 'bob', `/v1/follows/${fixture.realmId}`, { method: 'PUT', key: fixtureKey() });
+  const published = [];
+  for (let index = 0; index < 24; index++) {
+    const title = `Tide archive discussion ${index + 1}`;
+    published.unshift(await publishCharacterThread(stack, fixture.realmId, fixture.character.id, title));
+  }
+  const start = performance.now();
+  let attempts = 0;
+  let count = 0;
+  let ready = false;
+  const read = async (cursor?: string) => {
+    const query = new URLSearchParams({ stream: 'following', limit: '20' });
+    if (cursor !== undefined) query.set('cursor', cursor);
+    attempts++;
+    return nativeFollowingJson<Feed>(stack, 'bob', `/v1/feedItems?${query}`);
+  };
+  const matches = (page: Feed, threads: Thread[]) =>
+    page.sources.following === 'ready' &&
+    threads.every((thread, i) => {
+      const row = page.feedItems[i];
+      return row?.source === 'following' && row.key.kind === 'thread' && row.key.id === thread.id;
+    });
+  try {
+    while (performance.now() - start < 120_000) {
+      const first = await read();
+      count = first.feedItems.length;
+      if (
+        first.next &&
+        matches(first, published.slice(0, 20)) &&
+        matches(await read(first.next), published.slice(20))
+      ) {
+        ready = true;
+        return published;
+      }
+      await Bun.sleep(750);
+    }
+    throw new Error('The real worker has not delivered both Following pages in native order');
+  } finally {
+    console.info(
+      'linked-reading-inbox',
+      JSON.stringify({ count, attempts, ready, afterLastPublishMs: performance.now() - start }),
+    );
+  }
+}
+
+async function frame(page: Page) {
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+export async function followAndReturn(
+  stack: NativeWebStack,
+  page: Page,
+  newest: Thread[],
+  device: 'desktop' | 'phone',
+  visit: number,
+  step: Step,
+) {
+  const home = page.locator('[data-home-feed-mounted="true"]');
+  const following = home.getByRole('button', { name: 'Following', exact: true });
+  const rows = home.locator('[data-feed-source="following"]');
+  const title = (thread: Thread) => rows.getByRole('link', { name: thread.title, exact: true });
+  const target = newest[(device === 'phone' ? 10 : 14) + visit]!;
+  const link = title(target);
+  const first = async () => {
+    await title(newest[0]!).waitFor({ state: 'visible' });
+    expect(await following.getAttribute('aria-pressed')).toBe('true');
+    expect(await rows.count()).toBe(20);
+    const ids = await rows.evaluateAll((cells) =>
+      cells.map(
+        (node) =>
+          node
+            .querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"]')
+            ?.pathname.split('/threads/')[1]
+            ?.split('/')[0],
+      ),
+    );
+    expect(ids).toEqual(newest.slice(0, 20).map(({ id }) => id));
+  };
+  await step('following', async () => {
+    await following.click();
+    await first();
+  });
+  await step('next', async () => {
+    await home.getByRole('button', { name: 'Next page', exact: true }).click();
+    await title(newest[20]!).waitFor({ state: 'visible' });
+    expect(await link.count()).toBe(0);
+  });
+  await step('previous', async () => {
+    await page.goBack({ waitUntil: 'commit' });
+    await first();
+  });
+  await link.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  if (device === 'desktop') await link.focus();
+  await frame(page);
+  const position = () =>
+    link.evaluate((node) => {
+      const { top, bottom } = node.getBoundingClientRect();
+      return { focused: node === document.activeElement, top, scrollY, inView: top < innerHeight && bottom > 0 };
+    });
+  const before = await position();
+  expect(before.inView).toBe(true);
+  await step('thread', async () => {
+    if (device === 'desktop') await link.press('Enter');
+    else await link.tap();
+    await page.waitForURL((url) => url.pathname.includes(`/threads/${target.id}/`));
+    await page.locator(`#post-${target.firstPost.id}`).waitFor({ state: 'visible' });
+    await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  });
+  let voteFailure: unknown;
+  try {
+    await step('thread-upvote', async () => {
+      const choice = page
+        .locator(`#post-${target.firstPost.id} [data-slot="reactions"] button[aria-label^="Upvote"]`)
+        .first();
+      await clickVote(page, choice, device);
+      const current = await nativeFollowingJson<{ thread: { viewerReaction: string | null } }>(
+        stack,
+        'bob',
+        `/v1/threads/${target.id}`,
+      );
+      expect(current.thread.viewerReaction).toBe('upvote');
+    });
+  } catch (error) {
+    // A vote failure must not erase the independent Back, focus and scroll observations.
+    voteFailure = error;
+  }
+  await step('back-to-voted-thread', async () => {
+    await page.goBack({ waitUntil: 'commit' });
+    await first();
+    const row = rows.filter({ has: page.getByRole('link', { name: target.title, exact: true }) });
+    const selected = row.locator('button[aria-label^="Upvote"][aria-pressed="true"]');
+    await frame(page);
+    const after = await position();
+    console.info(
+      'linked-reading-return',
+      JSON.stringify({ device, visit, before, after, deltaPx: after.top - before.top }),
+    );
+    if (!voteFailure) await selected.first().waitFor({ state: 'visible' });
+    expect(after.inView).toBe(true);
+    expect(Math.abs(after.top - before.top)).toBeLessThanOrEqual(8);
+    if (before.focused) expect(after.focused).toBe(true);
+    expect(voteFailure).toBeUndefined();
+  });
+}

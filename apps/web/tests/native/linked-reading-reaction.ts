@@ -1,7 +1,43 @@
 import { expect } from 'bun:test';
-import type { Page } from 'playwright';
+import type { Locator, Page, Response } from 'playwright';
 import { problemCode } from './book-catalogue-browser.ts';
 import type { NativeWebStack } from './stack.ts';
+
+/** Wait for the reader's actual voted command, keeping disabled controls and unissued commands observable. */
+export async function clickVote(page: Page, choice: Locator, device: string) {
+  const states: { status: number; command: boolean }[] = [];
+  const observe = (response: Response) => {
+    const request = response.request();
+    if (request.method() !== 'POST' || states.length >= 12) return;
+    states.push({ status: response.status(), command: !!request.headers()['idempotency-key'] });
+  };
+  page.on('response', observe);
+  try {
+    await choice.and(page.locator('button:enabled:not([aria-disabled="true"])')).waitFor({ state: 'visible' });
+    const [response] = await Promise.all([
+      page.waitForResponse((r) => r.request().method() === 'POST' && !!r.request().headers()['idempotency-key']),
+      device === 'phone' ? choice.tap() : choice.click(),
+    ]);
+    expect(await response.finished()).toBeNull();
+    expect(response.ok()).toBe(true);
+    return response;
+  } catch (error) {
+    const votes = await choice
+      .evaluateAll((nodes) =>
+        nodes.map((element) => ({
+          disabled: element.matches(':disabled') || element.getAttribute('aria-disabled') === 'true',
+          pressed: element.getAttribute('aria-pressed'),
+          unavailable: !!element.closest('[data-slot="vote-unavailable"]'),
+          active: document.activeElement === element,
+        })),
+      )
+      .catch(() => []);
+    console.info('linked-reading-vote-failure', JSON.stringify({ device, votes, states }));
+    throw error;
+  } finally {
+    page.off('response', observe);
+  }
+}
 
 /** One real click per transition. Local pressed state, response end and exact private readback are distinct clocks. */
 export async function voteOnReply(stack: NativeWebStack, page: Page, id: string, device: string) {
@@ -24,34 +60,46 @@ export async function voteOnReply(stack: NativeWebStack, page: Page, id: string,
     const mark = `reaction-${action}`;
     const choice = group.locator(`button[aria-label^="${button}"]`);
     await choice.waitFor({ state: 'visible' });
-    await group.evaluate(
-      (root, { mark, value }) => {
-        root.addEventListener(
-          'click',
-          (event) => {
-            if (!event.isTrusted) return;
-            performance.mark(mark);
-            const observer = new MutationObserver(() => {
-              const selected = root.querySelector('[data-slot="reaction-vote-button"][aria-pressed="true"]');
-              const name = selected?.getAttribute('aria-label')?.split(' ')[0]?.toLowerCase() ?? null;
-              if (name !== value) return;
-              observer.disconnect();
-              performance.measure(mark + '-local', mark);
-              requestAnimationFrame(() => requestAnimationFrame(() => performance.measure(mark + '-frame', mark)));
-            });
-            observer.observe(root, { subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
-          },
-          { capture: true, once: true },
-        );
+    // The current member page replaces the public SSR controls. Observe only this target's trusted click
+    // and committed private choice, including when the active row changes during readback.
+    await page.evaluate(
+      ({ id, mark, value, button }) => {
+        const selector = `#post-${CSS.escape(id)} [data-slot="reactions"]`;
+        const start = (event: MouseEvent) => {
+          if (
+            !event.isTrusted ||
+            !(event.target instanceof Element) ||
+            !event.target.closest(`${selector} button[aria-label^="${button}"]`)
+          )
+            return;
+          document.removeEventListener('click', start, true);
+          performance.mark(mark);
+          const observer = new MutationObserver(() => {
+            const group = document.querySelector(selector);
+            if (
+              !group?.querySelector('button[data-slot="reaction-vote-button"]') ||
+              group.closest('[data-slot="vote-unavailable"]')
+            )
+              return;
+            const selected = group.querySelector('button[data-slot="reaction-vote-button"][aria-pressed="true"]');
+            const name = selected?.getAttribute('aria-label')?.split(' ')[0]?.toLowerCase() ?? null;
+            if (name !== value) return;
+            observer.disconnect();
+            performance.measure(mark + '-local', mark);
+            requestAnimationFrame(() => requestAnimationFrame(() => performance.measure(mark + '-frame', mark)));
+          });
+          observer.observe(document, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: ['aria-pressed'],
+          });
+        };
+        document.addEventListener('click', start, true);
       },
-      { mark, value },
+      { id, mark, value, button },
     );
-    const [response] = await Promise.all([
-      page.waitForResponse((r) => r.request().method() === 'POST' && !!r.request().headers()['idempotency-key']),
-      choice.click(),
-    ]);
-    expect(await response.finished()).toBeNull();
-    expect(response.ok()).toBe(true);
+    const response = await clickVote(page, choice, device);
     const timing = response.request().timing();
     const current = await read();
     const privateRead = await page.evaluate((name) => performance.measure(name + '-private', name).duration, mark);

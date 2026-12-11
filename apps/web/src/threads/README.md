@@ -748,6 +748,11 @@ optional References visit cannot hydrate.
 ## Composed current thread page
 
 The existing visit consumes `KernelClient.threads({id})['reading-page'].get` and derives its page type from that method.
+A canonical opening uses the title on the current reading page. An exact reply first resolves its location, then
+uses the same title check. Both paths validate the returned Thread, target and viewer before disclosing a title or
+reading the publication context. An explicit cursor still requires a title check before consuming the cursor, so a
+renamed discussion keeps its redirect even if the former page has expired.
+
 The opening identity, bounded native reply order and opaque continuation stay intact. The composed author map contains
 only identities disclosed by available posts; unavailable authors remain unknown without a second account batch.
 Erased and withheld rows gain no author, date or document fields. Board/Realm context and unrelated editor adapters

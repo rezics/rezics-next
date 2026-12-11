@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { fromPlainText, type DocumentNode } from '@rezics/document';
 import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
 import type { ReadingPage } from '../src/threads/thread-page';
@@ -64,6 +65,7 @@ test('the Web receiver maps the mounted page while preserving a selected reply a
       licence: 'CC0-1.0',
       subjectIds: [],
       boardId,
+      placeId: PAGE_GLOBAL_CONTEXT,
       visibility: 'published',
       securityRevision: '1',
       availability: 'available',
@@ -148,7 +150,6 @@ test('the Web receiver maps the mounted page while preserving a selected reply a
         return failed ? Response.json({ code: 'invalid_cursor' }, { status: 400 }) : Response.json(response);
       }
       if (url.pathname === `/v1/threads/${threadId}`) return Response.json({ thread: response.thread });
-      if (url.pathname === `/v1/audiences/${boardId}`) return Response.json({});
       throw new Error(`Unexpected Kernel read: ${url.pathname}`);
     },
   });
@@ -186,6 +187,38 @@ test('the Web receiver maps the mounted page while preserving a selected reply a
   });
   expect(paths.some((path) => path.startsWith('/v1/accounts'))).toBe(false);
   expect(paths.some((path) => path.startsWith('/v1/media/presentations'))).toBe(false);
+
+  const canonical = async (data: { post?: string; cursor?: string; expectedSlug?: string }) => {
+    const before = paths.length;
+    const result = await loadThreadPage(
+      client,
+      new Request('https://web.test/'),
+      {},
+      { id: threadId, expectedSlug: 'a-reading-page', ...data },
+      { sitekey: '', scriptUrl: '' },
+      'anonymous',
+    );
+    return { result, requests: paths.slice(before) };
+  };
+  const reading = `/v1/threads/${threadId}/reading-page`;
+  const ordinary = await canonical({});
+  expect(ordinary.requests).toEqual([reading]);
+  expect(ordinary.result).toMatchObject({
+    thread: { id: threadId },
+    publicationPlace: { id: PAGE_GLOBAL_CONTEXT, kind: 'global' },
+  });
+  const linked = await canonical({ post: replyId });
+  expect(linked.requests).toEqual([
+    `/v1/threads/${threadId}/posts/${replyId}/location`,
+    reading + '?cursor=selected-reply-cursor',
+  ]);
+  expect(linked.result).toMatchObject({ linkedPostUnavailable: false, thread: { id: threadId } });
+  const stale = await canonical({ expectedSlug: 'old-title' });
+  expect(stale.requests).toEqual([reading]);
+  expect(stale.result).toEqual({ redirect: { id: threadId, title: response.thread.title } });
+  const opaque = await canonical({ expectedSlug: 'old-title', cursor: 'stale-cursor' });
+  expect(opaque.requests).toEqual([`/v1/threads/${threadId}`]);
+  expect(opaque.result).toEqual(stale.result);
 
   // Safe native tombstones disclose no substitute author or timestamp, and sparse pages retain continuation.
   response.replies = {
