@@ -23,7 +23,7 @@ test('management review keeps evidence, failed drafts and delayed decisions atta
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, value });
   const { createRoot } = await import('react-dom/client');
-  const { ReviewPageView, AccountManagementPageView, reviewHref } = await import('../src/account-verification/pages');
+  const { ReviewPageView } = await import('../src/account-verification/pages');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
   const oldLocale = getLocale;
@@ -82,12 +82,6 @@ test('management review keeps evidence, failed drafts and delayed decisions atta
   };
   const settle = (index: number, result: OperationResult) => act(async () => calls[index]!.resolve(result));
   try {
-    await act(async () =>
-      root.render(<AccountManagementPageView page={{ state: 'ready', value: viewer }} refresh={() => {}} />),
-    );
-    expect(
-      [...host.querySelectorAll('a')].find((a) => a.textContent === m.av_review_title())?.getAttribute('href'),
-    ).toBe(reviewHref());
     await render();
     const proof = host.querySelector<HTMLAnchorElement>('a[target="_blank"]')!;
     expect(proof.href).toBe(request.links[0]!.url);

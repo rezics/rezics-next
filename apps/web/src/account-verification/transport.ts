@@ -195,6 +195,30 @@ export async function readLatest(
   }
 }
 
+/** Only the native pending-list read establishes reviewer access. Discard all evidence here. */
+export async function readReviewer(
+  client: KernelClient,
+  authorization: string,
+  discovery: ReadState<string[]>,
+  caller?: AbortSignal,
+): Promise<boolean> {
+  if (discovery.state !== 'ready' || !discovery.value.includes('account.revoke_verification')) return false;
+  try {
+    const result = await withVerificationDeadline(
+      (signal) =>
+        client['verification-requests'].get({
+          headers: { authorization },
+          fetch: { cache: 'no-store', signal },
+          query: { state: 'pending', limit: 1 },
+        }),
+      caller,
+    );
+    return result.status === 200 && !result.error && Array.isArray(result.data?.verificationRequests);
+  } catch {
+    return false;
+  }
+}
+
 export async function readAccount(
   client: KernelClient,
   authorization: string,
@@ -226,27 +250,10 @@ export async function readAccount(
     }
     return { state: 'unavailable' };
   };
-  const reviewerRead = async () => {
-    // The list is the existing governance read authority. Its evidence is discarded on the status page.
-    if (discovery.state === 'ready' && discovery.value.includes('account.revoke_verification')) {
-      try {
-        const result = await withVerificationDeadline(
-          (signal) =>
-            client['verification-requests'].get({
-              headers: { authorization },
-              fetch: { signal },
-              query: { state: 'pending', limit: 1 },
-            }),
-          caller,
-        );
-        return !result.error && !!result.data;
-      } catch {
-        /* A failed current authority read never grants a control. */
-      }
-    }
-    return false;
-  };
-  const [publication, reviewer] = await Promise.all([publicationRead(), reviewerRead()]);
+  const [publication, reviewer] = await Promise.all([
+    publicationRead(),
+    readReviewer(client, authorization, discovery, caller),
+  ]);
   return { account, latest, publication, reviewer, operations: discovery.state === 'ready' ? discovery.value : [] };
 }
 

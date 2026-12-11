@@ -25,27 +25,34 @@ export function viewNavigationHref({ base, realm, returnTo, locale }: ViewNaviga
   return withSubjectVisitReturn(contextHref(subjectUrlForView({ href: base }, view), realm), returnTo ?? '', locale);
 }
 
-const barClass = 'sticky top-[var(--shell-header-height,4rem)] z-30 min-w-0 border-b border-border bg-background';
+const barClass = 'sticky top-[var(--shell-header-height,4rem)] z-30 @container min-w-0 border-b border-border bg-background';
 // The inactive color is the muted foreground: the 60% foreground the component defaults to does not clear 4.5:1.
 const triggerClass =
-  'flex min-h-10 flex-none items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring data-active:border-primary data-active:text-foreground';
+  'flex min-h-11 flex-none items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring data-active:border-primary data-active:text-foreground';
 
-const bookPrimaryViews = ['overview', 'contents', 'reviews'] as const;
+/** Select from the admitted destinations without changing the route inventory or its counts. */
+function readerLinks(tabs: readonly ViewTab[], book: boolean) {
+  const find = (view: View) => tabs.find((tab) => tab.view === view);
+  const structure = book ? find('contents') : (find('contents') ?? find('works') ?? find('appearances'));
+  const community = book ? find('reviews') : (find('reviews') ?? find('discussion'));
+  return [find('overview'), structure, community].filter((tab): tab is ViewTab => !!tab);
+}
 
-/** Subject routes remain links. Book readers surface the regular reading destinations first. */
 export function ViewTabs({
   active,
   book = false,
+  account = false,
   workLanguage,
   ...navigation
 }: ViewNavigation & {
   active: View | 'questions';
   book?: boolean;
+  account?: boolean;
   workLanguage?: { choices: readonly string[]; current: string; choose(language: string): void };
 }) {
   const { tabs, locale, labels } = navigation;
-  const primary = book ? bookPrimaryViews.flatMap((view) => tabs.filter((tab) => tab.view === view)) : tabs;
-  const secondary = book ? tabs.filter(({ view }) => !primary.some((tab) => tab.view === view)) : [];
+  const primary = account ? tabs : readerLinks(tabs, book);
+  const secondary = account ? [] : tabs.filter((tab) => !primary.includes(tab));
   const activeSecondary = secondary.find(({ view }) => view === active);
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -59,12 +66,14 @@ export function ViewTabs({
     }
   }, [active]);
 
+  if (!account && !workLanguage && tabs.length === 1 && tabs[0]?.view === active) return null;
+
   const item = ({ view, count }: ViewTab, overflow = false) => (
     <li key={view} className="flex-none">
       <a
         className={
           overflow
-            ? 'flex min-h-10 items-center justify-between gap-3 rounded-md px-3 text-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-active:bg-muted data-active:font-semibold data-active:text-foreground'
+            ? 'flex min-h-11 items-center justify-between gap-3 rounded-md px-3 py-1 text-sm wrap-anywhere text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-active:bg-muted data-active:font-semibold data-active:text-foreground'
             : triggerClass
         }
         data-view={view}
@@ -93,6 +102,11 @@ export function ViewTabs({
             key={active}
             data-slot="subject-other-views"
             className="group/more relative min-w-0 max-w-[40%] shrink-0"
+            onBlur={(event) => {
+              if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+                event.currentTarget.open = false;
+              }
+            }}
             onKeyDown={(event) => {
               if (event.key !== 'Escape' || !(event.target instanceof Element)) return;
               const outer = event.currentTarget;
@@ -104,7 +118,7 @@ export function ViewTabs({
               open.querySelector('summary')?.focus();
             }}
           >
-            <NativeDisclosureSummary className="no-underline flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-sm px-2.5 text-sm font-medium text-muted-foreground marker:content-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:px-3">
+            <NativeDisclosureSummary className="no-underline flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-sm px-2.5 text-sm font-medium text-muted-foreground marker:content-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:px-3">
               <span className="truncate">
                 {activeSecondary
                   ? labels.names[activeSecondary.view]
@@ -115,12 +129,12 @@ export function ViewTabs({
                 className="size-3.5 shrink-0 transition-transform group-open/more:rotate-180"
               />
             </NativeDisclosureSummary>
-            <ul className="absolute end-0 top-full z-10 mt-1 max-h-[65dvh] min-w-48 max-w-[min(18rem,85vw)] overflow-y-auto rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-lg">
+            <ul className="absolute end-0 top-full z-10 mt-1 max-h-[65dvh] w-[min(18rem,100cqi)] overflow-y-auto rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-lg">
               {secondary.map((tab) => item(tab, true))}
               {workLanguage && (
                 <li className={secondary.length ? 'mt-1 border-t border-border pt-1' : undefined}>
                   <details className="group/languages" data-slot="book-language">
-                    <NativeDisclosureSummary className="no-underline flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md px-3 text-sm font-medium marker:content-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+                    <NativeDisclosureSummary className="no-underline flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-3 text-sm font-medium marker:content-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
                       <Languages aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
                       {m.subject_book_language({}, { locale: locale as never })}
                       <ChevronDown

@@ -5,7 +5,7 @@
  * launch workers or signal processes.
  */
 import { checkSettings, settingsFile, type SettingsOptions } from '../src/config.ts';
-import { readRouting } from '../src/routing.ts';
+import { checkAutomaticRouting, readRouting } from '../src/routing.ts';
 
 function diagnose(source: string, error: unknown): Error {
   const message = (error instanceof Error ? error.message : String(error)).replace(/\s+/g, ' ').trim();
@@ -22,7 +22,7 @@ export function checkLiveConfiguration(options: SettingsOptions = {}): { localFi
     throw diagnose(localFile, error);
   }
   try {
-    readRouting(settings.routingFile, settings.policy?.routing);
+    checkAutomaticRouting(readRouting(settings.routingFile, settings.policy?.routing));
   } catch (error) {
     throw diagnose(settings.routingFile, error);
   }

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { isProtectedRiskPath, matchesPath } from './briefs.ts';
 import { choosePoolWithFallback, type PoolSelectionOptions } from './allowance.ts';
 import { readRouting, retryFallbacks, type RoutingTable } from './routing.ts';
-import { agentAdapter } from './agents.ts';
+import { agentAdapter, DEFAULT_CODEX_MODEL } from './agents.ts';
 import type { AttemptRef, LandingRequest } from './contracts.ts';
 import { recordFlow } from './flow.ts';
 import { launchCommand, workerEnvironment } from './launch.ts';
@@ -37,7 +37,7 @@ export type TrainConflict = AttemptRef & {
 };
 export class TrainResolverInfrastructureError extends Error {}
 /** Resolution keeps dev moving, so its first profile is never held back by a pool's burn ceiling. */
-export const resolverProfile: Profile = { cli: 'codex', model: 'gpt-6.1-sol', effort: 'high', poolClass: 'codex' };
+export const resolverProfile: Profile = { cli: 'codex', model: DEFAULT_CODEX_MODEL, effort: 'high', poolClass: 'codex' };
 /**
  * The routed implementation profiles after the codex profile, in route order. A codex route shares the pool that
  * refused the resolver, so only the other CLIs follow it.

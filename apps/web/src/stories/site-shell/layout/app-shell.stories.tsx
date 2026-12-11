@@ -143,7 +143,7 @@ function WorkspacePreview() {
   const [draft, setDraft] = useState('An unsaved chapter title');
   return (
     <>
-      <ShellContextNavigation label={m.studio_workspace_book_navigation()}>
+      <ShellContextNavigation workspace label={m.studio_workspace_book_navigation()}>
         <ul className="grid min-w-0 gap-1">
           {[m.book_reader_root(), m.book_reader_contents()].map((label, index) => (
             <li key={index}>
@@ -422,6 +422,9 @@ export const CurrentWorkspaceNavigation: Story = {
     }
     const region = await within(document.body).findByRole('region', { name: m.studio_workspace_book_navigation() });
     await expect(region).toBeVisible();
+    const rail = region.closest('nav')!;
+    expect(rail.querySelector('[data-shell-primary-links],[data-shell-navigation-group]')).toBeNull();
+    expect(within(rail).queryByRole('region', { name: m.library_following_heading() })).toBeNull();
     expect(document.querySelectorAll('[data-shell-context-navigation]')).toHaveLength(1);
     expect(main.queryByRole('region', { name: m.studio_workspace_book_navigation() })).toBeNull();
     await expect(within(region).getByRole('link', { name: m.book_reader_root() })).toHaveAttribute(
