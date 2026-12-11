@@ -29,7 +29,11 @@ export function appendSemanticRecordSourceSet(
     }>[];
   }>,
 ): Promise<void>;
-export function sealSemanticRecordSourceSet(tx: CommandTransaction, set: SemanticRecordSourceSet): Promise<void>;
+export function sealSemanticRecordSourceSet(
+  tx: CommandTransaction,
+  set: SemanticRecordSourceSet,
+  options?: Readonly<{ verifyInScopedHistory: boolean }>,
+): Promise<void>;
 export function semanticRecordSourceSetLocator(
   tx: CommandTransaction,
   set: SemanticRecordSourceSet,

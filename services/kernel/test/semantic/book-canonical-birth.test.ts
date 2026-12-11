@@ -114,6 +114,7 @@ test('authored Book birth confirms one native name and captures its full erasure
       const labelCount = Object.keys(labels).length;
       const submissions = trace.records.map(({ statement }) => statement);
       const nativeLabelSeal = labelCount === 1 && !seed;
+      const scopedHistorySeal = nativeLabelSeal || labelCount > 1;
       expect(submissions.filter((statement) => statement === birthGrantSql)).toHaveLength(1);
       expect(submissions.filter((statement) => statement === resourceGrantSql)).toHaveLength(0);
       expect(
@@ -121,7 +122,7 @@ test('authored Book birth confirms one native name and captures its full erasure
       ).toHaveLength(1);
       expect(
         submissions.filter((statement) => statement.includes('INSERT INTO semantic.record_source_set(')),
-      ).toHaveLength(labelCount === 1 ? 0 : 1);
+      ).toHaveLength(0);
       expect(submissions.filter((statement) => statement.startsWith('INSERT INTO semantic.revision ('))).toHaveLength(
         0,
       );
@@ -162,7 +163,7 @@ test('authored Book birth confirms one native name and captures its full erasure
             statement.includes('FROM semantic.record_source_set') && statement.includes('pg_current_xact_id()::text'),
         ),
       ).toEqual([
-        expect.stringContaining(nativeLabelSeal ? 'INSERT INTO core.record_history_source_set' : 'AND sealed'),
+        expect.stringContaining(scopedHistorySeal ? 'INSERT INTO core.record_history_source_set' : 'AND sealed'),
       ]);
       const sourceSet = await admin.query(
         `SELECT s.sealed, s.members, array_agg(m.language ORDER BY m.language COLLATE "C") AS languages
@@ -305,25 +306,35 @@ test('authored Book birth confirms one native name and captures its full erasure
       )
     ).subject.id as string;
     const statement = (id: string, content: unknown) => ({ property: { id }, value: { type: 'value', content } });
+    const bookWithStatements = (name: string) => ({
+      type: 'schema:Book',
+      labels: { en: name },
+      statements: {
+        'schema:keywords': [statement('schema:keywords', tag)],
+        'schema:wordCount': [statement('schema:wordCount', { amount: '+100000', unit: '1' })],
+      },
+    });
+    const scopedSeal = (sql: string) =>
+      sql.includes('INSERT INTO core.record_history_source_set') && sql.includes('s.sealed AND s.native_xid');
     for (const [name, batched] of [
       ['Fresh multi component', true],
       ['Retained multi component', false],
     ] as const) {
       const key = crypto.randomUUID();
-      const input = {
-        type: 'schema:Book',
-        labels: { en: name },
-        statements: {
-          'schema:keywords': [statement('schema:keywords', tag)],
-          'schema:wordCount': [statement('schema:wordCount', { amount: '+100000', unit: '1' })],
-        },
-      };
+      const input = bookWithStatements(name);
       const trace = observeSql(pool);
       const created = await request('POST', '/v1/subjects', input, key).finally(() => trace.close());
       const body = await accepted(created, 201);
       const id = body.subject.id as string;
       const route = routeOf(id)!;
       const writes = trace.records.map(({ statement }) => statement);
+      expect(writes.filter((sql) => sql.includes('FROM semantic.create_subject_and_revision('))).toHaveLength(1);
+      expect(writes.filter((sql) => sql.includes('INSERT INTO semantic.record_source_set('))).toHaveLength(0);
+      expect(writes.filter((sql) => sql.includes('SELECT semantic.seal_record_source_set'))).toHaveLength(1);
+      expect(writes.filter(scopedSeal)).toHaveLength(1);
+      expect(writes.some((sql) => sql.includes('FROM semantic.record_source_set') && sql.includes('AND sealed'))).toBe(
+        false,
+      );
       expect(writes.filter((sql) => sql === initializeComponents['~standard'].query.text)).toHaveLength(1);
       expect(writes.filter((sql) => sql.startsWith('INSERT INTO semantic.subject_page_change('))).toHaveLength(
         batched ? 0 : 3,
@@ -368,9 +379,54 @@ test('authored Book birth confirms one native name and captures its full erasure
         ...(!batched ? [{ owner_key: id, present: false, version: '2', exact_event: true, exact_owner: true }] : []),
         { owner_key: tag, present: true, version: '1', exact_event: true, exact_owner: true },
       ]);
+      const source = await admin.query(
+        `SELECT s.sealed, s.members,
+                count(*) FILTER (WHERE c.artifact_type='command-receipt/v1')::int AS receipts,
+                count(*) FILTER (WHERE c.artifact_type='outbox-event/v1')::int AS events,
+                bool_and(c.original_position IS NOT DISTINCT FROM r.position) AS exact_positions
+         FROM semantic.subject b
+         JOIN semantic.record_source_set s ON (s.partition_no,s.transaction_id)=(b.route/16,b.recorded_transaction_id)
+         JOIN core.receipt r ON (r.partition_no,r.transaction_id)=(s.partition_no,s.transaction_id)
+         JOIN core.record_history_source_set_copy c
+           ON (c.partition_no,c.original_transaction)=(r.partition_no,r.transaction_id)
+         WHERE (b.route,b.subject_id)=($1,$2)
+         GROUP BY s.sealed,s.members`,
+        [route, id],
+      );
+      expect(source.rows).toEqual([
+        { sealed: true, members: 3, receipts: 1, events: expect.any(Number), exact_positions: true },
+      ]);
+      expect(source.rows[0]?.events).toBeGreaterThan(0);
       expect(await accepted(await request('POST', '/v1/subjects', input, key), 201)).toEqual(body);
       expect(await page()).toEqual(published);
     }
+
+    // Suppress the native state change so the History statement must reject an unsealed owner.
+    await admin.query(`
+      CREATE FUNCTION public.refuse_book_source_seal() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RETURN OLD; END $$;
+      CREATE TRIGGER refuse_book_source_seal BEFORE UPDATE ON semantic.record_source_set
+      FOR EACH ROW WHEN (NEW.sealed AND NOT OLD.sealed) EXECUTE FUNCTION public.refuse_book_source_seal()
+    `);
+    const key = crypto.randomUUID();
+    const rejectedName = 'Unsealed Book source';
+    const rejectedInput = bookWithStatements(rejectedName);
+    const refusedTrace = observeSql(pool);
+    try {
+      const refused = await request('POST', '/v1/subjects', rejectedInput, key);
+      expect(refused.status).toBe(500);
+      expect(refusedTrace.records.filter(({ statement: sql }) => scopedSeal(sql))).toHaveLength(1);
+      const bookCount = await admin.query(
+        'SELECT count(*)::int AS count FROM semantic.subject WHERE canonical_name=$1',
+        [rejectedName],
+      );
+      expect(bookCount.rows).toEqual([{ count: 0 }]);
+    } finally {
+      await refusedTrace.close();
+      await admin.query('DROP TRIGGER refuse_book_source_seal ON semantic.record_source_set');
+    }
+    const retried = await accepted(await request('POST', '/v1/subjects', rejectedInput, key), 201);
+    expect(await accepted(await request('POST', '/v1/subjects', rejectedInput, key), 201)).toEqual(retried);
   } finally {
     await fixture.close();
   }

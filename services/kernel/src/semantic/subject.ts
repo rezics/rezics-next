@@ -221,19 +221,15 @@ async function writeSubjectNative(
     (plan?.dataTypes as Record<string, DataType> | undefined) ?? factDataTypes(options.release.release, facts);
   const statementSubjects = [subjectId, ...checked.targets.map((item) => item.id)];
   const label = facts[0];
+  const ordinaryBookBirth =
+    ordinaryCreate !== undefined && authored && type === 'schema:Book' && creationDeclares(tx, options.target);
   // The insert can check its one original when the command has no statement targets.
   const birthActor =
-    ordinaryCreate &&
-    authored &&
-    type === 'schema:Book' &&
-    facts.length === 1 &&
-    label?.kind === 'label' &&
-    checked.targets.length === 0 &&
-    creationDeclares(tx, options.target)
+    ordinaryBookBirth && facts.length === 1 && label?.kind === 'label' && checked.targets.length === 0
       ? (currentCommand(tx).basis?.actorAccountId ?? null)
       : null;
   const initialSourceSet =
-    birthActor === null && !stagedFollowsReservationEnabled(currentCommandResources(tx).pool)
+    !ordinaryBookBirth && !stagedFollowsReservationEnabled(currentCommandResources(tx).pool)
       ? await beginSemanticRecordSourceSet(tx)
       : undefined;
   const itemDetails =
@@ -284,7 +280,7 @@ async function writeSubjectNative(
       ? { language: label.language, slot: label.slot_id, sequence: label.log_seq, body: label.body }
       : undefined;
   const canonicalBookLabels =
-    ordinaryCreate && initializesAuthorship && type === 'schema:Book' && creationDeclares(tx, options.target)
+    ordinaryBookBirth && initializesAuthorship
       ? jsonParameter(
           facts
             .filter((fact) => fact.kind === 'label' && fact.operation === 'assert')
@@ -312,8 +308,9 @@ async function writeSubjectNative(
     return inserted.source_revision;
   };
   let sourceSet: SemanticRecordSourceSet;
-  if (birthActor !== null && nativeLabel) {
-    // A single label has no relation, content or target write before birth.
+  if (ordinaryBookBirth && !finishFollowsReservation && (birthActor === null || nativeLabel)) {
+    // Target and disclosure validation precede birth. A staged topology
+    // mutation or an incomplete native label profile keeps separate allocation.
     sourceSet = await beginSemanticRecordSourceSet(tx, async ({ partition, transaction }) => {
       if (transaction !== transactionId) throw new TypeError('Subject birth source transaction changed');
       const revision = await createInitialRevision(partition);
@@ -473,7 +470,7 @@ async function writeSubjectNative(
     events,
     { initialize: true },
   );
-  await sealSemanticRecordSourceSet(tx, sourceSet);
+  await sealSemanticRecordSourceSet(tx, sourceSet, { verifyInScopedHistory: ordinaryBookBirth });
   return result();
 }
 
