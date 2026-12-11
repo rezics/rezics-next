@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
 import { listSubjectLinks } from '../../src/semantic/links.ts';
 import { newId } from '../../src/route/route.ts';
+import { createRealAccess, subjectIdentityEditor } from './real-access.ts';
 import { checkGrowth, measure, openGrowthDatabase, settle, type GrowthDatabase } from '../support/growth.ts';
 import {
   captureUnforcedIndexes,
@@ -21,29 +22,21 @@ const role = newId(route);
 const arc = newId(route);
 const holder = newId(route + 16);
 const ring = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(84)]]) };
-const actor = {
-  kind: 'account' as const,
-  accountId: newId(route),
-  clientId: 'growth',
-  scopes: ['subject:create'],
-  requestedBy: null,
-  authnEpoch: 1,
-};
 beforeAll(async () => {
   db = await openGrowthDatabase(url);
   const digest = await bootstrapRelease(db.pool, bundledRelease);
+  const editor = await createRealAccess(db.admin, { editor: newId(route) }, ['subject:create']);
+  await editor.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'subject:create');
   for (const [id, at, type] of [
     [anchor, route, 'schema:Person'],
     [holder, route + 16, 'schema:Book'],
   ] as const) {
     await createSubject(db.pool, {
-      actor,
+      ...(await subjectIdentityEditor(db.pool, editor, 'editor')),
       target: { route: at, id },
-      idempotencyKey: id,
       digest: new Uint8Array(32),
       item: { type, labels: { en: id } },
       release: { digest, release: bundledRelease },
-      authorize: async () => true,
     });
   }
 });

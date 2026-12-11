@@ -36,6 +36,7 @@ import readVisibility from '../../src/semantic/read-visibility.sql';
 import { observeSql, type SqlObserver } from '../content/support/sql-observer.ts';
 import { capture, openGrowthDatabase } from '../support/growth.ts';
 import { testRouteKey, TEST_REQUEST_DEADLINE_MS } from '../support/test-kernel.ts';
+import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
 
 const checkpointSql = readCheckpoint['~standard'].query.text;
@@ -48,6 +49,7 @@ const subjectSql = readSubject['~standard'].query.text;
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = createPool(databaseUrl);
+configureTestReceiptKeys(pool);
 const admin = new pg.Pool({ connectionString: databaseUrl, max: 3 });
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(87)]]) };
 const accounts = {

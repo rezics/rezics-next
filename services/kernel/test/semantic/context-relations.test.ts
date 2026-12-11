@@ -627,6 +627,7 @@ test('native relationship preparation separates proposal, decision, selection an
             'rating.aggregate_get',
             'rating.populations_get',
             'subject.list_candidates',
+            'subject.list_source_updates',
           ],
         },
       ],
