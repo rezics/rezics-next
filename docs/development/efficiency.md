@@ -105,7 +105,7 @@ capacity displaced by release. Route failures through existing events and fix re
 [Direct source integration](delivery.md#direct-source-integration) · [Check placement](verification.md#check-placement)
 
 Track allowance per landed outcome and useful product line by Goal, task class and profile. Use short briefs and
-continuations, resume existing source, and change the approach after equivalent failures. Follow controller retry
+handoffs, build on accepted source and change the approach after equivalent failures. Follow controller retry
 limits, routes and pacing. Compare profiles on matched accepted work before changing a default.
 
 Use the routed profile for ambiguous debugging, design, shared contracts, security and money. Exact edits or familiar

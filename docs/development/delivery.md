@@ -5,7 +5,7 @@ allocation. Execution units own implementation. [Brief schema](../../tools/goal/
 
 ## Visible dispatch and continuity
 
-Prefer one named, maintainer-visible native Codex chat per ongoing product lane. Reuse it for follow-ups. Record the
+Start a fresh, maintainer-visible native Codex chat for each new lane. Reuse it during that assignment. Record the
 user journey, owner, write boundary, source revision or check receipt, and next observable acceptance. Count active
 writers from current source and check evidence. Use private consultation to support the visible owner.
 [Routed profiles](efficiency.md#operating-discipline)
@@ -137,8 +137,8 @@ Report specification conflicts with the conflicting outcomes and evidence. Do no
 
 Release acceptance and Goal closure follow [release qualification](release.md).
 
-A wrap-up instruction means checkpoint and pause promptly. Preserve work and write a continuation containing current
-state, owner links, blockers and next actions. Resume only when authorized.
+At wrap-up, checkpoint promptly and preserve source and evidence. For retired assignments, follow
+[Goal queue and completion](ownership.md#goal-queue-and-completion).
 
 # Delivery ownership
 

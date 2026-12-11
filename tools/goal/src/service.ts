@@ -1,5 +1,5 @@
 import { defaultPolicy } from './policy.ts';
-import { chmodSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { homedir, userInfo } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -184,18 +184,9 @@ export async function reportServices(
   run = serviceCommand,
   print: (value: string) => void = console.log,
   policy = defaultPolicy.service,
-  stateDirectory?: string,
 ): Promise<number> {
   let failed = false;
   if (action === 'restart') {
-    const handoffPath = stateDirectory ? join(stateDirectory, 'manager-app-servers-handoff.json') : undefined;
-    if (handoffPath) {
-      mkdirSync(stateDirectory!, { recursive: true });
-      writeFileSync(handoffPath, JSON.stringify({ version: 1, requestedAt: Date.now(), requesterPid: process.pid }), {
-        mode: 0o600,
-      });
-      chmodSync(handoffPath, 0o600);
-    }
     const restarted = await run(['systemctl', '--user', 'restart', ...RESIDENT_CODE_UNITS]);
     failed = restarted.code !== 0;
     if (restarted.output.trim()) print(restarted.output.trim());
@@ -293,8 +284,15 @@ export function startHostStallMonitor(
       if (gap < policy.stallMs || at - lastLog < policy.stallLogEveryMs) return;
       lastLog = at;
       const active = [...activeHostOperations.values()].join(', ') || 'none';
-      const overflow = untrackedHostOperations ? `; ${untrackedHostOperations} additional operation names untracked` : '';
-      log(`event-loop stall: ${Math.round(gap)}ms; active operations observed: ${active}${overflow}; last completed: ${lastCompletedHostOperation ?? 'unknown'}; CPU owner unproven`.slice(0, policy.diagnosticCharacters));
+      const overflow = untrackedHostOperations
+        ? `; ${untrackedHostOperations} additional operation names untracked`
+        : '';
+      log(
+        `event-loop stall: ${Math.round(gap)}ms; active operations observed: ${active}${overflow}; last completed: ${lastCompletedHostOperation ?? 'unknown'}; CPU owner unproven`.slice(
+          0,
+          policy.diagnosticCharacters,
+        ),
+      );
     },
     Math.max(10, Math.min(1000, Math.floor(policy.stallMs / 4))),
   );

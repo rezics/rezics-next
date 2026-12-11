@@ -5,12 +5,12 @@ import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join, relative } from 'node:path';
-import { ManagerSessions, type ManagerServices, type ManagerSpec } from './managers.ts';
+
 import { SqliteManagerInbox } from './inbox.ts';
 import { openDb } from './db.ts';
 import { authenticatedManager } from './priority-authority.ts';
 import { nativeUnitContext } from './native-unit-context.ts';
-import { harness, temporaryDirectory } from './test-support.ts';
+import { harness } from './test-support.ts';
 import { historicalManager } from '../test-support/historical-manager.ts';
 
 const cliRuntime = join(import.meta.dir, 'fixtures/cli-runtime.ts');
@@ -79,60 +79,6 @@ async function invokePublicCli(
     new Response(child.stderr).text(),
   ]);
   return { code, stdout, stderr };
-}
-
-function residentHarness() {
-  const temporary = temporaryDirectory();
-  const db = openDb(join(temporary.path, 'state.sqlite'));
-  const inbox = new SqliteManagerInbox(db, temporary.path);
-  const windows: string[] = [];
-  let connections = 0;
-  let completions = 0;
-  const services: ManagerServices = {
-    connect: async () => {
-      connections++;
-      throw new Error('resident sessions must not connect to an app-server');
-    },
-    windows: {
-      register(id) {
-        windows.push(`register:${id}`);
-        return '@1';
-      },
-      unregister(id) {
-        windows.push(`unregister:${id}`);
-      },
-    },
-    checkCompletion: async () => {
-      completions++;
-      return { passed: true, evidencePath: 'unused', summary: 'unused' };
-    },
-    command: ['goal'],
-  };
-  let managers = new ManagerSessions(db, inbox, services);
-  return {
-    temporary,
-    db,
-    inbox,
-    get managers() {
-      return managers;
-    },
-    windows,
-    get connections() {
-      return connections;
-    },
-    get completions() {
-      return completions;
-    },
-    async restart() {
-      await managers.close();
-      managers = new ManagerSessions(db, inbox, services);
-    },
-    async close() {
-      await managers.close();
-      db.close();
-      temporary.close();
-    },
-  };
 }
 
 test.each(['claude', 'codex'] as const)(
@@ -317,10 +263,10 @@ test('resident registration rejects unauthorized callers and atomically replaces
     }
     const stop = await invoke(rootEnv, 'manager', 'stop', 'supermanager');
     expect(stop.code).toBe(1);
-    expect(stop.stderr).toContain('external session');
+    expect(stop.stderr).toContain('are retired');
     const complete = await invoke(rootEnv, 'manager', 'complete', 'supermanager');
     expect(complete.code).toBe(1);
-    expect(complete.stderr).toContain('external session');
+    expect(complete.stderr).toContain('are retired');
 
     const replacement = await register({ CLAUDE_CODE_SESSION_ID: randomUUID() });
     expect(replacement.code).toBe(1);
@@ -414,69 +360,6 @@ test('resident registration rejects unauthorized callers and atomically replaces
   }
 }, 60_000);
 
-test.each(['claude', 'codex'] as const)(
-  '%s resident recovery, watcher dispatch, limits and lifecycle commands never manage the external session',
-  async (provider) => {
-    const s = residentHarness();
-    const sessionId = randomUUID();
-    try {
-      const registered = await s.managers.registerResidentSupermanager('supermanager', sessionId, { provider });
-      expect(registered).toMatchObject({
-        kind: 'resident-supermanager',
-        status: 'running',
-        provider,
-        threadId: sessionId,
-      });
-      const rowBefore = s.db.query('SELECT state FROM manager_sessions WHERE id = ?').get('supermanager') as {
-        state: string;
-      };
-      expect(JSON.parse(rowBefore.state)).toEqual(registered);
-
-      await s.restart();
-      await s.managers.recover();
-      await s.managers.flush();
-      s.inbox.deliver({ managerId: 'supermanager', kind: 'instruction', summary: 'Do not wake a managed session' });
-      await Bun.sleep(2_150);
-      await s.managers.flush();
-      expect(s.managers.get('supermanager')).toEqual(registered);
-      expect(s.connections).toBe(0);
-      expect(s.windows).toEqual([]);
-      expect(s.completions).toBe(0);
-
-      const managerSpec: ManagerSpec = {
-        id: 'supermanager',
-        goal: 'unused',
-        objective: 'unused',
-        brief: 'unused',
-        cwd: s.temporary.path,
-        engine: 'codex',
-        pool: { id: 'unused', codexHome: s.temporary.path },
-        budget: 1,
-        effort: 'low',
-        supermanager: 'supermanager',
-        limits: { turns: 1, turnsWithoutDecision: 1, wallMs: 1000 },
-      };
-      await expect(s.managers.stop('supermanager')).rejects.toThrow('external session');
-      await expect(Promise.resolve().then(() => s.managers.renew('supermanager', managerSpec))).rejects.toThrow(
-        'external session',
-      );
-      await expect(Promise.resolve().then(() => s.managers.completeCommand('supermanager'))).rejects.toThrow(
-        'external session',
-      );
-      await expect(Promise.resolve().then(() => s.managers.complete('supermanager'))).rejects.toThrow(
-        'external session',
-      );
-      await expect(s.managers.claudeTurn('supermanager', true)).rejects.toThrow('external session');
-      await s.managers.wake('supermanager');
-      expect(s.managers.get('supermanager')).toEqual(registered);
-      expect(s.connections).toBe(0);
-      expect(s.windows).toEqual([]);
-      expect(s.completions).toBe(0);
-    } finally {
-      await s.close();
-    }
-  },
-);
 test('native Codex registration refuses a legacy host response that ignored the provider', async () => {
   const h = harness();
   const sessionId = randomUUID();

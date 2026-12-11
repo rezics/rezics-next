@@ -21,8 +21,9 @@ These tracked definitions follow [public scope](../scope.md), which controls whi
 - [Performance](performance.md)
 - [Mature desktop Launcher](launcher.md)
 
-The resident allocates work under phase ownership. Domain names and separate documents identify contracts within
-existing manager and control-plane Goal identities. Library delivery and release proceed independently of closed Commerce.
+The resident allocates [new assignments](../development/tasks/README.md) under phase ownership. Domain names
+identify contracts independently of session identities. Library delivery and release proceed independently of
+closed Commerce.
 [Phase ownership](../development/delivery.md#implementation-and-acceptance)
 
 The completed Kernel foundation lives in its module contract. Semantic includes catalogue work. Adopt a separate
@@ -64,6 +65,5 @@ increment, name its owner and smallest decisive checks. Identify cross-owner rel
 List conditions outside implementation. Keep credentials, contacts and provisioning tasks outside the brief.
 
 Estimate large Goals and find a smaller viable slice before work starts. Update the brief and affected owner documents
-before dispatching changed scope. Point local launch definitions to the tracked brief. Keep continuations to operating
-state and links. At completion, retain useful scope and acceptance links and remove obsolete launch instructions and
+before dispatching changed scope. Link each new task to the tracked brief. Keep runtime state local. At completion, retain useful scope and acceptance links and remove obsolete launch instructions and
 duplicated contracts. [Instruction layers](../development/documentation.md#instruction-layers)

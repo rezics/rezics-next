@@ -219,10 +219,6 @@ function runtime(fixture: Fixture, counts: { handoffs: number; pumps: number }):
     sink: fixture.job,
     queue: fixture.queue,
     landing: (taskId) => landing(fixture, taskId),
-    manager: () => {
-      throw new Error('manager creation is not part of land');
-    },
-    managerServices: {} as IntegrationRuntime['managerServices'],
     managerLand: (taskId, managerId) =>
       requestManagerLanding(taskId, managerId, fixture.store, fixture.queue, (id) => landing(fixture, id)),
     handoffTrain: async () => {

@@ -98,10 +98,12 @@ export async function runNativeUnitCommand(
   }
   if (command === 'prompt') {
     if (!id || rest.length) throw new Error('usage: unit prompt <unit>');
-    const unit = registeredNativeUnits(db).find((candidate) => candidate.id === id);
+    const [unit] = registeredNativeUnits(db, id);
     if (!unit) throw new Error(`Native unit is not registered: ${id}`);
     unitCaller(db, settings, unit);
     const { goal } = readNativeGoal(unit.codexHome, unit.threadId, unit.pane === null);
+    if (goal.goal_id !== unit.goalId || goal.status !== 'active')
+      throw new Error('Native unit Goal changed or is no longer active');
     console.log(
       renderUnitOpening({ goal: goal.objective, brief: readFileSync(unit.briefPath, 'utf8'), cwd: unit.worktree })
         .prompt,
@@ -110,7 +112,7 @@ export async function runNativeUnitCommand(
   }
   if (command === 'status') {
     if (rest.length) throw new Error('usage: unit status [unit]');
-    const units = registeredNativeUnits(db).filter((unit) => !id || unit.id === id);
+    const units = registeredNativeUnits(db, id);
     console.log(JSON.stringify(units, null, 2));
     return 0;
   }
@@ -161,7 +163,7 @@ export async function runNativeUnitCommand(
   if (command === 'context' || command === 'run') {
     if (!id || (command === 'context' && rest.length))
       throw new Error(`usage: unit ${command} <unit>${command === 'run' ? ' [-- <acceptance argv>]' : ''}`);
-    const unit = registeredNativeUnits(db).find((candidate) => candidate.id === id);
+    const [unit] = registeredNativeUnits(db, id);
     if (!unit) throw new Error(`Native unit is not registered: ${id}`);
     unitCaller(db, settings, unit);
     const environment = nativeUnitEnvironment(unit);

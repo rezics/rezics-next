@@ -548,6 +548,8 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
   );
   const { threadId, turnId, itemId, exitCode } = executor;
   const { kind, commit } = source;
+  if (exitCode !== REMOTE_TRANSPORT_FAILURE && exitCode !== 124 && exitCode !== 129 && exitCode !== 130 && exitCode !== 143)
+    throw new Error('check-run-settlement: invalid historical snapshot retirement');
   const reviewedEquivalent = kind === 'reviewed-equivalent';
   const retainedOwnerHistory = kind === 'retained-owner-history';
   const evidence = boundedText(source.evidence, 'source evidence', 1024);
@@ -683,8 +685,10 @@ function validateHistoricalSnapshotRetirement(value: unknown): CheckRunHistorica
     sourceCoverage = { kind, commit, evidence, working };
   } else if (retainedOwnerHistory) {
     sourceCoverage = { kind, commit, evidence, ref: boundedText(source.ref, 'retained owner branch', 255) };
-  } else {
+  } else if (kind === 'exact-history' || kind === 'exact-cherry-pick' || kind === 'reviewed-staged' || kind === 'reviewed-return-source') {
     sourceCoverage = { kind, commit, evidence };
+  } else {
+    throw new Error('check-run-settlement: invalid historical snapshot retirement');
   }
   let unpublishedGit: CheckRunHistoricalSnapshotRetirement['unpublishedGit'];
   if (item.unpublishedGit !== undefined) {
@@ -3822,8 +3826,8 @@ async function main(): Promise<void> {
       const checkRun = await import('./check-run.ts');
       const retired = await checkRun.retireRegisteredHistoricalCheckRunSnapshot(decision, {
         ...stateOptions,
-        ...(upload && { uploadTranscript: transcript }),
-        ...(cancelledRun && { cancelledRunTranscript: transcript }),
+        ...(upload && transcript !== undefined && { uploadTranscript: transcript }),
+        ...(cancelledRun && transcript !== undefined && { cancelledRunTranscript: transcript }),
       });
       const result = usesTranscript
         ? { invocationId: retired.invocationId, snapshotCustody: retired.snapshotCustody }

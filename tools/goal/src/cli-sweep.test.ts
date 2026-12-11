@@ -40,14 +40,6 @@ test('the train and inbox commands do not sweep orphans before they run', async 
         landing() {
           throw new Error('landing is not used by this test');
         },
-        manager() {
-          throw new Error('manager is not used by this test');
-        },
-        managerServices: {
-          windows: { register: () => 'window', unregister() {} },
-          checkCompletion: async () => ({ passed: true, evidencePath: '', summary: '' }),
-          command: ['true'],
-        },
         queue: new SqliteLandingQueue(db, fence),
         inbox: new SqliteManagerInbox(db, stateDirectory),
         train: {
@@ -93,7 +85,6 @@ test('manager and urgent metadata commands skip orphan recovery while dispatch s
     settings: h.settings,
     store: h.store,
     tasks: h.tasks,
-    managerServices: {},
     job: {
       async start(taskId: string) {
         starts.push(taskId);

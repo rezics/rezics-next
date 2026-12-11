@@ -1,0 +1,27 @@
+# Tasks for new assignments
+
+Pick one outcome below. Start from current `dev`, the linked [Goal](../../goals/README.md) and the latest
+matching evidence. Check [public scope](../../scope.md) before assigning work. If the outcome already passes,
+record the receipt with its owner and remove the entry. Otherwise give the remaining work a new task, owner
+and acceptance check. Use a fresh session and worktree for a new assignment.
+
+## Next checks
+
+| Priority | Outcome | Owner | First decisive observation |
+| --- | --- | --- | --- |
+| P0 | [Post report through appeal](moderation.md) | Moderation and Web | The preview submits the exact report and returns its receipt. |
+| P1 | [Profile privacy on Back](profile-return.md) | Profile Web | A restored document drops the withdrawn listing and cursor. |
+| P1 | [Offline draft preparation](offline-draft.md) | Studio | A phone opens the saved draft during an interrupted update. |
+| P1 | [Following history](following.md) | Home Web | Physical Back restores the same reader's older window. |
+| P1 | [Question previews](question-previews.md) | Board and Thread | Keyboard and touch reach the selected answer and return to the original row. |
+
+## Conditional work
+
+- [Deployment and device checks](qualification.md) lists the external conditions for each independent check.
+- [Review older leads](review.md) groups possible gaps by outcome. Check current source and receipts before
+  allocating any implementation. A historical failure alone does not establish a current defect.
+
+Keep one brief per selected outcome here. Include the user-visible result, owner and write boundary, relevant
+contract, prerequisite and smallest decisive check. Keep the [evidence record](../continuous-improvement.md)
+with the owning team. Retire the brief after acceptance. Store temporary IDs, private links and raw runs locally.
+This directory is read by people and agents on assignment. It has no automatic dispatcher.

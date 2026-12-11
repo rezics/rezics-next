@@ -2,10 +2,10 @@
 
 The maintainer decides outcome-changing product choices and can work with owners directly or through a Supermanager.
 The Supermanager coordinates dispatch, evidence and cross-owner dependencies. Each owner runs their Goal, chooses
-the path to acceptance and collaborates directly. Reuse the existing owner and visible session.
+the path to acceptance and collaborates directly. Reuse a visible session only during its active assignment.
 
-Route new project worker sessions through the maintainer's designated Supermanager session. Existing Goals keep
-their owners and authority. Bounded research may use temporary native subagents directly.
+Route new project worker sessions through the maintainer's designated Supermanager session. Start a new assignment
+with its own authority. Bounded research may use temporary native subagents directly.
 
 ## Owner communication
 
@@ -16,8 +16,8 @@ existing safety, tool, release or authority rule.
 
 ## From brief to delivery
 
-1. Assign one owner the outcome, constraints, acceptance and relevant contracts. Reuse the owner's session and
-   worktree for follow-ups. The owner chooses the approach and keeps one integration writer.
+1. Assign one owner the outcome, constraints, acceptance and relevant contracts. Keep follow-ups in the same
+   session and worktree until the assignment closes. The owner chooses the approach and keeps one integration writer.
 2. The owner inspects relevant references and records useful patterns, rejected options and access limits. Before
    implementing a user-facing redesign, share desktop and mobile proposals covering section purpose, data sources
    and empty states. Use real output for native proof. [Reference browser hygiene](#reference-browser-hygiene)
@@ -48,20 +48,15 @@ challenge tab and continue with accessible references. Close only task-owned tab
 
 ## Continuation after a checkpoint
 
-When handing off unfinished work, record the owner, revision, evidence and next source or acceptance step in
-the existing continuation. For a blocked step, name the dependency, its owner and the event that resumes work.
-Reuse pending requests and result events. Send counterexamples to the decision owner.
+For active work, record the owner, revision, evidence and next source or acceptance step. For a blocker, name
+the dependency, its owner and the observation that clears it. Send counterexamples to the decision owner.
 
 ## Goal queue and completion
 
-Keep one project-wide index linked to adopted briefs. Each owner records the current item, status, evidence, blocker
-and next ready item at state changes and before Goal completion. Maintain one bounded native Goal per active owner in
-the existing visible session where supported. Coordinator follow-ups supply evidence, constraints or decisions.
-Preserve the original execution authority and identify the specific blocker if the native Goal cannot run.
-
-At completion, record acceptance and the next ready item in one continuation event keyed by native identity.
-Deduplicate repeated events. Allocate ready backlog first and retain the owner where appropriate. Open a visible owner
-chat only for an independent unowned task and link it from the index.
+Use the [task index](tasks/README.md) for new assignments. On retirement, preserve accepted results in the
+owner record and distill any remaining outcome into a fresh brief. Drop duplicate, superseded and cancelled
+requests. Keep unknown check results with their original receipts. A new task receives its own identity and
+verification. Do not reconnect a retired thread, reuse its grants or import its retry queue.
 
 ## Worktree lifecycle
 
@@ -73,14 +68,5 @@ Use the requested Full Access profile for ordinary owner sessions on the maintai
 read-only work and enforced security boundaries. Use the desktop permission selector or an authorized connection to
 the same app server.
 
-- Set the approved profile explicitly in `thread/start`. For an existing session, use `thread/settings/update` for
-  subsequent turns or specify it in an authorized `thread/resume`.
-- Keep the session and Goal. Read `thread/goal/get` and use native Goal controls to resume only an ordinary paused
-  Goal after its blocker clears.
-- Verify effective permissions on the next admissible turn before reporting readiness. Report unavailable controls.
-
-## Existing Goal installations
-
-Existing manager identities, urgent grants and registered sessions retain their authorization and recovery rules.
-Use these identities for registered operations and use direct ownership for staffing. Report missing authority.
-[Compatibility runbook](supermanager.md)
+Set the approved profile for the new thread and verify effective permissions on its first turn. Report unavailable
+controls. [Goal coordination](supermanager.md)

@@ -301,10 +301,8 @@
       "stateSweepIntervalMs": 60000,
       "codePollMs": 1000,
       "recoveryIntervalMs": 60000,
-      "recoveryReadinessMs": 100,
       "requestTimeoutMs": 60000,
       "requestRetryMs": 25,
-      "decisionAuditTimeoutMs": 500,
       "flowReviewIntervalMs": 3600000,
       "reportTimeoutMs": 150000,
       "reportOverheadMs": 30000,
@@ -363,16 +361,6 @@
       "burnSpanMs": 5400000,
       "nearCeilingPercent": 25,
       "nearCeilingStarts": 2
-    },
-    "manager": {
-      "sleepAlarmPerHour": 10,
-      "sleepHistoryHours": 24,
-      "inboxPollMs": 2000,
-      "fileClockSlackMs": 1000,
-      "continuationBudgetPercent": 90,
-      "continuationCharacters": 8000,
-      "messageWords": 60,
-      "renewalRetryMs": 600000
     },
     "guidance": {
       "longCommandWaitMs": 300000,
@@ -753,9 +741,6 @@
       "journalAgeSeconds": 120,
       "clockSkewSeconds": 1,
       "connectTimeoutSeconds": 15
-    },
-    "windows": {
-      "commandTimeoutMs": 15000
     },
     "completion": {
       "diagnosticCharacters": 1000

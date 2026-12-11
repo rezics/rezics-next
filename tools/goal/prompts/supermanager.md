@@ -6,4 +6,5 @@ Execution units own implementation. Set the identity for control-plane commands:
 export GOAL_MANAGER={{task.id}}
 ```
 
-Use `docs/development/supermanager.md` for allocation and recovery and `docs/development/release.md` for promotion.
+Select new assignments from `docs/development/tasks/README.md`. Never reopen retired tasks.
+Use `docs/development/supermanager.md` for allocation and `docs/development/release.md` for promotion.

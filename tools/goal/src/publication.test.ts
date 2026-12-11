@@ -430,8 +430,6 @@ function runtimeFor(fixture: Fixture, overrides: RuntimeOverrides = {}): Runtime
     },
     sink: { onGateOutcome() {} },
     landing: () => ({}) as never,
-    manager: () => ({}) as never,
-    managerServices: {} as never,
   };
   return runtime as unknown as Runtime;
 }
@@ -1400,7 +1398,13 @@ test('Legacy receiving supports operations-owned records without owner impersona
       OPERATIONS,
     );
     expect(await invoke(fixture, ['publication', 'legacy-receive', String(mismatch)])).toBe(1);
-    const unauthenticated = await sendVersionedOriginal(fixture, 'no-session', 'capture', { identity: null }, OPERATIONS);
+    const unauthenticated = await sendVersionedOriginal(
+      fixture,
+      'no-session',
+      'capture',
+      { identity: null },
+      OPERATIONS,
+    );
     const db = openDb(fixture.dbPath);
     try {
       const inbox = db.query('SELECT event FROM manager_inbox WHERE id=?').get(unauthenticated) as { event: string };

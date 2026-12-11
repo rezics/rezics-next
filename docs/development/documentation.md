@@ -10,7 +10,7 @@ Give each instruction one owner. Keep session openings small and load the owner 
 | Role        | Role templates and [direct ownership](ownership.md)                                         | Only the assigned role                           |
 | Condition   | One mode per fragment under `tools/goal/prompts/conditions/`                                | Only when the condition holds                    |
 | Goal        | Outcome, Done when, scope, owner and decisions in `docs/goals/<goal>.md`                    | Goal authoring and native units                  |
-| Goal state  | Progress, decisions still open and next actions in the native session or short continuation | Resuming a Goal                                  |
+| Goal state  | Progress and next actions in the active session, remaining outcomes in the task index       | Active work and handoff                                  |
 | Task        | Outcome, paths, acceptance, task decisions and owner sections in the brief                  | Worker opening                                   |
 | Reference   | Tracked owner documents, module READMEs, runbooks and skills                                | On demand, by section                            |
 | Local state | Private runtime configuration and operating facts                                           | Only for the assigned operation                  |
@@ -74,7 +74,7 @@ acceptance story and evidence limits. Link those contracts from adjacent owners.
 
 ### Task notes and state
 
-Keep continuations, working notes, screenshots and raw runs untracked in `.temp/`. Untracking changes the index only.
+Write reusable assignments in the [task index](tasks/README.md). Keep working notes, screenshots and raw runs untracked in `.temp/`.
 Give workers the owning section or required facts in their brief. Store reusable decisions in the owner document.
 
 ### Budgets
@@ -99,8 +99,8 @@ and research presented as authority.
 ### Local operating state
 
 Keep sessions, panes, worktrees, allowance and account configuration in untracked controller state. Native unit
-identities and managed tasks are distinct. Keep only facts needed for the current operation and load historical
-continuations only when relevant. Put durable policy and decisions in their existing owner documents.
+identities and managed tasks are distinct. Keep only facts needed for the current operation. Start new assignments
+from current contracts and selected evidence. Put durable policy and decisions in their existing owner documents.
 
 ## Research behind this decision
 

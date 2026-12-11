@@ -10,4 +10,4 @@ description: Use when designing a REZICS feature, adopting a Goal, assigning acc
 - Choose outcome-specific [checks](../../../docs/development/verification.md#check-selection-and-failures) or [review](../../../docs/development/verification.md#review).
 - Qualify and publish a [pinned candidate](../../../docs/development/release.md).
 - Route ownership, reference research, modeling and handoff. [Direct ownership](../../../docs/development/ownership.md)
-- Operate existing Goal runtime identities. [Compatibility runbook](../../../docs/development/supermanager.md)
+- Select [new work](../../../docs/development/tasks/README.md) and [register a native unit](../../../docs/development/supermanager.md#execution-units).

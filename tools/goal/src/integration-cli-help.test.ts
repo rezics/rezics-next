@@ -10,7 +10,6 @@ test('verify and promote help and invalid arguments never call runtime hooks', a
   };
   const runtime = {
     queue: {},
-    managerServices: {},
     promote: async () => calls.push('promote'),
     verify: async () => calls.push('verify'),
   } as unknown as IntegrationRuntime;
@@ -51,6 +50,10 @@ test('retired managed-manager entrypoints cannot access runtime state or service
     ['manager', 'start'],
     ['manager', 'renew'],
     ['manager', 'assign'],
+    ['manager', 'stop', 'web'],
+    ['manager', 'complete', 'web'],
+    ['manager', 'turn-start', 'web'],
+    ['manager', 'turn-end', 'web'],
   ]) {
     await expect(runIntegration(args, runtime)).rejects.toThrow(
       'Managed manager launches and assignments are retired; use unit register for an execution unit',

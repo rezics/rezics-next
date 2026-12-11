@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,9 +6,7 @@ import { reapContainersAsync } from './containers.ts';
 import { dispatchDailyStepAudit } from './flow.ts';
 import { newestWorktreeMtime } from './job.ts';
 import { openDb } from './db.ts';
-import { stopRecordedAppServers } from './manager-host.ts';
-import { defaultPolicy } from './policy.ts';
-import { processGroupCpuTicks, processIdentity, sameProcess, type ProcessIdentity } from './process.ts';
+import { processGroupCpuTicks, processIdentity } from './process.ts';
 import { startHostHeartbeat } from './service.ts';
 import { WorkerStore } from './store.ts';
 
@@ -162,69 +159,3 @@ test('the watchdog ping keeps running while a scheduler pass never finishes', as
   expect(messages[0]).toBe('READY=1');
   expect(pings).toBeGreaterThanOrEqual(3);
 });
-
-test('a replacement host reclaims the previous app-server group, helpers included, before resuming threads', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'goal-host-loop-group-'));
-  const registry = join(root, 'manager-app-servers.json');
-  const leaderFile = join(root, 'leader.pid');
-  const helperFile = join(root, 'helper.pid');
-  // The "app-server" leads its own session and group, as connectPool starts it, and starts a helper in that group.
-  // `setsid -f` detaches it from this test, so init reaps it: a zombie leader would keep the group visible.
-  const leader = join(root, 'leader.ts');
-  writeFileSync(
-    leader,
-    `import { writeFileSync } from 'node:fs';
-const helper = Bun.spawn([process.execPath, '-e', 'setInterval(() => {}, 1000)'], { stdio: ['ignore', 'ignore', 'ignore'] });
-writeFileSync(${JSON.stringify(helperFile)}, String(helper.pid));
-writeFileSync(${JSON.stringify(leaderFile)}, String(process.pid));
-setInterval(() => {}, 1000);
-`,
-  );
-  const started = spawnSync('setsid', ['-f', process.execPath, leader], { stdio: 'ignore' });
-  expect(started.status).toBe(0);
-  let identity: ProcessIdentity | null = null;
-  let helperPid = 0;
-  try {
-    for (let attempt = 0; attempt < 300 && !(identity && helperPid); attempt++) {
-      if (!identity) {
-        const pid = Number(
-          await Bun.file(leaderFile)
-            .text()
-            .catch(() => ''),
-        );
-        identity = pid ? processIdentity(pid) : null;
-      }
-      if (!helperPid)
-        helperPid =
-          Number(
-            await Bun.file(helperFile)
-              .text()
-              .catch(() => ''),
-          ) || 0;
-      if (!(identity && helperPid)) await Bun.sleep(20);
-    }
-    expect(identity).not.toBeNull();
-    expect(identity!.group).toBe(identity!.pid);
-    expect(processIdentity(helperPid)?.group).toBe(identity!.group);
-    writeFileSync(registry, JSON.stringify([identity]));
-    await stopRecordedAppServers(registry, defaultPolicy.appServer);
-    // Both were gone before stop returned: the caller may resume threads now.
-    expect(sameProcess(identity!)).toBe(false);
-    expect(processIdentity(helperPid)).toBeNull();
-    expect(await Bun.file(registry).exists()).toBe(false);
-  } finally {
-    const pid =
-      identity?.pid ??
-      Number(
-        await Bun.file(leaderFile)
-          .text()
-          .catch(() => ''),
-      );
-    if (pid > 0) {
-      try {
-        process.kill(-pid, 'SIGKILL');
-      } catch {}
-    }
-    rmSync(root, { recursive: true, force: true });
-  }
-}, 30_000);

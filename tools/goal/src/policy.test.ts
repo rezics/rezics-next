@@ -29,7 +29,6 @@ test('local policy overrides individual leaves and validates configurable notifi
       flow: { alertEveryMs: 25 },
       lifecycle: { conflictWindowRows: 1 },
       provider: { claudeRefreshMs: 25 },
-      manager: { messageWords: 30 },
       routing: { implementation: { maxSteps: 5 } },
       hourlyReport: { reportBytes: 500 },
       storage: { sqliteBusyTimeoutMs: 17 },
@@ -55,7 +54,6 @@ test('local policy overrides individual leaves and validates configurable notifi
       flow: { ...defaults.policy.flow, alertEveryMs: 25 },
       lifecycle: { ...defaults.policy.lifecycle, conflictWindowRows: 1 },
       provider: { ...defaults.policy.provider, claudeRefreshMs: 25 },
-      manager: { ...defaults.policy.manager, messageWords: 30 },
       routing: {
         ...defaults.policy.routing,
         implementation: { ...defaults.policy.routing.implementation, maxSteps: 5 },

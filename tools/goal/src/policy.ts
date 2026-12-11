@@ -78,7 +78,6 @@ export function readControlPolicy(value: unknown = {}): ControlPolicy {
   }
   const policy = merge(defaultPolicy, value, 'policy') as ControlPolicy;
   for (const [label, percent] of [
-    ['manager.continuationBudgetPercent', policy.manager.continuationBudgetPercent],
     ['pacing.alertUnusedPercent', policy.pacing.alertUnusedPercent],
     ['pacing.nearCeilingPercent', policy.pacing.nearCeilingPercent],
   ] as const)

@@ -128,7 +128,6 @@ async function backlogDisposition(
     await runIntegration(['backlog', 'disposition', goal, action], {
       db: f.db,
       stateDirectory: f.state,
-      managerServices: { policy: undefined },
     } as unknown as Parameters<typeof runIntegration>[1]);
     return lines[0]!;
   } finally {
@@ -678,7 +677,9 @@ test('a product task stopped for over an hour without action is cancelled into i
   const receiverNotice = events.find(({ event: delivered }) => delivered.taskId === 'typing');
   expect(receiverNotice?.event.kind).toBe('instruction');
   expect(receiverNotice?.event.summary).toContain('Task owner web or the configured operations manager');
-  expect(receiverNotice?.event.summary).toContain('from an authenticated manager session to reconcile the exact compiler evidence');
+  expect(receiverNotice?.event.summary).toContain(
+    'from an authenticated manager session to reconcile the exact compiler evidence',
+  );
   expect(receiverNotice?.event.summary).toContain('typing-recover typing --expected-attempt 1');
   const unknownOwnerNotice = f.inbox
     .pending('supermanager')

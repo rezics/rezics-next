@@ -208,7 +208,7 @@ test('manager sends are capped at six an hour and 600 characters', () => {
   }
 });
 
-test('only a pending Codex continuation handshake is exempt from the hourly send limit', () => {
+test('a historical continuation message cannot bypass the hourly send limit', () => {
   const t = temporaryDirectory();
   const db = openDb(join(t.path, 'state.sqlite'));
   const inbox = new SqliteManagerInbox(db, t.path, () => Date.UTC(2026, 10, 2, 12));
@@ -233,26 +233,12 @@ test('only a pending Codex continuation handshake is exempt from the hourly send
   try {
     const cap = /web has sent 6 messages in the last hour and the limit is 6/;
     const send = (summary: string, recipient = 'search', kind: 'decision' | 'question' | 'info' = 'decision') => {
-      inbox.assertManagerSend('web', summary, recipient);
+      inbox.assertManagerSend('web', summary);
       inbox.deliver({ managerId: recipient, kind, summary, from: 'web' });
     };
     for (let index = 1; index <= 5; index++) send(`Decision ${index}`);
     send('continuation written');
-    send('Decision 6');
     expect(() => send('Decision 7')).toThrow(cap);
-    expect(() => send('continuation written')).not.toThrow();
-    expect(() => send('continuation written', 'other')).toThrow(cap);
-    expect(() => send('CONTINUATION WRITTEN', 'other', 'question')).toThrow(cap);
-    state.engine = 'claude';
-    save();
-    expect(() => send('continuation written')).toThrow(cap);
-    state.engine = 'codex';
-    state.pendingRenewal = { tokensUsed: 1, oldThreadId: 't', ready: false };
-    save();
-    expect(() => send('continuation written')).toThrow(cap);
-    delete state.pendingRenewal;
-    state.continuationRenewed = true;
-    save();
     expect(() => send('continuation written')).toThrow(cap);
   } finally {
     db.close();

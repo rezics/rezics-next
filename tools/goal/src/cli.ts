@@ -1,6 +1,15 @@
 #!/usr/bin/env bun
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { openDb, openReadOnlyDb } from './db.ts';
 import { checkSettings, createRuntime, loadSettings, settingsFile, type Runtime } from './config.ts';
-import { runIntegration, type IntegrationRuntime, recordManagerCommand } from './integration-cli.ts';
+import { readManagerOwnership } from './manager-ownership.ts';
+import {
+  assertManagerCommand,
+  runIntegration,
+  type IntegrationRuntime,
+  recordManagerCommand,
+} from './integration-cli.ts';
 import { runWorkerCommand, READ_ONLY_WORKER_COMMANDS } from './worker-commands.ts';
 import { parseWorkerCommandArguments, type ParsedWorkerCommandArguments } from './command-arguments.ts';
 import { installPrivate } from './shared-dependencies.ts';
@@ -104,7 +113,7 @@ export async function run(
       }
       if (args[0] === 'status' || args[0] === 'restart' || args[0] === 'logs') {
         const settings = loadSettings();
-        return await reportServices(args[0], undefined, undefined, settings.policy?.service, settings.stateDirectory);
+        return await reportServices(args[0], undefined, undefined, settings.policy?.service);
       }
       throw new Error('usage: goal service install|status|restart|logs');
     } catch (error) {
@@ -138,6 +147,31 @@ export async function run(
   const trainMode = ['land', 'train'].includes(command) ? 'inline' : 'detached';
   let parsedWorkerArguments: ParsedWorkerCommandArguments | undefined;
   try {
+    if (command === 'manager') assertManagerCommand(args[0]);
+    // Registry operations do not need worker history, landing queues or orphan recovery.
+    const managerStatus = command === 'manager' && args[0] === 'status';
+    if ((command === 'unit' || managerStatus) && factory === createRuntime) {
+      if (managerStatus && args.length !== 1) throw new Error('usage: manager status');
+      const settings = loadSettings();
+      const path = join(settings.stateDirectory, 'goal.sqlite');
+      if (!existsSync(path)) {
+        if (args[0] !== 'status') throw new Error('Register the resident before using native units');
+        if (args.length > 2) throw new Error('usage: unit status [unit]');
+        console.log('[]');
+        return 0;
+      }
+      const open = args[0] === 'run' || args[0] === 'register' ? openDb : openReadOnlyDb;
+      const db = open(path, settings.policy?.storage);
+      try {
+        if (managerStatus) {
+          console.log(JSON.stringify(readManagerOwnership(db), null, 2));
+          return 0;
+        }
+        return await runNativeUnitCommand(args, { db, settings });
+      } finally {
+        db.close();
+      }
+    }
     if (workerCommands.includes(command)) parsedWorkerArguments = parseWorkerCommandArguments(command, args);
     const create = () =>
       factory({

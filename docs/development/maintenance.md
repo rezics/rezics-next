@@ -29,6 +29,11 @@ Keep hosts, credentials, accounts, allowances, contacts and local process config
 configuration interfaces without private values. Preserve the shared `.temp/goal` config format for older
 worktrees and check it with their CLI after changing the config or parser.
 
+Before retiring local Goal data, check Git hooks and active service dependencies for paths under the state
+directory. Preserve publication guards, live configuration, check custody and cited evidence. Test both the
+allowed and refused updates of any affected push guard locally. Distill unfinished outcomes into the
+[task index](tasks/README.md) before removing the old registry and queues.
+
 Stop processes through owned task handles or a verified PID and start identity. Do not kill pattern matches or other
 tasks' containers. A lost tool handle is not proof that a process ended.
 

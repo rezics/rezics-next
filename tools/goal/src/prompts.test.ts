@@ -289,7 +289,7 @@ test('resident and worker roles apply operating discipline within their prompt b
   expect(rendered.manifest.overBudget).toEqual(['role', 'opening']);
 });
 
-test('resident opening reads only its assigned brief and an explicit continuation', () => {
+test('resident opening uses only its assigned brief', () => {
   const directory = temporaryDirectory();
   try {
     mkdirSync(join(directory.path, 'docs/goals'), { recursive: true });
@@ -313,11 +313,8 @@ test('resident opening reads only its assigned brief and an explicit continuatio
     expect(rendered.prompt).not.toContain('OLD_DOMAIN_CONTINUATION');
     expect(rendered.prompt).not.toContain('docs/goals/alpha.md');
     expect(rendered.manifest.overBudget).toEqual([]);
-    const continuation = '- Next action: preserve the resident allocation.';
-    writeFileSync(join(directory.path, 'resident-continuation.md'), continuation);
-    const resumed = renderSupermanagerOpening({ ...input, continuationFile: 'resident-continuation.md' });
-    expect(resumed.prompt.split(continuation)).toHaveLength(2);
-    expect(resumed.prompt).not.toContain('OLD_DOMAIN_CONTINUATION');
+    expect(rendered.prompt).toContain('docs/development/tasks/README.md');
+    expect(rendered.prompt).not.toContain('Resident continuation');
   } finally {
     directory.close();
   }

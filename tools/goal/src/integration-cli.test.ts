@@ -199,10 +199,6 @@ test('false integration recovery preserves provenance, reopens the same queue en
       landing() {
         throw new Error('recovery reuses the original queue request');
       },
-      manager() {
-        throw new Error('recovery does not launch a manager');
-      },
-      managerServices: {},
     } as unknown as IntegrationRuntime;
     const args = ['recover', 'false-integration', task.id, '1'];
     expect(await runIntegration(args, runtime)).toBe(0);

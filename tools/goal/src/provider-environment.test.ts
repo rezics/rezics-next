@@ -1,19 +1,13 @@
 import { expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
-import { appendFileSync, chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { connectPool, StdioAppServer, type AppServer } from './app-server.ts';
-import { SqliteManagerInbox } from './inbox.ts';
-import { ManagerSessions, type ManagerSpec } from './managers.ts';
+import { connectPool } from './app-server.ts';
+import { type ManagerSpec } from './managers.ts';
 import { authenticatedManager } from './priority-authority.ts';
-import { runWorkerCommand } from './worker-commands.ts';
 import { launchCommand, workerEnvironment } from './launch.ts';
-import { historicalManager } from '../test-support/historical-manager.ts';
-import { ManagerSessionTransport } from './manager-session-transport.ts';
-import { defaultPolicy } from './policy.ts';
-import type { Attempt, Pool } from './types.ts';
-import { harness, markdown, temporaryDirectory } from './test-support.ts';
+import type { Pool } from './types.ts';
+import { temporaryDirectory } from './test-support.ts';
 import { openDb } from './db.ts';
 
 const capturedKeys = [
@@ -277,248 +271,6 @@ test('a fresh worker child receives only its current task and attempt while its 
   }
 });
 
-function runtimeFor(h: ReturnType<typeof harness>) {
-  return { settings: h.settings, db: h.store.db, store: h.store, tasks: h.tasks, drain: async () => {} } as never;
-}
-
-function stoppedAttempt(h: ReturnType<typeof harness>, taskId: string) {
-  const startedAt = new Date().toISOString();
-  const attempt = h.store.nextAttempt({ taskId, attempt: 0 }, (n): Attempt => ({
-    taskId,
-    attempt: n,
-    state: 'exited',
-    profile: { cli: 'codex', model: 'gpt-6-luna', effort: 'high', poolClass: 'codex' },
-    pool: 'fixture',
-    tableVersion: 'fixture',
-    experiment: null,
-    startedAt,
-    endedAt: startedAt,
-    process: null,
-    driver: null,
-    logPath: join(h.settings.stateDirectory, 'runs', taskId, `${n}.jsonl`),
-    evidencePath: join(h.settings.stateDirectory, 'evidence', taskId, String(n)),
-    auxiliaryProcesses: [],
-    session: 'pre-provider-session',
-    fixRound: 0,
-    consulted: false,
-    previousFailure: null,
-    failure: null,
-    escalation: null,
-    before: null,
-    after: null,
-    exitCode: 1,
-    result: 'stopped fixture attempt',
-    blocker: null,
-    approaches: [],
-  }));
-  const ref = { taskId, attempt: attempt.attempt };
-  h.store.updateTask(ref, (task) => {
-    task.state = 'stopped';
-  });
-  return ref;
-}
-
-test('Codex viewer attachment, host recovery, viewer tools and authenticated retry preserve the provider session', async () => {
-  const h = harness();
-  const capturePath = join(h.settings.stateDirectory, 'provider-environment.jsonl');
-  const executable = writeCodex(join(h.settings.stateDirectory, 'bin'));
-  const codexHome = join(h.settings.stateDirectory, 'accounts', 'codex');
-  const claudeHome = join(h.settings.stateDirectory, 'accounts', 'claude');
-  mkdirSync(codexHome, { recursive: true });
-  mkdirSync(claudeHome, { recursive: true });
-  const parent = hostileEnvironment(capturePath, codexHome, claudeHome);
-  parent.PATH = `${dirname(executable)}:${parent.PATH}`;
-  const ownerName = 'fixture';
-  const calls: string[][] = [];
-  let viewerArgv: string[] | undefined;
-  const executeWindow = (argv: string[], cwd: string) => {
-    calls.push(argv);
-    const result = spawnSync(argv[0]!, argv.slice(1), { cwd, env: parent, encoding: 'utf8', timeout: 10_000 });
-    if (result.status !== 0) throw new Error(result.stderr || result.error?.message || 'fake provider viewer failed');
-    viewerArgv = argv;
-  };
-  const inbox = new SqliteManagerInbox(h.store.db, h.settings.stateDirectory);
-  const services = {
-    command: ['goal'],
-    connect: (pool: { id: string; codexHome: string }, onStart?: (identity: any) => void) =>
-      connectPool({ ...pool, executable }, onStart, parent),
-    windows: {
-      register(_id: string, argv: string[], cwd: string) {
-        executeWindow(argv, cwd);
-        return '@provider';
-      },
-      rebindIfStale(_id: string, argv: string[], cwd: string) {
-        const oldRemote = viewerArgv?.indexOf('--remote') ?? -1;
-        const newRemote = argv.indexOf('--remote');
-        if (oldRemote < 0 || newRemote < 0 || viewerArgv?.[oldRemote + 1] === argv[newRemote + 1]) return false;
-        const expected = [...viewerArgv!];
-        expected[oldRemote + 1] = argv[newRemote + 1]!;
-        if (JSON.stringify(expected) !== JSON.stringify(argv)) return false;
-        executeWindow(argv, cwd);
-        return true;
-      },
-      unregister() {},
-    },
-    checkCompletion: async () => ({ passed: false, evidencePath: 'unused', summary: 'not complete' }),
-  };
-  const spec: ManagerSpec = {
-    id: ownerName,
-    goal: ownerName,
-    objective: 'Exercise a controlled provider session',
-    brief: 'Use the provider tool session only for this manager.',
-    cwd: h.root,
-    engine: 'codex',
-    pool: { id: 'codex-test', codexHome, executable },
-    budget: 1000,
-    effort: 'low',
-    supermanager: 'root',
-    limits: { turns: 100, turnsWithoutDecision: 100, wallMs: 60_000 },
-  };
-  const recovered = new ManagerSessions(h.store.db, inbox, services);
-  const transport = new ManagerSessionTransport(services, defaultPolicy.appServer, h.settings.stateDirectory, () => {});
-  try {
-    await withEnvironment(parent, async () => {
-      const originalThread = `thread-${randomUUID()}`;
-      const activeTurnId = `turn-${randomUUID()}`;
-      const started = historicalManager(h.store.db, h.root, {
-        ...spec,
-        status: 'running',
-        threadId: originalThread,
-        activeTurnId,
-        countedTurn: activeTurnId,
-        goalState: { status: 'active', tokensUsed: 0, timeUsedSeconds: 0, tokenBudget: 1000 },
-      });
-      appendFileSync(
-        capturePath,
-        JSON.stringify({ kind: 'codex-turn', threadId: originalThread, turnId: activeTurnId }) + '\n',
-      );
-      await transport.registerCodexViewer(started, originalThread, await transport.client(started.pool));
-      const oldViewer = captured(capturePath).find((value) => value.kind === 'codex-viewer');
-      expect(oldViewer).toBeDefined();
-      expectCleanCodexProcess(oldViewer!.env, codexHome, ownerName);
-
-      const previous = {
-        ...started,
-        threadId: 'archived-provider-session',
-        activeTurnId: null,
-        status: 'complete',
-        startedAt: started.startedAt - 1000,
-        goalState: { status: 'complete', tokensUsed: 250, timeUsedSeconds: 5, tokenBudget: 500 },
-      };
-      const history = [previous];
-      h.store.db
-        .query('UPDATE manager_sessions SET state=? WHERE id=?')
-        .run(JSON.stringify({ ...started, history }), ownerName);
-      const rootSession = randomUUID();
-      await recovered.registerResidentSupermanager('root', rootSession, { provider: 'claude' });
-      expect(recovered.get('root')).toMatchObject({
-        kind: 'resident-supermanager',
-        threadId: rootSession,
-        status: 'running',
-      });
-      await transport.close();
-
-      await recovered.recover();
-      const current = recovered.get(ownerName);
-      expect(current).toMatchObject({
-        id: ownerName,
-        goal: ownerName,
-        budget: 1000,
-        threadId: originalThread,
-        activeTurnId,
-        history,
-        status: 'running',
-      });
-      expect(current.goalState).toMatchObject({ status: 'active', tokenBudget: 1000 });
-
-      const records = captured(capturePath);
-      const appServers = records.filter((value) => value.kind === 'codex-app-server');
-      expect(appServers).toHaveLength(2);
-      for (const record of appServers) expectCleanCodexProcess(record.env, codexHome);
-      const resume = records.find((value) => value.kind === 'codex-rpc' && value.method === 'thread/resume');
-      expect(resume?.params.threadId).toBe(originalThread);
-      const viewers = records.filter((value) => value.kind === 'codex-viewer');
-      expect(viewers).toHaveLength(2);
-      for (const viewer of viewers) expectCleanCodexProcess(viewer.env, codexHome, ownerName);
-      const toolEnvironment = records.filter((value) => value.kind === 'codex-tool').at(-1)?.env as
-        | NodeJS.ProcessEnv
-        | undefined;
-      expect(toolEnvironment?.CODEX_THREAD_ID).toBe(originalThread);
-      expect(toolEnvironment?.CLAUDE_CODE_SESSION_ID).toBeUndefined();
-      expect(authenticatedManager(h.store.db, toolEnvironment!)).toEqual({ id: ownerName, sessionId: originalThread });
-      expect(records.filter((value) => value.method === 'thread/start' || value.method === 'turn/start')).toHaveLength(
-        0,
-      );
-      expect(calls).toHaveLength(2);
-
-      const task = h.tasks.dispatch(h.briefFile);
-      const ref = stoppedAttempt(h, task.id);
-      await runWorkerCommand('priority', ['grant', task.id], {
-        runtime: runtimeFor(h),
-        env: { CLAUDE_CODE_SESSION_ID: rootSession, GOAL_MANAGER: 'root' },
-        print() {},
-      });
-      const ownerEnvironment = { CODEX_THREAD_ID: originalThread, GOAL_MANAGER: ownerName };
-      await runWorkerCommand('priority', [task.id, 'critical'], {
-        runtime: runtimeFor(h),
-        env: ownerEnvironment,
-        print() {},
-      });
-      const critical = h.store.task(task.id);
-      const amendmentPath = join(h.settings.stateDirectory, 'critical-amendment.md');
-      writeFileSync(
-        amendmentPath,
-        markdown.replace('criticalPath: false', 'criticalPath: true') +
-          '\nUse the currently authenticated manager session.\n',
-      );
-      const briefFilesBefore = readdirSyncSafe(join(h.settings.stateDirectory, 'briefs'));
-      const rejected = [
-        { ...ownerEnvironment, CLAUDE_CODE_SESSION_ID: rootSession },
-        { CODEX_THREAD_ID: randomUUID(), GOAL_MANAGER: ownerName },
-        { CODEX_THREAD_ID: originalThread, GOAL_MANAGER: 'wrong-manager' },
-        { GOAL_MANAGER: ownerName },
-      ];
-      for (const env of rejected) {
-        await expect(
-          runWorkerCommand('retry', [task.id, '--brief', amendmentPath], {
-            runtime: runtimeFor(h),
-            env,
-            print() {},
-          }),
-        ).rejects.toThrow('priority changes require an authenticated manager session');
-        expect(h.store.task(task.id)).toEqual(critical);
-        expect(h.store.retryIntent(ref)).toBeUndefined();
-      }
-      expect(readdirSyncSafe(join(h.settings.stateDirectory, 'briefs'))).toEqual(briefFilesBefore);
-
-      await runWorkerCommand('retry', [task.id, '--brief', amendmentPath], {
-        runtime: runtimeFor(h),
-        env: toolEnvironment!,
-        print() {},
-      });
-      const retried = h.store.task(task.id);
-      expect(retried.priorityGrants).toEqual(critical.priorityGrants);
-      expect(retried.priorityHistory).toEqual(critical.priorityHistory);
-      expect(retried.priorityGrants?.[0]).toMatchObject({ consumedBy: ownerName });
-      expect(retried.priorityGrants?.[0]?.revokedAt).toBeUndefined();
-      expect(h.store.attempt(ref).session).toBe('pre-provider-session');
-      expect(h.store.retryIntent(ref)).toMatchObject({ status: 'pending' });
-    });
-  } finally {
-    await recovered.close();
-    await transport.close();
-    h.dispose();
-  }
-}, 20_000);
-
-function readdirSyncSafe(path: string): string[] {
-  try {
-    return readdirSync(path).sort();
-  } catch {
-    return [];
-  }
-}
-
 const fakeClaude = String.raw`#!/usr/bin/env bun
 const { appendFileSync } = require('node:fs');
 const { spawnSync } = require('node:child_process');
@@ -537,7 +289,7 @@ const result = spawnSync(process.execPath, ['-e', code], { env: { ...process.env
 if (result.status !== 0) process.exit(result.status || 1);
 `;
 
-test('Claude fresh worker and resumed operator processes receive the configured account without Codex or caller session markers', async () => {
+test('A fresh Claude worker receives the configured account without Codex or caller session markers', async () => {
   const temporary = temporaryDirectory();
   const capturePath = join(temporary.path, 'claude-provider.jsonl');
   const bin = join(temporary.path, 'bin');
@@ -552,27 +304,6 @@ test('Claude fresh worker and resumed operator processes receive the configured 
   parent.PATH = `${bin}:${parent.PATH}`;
   const dbPath = join(temporary.path, 'state.sqlite');
   const db = openDb(dbPath);
-  const inbox = new SqliteManagerInbox(db, temporary.path);
-  const calls: string[][] = [];
-  let alive = true;
-  const services = {
-    command: ['goal'],
-    windows: {
-      register() {
-        throw new Error('The existing operator session must not register a new viewer');
-      },
-      respawn(_id: string, argv: string[], cwd: string) {
-        calls.push(argv);
-        const result = spawnSync(argv[0]!, argv.slice(1), { cwd, env: parent, encoding: 'utf8', timeout: 10_000 });
-        if (result.status !== 0) throw new Error(result.stderr || result.error?.message || 'fake Claude resume failed');
-      },
-      unregister() {},
-      alive() {
-        return alive;
-      },
-    },
-    checkCompletion: async () => ({ passed: false, evidencePath: 'unused', summary: 'not complete' }),
-  };
   const spec: ManagerSpec = {
     id: 'claude-manager',
     goal: 'claude-manager',
@@ -586,10 +317,8 @@ test('Claude fresh worker and resumed operator processes receive the configured 
     supermanager: 'root',
     limits: { turns: 100, turnsWithoutDecision: 100, wallMs: 60_000 },
   };
-  let managers: ManagerSessions | undefined;
   try {
     await withEnvironment(parent, async () => {
-      managers = new ManagerSessions(db, inbox, services);
       const retired = spawnSync(
         process.execPath,
         [
@@ -648,124 +377,8 @@ test('Claude fresh worker and resumed operator processes receive the configured 
       expect(tool.CLAUDE_CONFIG_DIR).toBe(claudeHome);
       expect(tool.CODEX_THREAD_ID).toBeUndefined();
       expect(authenticatedManager(db, tool)).toBeUndefined();
-
-      const session = randomUUID();
-      historicalManager(db, spec.cwd, { ...spec, status: 'running', threadId: session });
-      alive = false;
-      inbox.deliver({ managerId: spec.id, kind: 'instruction', summary: 'Continue the existing manager session.' });
-      await managers.wake(spec.id);
-      expect(calls).toHaveLength(1);
-      expect(calls[0]).toContain('--resume');
-      expect(calls[0]).toContain(session);
-      const all = captured(capturePath).filter((value) => value.kind === 'claude-provider');
-      expect(all).toHaveLength(2);
-      expect(all[1]?.env).toMatchObject({ CLAUDE_CONFIG_DIR: claudeHome, GOAL_MANAGER: spec.id });
-      expect(all[1]?.env.CLAUDE_CODE_SESSION_ID).toBeUndefined();
-      expect(all[1]?.env.CLAUDE_CUSTOM_RUNTIME_HINT).toBeUndefined();
-      expect(all[1]?.env.CODEX_THREAD_ID).toBeUndefined();
-      expect(all[1]?.env.CODEX_SESSION_ID).toBeUndefined();
-      const resumedTool = captured(capturePath)
-        .filter((value) => value.kind === 'claude-tool')
-        .at(-1)?.env as NodeJS.ProcessEnv;
-      expect(resumedTool.CLAUDE_CODE_SESSION_ID).toBe(session);
-      expect(authenticatedManager(db, resumedTool)).toEqual({ id: spec.id, sessionId: session });
-      expect(managers.get(spec.id)).toMatchObject({ threadId: session, goal: spec.goal, budget: spec.budget });
-      expect(parent.CLAUDE_CODE_SESSION_ID).toBe('inherited-old-claude-session');
-      expect(parent.CODEX_THREAD_ID).toBe('inherited-old-codex-thread');
     });
   } finally {
-    await managers?.close();
-    db.close();
-    temporary.close();
-  }
-}, 15_000);
-
-test('manager recovery, wake races and interruption races forward the configured thread settings', async () => {
-  const temporary = temporaryDirectory();
-  const db = openDb(join(temporary.path, 'state.sqlite'));
-  const log = join(temporary.path, 'rpc.jsonl');
-  const client = new StdioAppServer([process.execPath, join(import.meta.dir, 'fixtures/fake-app-server.ts')], {
-    ...process.env,
-    FAKE_RPC_LOG: log,
-  });
-  let failNext: string | undefined;
-  const connection: AppServer = {
-    request<T>(method: string, params: unknown): Promise<T> {
-      if (method === failNext) {
-        failNext = undefined;
-        return Promise.reject(new Error('fixture turn observation raced the provider'));
-      }
-      return client.request<T>(method, params);
-    },
-    onNotification: (listener) => client.onNotification(listener),
-    close() {},
-  };
-  const inbox = new SqliteManagerInbox(db, temporary.path);
-  const managers = new ManagerSessions(db, inbox, {
-    command: ['goal'],
-    connect: async () => connection,
-    windows: { register: () => '@config', unregister() {} },
-    checkCompletion: async () => ({ passed: false, evidencePath: 'unused', summary: 'not complete' }),
-  });
-  try {
-    await client.initialize();
-    const threadId = 'existing-operator-thread';
-    const activeTurnId = 'existing-operator-turn';
-    const started = historicalManager(db, temporary.path, {
-      status: 'running',
-      threadId,
-      activeTurnId,
-      countedTurn: activeTurnId,
-      waitingForInbox: false,
-      id: 'configured-owner',
-      goal: 'configured-owner',
-      objective: 'Keep the configured settings on every resume',
-      brief: 'Continue the existing provider thread.',
-      cwd: temporary.path,
-      engine: 'codex',
-      pool: { id: 'config', codexHome: temporary.path },
-      budget: 1000,
-      compactTokens: 200000,
-      effort: 'high',
-      supermanager: 'root',
-      limits: { turns: 100, turnsWithoutDecision: 100, wallMs: 60_000 },
-    });
-    await client.request('thread/goal/set', { threadId, status: 'active', tokenBudget: started.budget });
-    await client.request('test/notify', {
-      method: 'turn/started',
-      params: { threadId, turn: { id: activeTurnId, status: 'inProgress' } },
-    });
-    await managers.recover();
-    expect(managers.get(started.id)).toMatchObject({ threadId, activeTurnId });
-    expect(captured(log).filter((record) => record.method === 'turn/start')).toHaveLength(0);
-    failNext = 'turn/steer';
-    inbox.deliver({ managerId: started.id, kind: 'instruction', summary: 'Continue after the turn race' });
-    await managers.wake(started.id);
-    await managers.flush();
-    expect(failNext).toBeUndefined();
-    failNext = 'turn/interrupt';
-    await managers.stop(started.id);
-    expect(failNext).toBeUndefined();
-    const requests = captured(log);
-    const resumes = requests.filter((record) => record.method === 'thread/resume');
-    expect(resumes).toHaveLength(3);
-    const config = { model_reasoning_effort: 'high', model_auto_compact_token_limit: 200000 };
-    for (const resume of resumes)
-      expect(resume.params).toEqual({
-        threadId: started.threadId,
-        approvalPolicy: 'never',
-        sandbox: 'danger-full-access',
-        model: 'gpt-6.1-sol',
-        config,
-      });
-    expect(
-      requests.filter((record) => record.method === 'thread/start' || record.method === 'turn/start'),
-    ).toHaveLength(0);
-    expect(managers.get(started.id)).toMatchObject({ threadId: started.threadId, budget: 1000, compactTokens: 200000 });
-    expect(requests.some((record) => /compact/i.test(record.method))).toBe(false);
-  } finally {
-    await managers.close();
-    await client.close();
     db.close();
     temporary.close();
   }

@@ -8,10 +8,10 @@ Follow the [worktree lifecycle](../../CONTRIBUTING.md#worktree-lifecycle) and us
   [verify affected outcomes](verification.md). [Qualify and publish a pinned candidate](release.md) alongside development.
 - [Assess costly work](efficiency.md#make-each-hour-useful), [investigate delays](efficiency.md#incident-method)
   and [maintain shared tools](maintenance.md).
-- Use the [continuous improvement queue](continuous-improvement.md) for current cross-module priorities and acceptance.
+- Choose [new tasks](tasks/README.md) and check [prior acceptance](continuous-improvement.md) before assignment.
 - Follow [agent conduct](agent-conduct.md) and the [documentation rules](documentation.md) for research and instructions.
-- Use [Goal tooling](../../tools/goal/README.md) for dispatch, routing, task state, integration, promotion and recovery.
-  Use the [manager identity runbook](supermanager.md) for existing runtime registrations.
+- Use [Goal tooling](../../tools/goal/README.md) for dispatch, routing, task state, integration and promotion.
+  Follow [Goal coordination](supermanager.md) for fresh native registrations.
 - For isolated recovery, proof-key rotation and erasure replay before traffic, follow the [database restore procedure](database-restore.md).
 
 ## Commands

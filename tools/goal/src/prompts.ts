@@ -617,7 +617,6 @@ export function renderSupermanagerOpening(input: {
     cwd: string;
     engine: 'codex' | 'claude';
   };
-  continuationFile?: string | undefined;
   command: string;
   policy?: ControlPolicy | undefined;
   promptDirectory?: string | undefined;
@@ -632,14 +631,7 @@ export function renderSupermanagerOpening(input: {
     command: input.command,
   };
   const roleText = collapse(fillTemplate(roleFile.text, view, policy));
-  const continuation = input.continuationFile
-    ? readFileSync(resolve(input.spec.cwd, input.continuationFile), 'utf8')
-    : '';
-  const prompt = [
-    roleText,
-    input.spec.brief ? `## Resident brief\n${input.spec.brief}` : '',
-    continuation.trim() ? `## Resident continuation: ${input.continuationFile}\n${continuation}` : '',
-  ]
+  const prompt = [roleText, input.spec.brief ? `## Resident brief\n${input.spec.brief}` : '']
     .filter(Boolean)
     .join('\n\n');
   const roleBytes = bytes(roleText);

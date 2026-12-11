@@ -1,7 +1,8 @@
 # REZICS continuous improvement queue
 
 The Supermanager and module owners rank work by user impact, reproducible evidence, dependencies and verification cost.
-Prioritize first-public correctness, accessibility and recovery. [Public scope](../scope.md) governs release and activation.
+Use the [task index](tasks/README.md) for new assignments. Prioritize first-public correctness, accessibility and
+recovery. [Public scope](../scope.md) governs release and activation.
 
 Confirm the gap on current `dev` and claim a disjoint write boundary. Land coherent increments through the
 [delivery workflow](delivery.md#direct-source-integration). Close a row with published source and matching acceptance.
@@ -75,8 +76,9 @@ readiness and recording the browser action and native report acknowledgement eve
 
 B `mx7anhw5-2866691d` on `61e2e1f51e33` observed the exact production verification script request, an
 unexpected fixture site key, no token and a disabled Submit. There were no report requests. The bundled native
-fixture supplies a development binding overlay that the production preview does not use. Moderation owns the
-runtime binding correction and retains the exact report, decision and appeal witness.
+fixture supplies a development binding overlay that the production preview does not use. The startup fix in
+`290d54e438daf` binds the fixture key for native preview. Moderation still needs the report receipt, decision
+and appeal witness.
 
 ### CI-READ-01 · Exact quotation return · verified
 

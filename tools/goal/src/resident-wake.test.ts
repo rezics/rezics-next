@@ -193,16 +193,14 @@ test('public CLI authenticates personal consumption; a foreign read and shared l
           return merge();
         },
       },
-      managerServices: {},
     };
-    const host = { async requestHost() {}, async ensureHost() {} };
-    await runInboxCommand(['inbox', 'read', 'supermanager'], runtime, host);
-    await runInboxCommand(['inbox', 'ack', 'supermanager'], runtime, host);
+    await runInboxCommand(['inbox', 'read', 'supermanager'], runtime);
+    await runInboxCommand(['inbox', 'ack', 'supermanager'], runtime);
     expect(residentInboxCursor(f.db, 'supermanager')).toBeUndefined();
     process.env.CODEX_THREAD_ID = 'fixture-thread';
-    await runInboxCommand(['inbox', 'log', '--to', 'supermanager', '--json'], runtime, host);
+    await runInboxCommand(['inbox', 'log', '--to', 'supermanager', '--json'], runtime);
     expect(residentInboxCursor(f.db, 'supermanager')).toBeUndefined();
-    await runInboxCommand(['inbox', 'read', 'supermanager', '--limit', '1'], runtime, host);
+    await runInboxCommand(['inbox', 'read', 'supermanager', '--limit', '1'], runtime);
     expect((pages.at(-1) as { entries: { id: number }[] }).entries.map((entry) => entry.id)).toEqual([1]);
     expect(residentInboxCursor(f.db, 'supermanager')).toBe(1);
   } finally {

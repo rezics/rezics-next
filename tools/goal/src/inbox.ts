@@ -6,7 +6,6 @@ import { watchOrPoll } from './watch-or-poll.ts';
 import { join } from 'node:path';
 import type { ManagerEvent, ManagerEventKind, ManagerInbox } from './contracts.ts';
 import { migrateSharedInbox, sharedInboxFields, type InboxPage } from './inbox-shared.ts';
-import { isPendingContinuationHandshake } from './manager-continuation.ts';
 
 const wakingKinds = new Set<ManagerEventKind>([
   'width',
@@ -175,19 +174,16 @@ export class SqliteManagerInbox implements ManagerInbox {
   }
   /**
    * Refuse a Goal manager's send above six an hour or 600 characters. Call it in the transaction that delivers the
-   * send. Only a pending Codex continuation-renewal handshake is exempt from the hourly cap.
+   * send.
    */
-  assertManagerSend(sender: string, summary: string, recipient?: string): void {
+  assertManagerSend(sender: string, summary: string): void {
     if (summary.length > this.policy.managerMessageCharacters)
       throw new InboxSendRefusedError(
         `inbox send refused: the summary has ${summary.length} characters and a manager message may have at most ${this.policy.managerMessageCharacters}${this.policy.managerMessageCharacters === defaultPolicy.inbox.managerMessageCharacters ? ' (about 60 words)' : ''}. Send the decision, question or handoff; put details in the brief or owner document.`,
       );
-    if (recipient !== undefined && this.continuationHandshake(sender, summary, recipient)) return;
     const since = this.now() - this.policy.sendWindowMs;
     const { count } = this.db
-      .query(
-        'SELECT count(*) AS count FROM manager_inbox WHERE sender = ? AND created_at > ? AND continuation_handshake = 0',
-      )
+      .query('SELECT count(*) AS count FROM manager_inbox WHERE sender = ? AND created_at > ?')
       .get(sender, since) as { count: number };
     if (count >= this.policy.managerSends)
       throw new InboxSendRefusedError(
@@ -204,9 +200,6 @@ export class SqliteManagerInbox implements ManagerInbox {
     } catch {
       return null;
     }
-  }
-  private continuationHandshake(sender: string, summary: string, recipient: string): boolean {
-    return isPendingContinuationHandshake(summary, recipient, this.sessionState(sender));
   }
   record(manager: string, event: unknown): void {
     this.insert(manager, event, false);
@@ -259,13 +252,11 @@ export class SqliteManagerInbox implements ManagerInbox {
         event && typeof event === 'object' && !Array.isArray(event)
           ? { ...event, ...(taskId ? { taskId } : {}), ...(goalId ? { goalId } : {}) }
           : event;
-      const handshake = this.continuationHandshake(fields.sender ?? '', fields.summary ?? '', manager);
       const inserted = this.db
         .query(`INSERT INTO manager_inbox(
         manager, event, wakeable, created_at, sender, goal_id, task_id, kind, summary,
-        reply_to_id, thread_root_id, document_refs, escalation, dedupe_key, quiet,
-        continuation_handshake
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        reply_to_id, thread_root_id, document_refs, escalation, dedupe_key, quiet
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run(
           manager,
           JSON.stringify(storedEvent),
@@ -282,7 +273,6 @@ export class SqliteManagerInbox implements ManagerInbox {
           fields.escalation ? JSON.stringify(fields.escalation) : null,
           key,
           Number(quiet),
-          Number(handshake),
         );
       const id = Number(inserted.lastInsertRowid);
       if (rootId === null) {

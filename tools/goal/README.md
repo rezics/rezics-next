@@ -1,5 +1,9 @@
 # goal
 
+Select a current outcome in the [task index](../../docs/development/tasks/README.md). A new assignment gets a
+fresh native Goal, session and worktree. Keep accepted source and evidence. Retired queues, grants and sessions
+do not carry over. The host never starts or reconnects manager sessions.
+
 The Goal control plane and the REZICS workflow—one resident manager, execution units, briefs, checks, landing, verification and
 promotion—are a REZICS product, developed and measured like the others. The
 [agent work systems research](research/agent-work-systems.md) compares established systems and ranks improvements
@@ -9,9 +13,9 @@ by expected gain in landed useful work per allowance.
 when integration is the bottleneck. The ordinary gates and proof procedures below do not become prerequisites for
 that source integration; publication custody and evidence identities retain their owners.
 
-One Bun control plane owns worker dispatch, attempt records, the landing train and manager sessions. Every module uses
+One Bun control plane owns worker dispatch, attempt records, the landing train and resident registration. Every module uses
 one local SQLite file, independent of the product database. `config.ts` composes the real worker fence, outcome sink,
-landing queue, manager inbox, train and completion checker. Production commands need no runtime module or plugin.
+landing queue, manager inbox and train. Production commands need no runtime module or plugin.
 
 Each worker attempt runs its detached process tree in its own transient `rezics-workers.slice` scope under the user's
 systemd manager. The slice uses CPUWeight 50 and IOWeight 50 so workers yield processor time and disk to checks,
@@ -331,7 +335,7 @@ release both leases and exit so replacement starts from published main; status r
 Detached trains reload effective local train settings between landings; each landing log records the SHA-256 revision of the settings used for that landing.
 Failures return to the same profile and session, trigger one consultation, or reach the owning manager's inbox as
 described under [integration](#integration-promotion-culprit-isolation-and-attempt-fencing).
-A stale manager host restarts after finishing its active request and recovers persisted sessions. Restarts are limited to
+A stale manager host restarts after finishing its active request and leaves native sessions alone. Restarts are limited to
 one per ten minutes. Requests retry transient socket absence during handoff, and long recovery sweeps yield between
 small batches so manager requests continue to be serviced. The socket accepts one newline-terminated request of up to
 1 MiB within five seconds. Shutdown closes incomplete requests and drains requests already being handled.
@@ -736,7 +740,7 @@ paths as nested objects and override individual leaves; omitted leaves retain th
 `settings.ts` validates policy values while decoding local settings, before `config.ts` composes the runtime. Numeric `policy` leaves are positive safe integers,
 except the memory floor and extra memory reserve, which accept zero. The worker memory fraction is finite and in
 `(0, 1]`; container age is a finite non-negative number of hours. Retry schedules are non-empty arrays of safe integer
-milliseconds: tool retries permit zero, while settlement pauses must be positive. Manager continuation and unused-allowance alert percentages cannot exceed 100. A host still opts into admission with `capacity.json`; its explicit
+milliseconds: tool retries permit zero, while settlement pauses must be positive. Unused-allowance alert percentages cannot exceed 100. A host still opts into admission with `capacity.json`; its explicit
 worker and memory fields override `policy.capacity`. A missing capacity file continues to disable host admission.
 Managers choose implementation estimate size; routing has no line or file estimate cap.
 Worker tuning uses `policy.workerResources`, lifecycle and retries use `policy.worker`, and transports use
@@ -747,8 +751,7 @@ backoff overrides retain precedence. Process cleanup receives the same caller po
 Watchdog, flow alarms and width snapshots use the startup policy; explicit synthetic probe deadlines and
 routing attempt limits retain precedence. Width notifications use the configured backlog age and low-water guidance.
 Bundled routing supplies profiles and experiments; `policy.routing` supplies each class's step and time defaults.
-Explicit budgets in custom routing documents retain precedence over those defaults. Manager prompt guidance uses
-`policy.manager` and the existing backlog limits; explicit manager compaction settings retain precedence. Worker
+Explicit budgets in custom routing documents retain precedence over those defaults. Worker
 prompt guidance uses `policy.guidance`. Provider observations are shared, while each caller applies its own refresh
 and staleness limits. Usage accounting and consultation receive the same loaded policy as worker launches.
 Hourly report rendering and notifier delivery use `policy.hourlyReport` and the configured notifier validation bound;
@@ -969,10 +972,8 @@ protocol or representation meaning; they are not operator limits.
 | `policy.host.codePollMs`                              | `1000`                                                                     | Host poll for a newer published tools/goal revision (ms).                                                                                                                                   |
 | `policy.host.restartIntervalMs`                       | `600000`                                                                   | Minimum host run before it retires for a newer tools/goal (ms).                                                                                                                             |
 | `policy.host.recoveryIntervalMs`                      | `60000`                                                                    | Orphan recovery and host periodic work interval (ms).                                                                                                                                       |
-| `policy.host.recoveryReadinessMs`                     | `100`                                                                      | Recovery progress wait before publishing host readiness (ms).                                                                                                                               |
 | `policy.host.requestTimeoutMs`                        | `60000`                                                                    | Default manager host RPC deadline (ms).                                                                                                                                                     |
 | `policy.host.requestRetryMs`                          | `25`                                                                       | Pause between manager host socket connection retries (ms).                                                                                                                                  |
-| `policy.host.decisionAuditTimeoutMs`                  | `500`                                                                      | Isolated continuation decision audit delivery deadline (ms).                                                                                                                                |
 | `policy.appServer.exitPollMs`                         | `20`                                                                       | Identity poll interval while stopping recorded app-servers (ms).                                                                                                                            |
 | `policy.appServer.killWaitMs`                         | `5000`                                                                     | Maximum recorded app-server wait after SIGKILL (ms).                                                                                                                                        |
 | `policy.containers.cleanupIntervalMs`                 | `300000`                                                                   | Minimum interval between attempt-resource and opted-in stale-container sweeps (ms).                                                                                                         |
@@ -1017,11 +1018,6 @@ protocol or representation meaning; they are not operator limits.
 | `policy.pacing.burnSpanMs`                            | `5400000`                                                                  | Short same-window burn comparison (ms). Coarse Codex retention and the long comparison use four times this span.                                                                            |
 | `policy.pacing.nearCeilingPercent`                    | `25`                                                                       | Burn-rate proximity to a pool ceiling that starts gradual admission (%).                                                                                                                    |
 | `policy.pacing.nearCeilingStarts`                     | `2`                                                                        | Maximum new starts per sweep on a pool in the near-ceiling band.                                                                                                                            |
-| `policy.manager.sleepAlarmPerHour`                    | `10`                                                                       | Sleep calls allowed per manager per UTC hour before one alarm.                                                                                                                              |
-| `policy.manager.sleepHistoryHours`                    | `24`                                                                       | UTC-hour sleep-counter history retained per manager.                                                                                                                                        |
-| `policy.manager.inboxPollMs`                          | `2000`                                                                     | Manager inbox filesystem watcher fallback interval (ms).                                                                                                                                    |
-| `policy.manager.fileClockSlackMs`                     | `1000`                                                                     | Filesystem timestamp tolerance when recognizing a newly written brief (ms).                                                                                                                 |
-| `policy.manager.messageWords`                         | `60`                                                                       | Manager decision and handoff message length guidance (words).                                                                                                                               |
 | `policy.guidance.longCommandWaitMs`                   | `300000`                                                                   | Minimum open-session long-command wait in worker prompts (ms).                                                                                                                              |
 | `policy.guidance.summaryWords`                        | `120`                                                                      | Worker final summary length guidance (words).                                                                                                                                               |
 | `policy.guidance.blockerWords`                        | `80`                                                                       | Worker final blocker detail length guidance (words).                                                                                                                                        |
@@ -1232,7 +1228,6 @@ filesystem component sizes and systemd microsecond conversions are fixed represe
 | `policy.worker.recoveryCharacters`        | `500`     | worker: recovery characters.             |
 | `policy.worker.retrySetupCharacters`      | `800`     | worker: retry setup characters.          |
 | `policy.worker.worktreeLockAgeMs`         | `60000`   | worker: worktree lock age ms.            |
-| `policy.windows.commandTimeoutMs`         | `15000`   | windows: command timeout ms.             |
 | `policy.completion.diagnosticCharacters`  | `1000`    | completion: diagnostic characters.       |
 | `policy.maintenance.budgetMs`             | `45000`   | Periodic sweep wall-clock budget.        |
 | `policy.maintenance.regenerationBudgetMs` | `600000`  | Separate regeneration wall-clock budget. |
@@ -1731,9 +1726,7 @@ using `worker-result.schema.json`, including any concrete blocker and the approa
 ### Prompts
 
 The unit CLI renders the assigned brief with `supermanager.md`, `goal-author.md` or `unit.md`. Openings include
-the brief and its owner links. A resident opening may also carry an explicitly supplied continuation. Open owner
-links on demand. Managed manager starts refuse before creating a session. Historical renewal pauses its existing
-thread and reports retirement without launching or retrying. Workers use `worker.md` or `research.md` with the
+the brief and its owner links. Open linked documents on demand. Workers use `worker.md` or `research.md` with the
 conditions selected for the attempt.
 
 The renderer loads templates at launch and caches them by modification time and size. `policy.prompt` sets budgets
@@ -1748,8 +1741,8 @@ includes all rows for owners of the brief's paths and their allowed dependencies
 map without loading oxc-parser.
 
 Worker manifests record Git blob SHAs for `AGENTS.md`, the role, conditions and brief, plus the policy hash and
-per-layer sizes, budgets and overruns. `attempts --json` exports them. Manager sessions record opening measurements,
-and hourly flow reports count overruns by layer. Tasks and backlog dispatch results retain brief lints for size,
+per-layer sizes, budgets and overruns. `attempts --json` exports them. Hourly flow reports count overruns by layer.
+Tasks and backlog dispatch results retain brief lints for size,
 `.temp/goal/`, main-checkout paths and superseded check instructions.
 
 ### Research
@@ -2484,7 +2477,12 @@ The commands below operate on registered native units and their actual sessions.
 
 #### Native execution-unit entrypoints
 
-Create the native Codex Goal in the assigned worktree. For a desktop unit, the registered resident passes
+Choose a new unit name and create the native Codex Goal in its assigned worktree. Re-register only the same
+Goal, thread, worktree, pane, pool and Codex home. Native commands access the registry directly. They leave
+worker initialization and recovery to the worker runtime. Both `unit status [unit]` and `manager status` return
+an empty array without creating a missing registry.
+
+Use a fresh thread for each assignment. For a desktop unit, the registered resident passes
 `--desktop` and the actual thread ID. Registration verifies the active desktop Goal and the exact linked worktree
 recorded by Codex. A termspaces unit passes `--pane` and verifies the live termspaces-owned `codex resume` viewer.
 
@@ -2534,9 +2532,9 @@ the Codex transcript's session identity. Incremental turn lifecycle events estab
 long tools and old-turn completions never establish idleness. Unsupported provider activity stays unknown.
 The two-second token-free loop sends a fixed short mailbox notification only when actionable personally unread mail
 is at least 60 seconds old and the session has been explicitly idle for ten seconds. All event bodies remain in the
-native inbox. Worker info and successful manager renewal notices stay quiet. There are no periodic model turns.
-The transcript identifies the Codex account directory. Resident and managed mailbox wakes may use the manager
-reserve and do not apply worker hourly pacing or worker concurrency. A currently reported exhausted provider still
+native inbox. Worker info stays quiet. There are no periodic model turns.
+The transcript identifies the Codex account directory. Resident mailbox wakes may use the manager reserve
+and do not apply worker hourly pacing or worker concurrency. A currently reported exhausted provider still
 cannot start a turn. Unread mail coalesces and stays durable; the hourly report sender and direct operator messages
 are independent of the wake gate.
 Decision: mailbox wake admission skips worker reserve, burn ceiling and concurrency checks; fresh provider exhaustion
@@ -2600,10 +2598,7 @@ tasks stays two events. Records and completion results (`goal-met`, `goal-unmet`
 returned by the manager's next `inbox read`, but it sends no wakeup, starts no turn and does not end an `inbox wait`.
 Worker questions, blockers and handoffs still wake. A Goal manager's `inbox send` is refused above six sends in the last
 hour or 600 characters, with an error that says which limit was reached; the configured supermanager, workers and
-system events are not capped. Only an authenticated pending Codex continuation-renewal handshake (asked, not yet
-renewed, no in-flight renewal, sent to the configured supermanager) neither counts nor is refused by the hourly limit;
-an ordinary decision, question or status that contains those words counts normally, regardless of recipient or letter
-case.
+system events are not capped. Message text never exempts a send from these limits.
 
 Inbox kinds are explicit. `question` starts an open question. Only a direct linked `info` or `decision` reply answers
 it; another `question` is a clarification and remains open. A `blocker`, `handoff`, `instruction`, system event, read,
@@ -3266,7 +3261,6 @@ bun tools/goal/src/cli.ts train
 bun tools/goal/src/cli.ts verify
 bun tools/goal/src/cli.ts manager status
 bun tools/goal/src/cli.ts manager register-supermanager [--desktop <configured-Codex-pool>] [--replace-session <previous-thread-id>]
-bun tools/goal/src/cli.ts manager stop <manager>
 bun tools/goal/src/cli.ts inbox wait <manager>
 bun tools/goal/src/cli.ts inbox read <manager> [--limit <1..100>] [--cursor <id>]
 bun tools/goal/src/cli.ts inbox ack <manager> [id ...]
@@ -3276,9 +3270,9 @@ bun tools/goal/src/cli.ts inbox send <manager> <kind> <summary> [--task <task>] 
 `status`, `attempts` and `report` are read-only: they do not recover orphans, record manager commands or drain queued
 work. `status` lists each manager's owned Goals, held-task `waitingFor` plus `dependencies` (unknown if missing), and
 `trains` (`running`/`stopped`/`missing`, with captured `tools/goal` `codeVersion` for a recorded owner).
-`manager start`, `manager renew` and `manager assign` are retired. Register an actual native execution unit instead;
-`manager status`, resident registration, inbox inspection and `manager stop` retain historical records and controls.
-Stopping a historical domain-manager session does not authorize restarting it.
+Use `manager register-supermanager` for an external resident and `unit register` for a native execution unit.
+The CLI supports manager status, decisions and inbox access. Managed launch, renewal, assignment, stop,
+completion and turn controls are retired.
 
 `retry <task> [--brief <file>]` retries a task, optionally replacing its brief after checking that its Goal and manager stay the same. Comparison canonicalizes LF endings and ignores trailing EOF whitespace. An unchanged contract is reported and not restarted; a changed brief records both SHA-256 hashes on the new attempt. A stopped task still restarts with plain `retry <task>`.
 An authenticated configured operations manager may submit a rewritten ordinary retry that retains normal priority,
@@ -3330,18 +3324,15 @@ than a second wake scheduler.
 
 `inbox send` delivers a one-line decision event to another manager and records the sending manager as its source.
 
-`land` and `train` use the same queue and sink as dispatch. Resident registration and supported historical
-controls start the manager host when needed; `manager status` is read-only. Historical managed-session transport
-records below remain available for inspection and recovery diagnostics, not as instructions to launch domain managers.
+`land` and `train` use the same queue and sink as dispatch. Host-backed resident registration starts the
+manager host when needed. Desktop registration works directly. `manager status` is read-only.
 Termspaces owns native session viewers.
 The resident is an external Codex session. The host never launches, replaces or resumes it during recovery.
 Native execution-unit Goals run in their existing Codex core; termspaces viewers attach that same thread and daemon.
 Registration reads the native Goal/thread state and verifies the owned pane and assigned worktree without creating a
 provider process, Goal or turn. Each unit retains one worktree for its own subagents and Grok CLI.
 
-Old managed-session process, window, budget and turn records remain available through status and inbox inspection.
-They are diagnostic records, not instructions to restart domain managers or create per-pool manager app-servers.
-Stopping an old session preserves its records. Root owns scheduling, source integration and publication; units
+The resident owns scheduling, source integration and publication. Native units
 supply coherent source revisions and their captured native or browser observations.
 
 The train keeps its current-attempt fence, source ref and commit checks, scope and protected-path validation, candidate
@@ -3445,9 +3436,8 @@ runs have matching result and flow receipts with valid boundaries, no duplicate 
 outcomes reported as passed. Compare round time and integrations at comparable work supply. Timing coverage alone
 does not establish a delivery or allowance saving. This uses the existing verifier and does not run additional checks.
 
-Historical managed-session records stay paused and remain readable through `manager status` and the shared inbox.
-Their recorded `operation`, native Goal status and turn disposition explain earlier execution; they do not authorize
-new manager turns. The resident is the only manager. Native execution units advance through their own Codex Goals,
+The host leaves historical records untouched. A previous registration does not authorize a new turn.
+The resident is the only manager. Native execution units advance through their own Codex Goals,
 with user pauses, blocked, complete and allowance states retaining their native meaning. Viewing an existing pane
 must not create another core or resume an unrelated Goal.
 
@@ -3615,22 +3605,14 @@ A later admission keeps the original intent options and resume identity.
 Each affected task retains its full Git setup diagnostic alongside the shared operations action.
 An inspection timeout stays in the existing generation and pending retry; it never records a launch attempt.
 
-To pause:
+For an active assignment, stop allocation and set `maxWorkers` to zero in `<state>/capacity.json`. Retain the
+previous limit. Let running attempts settle or stop them explicitly. Pause the affected native Goals in their
+own sessions. Create `<state>/promotion.paused` to hold promotion. Confirm which attempts and checks are still
+running and keep each check with its original publisher.
 
-1. Back up `<state>/capacity.json`, then write `{"maxWorkers": 0, "minAvailableMiB": 999999999}` to it. It is read on
-   every capacity check, so no worker starts, critical-path and stabilize starts included.
-2. The resident stops allocating new work and asks execution units to preserve coherent source and native Goal
-   continuation state. Keep the resident continuation current.
-3. Stop every running attempt with `stop <task>`, or let them finish when the remaining allowance allows it.
-4. Pause native execution-unit Goals whose engines must not run through their native session controls. Keep old
-   domain managers paused; `manager stop <manager>` remains available for historical session cleanup.
-5. `touch <state>/promotion.paused` to keep promotion from starting gates.
-6. Confirm no attempt is running or pending, no worker CLI process remains, and the main checkout's `tools/goal` matches
-   HEAD. Record the state, the reasons and the restart order in `<state>/PAUSED.md`.
-
-To resume, the resident restores the pools' pacing (`policy.maxBurnPerHour`) and worker cap, resumes authorized native
-execution-unit Goals and retries their stopped tasks, and removes `promotion.paused` once the gate fixes are in. A local `<state>/resume.sh` can script these steps for one pause; it is local configuration, not a repository
-file.
+Only the owner of a live assignment may lift its pause. Restore the authorized worker limit and release the
+promotion hold independently when its gates are ready. For retired work, record any remaining outcome in the
+[task index](../../docs/development/tasks/README.md) and assign it afresh. Never replay a retired task or queue.
 
 ## Promotion placement and observations
 
@@ -3837,8 +3819,8 @@ including `CLAUDE_*` and `CODEX_THREAD_ID`, cannot reach the services. Re-run in
 changing its environment configuration.
 
 `rezics-goal-host.service` runs `_manager-host` with `Restart=always` and a 60-second watchdog. The host signals
-readiness and starts its heartbeats right after binding its socket, before manager recovery begins; it sends them from its
-event loop every half watchdog interval. A crash, kill or stopped event loop therefore causes systemd to restart it, and
+readiness after binding its socket. The event loop sends heartbeats every half watchdog interval.
+A crash, kill or stopped event loop therefore causes systemd to restart it, and
 no scheduler pass can delay a heartbeat. `KillMode=process` limits host termination to the main PID; worker scopes in
 `rezics-workers.slice` beneath `rezics.slice` and the merge train survive.
 Decision: keep the 60-second watchdog. Once the host loop no longer blocks, that interval is stricter than a
@@ -3856,20 +3838,15 @@ Decision: an idle daily-audit tick checks the current flow schema, UTC run row a
 taking any SQLite write transaction. It acquires the existing transaction only for a pending migration, new audit
 claim or unreported failure, so a completed audit with an empty outbox cannot wait on another process's writer lock
 on the resident event loop.
-Decision: manager recovery, retry intents, landing recovery and verifier starts use no synchronous child process on the
-host loop. Git, tmux and worker launch run through `runHostProcess`; start, retry, released and first-start work run in
+Decision: retry intents, landing recovery and verifier starts use no synchronous child process on the
+host loop. Git and worker launch run through `runHostProcess`; start, retry, released and first-start work run in
 `_host-start` children. The host logs an event-loop stall over ten seconds with the operation that caused it, at most
 once a minute.
-Decision: `manager-host.ts` owns the socket server, registry, shutdown and scheduling; `integration-cli.ts` keeps outbound RPC and CLI dispatch and re-exports `integration-runtime.ts` types.
-Decision: `verify` and `promote` accept no arguments; a sole `--help` or `-h` prints usage before runtime hooks, and other trailing arguments fail before either hook.
-Decision: Reconnect only a proven Goal-owned Codex viewer for the same role, account, thread and cwd. Keep the current
-viewer in the manager window. Identify empty input by the live cursor row and Codex's dim placeholder, not a
-historical prompt. Reuse the empty pane in place across endpoint changes and close empty duplicates, including
-previously archived viewers of that same thread. Preserve uncertain input in separate draft windows. On viewer attachment or recovery, bounded asynchronous startup probes may select Leave paused in the exact Codex
-resume menu. They do not block manager recovery, submit a prompt or resume the Goal. Unknown panes and unrelated dialogs
-remain untouched.
-Decision: A Goal-owned Codex viewer runs under a terminal shell. Ctrl+C still reaches Codex; exiting the viewer
-returns to the shell without deleting the pane or stopping the manager's provider thread.
+`manager-host.ts` owns the socket server, shutdown and scheduling. The socket handles resident registration
+and decision recording. Native session and viewer lifetimes remain with their owners.
+`integration-cli.ts` owns outbound RPC and CLI dispatch and re-exports `integration-runtime.ts` types.
+`verify` and `promote` accept no arguments. A sole `--help` or `-h` prints usage before runtime hooks.
+Other trailing arguments fail before either hook.
 Decision: the verify/promote argv proof stays in `integration-cli-help.test.ts`, separate from integration and recovery tests, so its acceptance can run independently.
 An ordinary CLI can ask systemd to start an absent host; it cannot spawn a detached fallback. The verifier runs independently in `rezics-goal-verifier.service`.
 
@@ -3889,7 +3866,7 @@ It removes generator leftovers before unregistering its derived worktree. `goal 
 detect independently, logs failures and returns a failure status after attempting the others within the remaining budget.
 The alarm's flow check and hourly report are independent. Expired steps are reported; owned report and regeneration
 subprocess groups are killed at the deadline. Rendered oneshot timeouts match policy budgets, with one second for
-systemd termination. Daily audit dispatch stays with manager recovery.
+systemd termination. The host schedules the daily audit independently of manager sessions.
 
 Decision: keep the minute sweep to 45 seconds by default and run regeneration separately hourly with a ten-minute
 budget; both bounds are configurable under `policy.maintenance` and applied when installing services.

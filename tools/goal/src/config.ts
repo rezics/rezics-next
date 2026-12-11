@@ -2,7 +2,6 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import defaults from '../defaults.json';
-import { defaultPolicy } from './policy.ts';
 import { dispatchArchitectureRepairs, openArchitectureCandidates, publishedOnRef } from './architecture-repair.ts';
 import type { Settings } from './types.ts';
 import { configurationProblem, reportedConfigurationProblem } from './local-settings.ts';
@@ -11,13 +10,10 @@ import {
   loadSettings,
   mainCheckout,
   packageDerivedFiles,
-  object,
-  positive,
   readDerivedFiles,
   readIntegrationChecks,
   readControlPolicy,
   settingsFile,
-  text,
 } from './settings.ts';
 export {
   checkSettings,
@@ -57,11 +53,9 @@ import type { GateRunner } from './merge.ts';
 import { createCheckRuntime } from './config-check-runtime.ts';
 export { LANDING_CHECK_ENVIRONMENT } from './config-check-runtime.ts';
 import { captureLoadedCodeVersion, codeVersion } from './runtime-version.ts';
-import { completionChecker } from './completion.ts';
-import { TermspacesWindows } from './windows.ts';
 import { offloadHostTask, runHostOperation } from './service.ts';
 import type { IntegrationRuntime } from './integration-cli.ts';
-import { resolveGoalManager, type ManagerServices, type ManagerSpec } from './managers.ts';
+import { resolveGoalManager } from './managers.ts';
 import {
   DEFAULT_FLOW_THRESHOLDS,
   FLOW_RETRY_ALARM_WINDOW_MS,
@@ -73,7 +67,7 @@ import {
 } from './flow.ts';
 import { emitHourlyLifecycleMetrics, lifecycleMetricsAsync } from './lifecycle-metrics.ts';
 import { sweepWidthGovernor } from './width-governor.ts';
-import { backlogDirectory, sweepBacklog } from './backlog.ts';
+import { sweepBacklog } from './backlog.ts';
 import { chainRuntime } from './chain.ts';
 import { backlogManagerActor } from './priority-authority.ts';
 import type { BriefContinuation } from './types.ts';
@@ -99,7 +93,6 @@ export type RuntimeOptions = {
   db?: Database;
   tasks?: WorkerTasks;
   runGate?: GateRunner;
-  managerServices?: Partial<ManagerServices>;
   train?: Pick<
     TrainOptions,
     | 'merge'
@@ -268,80 +261,6 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
   };
   const managerLand: NonNullable<IntegrationRuntime['managerLand']> = (taskId, managerId) =>
     requestManagerLanding(taskId, managerId, store, queue, landing);
-  const checkCompletion = completionChecker({
-    policy: settings.policy,
-    ...settings,
-    runGate,
-    condition(goal) {
-      return { taskIds: tasks.completionScope(goal), gate: settings.gate };
-    },
-    async mergedTasks(goal) {
-      return new Set(tasks.completionScope(goal).filter((taskId) => store.task(taskId).state === 'merged'));
-    },
-  });
-  const command = [
-    'env',
-    `GOAL_MAIN_CHECKOUT=${settings.mainCheckout}`,
-    `GOAL_LOCAL_CONFIG=${settings.localFile}`,
-    process.execPath,
-    join(settings.mainCheckout, 'tools/goal/src/cli.ts'),
-  ];
-  const localManagerSettings = (id: string) => {
-    const file = join(settings.integration.managerDirectory, `${encodeURIComponent(id)}.json`);
-    return existsSync(file) ? object(JSON.parse(readFileSync(file, 'utf8')), 'manager') : {};
-  };
-  const codexManagerModel = (id: string): string | undefined => {
-    const model = localManagerSettings(id).model;
-    if (model === undefined) return;
-    if (typeof model !== 'string' || !/^gpt-[a-z0-9.-]+$/.test(model))
-      throw new Error(`Manager ${id} has an invalid Codex model`);
-    return model;
-  };
-  const managerServices: ManagerServices = {
-    policy: settings.policy ?? defaults.policy,
-    command,
-    codexManagerModel,
-    canStartTurn: (spec) => tasks.managerTurnAllowed(spec.pool.id, spec.engine),
-    backlogDirectory: backlogDirectory(settings.stateDirectory),
-    checkCompletion,
-    windows: new TermspacesWindows({
-      policy: settings.policy?.windows,
-      socket: settings.integration.tmuxSocket,
-      session: settings.integration.tmuxSession,
-      tmuxCommand: settings.integration.tmuxCommand,
-      termspacesCommand: settings.integration.termspacesCommand,
-    }),
-    ...options.managerServices,
-  };
-  const manager = (goal: string, engine: 'codex' | 'claude', budget: number): ManagerSpec => {
-    const local = localManagerSettings(goal);
-    const model = engine === 'codex' ? codexManagerModel(goal) : undefined;
-    const pool = settings.pools.find(
-      (p) => p.cli === engine && (local.pool ? p.name === local.pool : p.classes.includes('manager')),
-    );
-    if (!pool) throw new Error(`Configure a local ${engine} manager pool`);
-    const scoped = store.tasks().filter((task) => task.brief.goal === goal);
-    const limits = { ...settings.integration.managerLimits, ...object(local.limits ?? {}, 'manager limits') };
-    return {
-      id: goal,
-      goal,
-      engine,
-      budget,
-      ...(model === undefined ? {} : { model }),
-      cwd: settings.mainCheckout,
-      pool: { id: pool.name, codexHome: pool.configDirectory, executable: pool.command },
-      objective: text(local.objective ?? `Complete Goal ${goal}`, 'manager objective'),
-      brief: text(local.brief ?? scoped.map((task) => task.brief.markdown).join('\n\n'), 'manager brief'),
-      compactTokens: settings.integration.managerCompactTokens,
-      effort: (local.effort ?? 'high') as ManagerSpec['effort'],
-      supermanager: text(local.supermanager ?? settings.integration.supermanager, 'supermanager'),
-      limits: {
-        turns: positive(limits.turns, 'turns'),
-        turnsWithoutDecision: positive(limits.turnsWithoutDecision, 'turnsWithoutDecision'),
-        wallMs: positive(limits.wallMs, 'wallMs'),
-      },
-    };
-  };
   return {
     db,
     ...settings,
@@ -368,12 +287,10 @@ export function createRuntime(options: RuntimeOptions = {}): Runtime {
           },
         }
       : {}),
-    managerServices,
     landing,
     managerLand,
     refreshTrainConfiguration,
     handoffTrain: handOff,
-    manager,
     pump,
     deliverReminders: async () => {
       const probes: Promise<void>[] = [];

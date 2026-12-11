@@ -3,25 +3,13 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
-import { createServer as createNetServer } from 'node:net';
 import { dirname, join, relative } from 'node:path';
 import type { Attempt } from './types.ts';
 import { createInterface } from 'node:readline';
-import { historicalManager } from '../test-support/historical-manager.ts';
-import {
-  appServerEnvironmentFingerprint,
-  attachPool,
-  ForeignAppServerEndpointError,
-  type AppServer,
-  type AppServerAttachment,
-  type Notification,
-} from './app-server.ts';
+import { registerResidentSupermanager } from './managers.ts';
 import { openDb } from './db.ts';
-import { dispatchDailyStepAudit, ensureFlow } from './flow.ts';
+import { ensureFlow } from './flow.ts';
 import { SqliteManagerInbox } from './inbox.ts';
-import { ManagerSessionTransport } from './manager-session-transport.ts';
-import { ManagerSessions, registerResidentSupermanager, type ManagerSpec } from './managers.ts';
-import { defaultPolicy } from './policy.ts';
 import { processIdentity, sameProcess, type ProcessIdentity } from './process.ts';
 import { brief, harness, prepareKernelCompilerFixture, temporaryDirectory } from './test-support.ts';
 import { createManagerTerminalOwnerLookup, stoppedTaskSweepRetainsOrdinaryProof } from './manager-host.ts';
@@ -29,8 +17,6 @@ import { authorizeProof } from './verification.ts';
 import { git } from './tasks.ts';
 import { hostRequest } from './integration-cli.ts';
 import { createTerminalProcessSweep } from './attempt-resources.ts';
-import { HOST_UNIT, reportServices } from './service.ts';
-import { TermspacesWindows } from './windows.ts';
 import { physicalHistoryPath } from '../../../scripts/check-custody.ts';
 import {
   grantWorkerTypingRecovery,
@@ -40,12 +26,6 @@ import {
 
 const runtime = join(import.meta.dir, 'fixtures/cli-runtime.ts');
 const short = (path: string) => relative(process.cwd(), path);
-const tmuxBinary = [process.env.TMUX, '/usr/bin/tmux', '/bin/tmux', 'tmux'].find((candidate) => {
-  if (!candidate) return false;
-  const result = spawnSync(candidate, ['-V'], { encoding: 'utf8' });
-  return result.status === 0;
-});
-
 function fixture(extra: NodeJS.ProcessEnv = {}) {
   const temporary = temporaryDirectory();
   mkdirSync(temporary.path, { recursive: true });
@@ -87,23 +67,6 @@ function startHost(env: NodeJS.ProcessEnv): Hosted {
   return { child, exited, ready, pid: child.pid!, diagnostics: () => diagnostics };
 }
 
-function hostShutdownEvidence(stateDirectory: string, host: Hosted, identity: ProcessIdentity): string {
-  let registry = 'unreadable';
-  try {
-    registry = readFileSync(join(stateDirectory, 'manager-app-servers.json'), 'utf8');
-  } catch (error) {
-    registry = (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'removed' : String(error);
-  }
-  let handoff = 'absent';
-  try {
-    handoff = readFileSync(join(stateDirectory, 'manager-app-servers-handoff.json'), 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') handoff = String(error);
-  }
-  const termination = `${host.child.exitCode ?? 'running'}/${host.child.signalCode ?? 'no signal'}`;
-  return `app-server ${identity.pid} remains alive; registry=${registry}; handoff=${handoff}; host=${termination}; ${host.diagnostics?.() ?? ''}`;
-}
-
 function children(pid: number): ProcessIdentity[] {
   try {
     return readFileSync(`/proc/${pid}/task/${pid}/children`, 'utf8')
@@ -128,158 +91,6 @@ function hostIdentity(stateDirectory: string): ProcessIdentity | undefined {
   }
 }
 
-function shellQuote(value: string): string {
-  return `'${value.replaceAll("'", "'\\''")}'`;
-}
-
-function installFakeWebSocketCodex(stateDirectory: string): string {
-  const executable = join(stateDirectory, 'fake-codex');
-  const script = join(import.meta.dir, 'fixtures/fake-websocket-codex.ts');
-  writeFileSync(executable, `#!/bin/sh\nexec ${shellQuote(process.execPath)} ${shellQuote(script)} "$@"\n`);
-  chmodSync(executable, 0o755);
-  return executable;
-}
-
-function persistCodexSession(f: ReturnType<typeof fixture>, status: 'running' | 'paused' = 'running') {
-  const db = openDb(join(f.path, 'state.sqlite'));
-  try {
-    registerResidentSupermanager(db, 'supermanager', randomUUID());
-    const threadId = 'thread-1';
-    const turnId = 'turn-1';
-    const goalState = { status: 'active', tokensUsed: 0, timeUsedSeconds: 0, tokenBudget: 1000 } as const;
-    const state = historicalManager(db, f.path, {
-      kind: 'managed',
-      engine: 'codex',
-      pool: {
-        id: 'fake',
-        codexHome: join(f.path, 'codex'),
-        ...(f.env.FAKE_CODEX_EXECUTABLE ? { executable: f.env.FAKE_CODEX_EXECUTABLE } : {}),
-      },
-      status,
-      threadId,
-      ...(f.env.FAKE_THREAD_STATE ? { activeTurnId: turnId, countedTurn: turnId } : { turns: 0 }),
-      goalState,
-    });
-    if (f.env.FAKE_THREAD_STATE) {
-      writeFileSync(
-        f.env.FAKE_THREAD_STATE,
-        JSON.stringify({ [threadId]: { turns: [{ id: turnId, status: 'inProgress' }], goal: goalState } }),
-      );
-    }
-    return { ...state, threadId };
-  } finally {
-    db.close();
-  }
-}
-
-function startIsolatedTmux(socket: string, session: string, cwd: string, env: NodeJS.ProcessEnv): void {
-  if (!tmuxBinary) throw new Error('tmux fixture is unavailable');
-  const result = spawnSync(
-    tmuxBinary,
-    ['-u', '-S', socket, 'new-session', '-d', '-s', session, '-c', cwd, 'sleep', '300'],
-    {
-      encoding: 'utf8',
-      env,
-    },
-  );
-  if (result.status !== 0)
-    throw new Error(
-      result.error?.message ||
-        result.stderr ||
-        `tmux exited ${result.status}${result.signal ? ` (${result.signal})` : ''}`,
-    );
-}
-
-function tmux(socket: string, ...argv: string[]): string {
-  if (!tmuxBinary) throw new Error('tmux fixture is unavailable');
-  const result = spawnSync(tmuxBinary, ['-u', '-S', socket, ...argv], { encoding: 'utf8' });
-  if (result.status !== 0)
-    throw new Error(result.error?.message || result.stderr || `tmux ${argv.join(' ')} exited ${result.status}`);
-  return result.stdout.trim();
-}
-
-function jsonLines(path: string): any[] {
-  if (!existsSync(path)) return [];
-  return readFileSync(path, 'utf8')
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => JSON.parse(line));
-}
-
-async function waitForJsonLine(
-  path: string,
-  predicate: (entry: any) => boolean,
-  label: string,
-  afterLine = 0,
-): Promise<any> {
-  const deadline = Date.now() + 10_000;
-  while (Date.now() < deadline) {
-    const found = jsonLines(path).slice(afterLine).find(predicate);
-    if (found) return found;
-    await Bun.sleep(20);
-  }
-  throw new Error(`Timed out waiting for ${label}`);
-}
-
-function appServerRegistryEntry(stateDirectory: string): {
-  identity: ProcessIdentity;
-  attachment: AppServerAttachment;
-} {
-  const records = JSON.parse(readFileSync(join(stateDirectory, 'manager-app-servers.json'), 'utf8')) as {
-    identity: ProcessIdentity;
-    attachment?: AppServerAttachment;
-  }[];
-  const entry = records.find((record) => record.attachment?.poolId === 'fake');
-  if (!entry?.attachment) throw new Error('Manager host did not record a complete pool app-server attachment');
-  expect(entry.attachment.identity).toEqual(entry.identity);
-  expect({ ...entry.attachment }).toMatchObject({
-    version: 1,
-    poolId: 'fake',
-    codexHome: expect.any(String),
-    executable: expect.any(String),
-    endpoint: expect.stringMatching(/^ws:\/\/127\.0\.0\.1:\d+$/),
-    environmentFingerprint: expect.stringMatching(/^[a-f0-9]{64}$/),
-    selectedExecutablePath: expect.any(String),
-    selectedExecutableDevice: expect.any(Number),
-    selectedExecutableInode: expect.any(Number),
-    processExecutablePath: expect.any(String),
-    processExecutableDevice: expect.any(Number),
-    processExecutableInode: expect.any(Number),
-  });
-  return { identity: entry.identity, attachment: entry.attachment };
-}
-
-function storedManagerState(stateDirectory: string, id = 'accounts'): Record<string, any> {
-  const db = openDb(join(stateDirectory, 'state.sqlite'));
-  try {
-    const row = db.query('SELECT state FROM manager_sessions WHERE id = ?').get(id) as { state: string } | null;
-    if (!row) throw new Error(`Missing stored manager state: ${id}`);
-    return JSON.parse(row.state);
-  } finally {
-    db.close();
-  }
-}
-
-function managerWindow(socket: string, session: string): string {
-  return (
-    tmux(socket, 'list-windows', '-t', session, '-F', '#{window_id}\t#{@goal-manager}')
-      .split('\n')
-      .find((line) => line.endsWith('\taccounts'))
-      ?.split('\t')[0] ?? ''
-  );
-}
-
-async function unusedLoopbackPort(): Promise<number> {
-  const server = createNetServer();
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', resolve);
-  });
-  const port = (server.address() as { port: number }).port;
-  await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
-  return port;
-}
-
 function signal(identity: ProcessIdentity | undefined, value: NodeJS.Signals): void {
   if (identity && sameProcess(identity)) {
     try {
@@ -294,18 +105,7 @@ async function cleanHosted(
   knownChildren: ProcessIdentity[] = [],
 ): Promise<void> {
   const owner = hostIdentity(stateDirectory);
-  const appServers = join(stateDirectory, 'manager-app-servers.json');
-  let recorded: ProcessIdentity[] = [];
-  try {
-    recorded = (
-      JSON.parse(readFileSync(appServers, 'utf8')) as (ProcessIdentity | { identity: ProcessIdentity })[]
-    ).map((record) => ('identity' in record ? record.identity : record));
-  } catch {}
-  const childrenBeforeExit = [
-    ...knownChildren,
-    ...recorded,
-    ...(host ? children(host.pid) : owner ? children(owner.pid) : []),
-  ];
+  const childrenBeforeExit = [...knownChildren, ...(host ? children(host.pid) : owner ? children(owner.pid) : [])];
   if (host && host.child.exitCode === null && host.child.signalCode === null) {
     host.child.kill('SIGTERM');
     await Promise.race([host.exited, new Promise((resolve) => setTimeout(resolve, 5000))]);
@@ -318,384 +118,6 @@ async function cleanHosted(
     signal(owner, 'SIGKILL');
   }
   for (const child of childrenBeforeExit) signal(child, 'SIGKILL');
-}
-
-test('the app-server a host owns exits with the host', async () => {
-  const f = fixture({ FAKE_APP_SERVER_PERSIST: '1' });
-  let host: Hosted | undefined;
-  let server: ProcessIdentity | undefined;
-  try {
-    const { threadId } = persistCodexSession(f);
-    host = startHost(f.env);
-    await host.ready;
-    await waitForJsonLine(
-      join(f.path, 'rpc.jsonl'),
-      (message) => message.method === 'thread/resume' && message.params.threadId === threadId,
-      'the host to resume the stored thread',
-    );
-    const registry = JSON.parse(readFileSync(join(f.path, 'manager-app-servers.json'), 'utf8')) as {
-      identity: ProcessIdentity;
-    }[];
-    server = registry[0]?.identity;
-    expect(server).toBeDefined();
-    expect(children(host.pid)).toContainEqual(server!);
-    expect(sameProcess(server!)).toBe(true);
-    host.child.kill('SIGTERM');
-    await host.exited;
-    expect(host.child.exitCode).toBe(0);
-    if (server && sameProcess(server)) throw new Error(hostShutdownEvidence(f.path, host, server));
-    expect(server && sameProcess(server)).toBe(false);
-  } finally {
-    await cleanHosted(f.path, host, server ? [server] : []);
-    f.close();
-  }
-}, 10_000);
-
-test('a host that finds a recorded app-server of a dead host stops it before resuming threads', async () => {
-  const f = fixture({ FAKE_APP_SERVER_PERSIST: '1' });
-  let first: Hosted | undefined;
-  let second: Hosted | undefined;
-  let oldServer: ProcessIdentity | undefined;
-  try {
-    const { threadId } = persistCodexSession(f);
-    const rpcPath = join(f.path, 'rpc.jsonl');
-    first = startHost(f.env);
-    await first.ready;
-    await waitForJsonLine(
-      rpcPath,
-      (message) => message.method === 'thread/resume' && message.params.threadId === threadId,
-      'the first host to resume the stored thread',
-    );
-    await waitForJsonLine(
-      rpcPath,
-      (message) => message.method === 'thread/goal/get' && message.params.threadId === threadId,
-      'the first host to read the resumed thread state',
-    );
-    const registry = JSON.parse(readFileSync(join(f.path, 'manager-app-servers.json'), 'utf8')) as {
-      identity: ProcessIdentity;
-    }[];
-    oldServer = registry[0]?.identity;
-    expect(oldServer).toBeDefined();
-    expect(children(first.pid)).toContainEqual(oldServer!);
-    first.child.kill('SIGKILL');
-    await first.exited;
-    expect(oldServer && sameProcess(oldServer)).toBe(true);
-
-    const rpcOffset = jsonLines(rpcPath).length;
-    second = startHost({ ...f.env, FAKE_APP_SERVER_MUST_STOP_PID: String(oldServer!.pid) });
-    await second.ready;
-    const resumed = await waitForJsonLine(
-      rpcPath,
-      (message) => message.method === 'thread/resume' && message.params.threadId === threadId,
-      'the replacement host to resume the stored thread',
-      rpcOffset,
-    );
-    expect(resumed.oldProcessAlive).toBe(false);
-    expect(sameProcess(oldServer!)).toBe(false);
-  } finally {
-    await cleanHosted(f.path, second, oldServer ? [oldServer] : []);
-    await cleanHosted(f.path, first, oldServer ? [oldServer] : []);
-    f.close();
-  }
-}, 15_000);
-
-test.skipIf(!tmuxBinary)(
-  'a routine Goal host restart keeps the pool server endpoint and its tmux viewer',
-  async () => {
-    const f = fixture();
-    const tmuxSocket = join(f.path, 'tmux.sock');
-    const session = 'goal-host-lifecycle';
-    const rpcPath = join(f.path, 'rpc.jsonl');
-    const viewerPath = join(f.path, 'viewers.jsonl');
-    const serverStartPath = join(f.path, 'servers.jsonl');
-    let first: Hosted | undefined;
-    let second: Hosted | undefined;
-    try {
-      const executable = installFakeWebSocketCodex(f.path);
-      Object.assign(f.env, {
-        FAKE_APP_SERVER_WEBSOCKET: '1',
-        FAKE_CODEX_EXECUTABLE: executable,
-        FAKE_RPC_LOG: rpcPath,
-        FAKE_SERVER_START_LOG: serverStartPath,
-        FAKE_THREAD_STATE: join(f.path, 'threads.json'),
-        FAKE_VIEWER_LOG: viewerPath,
-        FAKE_TMUX_SOCKET: tmuxSocket,
-        FAKE_TMUX_SESSION: session,
-      });
-      const historical = persistCodexSession(f);
-      startIsolatedTmux(tmuxSocket, session, f.path, f.env);
-      first = startHost(f.env);
-      await first.ready;
-      const originalThreadId = historical.threadId;
-      await waitForJsonLine(
-        rpcPath,
-        (message) => message.method === 'thread/goal/get' && message.params.threadId === originalThreadId,
-        'the first host to read the stored thread state',
-      );
-      const original = appServerRegistryEntry(f.path);
-      const viewerClient = await attachPool(historical.pool, original.attachment, undefined, f.env);
-      try {
-        const windows = new TermspacesWindows({ socket: tmuxSocket, session });
-        const transport = new ManagerSessionTransport(
-          { windows, command: [], checkCompletion: async () => ({ passed: false, evidencePath: '', summary: '' }) },
-          defaultPolicy.appServer,
-          f.path,
-          () => {},
-        );
-        await transport.registerCodexViewer(historical, originalThreadId, viewerClient);
-      } finally {
-        await viewerClient.detach();
-      }
-      const originalViewer = await waitForJsonLine(
-        viewerPath,
-        (entry) => entry.phase === 'attached',
-        'the initial tmux viewer to attach to its app-server',
-      );
-      const originalState = storedManagerState(f.path);
-      expect(originalState.threadId).toBe(originalThreadId);
-      const originalWindow = managerWindow(tmuxSocket, session);
-      expect(originalWindow).not.toBe('');
-      const originalPanes = tmux(tmuxSocket, 'list-panes', '-t', originalWindow, '-F', '#{pane_id}');
-      const originalViewerIdentity = processIdentity(originalViewer.pid);
-      expect(originalViewerIdentity).toBeDefined();
-      expect(originalViewer.codexHome).toBe(join(f.path, 'codex'));
-      expect(originalViewer.argv).toEqual(['resume', originalThreadId, '--remote', original.attachment.endpoint]);
-      expect(readFileSync(`/proc/${original.identity.pid}/environ`, 'utf8')).toContain(
-        `CODEX_HOME=${join(f.path, 'codex')}\0`,
-      );
-
-      const mockSystemctl = async (argv: string[]) => {
-        if (argv[0] === 'systemctl' && argv[2] === 'restart' && argv.includes(HOST_UNIT)) {
-          first!.child.kill('SIGTERM');
-          await first!.exited;
-          return { code: 0, output: '' };
-        }
-        if (argv[0] === 'systemctl' && argv.includes('show'))
-          return { code: 0, output: 'LoadState=loaded\nActiveState=active\nSubState=running\nResult=success' };
-        return { code: 0, output: '' };
-      };
-      expect(await reportServices('restart', mockSystemctl, () => {}, undefined, f.path)).toBe(0);
-      expect(sameProcess(original.identity)).toBe(true);
-
-      const restartRpcOffset = jsonLines(rpcPath).length;
-      second = startHost(f.env);
-      await second.ready;
-      const resumed = await waitForJsonLine(
-        rpcPath,
-        (message) =>
-          message.method === 'thread/resume' &&
-          message.params.threadId === originalThreadId &&
-          message.params.model === 'gpt-6.1-sol',
-        'the original manager thread to resume',
-        restartRpcOffset,
-      );
-      expect(resumed.params.threadId).toBe(originalThreadId);
-      const adopted = appServerRegistryEntry(f.path);
-      expect(sameIdentityForTest(adopted.identity, original.identity)).toBe(true);
-      expect(sameProcess(adopted.identity)).toBe(true);
-      expect(adopted.attachment.endpoint).toBe(original.attachment.endpoint);
-      expect(adopted.attachment.codexHome).toBe(original.attachment.codexHome);
-      expect(adopted.attachment.executable).toBe(original.attachment.executable);
-      expect(adopted.attachment.environmentFingerprint).toBe(original.attachment.environmentFingerprint);
-      const resumedState = storedManagerState(f.path);
-      for (const key of [
-        'threadId',
-        'status',
-        'objective',
-        'budget',
-        'goalState',
-        'promptManifest',
-        'pool',
-        'engine',
-        'effort',
-        'goals',
-        'supermanager',
-        'limits',
-        'history',
-      ])
-        expect(resumedState[key]).toEqual(originalState[key]);
-      expect(jsonLines(serverStartPath)).toHaveLength(1);
-      expect(jsonLines(rpcPath).filter((message) => message.method === 'thread/start')).toHaveLength(0);
-      expect(jsonLines(rpcPath).filter((message) => message.method === 'turn/start')).toHaveLength(0);
-      expect(sameProcess(originalViewerIdentity!)).toBe(true);
-      expect(jsonLines(viewerPath).filter((entry) => entry.phase === 'started')).toHaveLength(1);
-      expect(jsonLines(viewerPath).filter((entry) => entry.phase === 'attached')).toHaveLength(1);
-      expect(managerWindow(tmuxSocket, session)).toBe(originalWindow);
-      expect(tmux(tmuxSocket, 'list-panes', '-t', originalWindow, '-F', '#{pane_id}')).toBe(originalPanes);
-      expect(existsSync(join(f.path, 'manager-app-servers-handoff.json'))).toBe(false);
-    } finally {
-      await cleanHosted(f.path, second);
-      await cleanHosted(f.path, first);
-      if (existsSync(tmuxSocket) && tmuxBinary)
-        spawnSync(tmuxBinary, ['-u', '-S', tmuxSocket, 'kill-server'], { stdio: 'ignore' });
-      rmSync(tmuxSocket, { force: true });
-      f.close();
-    }
-  },
-  30_000,
-);
-
-test('a foreign or credential-bearing viewer endpoint is refused before connecting', async () => {
-  const pool = { id: 'pool', codexHome: '/private/codex-home' };
-  const listener = createNetServer();
-  await new Promise<void>((resolve, reject) => {
-    listener.once('error', reject);
-    listener.listen(0, '127.0.0.1', resolve);
-  });
-  const foreignServer = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
-  try {
-    let foreignIdentity: ProcessIdentity | null = null;
-    const identityDeadline = Date.now() + 5000;
-    while (!foreignIdentity && Date.now() < identityDeadline) {
-      foreignIdentity = processIdentity(foreignServer.pid!);
-      if (!foreignIdentity) await Bun.sleep(10);
-    }
-    expect(foreignIdentity).toBeDefined();
-    const attachment: AppServerAttachment = {
-      version: 1,
-      identity: foreignIdentity!,
-      poolId: pool.id,
-      codexHome: pool.codexHome,
-      executable: 'codex',
-      endpoint: 'ws://198.51.100.7:43123',
-      environmentFingerprint: appServerEnvironmentFingerprint(pool),
-      selectedExecutablePath: '/usr/bin/codex',
-      selectedExecutableDevice: 1,
-      selectedExecutableInode: 1,
-      processExecutablePath: '/usr/bin/codex',
-      processExecutableDevice: 1,
-      processExecutableInode: 1,
-    };
-    const endpoint = `ws://127.0.0.1:${(listener.address() as { port: number }).port}`;
-    await expect(attachPool(pool, { ...attachment, endpoint })).rejects.toBeInstanceOf(ForeignAppServerEndpointError);
-    await expect(attachPool(pool, { ...attachment, endpoint: 'ws://198.51.100.7:43123' })).rejects.toThrow(
-      'Refusing non-private app-server endpoint',
-    );
-    await expect(attachPool(pool, { ...attachment, endpoint: 'ws://viewer:secret@127.0.0.1:43123' })).rejects.toThrow(
-      'Refusing non-private app-server endpoint',
-    );
-  } finally {
-    foreignServer.kill('SIGTERM');
-    await new Promise<void>((resolve) => foreignServer.once('exit', () => resolve()));
-    await new Promise<void>((resolve, reject) => listener.close((error) => (error ? reject(error) : resolve())));
-  }
-});
-
-test('an explicit provider restart and one failed loopback reconnect each rejoin the same stored thread once', async () => {
-  const f = fixture();
-  let first: Hosted | undefined;
-  let second: Hosted | undefined;
-  let third: Hosted | undefined;
-  const rpcPath = join(f.path, 'rpc.jsonl');
-  const serverStartPath = join(f.path, 'servers.jsonl');
-  try {
-    const executable = installFakeWebSocketCodex(f.path);
-    Object.assign(f.env, {
-      FAKE_APP_SERVER_WEBSOCKET: '1',
-      FAKE_CODEX_EXECUTABLE: executable,
-      FAKE_RPC_LOG: rpcPath,
-      FAKE_SERVER_START_LOG: serverStartPath,
-      FAKE_THREAD_STATE: join(f.path, 'threads.json'),
-    });
-    const { threadId: originalThreadId } = persistCodexSession(f);
-    first = startHost(f.env);
-    await first.ready;
-    await waitForJsonLine(
-      rpcPath,
-      (message) => message.method === 'thread/goal/get' && message.params.threadId === originalThreadId,
-      'the first host to read the stored thread state',
-    );
-    const initial = appServerRegistryEntry(f.path);
-
-    signal(initial.identity, 'SIGTERM');
-    const providerDeadline = Date.now() + 5000;
-    while (sameProcess(initial.identity) && Date.now() < providerDeadline) await Bun.sleep(20);
-    expect(sameProcess(initial.identity)).toBe(false);
-    first.child.kill('SIGTERM');
-    await first.exited;
-
-    const replacementRpcOffset = jsonLines(rpcPath).length;
-    second = startHost(f.env);
-    await second.ready;
-    await waitForJsonLine(
-      rpcPath,
-      (message) =>
-        message.method === 'thread/resume' &&
-        message.params.threadId === originalThreadId &&
-        message.params.model === 'gpt-6.1-sol',
-      'thread recovery after provider replacement',
-      replacementRpcOffset,
-    );
-    await waitForJsonLine(
-      rpcPath,
-      (message) => message.method === 'thread/goal/get' && message.params.threadId === originalThreadId,
-      'the replacement host to read the resumed thread state',
-      replacementRpcOffset,
-    );
-    const replacement = appServerRegistryEntry(f.path);
-    expect(replacement.identity.pid).not.toBe(initial.identity.pid);
-    expect(jsonLines(serverStartPath)).toHaveLength(2);
-
-    const unavailablePort = await unusedLoopbackPort();
-    const registryPath = join(f.path, 'manager-app-servers.json');
-    const registry = JSON.parse(readFileSync(registryPath, 'utf8')) as {
-      identity: ProcessIdentity;
-      attachment?: AppServerAttachment;
-    }[];
-    const record = registry.find((entry) => entry.attachment?.poolId === 'fake');
-    if (!record?.attachment) throw new Error('Missing provider replacement attachment');
-    record.attachment.endpoint = `ws://127.0.0.1:${unavailablePort}`;
-    writeFileSync(registryPath, JSON.stringify(registry), { mode: 0o600 });
-    second.child.kill('SIGKILL');
-    await second.exited;
-
-    const reconnectRpcOffset = jsonLines(rpcPath).length;
-    third = startHost(f.env);
-    await third.ready;
-    await waitForJsonLine(
-      rpcPath,
-      (message) =>
-        message.method === 'thread/resume' &&
-        message.params.threadId === originalThreadId &&
-        message.params.model === 'gpt-6.1-sol',
-      'bounded clean rejoin after a failed private endpoint',
-      reconnectRpcOffset,
-    );
-    await waitForJsonLine(
-      rpcPath,
-      (message) => message.method === 'thread/goal/get' && message.params.threadId === originalThreadId,
-      'the reconnecting host to read the resumed thread state',
-      reconnectRpcOffset,
-    );
-    const recovered = appServerRegistryEntry(f.path);
-    expect(recovered.identity.pid).not.toBe(replacement.identity.pid);
-    expect(jsonLines(serverStartPath)).toHaveLength(3);
-    expect(
-      jsonLines(rpcPath).filter(
-        (message) =>
-          message.method === 'thread/resume' &&
-          message.params.threadId === originalThreadId &&
-          message.params.model === 'gpt-6.1-sol',
-      ),
-    ).toHaveLength(3);
-    expect(jsonLines(rpcPath).filter((message) => message.method === 'thread/start')).toHaveLength(0);
-    expect(jsonLines(rpcPath).filter((message) => message.method === 'turn/start')).toHaveLength(0);
-    third.child.kill('SIGTERM');
-    await third.exited;
-    expect(third.child.exitCode).toBe(0);
-    expect(third.child.signalCode).toBeNull();
-    if (sameProcess(recovered.identity)) throw new Error(hostShutdownEvidence(f.path, third, recovered.identity));
-    expect(sameProcess(recovered.identity)).toBe(false);
-  } finally {
-    await cleanHosted(f.path, third);
-    await cleanHosted(f.path, second);
-    await cleanHosted(f.path, first);
-    f.close();
-  }
-}, 45_000);
-
-function sameIdentityForTest(left: ProcessIdentity, right: ProcessIdentity): boolean {
-  return left.pid === right.pid && left.start === right.start && left.boot === right.boot && left.group === right.group;
 }
 
 test('a replacement host adopts a worker launched after slice tuning fails and can stop that same attempt', async () => {
@@ -865,426 +287,51 @@ store.db.close();
   }
 }, 30_000);
 
-test('recovery restores all five stale viewers without losing drafts or starting manager turns', async () => {
-  const f = temporaryDirectory();
-  mkdirSync(f.path, { recursive: true });
+test('host restart leaves historical manager threads, pending inbox work and provider processes alone', async () => {
+  const f = fixture();
   const db = openDb(join(f.path, 'state.sqlite'));
   const inbox = new SqliteManagerInbox(db, f.path);
-  const registrations: { id: string; argv: string[]; cwd: string }[] = [];
-  const rebindings: { id: string; argv: string[]; cwd: string }[] = [];
-  const viewers = new Map<string, { argv: string[]; cwd: string; dead: boolean; draft: string }>();
-  const replacements = new Map<string, { argv: string[]; cwd: string; dead: boolean; draft: string }>();
-  const activeTurns = new Map<string, string>();
-  const turnStarts: { threadId: string; turnId: string }[] = [];
-  const requests: { method: string; params: any; pool: string }[] = [];
-  const listeners = new Map<string, (notification: Notification) => void>();
-  const goalStatuses = new Map<string, string>();
-  const poolOne = { id: 'codex-1', codexHome: '/home/edge/.codex-1', executable: '/home/edge/.local/bin/codex' };
-  const poolTwo = { id: 'codex', codexHome: '/home/edge/.codex', executable: '/home/edge/.local/bin/codex' };
-  const endpoints = new Map([
-    [poolOne.codexHome, 'ws://127.0.0.1:33515'],
-    [poolTwo.codexHome, 'ws://127.0.0.1:36561'],
-  ]);
-  const services = {
-    command: ['goal'],
-    windows: {
-      register(id: string, argv: string[], cwd: string) {
-        registrations.push({ id, argv, cwd });
-        viewers.set(id, { argv, cwd, dead: false, draft: `unsent draft for ${id}` });
-        return '@1';
-      },
-      unregister(id: string) {
-        viewers.delete(id);
-      },
-      rebindIfStale(id: string, argv: string[], cwd: string, options?: { restoreExited?: boolean }) {
-        const current = replacements.get(id) ?? viewers.get(id);
-        if (!current || current.cwd !== cwd || (current.dead && !options?.restoreExited)) return false;
-        const currentRemote = current.argv.indexOf('--remote');
-        const nextRemote = argv.indexOf('--remote');
-        if (currentRemote < 0 || nextRemote < 0 || current.argv[currentRemote + 1] === argv[nextRemote + 1])
-          return false;
-        const expected = [...current.argv];
-        expected[currentRemote + 1] = argv[nextRemote + 1]!;
-        if (JSON.stringify(expected) !== JSON.stringify(argv)) return false;
-        replacements.set(id, { argv, cwd, dead: false, draft: '' });
-        rebindings.push({ id, argv, cwd });
-        return true;
-      },
-    },
-    checkCompletion: async () => ({ passed: false, evidencePath: 'completion.log', summary: 'not complete' }),
-    connect: async (pool: { codexHome: string }): Promise<AppServer> => ({
-      endpoint: endpoints.get(pool.codexHome)!,
-      async request<T>(method: string, params: any): Promise<T> {
-        requests.push({ method, params, pool: pool.codexHome });
-        if (method === 'thread/goal/set') {
-          goalStatuses.set(params.threadId, params.status);
-          return {
-            goal: { status: goalStatuses.get(params.threadId), tokensUsed: 0, timeUsedSeconds: 0, tokenBudget: 1000 },
-          } as T;
-        }
-        if (method === 'turn/start') {
-          const turnId = `turn-${turnStarts.length + 1}`;
-          turnStarts.push({ threadId: params.threadId, turnId });
-          activeTurns.set(params.threadId, turnId);
-          return { turn: { id: turnId } } as T;
-        }
-        if (method === 'thread/resume') {
-          const active = activeTurns.get(params.threadId);
-          return {
-            thread: {
-              id: params.threadId,
-              turns: active ? [{ id: active, status: 'inProgress' }] : [],
-            },
-          } as T;
-        }
-        if (method === 'thread/goal/get')
-          return {
-            goal: {
-              status: goalStatuses.get(params.threadId) ?? 'active',
-              tokensUsed: 0,
-              timeUsedSeconds: 0,
-              tokenBudget: 1000,
-            },
-          } as T;
-        throw new Error(`unexpected RPC ${method}`);
-      },
-      onNotification(listener) {
-        listeners.set(pool.codexHome, listener);
-        return () => {
-          if (listeners.get(pool.codexHome) === listener) listeners.delete(pool.codexHome);
-        };
-      },
-      close() {},
-    }),
-  };
-  const roles: { id: string; pool: typeof poolOne | typeof poolTwo }[] = [
-    { id: 'web', pool: poolOne },
-    { id: 'content', pool: poolOne },
-    { id: 'performance', pool: poolOne },
-    { id: 'semantic', pool: poolTwo },
-    { id: 'sprint-scheduling', pool: poolOne },
-  ];
-  const specs: ManagerSpec[] = roles.map(({ id, pool }) => ({
-    id,
-    goal: id,
-    objective: `Manage ${id}`,
-    brief: 'Wait for instructions',
-    cwd: f.path,
-    engine: 'codex' as const,
-    pool,
-    budget: 1000,
-    effort: 'low' as const,
-    supermanager: 'supermanager',
-    limits: { turns: 100, turnsWithoutDecision: 100, wallMs: 60_000 },
-  }));
-  const recovered = new ManagerSessions(db, inbox, services);
-  const transport = new ManagerSessionTransport(services, defaultPolicy.appServer, f.path, () => {});
-  try {
-    for (const spec of specs) {
-      const threadId = `thread-${spec.id}`;
-      const turnId = `operator-turn-${spec.id}`;
-      const state = historicalManager(db, f.path, {
-        ...spec,
-        status: 'running',
-        threadId,
-        activeTurnId: turnId,
-        countedTurn: turnId,
-        waitingForInbox: false,
-        goalState: { status: 'active', tokensUsed: 0, timeUsedSeconds: 0, tokenBudget: 1000 },
-      });
-      activeTurns.set(threadId, turnId);
-      await transport.registerCodexViewer(state, threadId, await transport.client(state.pool));
-    }
-    viewers.get('semantic')!.dead = true;
-    await transport.close();
-    endpoints.set(poolOne.codexHome, 'ws://127.0.0.1:41015');
-    endpoints.set(poolTwo.codexHome, 'ws://127.0.0.1:41061');
-    await recovered.recover();
-    for (const spec of specs) {
-      expect(recovered.get(spec.id)).toMatchObject({
-        threadId: `thread-${spec.id}`,
-        activeTurnId: `operator-turn-${spec.id}`,
-        waitingForInbox: false,
-        goalState: { status: 'active' },
-      });
-      expect(replacements.get(spec.id)?.argv).toContain(endpoints.get(spec.pool.codexHome));
-      expect(viewers.get(spec.id)?.draft).toBe(`unsent draft for ${spec.id}`);
-    }
-    expect(registrations).toHaveLength(5);
-    expect(rebindings).toHaveLength(5);
-    expect(requests.filter((request) => request.method === 'thread/start')).toHaveLength(0);
-    expect(turnStarts).toHaveLength(0);
-    expect(requests.filter((request) => request.method === 'turn/interrupt')).toHaveLength(0);
-
-    await recovered.recover();
-    expect(rebindings).toHaveLength(5);
-    expect(turnStarts).toHaveLength(0);
-    const webThread = { threadId: 'thread-web', turnId: 'operator-turn-web' };
-    activeTurns.delete(webThread.threadId);
-    listeners.get(poolOne.codexHome)?.({
-      method: 'turn/completed',
-      params: { threadId: webThread.threadId, turn: { id: webThread.turnId, status: 'completed' } },
-    });
-    await recovered.flush();
-    expect(recovered.get('web')).toMatchObject({
-      threadId: webThread.threadId,
-      activeTurnId: null,
-      waitingForInbox: true,
-      goalState: { status: 'paused' },
-    });
-    const webResumeCount = requests.filter(
-      (request) => request.method === 'thread/resume' && request.params.threadId === webThread.threadId,
-    ).length;
-    await recovered.recover();
-    expect(
-      requests.filter(
-        (request) => request.method === 'thread/resume' && request.params.threadId === webThread.threadId,
-      ),
-    ).toHaveLength(webResumeCount);
-    expect(recovered.get('web')).toMatchObject({
-      threadId: webThread.threadId,
-      activeTurnId: null,
-      waitingForInbox: true,
-    });
-
-    inbox.deliver({ managerId: 'web', kind: 'instruction', summary: 'Continue the same manager thread' });
-    await recovered.wake('web');
-    await recovered.flush();
-    expect(recovered.get('web')).toMatchObject({
-      threadId: webThread.threadId,
-      activeTurnId: 'turn-1',
-      waitingForInbox: false,
-    });
-    expect(requests.filter((request) => request.method === 'thread/start')).toHaveLength(0);
-    expect(turnStarts).toEqual([{ threadId: webThread.threadId, turnId: 'turn-1' }]);
-    expect(inbox.notifications('web')).toHaveLength(0);
-
-    activeTurns.delete(webThread.threadId);
-    listeners.get(poolOne.codexHome)?.({
-      method: 'turn/completed',
-      params: { threadId: webThread.threadId, turn: { id: 'turn-1', status: 'completed' } },
-    });
-    await recovered.flush();
-    viewers.delete('web');
-    replacements.delete('web');
-    await recovered.recover();
-    expect(registrations).toHaveLength(5);
-    expect(viewers.has('web')).toBe(false);
-  } finally {
-    await recovered.close();
-    await transport.close();
-    db.close();
-    f.close();
-  }
-}, 10_000);
-
-test('recovery reclaims a parked operator turn without starting a replacement turn', async () => {
-  const f = temporaryDirectory();
-  mkdirSync(f.path, { recursive: true });
-  const db = openDb(join(f.path, 'state.sqlite'));
-  const inbox = new SqliteManagerInbox(db, f.path);
-  const registrations: { id: string; argv: string[]; cwd: string }[] = [];
-  const rebindings: { id: string; argv: string[]; cwd: string }[] = [];
-  const viewers = new Map<string, { argv: string[]; cwd: string }>();
-  const turnStarts: { threadId: string; turnId: string }[] = [];
-  const requests: { method: string; params: any }[] = [];
-  const persistedItems: { turnId: string; item: { type: string } }[] = [];
-  let notify: ((notification: Notification) => void) | undefined;
-  let endpoint = 'ws://127.0.0.1:10001';
-  let goalStatus = 'active';
-  let activeTurn: { id: string; status: string } | null = null;
-  const services = {
-    command: ['goal'],
-    windows: {
-      register(id: string, argv: string[], cwd: string) {
-        registrations.push({ id, argv, cwd });
-        viewers.set(id, { argv, cwd });
-        return '@1';
-      },
-      unregister(id: string) {
-        viewers.delete(id);
-      },
-      rebindIfStale(id: string, argv: string[], cwd: string) {
-        const current = viewers.get(id);
-        if (!current) return false;
-        const currentRemote = current.argv.indexOf('--remote');
-        const nextRemote = argv.indexOf('--remote');
-        if (currentRemote < 0 || nextRemote < 0 || current.argv[currentRemote + 1] === argv[nextRemote + 1])
-          return false;
-        const expected = [...current.argv];
-        expected[currentRemote + 1] = argv[nextRemote + 1]!;
-        if (JSON.stringify(expected) !== JSON.stringify(argv)) return false;
-        viewers.set(id, { argv, cwd });
-        rebindings.push({ id, argv, cwd });
-        return true;
-      },
-    },
-    checkCompletion: async () => ({ passed: false, evidencePath: 'completion.log', summary: 'not complete' }),
-    connect: async (): Promise<AppServer> => ({
-      endpoint,
-      async request<T>(method: string, params: any): Promise<T> {
-        requests.push({ method, params });
-        if (method === 'thread/goal/set') {
-          goalStatus = params.status;
-          return { goal: { status: goalStatus, tokensUsed: 0, timeUsedSeconds: 0, tokenBudget: 1000 } } as T;
-        }
-        if (method === 'turn/start') {
-          const turnId = `turn-${turnStarts.length + 1}`;
-          turnStarts.push({ threadId: params.threadId, turnId });
-          activeTurn = { id: turnId, status: 'inProgress' };
-          return { turn: { id: turnId } } as T;
-        }
-        if (method === 'thread/resume')
-          return { thread: { id: params.threadId, turns: activeTurn ? [activeTurn] : [] } } as T;
-        if (method === 'thread/items/list')
-          return {
-            data: persistedItems.filter((entry) => entry.turnId === params.turnId),
-            nextCursor: null,
-            backwardsCursor: null,
-          } as T;
-        if (method === 'thread/goal/get')
-          return { goal: { status: goalStatus, tokensUsed: 0, timeUsedSeconds: 0, tokenBudget: 1000 } } as T;
-        throw new Error(`unexpected RPC ${method}`);
-      },
-      onNotification(listener) {
-        notify = listener;
-        return () => {
-          if (notify === listener) notify = undefined;
-        };
-      },
-      close() {},
-    }),
-  };
-  const spec: ManagerSpec = {
-    id: 'accounts',
-    goal: 'accounts',
-    objective: 'Manage accounts',
-    brief: 'Wait for instructions',
-    cwd: f.path,
+  const resident = randomUUID();
+  const record = JSON.stringify({
+    id: 'books',
     engine: 'codex',
-    pool: { id: 'fixture', codexHome: f.path, executable: 'codex' },
-    budget: 1000,
-    effort: 'low',
-    supermanager: 'supermanager',
-    limits: { turns: 100, turnsWithoutDecision: 100, wallMs: 60_000 },
-  };
-  const first = new ManagerSessions(db, inbox, services);
-  const transport = new ManagerSessionTransport(services, defaultPolicy.appServer, f.path, () => {});
-  let recovered: ManagerSessions | undefined;
+    status: 'running',
+    threadId: randomUUID(),
+    goal: 'content',
+  });
+  registerResidentSupermanager(db, 'supermanager', resident, { provider: 'codex' });
+  db.query('INSERT INTO manager_sessions VALUES (?, ?)').run('books', record);
+  inbox.deliver({ managerId: 'books', kind: 'instruction', summary: 'Pending old assignment' });
+  const before = inbox.pending('books');
+  const registry = join(f.path, 'manager-app-servers.json');
+  writeFileSync(registry, 'retired');
+  let host: Hosted | undefined;
   try {
-    const threadId = 'thread-accounts';
-    const initialTurnId = 'initial-operator-turn';
-    const state = historicalManager(db, f.path, {
-      ...spec,
-      status: 'running',
-      threadId,
-      activeTurnId: initialTurnId,
-      countedTurn: initialTurnId,
-      waitingForInbox: false,
-      goalState: { status: 'active', tokensUsed: 0, timeUsedSeconds: 0, tokenBudget: 1000 },
-    });
-    activeTurn = { id: initialTurnId, status: 'inProgress' };
-    await transport.registerCodexViewer(state, threadId, await transport.client(state.pool));
-    await transport.close();
-    await first.recover();
-    notify?.({
-      method: 'turn/completed',
-      params: { threadId, turn: { id: initialTurnId, status: 'completed' } },
-    });
-    activeTurn = null;
-    await first.flush();
-    expect(first.get('accounts')).toMatchObject({
-      threadId,
-      activeTurnId: null,
-      waitingForInbox: true,
-      goalState: { status: 'paused' },
-    });
-    notify?.({
-      method: 'turn/started',
-      params: { threadId, turn: { id: 'operator-turn', status: 'inProgress' } },
-    });
-    activeTurn = { id: 'operator-turn', status: 'inProgress' };
-    await first.flush();
-    expect(first.get('accounts')).toMatchObject({
-      threadId,
-      activeTurnId: 'operator-turn',
-      waitingForInbox: true,
-      turnDisposition: { threadId, turnId: 'operator-turn', status: 'inProgress', intent: 'controller-park' },
-    });
-    await first.close();
-    const recoveryOffset = requests.length;
-    endpoint = 'ws://127.0.0.1:10002';
-    recovered = new ManagerSessions(db, inbox, services);
-    await recovered.recover();
-    expect(recovered.get('accounts')).toMatchObject({
-      threadId,
-      activeTurnId: 'operator-turn',
-      waitingForInbox: true,
-      goalState: { status: 'paused' },
-    });
-    expect(requests.filter((request) => request.method === 'turn/interrupt')).toHaveLength(0);
-    const resumedThreads = () =>
-      requests
-        .slice(recoveryOffset)
-        .filter((request) => request.method === 'thread/resume')
-        .map((request) => request.params.threadId);
-    expect(resumedThreads()).toEqual([threadId]);
-    expect(turnStarts).toHaveLength(0);
-    expect(registrations).toHaveLength(1);
-    expect(rebindings).toHaveLength(1);
-    expect(rebindings[0]!.argv).toContain(threadId);
-    expect(rebindings[0]!.argv).toContain(endpoint);
-
-    persistedItems.push({ turnId: 'operator-turn', item: { type: 'userMessage' } });
-    await recovered.recover();
-    expect(recovered.get('accounts')).toMatchObject({
-      activeTurnId: 'operator-turn',
-      waitingForInbox: false,
-      turns: 2,
-      turnDisposition: { threadId, turnId: 'operator-turn', status: 'inProgress', intent: 'work' },
-    });
-    expect(requests.filter((request) => request.method === 'thread/items/list')).toHaveLength(2);
-    expect(resumedThreads()).toEqual([threadId, threadId]);
-    expect(requests.filter((request) => request.method === 'turn/interrupt')).toHaveLength(0);
-    expect(turnStarts).toHaveLength(0);
-    activeTurn = null;
-    notify?.({
-      method: 'turn/completed',
-      params: { threadId, turn: { id: 'operator-turn', status: 'completed' } },
-    });
-    await recovered.flush();
-    expect(recovered.get('accounts')).toMatchObject({
-      activeTurnId: null,
-      waitingForInbox: true,
-      turnDisposition: { threadId, turnId: 'operator-turn', status: 'completed', intent: 'work' },
-    });
-    expect(requests.filter((request) => request.method === 'turn/interrupt')).toHaveLength(0);
-
-    await recovered.recover();
-    expect(rebindings).toHaveLength(1);
-    inbox.deliver({ managerId: 'accounts', kind: 'instruction', summary: 'Continue the same manager thread' });
-    await recovered.wake('accounts');
-    await recovered.flush();
-    expect(recovered.get('accounts')).toMatchObject({ threadId, activeTurnId: 'turn-1', waitingForInbox: false });
-    expect(turnStarts).toEqual([{ threadId, turnId: 'turn-1' }]);
-    expect(requests.filter((request) => request.method === 'thread/start')).toHaveLength(0);
-    expect(inbox.notifications('accounts')).toHaveLength(0);
-
-    activeTurn = null;
-    notify?.({ method: 'turn/completed', params: { threadId, turn: { id: 'turn-1', status: 'completed' } } });
-    await recovered.flush();
-    viewers.delete('accounts');
-    await recovered.recover();
-    expect(registrations).toHaveLength(1);
-    expect(viewers.has('accounts')).toBe(false);
+    host = startHost(f.env);
+    await host.ready;
+    const socket = short(join(f.path, 'manager.sock'));
+    await expect(hostRequest(socket, { command: 'renew', manager: 'books' } as never, 1000)).rejects.toThrow(
+      'Unknown manager host command',
+    );
+    expect(
+      await hostRequest(
+        socket,
+        { command: 'register-supermanager', residentProvider: 'codex', sessionId: resident },
+        1000,
+      ),
+    ).toMatchObject({ kind: 'resident-supermanager' });
+    host.child.kill('SIGTERM');
+    await host.exited;
+    expect(db.query("SELECT state FROM manager_sessions WHERE id='books'").get()).toEqual({ state: record });
+    expect(inbox.pending('books')).toEqual(before);
+    expect(readFileSync(registry, 'utf8')).toBe('retired');
+    expect(existsSync(join(f.path, 'manager-app-servers-handoff.json'))).toBe(false);
   } finally {
-    await recovered?.close();
-    await first.close();
-    await transport.close();
+    await cleanHosted(f.path, host);
     db.close();
     f.close();
   }
-}, 10_000);
+}, 10000);
 
 test('a host whose state directory is gone exits', async () => {
   const f = fixture({ FAKE_GOAL_HOST_SWEEP_MS: '25' });
@@ -1320,15 +367,18 @@ test('supported manager commands report systemd activation failures and retired 
     expect(start.code).toBe(1);
     expect(start.stderr).toContain('Managed manager launches and assignments are retired');
     expect(existsSync(calls)).toBe(false);
-    for (const command of ['stop', 'complete', 'decision', 'turn-start', 'turn-end']) {
-      const result = await f.command('manager', command, 'accounts');
+    for (const command of ['stop', 'complete', 'turn-start', 'turn-end']) {
+      const retired = await f.command('manager', command, 'accounts');
+      expect(retired.stderr).toContain('are retired');
+      expect(existsSync(calls)).toBe(false);
+    }
+    {
+      const result = await f.command('manager', 'decision', 'accounts');
       expect(result.code).toBe(1);
       expect(result.stderr).toContain('fixture user bus unavailable');
       expect(hostIdentity(f.path)).toBeUndefined();
     }
-    expect(readFileSync(calls, 'utf8').trim().split('\n')).toEqual(
-      Array(5).fill('--user start rezics-goal-host.service'),
-    );
+    expect(readFileSync(calls, 'utf8').trim().split('\n')).toEqual(['--user start rezics-goal-host.service']);
   } finally {
     f.close();
   }
@@ -1542,71 +592,6 @@ async function waitForFlag(path: string, child: ChildProcess, label: string): Pr
   }
 }
 
-test('extracted host answers while recovery continues and finishes one in-flight request before stop', async () => {
-  const f = fixture({ FAKE_GOAL_HOST_SWEEP_MS: '25' });
-  const { threadId } = persistCodexSession(f, 'paused');
-  const script = join(f.path, 'extracted-host.ts');
-  const recoveryStarted = join(f.path, 'recovery-started');
-  const requestStarted = join(f.path, 'request-started');
-  const requestRelease = join(f.path, 'request-release');
-  const signalReceived = join(f.path, 'signal-received');
-  extractedHostScript(
-    script,
-    `
-      runtime.recoverOrphans = () => {
-        writeFileSync(${JSON.stringify(recoveryStarted)}, '1');
-        return new Promise(() => {});
-      };
-      const connect = runtime.managerServices.connect;
-      runtime.managerServices.connect = async (...args) => {
-        writeFileSync(${JSON.stringify(requestStarted)}, '1');
-        while (!existsSync(${JSON.stringify(requestRelease)})) await new Promise(resolve => setTimeout(resolve, 20));
-        return connect(...args);
-      };
-      process.on('SIGTERM', () => writeFileSync(${JSON.stringify(signalReceived)}, '1'));
-    `,
-  );
-  let child: ChildProcess | undefined;
-  let hostExited: Promise<void> | undefined;
-  try {
-    child = spawn(process.execPath, [script], { env: f.env, stdio: ['ignore', 'pipe', 'pipe'] });
-    hostExited = new Promise<void>((resolve) => child!.once('exit', () => resolve()));
-    await new Promise<void>((resolve, reject) => {
-      const lines = createInterface({ input: child!.stdout! });
-      lines.once('line', (line) => {
-        lines.close();
-        line === 'ready' ? resolve() : reject(new Error(line));
-      });
-      child!.once('exit', (code) => reject(new Error(`extracted host exited before ready (${code})`)));
-    });
-    await waitForFlag(recoveryStarted, child, 'recovery start');
-    await expect(
-      hostRequest(join(f.path, 'manager.sock'), { command: 'decision', manager: 'absent' }, 1000),
-    ).rejects.toThrow('Unknown manager');
-    const stopping = f.command('manager', 'stop', 'accounts');
-    await waitForFlag(requestStarted, child, 'in-flight manager stop');
-    child.kill('SIGTERM');
-    await waitForFlag(signalReceived, child, 'host shutdown signal handler');
-    writeFileSync(requestRelease, '1');
-    const stopped = await stopping;
-    expect(stopped.stderr).toBe('');
-    expect(stopped.code).toBe(0);
-    expect(storedManagerState(f.path)).toMatchObject({ threadId, goalState: { status: 'paused' } });
-    await hostExited;
-    expect(child.exitCode).toBe(0);
-    expect(existsSync(join(f.path, 'manager.sock'))).toBe(false);
-    expect(existsSync(join(f.path, 'manager-app-servers.json'))).toBe(false);
-  } finally {
-    writeFileSync(requestRelease, '1');
-    if (child && child.exitCode === null && child.signalCode === null) {
-      child.kill('SIGKILL');
-      await hostExited;
-    }
-    await cleanHosted(f.path);
-    f.close();
-  }
-}, 15_000);
-
 test('host serves socket requests while a chunked terminal process inventory is in progress', async () => {
   const f = fixture({ FAKE_GOAL_HOST_SWEEP_MS: '25' });
   const script = join(f.path, 'resource-host.ts');
@@ -1619,7 +604,7 @@ test('host serves socket requests while a chunked terminal process inventory is 
     script,
     `
       const { defaultPolicy } = await import(${JSON.stringify(join(import.meta.dir, 'policy.ts'))});
-      runtime.managerServices.policy = {
+      runtime.policy = {
         ...defaultPolicy,
         host: { ...defaultPolicy.host, recoveryIntervalMs: 20 },
         containers: { ...defaultPolicy.containers, cleanupIntervalMs: 60000 },
@@ -1709,7 +694,7 @@ test('a host that loaded one tools/goal revision retires once main publishes ano
       const { defaultPolicy } = await import(${JSON.stringify(join(import.meta.dir, 'policy.ts'))});
       runtime.loadedCodeVersion = captureLoadedCodeVersion(runtime.mainCheckout);
       runtime.codeRetirement = { retiring: false };
-      runtime.managerServices.policy = {
+      runtime.policy = {
         ...defaultPolicy,
         host: { ...defaultPolicy.host, restartIntervalMs: 0, codePollMs: 25 },
       };
@@ -1740,7 +725,7 @@ test('a host that loaded one tools/goal revision retires once main publishes ano
     expect(code).toBe(0);
     expect(output).toContain('tools/goal is published as');
     expect(existsSync(join(f.path, 'manager.sock'))).toBe(false);
-    expect(existsSync(join(f.path, 'manager-app-servers-handoff.json'))).toBe(true);
+    expect(existsSync(join(f.path, 'manager-app-servers-handoff.json'))).toBe(false);
   } finally {
     if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
     await cleanHosted(f.path);

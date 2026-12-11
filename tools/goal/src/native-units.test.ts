@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { offHostFixtureParent } from '../test-support/off-host-fixture.ts';
@@ -116,6 +116,58 @@ function fixture(temporary = join(import.meta.dir, '../../../.temp')) {
   return { path, goals: join(codexHome, 'goals_1.sqlite'), db: openDb(join(stateDirectory, 'goal.sqlite')), input };
 }
 
+test('registry status and retired commands do not initialize worker history', () => {
+  const f = fixture();
+  const cli = (stateDirectory: string, ...args: string[]) =>
+    spawnSync(process.execPath, [join(import.meta.dir, 'cli.ts'), ...args], {
+      env: {
+        ...process.env,
+        GOAL_MAIN_CHECKOUT: f.input.mainCheckout,
+        GOAL_STATE_DIRECTORY: stateDirectory,
+        GOAL_LOCAL_CONFIG: join(f.path, 'local.json'),
+      },
+      encoding: 'utf8',
+    });
+  try {
+    const empty = join(f.path, 'empty');
+    for (const command of ['unit', 'manager']) {
+      const fresh = cli(empty, command, 'status');
+      expect(fresh.stderr).toBe('');
+      expect(JSON.parse(fresh.stdout)).toEqual([]);
+    }
+    expect(cli(empty, 'manager', 'renew', 'old').stderr).toContain('are retired');
+    expect(existsSync(empty)).toBe(false);
+    const unit = registerNativeUnit(f.db, f.input);
+    const status = (...args: string[]) => JSON.parse(cli(f.input.stateDirectory, ...args).stdout);
+    expect(status('unit', 'status')).toEqual([unit]);
+    expect(status('unit', 'status', unit.id)).toEqual([unit]);
+    expect(status('unit', 'status', 'missing')).toEqual([]);
+    expect(status('manager', 'status')).toEqual([]);
+    expect(
+      f.db
+        .query("SELECT name FROM sqlite_master WHERE name IN ('worker_tasks', 'manager_sessions', 'landing_queue')")
+        .all(),
+    ).toEqual([]);
+  } finally {
+    f.db.close();
+  }
+});
+
+test('a new Goal cannot repurpose a unit or inherit its run history', () => {
+  const f = fixture();
+  try {
+    const unit = registerNativeUnit(f.db, f.input);
+    const goals = new Database(f.goals);
+    goals.query('UPDATE thread_goals SET goal_id=?').run(randomUUID());
+    goals.close();
+    expect(() => registerNativeUnit(f.db, f.input)).toThrow('fresh unit');
+    expect(() => nativeUnitEnvironment(unit)).toThrow('Goal changed');
+    expect(registeredNativeUnits(f.db, unit.id)).toEqual([unit]);
+  } finally {
+    f.db.close();
+  }
+});
+
 test('native registration and check context retain actual Goal identity without managed task records', () => {
   const f = fixture();
   try {
@@ -214,12 +266,6 @@ test('an active desktop resident hands off authority and launches only the assig
     fence: { assertCurrent: unexpected, commitMerge: unexpected },
     sink: { onGateOutcome: unexpected },
     landing: unexpected,
-    manager: unexpected,
-    managerServices: {
-      windows: { register: unexpected, unregister: unexpected },
-      checkCompletion: unexpected,
-      command: [],
-    },
   };
   const replace = (previous: string) =>
     runIntegration(['manager', 'register-supermanager', '--desktop', 'codex', '--replace-session', previous], runtime);

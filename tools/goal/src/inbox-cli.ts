@@ -2,7 +2,6 @@ import type { Database } from 'bun:sqlite';
 import type { AttemptFence, InboxDocumentReference, InboxEscalation, ManagerEventKind } from './contracts.ts';
 import { SqliteManagerInbox } from './inbox.ts';
 import { SharedInboxQueries, type SharedInboxFilter } from './inbox-shared.ts';
-import { isPendingContinuationHandshake } from './manager-continuation.ts';
 import {
   authenticatedCallingManager,
   isResidentSupermanagerRecord,
@@ -18,15 +17,7 @@ type InboxCommandRuntime = {
   stateDirectory: string;
   supermanager?: string;
   fence: AttemptFence;
-  managerServices: { policy?: ControlPolicy };
-};
-
-type InboxHost = {
-  requestHost: (
-    request: { command: 'decision' | 'outgoing-message'; manager?: string; recipient?: string; summary?: string },
-    timeoutMs?: number,
-  ) => Promise<unknown>;
-  ensureHost: () => Promise<void>;
+  policy?: ControlPolicy | undefined;
 };
 
 type InboxCliOptions = SharedInboxFilter & { json: boolean; reference?: string };
@@ -38,9 +29,9 @@ type ResolvedInboxSender = {
   worker?: { kind: 'worker'; taskId: string; attempt: number; ownerManager: string };
 };
 
-export async function runInboxCommand(argv: string[], runtime: InboxCommandRuntime, host: InboxHost): Promise<number> {
+export async function runInboxCommand(argv: string[], runtime: InboxCommandRuntime): Promise<number> {
   const [, subcommand, id, ...flags] = argv;
-  const policy = runtime.managerServices.policy ?? defaultPolicy;
+  const policy = runtime.policy ?? defaultPolicy;
   const inbox = runtime.inbox ?? new SqliteManagerInbox(runtime.db, runtime.stateDirectory, undefined, policy.inbox);
   const sharedInbox = runtime.sharedInbox ?? new SharedInboxQueries(runtime.db, policy.inbox);
   if (subcommand === 'send') {
@@ -108,7 +99,7 @@ export async function runInboxCommand(argv: string[], runtime: InboxCommandRunti
       throw new Error(
         `manager ${id} has completed its Goal and reads no inbox; send to ${runtime.supermanager || 'supermanager'}`,
       );
-    const deliver = (sender: ResolvedInboxSender): ResolvedInboxSender => {
+    const deliver = (sender: ResolvedInboxSender): void => {
       if (sender.worker && !['instruction', 'question', 'blocker', 'handoff', 'info'].includes(kind))
         throw new Error('workers may send only instruction, question, blocker, handoff, or info inbox messages');
       inbox.deliver({
@@ -124,54 +115,22 @@ export async function runInboxCommand(argv: string[], runtime: InboxCommandRunti
         ...(documentRefs.length ? { documentRefs } : {}),
         ...(escalation ? { escalation } : {}),
       });
-      return sender;
     };
-    let sender: ResolvedInboxSender;
     if (hasWorkerIdentityMarkers(process.env)) {
       // Keep the attempt fence valid through insert so a concurrent retry cannot race source attribution.
-      sender = runtime.db.transaction(() => deliver(resolveInboxSender(runtime))).immediate();
+      runtime.db.transaction(() => deliver(resolveInboxSender(runtime))).immediate();
     } else {
       const manager = resolveInboxSender(runtime);
-      sender = manager;
       await recordManagerCommand(runtime);
       // Goal managers send decisions, questions and handoffs only; the supermanager directs every Goal.
       if (manager.managerId !== runtime.supermanager && !isResidentSupermanagerRecord(runtime, manager.managerId))
         runtime.db
           .transaction(() => {
-            inbox.assertManagerSend(manager.from, summary, id);
+            inbox.assertManagerSend(manager.from, summary);
             deliver(manager);
           })
           .immediate();
       else deliver(manager);
-    }
-    if (
-      !sender.worker &&
-      /continuation written/i.test(summary) &&
-      runtime.db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'manager_sessions'").get()
-    ) {
-      const source = runtime.db.query('SELECT state FROM manager_sessions WHERE id = ?').get(sender.managerId) as {
-        state: string;
-      } | null;
-      let state: unknown = null;
-      try {
-        state = source ? JSON.parse(source.state) : null;
-      } catch {
-        state = null;
-      }
-      if (isPendingContinuationHandshake(summary, id, state)) {
-        await host.ensureHost();
-        // The durable local decision is authoritative. Keep the host's legacy audit view in sync with a short,
-        // isolated delivery attempt; its failure must not change the inbox-send or continuation result.
-        await host
-          .requestHost({ command: 'decision', manager: sender.managerId }, policy.host.decisionAuditTimeoutMs)
-          .catch((error) => console.error(`manager decision audit delivery failed: ${String(error)}`));
-        await host.requestHost({
-          command: 'outgoing-message',
-          manager: sender.managerId,
-          recipient: id,
-          summary,
-        });
-      }
     }
   } else if (subcommand === 'log' || subcommand === 'thread' || subcommand === 'digest') {
     const args =

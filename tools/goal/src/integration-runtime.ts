@@ -3,7 +3,6 @@ import type { AttemptFence, GateOutcomeSink, LandingRequest } from './contracts.
 import type { SharedInboxQueries } from './inbox-shared.ts';
 import type { SqliteManagerInbox } from './inbox.ts';
 import type { SqliteLandingQueue } from './land.ts';
-import type { ManagerServices, ManagerSpec } from './managers.ts';
 import type { MergeTrain, TrainConfigurationReloader } from './merge-train.ts';
 import type { Settings } from './types.ts';
 
@@ -54,27 +53,11 @@ export type IntegrationRuntime = {
   fence: AttemptFence;
   sink: GateOutcomeSink;
   landing(task: string): LandingRequest;
-  manager(goal: string, engine: 'codex' | 'claude', budget: number): ManagerSpec;
-  managerServices: ManagerServices;
 };
 export type HostRequest = {
-  command:
-    | 'start'
-    | 'renew'
-    | 'stop'
-    | 'complete'
-    | 'decision'
-    | 'turn-start'
-    | 'turn-end'
-    | 'outgoing-message'
-    | 'register-supermanager'
-    | 'assign';
+  command: 'decision' | 'register-supermanager';
   manager?: string;
-  spec?: ManagerSpec;
-  recipient?: string;
-  summary?: string;
   sessionId?: string;
   residentProvider?: 'codex' | 'claude';
   replaceSession?: string;
-  goal?: string;
 };

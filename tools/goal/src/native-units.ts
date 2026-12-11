@@ -13,7 +13,7 @@ export const nativeUnitMigrations = [
     sql: `CREATE TABLE native_execution_units (
     id TEXT PRIMARY KEY,
     thread_id TEXT NOT NULL UNIQUE,
-    pane TEXT NOT NULL UNIQUE,
+    pane TEXT UNIQUE,
     worktree TEXT NOT NULL UNIQUE,
     body TEXT NOT NULL
   );
@@ -40,11 +40,6 @@ export const nativeUnitMigrations = [
     native_exit_code INTEGER NOT NULL,
     PRIMARY KEY(run_id, invocation_id)
   );`,
-  },
-  {
-    module: 'native-units',
-    version: 2,
-    sql: 'ALTER TABLE native_execution_units ALTER COLUMN pane DROP NOT NULL;',
   },
 ] as const;
 
@@ -157,11 +152,13 @@ function readUnitAcceptance(briefPath: string): { hash: string; acceptance: Nati
   };
 }
 
-export function registeredNativeUnits(db: Database): NativeUnit[] {
+export function registeredNativeUnits(db: Database, id?: string): NativeUnit[] {
   if (!db.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='native_execution_units'").get()) return [];
   return (
     databaseStage(db, 'native registry lookup', () =>
-      db.query('SELECT body FROM native_execution_units ORDER BY id').all(),
+      id === undefined
+        ? db.query('SELECT body FROM native_execution_units ORDER BY id').all()
+        : db.query('SELECT body FROM native_execution_units WHERE id=?').all(id),
     ) as { body: string }[]
   ).map((row) => JSON.parse(row.body));
 }
@@ -202,12 +199,17 @@ export function registerNativeUnit(
   }
   const briefPath = realpathSync(input.briefPath);
   const brief = readUnitAcceptance(briefPath);
-  const previous = registeredNativeUnits(db).find((unit) => unit.id === input.id);
+  const [previous] = registeredNativeUnits(db, input.id);
   if (
     previous &&
-    (previous.threadId !== input.threadId || previous.pane !== input.pane || previous.worktree !== worktree)
+    (previous.threadId !== input.threadId ||
+      previous.goalId !== goal.goal_id ||
+      previous.pane !== input.pane ||
+      previous.worktree !== worktree ||
+      previous.codexHome !== codexHome ||
+      previous.pool !== input.pool)
   )
-    throw new Error('Native unit identity is already registered; preserve its thread, pane and worktree');
+    throw new Error('Native unit identity is already registered. Assign a fresh unit to a new Goal.');
   const unit: NativeUnit = {
     version: 1,
     id: input.id,
@@ -230,6 +232,9 @@ export function registerNativeUnit(
     WHERE native_execution_units.thread_id=excluded.thread_id
       AND native_execution_units.pane IS excluded.pane
       AND native_execution_units.worktree=excluded.worktree
+      AND json_extract(native_execution_units.body, '$.goalId')=json_extract(excluded.body, '$.goalId')
+      AND json_extract(native_execution_units.body, '$.pool')=json_extract(excluded.body, '$.pool')
+      AND json_extract(native_execution_units.body, '$.codexHome')=json_extract(excluded.body, '$.codexHome')
       AND json_extract(native_execution_units.body, '$.registeredAt')=json_extract(excluded.body, '$.registeredAt')`)
     .run(unit.id, unit.threadId, unit.pane, unit.worktree, JSON.stringify(unit));
   if (!result.changes) throw new Error('Native unit registration changed concurrently; retry registration');
@@ -284,7 +289,7 @@ export function observeNativeUnitContext(
   if (!context) return undefined;
   const db = openReadOnlyDb(context.registry);
   try {
-    const unit = registeredNativeUnits(db).find((candidate) => candidate.id === context.unit);
+    const [unit] = registeredNativeUnits(db, context.unit);
     if (!unit) throw new Error('Native unit check context is not registered');
     if (cwd && unit.pane === null) {
       const path = relative(unit.worktree, realpathSync(cwd));

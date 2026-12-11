@@ -136,14 +136,18 @@ export async function hostRequest(
 }
 
 async function ensureHost(runtime: IntegrationRuntime): Promise<void> {
-  await ensureServiceHost(runtime.managerSocket, undefined, runtime.managerServices.policy?.service);
+  await ensureServiceHost(runtime.managerSocket, undefined, runtime.policy?.service);
+}
+
+export function assertManagerCommand(subcommand: string | undefined): void {
+  if (['start', 'renew', 'assign', 'stop', 'complete', 'turn-start', 'turn-end'].includes(subcommand ?? ''))
+    throw new Error('Managed manager launches and assignments are retired; use unit register for an execution unit');
 }
 
 export async function runIntegration(argv: string[], runtime: IntegrationRuntime): Promise<number> {
   const [command, subcommand, id, ...flags] = argv;
-  if (command === 'manager' && ['start', 'renew', 'assign'].includes(subcommand ?? ''))
-    throw new Error('Managed manager launches and assignments are retired; use unit register for an execution unit');
-  const policy = runtime.managerServices.policy ?? defaultPolicy;
+  if (command === 'manager') assertManagerCommand(subcommand);
+  const policy = runtime.policy ?? defaultPolicy;
   const requestHost = (request: HostRequest, timeoutMs?: number) =>
     hostRequest(runtime.managerSocket, request, timeoutMs, undefined, policy.host);
   const queue = runtime.queue ?? new SqliteLandingQueue(runtime.db, runtime.fence);
@@ -351,24 +355,11 @@ export async function runIntegration(argv: string[], runtime: IntegrationRuntime
     return 0;
   }
   if (command === 'inbox' && subcommand) {
-    return runInboxCommand(argv, runtime, {
-      requestHost,
-      ensureHost: () => ensureHost(runtime),
-    });
+    return runInboxCommand(argv, runtime);
   }
-  if (command === 'manager' && id) {
-    if (subcommand === 'decision') {
-      await ensureHost(runtime);
-      recordManagerDecision(runtime.db, id);
-    } else if (subcommand && ['stop', 'complete', 'turn-start', 'turn-end'].includes(subcommand)) {
-      await ensureHost(runtime);
-      if (subcommand === 'complete' || subcommand === 'stop') await recordManagerCommand(runtime);
-      const result = await requestHost({
-        command: subcommand as HostRequest['command'],
-        manager: id,
-      });
-      if (subcommand === 'complete' && result === false) return 1;
-    } else throw new Error(`unknown manager command: ${subcommand ?? '(missing)'}`);
+  if (command === 'manager' && subcommand === 'decision' && id && !flags.length) {
+    await ensureHost(runtime);
+    recordManagerDecision(runtime.db, id);
     return 0;
   }
   throw new Error(`invalid command arguments: ${argv.join(' ')}`);
