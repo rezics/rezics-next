@@ -49,11 +49,15 @@ inputs, or test that never reached its assertion is not an outcome. If there is 
 first unreached step, time spent waiting there, its owner, and the next independently runnable action;
 do not start a second worker or physical check for the same outstanding action.
 
-For performance, name the work removed, expected savings and the smallest correctness-preserving comparison that
-can reject the change. Reuse matched full results until inputs, environment or acceptance change. Run mixed
-acceptance when the comparison justifies the host slot. Reopen an uncertain direction with
-[long-task exploration](../../.agents/skills/long-task-exploration/SKILL.md). For release, count previews
-separately and require populated native journeys to close their acceptance.
+Before committing to a costly approach, check whether its best case can meet the target. Use the cheapest
+reversible test that can rule it out. If the evidence rules it out, note what would reopen it in the existing
+[continuation](ownership.md#continuation-after-a-checkpoint) and pursue another approach within the agreed scope.
+
+For performance, name the work removed and compare its maximum possible saving with the gap to the target.
+Measure the full workload, including background work. Preserve correctness and reuse matched results until inputs,
+environment or acceptance change. Run mixed acceptance when the comparison justifies the host slot.
+
+For release, count previews separately and require populated native journeys to close their acceptance.
 
 ## Release and repair metrics
 
@@ -115,12 +119,10 @@ research in the unit worktree and measure its usage separately.
 
 ## Incident method
 
-Invoke the delivery-efficiency skill when a missed milestone, slipping forecast or recurring loss can change the next
-decision. Record the observed gap, source, action sustaining the loss, plausible cause and confidence, intervention,
-owner and next comparison. Attribute loss to a model or prompt only with evidence.
-[Delivery-efficiency skill](../../.agents/skills/delivery-efficiency/SKILL.md)
+When a milestone slips or work repeats, trace one attempt from its last success to the first missing result.
+Use the existing progress record to identify the largest avoidable delay, its evidence and owner. Preserve the
+original forecast. Attribute a delay to a model or prompt only with evidence.
 
-Repair the cause at its owner. Replace superseded rules and put reusable corrections in owner documents. Use existing
-operating records and checkpoints for the incident. Compare time, accepted outcomes, repeats and manager cost on
-matched work. Report unknown attribution and untested hypotheses. Mark a delivery improvement unverified until a
-comparable outcome runs.
+Have the owner test a reversible correction. On the next comparable run, compare time to decisive evidence,
+repeated work, accepted outcomes and cost, including the intervention. Keep the improvement unverified until
+measured. Put proven corrections in the owning procedure or tool.

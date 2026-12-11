@@ -6,7 +6,8 @@ Follow the [worktree lifecycle](../../CONTRIBUTING.md#worktree-lifecycle) and us
 - Assign scope and acceptance from [Goal definitions](../goals/README.md) and [direct ownership](ownership.md).
 - [Design the feature](feature-design.md), [land independent increments on `dev`](delivery.md) and
   [verify affected outcomes](verification.md). [Qualify and publish a pinned candidate](release.md) alongside development.
-- [Measure delivery, repair and release](efficiency.md) and [maintain shared tools](maintenance.md) at their owners.
+- [Assess costly work](efficiency.md#make-each-hour-useful), [investigate delays](efficiency.md#incident-method)
+  and [maintain shared tools](maintenance.md).
 - Use the [continuous improvement queue](continuous-improvement.md) for current cross-module priorities and acceptance.
 - Follow [agent conduct](agent-conduct.md) and the [documentation rules](documentation.md) for research and instructions.
 - Use [Goal tooling](../../tools/goal/README.md) for dispatch, routing, task state, integration, promotion and recovery.
@@ -62,14 +63,13 @@ through the [verification workflow](verification.md).
 
 ## Skill discovery
 
-Keep one workflow skill in `.agents/skills/rezics-workflow/`. Codex CLI 0.164.0 discovers `.agents/skills` from
-its working directory to the repository root. Claude Code reaches it through `.claude/skills -> ../.agents/skills`.
-Invoke `$rezics-workflow` in Codex or `/rezics-workflow` in Claude Code.
+Keep one [workflow skill](../../.agents/skills/rezics-workflow/SKILL.md) that points to the relevant owner sections.
+Invoke `$rezics-workflow` in Codex or `/rezics-workflow` in Claude Code. Both use the same file through
+`.agents/skills` and the `.claude/skills` symlink.
 
-Use precise triggers and concise instructions. Keep policy in owner documents and load only the relevant sections.
-[OpenAI Codex guidance](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra),
-[Anthropic skill authoring](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices),
-[Claude Code discovery](https://code.claude.com/docs/en/skills).
+See [instruction layers](documentation.md#instruction-layers), [Codex skills](https://learn.chatgpt.com/docs/build-skills),
+[GPT-6.3 Astra Persistent mode](https://learn.chatgpt.com/docs/whats-new/gpt-63-astra#persistent-mode)
+and [Claude Code discovery](https://code.claude.com/docs/en/skills).
 
 Check the single-copy discovery layout from the repository root:
 

@@ -18,8 +18,6 @@ Keep one authority per topic. When adopting a topic here, replace its discussion
 - When designing, building or reviewing UI, look for the whole interaction across pages. Use
   [shared interface components](docs/development/feature-design.md#shared-interface-components) for standard controls
   and follow the [interactive browser setup](docs/development/README.md#interactive-browser) for hands-on review.
-- Use [long-task exploration](.agents/skills/long-task-exploration/SKILL.md) before a costly unproven choice,
-  when evidence challenges the plan, or when a checkpoint yields no evidence that changes the next action.
 - Follow the [worktree lifecycle](CONTRIBUTING.md#worktree-lifecycle) through automatic closeout and use the
   [development workflow](docs/development/README.md) for repository procedures. Use
   [visible dispatch and continuity](docs/development/delivery.md#visible-dispatch-and-continuity) for ongoing work.

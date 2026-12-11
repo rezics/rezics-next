@@ -9,14 +9,10 @@ their owners and authority. Bounded research may use temporary native subagents 
 
 ## Owner communication
 
-Send useful decisions, evidence and blockers directly to the affected owner. Keep routine progress and completion
-evidence in the owner record. The Supermanager reports project status on request.
-
-## Feedback is not a gate
-
-Design, share the plan and keep moving within scope. The coordinator shares concrete problems and supporting evidence.
-Pause only the dependent operation awaiting a maintainer decision, named approval, dependency or an existing safety,
-tool, release or authority gate.
+Send decisions, evidence and blockers to the affected owner. Include options and a recommendation for cross-owner
+conflicts. Keep routine progress and completion evidence in the owner record. The Supermanager reports project
+status on request. Pause only the operation that needs a decision, approval, dependency or clearance under an
+existing safety, tool, release or authority rule.
 
 ## From brief to delivery
 
@@ -52,18 +48,16 @@ challenge tab and continue with accessible references. Close only task-owned tab
 
 ## Continuation after a checkpoint
 
-Before ending a turn with an open outcome, continue ready work or record its owner, trigger, evidence and exact next
-step. Send counterexamples to the existing decision owner and change the next experiment. Record the
-specific gate and resumption event for a blocked operation. Continue independent work. Use the existing result event
-or a bounded check, and reuse pending requests.
+When handing off unfinished work, record the owner, revision, evidence and next source or acceptance step in
+the existing continuation. For a blocked step, name the dependency, its owner and the event that resumes work.
+Reuse pending requests and result events. Send counterexamples to the decision owner.
 
 ## Goal queue and completion
 
 Keep one project-wide index linked to adopted briefs. Each owner records the current item, status, evidence, blocker
 and next ready item at state changes and before Goal completion. Maintain one bounded native Goal per active owner in
-the existing visible session where supported. Advance it without waiting for another message. Coordinator follow-ups
-supply evidence, constraints or decisions. Preserve the original execution authority and identify the specific blocker
-if the native Goal cannot run.
+the existing visible session where supported. Coordinator follow-ups supply evidence, constraints or decisions.
+Preserve the original execution authority and identify the specific blocker if the native Goal cannot run.
 
 At completion, record acceptance and the next ready item in one continuation event keyed by native identity.
 Deduplicate repeated events. Allocate ready backlog first and retain the owner where appropriate. Open a visible owner

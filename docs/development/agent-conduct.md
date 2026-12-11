@@ -2,49 +2,29 @@
 
 These rules apply to Goal authors, owners, execution units and native subagents. [Direct ownership](ownership.md)
 
-## Measure yourself by landed work
+## Assigned work
 
-Measure landed behaviour and decisions that unblock it. Treat reading, checks and reports as costs. Use line counts
-as a diagnostic and preserve quality. [Delivery efficiency](efficiency.md)
+Use the brief's evidence and linked owner sections. Record reversible product assumptions briefly and refer
+outcome changes to the decision owner. [Delivery efficiency](efficiency.md)
 
-## Read once, in batches
-
-- Workers use the brief's current evidence and read only the owner sections it links.
-- Batch independent reads. Use `rg -n` and targeted line ranges for large files. Reread only changed files.
-
-## Verify once, then stop
-
-- Limit verification to the assigned outcome. Run affected checks after source integration and end when the assigned
-  phase is delivered. Reuse applicable evidence and route baseline failures to their owners while independent work
-  continues. [Phase ownership](delivery.md#implementation-and-acceptance) · [Check selection](verification.md#check-selection-and-failures)
+- Follow [phase ownership](delivery.md#implementation-and-acceptance) and [check selection](verification.md#check-selection-and-failures).
+  Update affected assertions in the assigned acceptance phase and respect frozen files.
 - Use the open session and a long yield for foreground commands. For asynchronous wrapper checks, return the check
   ID and let the controller wake the session.
 - Test changed behaviour and its edge cases with the smallest evidence set. Usually keep test changes smaller than
   product changes. Write stories for the states the brief names.
+- Clean up the processes, containers, volumes and ports your attempt started.
 
-## Act instead of asking or refusing
+## Blockers and handoff
 
-- Resolve ambiguity from the brief, owner documents, code and tests. Record a reversible product assumption in one
-  line and continue. Update and report affected assertions in the assigned acceptance phase, respecting frozen files.
-- Build against an adopted contract or a named local seam while another Goal delivers a dependency. If one attempt is
-  insufficient, land a coherent part and carry the rest in a continuation brief.
-- Report an unresolved requirements conflict with both lines, a persistent tool or access failure with its first error
-  line after the configured retries, or missing original authorization with the required operation through Goal.
-  Continue independent work. Treat unfinished work and absent receipts as pending. Distinguish execution cancellation,
-  physical cleanup and authorization. Cite observed authorization, receipts and compiler results.
-- Finished, committed dev source can land during shared check infrastructure failure. Name each unreached check and
-  its error. Verification follows integration.
-- Ask the evidence owner through the native inbox. Route tool or environment incidents you did not cause only through
-  the controller's configured receiver using the first error line. Unattended sessions route operational questions
-  through Goal.
-- Fix recurring failures in the owning module. Clean up the processes, containers, volumes and ports your attempt started.
-
-## Write little
-
-- Summarize changes, decisions, edits outside declared paths and verification still due. Start a blocker report with
-  the exact conflict or error. [Limits](#limits)
-- Use plain words and existing reporting channels. Keep receipts, receiving notes, status snapshots and census files out
-  of agent deliverables. Keep blocker evidence out of source commits.
+- Report blockers through Goal. Lead with both conflicting requirements, the first error after configured retries
+  or the operation missing authorization. Ask the evidence owner through the native inbox. Route tool or environment
+  incidents you did not cause only to the controller's configured receiver. Unattended sessions use Goal for questions.
+- Committed dev source can land during shared check infrastructure failure. Name unreached checks and their errors.
+  Missing receipts remain pending. Report cancellation, physical cleanup and authorization separately.
+- Summarize changes, decisions and outstanding verification in the existing channel. Flag edits outside declared paths.
+  Keep receipts, receiving notes, status snapshots and census files out of deliverables and blocker evidence
+  out of source commits. [Limits](#limits) · [Continuations](ownership.md#continuation-after-a-checkpoint)
 
 ## Briefs
 
@@ -77,11 +57,6 @@ as a diagnostic and preserve quality. [Delivery efficiency](efficiency.md)
 - One owner can diagnose, fix and compare against baseline. Split when independent review or ownership helps.
   Record the decision in the owner document and valuable reports under `docs/research/<topic>-<researcher>.md`.
   [Research lifecycle](documentation.md#research)
-
-## Owners and execution units
-
-Raise cross-owner conflicts with options and a recommendation. Hand off the source revision, reached acceptance and
-next owner action. [Direct ownership](ownership.md) · [Phase ownership](delivery.md#implementation-and-acceptance)
 
 ## Owners and subagents
 

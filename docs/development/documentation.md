@@ -20,9 +20,11 @@ Use the rendered limits in [Goal defaults](../../tools/goal/defaults.json) and t
 
 ### Rules
 
-- Link the instruction owner. Keep durable rules separate from assignment data so stable instructions can form a reusable
-  prefix where the interface supports it. Describe the required outcome, essential constraints and evidence. Add prompt
-  guidance for observed failures. [OpenAI prompting guidance](https://developers.openai.com/api/docs/guides/latest-model#prompting-best-practices)
+- Link the instruction owner. Keep durable rules separate from assignment data so the prompt prefix stays reusable.
+  Specify the outcome, constraints and evidence. Leave the approach to the owner.
+- When models change, test removing one general instruction at a time on [matched work](#measuring-instruction-changes).
+  Keep guidance for recurring failures only where it improves results. Preserve project contracts, permissions,
+  resource limits and acceptance criteria across models. [OpenAI prompting guidance](https://developers.openai.com/api/docs/guides/latest-model#prompting-best-practices)
 - Resolve instruction conflicts before dispatch. The typed task check plan owns required and deferred checks and their
   placement. Condition fragments follow the brief.
 - Replace obsolete rules and references in the same change. Keep Done when in the Goal and live progress in the

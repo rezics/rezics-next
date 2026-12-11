@@ -10,10 +10,8 @@ user journey, owner, write boundary, source revision or check receipt, and next 
 writers from current source and check evidence. Use private consultation to support the visible owner.
 [Routed profiles](efficiency.md#operating-discipline)
 
-Before releasing a worker, name the next runnable source or acceptance step and its owner. Reuse existing diagnosis,
-source and evidence. If a dependency blocks progress, record its owner, observable release condition and resumption
-trigger. Continue independent work. Close the lane on verified acceptance or a maintainer scope change.
-[Ownership and continuity](ownership.md#continuation-after-a-checkpoint)
+Before releasing a worker with unfinished work, [hand off the next step](ownership.md#continuation-after-a-checkpoint).
+Close the lane on verified acceptance or a maintainer scope change.
 
 ## Release progress
 
@@ -126,11 +124,9 @@ publication keeps its existing owner. Ref updates preserve the current head and 
 
 Role boundaries and allocation are in [direct ownership](ownership.md).
 
-On dev, units resolve routine ambiguity reversibly from the Goal and owner documents. Record lasting decisions in
-the owner and raise actionable conflicts directly with affected owners. Only the genuinely dependent operation
-waits for missing authority. Preserve coherent source and propose independent repairs with their observed failure,
-write boundary and smallest useful check. Coordinate directly with peers. Dot can help with unresolved priorities
-without becoming an approval step.
+Record lasting decisions in the owner document. Route [cross-owner conflicts](ownership.md#owner-communication)
+directly. Propose independent repairs with the observed failure, write boundary and smallest useful check.
+Dot can help with unresolved priorities without becoming an approval step.
 
 Use [direct source integration](#direct-source-integration) when it applies; otherwise use the controller's retry
 process. A landing failure or a tool blocker of product work on dev resumes the same worker
