@@ -382,6 +382,43 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
           }),
         );
     }
+
+    // A clear accepted while the consumer is paused must survive a process
+    // restart. The second voter retains an independent downvote on this reply.
+    await effects.pause();
+    const capture = await effects.captureBeforeWrite(other.accountId);
+    await request(
+      'restart-clear',
+      'DELETE',
+      postPath + '/reaction',
+      {
+        ...secondReader,
+        key: crypto.randomUUID(),
+      },
+      204,
+    );
+    const queued = await capture.read();
+    expect(queued.event.data).toMatchObject({ actorId: other.accountId, targetId: child.id, kind: null });
+    const beforeRestart = await request('restart-pending', 'GET', postPath, secondReader);
+    expect(beforeRestart.value?.post).toMatchObject({ viewerReaction: null, reactions: { downvote: 2 } });
+    const stopped = performance.now();
+    await effects.stop();
+    effects = undefined;
+    effects = await world.startEffects();
+    const resume = performance.now();
+    await effects.resume();
+    await effects.waitForEffect(queued.envelope, queued.eventSeq);
+    const drained = performance.now();
+    const restarted = await request('restart-guest', 'GET', postPath);
+    expect(restarted.value?.post.reactions).toEqual({ downvote: 1 });
+    expect(restarted.value?.post).not.toHaveProperty('viewerReaction');
+    const switched = await request('restart-other-voter', 'GET', postPath, { bearer: author.bearer });
+    expect(switched.value?.post).toMatchObject({ viewerReaction: 'downvote', reactions: { downvote: 1 } });
+    if (process.env.REZICS_DISCUSSION_TIMING === '1')
+      console.info(
+        'vote-restart',
+        JSON.stringify({ changes: 1, restartMs: resume - stopped, drainMs: drained - resume }),
+      );
   } finally {
     if (process.env.REZICS_DISCUSSION_TIMING === '1') {
       console.info('discussion-samples', JSON.stringify(timings));

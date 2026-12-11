@@ -468,6 +468,8 @@ A second comparison holds 32 accepted changes from the same two actors on one re
 Before release, a delayed retry of the oldest command must leave the most recent slot intact. After release, each
 workflow and source checkpoint must finish. Guest reads must show exactly two downvotes on every selected reply,
 even after an old event is redelivered. The measured drain includes workflow polling in groups of four.
+A separate restart probe clears one actor's choice while paused. A new worker must deliver the queued clear,
+retain the other actor's downvote and keep both private slots out of the guest result.
 Neither backlog establishes an arrival-rate or throughput limit.
 
 ### Cost: Content reaction summaries
