@@ -37,7 +37,7 @@ type Story = StoryObj<typeof meta>;
 
 function EntitlementStory({ mode }: { mode: EntitlementStoryMode | MappedEntitlementStoryMode }) {
   setEntitlementStoryMode(mode);
-  return <PageStory visitor="Signed In" path={`/entitlements/${activeEntitlement.id}`} />;
+  return <PageStory visitor="Signed In" credentialMode="session" path={`/entitlements/${activeEntitlement.id}`} />;
 }
 const ready = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
   const canvas = within(canvasElement);
@@ -69,7 +69,7 @@ export const Active: Story = {
   async play(context) {
     await ready(context);
     const canvas = within(context.canvasElement);
-    await canvas.findByText(m.entitlements_delivery_unknown());
+    await canvas.findByText(m.benefit_details_unknown());
     await accessDetails(context.canvasElement);
     await expect(canvas.getByRole('link', { name: activeEntitlement.orderId })).toHaveAttribute(
       'href',
@@ -105,7 +105,7 @@ export const Unavailable: Story = {
     await ready(context);
     const canvas = within(context.canvasElement);
     await canvas.findByText(m.entitlements_unavailable());
-    await canvas.findByRole('button', { name: m.entitlements_retry() });
+    await canvas.findByRole('button', { name: m.buyer_history_retry() });
     await expect(canvas.queryByText(m.entitlements_technical_details())).toBeNull();
     await expect(canvas.queryByRole('link', { name: m.order_receipt() })).toBeNull();
   },
@@ -126,7 +126,7 @@ export const Retry: Story = {
   render: () => <EntitlementStory mode="retry" />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    const retry = await canvas.findByRole('button', { name: m.entitlements_retry() });
+    const retry = await canvas.findByRole('button', { name: m.buyer_history_retry() });
     retry.focus();
     await userEvent.keyboard('{Enter}');
     await canvas.findByText(m.entitlements_active());
@@ -137,7 +137,13 @@ export const LongTitles: Story = {
   render: () => <EntitlementStory mode="long" />,
   async play(context) {
     await ready(context);
-    await within(context.canvasElement).findByText(m.benefit_details_unknown());
+    const canvas = within(context.canvasElement);
+    await canvas.findByText(m.benefit_details_unknown());
+    const expand = canvas.getByText(m.literary_reader_read_more()).closest('summary')!;
+    expand.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(expand.closest('details')).toHaveAttribute('open');
+    await expect(canvas.queryByRole('link', { name: m.benefit_open_reader() })).toBeNull();
     await accessDetails(context.canvasElement);
   },
 };
