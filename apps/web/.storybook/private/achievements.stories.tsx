@@ -11,6 +11,7 @@ import {
   type AchievementOperatorDefinition,
 } from '../../src/features/achievements';
 
+import { m } from '../../src/paraglide/messages.js';
 import { PageStory } from '../../src/stories/page';
 import { prepareLargeAchievements } from '../../src/kernel/fake/achievement-pages';
 
@@ -166,6 +167,10 @@ export const MemberPhone: Story = {
   globals: { viewport: { value: 'phone390' } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByText('Display settings'));
+    await userEvent.click(canvas.getByRole('checkbox', { name: 'Show on my profile' }));
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_personal_undo() }));
+    await expect(canvas.getByRole('checkbox', { name: 'Show on my profile' })).not.toBeChecked();
     await userEvent.click(canvas.getAllByText('Evidence and history')[0]!);
     await expect(canvas.getByText('example-post-1')).toBeVisible();
     await userEvent.click(canvas.getByRole('checkbox', { name: 'Show on my profile' }));
@@ -247,6 +252,14 @@ export const OperatorPhone: Story = {
 };
 
 export const MemberLarge: Story = {
+  globals: { viewport: { value: 'phone390' } },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole('heading', { name: /Community contributor 001 across/ })).toBeVisible();
+    await expect(canvas.queryByText('Display settings')).toBeNull();
+    await userEvent.click(canvas.getAllByText('Evidence and history')[0]!);
+    await expect(canvas.getByText('fixture-post-8')).toBeVisible();
+    await expect(canvas.queryByRole('checkbox')).toBeNull();
+  },
   render: () => <PageStory visitor="Signed In" path="/achievements" prepareFixture={prepareLargeAchievements} />,
 };
 

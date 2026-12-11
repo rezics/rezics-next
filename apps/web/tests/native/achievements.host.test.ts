@@ -192,6 +192,7 @@ nativeTest(
     await earned.getByText('Evidence and history', { exact: true }).click();
     await browserExpect(earned.getByText(evidenceReference, { exact: true })).toBeVisible();
 
+    await earned.getByText('Display settings', { exact: true }).click();
     const showProfile = earned.getByRole('checkbox', { name: 'Show on my profile', exact: true });
     const showInbox = earned.getByRole('checkbox', { name: 'Show in my inbox', exact: true });
     await browserExpect(showProfile).not.toBeChecked();
@@ -265,7 +266,7 @@ nativeTest(
     const currentAward = member.getByRole('listitem').filter({
       has: member.getByRole('heading', { name: definition.title }),
     });
-    await currentAward.getByText('Evidence and history', { exact: true }).click();
+    await currentAward.getByText('Display settings', { exact: true }).click();
     await browserExpect(currentAward.getByRole('checkbox', { name: 'Show in my inbox', exact: true })).toBeChecked();
     await currentAward.getByRole('checkbox', { name: 'Show in my inbox', exact: true }).click();
     await currentAward.getByRole('button', { name: 'Save display settings', exact: true }).click();
