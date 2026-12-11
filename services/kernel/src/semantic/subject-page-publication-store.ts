@@ -41,6 +41,7 @@ import {
 import readPointStatement from './subject-page-publication-read.sql';
 import initializePoint from './subject-page-publication-initialize.sql';
 import initializeLabel from './subject-page-publication-initial-label.sql';
+import initializeComponents from './subject-page-publication-initial-components.sql';
 import lockPointStatement from './subject-page-publication-lock.sql';
 import publishPointStatement from './subject-page-publication-publish.sql';
 import insertChangeStatement from './subject-page-publication-change.sql';
@@ -173,6 +174,16 @@ export type ComponentTransition = {
   dependencies: OwnerKey[];
 };
 export type EvidenceTime = { effectiveAt: string | null; evidence: 'known' | 'missing' };
+type DependencyDelta = {
+  subject: SubjectKey;
+  component: ComponentKey;
+  owner: OwnerKey;
+  sourceVersion: string;
+  eventId: string;
+  changeId: string;
+  present: boolean;
+  time: EvidenceTime;
+};
 export type RepairPhase = 'bootstrap' | 'descriptive' | 'relations' | 'evidence' | 'replay' | 'done';
 export type RepairCheckpoint = {
   version: string;
@@ -283,6 +294,13 @@ export async function recordSubjectPageTransition(
     return;
   }
   const point = input.initialize ? await initializeSubjectPagePublication(tx, input.subject) : undefined;
+  if (
+    point?.generation === '1' &&
+    point.change_position === '0' &&
+    !input.invalidateGate &&
+    (await recordInitialComponents(tx, input))
+  )
+    return;
   const changes: ComponentTransition[] = [];
   for (const component of input.components) {
     if (component.before.shown !== component.after.shown || component.before.digest !== component.after.digest) {
@@ -313,6 +331,71 @@ export async function recordSubjectPageTransition(
       changeId: input.changeId,
       time,
     });
+}
+
+function dependencyOwnerIdentity(owner: OwnerKey) {
+  return JSON.stringify([owner.kind, owner.route, owner.key]);
+}
+
+async function recordInitialComponents(
+  tx: CommandTransaction,
+  input: { subject: SubjectKey; changeId: string; components: ComponentTransition[]; outbox: CommandEvent[] },
+): Promise<boolean> {
+  if (input.components.some(({ before }) => before.shown || before.digest !== null)) return false;
+  if (new Set(input.components.map(({ component }) => encoded(component))).size !== input.components.length)
+    return false;
+
+  const effectiveAt = authoritativeTimeValue(commandTime(tx)!);
+  const time = { effectiveAt, evidence: 'known' as const };
+  const current: Witness[] = [];
+  const components = [];
+  const deltas: DependencyDelta[] = [];
+  let position = 0;
+  for (const { component, after, dependencies: owners } of input.components) {
+    const changed = after.shown || after.digest !== null;
+    if (!changed && !owners.length) continue;
+    bounded(owners.length, 8);
+    if (changed) {
+      position++;
+      if (after.shown && component.kind !== 'label') current.push({ kind: component.kind, key: component.key });
+    }
+    components.push({
+      ...component,
+      ...after,
+      position,
+      change_id: changed ? `${input.changeId}:${encoded(component)}` : null,
+    });
+    for (const [identity, owner] of new Map(owners.map((owner) => [dependencyOwnerIdentity(owner), owner]))) {
+      deltas.push({
+        subject: input.subject,
+        component,
+        owner,
+        sourceVersion: '1',
+        eventId: `${input.changeId}:${encoded(component)}:1:${identity}`,
+        changeId: input.changeId,
+        present: true,
+        time,
+      });
+    }
+  }
+  const row = await initializeComponents.run(tx, {
+    route: input.subject.route,
+    subject_id: input.subject.id,
+    effective_at: effectiveAt,
+    components: jsonParameter(components),
+    dependencies: jsonParameter(
+      deltas.map(({ component, owner, eventId }) => ({
+        ...owner,
+        component_kind: component.kind,
+        component_key: component.key,
+        event_id: eventId,
+      })),
+    ),
+    witnesses: jsonParameter(current.slice(-8)),
+  });
+  if (row?.applied !== true) return false;
+  appendDependencyDeltas(input.outbox, deltas);
+  return true;
 }
 
 export type InitialLabelOutcome =
@@ -377,8 +460,7 @@ async function dependencies(
   bounded(owners.length, 8);
   const key = encoded(component);
   const before = await readDependencies.run(tx, { route: subject.route, subject_id: subject.id, component_key: key });
-  const ownerIdentity = (owner: OwnerKey) => JSON.stringify([owner.kind, owner.route, owner.key]);
-  const wanted = new Map(owners.map((owner) => [ownerIdentity(owner), owner]));
+  const wanted = new Map(owners.map((owner) => [dependencyOwnerIdentity(owner), owner]));
   const all = new Map(wanted);
   for (const row of before) {
     const owner: OwnerKey = {
@@ -386,9 +468,9 @@ async function dependencies(
       route: row.owner_route,
       key: row.owner_key,
     };
-    all.set(ownerIdentity(owner), owner);
+    all.set(dependencyOwnerIdentity(owner), owner);
   }
-  const deltas = [];
+  const deltas: DependencyDelta[] = [];
   for (const [identity, owner] of all) {
     const present = wanted.has(identity);
     const previous = before.find(
@@ -418,18 +500,22 @@ async function dependencies(
       time: { effectiveAt: time.effectiveAt, evidence: time.evidence },
     });
   }
+  appendDependencyDeltas(outbox, deltas);
+}
+
+function appendDependencyDeltas(outbox: CommandEvent[], deltas: readonly DependencyDelta[]) {
   // Pack consecutive component deltas without spending one envelope per component.
   // This keeps the native write cap compatible with the ordinary command event cap.
   for (const delta of deltas) {
     const last = outbox.at(-1);
-    if (last?.type === SUBJECT_PAGE_DEPENDENCIES_CHANGED && last.subject === subject.id) {
-      const payload = last.data as { deltas: typeof deltas };
+    if (last?.type === SUBJECT_PAGE_DEPENDENCIES_CHANGED && last.subject === delta.subject.id) {
+      const payload = last.data as { deltas: DependencyDelta[] };
       if (payload.deltas.length < 16) {
         payload.deltas.push(delta);
         continue;
       }
     }
-    outbox.push({ type: SUBJECT_PAGE_DEPENDENCIES_CHANGED, subject: subject.id, data: { deltas: [delta] } });
+    outbox.push({ type: SUBJECT_PAGE_DEPENDENCIES_CHANGED, subject: delta.subject.id, data: { deltas: [delta] } });
   }
 }
 async function recordTransitions(

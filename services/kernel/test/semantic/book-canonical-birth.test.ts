@@ -6,6 +6,7 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { revisionResource } from '../../src/semantic/authorship.ts';
 import { GLOBAL_CONTEXT, bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { SUBJECT_PAGE_DEPENDENCIES_CHANGED } from '../../src/semantic/events.ts';
+import initializeComponents from '../../src/semantic/subject-page-publication-initial-components.sql';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import { createRealAccess } from './real-access.ts';
@@ -62,7 +63,7 @@ test('authored Book birth confirms one native name and captures its full erasure
         IF NEW.canonical_name='一冊' THEN
           INSERT INTO semantic.subject_page_publication(route, subject_id, generation, readiness)
           VALUES (NEW.route,NEW.subject_id,2,'ready');
-        ELSIF NEW.canonical_name='Retained dependency' THEN
+        ELSIF NEW.canonical_name IN ('Retained dependency', 'Retained multi component') THEN
           INSERT INTO semantic.subject_page_component
             (route, subject_id, component_kind, component_key, generation, shown, evidence, last_change_position, source_version)
           VALUES (NEW.route,NEW.subject_id,'label','en',1,false,'missing',0,1);
@@ -296,6 +297,80 @@ test('authored Book birth confirms one native name and captures its full erasure
     expect((await request('POST', '/v1/subjects', { type: 'schema:Book', labels: {} })).status).toBe(400);
     const { rows } = await admin.query("SELECT count(*)::int AS count FROM semantic.subject WHERE type='schema:Book'");
     expect(rows[0].count).toBe(cases.length);
+
+    const tag = (
+      await accepted(
+        await request('POST', '/v1/subjects', { type: 'skos:Concept', labels: { en: 'Book birth keyword' } }),
+        201,
+      )
+    ).subject.id as string;
+    const statement = (id: string, content: unknown) => ({ property: { id }, value: { type: 'value', content } });
+    for (const [name, batched] of [
+      ['Fresh multi component', true],
+      ['Retained multi component', false],
+    ] as const) {
+      const key = crypto.randomUUID();
+      const input = {
+        type: 'schema:Book',
+        labels: { en: name },
+        statements: {
+          'schema:keywords': [statement('schema:keywords', tag)],
+          'schema:wordCount': [statement('schema:wordCount', { amount: '+100000', unit: '1' })],
+        },
+      };
+      const trace = observeSql(pool);
+      const created = await request('POST', '/v1/subjects', input, key).finally(() => trace.close());
+      const body = await accepted(created, 201);
+      const id = body.subject.id as string;
+      const route = routeOf(id)!;
+      const writes = trace.records.map(({ statement }) => statement);
+      expect(writes.filter((sql) => sql === initializeComponents['~standard'].query.text)).toHaveLength(1);
+      expect(writes.filter((sql) => sql.startsWith('INSERT INTO semantic.subject_page_change('))).toHaveLength(
+        batched ? 0 : 3,
+      );
+
+      const page = async () =>
+        (
+          await admin.query(
+            `SELECT p.readiness, p.evidence, p.change_position::int, p.completed_position::int, p.witnesses,
+                  (SELECT jsonb_agg(to_jsonb(c) - ARRAY['route','subject_id'] ORDER BY c.position)
+                   FROM semantic.subject_page_change c WHERE (c.route,c.subject_id)=($1,$2)) AS changes
+           FROM semantic.subject_page_publication p WHERE (p.route,p.subject_id)=($1,$2)`,
+            [route, id],
+          )
+        ).rows[0];
+      const published = await page();
+      expect(published).toMatchObject({
+        readiness: 'ready',
+        evidence: 'known',
+        change_position: 3,
+        completed_position: 3,
+      });
+      expect(published.changes.map(({ position }: { position: number }) => position)).toEqual([1, 2, 3]);
+      expect(published.witnesses).toEqual(
+        published.changes.flatMap(
+          ({ component_kind: kind, component_key: key }: { component_kind: string; component_key: string }) =>
+            kind === 'label' ? [] : [{ kind, key }],
+        ),
+      );
+      const { rows: ownerDeltas } = await admin.query(
+        `SELECT d.owner_key, d.present, d.source_version::text AS version,
+                delta.value->>'eventId'=d.event_id AS exact_event,
+                delta.value->'owner'->>'key'=d.owner_key AND delta.value->'present'=to_jsonb(d.present) AS exact_owner
+         FROM semantic.subject_page_dependency d
+         JOIN core.outbox o ON (o.partition_no,o.subject,o.type)=(d.route/16,d.subject_id::text,$3)
+         CROSS JOIN LATERAL jsonb_array_elements(o.data->'deltas') delta(value)
+         WHERE (d.route,d.subject_id)=($1,$2) AND delta.value->>'eventId'=d.event_id
+         ORDER BY d.present`,
+        [route, id, SUBJECT_PAGE_DEPENDENCIES_CHANGED],
+      );
+      expect(ownerDeltas).toEqual([
+        ...(!batched ? [{ owner_key: id, present: false, version: '2', exact_event: true, exact_owner: true }] : []),
+        { owner_key: tag, present: true, version: '1', exact_event: true, exact_owner: true },
+      ]);
+      expect(await accepted(await request('POST', '/v1/subjects', input, key), 201)).toEqual(body);
+      expect(await page()).toEqual(published);
+    }
   } finally {
     await fixture.close();
   }

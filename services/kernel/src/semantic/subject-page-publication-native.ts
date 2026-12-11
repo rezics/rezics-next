@@ -5,7 +5,7 @@ import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-val
 import { isRelationProperty, type FactRow } from './item.ts';
 import { slotView } from './slots.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
-import { loadRelated } from './related-subject-read.ts';
+import { loadRelated, loadRelatedIdentities } from './related-subject-read.ts';
 import { candidateSources, sourceTuple, fenceKey, fencedIds } from './fences.ts';
 import readTermSupport from './terms-read-support.sql';
 import type { Source } from '@rezics/definitions/bulk';
@@ -64,13 +64,16 @@ export async function subjectPageFacts(
       }),
     ),
   ];
-  const owners = new Map<string, Awaited<ReturnType<typeof loadRelated>> extends Map<string, infer R> ? R : never>();
+  const owners = new Map<
+    string,
+    Awaited<ReturnType<typeof loadRelatedIdentities>> extends ReadonlyMap<string, infer R> ? R : never
+  >();
   for (let offset = 0; offset < targets.length; offset += 256)
-    for (const [id, state] of await loadRelated(tx, targets.slice(offset, offset + 256)))
+    for (const [id, state] of await loadRelatedIdentities(tx, targets.slice(offset, offset + 256)))
       owners.set(id, state);
   const redirected = [...new Set([...owners.values()].flatMap((owner) => (owner.redirect ? [owner.redirect] : [])))];
   for (let offset = 0; offset < redirected.length; offset += 256)
-    for (const [id, state] of await loadRelated(tx, redirected.slice(offset, offset + 256)))
+    for (const [id, state] of await loadRelatedIdentities(tx, redirected.slice(offset, offset + 256)))
       owners.set(id, state);
   const labelLanguages = facts.filter((fact) => fact.kind === 'label').map((fact) => fact.language!);
   const supportRows =

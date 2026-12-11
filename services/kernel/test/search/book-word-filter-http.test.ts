@@ -921,7 +921,25 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     };
     const parentBeforeWithdrawal = await readSelectedParent();
     expect(parentBeforeWithdrawal).toBeDefined();
-    const beforeWithdrawal = page(await send(1), selected.generation);
+    let withdrawalOpeningRestarts = 0;
+    const beforeWithdrawal = await until(
+      'The withdrawal fixture could not open its starting cursor',
+      10_000,
+      async () => {
+        const result = await send(1);
+        if (
+          result.response.status === 409 &&
+          result.serving.some(({ result }) => result === 'subject_home_position_changed')
+        ) {
+          expect(result.body.code).toBe('search_restart_required');
+          expect(result.body.hits).toBeUndefined();
+          expect(result.body.next).toBeUndefined();
+          expect(++withdrawalOpeningRestarts, result.detail).toBe(1);
+          return undefined;
+        }
+        return page(result, selected.generation);
+      },
+    );
     exactHits(beforeWithdrawal.hits, expanded.slice(0, 1));
     expect(beforeWithdrawal.next).toEqual(expect.any(String));
     const withdrawalEvidence = async () => {
