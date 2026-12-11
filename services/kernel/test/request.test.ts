@@ -292,3 +292,18 @@ test('a full native queue sheds signed native reads and rate charges before the 
   expect((await call(app, 'GET', '/v1/native', headers)).status).toBe(200);
   expect(seen.authenticated).toEqual([1, 1]);
 });
+
+test('a cancelled public read cannot become a successful empty observation', async () => {
+  const cancelled = new AbortController();
+  const app = thingApp().get('/v1/interrupted', { detail: { ...read, operationId: 'thing.interrupted' } }, async () => {
+    cancelled.abort();
+    return { ok: true };
+  });
+  const response = await app.handle(new Request('http://kernel.test/v1/interrupted', { signal: cancelled.signal }));
+  expect(response.status).toBe(503);
+  expect(response.headers.get('cache-control')).toBe('private, no-store');
+  expect(await response.json()).toMatchObject({ code: 'deadline_exceeded', effect_status: 'not_applicable' });
+  const fresh = await app.handle(new Request('http://kernel.test/v1/quiet'));
+  expect(fresh.status).toBe(200);
+  expect(await fresh.json()).toEqual({ ok: true });
+});

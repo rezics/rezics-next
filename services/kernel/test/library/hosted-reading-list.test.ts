@@ -30,11 +30,11 @@ async function mountedHostedReadingList(signal?: AbortSignal) {
       ...(signal === undefined ? {} : { signal }),
     }),
   );
-  const text = await response.text();
-  // The HTTP adapter can close an aborted body before serializing the problem.
-  // A live request must always carry its JSON result.
-  const value = signal?.aborted && text === '' ? {} : JSON.parse(text);
-  return { status: response.status, value: value as Record<string, any> };
+  return {
+    status: response.status,
+    value: (await response.json()) as Record<string, any>,
+    cacheControl: response.headers.get('cache-control'),
+  };
 }
 
 async function subjectOnRoute(route: number): Promise<string> {
@@ -445,6 +445,8 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     await cancellationReads.calls[1]!.finish();
     const cancelled = await response;
     expect(cancelled.status).toBe(503);
+    expect(cancelled.value.code).toBe('deadline_exceeded');
+    expect(cancelled.cacheControl).toBe('private, no-store');
     expect(cancelled.value).not.toHaveProperty('items');
     expect(cancellationReads.calls).toHaveLength(4);
     expect(cancellationReads.active()).toBe(0);
