@@ -23,9 +23,9 @@ test('readers follow a discussion, cited Character and exact saved chapter durin
   try {
     const people = await driver.provision();
     console.info('shared-subject-ready', 'authenticated readers');
-    const { member, subjectOwner } = people;
+    const { member, outsider, subjectOwner } = people;
     const { get, prepare, author } = sharedSubjectClient(driver, people);
-    const { primary, other, article, foreign, first, separateReading, next, unrelated } = await prepare();
+    const { primary, other, article, parallel, foreign, first, separateReading, next, unrelated } = await prepare();
     console.info('shared-subject-ready', 'saved reading and exact replay');
     const { observer, system } = communityFixtureRuntime();
     const pool = system.database.pool;
@@ -34,12 +34,13 @@ test('readers follow a discussion, cited Character and exact saved chapter durin
     const feed = async () => {
       const list = await get<FeedPage>('/v1/feedItems?stream=following&kind=thread&limit=20', member);
       expect(list.sources.following).toBe('ready');
-      expect(list.feedItems.filter((item) => item.key.id === article.id)).toHaveLength(1);
+      for (const topic of [article, parallel])
+        expect(list.feedItems.filter((item) => item.key.id === topic.id)).toHaveLength(1);
       expect(list.feedItems.some((item) => item.key.id === foreign.id)).toBe(false);
     };
-    const posts = async () => {
-      const page = await get<Page>(pages(article.id));
-      expect(page.posts[0]!.id).toBe(article.firstPost.id);
+    const posts = async (topic: typeof article) => {
+      const page = await get<Page>(pages(topic.id));
+      expect(page.posts[0]!.id).toBe(topic.firstPost.id);
       expect(page.posts[0]).not.toHaveProperty('viewerReaction');
     };
     const links = async ({ characterId, workId }: typeof primary) => {
@@ -53,11 +54,13 @@ test('readers follow a discussion, cited Character and exact saved chapter durin
       expect(subject.id).toBe(characterId);
       expect(subject.statements[aliasProperty]![0]!.references[0]!.parts[0]!.value.content).toMatch(/^https:\/\//);
     };
+    const voters = [member, outsider];
     const vote = async (target: typeof article, index: number) => {
+      const actor = voters[index % voters.length]!;
       const path = `/v1/posts/${target.firstPost.id}/reaction`;
-      const kind = ['upvote', 'downvote', null][index % 3] ?? null;
+      const kind = ['upvote', 'downvote', null][Math.floor(index / voters.length) % 3] ?? null;
       const response = await driver.request({
-        actor: member,
+        actor,
         path,
         method: kind === null ? 'DELETE' : 'PUT',
         key: JSON.stringify(crypto.randomUUID()),
@@ -65,13 +68,17 @@ test('readers follow a discussion, cited Character and exact saved chapter durin
       });
       expect(response.status).toBe(kind === null ? 204 : 200);
       if (kind !== null) expect(await response.json()).toEqual({ kind });
-      const confirmed = await get<Page>(pages(target.id), member);
-      expect(confirmed.posts[0]).toMatchObject({ id: target.firstPost.id, viewerReaction: kind });
+      const ack = performance.now();
+      const confirmed = await get<Page>(pages(target.id), actor);
+      expect(confirmed.posts[0]?.id).toBe(target.firstPost.id);
+      expect(confirmed.posts[0]?.viewerReaction).toBe(kind);
+      return ack;
     };
     // The worker must have delivered the original thread before the clock starts.
     await settleJourneyEffects();
     await feed();
-    await posts();
+    await posts(article);
+    await posts(parallel);
     for (const pair of [primary, other]) {
       await wiki(pair);
       await links(pair);
@@ -88,21 +95,44 @@ test('readers follow a discussion, cited Character and exact saved chapter durin
       lanes: Lane[],
       options: { split?: boolean; otherVotes?: boolean; release?: boolean } = {},
     ) => {
-      const target = options.split || options.otherVotes ? foreign : article;
+      const topic = options.split ? parallel : article;
+      const target = options.split || options.otherVotes ? foreign : topic;
+      // Different voters can run concurrently. One person cannot check a choice they already replaced.
+      // Include that person's full wait in the original arrival time and record each network start.
+      const priorVote = new Map<number, Promise<void>>();
+      const voteSteps: { index: number; queuedMs: number; ackMs: number; readbackMs: number }[] = [];
       const pair = options.split ? other : primary;
       const reading = options.split ? separateReading : first;
       const plan: Journey[] = [];
       const lag: Record<string, number> = {};
-      // Four starts per second per lane. Two alternating actions per lane and four full vote cycles.
+      // Four arrivals per second per lane. Two voters alternate for two full cycles each.
       for (let i = 0; i < 12; i++) {
         const dueMs = i * 250;
         const enqueue = (lane: Lane, action: string, run: Journey['run']) => {
           if (lanes.includes(lane)) plan.push({ name: action, dueMs, budgetMs: 250, run });
         };
-        enqueue('forum', i % 2 ? 'posts' : 'following', i % 2 ? posts : feed);
+        enqueue('forum', i % 2 ? 'posts' : 'following', i % 2 ? () => posts(topic) : feed);
         enqueue('wiki', i % 2 ? 'links' : 'entry', i % 2 ? () => links(pair) : () => wiki(pair));
         enqueue('reading', i % 2 ? 'resume' : 'chapter', i % 2 ? reading.resume : reading.read);
-        enqueue('vote', 'vote', () => vote(target, i));
+        enqueue('vote', 'vote', () => {
+          const voter = i % voters.length;
+          const arrived = performance.now();
+          const attempt = (priorVote.get(voter) ?? Promise.resolve()).then(async () => {
+            const sent = performance.now();
+            const ack = await vote(target, i);
+            voteSteps.push({
+              index: i,
+              queuedMs: sent - arrived,
+              ackMs: ack - sent,
+              readbackMs: performance.now() - ack,
+            });
+          });
+          priorVote.set(
+            voter,
+            attempt.catch(() => {}),
+          );
+          return attempt;
+        });
       }
       if (options.release) {
         const dueMs = 750,
@@ -126,12 +156,12 @@ test('readers follow a discussion, cited Character and exact saved chapter durin
           budgetMs,
           run: async () => {
             const start = performance.now();
-            const { post } = await author<{ post: { id: string } }>(`/v1/threads/${article.id}/posts`, {
+            const { post } = await author<{ post: { id: string } }>(`/v1/threads/${topic.id}/posts`, {
               body: fromPlainText('Which source supports this reading?'),
               licence: 'CC0-1.0',
             });
             const ack = performance.now();
-            expect((await get<Page>(pages(article.id), member)).posts.some((row) => row.id === post.id)).toBe(true);
+            expect((await get<Page>(pages(topic.id), member)).posts.some((row) => row.id === post.id)).toBe(true);
             lag.replyAck = ack - start;
             lag.replyReadback = performance.now() - ack;
           },
@@ -184,6 +214,7 @@ test('readers follow a discussion, cited Character and exact saved chapter durin
             error === undefined,
           ]),
           lag,
+          voteSteps,
           elapsedMs: finished - start,
           drainMs,
           statementsDuringVisits: requestsSql,

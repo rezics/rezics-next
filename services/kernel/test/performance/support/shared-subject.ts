@@ -210,6 +210,8 @@ export function sharedSubjectClient(driver: CommunityDriver, people: Fixture) {
     console.info('shared-subject-ready', 'cited entries, Realm association and follow');
     const topics = [primary.workId, primary.characterId];
     const article = await thread(discussion, topics, 'The opening chapter');
+    // Each release starts with an opening and no replies. Posting to one cannot lengthen the other.
+    const parallel = await thread(discussion, topics, 'The opening chapter');
     const foreign = await thread(editorial, [people.subject.id], 'The opening chapter');
     const chapter = await prepareChapter(editorial, primary.workId, 'First reading');
     const next = await prepareChapter(editorial, primary.workId, 'Second reading');
@@ -225,7 +227,7 @@ export function sharedSubjectClient(driver: CommunityDriver, people: Fixture) {
     await separateReading.read();
     await separateReading.save();
     await separateReading.resume();
-    return { primary, other, article, foreign, discussion, first, next, unrelated, separateReading };
+    return { primary, other, article, parallel, foreign, discussion, first, next, unrelated, separateReading };
   }
   return { prepare, get, send, author };
 }
