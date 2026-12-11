@@ -2,7 +2,9 @@ import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
-import { discussionSearch, readGlobalDiscussions } from '../src/threads/publication-discussions';
+import { publicationReturnForPlace } from '../src/threads/publication-return';
+import { threadLocation, threadSearch } from '../src/threads/thread-href';
+import { discussionSearch, discussionWindowHref, readGlobalDiscussions } from '../src/threads/publication-discussions';
 import { readThreadPublicationContext } from '../src/threads/thread-page';
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
@@ -82,4 +84,64 @@ test('ordinary Thread context resolves native Realm or Global place without any 
   paths.length = 0;
   expect(await readThreadPublicationContext(client, { placeId: 'invalid' }, 'Bearer reader', signal)).toEqual({});
   expect(paths).toEqual([]);
+});
+
+test('Global entry and reply continuation keep only the admitted sort and opaque cursor in the return', () => {
+  const cursor = 'older +/?#=&selection';
+  const search = discussionSearch({ sort: 'hot', cursor, placeReturn: '//elsewhere.test', reader: 'other' });
+  const origin = discussionWindowHref('zh-Hant', search);
+  const entry = new URL(
+    threadLocation('zh-Hant', row(2), undefined, undefined, undefined, origin),
+    'https://site.test',
+  );
+  const source = threadSearch(Object.fromEntries(entry.searchParams)).placeReturn;
+  expect(publicationReturnForPlace(source, PAGE_GLOBAL_CONTEXT, 'zh-Hant')).toBe(origin);
+  expect(publicationReturnForPlace(source, id(6), 'zh-Hant')).toBeUndefined();
+  expect(publicationReturnForPlace(source, PAGE_GLOBAL_CONTEXT, 'en')).toBeUndefined();
+  const continuation = new URL(threadLocation('zh-Hant', row(2), 'more replies', undefined, undefined, source), entry);
+  const returned = new URL(continuation.searchParams.get('placeReturn')!, entry);
+  expect(Object.fromEntries(returned.searchParams)).toEqual({ sort: 'hot', cursor });
+  expect(threadLocation('zh-Hant', row(2))).toBe(entry.pathname);
+  expect(discussionWindowHref('en', discussionSearch({ sort: 'invented', cursor: '' }))).toBe('/en/discussions');
+});
+
+test('question status belongs only to this window and ranking time only to the hot order', async () => {
+  const rankRefreshedAt = '2026-12-01T15:00:00Z';
+  const firstPost = { ...row(2).firstPost, revisionId: id(10) };
+  const questions = [{ threadId: id(2), status: 'answered' }];
+  const payload = {
+    placeId: PAGE_GLOBAL_CONTEXT,
+    pinnedThreads: [row(1)],
+    threads: [{ ...row(2), firstPost }],
+    questions,
+    rankRefreshedAt,
+    next: null,
+  };
+  const client = createKernelClient(origin, {
+    fetch: async (input, init) =>
+      new URL(new Request(input, init).url).pathname === '/v1/accounts'
+        ? Response.json({ accounts: [] })
+        : Response.json(payload),
+  });
+  expect(await readGlobalDiscussions(client, { sort: 'hot' })).toMatchObject({
+    state: 'ready',
+    threads: [{ id: id(2), revisionId: id(10) }],
+    questions,
+    rankRefreshedAt,
+  });
+  expect(await readGlobalDiscussions(client, {})).toMatchObject({ state: 'ready', rankRefreshedAt: null });
+  payload.questions = [{ threadId: id(9), status: 'answered' }];
+  payload.rankRefreshedAt = 'unknown';
+  expect(await readGlobalDiscussions(client, { sort: 'hot' })).toMatchObject({
+    state: 'ready',
+    questions: [],
+    rankRefreshedAt: null,
+  });
+  payload.threads[0]!.firstPost.availability = 'withheld';
+  const withdrawn = await readGlobalDiscussions(client, {});
+  if (withdrawn.state !== 'ready') throw new Error('The remaining public list should be readable');
+  expect(withdrawn.threads[0]!.excerpt).toBe('');
+  expect(withdrawn.threads[0]!.revisionId).toBeUndefined();
+  payload.pinnedThreads = Array.from({ length: 6 }, (_, index) => row(index + 20));
+  expect(await readGlobalDiscussions(client, {})).toEqual({ state: 'unavailable' });
 });

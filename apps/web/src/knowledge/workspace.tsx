@@ -9,10 +9,25 @@ export const knowledgeSummary =
   'min-h-11 cursor-pointer content-center rounded-sm py-2 text-sm font-medium hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 /** Disclosure changes presentation only. Children keep their visit-owned state while collapsed. */
-export function KnowledgeDetails({ label, children }: { label: string; children: ReactNode }) {
+export function KnowledgeDetails({
+  label,
+  children,
+  locked,
+}: {
+  label: string;
+  children: ReactNode;
+  locked?: boolean;
+}) {
   return (
     <details className="min-w-0 border-t border-border">
-      <NativeDisclosureSummary className={knowledgeSummary}>{label}</NativeDisclosureSummary>
+      <NativeDisclosureSummary
+        className={knowledgeSummary}
+        onClick={(event) => {
+          if (locked && event.currentTarget.closest('details')?.open) event.preventDefault();
+        }}
+      >
+        {label}
+      </NativeDisclosureSummary>
       <div className="min-w-0 space-y-4 pb-4 pt-1">{children}</div>
     </details>
   );

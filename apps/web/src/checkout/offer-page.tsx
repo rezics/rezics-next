@@ -1,7 +1,8 @@
 import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useRef, useState } from 'react';
+import { BuyerLink } from './buyer-layout';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useBuyerCurrentOrigin, type BuyerCurrentOrigin } from './buyer-current-origin';
 import { m } from '../paraglide/messages.js';
 import type { OfferPageData } from './offer';
@@ -54,6 +55,19 @@ function OfferPurchase({
       : 'ready';
   const [existing, setExisting] = useState<AcquisitionProblem | null>(null);
   const [fullTitlesOpen, setFullTitlesOpen] = useState(false);
+  const longTitles = offer.title.length > 40 || offer.subject.subject.title.length > 40;
+  const focusResult = useRef(false);
+  const decision = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!focusResult.current || phase === 'submitting') return;
+    focusResult.current = false;
+    const panel = decision.current;
+    if (!panel || pendingOrigin.current !== origin || !origin.isCurrent()) return;
+    const focused = panel.ownerDocument.activeElement;
+    if (focused === panel.ownerDocument.body || (panel.contains(focused) && focused?.tagName === 'BUTTON')) {
+      panel.querySelector<HTMLElement>('[role="status"]')?.focus();
+    }
+  }, [phase, origin]);
   const price =
     formatMinorAmount(getLocale(), offer.currency, offer.unitAmountMinor, offer.moneyUnit, 'summary') ?? offer.price;
   const termsKnown =
@@ -65,7 +79,7 @@ function OfferPurchase({
         Boolean(authority.subject) &&
         (submission.current !== null || Boolean(authority.csrfToken))));
 
-  async function start() {
+  async function start(keyboard: boolean) {
     if (
       (!origin.isCurrent() && !origin.isPublic()) ||
       !canStart ||
@@ -99,6 +113,7 @@ function OfferPurchase({
         },
       );
     }
+    focusResult.current = keyboard;
     pendingOrigin.current = origin;
     setPhase('submitting');
     const result = await submission.current(() => origin.isCurrent() && authority.intent.isObserved());
@@ -134,7 +149,11 @@ function OfferPurchase({
           ? m.offer_retry_note()
           : phase === 'closed'
             ? m.offer_start_closed()
-            : null;
+            : phase === 'submitting'
+              ? m.rw_buyer_starting()
+              : !termsKnown
+                ? m.rw_buyer_missing_terms()
+                : null;
   const buyDisabled = !canStart || !termsKnown || phase !== 'ready';
 
   return (
@@ -142,14 +161,21 @@ function OfferPurchase({
       idempotencyKey={offer.idempotencyKey}
       fullTitlesOpen={fullTitlesOpen}
       onFullTitlesOpenChange={setFullTitlesOpen}
+      back={
+        offer.subject.href ? (
+          <BuyerLink back href={offer.subject.href}>
+            {m.order_open_subject()}
+          </BuyerLink>
+        ) : null
+      }
       productIdentity={
         <header className="flex min-w-0 items-start gap-4 sm:gap-6">
-          <SubjectCover data={offer.subject} size="sm" priority />
+          <SubjectCover data={offer.subject} size="xs" priority />
           <div className="min-w-0 space-y-2">
-            <PageHeading className="line-clamp-2 break-words text-2xl! text-foreground sm:text-4xl!">
+            <PageHeading className={longTitles ? 'line-clamp-3 break-words' : 'break-words'}>
               {offer.subject.subject.title}
             </PageHeading>
-            <p className="line-clamp-2 break-words text-base leading-relaxed text-foreground sm:text-lg">
+            <p className={`break-words text-base leading-relaxed ${longTitles ? 'line-clamp-3' : ''}`}>
               <span className="font-medium">{m.offer_receives()}: </span>
               {offer.title}
             </p>
@@ -157,10 +183,10 @@ function OfferPurchase({
         </header>
       }
       priceDecision={
-        <div className="min-w-0 space-y-4" data-slot="offer-decision">
+        <div ref={decision} className="min-w-0 space-y-3" data-slot="offer-decision">
           <p>
             <span
-              className={`block font-serif leading-tight text-foreground tabular-nums [overflow-wrap:anywhere] ${price.length > 24 ? 'text-xl' : 'text-4xl'}`}
+              className={`block font-semibold tracking-tight leading-tight text-foreground tabular-nums [overflow-wrap:anywhere] ${price.length > 24 ? 'text-xl' : 'text-4xl'}`}
             >
               {price}
             </span>
@@ -182,14 +208,13 @@ function OfferPurchase({
               {m.offer_terms_revision({ revision: String(offer.revision) })}
             </p>
             {note && (
-              <Alert role="status">
+              <Alert role="status" tabIndex={-1} className="focus-visible:ring-2 focus-visible:ring-ring">
                 <AlertDescription className="text-foreground">{note}</AlertDescription>
               </Alert>
             )}
             {currentExisting ? (
               <Button
-                variant="outline"
-                className="h-auto min-h-9 w-full py-2 text-center whitespace-normal"
+                className="h-auto min-h-11 w-full py-2 text-center whitespace-normal"
                 nativeButton={false}
                 render={
                   <a
@@ -211,8 +236,7 @@ function OfferPurchase({
             ) : phase === 'terms-changed' ? (
               <Button
                 type="button"
-                variant="outline"
-                className="h-auto min-h-9 w-full py-2 text-center whitespace-normal"
+                className="h-auto min-h-11 w-full py-2 text-center whitespace-normal"
                 onClick={() => {
                   if (origin.isCurrent()) window.location.reload();
                 }}
@@ -222,10 +246,9 @@ function OfferPurchase({
             ) : phase === 'retry' ? (
               <Button
                 type="button"
-                variant="outline"
-                className="h-auto min-h-9 w-full py-2 text-center whitespace-normal"
+                className="h-auto min-h-11 w-full py-2 text-center whitespace-normal"
                 disabled={!canStart || !termsKnown}
-                onClick={() => void start()}
+                onClick={(event) => void start(event?.detail === 0)}
               >
                 {m.offer_retry()}
               </Button>
@@ -233,9 +256,9 @@ function OfferPurchase({
               <Button
                 type="button"
                 variant={buyDisabled ? 'outline' : 'default'}
-                className="h-auto min-h-9 w-full py-2 text-center whitespace-normal"
+                className="h-auto min-h-11 w-full py-2 text-center whitespace-normal"
                 disabled={buyDisabled}
-                onClick={() => void start()}
+                onClick={(event) => void start(event?.detail === 0)}
               >
                 {m.offer_buy()}
               </Button>
@@ -244,18 +267,20 @@ function OfferPurchase({
         </div>
       }
       benefitReview={
-        offer.benefit ? (
-          <BenefitDetails benefit={offer.benefit} creatorName={offer.creatorName} locale={getLocale()} review />
+        offer.benefit?.kind === 'mapped' ? (
+          <BenefitDetails benefit={offer.benefit} creatorName={offer.creatorName} />
         ) : null
       }
       supportingDetails={
-        <div className="space-y-4 text-sm leading-relaxed">
-          <p className="break-words">{offer.subject.subject.title}</p>
-          <p className="break-words">
-            <span className="font-medium">{m.offer_receives()}: </span>
-            {offer.title}
-          </p>
-        </div>
+        longTitles && (
+          <div className="space-y-4 text-sm leading-relaxed wrap-anywhere">
+            <p className="break-words">{offer.subject.subject.title}</p>
+            <p className="break-words">
+              <span className="font-medium">{m.offer_receives()}: </span>
+              {offer.title}
+            </p>
+          </div>
+        )
       }
     />
   );

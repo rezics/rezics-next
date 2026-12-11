@@ -156,17 +156,38 @@ function readerFor(scenario: StoryArgs['scenario'], locale: OwnDraftLocale): Own
       if (scenario === 'preparing') return nativePage([entry()], 'preparing');
       if (scenario === 'sparse' && request.cursor) return nativePage([entry({ documentKind: 'reply', title: null })]);
       if (scenario === 'sparse') return nativePage([], 'ready', 'opaque-native-cursor');
+      const reviewPost = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
+      const reviewThread = '0192f3a0-6c1e-7b2a-9d4e-000000000012';
       return nativePage([
         entry({
           ...(structured ? { mediaIds: [mediaId], language: 'ja', kind: 'review' } : {}),
-          title: scenario === 'long' ? Array.from({ length: 4 }, () => longTitles[locale]).join(' · ') : entry().title,
+          title:
+            scenario === 'long'
+              ? [...Array.from({ length: 4 }, () => longTitles[locale]), 'unbroken'.repeat(16)].join(' · ')
+              : 'What changes when the fox learns the sound of footsteps?',
         }),
         entry({
           id: '0192f3a0-6c1e-7b2a-9d4e-000000000007',
           documentKind: 'reply',
-          title: null,
+          savedAt: '2026-10-26T18:11:00.000Z',
+          title: 'Reading The Little Prince in two languages',
           actions: {
             resume: `/v1/accounts/${accountId}/drafts/0192f3a0-6c1e-7b2a-9d4e-000000000007?threadId=${threadId}`,
+            edit: null,
+            publish: null,
+            erase: null,
+          },
+        }),
+        entry({
+          id: reviewPost,
+          firstPostId: reviewPost,
+          threadId: reviewThread,
+          kind: 'review',
+          savedAt: '2026-10-20T13:25:00.000Z',
+          title: 'A desert drawn from memory',
+          board: { id: boardId, title: 'Book reviews', realmId: null },
+          actions: {
+            resume: `/v1/accounts/${accountId}/drafts/${reviewPost}?threadId=${reviewThread}`,
             edit: null,
             publish: null,
             erase: null,
@@ -187,7 +208,14 @@ function readerFor(scenario: StoryArgs['scenario'], locale: OwnDraftLocale): Own
           mediaIds: selected.mediaIds,
           body: structuredSelection
             ? structuredDraft('Server field notes')
-            : fromPlainText(ownDraftStoryBody, 'blocks'),
+            : fromPlainText(
+                request.id === postId
+                  ? ownDraftStoryBody
+                  : request.threadId === threadId
+                    ? 'In my edition the narrator calls it a secret. Does yours use the same word?'
+                    : 'The watercolours seem spare until the pilot starts describing everything he cannot draw.',
+                'blocks',
+              ),
         },
       };
     },

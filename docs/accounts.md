@@ -168,6 +168,10 @@ status together, even with no memberships or responsibilities. The status page l
 the personal detail page links to `#profile` for editing. A separate [review entry](../apps/web/src/account-verification/README.md)
 requires the current reviewer decision. Never make the directory wait for it.
 
+On a wide canvas the personal identity and its links sit beside the directory of organizations and
+responsibilities. Stack the identity first when the canvas narrows. Keep refresh with the page heading.
+Show software account actions after the people and organizations they can affect.
+
 On desktop and phone, keep each identity with its relationship, public handle when available and an explicit
 detail destination only when admitted. Opening an organization keeps the same signed-in person. Read the target
 again before offering changes. Keep possible deletion blockers on the affected rows, including an unnamed

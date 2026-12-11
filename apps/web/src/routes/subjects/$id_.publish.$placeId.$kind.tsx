@@ -32,8 +32,15 @@ export const Route = createFileRoute('/subjects/$id_/publish/$placeId/$kind')({
     const returnTo = subjectCommunityVisitReturn(search.returnTo, getLocale());
     return returnTo ? { returnTo } : {};
   },
-  head: ({ match }) =>
-    pageHead({ title: m.thread_new_heading(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
+  head: ({ match, params }) => {
+    const title =
+      params.kind === 'question'
+        ? m.thread_question_write()
+        : params.kind === 'review'
+          ? m.thread_review_write()
+          : m.thread_new_heading();
+    return pageHead({ title, robots: 'noindex, nofollow' }, pageHeadContext(match.pathname));
+  },
   component: SubjectPublicationComposer,
 });
 
