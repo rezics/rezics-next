@@ -79,8 +79,8 @@ test('private resume holds one narrow account observation per visit as neighbour
         scales: [256, 1024, 4096],
         bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
         indexProbes: axis === 'accounts' ? 2 : 9,
-        seededRelations:
-          axis === 'accounts' ? ['access.account'] : ['library.hosted_reading', 'library.hosted_reading_fence'],
+        // Even an empty home is probed during resume. Collect its estimate before the first sample.
+        seededRelations: ['access.account', 'library.hosted_reading', 'library.hosted_reading_fence'],
         async grow({ admin }, scale, previous) {
           const keys = `SELECT $1::integer AS route,
             ('10000000-0000-7000-8000-' || lpad(to_hex($1::integer),4,'0') || lpad(to_hex(n),8,'0'))::uuid AS id
