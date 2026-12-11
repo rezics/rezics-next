@@ -181,6 +181,36 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
     expect(guest.value?.posts[2]).toMatchObject({ id: parent.id, availability: 'withheld', body: null, sha256: null });
     expect(guest.text).not.toContain('Intermediate parent');
     expect(guest.text).not.toContain('viewerReaction');
+
+    // Reusing the enclosing root for interval selection cannot carry it across
+    // a reaction read. The second observation must conceal a withdrawn thread.
+    const removal = observeSql(pool);
+    const block = removal.hold({ statement: counts.sql }, 'after');
+    const reading = world.call('GET', `/v1/threads/${threadId}/reading-page`);
+    try {
+      await Promise.race([
+        block.entered,
+        reading.then((result) => {
+          throw new Error(`Reading page returned ${result.response.status} before reaction hydration`);
+        }),
+      ]);
+      await world.command(
+        'POST',
+        `/v1/threads/${threadId}:takeDown`,
+        { reason: 'Withdraw during reading' },
+        {
+          bearer: world.governance.bearer,
+          expectedStatus: 200,
+        },
+      );
+    } finally {
+      block.release();
+      await removal.close();
+    }
+    const hidden = await reading;
+    expect(hidden.response.status, hidden.text).toBe(404);
+    expect(hidden.text).not.toContain('Still visible');
+    expect(hidden.value).not.toHaveProperty('thread');
   } finally {
     await world.system.close();
   }

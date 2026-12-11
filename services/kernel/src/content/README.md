@@ -4967,7 +4967,9 @@ ordinary check is independent even when that Post is also selected. Each phase r
 the original fingerprints in its own snapshot, withholds changed entries and rechecks publication before releasing
 bytes to the caller. The reader loads bodies only for authorized keys. It retains the original candidate interval
 and cursor through reactions and the last disclosure. The enclosing reading page still reopens the raw selection
-after hydration.
+after hydration. Each round owns one initial Thread observation, bound to its actor, cursor and page size.
+It retains the matching final Thread check until all selected Posts have been revalidated. The initial and
+post-hydration rounds have independent erasure admission, policy checks and root observations.
 
 The [native reply-page check](../../test/content/post-page-batch.test.ts) exercises two children sharing off-page
 ancestors, an independent sibling, Commerce failure, a withdrawal between observations and a guest tombstone.
@@ -4977,13 +4979,13 @@ run separately.
 
 ### Cost: mounted thread reading page
 
-- Touches: the two outer `readThread` calls and the initial/final root in each of the two `listThreadPosts` calls
-  invoke six native thread disclosures before nested watch, erasure, slow-mode and action work. A published
+- Touches: two `prepareThreadPostPage` calls each select and confirm the Thread with fresh evidence. This
+  invokes four native thread disclosures before nested watch, erasure, slow-mode and action work. A published
   interval reads at most 100 distinct Post metadata keys across at most 33 ancestry batches per observation,
   plus one thread probe and one head batch. Charge the initial metadata check, the disclosure snapshot and
   retained recheck independently. Each successful disclosure phase adds a body batch, fresh selected Post and
   ancestor authorization, the actor's Commerce facts and current Realm confirmation. Ineligible intervals pay
-  for the reached metadata and exact reader work. The six root disclosures load six opening bodies;
+  for the reached metadata and exact reader work. The four root disclosures load four opening bodies;
   the two account-only outer erasure-admission confirmations add two more. Count additional native source reads
   inside Accounts, Semantic/citations, watch, slow-mode, actions and reactions separately, across their own homes.
 - Bound: preserve both original rounds of at most 200 raw candidates, one 21-row initial output interval or 20-row

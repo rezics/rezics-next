@@ -15,7 +15,7 @@ import { readThreadWatchState } from './watch.ts';
 import {
   ContentNotFoundError,
   withThreadReadAdmission,
-  listThreadPosts,
+  prepareThreadPostPage,
   readThread,
   readPost,
   withReactionCountsAndCoverage,
@@ -480,17 +480,9 @@ function requireSelectedLimit(thread: ThreadView, entries: readonly PostEntry[])
     throw new ProblemError('dependency_unavailable', { detail: 'The current reading page exceeded its native bound' });
 }
 
-async function readReplyPage(
-  dependencies: ReadingPageDependencies,
-  threadId: string,
-  actor: Actor,
-  deadline: number,
-  openingPostId: string,
-  cursor?: string,
-) {
-  const context = { actor, deadline };
-  const page = await listThreadPosts(dependencies, threadId, context, cursor, readingPageRawLimit(cursor));
-  return { page, replies: page.entries.filter((entry) => entry.id !== openingPostId) };
+async function readReplyPage(selection: Awaited<ReturnType<typeof prepareThreadPostPage>>) {
+  const page = await selection.posts();
+  return { page, replies: page.entries.filter((entry) => entry.id !== selection.value.firstPost.id) };
 }
 
 function authorIds(opening: PostEntry, replies: readonly PostEntry[]): string[] {
@@ -1382,18 +1374,18 @@ export async function readContentReadingPage(
   cursor?: string,
 ) {
   let erasure: AuthorErasureAdmission | undefined;
-  const firstThread = await (actor.kind === 'account'
-    ? withThreadReadAdmission(
-        async () => {
+  const prepare = () =>
+    prepareThreadPostPage(dependencies, threadId, { actor, deadline }, cursor, readingPageRawLimit(cursor));
+  const open = () =>
+    actor.kind === 'account'
+      ? withThreadReadAdmission(async () => {
           erasure = await readAuthorErasureAdmission(dependencies, threadId, { actor, deadline });
-        },
-        () => readThread(dependencies, threadId, { actor, deadline }),
-      )
-    : readThread(dependencies, threadId, { actor, deadline }));
-  if (!firstThread.value) throw new ContentNotFoundError();
+        }, prepare)
+      : prepare();
+  const firstThread = await open();
   if (firstThread.value.firstPost.availability === 'withheld') throw new ContentNotFoundError();
   const firstPolicy = await observeReadingPolicy(dependencies, firstThread.value, deadline);
-  const selected = await readReplyPage(dependencies, threadId, actor, deadline, firstThread.value.firstPost.id, cursor);
+  const selected = await readReplyPage(firstThread);
   const thread = firstThread.value;
   const activity = await selectReadingPageActivity(
     createConversationActivityBatch(dependencies.pool),
@@ -1539,7 +1531,10 @@ export async function readContentReadingPage(
     | ({ state: 'current' } & Awaited<ReturnType<typeof readBoardSlowMode>>)
     | { state: 'unavailable'; retryable: true };
   try {
-    slowMode = { state: 'current', ...(await readBoardSlowMode(dependencies, actor, thread.boardId, thread.placeId, deadline)) };
+    slowMode = {
+      state: 'current',
+      ...(await readBoardSlowMode(dependencies, actor, thread.boardId, thread.placeId, deadline)),
+    };
   } catch (error) {
     if (classifyUnavailability(error) === undefined && !(error instanceof BoardSlowAdmissionUnavailableError))
       throw error;
@@ -1618,24 +1613,9 @@ export async function readContentReadingPage(
           return rowCount === 1;
         })
       : undefined;
-  const finalThread = await (actor.kind === 'account'
-    ? withThreadReadAdmission(
-        async () => {
-          erasure = await readAuthorErasureAdmission(dependencies, threadId, { actor, deadline });
-        },
-        () => readThread(dependencies, threadId, { actor, deadline }),
-      )
-    : readThread(dependencies, threadId, { actor, deadline }));
-  if (!finalThread.value) throw new ContentNotFoundError();
+  const finalThread = await open();
   if (finalThread.value.firstPost.availability === 'withheld') throw new ContentNotFoundError();
-  const finalSelection = await readReplyPage(
-    dependencies,
-    threadId,
-    actor,
-    deadline,
-    finalThread.value.firstPost.id,
-    cursor,
-  );
+  const finalSelection = await readReplyPage(finalThread);
   const finalPolicy = await observeReadingPolicy(dependencies, finalThread.value, deadline);
   if (
     threadWitness(thread) !== threadWitness(finalThread.value) ||

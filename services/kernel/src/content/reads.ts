@@ -3275,21 +3275,43 @@ async function publishedPostPage(
   return { entries, finish: () => read(retained, false) };
 }
 
+type PostPageEnrichment = (entries: readonly PostEntry[]) => Promise<void>;
+
+/** The enclosing reading page and its exact raw interval can use one
+ * authorized root. Only a closure bound to this actor, thread and cursor
+ * can reopen the selected Posts and finish that root after enrichment. */
+export async function prepareThreadPostPage(
+  dependencies: ContentReadDependencies,
+  threadId: string,
+  context: ReadContext,
+  cursor: string | undefined,
+  limit: number,
+) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Page limit must be 1 to 100');
+  let finishRoot!: Parameters<RetainContentRead<ThreadView>>[0];
+  const observed = await readThread(dependencies, threadId, context, (finish) => {
+    finishRoot = finish;
+  });
+  if (!observed.value) throw new ContentNotFoundError();
+  const root = { value: observed.value, anchor: observed.anchor };
+  return {
+    ...root,
+    posts: (beforeFinal?: PostPageEnrichment) =>
+      list(dependencies, threadId, context, cursor, limit, root, finishRoot, beforeFinal),
+  };
+}
+
 async function list(
   dependencies: ContentReadDependencies,
   threadId: string,
   context: ReadContext,
   cursor: string | undefined,
   limit: number,
-  beforeFinal?: (entries: readonly PostEntry[]) => Promise<void>,
+  root: Anchored<ThreadView>,
+  finishRoot: Parameters<RetainContentRead<ThreadView>>[0],
+  beforeFinal?: PostPageEnrichment,
 ): Promise<Page<PostEntry>> {
   const clock = dependencies.clock;
-  if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Page limit must be 1 to 100');
-  let finishRoot!: Parameters<RetainContentRead<ThreadView>>[0];
-  const root = await readThread(dependencies, threadId, context, (finish) => {
-    finishRoot = finish;
-  });
-  if (!root.value) throw new ContentNotFoundError();
   const binding = threadPostsCursorBinding(threadId, context.actor);
   let after: Key | null = null;
   if (cursor !== undefined) {
@@ -3402,7 +3424,8 @@ export async function listThreadPosts(
   limit = 100,
   beforeFinal?: (entries: readonly PostEntry[]) => Promise<void>,
 ): Promise<Page<PostEntry>> {
-  return (await list(dependencies, threadId, context, cursor, limit, beforeFinal)) as Page<PostEntry>;
+  const selected = await prepareThreadPostPage(dependencies, threadId, context, cursor, limit);
+  return selected.posts(beforeFinal);
 }
 export async function listPostRevisions(
   dependencies: ContentReadDependencies,
