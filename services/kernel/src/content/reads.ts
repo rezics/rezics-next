@@ -3139,6 +3139,12 @@ async function publishedPostPage(
   const thread = source.get(ids[0]!)!.thread;
   const publication = await observeThreadPublication(dependencies, thread, context);
   if (!publication) return null;
+  if (
+    'authorRealmId' in context &&
+    context.authorRealmId !== undefined &&
+    context.authorRealmId !== publication.realmId
+  )
+    return null;
   const read = (selected: readonly string[], initial: boolean): Promise<PostEntry[]> =>
     realmDisclosure.run({}, async () => {
       if (!selected.length) return [];
@@ -3177,18 +3183,19 @@ async function publishedPostPage(
           for (const postId of selected) await dependencies.disclosureBarrier({ threadId, postId });
         const current = await snapshot(dependencies, threadId, context, async (client) => {
           const reopened = await publishedPostChains(client, threadId, selected);
+          const evaluate = (check: AccessCheck) => measureHistory('access_check', () => check(client, time));
           const allowed = new Map<string, boolean>();
           const passed: PublishedPostChain[] = [];
           let rootAllowed: boolean | undefined;
           for (const id of selected) {
             const chain = reopened.get(id);
             if (!chain || fingerprint(chain) !== fingerprint(source.get(id)!)) continue;
-            rootAllowed ??= await root(client, time);
+            rootAllowed ??= await evaluate(root);
             if (!rootAllowed) break;
-            if (!(await targets.get(id)!(client, time))) continue;
+            if (!(await evaluate(targets.get(id)!))) continue;
             let eligible = true;
             for (const parent of chain.posts.slice(1)) {
-              if (!allowed.has(parent.id)) allowed.set(parent.id, await parents.get(parent.id)!(client, time));
+              if (!allowed.has(parent.id)) allowed.set(parent.id, await evaluate(parents.get(parent.id)!));
               if (!allowed.get(parent.id)) {
                 eligible = false;
                 break;
@@ -3272,7 +3279,9 @@ async function list(
     more = selected.value.nextKey !== null;
     const keys = selected.value.candidates;
     const batch =
-      root.value.kind === 'discussion' && root.value.visibility === 'published' && root.value.availability === 'available'
+      root.value.kind === 'discussion' &&
+      root.value.visibility === 'published' &&
+      root.value.availability === 'available'
         ? await publishedPostPage(dependencies, context, threadId, keys)
         : null;
     if (batch) {

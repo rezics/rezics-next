@@ -9,6 +9,7 @@ import {
 } from '../../src/content/conversation-activity.ts';
 import type { Envelope } from '../../src/events/log.ts';
 import { deliverThread } from './support/feed-delivery.ts';
+import { validateContentDocument } from '../../src/content/document.ts';
 import { threadTarget } from '../../src/content/commands.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import {
@@ -294,6 +295,11 @@ async function grow(axis: Axis, population: Population, start: number, scale: nu
   const revisions = population.revisionIds.slice(start, scale);
   const transactions = population.transactionIds.slice(start, scale);
   if (axis === 'unrelated-content') {
+    const document = validateContentDocument({
+      body: fromPlainText('Unrelated growth revision'),
+      licence: 'CC0-1.0',
+      subjectIds: [subjectId],
+    });
     const client = await database.admin.connect();
     try {
       await client.query('BEGIN');
@@ -317,11 +323,21 @@ async function grow(axis: Axis, population: Population, start: number, scale: nu
         `INSERT INTO content.revision
          (route, thread_id, post_id, revision_id, body, body_sha256, search_text, licence, subject_ids,
           board_id, availability, recorded_transaction_id)
-       SELECT $1, item.thread_id, item.post_id, item.revision_id, convert_to('Unrelated growth revision', 'UTF8'),
-              sha256(convert_to('Unrelated growth revision', 'UTF8')), 'Unrelated growth revision',
+       SELECT $1, item.thread_id, item.post_id, item.revision_id, $8::bytea, $9::bytea, $10::text,
               'CC0-1.0', ARRAY[$3::uuid], $2, 'available', item.transaction_id
          FROM unnest($4::uuid[], $5::uuid[], $6::uuid[], $7::uuid[]) AS item(thread_id, post_id, revision_id, transaction_id)`,
-        [contentRoute, boardId, subjectId, ids, posts, revisions, transactions],
+        [
+          contentRoute,
+          boardId,
+          subjectId,
+          ids,
+          posts,
+          revisions,
+          transactions,
+          Buffer.from(document.canonicalBytes),
+          Buffer.from(document.sha256, 'hex'),
+          document.searchText,
+        ],
       );
       await client.query('COMMIT');
     } catch (error) {

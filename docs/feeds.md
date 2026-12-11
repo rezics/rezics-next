@@ -220,7 +220,11 @@ charges those windows, current Source and Access work, and the closing proof. Ex
   authority history and source repair backlog at 256/1024/4096 while T, H, page limits and admitted bytes stay fixed.
   Measure the complete consumer operation, including strict indexed plans, actual examined rows/blocks, SQL/control
   work, retained/materialized/serialized UTF-8 bytes and all owner phases. Keep producer repair measurements with
-  its original owner; this journey measures how page consumers call it.
+  its original owner. This journey measures how page consumers call it.
+  The [native growth fixture](../services/kernel/test/content/conversation-card-growth.test.ts) follows discussions
+  about a Character. It measures Home's seven Following slots, a full twenty-item Following page and twenty
+  Subject discussions. It holds 1,024 completed policy frontiers on an adjacent route while growing pending
+  frontiers on the selected policy route. The setup consumes native source events outside the measured reads.
 
 ## Activity, delivery and current authority
 
@@ -298,7 +302,8 @@ affected activities. The adapter neither substitutes a redirected ID nor retains
 Each page load checks support before opening candidate sources and again after reading authors.
 A withdrawn reason consumes its original page position without opening its thread or Subject. The selected activities
 get a fresh check after enrichment and current category checks. Reopening selected keys for Home or a Collection
-curator repeats the two load observations. Each observation with R distinct reasons from P candidates runs
+curator repeats the two load observations. The final context check also renews the selected Realm and
+Realm-category reasons. Each observation with R distinct reasons from P candidates runs
 at most ceil(R / 3) initial owner snapshots, with R ≤ P ≤ 20. Each snapshot checks the partition and active account
 and reads the bounded follow keys. Subject identity, alias and final actor-home checks remain additional Library
 work per distinct Subject. The empty-target admission runs once. The complete page still pays for every raw candidate,
@@ -465,7 +470,13 @@ Under `REZICS_DISCUSSION_TIMING=1`, personal visibility runs from the vote ackno
 next read. Public visibility starts at the first vote acknowledgement for each target, includes deliberate relay lag
 and retry checks, and ends when the guest observes the correct total. Recovery runs from relay resume through both
 workflow results and source checkpoints. These elapsed times include handler dispatch, polling and process messaging.
-The controlled two-event backlog measures recovery behavior only.
+A second comparison holds 32 accepted changes from the same two actors on one reply or on four replies.
+Before release, a delayed retry of the oldest command must leave the most recent slot intact. After release, each
+workflow and source checkpoint must finish. Guest reads must show exactly two downvotes on every selected reply,
+even after an old event is redelivered. The measured drain includes workflow polling in groups of four.
+A separate restart probe clears one actor's choice while paused. A new worker must deliver the queued clear,
+retain the other actor's downvote and keep both private slots out of the guest result.
+Neither backlog establishes an arrival-rate or throughput limit.
 
 ### Cost: Content reaction summaries
 

@@ -79,6 +79,15 @@ async function native(tx: CommandTransaction, targetRef: Target) {
   return rows[0] ?? null;
 }
 
+// A governance authorization can register transaction-local reach work.
+// A probe that prepares nothing must roll back before the independently
+// authorized executor runs, leaving no work, receipt or fence to commit.
+class UnchangedPreparation extends Error {
+  constructor(readonly reference: DiscoveryOperationReference | null) {
+    super('No new discovery preparation');
+  }
+}
+
 /** OUTER source boundary: the requested command's exact actor/action/intent is
  * authorized again here, before preparation, and again by the original executor.
  * No token, authority snapshot, request body or person identity is journalled.
@@ -110,16 +119,16 @@ export async function prepareDiscoveryMutation(
     },
     async (tx, { transactionId }) => {
       // Same-key authorized replay never opens another operation/fence.
-      if (await hasOwnCommandCompletion(tx, input.receipt)) return noEffect<DiscoveryOperationReference | null>(null);
+      if (await hasOwnCommandCompletion(tx, input.receipt)) throw new UnchangedPreparation(null);
       await input.verifyFresh?.(tx);
       const source = await native(tx, input.target);
-      if (!source?.realm_id) return noEffect<DiscoveryOperationReference | null>(null);
+      if (!source?.realm_id) throw new UnchangedPreparation(null);
       const epoch = source.realm_epoch === null ? await readRealmDiscoveryEpoch(tx, source.realm_id) : null;
       const realmEpoch = source.realm_epoch ?? epoch?.realm_epoch;
 
       if (!realmEpoch) throw new Error('Discovery source binding unavailable');
       const previous = await read.run(tx, { route, intent, generation: '0' });
-      if (previous && previous.phase !== 'aborted') return noEffect(reference(previous));
+      if (previous && previous.phase !== 'aborted') throw new UnchangedPreparation(reference(previous));
       const generation = String(BigInt(previous?.generation ?? '0') + 1n);
       await create.run(tx, {
         route,
@@ -140,7 +149,10 @@ export async function prepareDiscoveryMutation(
       const ref = Object.freeze({ route, intent, generation });
       return { value: ref, events: [event(DISCOVERY_PREPARED, ref)] };
     },
-  );
+  ).catch((error: unknown) => {
+    if (error instanceof UnchangedPreparation) return { value: error.reference };
+    throw error;
+  });
   const ref = prepared.value;
   if (!ref) return null;
   // Each phase releases its checkout before the next home is opened.

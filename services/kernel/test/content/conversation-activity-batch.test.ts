@@ -175,15 +175,30 @@ test('conversation selection stays indexed as history grows and reopens after a 
       ]);
     }
     expect(await batch.confirm(single, deadline())).toEqual(single);
-    await world.command(
-      'POST',
-      `/v1/threads/${target.threadId}:takeDown`,
-      { reason: 'Withdraw after selection' },
-      {
-        bearer: world.governance.bearer,
-        expectedStatus: 200,
-      },
-    );
+    const key = crypto.randomUUID();
+    const retract = () =>
+      world.command(
+        'POST',
+        `/v1/threads/${target.threadId}:takeDown`,
+        { reason: 'Withdraw after selection' },
+        {
+          key,
+          bearer: world.governance.bearer,
+          expectedStatus: 200,
+        },
+      );
+    const withdrawn = await retract();
+    const generations = async () =>
+      (
+        await pool.query(
+          'SELECT intent, generation, phase FROM content.realm_discovery_operation WHERE route=$1 AND target_id=$2',
+          [target.threadRoute, target.threadId],
+        )
+      ).rows;
+    const applied = await generations();
+    expect(applied).toMatchObject([{ phase: 'applied' }]);
+    expect(await retract()).toEqual(withdrawn);
+    expect(await generations()).toEqual(applied);
     const confirmed = await batch.confirm(selected, deadline());
     expect(confirmed[0]).toEqual({ threadId: target.threadId, status: 'withheld', reason: 'stale' });
     expect(confirmed[1]).toMatchObject({ threadId: independent.threadId, status: 'current' });

@@ -78,7 +78,16 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
     const parentPost = await publish('parent', postsPath, parentInput);
     const parent = parentPost.value.post;
     await parentPost.retry();
-    for (let i = 0; i < 20; i++) await world.command('POST', postsPath, message(`Earlier reply ${i}`));
+    const earlierIds: string[] = [];
+    for (let i = 0; i < 20; i++) {
+      const input = message(`Earlier reply ${i}`);
+      const response = await publish('ordinary-reply', postsPath, input);
+      const id = response.value.post.id;
+      const current = await request('ordinary-reply-next-reader', 'GET', `/v1/posts/${id}`, secondReader);
+      expect(current.value?.post).toMatchObject({ id, body: input.body });
+      response.visible();
+      earlierIds.push(id);
+    }
     const reply = await publish('reply', postsPath, { ...replyInput, parentId: parent.id });
     const child = reply.value.post;
     const postPath = `/v1/posts/${child.id}`;
@@ -292,6 +301,124 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
         previous = kind;
       }
     }
+
+    // Compare 32 committed changes from two voters against one or four
+    // targets. Hold the consumer only. Reads and writes stay fully native.
+    const relay = effects;
+    for (const [shape, targets] of [
+      ['hot', [child.id as string]],
+      ['spread', earlierIds.slice(0, 4)],
+    ] as const) {
+      const stage = 'backlog-' + shape;
+      const queued: Awaited<ReturnType<ReactionEventCapture['read']>>[] = [];
+      const firstKey = crypto.randomUUID();
+      await relay.pause();
+      const started = performance.now();
+      let oldest = 0;
+      let latest = 0;
+      for (let step = 0; step < 16; step++) {
+        const id = targets[Math.floor(step / 4) % targets.length]!;
+        const kind = step % 2 ? 'downvote' : 'upvote';
+        for (const person of [other, author]) {
+          const capture = await relay.captureBeforeWrite(person.accountId);
+          const accepted = await request(stage + '-ack', 'PUT', `/v1/posts/${id}/reaction`, {
+            bearer: person.bearer,
+            key: queued.length === 0 ? firstKey : crypto.randomUUID(),
+            body: { kind },
+          });
+          latest = performance.now();
+          if (!queued.length) oldest = latest;
+          expect(accepted.value).toEqual({ kind });
+          const submitted = await capture.read();
+          expect(submitted.event.data).toMatchObject({ actorId: person.accountId, targetId: id, kind });
+          queued.push(submitted);
+        }
+      }
+      expect(queued).toHaveLength(32);
+      const firstId = targets[0]!;
+      // A delayed retry of the first accepted write must not undo the latest change.
+      const prior = await snapshotReactionOperation(pool, other.accountId, firstId, firstKey);
+      expect(prior.receipt).toHaveLength(1);
+      const replay = await request(stage + '-delayed-retry', 'PUT', `/v1/posts/${firstId}/reaction`, {
+        ...secondReader,
+        key: firstKey,
+        body: { kind: 'upvote' },
+      });
+      expect(replay.value).toEqual({ kind: 'upvote' });
+      expect(await snapshotReactionOperation(pool, other.accountId, firstId, firstKey)).toEqual(prior);
+      for (const id of targets) {
+        const pending = await request(stage + '-pending', 'GET', `/v1/posts/${id}`, secondReader);
+        expect(pending.value?.post).toMatchObject({ id, viewerReaction: 'downvote' });
+        expect(pending.value?.post.reactions).toEqual({});
+      }
+      const resumed = performance.now();
+      await relay.resume();
+      for (let index = 0; index < queued.length; index += 4)
+        await Promise.all(
+          queued.slice(index, index + 4).map(({ envelope, eventSeq }) => relay.waitForEffect(envelope, eventSeq)),
+        );
+      const drained = performance.now();
+      const confirm = async (id: string, operation: string) => {
+        const fresh = await request(stage + operation, 'GET', `/v1/posts/${id}`);
+        expect(fresh.value?.post.reactions).toEqual({ downvote: 2 });
+        expect(fresh.value?.post).not.toHaveProperty('viewerReaction');
+      };
+      for (const id of targets) await confirm(id, '-public');
+      const visible = performance.now();
+      await relay.replay(queued[0]!.event);
+      await confirm(firstId, '-after-stale-replay');
+      if (process.env.REZICS_DISCUSSION_TIMING === '1')
+        console.info(
+          'vote-backlog',
+          JSON.stringify({
+            shape,
+            targets: targets.length,
+            changes: queued.length,
+            submitMs: latest - started,
+            heldMs: resumed - oldest,
+            drainMs: drained - resumed,
+            confirmMs: visible - drained,
+            latestToPublicMs: visible - latest,
+          }),
+        );
+    }
+
+    // A clear accepted while the consumer is paused must survive a process
+    // restart. The second voter retains an independent downvote on this reply.
+    await effects.pause();
+    const capture = await effects.captureBeforeWrite(other.accountId);
+    await request(
+      'restart-clear',
+      'DELETE',
+      postPath + '/reaction',
+      {
+        ...secondReader,
+        key: crypto.randomUUID(),
+      },
+      204,
+    );
+    const queued = await capture.read();
+    expect(queued.event.data).toMatchObject({ actorId: other.accountId, targetId: child.id, kind: null });
+    const beforeRestart = await request('restart-pending', 'GET', postPath, secondReader);
+    expect(beforeRestart.value?.post).toMatchObject({ viewerReaction: null, reactions: { downvote: 2 } });
+    const stopped = performance.now();
+    await effects.stop();
+    effects = undefined;
+    effects = await world.startEffects();
+    const resume = performance.now();
+    await effects.resume();
+    await effects.waitForEffect(queued.envelope, queued.eventSeq);
+    const drained = performance.now();
+    const restarted = await request('restart-guest', 'GET', postPath);
+    expect(restarted.value?.post.reactions).toEqual({ downvote: 1 });
+    expect(restarted.value?.post).not.toHaveProperty('viewerReaction');
+    const switched = await request('restart-other-voter', 'GET', postPath, { bearer: author.bearer });
+    expect(switched.value?.post).toMatchObject({ viewerReaction: 'downvote', reactions: { downvote: 1 } });
+    if (process.env.REZICS_DISCUSSION_TIMING === '1')
+      console.info(
+        'vote-restart',
+        JSON.stringify({ changes: 1, restartMs: resume - stopped, drainMs: drained - resume }),
+      );
   } finally {
     if (process.env.REZICS_DISCUSSION_TIMING === '1') {
       console.info('discussion-samples', JSON.stringify(timings));
