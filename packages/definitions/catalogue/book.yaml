@@ -35,6 +35,7 @@ classes:
       - partOfSeries
       - wordCount
       - workFormat
+      - creativeWorkStatus
     annotations:
       list_presentation:
         imageAspect: portrait

@@ -66,7 +66,10 @@ test('follows admits software-release targets without treating VideoGameRelease 
   });
   for (const type of ['schema:VideoGame', 'wd:Q689445', 'wd:Q20631656', 'rezics:AnimeRelease', 'bf:Instance'])
     expect(bundledRelease.types[type]!.properties).toContain('schema:creativeWorkStatus');
-  expect(bundledRelease.types['schema:Book']!.properties).not.toContain('schema:creativeWorkStatus');
+  expect(bundledRelease.types['schema:Book']!.properties).toContain('schema:creativeWorkStatus');
+  expect(bundledRelease.properties['schema:creativeWorkStatus']!.qualifiers).toEqual(['schema:startDate']);
+  expect(bundledRelease.properties['schema:startDate']!.datatype).toBe('time');
+  expect(bundledRelease.types['schema:BookSeries']!.properties).not.toContain('schema:creativeWorkStatus');
 });
 
 test('admitted release status and follows expand at ten and one hundred manifests without new runtime branches', async () => {
