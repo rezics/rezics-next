@@ -38,6 +38,7 @@ interface ContentActionsCommonProps {
   labels?: Partial<ContentActionsLabels>;
   triggerRef?: Ref<HTMLButtonElement>;
   outlinedTrigger?: boolean;
+  closeOnNavigation?: boolean;
   extraEntries?: MenuEntry[];
 }
 
@@ -53,6 +54,7 @@ export interface OtherContentActionsProps extends ContentActionsCommonProps {
   onEdit?: never;
   onDelete?: never;
   onReport: (report: ReportSubmission) => Promise<void>;
+  showReport?: boolean;
   verified: boolean;
   verification?: ReactNode;
   maxDetails?: number;
@@ -128,7 +130,8 @@ export function ContentActions(props: ContentActionsProps) {
   const [deletePending, setDeletePending] = useState(false);
   const [deleteFailure, setDeleteFailure] = useState('');
   const labels = { ...contentActionsLabels, ...props.labels };
-  const reportOpen = props.ownsContent === false ? (props.reportOpen ?? internalReportOpen) : false;
+  const showReport = props.ownsContent === false && props.showReport !== false;
+  const reportOpen = showReport && (props.reportOpen ?? internalReportOpen);
   const deleteAvailable = props.ownsContent === true && Boolean(props.onDelete);
   const deleteIncarnation = useRef(0);
   const deleteMounted = useRef(false);
@@ -184,7 +187,7 @@ export function ContentActions(props: ContentActionsProps) {
   }, [deleteAvailable, deleteOpen]);
 
   const changeReportOpen = (open: boolean) => {
-    if (props.ownsContent !== false) return;
+    if (props.ownsContent !== false || !showReport) return;
     if (props.reportOpen === undefined) setInternalReportOpen(open);
     props.onReportOpenChange?.(open);
   };
@@ -238,21 +241,25 @@ export function ContentActions(props: ContentActionsProps) {
         backLabel={labels.cancel}
         outlinedTrigger={props.outlinedTrigger ?? false}
         triggerRef={triggerRef}
+        closeOnNavigation={props.closeOnNavigation ?? false}
         entries={[
           ...(props.showCopyLink === false
             ? []
             : [{ type: 'item' as const, label: labels.copyLink, icon: <LinkIcon />, onSelect: props.onCopyLink }]),
-          ...(props.extraEntries?.length ? [...props.extraEntries, { type: 'separator' as const }] : []),
+          ...(props.extraEntries ?? []),
+          ...(props.extraEntries?.length && (props.ownsContent || showReport) ? [{ type: 'separator' as const }] : []),
           ...(props.ownsContent
             ? [{ type: 'item' as const, label: labels.edit, onSelect: props.onEdit }]
-            : [
-                {
-                  type: 'item' as const,
-                  label: labels.report,
-                  icon: <FlagIcon />,
-                  onSelect: () => changeReportOpen(true),
-                },
-              ]),
+            : showReport
+              ? [
+                  {
+                    type: 'item' as const,
+                    label: labels.report,
+                    icon: <FlagIcon />,
+                    onSelect: () => changeReportOpen(true),
+                  },
+                ]
+              : []),
           ...(props.ownsContent && props.onDelete
             ? [
                 { type: 'separator' as const },
@@ -308,7 +315,7 @@ export function ContentActions(props: ContentActionsProps) {
             </AlertDialogContent>
           </AlertDialog>
         ) : null
-      ) : (
+      ) : showReport ? (
         <ReportDialog
           {...(props.maxDetails === undefined ? {} : { maxDetails: props.maxDetails })}
           {...(props.reportReason === undefined ? {} : { fixedReason: props.reportReason })}
@@ -320,7 +327,7 @@ export function ContentActions(props: ContentActionsProps) {
           {...(props.verification === undefined ? {} : { verification: props.verification })}
           {...(props.reportLabels === undefined ? {} : { labels: props.reportLabels })}
         />
-      )}
+      ) : null}
     </>
   );
 }

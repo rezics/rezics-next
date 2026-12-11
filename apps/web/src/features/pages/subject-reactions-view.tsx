@@ -5,7 +5,7 @@ import { ReadingDomainContext } from './reading-overview';
 import { PublicReactionRecovery } from './public-reaction-recovery';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
-import { PostActions, type ReportEntry } from '../../report/content-actions';
+import { ResourceMoreActions, type ReportEntry } from '../../report/content-actions';
 import type { VerificationConfig } from '../../report/turnstile';
 import { ThreadReactions } from '../../threads/thread-reactions';
 import type { SubjectReactions } from './subject-reactions';
@@ -24,6 +24,7 @@ export function SubjectHeaderActions({
   reactions,
   signedIn,
   returnTo,
+  canonicalHref,
   verification,
   coverReport,
   personalReady = true,
@@ -38,6 +39,7 @@ export function SubjectHeaderActions({
   reactions: SubjectReactions | null;
   signedIn: boolean;
   returnTo: string;
+  canonicalHref?: string;
   verification: VerificationConfig;
   coverReport?: ReportEntry;
   personalReady?: boolean;
@@ -52,8 +54,9 @@ export function SubjectHeaderActions({
   const literary = useContext(ReadingDomainContext) === 'book';
   const more = (
     <div className="min-w-0 max-w-full">
-      <PostActions
+      <ResourceMoreActions
         target={{ kind: 'subject', id }}
+        canonicalHref={canonicalHref ?? returnTo.split(/[?#]/u, 1)[0]!}
         verification={verification}
         outlinedTrigger
         {...(coverReport && verification.sitekey ? { reportEntry: coverReport } : {})}

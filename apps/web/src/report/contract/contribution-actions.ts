@@ -9,7 +9,7 @@ export type ContributionReportLease = {
   credential: () => string | null;
 };
 
-/** One admitted report visit. PostActions retains private report text and exact retry operands. */
+/** One admitted report visit. ResourceMoreActions retains private report text and exact retry operands. */
 export type ContributionReportMount = {
   target: { kind: 'thread' | 'post'; id: string };
   revisionId?: string;

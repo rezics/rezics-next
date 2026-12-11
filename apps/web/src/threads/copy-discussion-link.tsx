@@ -1,9 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { LinkIcon } from 'lucide-react';
-import { ContentActionMenu } from '@rezics/ui/content-actions';
+import { EllipsisIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import type { MenuEntry } from '@rezics/ui/menu';
+import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { m } from '../paraglide/messages.js';
 
 type CopyFocusIntent = {
@@ -73,55 +72,13 @@ function trackCopyInteraction() {
 }
 
 type CopyLinkProps = { href: string; copyOnly?: boolean; extraEntries?: readonly MenuEntry[] };
-type CopyFeedback = { copied: string; unavailable: string; link: string; close: string };
 
 /** A changed admitted destination retires the previous row's copy interaction. */
 export function CopyDiscussionLink(props: CopyLinkProps) {
-  return (
-    <CopyLink
-      key={props.href}
-      {...props}
-      title={m.thread_content_more_actions()}
-      copyLabel={m.thread_content_copy_link()}
-      feedback={{
-        copied: m.board_feed_link_copied(),
-        unavailable: m.board_feed_copy_failed(),
-        link: m.board_feed_copy_url(),
-        close: m.board_feed_copy_close(),
-      }}
-    />
-  );
+  return <CopyLink key={props.href} {...props} />;
 }
 
-export function CopyPageActions({ href, extraEntries = [] }: Pick<CopyLinkProps, 'href' | 'extraEntries'>) {
-  return (
-    <CopyLink
-      key={href}
-      href={href}
-      copyOnly
-      title={m.report_more()}
-      copyLabel={m.report_copy()}
-      feedback={{
-        copied: m.report_copy_success(),
-        unavailable: m.report_copy_recovery_description(),
-        link: m.report_copy_recovery_link_label(),
-        close: m.report_copy_recovery_close(),
-      }}
-      extraEntries={extraEntries}
-      outlined
-    />
-  );
-}
-
-function CopyLink({
-  href,
-  copyOnly = false,
-  extraEntries = [],
-  title,
-  copyLabel,
-  feedback,
-  outlined = false,
-}: CopyLinkProps & { title: string; copyLabel: string; feedback: CopyFeedback; outlined?: boolean }) {
+function CopyLink({ href, copyOnly = false, extraEntries = [] }: CopyLinkProps) {
   const fieldId = useId();
   const statusId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
@@ -214,27 +171,29 @@ function CopyLink({
 
   return (
     <>
-      <ContentActionMenu
-        title={title}
+      <Menu
+        title={m.thread_content_more_actions()}
         closeOnNavigation
-        outlinedTrigger={outlined}
-        triggerRef={trigger}
-        triggerSize="icon"
+        trigger={
+          <Button ref={trigger} variant="ghost" size="icon" aria-label={m.thread_content_more_actions()}>
+            <EllipsisIcon />
+          </Button>
+        }
         entries={[
           ...(!copyOnly ? [{ type: 'link' as const, label: m.board_feed_open_thread(), href }] : []),
-          { type: 'item', label: copyLabel, icon: <LinkIcon />, onSelect: () => void copyLink() },
+          { type: 'item', label: m.thread_content_copy_link(), onSelect: () => void copyLink() },
           ...(extraEntries.length ? [{ type: 'separator' as const }, ...extraEntries] : []),
         ]}
       />
       {result ? (
         <div className="min-w-0 max-w-full space-y-2 text-sm">
           <p id={statusId} role="status">
-            {result.kind === 'copied' ? feedback.copied : feedback.unavailable}
+            {result.kind === 'copied' ? m.board_feed_link_copied() : m.board_feed_copy_failed()}
           </p>
           {result.kind === 'manual' ? (
             <>
               <label htmlFor={fieldId} className="block">
-                {feedback.link}
+                {m.board_feed_copy_url()}
               </label>
               <Input
                 ref={field}
@@ -254,7 +213,7 @@ function CopyLink({
                 className="w-full min-w-0"
               />
               <Button type="button" variant="outline" onClick={close}>
-                {feedback.close}
+                {m.board_feed_copy_close()}
               </Button>
             </>
           ) : null}

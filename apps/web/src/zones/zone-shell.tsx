@@ -16,7 +16,8 @@ import {
   type PageLink,
   type RoutePageData,
 } from '../features/pages/showcase-work';
-import { CopyPageActions } from '../report/copy-link-actions';
+import { ResourceMoreActions } from '../report/content-actions';
+import { subjectHref } from '../subject/subject-href';
 import { SubjectHeaderActions } from '../features/pages/subject-reactions-view';
 import { useSubjectReactionReader } from '../features/pages/subject-reaction-reader';
 import { loadSubjectReactions } from '../features/pages/subject-reactions';
@@ -164,7 +165,17 @@ export function ZoneShell({
         {...(trailLabel ? { trailLabel } : {})}
         {...(zone.headerMode ? { headerMode: zone.headerMode } : {})}
         menu={currentMenu}
-        {...(!subjectTitle ? { actions: <CopyPageActions href={zoneRouteHref(locale, zone.id, route)} /> } : {})}
+        {...(!subjectTitle
+          ? {
+              actions: (
+                <ResourceMoreActions
+                  target={{ kind: 'zone', id: zone.id }}
+                  canonicalHref={zoneRouteHref(locale, zone.id)}
+                  outlinedTrigger
+                />
+              ),
+            }
+          : {})}
       >
         {returnTo ? (
           <p className="mb-4">
@@ -849,10 +860,24 @@ function ZoneSubjectPage({
       }
     : null;
   const actions = (subject: { id: string; type: string; locale: string }) => {
-    if (!personal?.library) return null;
+    const canonicalHref = subjectHref(
+      { id: subject.id, label: subjectPageTitle(page, subject.locale) },
+      subject.locale,
+    ).href;
+    if (!personal?.library)
+      return (
+        <ResourceMoreActions
+          target={{ kind: 'subject', id: subject.id }}
+          canonicalHref={canonicalHref}
+          verification={personal?.verification}
+          outlinedTrigger
+        />
+      );
     return (
       <SubjectHeaderActions
         id={subject.id}
+        canonicalHref={canonicalHref}
+        locale={subject.locale}
         reactions={reactions}
         signedIn={session === 'signed-in'}
         personalReady={session !== 'signed-in' || privateReactionReady}

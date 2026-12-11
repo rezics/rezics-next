@@ -62,7 +62,7 @@ mock.module('../src/features/pages/subject-queries', () => ({
     },
   }),
 }));
-mock.module('../src/report/content-actions', () => ({ PostActions: () => null }));
+mock.module('../src/report/content-actions', () => ({ ResourceMoreActions: () => null }));
 mock.module('../src/library/follow-target-control', () => ({ FollowTargetControl: () => null }));
 mock.module('../src/threads/thread-reactions', () => ({
   ThreadReactions: (props: ReactionProps) => {

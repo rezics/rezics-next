@@ -13,11 +13,15 @@ Use the installed shared component for each standard control. Put any missing st
 shared component and reuse it in product routes and Storybook. A feature supplies its content, labels, state and
 destinations through that component.
 
-Subject, Realm, Space and Zone headers use the shared icon More actions control. Keep Copy link first and the
-primary Report last, with an icon beside each common action. A type may put additional actions between them.
-A Realm uses the same header on its own route and on its carrying Space route. Its More actions menu can report
-either resource, with Report this Realm last. A Zone page offers Copy link. A Subject opened inside a Zone keeps
-the Subject menu and reports that Subject. Reporting a Zone requires an admitted Zone report target.
+Use the shared resource More actions control in detail headers, feed cards and Realm and Zone directory cards.
+Supply the exact disclosed resource identity, its admitted copy destination, current visit and optional actions.
+Copy link comes first when sharing is admitted. The primary Report comes last when the report target and
+verification are available. Both use shared icons. Context or type-specific actions belong between them.
+
+Subject cards and detail pages report the Subject. A Subject opened inside a Zone keeps that identity and copies
+the canonical Subject link. A discussion or review reports its thread, and a reply reports its exact post. A Realm
+uses the same menu from its directory card and on either route to its home, with the carrying Space report as an
+additional action. Zones and Collections use the shared menu with their admitted copy destinations.
 
 Use the [shared disclosure controls](../../packages/ui/README.md#form-fields) for content that opens in place.
 Use a link for a different page or view. A trailing chevron can mark that destination.

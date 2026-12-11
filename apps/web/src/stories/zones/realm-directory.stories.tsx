@@ -61,6 +61,7 @@ const meta = {
   id: 'zones-realm-directory',
   parameters: {
     layout: 'fullscreen',
+    reportPreview: true,
     docs: {
       description: {
         component: 'The public Realm directory rendered as a configured Zone home with fixture communities.',
@@ -89,7 +90,9 @@ export const PublicHome: Story = {
     for (const entry of entries) {
       const link = await canvas.findByRole('link', { name: entry.name });
       await expect(link).toHaveAttribute('href', `/${getLocale()}/realms/${entry.realmId}`);
-      await expect(link.closest('li')).toHaveAttribute('data-discovery-card', 'row');
+      const row = link.closest('li')!;
+      await expect(row).toHaveAttribute('data-discovery-card', 'row');
+      await expect(within(row).getByRole('button', { name: m.report_more() })).toBeVisible();
     }
   },
 };

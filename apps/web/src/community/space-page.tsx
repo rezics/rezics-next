@@ -57,8 +57,7 @@ import type { RealmCompleted, RealmPublicationCompletion } from './realm-communi
 import type { CommunityVisitApplication, RealmShelfTransport } from './contract/visit';
 import { useRealmPublicationCompletion } from './application/publication-completion';
 import { localizedSpaceHref, useSpaceReadingReturn, useSupplyingShelfCompletion } from './space-reading';
-import { PostActions } from '../report/content-actions';
-import { CopyPageActions } from '../report/copy-link-actions';
+import { ResourceMoreActions } from '../report/content-actions';
 
 export type { RealmShelfTransport } from './contract/visit';
 
@@ -656,20 +655,17 @@ function SpaceHome({
           href: `/${locale}/check-in?${new URLSearchParams({ space: page.space.id })}`,
         }
       : null;
-  const actionHref = localizedHref.split(/[?#]/u, 1)[0]!;
   const realmActionId = showCommunity ? page.realm?.id : undefined;
+  const actionHref = realmActionId
+    ? `/${locale}/realms/${encodeURIComponent(realmActionId)}`
+    : localizedHref.split(/[?#]/u, 1)[0]!;
   const homeActions = (followEntry: MenuEntry | null) => {
     const entries = [followEntry, checkInEntry].filter((entry) => entry !== null);
-    if (!verification) return <CopyPageActions href={actionHref} extraEntries={entries} />;
     return (
-      <PostActions
+      <ResourceMoreActions
         target={realmActionId ? { kind: 'realm', id: realmActionId } : { kind: 'space', id: page.space.id }}
-        verification={verification}
+        verification={verification ?? undefined}
         canonicalHref={actionHref}
-        labels={{
-          moreActions: m.report_more(),
-          report: realmActionId ? m.report_realm_title() : m.report_space_title(),
-        }}
         outlinedTrigger
         waitingForReader={waitingForReader}
         extraEntries={entries}

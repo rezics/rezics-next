@@ -183,8 +183,10 @@ successful copy announces success. A blocked clipboard offers the admitted URL f
 Close action that returns focus.
 
 `library` takes the installed Library control or owner destination. Work cards link to their exact Subject
-Library slot (`?slot=collections`). `overflow` consumes the existing author and report menu. The menu owns
-edit, erasure and reporting, and its unavailable items cannot mutate local presentation. Continue keeps
+Library slot (`?slot=collections`). `overflow` mounts the [shared resource menu](../../../../../docs/development/feature-design.md#shared-interface-components)
+for the row's disclosed destination. Use the same menu for anonymous and signed-in readers. The row supplies
+the current visit, the admitted share destination and its applicable actions. Copy and Report follow the current
+published feed window. Watch, Favorite, votes and follows also require their own current reader advice. Continue keeps
 its exact progress destination.
 
 Place More actions at the card's upper trailing corner when the header has room. Cards with a date or

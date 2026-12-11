@@ -10,7 +10,7 @@ import { exactRevisionHref } from './exact-revision-href';
 import { revisionDocumentImage } from './exact-revision-media';
 import { ExactRevisionInHistoryButton } from './revision-return/history-return-link';
 import { RevisionProvenance } from './revision-provenance-view';
-import { CopyDiscussionLink } from '../report/copy-link-actions';
+import { CopyDiscussionLink } from './copy-discussion-link';
 import { HistoryNativeProvenance } from './post-history-current-context';
 import { HistoryComparisonReader } from './post-history-current-comparison';
 import type { HistoryRevisionContext } from './post-history-lifetime';

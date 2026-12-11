@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { PostActions } from '../../report/content-actions';
+import { ResourceMoreActions } from '../../report/content-actions';
 import type { VerificationConfig } from '../../report/turnstile';
 import { feedConversationActivity } from '../../threads/activity';
 import { threadCommentsHref } from '../../threads/thread-href';
@@ -21,6 +21,7 @@ export function HomeFeedActions({
   children,
   verification,
   origin,
+  sourceIsCurrent,
   reactionsAsOf,
   hasReactionFreshness = false,
   onRetry,
@@ -36,22 +37,39 @@ export function HomeFeedActions({
   children?: ReactNode;
   verification?: VerificationConfig | undefined;
   origin?: FeedActionBarProps['origin'];
+  sourceIsCurrent?: () => boolean;
   reactionsAsOf?: FeedPage['reactionsAsOf'];
   hasReactionFreshness?: boolean;
   onRetry?: (() => void) | undefined;
   busy?: boolean;
 }) {
   const href = homeFeedDestination(item, locale);
-  const kind = item.destination.kind;
+  const destination = item.destination;
+  const kind = destination.kind;
+  const currentSource = sourceIsCurrent ? { sourceIsCurrent } : {};
   if (kind === 'collection' || kind === 'space')
     return (
       <HomePublicOwnerActions item={item} locale={locale} signedIn={signedIn}>
         {children}
+        {href && (
+          <ResourceMoreActions
+            target={{ kind, id: destination.id }}
+            canonicalHref={href}
+            verification={kind === 'space' ? verification : undefined}
+            {...currentSource}
+          />
+        )}
       </HomePublicOwnerActions>
+    );
+  if (kind === 'account' && href && destination.id === item.key.id && destination.id === item.summary.id)
+    return (
+      <div className="flex justify-end">
+        {children}
+        <ResourceMoreActions target={{ kind, id: destination.id }} canonicalHref={href} {...currentSource} />
+      </div>
     );
   if (kind !== 'thread' && kind !== 'post' && kind !== 'subject') return children;
   const workId = admittedFeedWorkId(item);
-  const destination = item.destination;
   const activity = kind === 'thread' ? feedConversationActivity(item.summary) : null;
   const reaction = homeFeedReaction(item, {
     signedIn,
@@ -60,13 +78,8 @@ export function HomeFeedActions({
     hasReactionFreshness,
   });
   const reactionStatus = homeFeedReactionStatus(item, reaction);
-  const target =
-    destination.kind === 'thread' || destination.kind === 'subject'
-      ? { kind: destination.kind, id: destination.id }
-      : destination.kind === 'post'
-        ? { kind: 'post' as const, id: destination.postId }
-        : undefined;
-  const conversation = destination.kind === 'thread' || destination.kind === 'post' ? destination : null;
+  const target = { kind, id: kind === 'post' ? destination.postId : destination.id };
+  const conversation = kind === 'thread' || kind === 'post' ? destination : null;
   return (
     <FeedActionBar
       locale={locale}
@@ -94,7 +107,7 @@ export function HomeFeedActions({
       onRetry={onRetry}
       pageBusy={busy}
       origin={origin}
-      allowGuestOverflow={conversation !== null}
+      allowGuestOverflow
       overflow={
         conversation && href && origin ? (
           <ThreadCardMenu
@@ -104,16 +117,18 @@ export function HomeFeedActions({
             href={href}
             shareHref={href}
             origin={origin}
+            {...currentSource}
             reader={signedIn ? (origin.reader ?? null) : null}
             extraEntries={feedFeedbackEntries(locale, signedIn, href)}
             {...(verification ? { verification } : {})}
           />
-        ) : target && verification && href ? (
-          <PostActions
+        ) : href ? (
+          <ResourceMoreActions
             target={target}
             verification={verification}
             canonicalHref={href}
             extraEntries={feedFeedbackEntries(locale, signedIn, href)}
+            {...currentSource}
           />
         ) : undefined
       }

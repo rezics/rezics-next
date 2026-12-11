@@ -34,6 +34,8 @@ mock.module('@tanstack/react-start', () => ({
   },
 }));
 mock.module('@tanstack/react-start/server', () => start);
+const readVerification = mock(async () => ({ sitekey: '', scriptUrl: '' }));
+mock.module('../src/report/verification-config', () => ({ readReportVerification: readVerification }));
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 const { Window } = await import(
@@ -80,6 +82,7 @@ test('replacing an injected Realm reader at the same locale/sort hides its windo
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
+    Element: window.Element,
     HTMLButtonElement: window.HTMLButtonElement,
     Node: window.Node,
     IS_REACT_ACT_ENVIRONMENT: true,
@@ -161,6 +164,7 @@ test('replacing an injected Realm reader at the same locale/sort hides its windo
       anonymousReads[0]!.work.resolve(ready('Shared Realm', '01a1a000-0000-7000-8000-000000000005', null)),
     );
     expect(host.querySelector('[data-consumer="second"]')!.textContent).toContain('Shared Realm');
+    expect(readVerification).toHaveBeenCalledTimes(1);
     expect(cancelQueries).not.toHaveBeenCalled();
   } finally {
     await act(async () => root.unmount());

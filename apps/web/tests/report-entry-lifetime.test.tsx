@@ -4,7 +4,7 @@ import { act, StrictMode, type ComponentProps } from 'react';
 import * as start from '../.storybook/react-start';
 import type { ReportDraft, ReportResult } from '../src/report/submit.server';
 
-// Mount real PostActions, ContentActions, ReportDialog, session cache and Verification.
+// Mount real ResourceMoreActions, ContentActions, ReportDialog, session cache and Verification.
 // The fixture supplies the report action and dispatches load for the inert Turnstile scripts.
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -77,10 +77,10 @@ mock.module('../src/report/actions', () => ({
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { sessionQuery } = await import('../src/session/query');
-const { PostActions } = await import('../src/report/content-actions');
+const { ResourceMoreActions } = await import('../src/report/content-actions');
 const { m } = await import('../src/paraglide/messages.js');
 
-type Props = ComponentProps<typeof PostActions>;
+type Props = ComponentProps<typeof ResourceMoreActions>;
 type WidgetOptions = {
   sitekey: string;
   language: string;
@@ -166,7 +166,7 @@ async function paint(patch: Partial<Props> = {}, strict = true) {
   await act(async () => {
     const view = (
       <QueryClientProvider client={client}>
-        <PostActions {...props} />
+        <ResourceMoreActions {...props} />
       </QueryClientProvider>
     );
     root.render(strict ? <StrictMode>{view}</StrictMode> : view);
@@ -757,8 +757,8 @@ test('independent report dialogs share one script while each retains only its ow
     root.render(
       <QueryClientProvider client={client}>
         <StrictMode>
-          <PostActions {...firstTarget} />
-          <PostActions {...secondTarget} />
+          <ResourceMoreActions {...firstTarget} />
+          <ResourceMoreActions {...secondTarget} />
         </StrictMode>
       </QueryClientProvider>,
     );

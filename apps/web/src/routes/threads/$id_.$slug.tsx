@@ -19,7 +19,7 @@ import { ReplyIcon } from 'lucide-react';
 import { FeedActionBar, feedFeedbackEntries } from '../../features/feed/action-bar';
 import { Byline } from '../../threads/byline';
 import type { VerificationConfig } from '../../report/turnstile';
-import { PostActions } from '../../report/content-actions';
+import { ResourceMoreActions } from '../../report/content-actions';
 import type { ThreadPost } from '../../threads/reads';
 import type { PageAuthors } from '../../identity/read';
 import type { ReactionKind } from '@rezics/ui/reactions';
@@ -235,7 +235,11 @@ export function ThreadReadingHeader({
         <PublicationContext
           realm={page.realm}
           global={publication?.kind === 'global'}
-          returnHref={publicationReturnCurrent && publication ? publicationReturnForPlace(placeReturn, publication.id, getLocale()) : undefined}
+          returnHref={
+            publicationReturnCurrent && publication
+              ? publicationReturnForPlace(placeReturn, publication.id, getLocale())
+              : undefined
+          }
           prominent
         />
         {subjectReturn ? (
@@ -1433,7 +1437,7 @@ export function ThreadReadingPost({
                 extraEntries={feedFeedbackEntries(getLocale(), signedIn, returnTo)}
               />
             ) : (
-              <PostActions
+              <ResourceMoreActions
                 target={target}
                 {...(post.revisionId ? { revisionId: post.revisionId } : {})}
                 {...(replyShareHref ? { canonicalHref: replyShareHref } : {})}

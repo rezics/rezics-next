@@ -4,6 +4,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { HomeFeed } from '../../../features/pages/home-feed';
 import type { FeedItem, FeedPage } from '../../../features/pages/home-feed-read';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { env } from '../../../../.storybook/cloudflare-workers';
+import { reportVerificationConfig } from '../../../report/verification-config';
 import { homeFeedStoryPage } from '../../../kernel/fake/home-feed-stories';
 
 type Scenario = 'selected' | 'signed-out' | 'unavailable';
@@ -51,7 +53,12 @@ function HomeSubjectReactionStory({ scenario }: { scenario: Scenario }) {
   return (
     <QueryClientProvider client={client}>
       <div className="space-y-3 p-4">
-        <HomeFeed result={result} locale={getLocale()} signedIn={scenario !== 'signed-out'} />
+        <HomeFeed
+          result={result}
+          locale={getLocale()}
+          signedIn={scenario !== 'signed-out'}
+          verification={reportVerificationConfig({ TURNSTILE_SITE_KEY: env.TURNSTILE_SITE_KEY ?? '' })}
+        />
       </div>
     </QueryClientProvider>
   );
@@ -63,6 +70,7 @@ const meta = {
   component: HomeSubjectReactionStory,
   parameters: {
     layout: 'fullscreen',
+    reportPreview: true,
     viewport: {
       options: {
         phone390: { name: 'Phone 390', styles: { width: '390px', height: '844px' } },

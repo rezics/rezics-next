@@ -53,7 +53,11 @@ function CompleteReadingPage({ domain, state }: { domain: ReadingExampleDomain; 
                 reactions={null}
                 signedIn={false}
                 returnTo={path}
-                verification={{ sitekey: '', scriptUrl: '' }}
+                canonicalHref={path}
+                verification={{
+                  sitekey: '1x00000000000000000000AA',
+                  scriptUrl: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
+                }}
               >
                 <SubjectLibrarySlot
                   subject={{ id, type, label: identity.title }}

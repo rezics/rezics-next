@@ -60,9 +60,9 @@ mock.module('../src/report/actions', () => ({
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { sessionQuery } = await import('../src/session/query');
-const { PostActions } = await import('../src/report/content-actions');
+const { ResourceMoreActions } = await import('../src/report/content-actions');
 const { m } = await import('../src/paraglide/messages.js');
-type Props = ComponentProps<typeof PostActions>;
+type Props = ComponentProps<typeof ResourceMoreActions>;
 const host = document.createElement('main');
 document.body.append(host);
 let root: ReturnType<typeof createRoot>;
@@ -108,7 +108,7 @@ async function paint(patch: Partial<Props> = {}) {
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
-        <PostActions {...props} />
+        <ResourceMoreActions {...props} />
       </QueryClientProvider>,
     );
   });

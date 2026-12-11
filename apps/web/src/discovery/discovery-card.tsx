@@ -20,6 +20,7 @@ export type DiscoveryCardProps = Readonly<{
   titleDataSlot?: string;
   introduction?: DiscoveryText;
   avatar?: DiscoveryAvatar;
+  actions?: ReactNode;
 }> &
   (
     | Readonly<{ layout: 'row'; href: string; visual?: ReactNode; className?: string }>
@@ -64,7 +65,7 @@ function avatarVisual(avatar: DiscoveryAvatar | undefined) {
 
 /** A card for opening an already disclosed public destination. */
 export function DiscoveryCard(props: DiscoveryCardProps) {
-  const { title, titleDataSlot, introduction, avatar, layout } = props;
+  const { title, titleDataSlot, introduction, avatar, layout, actions } = props;
   const id = useId();
   const summary = introduction?.text ? (
     <div lang={introduction.lang} data-slot={layout === 'tile' ? 'card-description' : undefined}>
@@ -92,6 +93,7 @@ export function DiscoveryCard(props: DiscoveryCardProps) {
         className={cn('items-center', props.className)}
         visual={props.visual ?? avatarVisual(avatar)}
         preview={summary}
+        {...(actions ? { trailing: actions, railPlacement: 'beside' } : {})}
       />
     );
 
@@ -126,6 +128,7 @@ export function DiscoveryCard(props: DiscoveryCardProps) {
           <span id={actionId}>{open.label}</span>
           <ArrowRight data-icon="inline-end" aria-hidden="true" />
         </Button>
+        {actions}
       </div>
       {summary}
       {sections && sections.links.length > 0 ? (

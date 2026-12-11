@@ -87,6 +87,7 @@ export const PublicHome: Story = {
     await expect(tile).toBeVisible();
     await expect(tile).toHaveAttribute('data-discovery-card', 'tile');
     await expect(within(tile).getByRole('link', { name: `${m.zone_directory_open()} ${book}` })).toBeVisible();
+    await expect(within(tile).getByRole('button', { name: m.report_more() })).toBeVisible();
   },
 };
 

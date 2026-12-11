@@ -1,11 +1,11 @@
-import { PostActions } from '../content-actions';
+import { ResourceMoreActions } from '../content-actions';
 import type { ContributionReportMount, ReportContributionActions } from '../contract/contribution-actions';
 import type { OperationLease } from '../../session';
 
 /** Existing report overflow owner, bound for the profile action host. */
 export function ReportActionAdapter(props: ContributionReportMount) {
   return (
-    <PostActions
+    <ResourceMoreActions
       target={props.target}
       {...(props.revisionId ? { revisionId: props.revisionId } : {})}
       canonicalHref={props.canonicalHref}

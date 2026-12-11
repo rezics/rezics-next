@@ -110,6 +110,7 @@ const workerEnv = {
   WEBSITE_CLIENT_ID: 'web-client',
   WEBSITE_CLIENT_KEY: '{}',
   KERNEL_ORIGIN: 'https://kernel.site.test',
+  TURNSTILE_SITE_KEY: 'test-site-key',
   SESSIONS: sessionNamespace,
 };
 

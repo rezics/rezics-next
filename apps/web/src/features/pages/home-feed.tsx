@@ -126,6 +126,12 @@ export function HomeFeed({
       ?.focus();
   useEffect(() => setMounted(true), []);
   const page = result.state === 'ready' ? result.page : undefined;
+  const menuWindow = useMemo(
+    () => ({ page, busy, requestKey, stream, locale }),
+    [page, busy, requestKey, stream, locale],
+  );
+  const currentMenuWindow = useRef(menuWindow);
+  currentMenuWindow.current = menuWindow;
   const reactions = useHomeReactionCurrentness(result, input, stream, signedIn, busy);
   const recovery = useHomeReactionRecovery(onRetry);
   const hasPreparing = page ? Object.values(page.sources).includes('preparing') : false;
@@ -244,6 +250,7 @@ export function HomeFeed({
                   signedIn={signedIn}
                   verification={verification}
                   origin={reactions.origin}
+                  sourceIsCurrent={() => currentMenuWindow.current === menuWindow && !menuWindow.busy}
                   onRetry={onRetry}
                   busy={busy}
                   reactionsAsOf={page?.reactionsAsOf}

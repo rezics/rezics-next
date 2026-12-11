@@ -25,7 +25,7 @@ type MockPostActionsProps = {
 };
 const reportActionMounts: MockPostActionsProps[] = [];
 mock.module('../src/report/content-actions', () => ({
-  PostActions: (props: MockPostActionsProps) => {
+  ResourceMoreActions: (props: MockPostActionsProps) => {
     reportActionMounts.push(props);
     return createElement('div', {
       'data-slot': 'mock-post-actions',

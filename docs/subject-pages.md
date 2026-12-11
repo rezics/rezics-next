@@ -232,9 +232,10 @@ existing question-bound write. The control shows the selected value while the wr
 recovery and clear actions. Signed-out readers return to the same work after signing in.
 
 The Book header gives cover, title, creators and the aggregate rating a stable reading order. Library actions
-stay grouped. Sharing, reactions, following, reporting and footprint recording open from More actions.
-Escape closes an open More actions disclosure and returns focus to its summary. Nested dialogs, menus and
-disclosures retain their own Escape behavior.
+stay grouped. The [resource More menu](development/feature-design.md#shared-interface-components) owns copying and
+reporting, including from the Subject's feed card. The Reading actions disclosure holds sharing, reactions,
+following and footprint recording. Escape closes the disclosure and returns focus to its summary. Nested dialogs,
+menus and disclosures retain their own Escape behavior.
 Aliases, citation export, synopsis evidence and correction stay available through their reading disclosures.
 The linked review post supplies its licence. The review preview and full list use the review itself for discovery.
 
