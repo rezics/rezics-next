@@ -6,7 +6,7 @@ import {
   REVIEW_DISCOVERY_CANDIDATE_FACTOR,
   REVIEW_DISCOVERY_MAX_PAGE_CANDIDATES,
   ReviewDiscoverySourceError,
-  type RecentReview,
+  type RecentReviewCandidate,
   type RecentReviewKey,
   type RecentReviewSource,
 } from '../content/review-discovery.ts';
@@ -34,49 +34,76 @@ type BookReviewRead = {
   authors: Labels;
   limit: number;
   after: RecentReviewKey | null;
+  retained?: readonly RecentReviewCandidate[];
 };
 
 const ids = (values: readonly string[]) => [...new Set(values)];
 
+function precedes(left: RecentReviewKey, right: RecentReviewKey) {
+  return (
+    left.publishedAt > right.publishedAt || (left.publishedAt === right.publishedAt && left.threadId < right.threadId)
+  );
+}
+
 /** A seek limit bounds work only. Rejected candidates never occupy a display slot.
  * The private frontier is the last examined key, even if its thread later disappears. */
-export async function readBookReviews({ source, works, authors, limit, after }: BookReviewRead) {
+export async function readBookReviews({ source, works, authors, limit, after, retained = [] }: BookReviewRead) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 12) throw new RangeError('Expected one to twelve book reviews');
-  const candidates = await source.recentCandidates(after, REVIEW_DISCOVERY_MAX_PAGE_CANDIDATES + 1);
+  if (
+    retained.length > limit ||
+    ids(retained.map((row) => row.threadId)).length !== retained.length ||
+    retained.some(
+      (row, index) => (index > 0 && !precedes(retained[index - 1]!, row)) || (after && precedes(after, row)),
+    )
+  )
+    return zoneCursorFailure('invalid');
+
+  // Only owner-confirmed opening keys can survive preparation. Never take presentation
+  // from a previous response, even if the caller passes a structurally larger object.
+  async function disclose(batch: readonly RecentReviewCandidate[]) {
+    const titles = await works(ids(batch.map((row) => row.workId)));
+    const admitted = batch.filter((row) => titles.has(row.workId));
+    const current = admitted.length ? await source.hydrateRecent(admitted) : [];
+    const names = current.length ? await authors(ids(current.map((row) => row.authorId))) : null;
+    const byThread = new Map(current.map((row) => [row.threadId, row]));
+    const rows = new Map<string, BookReviewRow>();
+    for (const { threadId, workId, publishedAt } of admitted) {
+      const review = byThread.get(threadId);
+      if (!review?.excerpt || review.workId !== workId || review.publishedAt !== publishedAt) continue;
+      const author = names?.get(review.authorId);
+      const workTitle = titles.get(workId);
+      if (author && workTitle)
+        rows.set(threadId, { threadId, workId, publishedAt, workTitle, author, excerpt: review.excerpt });
+    }
+    return rows;
+  }
+
+  const prior = retained.map(({ threadId, workId, publishedAt }) => ({ threadId, workId, publishedAt }));
+  const selected: RecentReviewCandidate[] = [];
+  if (prior.length) {
+    const current = await disclose(prior);
+    selected.push(...prior.filter((row) => current.has(row.threadId)));
+  }
+  const candidates =
+    selected.length === limit
+      ? []
+      : await source.recentCandidates(after ?? prior.at(-1) ?? null, REVIEW_DISCOVERY_MAX_PAGE_CANDIDATES + 1);
   const bound = Math.min(candidates.length, REVIEW_DISCOVERY_MAX_PAGE_CANDIDATES);
-  const selected: RecentReview[] = [];
   let examined = 0;
   while (examined < bound && selected.length < limit) {
-    const size = Math.min(bound - examined, limit * REVIEW_DISCOVERY_CANDIDATE_FACTOR);
+    const size = Math.min(bound - examined, (limit - selected.length) * REVIEW_DISCOVERY_CANDIDATE_FACTOR);
     const batch = candidates.slice(examined, examined + size);
-    const scoped = await works(ids(batch.map((row) => row.workId)));
-    const admitted = batch.filter((row) => scoped.has(row.workId));
-    const hydrated = admitted.length ? await source.hydrateRecent(admitted) : [];
-    const byThread = new Map(hydrated.map((row) => [row.threadId, row]));
-    const labels = hydrated.length ? await authors(ids(hydrated.map((row) => row.authorId))) : null;
+    const current = await disclose(batch);
     for (const candidate of batch) {
       examined++;
-      const row = byThread.get(candidate.threadId);
-      if (!row || !labels?.get(row.authorId)) continue;
-      selected.push(row);
+      if (!current.has(candidate.threadId)) continue;
+      selected.push(candidate);
       if (selected.length === limit) break;
     }
   }
-  const rows: BookReviewRow[] = [];
-  if (selected.length) {
-    // No cached excerpts, bylines or source membership survive the intervening owner reads.
-    const titles = await works(ids(selected.map((row) => row.workId)));
-    const current = await source.hydrateRecent(selected);
-    const byThread = new Map(current.map((row) => [row.threadId, row]));
-    const names = await authors(ids(current.map((row) => row.authorId)));
-    for (const { threadId, workId, publishedAt } of selected) {
-      const row = byThread.get(threadId);
-      const author = row && names.get(row.authorId);
-      const workTitle = titles.get(workId);
-      if (!row || !author || !workTitle) return zoneUnavailable();
-      rows.push({ threadId, workId, publishedAt, author, workTitle, excerpt: row.excerpt });
-    }
-  }
+  // Recheck the entire prefix together after the intervening owner reads.
+  const rows = selected.length ? [...(await disclose(selected)).values()] : [];
+  if (rows.length !== selected.length) return zoneUnavailable();
   const last = candidates[examined - 1];
   const next = last && examined < candidates.length ? { publishedAt: last.publishedAt, threadId: last.threadId } : null;
   return { rows, next };
@@ -89,6 +116,7 @@ export type ZoneBookReviewsInput = Pick<
   filter: FilterDocument;
   limit: number;
   position?: string | null;
+  retained?: readonly RecentReviewCandidate[];
   languages?: readonly string[];
 };
 
@@ -142,6 +170,7 @@ export async function readZoneBookReviews(
       },
       limit,
       after,
+      ...(input.retained ? { retained: input.retained } : {}),
       async works(keys) {
         const admitted: string[] = [];
         for (const id of keys) {

@@ -84,3 +84,76 @@ for (const revoked of ['work', 'author', 'excerpt']) {
     ).rejects.toMatchObject({ code: 'semantic_not_ready' });
   });
 }
+
+test('sparse review preparation rechecks retained keys, drops revoked rows and fills only open slots', async () => {
+  const input = {
+    limit: 5,
+    authors: labels,
+    works: (keys: readonly string[]) => labels(keys.filter((id) => Number(id.slice(5)) < 4)),
+    source: {
+      async recentCandidates() {
+        return candidates.slice(0, 101);
+      },
+      hydrateRecent: hydrated,
+    },
+  };
+  const first = await readBookReviews({ ...input, after: null });
+  expect(first.rows.map(({ workId }) => workId)).toEqual(['book-0', 'book-1', 'book-2', 'book-3']);
+  expect(first.next).toEqual({ publishedAt, threadId: candidates[99]!.threadId });
+
+  // The title, byline and opening change. Three other retained rows independently lose eligibility.
+  const next = await readBookReviews({
+    limit: input.limit,
+    retained: first.rows,
+    after: first.next,
+    works: async (keys) => new Map(keys.filter((id) => id !== 'book-1').map((id) => [id, 'Current title'])),
+    authors: async (keys) => new Map(keys.filter((id) => id !== 'author-book-2').map((id) => [id, 'Current author'])),
+    source: {
+      async recentCandidates(after) {
+        expect(after).toEqual(first.next);
+        return candidates.slice(100);
+      },
+      async hydrateRecent(batch) {
+        for (const row of batch) {
+          expect(Object.keys(row).sort()).toEqual(['publishedAt', 'threadId', 'workId']);
+          expect(row.workId).not.toBe('book-1');
+        }
+        const current = await hydrated(batch.filter((row) => row.workId !== 'book-3'));
+        return current.map((row) => ({ ...row, excerpt: 'Revised opening' })).reverse();
+      },
+    },
+  });
+  expect(next.rows.map(({ workId }) => workId)).toEqual(['book-0', 'book-100', 'book-101', 'book-102', 'book-103']);
+  expect(next.rows[0]).toEqual({
+    ...candidates[0]!,
+    workTitle: 'Current title',
+    author: 'Current author',
+    excerpt: 'Revised opening',
+  });
+  expect(next.next).toEqual({ publishedAt, threadId: candidates[103]!.threadId });
+});
+
+test('a complete retained review selection is reauthorized without a new seek and malformed prefixes are refused', async () => {
+  const input = {
+    source: {
+      async recentCandidates(): Promise<never> {
+        throw new Error('A full selection should not seek');
+      },
+      hydrateRecent: hydrated,
+    },
+    works: labels,
+    authors: labels,
+    after: candidates[2]!,
+    limit: 2,
+  };
+  const full = await readBookReviews({ ...input, retained: candidates.slice(0, 2) });
+  expect(full.rows.map((row) => row.threadId)).toEqual([candidates[0]!.threadId, candidates[1]!.threadId]);
+  for (const retained of [
+    candidates.slice(0, 3),
+    candidates.slice(0, 2).reverse(),
+    [candidates[0]!, candidates[0]!],
+    [candidates[3]!],
+  ]) {
+    await expect(readBookReviews({ ...input, retained })).rejects.toMatchObject({ code: 'invalid_cursor' });
+  }
+});
