@@ -1,8 +1,8 @@
 import { expect } from 'bun:test';
-import { voteOnReply } from './linked-reading-reaction.ts';
 import type { BrowserContext, Locator, Page } from 'playwright';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
+import { voteOnReply } from './linked-reading-reaction.ts';
 import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeWebStack } from './stack.ts';
 import {
   citation,
@@ -78,7 +78,10 @@ async function visible(locator: Locator) {
 
 async function ready(page: Page, member: boolean) {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
-  if (member) await visible(page.locator('#account-menu-button'));
+  if (member) {
+    await page.locator('#account-menu-button').waitFor({ state: 'attached' });
+    await visible(page.locator('#account-menu-button, #phone-account-menu-button'));
+  }
   expect((await page.locator('#account-menu-button').count()) > 0).toBe(member);
 }
 

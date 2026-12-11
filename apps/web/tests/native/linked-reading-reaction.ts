@@ -1,5 +1,6 @@
 import { expect } from 'bun:test';
 import type { Page } from 'playwright';
+import { problemCode } from './book-catalogue-browser.ts';
 import type { NativeWebStack } from './stack.ts';
 
 /** One real click per transition. Local pressed state, response end and exact private readback are distinct clocks. */
@@ -67,6 +68,8 @@ export async function voteOnReply(stack: NativeWebStack, page: Page, id: string,
       .slice(requestStart)
       .filter((r) => !r.fixtureRequest && r.url === path + '/reaction');
     const statuses = writes.map((r) => r.responseStatus);
+    const identity = response.request().headers()['idempotency-key'];
+    const structuredKey = writes[0]?.idempotencyKey === JSON.stringify(identity);
     console.info(
       'linked-reading-reaction',
       JSON.stringify({
@@ -78,10 +81,13 @@ export async function voteOnReply(stack: NativeWebStack, page: Page, id: string,
         privateMs: privateRead,
         correct: current === value,
         statuses,
+        structuredKey,
+        problem: problemCode(writes[0]?.failure?.body),
       }),
     );
     expect(timing.responseEnd).toBeGreaterThanOrEqual(0);
     expect(statuses).toEqual([value === null ? 204 : 200]);
+    expect(structuredKey).toBe(true);
     expect(current).toBe(value);
     expect(await group.locator('[aria-pressed="true"]').count()).toBe(value === null ? 0 : 1);
     expect(await choice.getAttribute('aria-pressed')).toBe(String(value !== null));
