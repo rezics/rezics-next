@@ -1,5 +1,6 @@
 import { selectBookEditorial, type BookEditorialRead } from '@rezics/composition';
 import { authoritativeTimeValue } from '../command/command.ts';
+import type { HostedCurrentChapter } from '../library/contract/hosted-reading.ts';
 import { requireHostedReadingPort } from '../library/hosted-reading-bind.ts';
 import { routeOf } from '../route/route.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
@@ -35,43 +36,10 @@ async function readCollection(reads: ZoneCollectionReads, { actor, deadline, des
   }
 }
 
-async function readChapter(
-  { actor, deadline, languages }: EditorialInput,
-  subjectId: string,
-  catalogueId: string,
-  occurrenceId: string,
-) {
-  const content = requireHostedReadingPort();
-  if (!content.readCurrentChapter) return zoneUnavailable();
-  const chapter = await content.readCurrentChapter(
-    actor,
-    { subjectId, catalogueId, occurrenceId, ...(languages ? { languages } : {}) },
-    deadline,
-  );
-  if (!chapter || chapter.occurrenceId !== occurrenceId) return null;
-  const { postId, revisionId, sha256 } = chapter.target;
-  return {
-    title: chapter.title,
-    address: {
-      kind: 'chapter' as const,
-      publication: {
-        id: catalogueId,
-        structureRevisionId: chapter.structureRevisionId,
-        releaseRevisionId: chapter.publicationRevisionId,
-      },
-      selection: {
-        occurrenceId,
-        body: { postId, revisionId, sha256 },
-        ...(chapter.bodyLanguage ? { bodyLanguage: chapter.bodyLanguage } : {}),
-      },
-    },
-  };
-}
-
 type ApprovedEntry = EditorialEntry & {
   summary?: SubjectSummary;
   collection?: CollectionPreview;
-} & Partial<NonNullable<Awaited<ReturnType<typeof readChapter>>>>;
+} & Partial<HostedCurrentChapter>;
 
 /** Project only authorized choices. Retained configuration and prior page results never supply authority. */
 export async function readBookEditorial(
@@ -165,7 +133,18 @@ export async function readBookEditorial(
     const work = { ...entry, workId: summary.id, summary };
     if (entry.chapterId !== undefined || entry.catalogueId !== undefined) {
       if (!entry.chapterId || !entry.catalogueId) continue;
-      const chapter = await readChapter(input, summary.id, entry.catalogueId, entry.chapterId);
+      const content = requireHostedReadingPort();
+      if (!content.readCurrentChapter) return zoneUnavailable();
+      const chapter = await content.readCurrentChapter(
+        actor,
+        {
+          subjectId: summary.id,
+          catalogueId: entry.catalogueId,
+          occurrenceId: entry.chapterId,
+          ...(languages ? { languages } : {}),
+        },
+        deadline,
+      );
       if (chapter) entries.push({ ...work, ...chapter });
     } else entries.push(collection ? { ...work, collection } : work);
   }

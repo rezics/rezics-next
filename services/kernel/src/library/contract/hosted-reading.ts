@@ -64,6 +64,16 @@ export type HostedReadingValidation =
   | Readonly<{ ok: true; address: HostedReadingAddress }>
   | Readonly<{ ok: false; reason: 'not_found' | 'invalid_selection' | 'unavailable' }>;
 
+export type HostedCurrentChapter = Readonly<{
+  occurrenceId: string;
+  releaseRevisionId: string;
+  title: string;
+  language: string | null;
+  targetPostId: string;
+  targetRevisionId: string;
+  targetSha256: string;
+}>;
+
 /** Content validates save selections, projects exact current metadata for owner pages,
  * and rechecks current Access before exact resume. Private facts grant no read access. */
 export type HostedReadingPort = Readonly<{
@@ -77,11 +87,7 @@ export type HostedReadingPort = Readonly<{
       languages?: readonly string[];
     }>,
     deadline: number,
-  ): Promise<
-    | (Extract<HostedReadingMetadata, { availability: 'available' }> &
-        Readonly<{ publicationRevisionId: string; structureRevisionId: string }>)
-    | null
-  >;
+  ): Promise<HostedCurrentChapter | null>;
   validateSelection(
     actor: unknown,
     selection: HostedReadingSelection,

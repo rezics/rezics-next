@@ -61,15 +61,15 @@ test('an editorial chapter must match the Work and current publication and lose 
         Date.now() + 30_000,
       );
     const current = await read(book.id, occurrenceId);
-    expect(current).toMatchObject({
+    expect(current).toEqual({
       occurrenceId,
       title: 'La lanterne',
-      target,
-      publicationRevisionId: release.revisionId,
-      structureRevisionId: translation.revisionId,
-      bodyLanguage: 'fr',
+      releaseRevisionId: release.revisionId,
+      language: 'fr',
+      targetPostId: target.postId,
+      targetRevisionId: target.revisionId,
+      targetSha256: target.sha256,
     });
-    expect(current).not.toHaveProperty('document');
     expect(await read(book.id, partId)).toBeNull();
     expect(await read(book.id, fixture.newOccurrenceIdFor(catalogueId))).toBeNull();
     expect(await read(unrelated.id, occurrenceId)).toBeNull();

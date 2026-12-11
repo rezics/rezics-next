@@ -98,6 +98,7 @@ export function createNativeHostedReadingPort(deps: HostedDependencies): HostedR
         const { occurrence } = value;
         if (
           !value.sourceRevisionId ||
+          occurrence.occurrenceId !== occurrenceId ||
           occurrence.availability !== 'available' ||
           occurrence.kind !== 'chapter' ||
           !(await hasHostedReadingSubjectAssociation(deps, context.actor, subjectId, catalogueId, deadline))
@@ -107,16 +108,13 @@ export function createNativeHostedReadingPort(deps: HostedDependencies): HostedR
         const current = await readHostedCatalogue(deps, catalogueId, { kind: 'publication' }, context);
         if (current.value.revisionId !== value.revisionId) return null;
         return {
-          availability: 'available',
-          publicationRevisionId: value.revisionId,
-          structureRevisionId: value.sourceRevisionId,
-          occurrenceId: occurrence.occurrenceId,
-          parentId: occurrence.parentId,
-          position: occurrence.position,
-          kind: 'chapter',
+          occurrenceId,
+          releaseRevisionId: value.revisionId,
           title: occurrence.title,
-          ...(occurrence.selectedLanguage == null ? {} : { bodyLanguage: occurrence.selectedLanguage }),
-          target: occurrence.target,
+          language: occurrence.selectedLanguage ?? null,
+          targetPostId: occurrence.target.postId,
+          targetRevisionId: occurrence.target.revisionId,
+          targetSha256: occurrence.target.sha256,
         };
       } catch (error) {
         if (error instanceof ContentNotFoundError || error instanceof InvalidHostedStructureError) return null;
