@@ -11,6 +11,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import type { WorkClient } from '../work/client.ts';
 import type { FeedActivityStore, FeedActivityTarget } from '../content/feed-activity.ts';
 import { feedPageLimit, feedRoute } from '../content/feed-activity.ts';
+import { FOLLOW_SUPPORT_TARGET_LIMIT } from './contract/index.ts';
 import { feedSnapshot } from '../content/feed-snapshot.ts';
 import {
   resolveCountDestination,
@@ -145,7 +146,8 @@ export function createFollowActivitySource(deps: {
       deadline: number,
     ): Promise<readonly FollowActivitySupport[]> {
       if (actor.kind !== 'account' || !actor.scopes.includes('follow:list')) throw new ProblemError('forbidden');
-      if (input.targets.length > 3) throw new RangeError('At most three follow support targets');
+      if (input.targets.length > FOLLOW_SUPPORT_TARGET_LIMIT)
+        throw new RangeError('At most three follow support targets');
       const accountActor = actor;
       const route = feedRoute(accountActor.accountId);
       async function ownerRows(ids: readonly string[]) {

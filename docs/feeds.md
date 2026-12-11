@@ -280,6 +280,32 @@ objects are omitted according to that current authority. No projection supplies 
 One retained reference supplies one checked reason; multiple reasons deduplicate by
 canonical object and no reason count or hidden target is exposed.
 
+### Cost of checking current follows
+
+The native feed adapter groups exact subscription reasons by their original type and ID within **one** observation.
+It queries Library once per group of up to three distinct reasons and checks each returned identity before use.
+An unavailable or mismatched batch withholds Following at its input frontier. A negative result removes only the
+affected activities. The adapter neither substitutes a redirected ID nor retains an allow across observations.
+
+Each page load checks support before opening candidate sources and again after reading authors.
+A withdrawn reason consumes its original page position without opening its thread or Subject. The selected activities
+get a fresh check after enrichment and current category checks. Reopening selected keys for Home or a Collection
+curator repeats the two load observations. Each observation with R distinct reasons from P candidates runs
+at most ceil(R / 3) initial owner snapshots, with R ≤ P ≤ 20. Each snapshot checks the partition and active account
+and reads the bounded follow keys. Subject identity, alias and final actor-home checks remain additional Library
+work per distinct Subject. The empty-target admission runs once. The complete page still pays for every raw candidate,
+supported native disclosure and conversation observation.
+
+[Realm Following checks](../services/kernel/test/content/feed-realm.test.ts) exercise a full twenty-thread page on
+one subscription, four distinct subscriptions on continuation, withdrawal during enrichment and failures in each
+reaction query. Set `REZICS_DISCUSSION_TIMING=1` on the admitted Kernel command to record HTTP-handler timings
+including response consumption. Setup, SQL tracing and correctness assertions stay outside the repeated Following
+timing window. Each of six rounds replays the same feed and first discussion concurrently three times per case.
+The second actor remains idle, votes on the displayed thread, or votes on one of six other threads on the page.
+Votes cycle through set, change and clear with aggregate delivery held back. This closed-loop comparison measures
+foreground interaction only. The registered relay has its own convergence and recovery checks.
+The native delivery check remains in [Realm follow](../services/kernel/test/content/realm-follow-journey.test.ts).
+
 ## Retention and recovery
 
 Each viewer retains only the newest 2000 references and only the last 30 days, whichever

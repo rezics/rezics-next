@@ -56,7 +56,11 @@ export type ReactionRelayBase = {
   readonly mainTarget: CreatedRealmTarget;
   call(method: string, path: string, options?: CallOptions): Promise<CallResult>;
   command<T = Record<string, any>>(method: string, path: string, body: unknown, options?: CommandOptions): Promise<T>;
-  createThread(boardId: string, title: string, visibility?: 'published' | 'draft' | 'protected'): Promise<ReactionTarget>;
+  createThread(
+    boardId: string,
+    title: string,
+    visibility?: 'published' | 'draft' | 'protected',
+  ): Promise<ReactionTarget>;
   createRealmTarget(
     title: string,
     visibility: 'public' | 'protected',
@@ -105,11 +109,14 @@ export type ReactionEventCapture = Readonly<{
  */
 export async function createReactionRelayBase(
   databaseUrl = process.env.DATABASE_URL,
-  options: Pick<ContentSystemOptions, 'authPoolFactory'> = {},
+  {
+    includeRetainedReactionSets = true,
+    ...options
+  }: Pick<ContentSystemOptions, 'authPoolFactory'> & { includeRetainedReactionSets?: boolean } = {},
 ): Promise<ReactionRelayBase> {
   if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
   const system = await createNativeContentSystemWithWriteRateOverrides(
-    { databaseUrl, includeRetainedReactionSets: true, ...options },
+    { databaseUrl, ...(includeRetainedReactionSets ? { includeRetainedReactionSets: true as const } : {}), ...options },
     writeRateOverrides,
   );
   try {
