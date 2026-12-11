@@ -1,7 +1,8 @@
-# Checks with external prerequisites
+# External checks deferred to pre-release qualification
 
-Select each row independently when the named condition is available. Record the artifact or deployed revision
-and observed result. [Release qualification](../release.md) owns publication decisions.
+All five checks remain pending until the relevant release candidate is pinned. Before publication, assign
+each applicable check to its owner and verify the named prerequisites. Record the tested artifact or deployed
+revision and observed result. Report missing prerequisites separately under [release qualification](../release.md).
 
 | Owner and condition | Verification to assign |
 | --- | --- |
