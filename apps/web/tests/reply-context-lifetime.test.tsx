@@ -343,6 +343,20 @@ for (const boundary of boundaries) {
   });
 }
 
+test('the off-page parent is a direct link with the exact target before any preview read', async () => {
+  await paint();
+  for (const index of [0, 1]) {
+    const parent = context(index).querySelector<HTMLAnchorElement>('a[href*="post="]');
+    expect(parent?.textContent?.trim()).toBe(m.thread_branch_parent_destination());
+    expect(parent?.getAttribute('role')).toBeNull();
+    const destination = new URL(parent!.getAttribute('href')!, 'https://rezics.example');
+    expect(destination.pathname).toContain('/threads/' + props.page.thread.id + '/');
+    expect(destination.searchParams.get('post')).toBe(parentId);
+    expect(destination.hash).toBe('#post-' + parentId);
+  }
+  expect(requests).toHaveLength(0);
+});
+
 test('explicit recovery shares one pending read, refreshes settled previews and supports retry', async () => {
   await paint();
   const current = reader!;
