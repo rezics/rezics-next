@@ -538,7 +538,7 @@ export function MessagingGroup({
     <NativeDisclosure
       ref={container}
       label={copy.details}
-      className="pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_input]:min-h-11"
+      className="max-w-full open:w-full open:[&>div]:max-h-[40dvh] open:[&>div]:overflow-y-auto pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_input]:min-h-11"
     >
       <div className="space-y-5">
         <section className="space-y-2" aria-label={copy.members}>
