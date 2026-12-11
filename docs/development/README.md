@@ -53,9 +53,9 @@ For `goal:cp-sync` and service tasks, follow scope and permissions in the [Goal 
 
 ## Interactive browser
 
-Use [BrowserOS Neo](https://www.browseros.com/download/) through the `neo` MCP server for interactive REZICS
-browsing and UI review, including local previews and Storybook. Open the MCP panel in Neo and add the displayed
-loopback URL to your agent as a streamable HTTP server named `neo`. [Manual setup](https://docs.browseros.com/neo/mcp/manual)
+Use [BrowserOS Neo](https://www.browseros.com/download/) through its `browseros-neo` MCP server for interactive
+REZICS browsing and UI review, including local previews and Storybook. Connect your agent from Neo's MCP panel
+or register the displayed loopback URL as a streamable HTTP server. [Manual setup](https://docs.browseros.com/neo/mcp/manual)
 
 Create a separate Neo tab for your review and close it when finished. Run scripted browser and Storybook checks
 through the [verification workflow](verification.md).
