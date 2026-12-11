@@ -1,7 +1,12 @@
 /** Native Access implementation of the Library-owned behaviour port. */
 import type { LibraryAccessPorts } from '../../library/access-port.ts';
 import { deadlineClient, within } from '../authenticate.ts';
-import { readAccount, readAccountCommandState, readAccountHomeAuthority } from '../account-data.ts';
+import {
+  lockAccountAuthority,
+  readAccount,
+  readAccountCommandState,
+  readAccountHomeAuthority,
+} from '../account-data.ts';
 import { actingCommandAccount, commandAccessContext, requireCommandAdmission } from '../command-admission.ts';
 import { admitGroup } from '../gates/admission.ts';
 import { captureDurableInitiator, durableInitiatorCommitment } from '../durable-initiator-capture.ts';
@@ -46,6 +51,7 @@ export function createLibraryAccessPorts(): LibraryAccessPorts {
     within,
     readAccount,
     readAccountCommandState,
+    lockAccountAuthority,
     readAccountHomeAuthority,
     actingCommandAccount,
     commandAccessContext,

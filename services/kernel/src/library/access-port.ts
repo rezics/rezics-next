@@ -3,6 +3,7 @@ import type { DeletedContributionAttribution } from '../access/contract/contribu
 import type { deadlineClient as NativeDeadlineClient, within as NativeWithin } from '../access/authenticate.ts';
 import type {
   readAccount as NativeReadAccount,
+  lockAccountAuthority as NativeLockAccountAuthority,
   readAccountCommandState as NativeReadAccountCommandState,
   readAccountHomeAuthority as NativeReadAccountHomeAuthority,
 } from '../access/account-data.ts';
@@ -84,6 +85,7 @@ export type LibraryAccessPorts = Readonly<{
   deadlineClient: typeof NativeDeadlineClient;
   within: typeof NativeWithin;
   readAccount: typeof NativeReadAccount;
+  lockAccountAuthority: typeof NativeLockAccountAuthority;
   readAccountCommandState: typeof NativeReadAccountCommandState;
   readAccountHomeAuthority: typeof NativeReadAccountHomeAuthority;
   actingCommandAccount: typeof NativeActingCommandAccount;
@@ -139,6 +141,9 @@ export const deadlineClient: LibraryAccessPorts['deadlineClient'] = (...args) =>
 export const within: LibraryAccessPorts['within'] = (deadline, work) => requireLibraryAccess().within(deadline, work);
 
 export const readAccount: LibraryAccessPorts['readAccount'] = (...args) => requireLibraryAccess().readAccount(...args);
+
+export const lockAccountAuthority: LibraryAccessPorts['lockAccountAuthority'] = (...args) =>
+  requireLibraryAccess().lockAccountAuthority(...args);
 
 export const readAccountCommandState: LibraryAccessPorts['readAccountCommandState'] = (...args) =>
   requireLibraryAccess().readAccountCommandState(...args);

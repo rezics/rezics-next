@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { createHash } from 'node:crypto';
-import { readAccount, deadlineClient, within } from './access-port.ts';
+import { lockAccountAuthority, deadlineClient, within } from './access-port.ts';
 import { systemClock, type KernelClock } from '../clock.ts';
 import type { CommandResult } from '../command/command.ts';
 import { boundedReadWindow, withConnection } from '../database/pool.ts';
@@ -64,24 +64,6 @@ function requireOwner(actor: Actor, action: string): asserts actor is Actor & { 
   if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
   const route = routeOf(actor.accountId);
   if (route === null || !actor.scopes.includes(action)) throw new ProblemError('forbidden');
-}
-
-async function authorizeOwner(
-  client: { query: Pool['query'] },
-  route: number,
-  actor: Actor & { kind: 'account' },
-): Promise<void> {
-  const owner = await readAccount(client, route, actor.accountId);
-  if (
-    !owner ||
-    owner.kind !== 'actor' ||
-    owner.state !== 'active' ||
-    owner.fenced ||
-    !Number.isSafeInteger(actor.authnEpoch) ||
-    actor.authnEpoch < 1 ||
-    owner.minimumAuthnEpoch > BigInt(actor.authnEpoch)
-  )
-    throw new ProblemError('forbidden');
 }
 
 function storedAddress(row: HostedReadingRow): HostedReadingAddress {
@@ -168,11 +150,18 @@ async function admitHostedReadingOwnerHome(
   owner: AccountActor,
 ): Promise<HostedReadingOwnerHome> {
   const route = routeOf(owner.accountId)!;
-  await client.query('SELECT account_id FROM access.account WHERE route=$1 AND account_id=$2 FOR SHARE', [
-    route,
-    owner.accountId,
-  ]);
-  await authorizeOwner(client, route, owner);
+  // The account lock covers selection only. Reacquire and validate again after the Content read.
+  const current = await lockAccountAuthority(client, route, owner.accountId);
+  if (
+    !current ||
+    current.kind !== 'actor' ||
+    current.state !== 'active' ||
+    current.fenced ||
+    !Number.isSafeInteger(owner.authnEpoch) ||
+    owner.authnEpoch < 1 ||
+    current.minimumAuthnEpoch > BigInt(owner.authnEpoch)
+  )
+    throw new ProblemError('forbidden');
   const partition = await readPartition(client, partitionOf(route));
   if (!partition || partition.writeState !== 'active' || partition.movedTo !== null)
     throw new ProblemError('partition_unavailable');
@@ -227,7 +216,6 @@ async function readHostedReadingCheckpoint(
         account_id: owner.accountId,
         subject_id: subjectId,
       });
-      await authorizeOwner(client, home.route, owner);
       const found = Array.isArray(row) ? row[0] : row;
       return { epoch: home.epoch, row: found ? (found as HostedReadingRow) : null };
     },
@@ -332,7 +320,6 @@ export function createHostedReadingReads(dependencies: HostedReadingDependencies
             after_subject_id: afterSubjectId,
             limit: limit + 1,
           });
-          await authorizeOwner(client, home.route, owner);
           return { epoch: home.epoch, rows: rows as HostedReadingPageRow[] };
         },
         signal,
