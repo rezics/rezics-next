@@ -364,9 +364,9 @@ export async function closeCommunityDrivers(): Promise<void> {
 }
 
 /** Shared native composition for companion fixtures that need Auth-issued accounts and instrumented reads. */
-export function communityFixtureRuntime(): Pick<SharedCommunity, 'system' | 'kernel'> {
+export function communityFixtureRuntime(): Pick<SharedCommunity, 'system' | 'kernel' | 'observer'> {
   if (!shared) throw new Error('Community driver is not open');
-  return { system: shared.system, kernel: shared.kernel };
+  return { system: shared.system, kernel: shared.kernel, observer: shared.observer };
 }
 
 /** Native worker diagnostics for a companion fixture's failed durable operation. */
