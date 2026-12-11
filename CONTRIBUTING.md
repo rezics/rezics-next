@@ -6,7 +6,7 @@ Start from the [agent instructions](AGENTS.md), assigned outcome and owning modu
 
 1. **Branch from current local `dev`.** Confirm it includes the advertised Origin `dev` before starting.
    Give each assignment one owner, named branch and linked worktree.
-   Shared writers need disjoint files and one integration writer. Give source-isolated checks their own checkout.
+   Shared writers need disjoint files and one integration writer. Track [temporary checkouts](#temporary-checkouts) with their parent task.
 2. **Review in the task worktree.** Review the handoff, relevant uncommitted work, local `dev` and live Origin.
    Review the combined behavior even after a clean merge. Coordinate shared conflicts with affected owners.
 3. **Verify and commit.** Reuse evidence and check only newly affected interactions or conflict resolutions.
@@ -34,18 +34,31 @@ Use [development commands](docs/development/README.md#commands) for local setup 
 [check selection](docs/development/verification.md#check-selection-and-failures) for the affected boundary.
 Keep maintained release pointers and the read-only legacy references.
 
+## Temporary checkouts
+
+The person or command creating an isolated check, benchmark or replay owns its cleanup. Record the
+parent task, purpose, exact path and starting commit when creating it. Keep results outside the checkout
+and reuse an idle checkout for repeated runs when the required source and isolation match.
+
+- For ad hoc runs, arrange cleanup before starting the run. Use a `finally` block or shell exit trap
+  for success, failure and cancellation. On restart, revisit interrupted runs before creating replacements.
+  Stop writers, inspect staged, unstaged, untracked and ignored files, and review detached commits.
+  Integrate outstanding product work and retain required evidence with its owner. Follow the
+  [historical checkout removal procedure](#historical-check-references) for a released checkout.
+- For managed checks, keep the invocation ID. Use [snapshot maintenance](scripts/README.md#bounded-snapshot-maintenance)
+  and the original run's settlement commands. Resolve abandoned preparations through cancellation
+  and reconciliation. Preserve frozen inputs while the runner requires them for cleanup or returns.
+- At task closeout, compare the recorded paths with `git worktree list --porcelain`. Include detached
+  checkouts outside the branch directory. For each retained path, record its owner, reason and next
+  release action in the handoff. Recheck those paths when the hold clears.
+
 ## Codex worktree list closeout
 
-Record the exact checkout path and owning Codex chat when attaching a task worktree. In the owning
-chat, remove the matching worktree attachment during closeout and refresh the attachment list. This
-also applies when a checkout has already been deleted. Keep the chat and unrelated attachments.
-If Git closeout is interrupted, use the recorded task branch and checkout path to resume it.
-
-Confirm that the exact checkout path is absent from disk and from `git worktree list --porcelain`.
-Use Git worktree removal for linked checkouts so Git clears the registration. If a checkout was
-already deleted outside Git, review `git worktree prune --dry-run --expire now --verbose` before
-pruning. Apply the prune only when every reported entry is confirmed deleted. A completed check
-or a covered commit still needs its own checkout closeout.
+Record the owning chat when attaching a worktree. When releasing it, remove its exact attachment in
+that chat and refresh the list. Resume interrupted Git closeout using the recorded branch and path.
+Confirm that the checkout is absent from disk and the Git worktree list. For directories already
+deleted outside Git, review `git worktree prune --dry-run --expire now --verbose` and prune only
+when every proposed removal is confirmed obsolete. Existing directories require separate closeout.
 
 ## Historical check references
 
