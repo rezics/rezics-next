@@ -38,7 +38,7 @@ const state = searchLoaderDeps({
 const request = discoveryRequest(state, ['en']);
 const card = {
   realmId: '01a1a000-0000-7000-8000-000000000002',
-
+  address: null,
   name: 'A public Realm',
   description: 'A native summary',
   avatar: null,

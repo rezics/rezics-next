@@ -36,15 +36,20 @@ export async function joinQuestionRealm({
   const origin = new URL(web).origin;
   const realmPath = `/en/realms/${fixture.realmId}`;
   const homePath = `/en/realms/by-address/${encodeURIComponent(fixture.realmAddress)}`;
-  stage('Open the public Realm directory and its exact community card');
+  stage('Open the public Realm directory');
   const directory = await page.goto(new URL('/en/realms/directory', origin).href, { waitUntil: 'domcontentloaded' });
   if (directory?.status() !== 200) throw new Error(`Realm directory returned HTTP ${directory?.status() ?? 0}`);
+  stage('Hydrate the public Realm directory');
   await waitForHydration(page);
-  const realm = page
-    .locator('[data-slot="realm-discovery"]')
+  stage('Read the All Realms directory');
+  const listings = page.getByRole('region', { name: 'All Realms', exact: true });
+  await listings.waitFor({ state: 'visible' });
+  stage('Find the exact Realm by its title and destination');
+  const realm = listings
     .getByRole('link', { name: fixture.realmTitle, exact: true })
     .and(page.locator(`a[href="${realmPath}"], a[href="${homePath}"]`));
   await realm.waitFor({ state: 'visible' });
+  stage('Activate the exact Realm directory card');
   await activate(realm);
 
   stage('Open the canonical home for the exact Realm');

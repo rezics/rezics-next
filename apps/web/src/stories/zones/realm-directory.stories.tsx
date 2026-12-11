@@ -14,9 +14,9 @@ import { discoveryHomePlay, ZonePreview } from './preview';
 const path = `/zones/${directoryZoneFixtureIds.realms}`;
 const popularCursor = 'zone-realm-directory-next';
 const { realm } = interfaceRealmHome(false);
-const entries = [realm, littlePrinceRealm].map(({ realmId, title, summary }) => ({
+const entries = [realm, littlePrinceRealm].map(({ realmId, address, title, summary }) => ({
   realmId,
-
+  address,
   name: title,
   description: summary,
   avatar: null,
