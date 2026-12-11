@@ -1,5 +1,6 @@
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import type { CollectionComparisonDefinitions } from './collection-comparison/model';
+import { collectionPageMoveAnchor } from './collection-page-order';
 import { collectionTextIssue } from './collection-text-input';
 import { CollectionTextInputHelp, collectionTextInputAttributes } from './collection-text-input-field';
 import { ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
@@ -11,7 +12,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowDownIcon, ArrowUpIcon, EllipsisIcon, GripVerticalIcon, Trash2Icon } from 'lucide-react';
-import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { subjectHref } from '../subject/subject-href';
@@ -79,11 +80,11 @@ export function CollectionMetadataEditor({
           id="collection-edit-details-trigger"
           ref={detailsSummaryRef}
           aria-controls="collection-edit-fields"
-          className="scroll-mt-4 rounded-lg font-semibold"
+          className="scroll-mt-24 rounded-lg font-semibold"
         >
           {m.library_collection_details()}
         </LibraryDisclosureSummary>
-        <div id="collection-edit-fields" className="min-w-0 space-y-5 pt-3">
+        <div id="collection-edit-fields" className="min-w-0 space-y-5 py-4">
           <Field className="min-w-0 gap-2">
             <FieldLabel htmlFor="collection-edit-title">{m.library_collection_title()}</FieldLabel>
             <Input
@@ -217,6 +218,9 @@ export function CollectionMemberList({
   editing,
   firstPage,
   busy = false,
+  canMove = true,
+  canRemove = true,
+  canEditNote = true,
   textSubmitted = false,
   selectedIds = new Set(),
   savedNoteIds = new Set(),
@@ -239,6 +243,9 @@ export function CollectionMemberList({
   editing: boolean;
   firstPage: boolean;
   busy?: boolean;
+  canMove?: boolean;
+  canRemove?: boolean;
+  canEditNote?: boolean;
   textSubmitted?: boolean;
   selectedIds?: ReadonlySet<string>;
   savedNoteIds?: ReadonlySet<string>;
@@ -252,6 +259,26 @@ export function CollectionMemberList({
   renderApplications?: ((memberId: string) => ReactNode) | undefined;
   children?: ReactNode;
 }) {
+  const [placement, setPlacement] = useState<{ id: string; opener: HTMLButtonElement }>();
+  const positionInput = useRef<HTMLInputElement>(null);
+  const restore = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    if (placement) {
+      positionInput.current?.focus();
+      positionInput.current?.select();
+    } else if (restore.current) {
+      const target = restore.current;
+      restore.current = null;
+      if (target.isConnected && !target.disabled) {
+        target.focus({ preventScroll: true });
+        target.scrollIntoView?.({ block: 'nearest' });
+      }
+    }
+  }, [placement]);
+  function closePlacement() {
+    restore.current = placement?.opener ?? null;
+    setPlacement(undefined);
+  }
   return (
     <ul className="min-w-0 divide-y divide-border" data-collection-members aria-busy={busy}>
       {members.map((member, index) => {
@@ -265,12 +292,13 @@ export function CollectionMemberList({
         const landscape = rowRatio === '16:9' || rowRatio === '4:3';
         const columns = editing
           ? landscape
-            ? 'grid-cols-[auto_128px_minmax(0,1fr)] sm:grid-cols-[auto_192px_minmax(0,1fr)]'
+            ? 'grid-cols-[auto_minmax(0,28%)_minmax(0,1fr)] sm:grid-cols-[auto_192px_minmax(0,1fr)]'
             : 'grid-cols-[auto_72px_minmax(0,1fr)] sm:grid-cols-[auto_96px_minmax(0,1fr)]'
           : landscape
             ? 'grid-cols-[128px_minmax(0,1fr)] sm:grid-cols-[192px_minmax(0,1fr)]'
             : 'grid-cols-[72px_minmax(0,1fr)] sm:grid-cols-[96px_minmax(0,1fr)]';
         const moveUpAfter = index === 1 && firstPage ? null : index >= 2 ? members[index - 2]!.id : undefined;
+        const movable = canMove && !!onMove && (firstPage || index !== 0) && members.length > (firstPage ? 1 : 2);
         const nextAfter = index < members.length - 1 ? members[index + 1]!.id : undefined;
         const beginDrag = (event: DragEvent<HTMLElement>) => {
           event.dataTransfer.setData(dragType, member.id);
@@ -279,26 +307,20 @@ export function CollectionMemberList({
         return (
           <ListRow
             key={member.id}
-            className={`grid min-w-0 items-start gap-x-3 gap-y-2 ${columns} ${editing ? 'px-3 py-3 transition-colors' : 'py-2'} ${editing && selectedIds.has(member.id) ? 'bg-primary/5 ring-1 ring-inset ring-primary/50' : ''}`}
+            className={`grid min-w-0 items-start gap-x-3 gap-y-2 ${columns} ${editing ? 'scroll-my-32 py-4 transition-colors focus-visible:outline-2 focus-visible:outline-ring sm:px-2' : 'py-2'} ${editing && selectedIds.has(member.id) ? 'bg-primary/5 ring-1 ring-inset ring-primary/50' : ''}`}
             data-member={member.id}
+            tabIndex={editing ? -1 : undefined}
+            aria-label={editing ? actionContext : undefined}
             data-member-selected={editing && selectedIds.has(member.id) ? '' : undefined}
-            onDragOver={editing && !busy ? (event) => event.preventDefault() : undefined}
+            onDragOver={editing && !busy && movable ? (event) => event.preventDefault() : undefined}
             onDrop={
-              editing && !busy && onMove
+              editing && !busy && movable && onMove
                 ? (event) => {
                     event.preventDefault();
                     const movedId = event.dataTransfer.getData(dragType);
                     const from = members.findIndex((item) => item.id === movedId);
                     if (!movedId || from < 0 || movedId === member.id) return;
-                    const targetIndex = members.findIndex((item) => item.id === member.id);
-                    const placeAfter =
-                      from < targetIndex
-                        ? member.id
-                        : targetIndex === 0
-                          ? firstPage
-                            ? null
-                            : undefined
-                          : members[targetIndex - 1]!.id;
+                    const placeAfter = collectionPageMoveAnchor(members, movedId, index + 1, firstPage);
                     if (placeAfter !== undefined) onMove(movedId, placeAfter);
                   }
                 : undefined
@@ -306,19 +328,34 @@ export function CollectionMemberList({
           >
             {editing ? (
               <ListRowControl data-content-item-slot="trailing" className="flex flex-col items-center gap-2">
-                <span className="inline-flex min-h-7 min-w-7 items-center justify-center rounded-md bg-muted px-1.5 text-xs font-medium tabular-nums">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="text-sm font-semibold tabular-nums"
+                  aria-label={actionLabel(m.rw_collections_move())}
+                  title={actionLabel(m.rw_collections_move())}
+                  aria-expanded={placement?.id === member.id}
+                  disabled={busy || !movable}
+                  onClick={(event) => {
+                    if (placement?.id === member.id) closePlacement();
+                    else setPlacement({ id: member.id, opener: event.currentTarget });
+                  }}
+                >
                   <span className="sr-only">{m.collection_workbench_page_position({ position: index + 1 })}</span>
                   <span aria-hidden="true">{new Intl.NumberFormat(getLocale()).format(index + 1)}</span>
-                </span>
-                <span
-                  aria-hidden="true"
-                  className="inline-flex size-7 cursor-grab items-center justify-center text-muted-foreground"
-                  data-drag-handle
-                  draggable={!busy}
-                  onDragStart={beginDrag}
-                >
-                  <GripVerticalIcon aria-hidden="true" />
-                </span>
+                </Button>
+                {movable ? (
+                  <span
+                    aria-hidden="true"
+                    className="hidden size-7 cursor-grab items-center justify-center text-muted-foreground sm:inline-flex pointer-coarse:hidden"
+                    data-drag-handle
+                    draggable={!busy}
+                    onDragStart={beginDrag}
+                  >
+                    <GripVerticalIcon aria-hidden="true" />
+                  </span>
+                ) : null}
                 <Checkbox
                   checked={selectedIds.has(member.id)}
                   disabled={busy || !onSelectionChange}
@@ -357,8 +394,61 @@ export function CollectionMemberList({
                 />
               </ListRowControl>
             </div>
+            {editing && placement?.id === member.id && movable ? (
+              <ListRowControl className="col-span-full">
+                <form
+                  className="flex min-w-0 flex-wrap items-end gap-2 border-s-2 border-primary ps-3"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
+                      event.preventDefault();
+                      closePlacement();
+                    }
+                  }}
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (busy || !positionInput.current) return;
+                    const after = collectionPageMoveAnchor(
+                      members,
+                      member.id,
+                      positionInput.current.valueAsNumber,
+                      firstPage,
+                    );
+                    if (after !== undefined) onMove?.(member.id, after);
+                    closePlacement();
+                  }}
+                >
+                  <Field className="min-w-0 flex-1 basis-40 gap-1">
+                    <FieldLabel htmlFor={`position-${member.id}`}>
+                      {m.rw_collections_position()} ({firstPage ? 1 : 2}–{members.length})
+                    </FieldLabel>
+                    <Input
+                      id={`position-${member.id}`}
+                      ref={positionInput}
+                      type="number"
+                      inputMode="numeric"
+                      min={firstPage ? 1 : 2}
+                      max={members.length}
+                      required
+                      defaultValue={index + 1}
+                      disabled={busy}
+                    />
+                  </Field>
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    className="h-auto min-h-9 max-w-full whitespace-normal"
+                    disabled={busy}
+                  >
+                    {m.rw_collections_move()}
+                  </Button>
+                </form>
+              </ListRowControl>
+            ) : null}
             {editing && member.subject ? (
-              <ListRowControl data-content-item-slot="preview" className="col-span-2 col-start-2">
+              <ListRowControl
+                data-content-item-slot="preview"
+                className="col-span-full min-w-0 sm:col-span-2 sm:col-start-2"
+              >
                 <details
                   className="min-w-0"
                   data-collection-note-editor
@@ -376,7 +466,7 @@ export function CollectionMemberList({
                       id={noteId}
                       aria-label={`${m.library_member_note()}: ${title}`}
                       className="min-h-16"
-                      disabled={busy}
+                      disabled={busy || !canEditNote}
                       {...collectionTextInputAttributes({
                         id: noteId,
                         field: 'note',
@@ -399,7 +489,7 @@ export function CollectionMemberList({
             ) : null}
             <ListRowControl
               data-content-item-slot="actions"
-              className={`col-start-2 flex flex-wrap items-center gap-2 ${editing ? 'col-span-2' : ''}`}
+              className={`flex min-w-0 flex-wrap items-center gap-2 ${editing ? 'col-span-full sm:col-span-2 sm:col-start-2' : 'col-start-2'}`}
             >
               {editing && member.subject ? renderApplications?.(member.id) : null}
               {member.subject && (onCopy || (editing && onBoundaryMove)) ? (
@@ -454,7 +544,7 @@ export function CollectionMemberList({
                     size="icon"
                     aria-label={actionLabel(m.library_member_move_up())}
                     title={actionLabel(m.library_member_move_up())}
-                    disabled={busy || moveUpAfter === undefined}
+                    disabled={busy || !movable || moveUpAfter === undefined}
                     onClick={() => moveUpAfter !== undefined && onMove?.(member.id, moveUpAfter)}
                   >
                     <ArrowUpIcon aria-hidden="true" />
@@ -465,7 +555,7 @@ export function CollectionMemberList({
                     size="icon"
                     aria-label={actionLabel(m.library_member_move_down())}
                     title={actionLabel(m.library_member_move_down())}
-                    disabled={busy || nextAfter === undefined || (!firstPage && index === 0)}
+                    disabled={busy || !movable || nextAfter === undefined}
                     onClick={() => nextAfter !== undefined && onMove?.(member.id, nextAfter)}
                   >
                     <ArrowDownIcon aria-hidden="true" />
@@ -477,7 +567,7 @@ export function CollectionMemberList({
                     className="ms-2"
                     aria-label={actionLabel(m.library_member_remove())}
                     title={actionLabel(m.library_member_remove())}
-                    disabled={busy}
+                    disabled={busy || !canRemove}
                     onClick={() => onRemove?.(member.id)}
                   >
                     <Trash2Icon aria-hidden="true" />
