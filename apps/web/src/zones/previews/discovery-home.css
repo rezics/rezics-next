@@ -630,7 +630,7 @@
   -webkit-line-clamp: 2;
 }
 
-@container (width < 22rem) {
+@container (width < 21rem) {
   [data-discovery-paged='covers'] {
     --discovery-grid-columns: 2;
   }
