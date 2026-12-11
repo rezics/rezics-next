@@ -313,6 +313,12 @@ Votes cycle through set, change and clear with aggregate delivery held back. Thi
 foreground interaction only. The registered relay has its own convergence and recovery checks.
 The native delivery check remains in [Realm follow](../services/kernel/test/content/realm-follow-journey.test.ts).
 
+The [board distribution check](../services/kernel/test/content/feed-board-distribution.test.ts) compares
+twenty openings from one board with twenty openings from separate boards. Both requests use the same reader,
+author, page width and cursor shape. An earlier page and an older item keep both measured intervals in the
+middle of the feed. The repeated reads alternate their order. The pressure run then loads the same followed
+interval and checks every reply of one full discussion page during all three vote patterns.
+
 ## Retention and recovery
 
 Each viewer retains only the newest 2000 references and only the last 30 days, whichever
@@ -471,6 +477,12 @@ even after an old event is redelivered. The measured drain includes workflow pol
 A separate restart probe clears one actor's choice while paused. A new worker must deliver the queued clear,
 retain the other actor's downvote and keep both private slots out of the guest result.
 Neither backlog establishes an arrival-rate or throughput limit.
+
+With the registered worker running, the same journey publishes a new discussion and records the first observed
+projection of its exact opening revision. A single eligible reader refreshes the Realm's newest discussions.
+The check matches the opening ID, revision and body, retries the original publication key and verifies the
+public board independently. The timing includes a bounded observation interval of 25–250 ms for the projection.
+The write acknowledgement never waits for projection or notification delivery.
 
 ### Cost: Content reaction summaries
 
