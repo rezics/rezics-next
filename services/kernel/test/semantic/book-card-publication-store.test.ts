@@ -16,6 +16,7 @@ import { beginSemanticErasure, stepSemanticErasure } from '../../src/semantic/ac
 import { openPublishedBookCards, prepareBookCardMembership } from '../../src/semantic/book-card-publication.ts';
 import { readListPresentationFacts } from '../../src/semantic/copy-work-application.ts';
 import { readSubjectSummaries } from '../../src/semantic/summaries.ts';
+import { publicGlobalRelationPreviewSql } from '../../src/semantic/current-relations.ts';
 import {
   createBookCardPublicationEffect,
   readPublishedBookCards,
@@ -31,6 +32,8 @@ import relationPreviews from '../../src/semantic/subject-global-link-previews.sq
 import relationLocators from '../../src/semantic/current-relations-live-candidate.sql';
 import relationCompactFacts from '../../src/semantic/current-relations-compact.sql';
 import relationProvenance from '../../src/semantic/scope-leaf-selection-provenance.sql';
+import slotDisclosure from '../../src/semantic/slots-read-hidden.sql';
+import factSources from '../../src/semantic/subject-read-hidden.sql';
 
 test('native Book card delivery warms locale changes and statement visibility before erasure', async () => {
   const fixture = await createListPresentationFixture({ poolMax: 1 });
@@ -88,7 +91,7 @@ test('native Book card delivery warms locale changes and statement visibility be
               {
                 connection: (dispatch) => dispatch(),
                 query(sql, operands, dispatch) {
-                  if (sql === relationPreviews['~standard'].query.text) {
+                  if (sql === publicGlobalRelationPreviewSql()) {
                     const index = relationPreviews.params.indexOf('prove_native');
                     expect(index).toBeGreaterThanOrEqual(0);
                     // Send the stock native input on this fixture call alone.
@@ -126,10 +129,19 @@ test('native Book card delivery warms locale changes and statement visibility be
           reconstructed: nativeBookRead.length,
           published: records.filter(({ statement }) => statement.includes(" - 'result' AS variant")).length,
           closingInputs: records.filter(({ statement }) => statement.includes(' AS lookahead_ready')).length,
-          relationPreviews: reads(relationPreviews),
+          relationPreviews:
+            reads(relationPreviews) +
+            records.filter(({ statement }) => statement === publicGlobalRelationPreviewSql()).length,
           relationLocators: reads(relationLocators),
           relationCompacts: reads(relationCompactFacts),
           relationSources: reads(relationProvenance),
+          recordingSources: reads(factSources),
+          disclosureOperands: records
+            .filter(
+              ({ statement }) =>
+                statement === slotDisclosure.sql || statement === slotDisclosure['~standard'].query.text,
+            )
+            .flatMap(({ parameters }) => parameters.filter((value) => typeof value === 'string').map(String)),
           accessInputs,
           standaloneAccessTimes: reads(permissionTime),
           eligibilityTimes: records.filter(({ statement }) => statement === subjectDetailEligibilityClockSql()).length,
@@ -185,6 +197,9 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect(publishedDetail.relationLocators).toBe(0);
     expect(publishedDetail.relationCompacts).toBe(0);
     expect(publishedDetail.relationSources).toBe(0);
+    const authorStatement = publishedDetail.response.body.subject.statements['schema:author'][0].id;
+    expect(publishedDetail.disclosureOperands.some((value) => value.includes(authorStatement))).toBe(false);
+    expect(previousRelations.disclosureOperands.some((value) => value.includes(authorStatement))).toBe(true);
     expect(previousRelations.relationLocators).toBe(1);
     expect(previousRelations.relationCompacts).toBe(1);
     expect(previousRelations.relationSources).toBe(1);
@@ -475,9 +490,23 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect((await readFacts())?.['schema:author']?.length).toBeGreaterThan(0);
 
     const compactBook = historical[1]!;
+    // The native credit retains its birth revision after the current label changes.
+    const compactEdit = await fixture.call(
+      'PATCH',
+      `/v1/subjects/${compactBook}/terms`,
+      {
+        labels: { en: 'Different recording revision' },
+      },
+      'editor',
+      { 'if-match': '"1"' },
+    );
+    expect(compactEdit.status).toBe(200);
     const compact = await detail(compactBook);
     const compactAuthor = compact.response.body.subject.statements['schema:author'][0].id;
     expect(compact.relationLocators).toBe(0);
+    const stockCompact = await detail(compactBook, bilingual, true);
+    expect(compact.response).toEqual(stockCompact.response);
+    expect(compact.recordingSources).toBeLessThan(stockCompact.recordingSources);
     await fixture.checked('POST', `/v1/subjects/${compactBook}/candidates/${compactAuthor}:hide`, {
       reason: 'Withdraw a native compact credit',
     });

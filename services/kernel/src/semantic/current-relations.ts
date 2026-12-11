@@ -1,11 +1,13 @@
 import type { CommandTransaction } from '../command/command.ts';
-import { preparedStatementClient } from '../database/native-source-query.ts';
+import { memoizedValue } from '../memoized.ts';
 import { routeOf } from '../route/route.ts';
 import { candidateSources, fencedIds, sourceTuple, type CandidateSource } from './fences.ts';
 import readLiveCandidates from './current-relations-live-candidate.sql';
 import readCompactRelationCandidates from './current-relations-compact.sql';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { hiddenCandidateKeys, slotView } from './slots.ts';
+import slotsReadHidden from './slots-read-hidden.sql';
+import { readsPrivateStatements, statementAudience } from './statement-disclosure.ts';
 import type { FactRow } from './item.ts';
 import { redirectOf } from './subject-redirect.ts';
 import globalLinkPreviews from './subject-global-link-previews.sql';
@@ -20,7 +22,8 @@ export type GlobalRelationPreview = {
   order_key: string;
 };
 
-type NativePreviewProof = { slot: string; fact: FactRow };
+type NativePreviewProof = { slot: string; fact: FactRow; hidden: boolean };
+type NativePreviewRow = GlobalRelationPreview & { native_fact: FactRow | null; native_hidden?: boolean | null };
 const nativePreviews = new WeakMap<
   readonly GlobalRelationPreview[],
   {
@@ -28,28 +31,71 @@ const nativePreviews = new WeakMap<
     current: ReadonlyMap<string, NativePreviewProof>;
   }
 >();
+const nativeRecordings = new WeakMap<FactRow, { client: CommandTransaction; subject: string }>();
+
+export function hasNativeRelationRecording(client: CommandTransaction, subject: string, fact: FactRow): boolean {
+  const proof = nativeRecordings.get(fact);
+  return proof?.client === client && proof.subject === subject;
+}
+
+export function publicGlobalRelationPreviewSql(): string {
+  return memoizedValue(publicGlobalRelationPreviewSql, () => {
+    const bound = globalLinkPreviews.params.length;
+    const operands: Record<string, string> = {
+      viewer_moderator: '$' + (bound + 1),
+      viewer_account: '$' + (bound + 2),
+      candidates: `jsonb_build_array(jsonb_build_object(
+        'route', page.route, 'subject_id', page.subject_id, 'candidate_id', page.statement_id
+      ))`,
+    };
+    const hidden = slotsReadHidden.sql
+      .trim()
+      .replace(/;$/, '')
+      .replace(/\$(\d+)\b/g, (_, index: string) => {
+        const name = slotsReadHidden.params[Number(index) - 1]!;
+        if (!Object.hasOwn(operands, name)) throw new TypeError('Unknown relation disclosure operand: ' + name);
+        return operands[name]!;
+      });
+    const preview = globalLinkPreviews['~standard'].query.text;
+    const composed = preview.replace(
+      'native.fact AS native_fact',
+      () => `native.fact AS native_fact,
+       CASE WHEN native.fact IS NOT NULL THEN EXISTS (${hidden}) END AS native_hidden`,
+    );
+    if (composed === preview) throw new TypeError('Missing native relation disclosure projection');
+    return composed;
+  });
+}
 
 /** Keep native compact provenance on the preview read's transaction only. */
 export async function readGlobalRelationPreviews(
   client: CommandTransaction,
   input: Parameters<typeof globalLinkPreviews.run>[1],
 ): Promise<GlobalRelationPreview[]> {
-  const transport = input.prove_native
-    ? preparedStatementClient(
-        client,
-        globalLinkPreviews['~standard'].query.text,
-        'semantic_subject_global_link_previews_v1',
-      )
-    : client;
-  const rows = (await globalLinkPreviews.run(transport, input)) as (GlobalRelationPreview & {
-    native_fact: FactRow | null;
-  })[];
+  let rows: NativePreviewRow[];
+  if (input.prove_native && !readsPrivateStatements()) {
+    const audience = await statementAudience(client);
+    rows = (
+      await client.query<NativePreviewRow>({
+        name: 'semantic_subject_global_link_previews_v2',
+        text: publicGlobalRelationPreviewSql(),
+        values: [
+          ...globalLinkPreviews['~standard'].query.encode(input),
+          audience.viewer_moderator,
+          audience.viewer_account,
+        ],
+      })
+    ).rows;
+  } else {
+    rows = (await globalLinkPreviews.run(client, { ...input, prove_native: false })) as NativePreviewRow[];
+  }
   const current = new Map<string, NativePreviewProof>();
-  const previews = rows.map(({ native_fact, ...row }) => {
-    if (native_fact)
+  const previews = rows.map(({ native_fact, native_hidden, ...row }) => {
+    if (native_fact && typeof native_hidden === 'boolean')
       current.set(currentRelationKey({ subject: input.subject_id, property: row.property, candidate: row.statement }), {
         slot: row.slot,
         fact: native_fact,
+        hidden: native_hidden,
       });
     return row;
   });
@@ -168,9 +214,18 @@ export async function currentRelationFacts(
     const { candidate } = entry;
     const key = currentRelationKey(candidate);
     const proved = held?.client === client && held.current.get(key);
-    if (proved && candidate.context === GLOBAL_CONTEXT && candidate.slot === proved.slot && candidate.requireRelation) {
+    if (
+      !readsPrivateStatements() &&
+      proved &&
+      candidate.context === GLOBAL_CONTEXT &&
+      candidate.slot === proved.slot &&
+      candidate.requireRelation
+    ) {
       native.add(key);
-      if (await matchesCandidate(client, proved.fact, candidate)) facts.set(key, proved.fact);
+      if (!proved.hidden && (await matchesCandidate(client, proved.fact, candidate))) {
+        facts.set(key, proved.fact);
+        nativeRecordings.set(proved.fact, { client, subject: candidate.subject });
+      }
     } else unresolved.push(entry);
   }
   const liveRows = (
@@ -232,7 +287,7 @@ export async function currentRelationFacts(
     fact_release: string | null;
     fact_revision: number | null;
   }[];
-  const compactKeys = new Set(native);
+  const compactKeys = new Set<string>();
   const fallback: typeof valid = [];
   for (const row of compact) {
     const candidate = requested.get(

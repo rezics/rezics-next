@@ -80,6 +80,7 @@ import { privateLinks, readsPrivateStatements, refreshStatementReaderAuthorizati
 import {
   currentRelationFacts,
   currentRelationKey,
+  hasNativeRelationRecording,
   readGlobalRelationPreviews,
   type CurrentRelationCandidate,
   type GlobalRelationPreview,
@@ -1383,6 +1384,11 @@ async function supportedFacts(
   facts: FactRow[],
   sources = new Map<number, CandidateSource | null>(),
 ): Promise<SupportedFact[]> {
+  for (const fact of facts) {
+    const revision = fact.fact_revision;
+    if (revision != null && !sources.has(revision) && hasNativeRelationRecording(client, subject, fact))
+      sources.set(revision, null);
+  }
   const revisions = [
     ...new Set(
       facts.flatMap(({ fact_revision }) =>

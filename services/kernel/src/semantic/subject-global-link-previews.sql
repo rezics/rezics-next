@@ -26,7 +26,8 @@ JOIN semantic.outbound_link AS payload
      (page.order_key, page.target_subject_id, page.statement_id) AND
      (page.order_key, page.target_subject_id, page.statement_id)
 -- Only an exact compact assertion with one native recording revision and no
--- proposal can supply its own provenance. The caller still checks disclosure.
+-- proposal can supply its own provenance. The public reader composes its
+-- candidate disclosure check against the same snapshot.
 LEFT JOIN LATERAL (
   SELECT jsonb_build_object('kind', f.kind, 'language', f.language, 'property', f.property,
     'statement_id', f.statement_id, 'operation', f.operation, 'body', f.body,
