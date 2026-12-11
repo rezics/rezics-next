@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Pool } from 'pg';
+import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import {
   createRealmDiscoveryFrontierEffect,
   type RealmDiscoveryFrontier,
@@ -16,6 +17,7 @@ import { newId, partitionOf } from '../../src/route/route.ts';
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL is required');
 const pool = new Pool({ connectionString: databaseUrl, max: 4 });
+configureTestReceiptKeys(pool);
 const continued: RealmDiscoveryFrontier[] = [];
 const owner = createRealmDiscoveryFrontierEffect(pool, async (key) => void continued.push(key));
 const effects = registerEffects([owner], pool);
