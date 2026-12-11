@@ -1,26 +1,30 @@
 # Zone discovery home
 
-Software, Games, Zones and Realms share one discovery home. The Zone definition supplies the featured
-carousel, daily pick, catalogue link, ranked lists, topic shelves and both feature sections. The first
+These are development-only examples. See [discovery sources](../../../../../docs/zone-sections.md#discovery-sources)
+for the distinction between a tag, a category, a curated list and a computed ranking.
+The [Books inventory](../../../../../docs/book-discovery.md#capability-inventory) maps each region to
+its native dependencies and acceptance.
+
+Software, Games, Zones and Realms share one discovery home. Sample data supplies the featured
+carousel, daily pick, catalogue link, ranked lists, category shelves and both feature sections. The first
 tab group defaults to Trending and also includes Popular, New and Updated. Each tab keeps its authored order
 and links to the full sample route. Software uses a paged grid with two columns in narrow containers, three in
 wide containers, and at most three rows. Its ranked and collection tabs keep their selection and page in
 independent URL parameters.
 
 Books uses the shared carousel with a standalone portrait cover beside the title, author and synopsis at phone
-and desktop widths. Its catalogue shortcut leads to All Books. The tabs use the same paged grid as Software,
-with two rows on phones and up to three on wide screens. The grid shows one batch at a time and its Previous
-and Next buttons sit above the cards. The document owns vertical scrolling. Titles show up to two lines and
-retain their full accessible names. Covers remain up to 7 rem wide.
-Below the tabs, compact topic links open scoped catalogues, a themed selection pairs six covers with its
-editorial rationale, and the reading sections distinguish chapter entry notes from the classics guide. The reusable
-[`BookCard`](../../books/book-card.tsx) keeps a 5:7 cover frame in both tiles and compact reading rows. Scoped work visits
-return to the issuing list or home section. The preview catalogue uses the shared filter form, numbered navigation
-and result window. The preview supplies the normalized selection and return fragment.
+and desktop widths. Its catalogue shortcut leads to All Books. Both discovery and completed tabs show
+one two-row preview without paging controls. The document owns vertical scrolling. Titles show up to
+two lines and retain their full accessible names. Covers remain up to 7 rem wide.
+The “Browse by topic” carousel mixes sample tags and genres. Local arrays determine the sequence,
+book counts and first available covers. The two themed lists and reading sections have authored notes.
+The reusable [`BookCard`](../../books/book-card.tsx) keeps a 5:7 cover frame in both tiles and compact
+reading rows. Scoped work visits return to the issuing list or home section. The preview catalogue
+uses the shared filter form, numbered navigation and result window. The preview supplies the normalized selection and return fragment.
 
-Topic shelves and the split feature show six items. At wide widths the split feature places its heading
-and action next to two columns of cards. The collection feature centres its heading above its own tabs
-and grid of up to twelve items. Software features mobile apps and gaming tools. Games features handheld
+On the other four homes, category shelves and the split feature show up to six items. At wide widths
+the split feature places its heading and action next to two columns of cards. The collection feature
+centres its heading above its own tabs and grid of up to twelve items. Software features mobile apps and gaming tools. Games features handheld
 games and play styles. Zones features reading and topic collections. Realms features maker communities and
 interest groups. Their home shelves use [Discovery Card](../../discovery/discovery-card.mdx) for the title link,
 summary and focus treatment. Realm previews still supply the shared Avatar as their decorative visual. [Flathub home](https://flathub.org/en)
@@ -29,11 +33,12 @@ Each sample sets light and dark palettes for the whole shell content pane, inclu
 the centred grid. Cards have their own surface fill and use focus outlines for keyboard navigation.
 The shell header and left rail use the existing site palette. [Reddit community](https://www.reddit.com/r/SoraNoOtoshimono/)
 
-The Books preview combines four sourced classics, 240 fictional subjects from the shared collection showcase,
-and 264 generated Book Zone titles. The homepage follows the featured carousel and daily pick with a two-row
-discovery grid, topic carousel, serial activity, two-row completed grid, thematic lists, reading guides and
-reader reviews. Discovery tabs sort by seven-day reading growth, seven-day readers, catalogue entry date or
-latest chapter publication. Completed tabs filter by serial completion before sorting by completion date,
+The [Books preview](books.tsx) combines four sourced classics, 240 fictional subjects from the
+shared collection showcase and 264 [generated Book Zone titles](books-fixtures.ts). Only the
+generated titles supply the ranking and serial inputs. The homepage follows the featured carousel and
+daily pick with a two-row discovery grid, classification carousel, serial activity, two-row completed
+grid, thematic lists, reading guides and reader reviews. Discovery tabs sort by seven-day reading
+growth, seven-day readers, catalogue entry date or latest chapter publication. Completed tabs filter by serial completion before sorting by completion date,
 rating or seven-day readers. Chapter events can be read in place, and the catalogue and full shelves page their
 results. The generated fixtures include 112 original typographic covers and provide dated chapters, ratings,
 readership, long titles and sparse cover and author data. Every title opens its own Book overview. The other
@@ -87,4 +92,7 @@ The Books, Games, Software and Zones directory editorial stories open with the s
 stories. Settings can change the featured carousel, daily picks, home shelves, navigation and curated pages.
 The settings preview follows the ordinary sample routes and uses the same renderer in the Web shell.
 Each save belongs to the current Storybook visit. Catalogue facts and artwork come from the source fixtures.
+The editor can reorder sample result arrays. In Books, changing a category's preview works does not
+rewrite its destination list. Use the [native configuration requirements](../../../../../docs/book-discovery.md#a-bounded-native-page)
+when connecting these controls to saved Zones.
 The shared configuration editor continues to own settings for Zones built from native composition blocks.
