@@ -11,6 +11,7 @@ export async function exerciseDiscussionPressure(
   world: ReactionRelayBase,
   ids: readonly string[],
   following: () => Promise<CallResult>,
+  expectedReplies?: readonly string[],
 ) {
   const samples: { operation: string; status: number; bytes: number; ms: number }[] = [];
   const timed = async (operation: string, run: () => Promise<CallResult>) => {
@@ -56,6 +57,8 @@ export async function exerciseDiscussionPressure(
             expect(item.summary).toMatchObject({ reactions: {}, viewerReaction: null });
           expect(thread.response.status, thread.text).toBe(200);
           expect(thread.value?.target.threadId).toBe(first);
+          if (expectedReplies)
+            expect(thread.value?.replies.items.map((reply: { id: string }) => reply.id)).toEqual(expectedReplies);
           if (vote) {
             expect(vote.response.status, vote.text).toBe(kind ? 200 : 204);
             if (kind) expect(vote.value).toEqual({ kind });
@@ -64,7 +67,7 @@ export async function exerciseDiscussionPressure(
       }
     }
   } finally {
-    console.info('pressure-samples', JSON.stringify(samples));
+    console.info(expectedReplies ? 'long-pressure-samples' : 'pressure-samples', JSON.stringify(samples));
   }
   expect(samples).toHaveLength(144);
 }
