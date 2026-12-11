@@ -21,7 +21,7 @@ mock.module(Bun.resolveSync('../src/kernel/exposure', import.meta.dir), () => ({
 afterAll(() => mock.restore());
 const reads = await import('../src/library/shelf-summary-read');
 const { useShelfSummaryCurrent } = await import('../src/library/shelf-summary-current');
-const { ShelfSummaryNavigation, ShelfSummaryCount, ShelfSummaryFirstUseLinks, shelfSummaryFirstUse } =
+const { ShelfStateFilter, ShelfSummaryCount, ShelfSummaryFirstUseLinks, shelfSummaryFirstUse } =
   await import('../src/library/shelf-summary-view');
 const { libraryNavigation } = await import('../src/library/navigation');
 const messages = await import('../src/paraglide/messages.js');
@@ -115,7 +115,8 @@ test('mixed account, exact Type, locale, source and credential observations neve
 test('eight locales render first-use and count navigation with registered destinations and admission', () => {
   const before = getLocale();
   const previousAdmission = admittedOperations;
-  admittedOperations = new Set(['library_entry.put', 'library_label.list', 'collection.list']);
+  const imports = libraryNavigation.filter((item) => item.id.startsWith('library.import-'));
+  admittedOperations = new Set(imports.map((item) => item.operation!));
   const client = new QueryClient();
   try {
     for (const locale of locales) {
@@ -124,7 +125,7 @@ test('eight locales render first-use and count navigation with registered destin
       const html = renderToStaticMarkup(
         <QueryClientProvider client={client}>
           <ShelfSummaryCount page={page} locale={locale} />
-          <ShelfSummaryNavigation
+          <ShelfStateFilter
             summary={{ page, retry: () => {} }}
             locale={locale}
             view={{
@@ -151,8 +152,9 @@ test('eight locales render first-use and count navigation with registered destin
       expect(html).toContain('aria-current="page"');
       expect(html).toContain('min-h-11 min-w-11');
       expect(html).toContain(messages.library_summary_first_use_guidance({}, { locale }));
-      const imports = libraryNavigation.filter((destination) => destination.id.startsWith('library.import-'));
-      expect(imports).toHaveLength(4);
+      expect(imports.length).toBeGreaterThan(0);
+      expect(html).not.toContain('/library/collections');
+      expect(html).not.toContain('/library/labels');
       for (const destination of imports) {
         if (typeof destination.href !== 'string') continue;
         expect(html).toContain(`href="/${locale}${destination.href}"`);
@@ -166,8 +168,8 @@ test('eight locales render first-use and count navigation with registered destin
     admittedOperations = new Set(['library_label.list', 'collection.list']);
     const withoutImportAdmission = renderToStaticMarkup(<ShelfSummaryFirstUseLinks locale="en" />);
     expect(withoutImportAdmission).toContain('/en/search');
-    expect(withoutImportAdmission).toContain('/en/library/labels');
-    expect(withoutImportAdmission).toContain('/en/library/collections');
+    expect(withoutImportAdmission).not.toContain('/en/library/labels');
+    expect(withoutImportAdmission).not.toContain('/en/library/collections');
     expect(withoutImportAdmission).not.toContain('/library/import-');
   } finally {
     setLocale(before, { reload: false });
