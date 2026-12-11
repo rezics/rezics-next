@@ -1559,9 +1559,12 @@ export async function readContentReadingPage(
 
   let reactionState: 'current' | 'unavailable' = 'current';
   let reactionsAsOf: Readonly<{ epoch: number; position: string }> | null = null;
-  let countedById = new Map<string, unknown>();
+  let observedReactions: readonly ((ThreadView | PostEntry) & ReadingReactionFields)[] = [];
   try {
     const personalized = await withViewerReactions(dependencies, actor, reactionTargets, deadline);
+    // A confirmed private slot is usable before the first public count exists.
+    // Only complete coverage may add totals to this page.
+    observedReactions = personalized;
     const counted = await withReactionCountsAndCoverage(dependencies, personalized, deadline);
     if (
       readingPageReactionCoverageState(
@@ -1569,7 +1572,7 @@ export async function readContentReadingPage(
         new Set(counted.targetFreshness.map((target) => target.id)),
       ) === 'current'
     ) {
-      countedById = new Map(counted.items.map((entry) => [entry.id, entry]));
+      observedReactions = counted.items;
       reactionsAsOf = counted.reactionsAsOf;
     } else {
       reactionState = 'unavailable';
@@ -1578,10 +1581,11 @@ export async function readContentReadingPage(
     if (!selectedCardUnavailable(error)) throw error;
     reactionState = 'unavailable';
   }
-  const countedThread = (countedById.get(thread.id) as (ThreadView & ReadingReactionFields) | undefined) ?? thread;
-  const opening = (countedById.get(thread.firstPost.id) ?? thread.firstPost) as EntryWithReaction;
+  const reactionsById = new Map(observedReactions.map((entry) => [entry.id, entry]));
+  const countedThread = (reactionsById.get(thread.id) as (ThreadView & ReadingReactionFields) | undefined) ?? thread;
+  const opening = (reactionsById.get(thread.firstPost.id) ?? thread.firstPost) as EntryWithReaction;
   if (opening.availability === 'withheld') throw new ContentNotFoundError();
-  const countedReplies = replies.map((entry) => (countedById.get(entry.id) ?? entry) as EntryWithReaction);
+  const countedReplies = replies.map((entry) => (reactionsById.get(entry.id) ?? entry) as EntryWithReaction);
   const displayThread = { ...countedThread, firstPost: opening };
 
   if (actor.kind === 'account' && watch.state === 'current') {

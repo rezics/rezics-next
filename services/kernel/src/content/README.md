@@ -4842,9 +4842,15 @@ thread-watch reader. The current board slow-mode summary is included as context;
 mounted parent-thread action, and the command remains authoritative for admission. Author review citation remains the
 existing disclosed `readThread` value; no extra vote or provenance reader is introduced.
 
-The page uses native reaction-total coverage. If any live target lacks a current total row, `currentness.reactions`
-is `unavailable` and the page omits both totals and viewer selections for that component; an empty object or `null`
-does not stand in for an unknown reaction.
+The page reads personal choices independently of public totals. A successful signed-in slot read supplies
+`viewerReaction` on each available target. A kind records the reader's choice and `null` confirms no choice.
+Guests, withheld entries and failed slot reads omit the field. Mounted action permissions still govern voting.
+A new discussion can therefore receive its first vote while the count worker has no entry for it.
+
+If any live target lacks a native total row or the count read fails, `currentness.reactions` is `unavailable`.
+The page omits aggregate `reactions` and returns `reactionsAsOf: null` while retaining confirmed personal choices.
+A failed private read also leaves the component unavailable. A covered zero appears only after native confirmation.
+Following and selected-card reads retain their own failure and retry contracts.
 
 Action projection receives the production Kernel's complete mounted resource and binding catalogues. Parent-post
 creation is evaluated on `content.thread`, matching the command anchor. Guest sign-in state comes from the mounted

@@ -122,7 +122,12 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
     expect(locate.value?.cursor).toBeString();
     const destination = threadPath + '/reading-page?cursor=' + encodeURIComponent(locate.value!.cursor);
     const page = await request('located-page', 'GET', destination, secondReader);
-    expect(page.value?.replies.items).toMatchObject([expected]);
+    expect(page.value?.replies.items).toMatchObject([{ ...expected, viewerReaction: null }]);
+    expect(page.value?.currentness.reactions).toBe('unavailable');
+    for (const target of [page.value?.thread, page.value?.thread.firstPost, page.value?.replies.items[0]]) {
+      expect(target).toHaveProperty('viewerReaction', null);
+      expect(target).not.toHaveProperty('reactions');
+    }
     const related = await request('off-page-parent', 'GET', `/v1/posts/${parent.id}`, secondReader);
     expect(related.value?.post).toMatchObject({ id: parent.id, body: parentInput.body });
     expect((await request('return-page', 'GET', destination, secondReader)).value?.replies.items).toMatchObject([
@@ -130,6 +135,7 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
     ]);
     const first = await request('reading-guest', 'GET', threadPath + '/reading-page');
     expect(first.value?.replies.items).toHaveLength(20);
+    expect(first.text).not.toContain('viewerReaction');
     const more = await request(
       'reading-next',
       'GET',
@@ -237,7 +243,15 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
         expect(partial.value?.replies.items).toMatchObject([expected]);
         expect(partial.value?.currentness).toMatchObject({ source: 'current', reactions: 'unavailable' });
         expect(partial.value?.reactionsAsOf).toBeNull();
-        expect(partial.value?.replies.items[0]).not.toHaveProperty('viewerReaction');
+        for (const target of [
+          partial.value?.thread,
+          partial.value?.thread.firstPost,
+          partial.value?.replies.items[0],
+        ]) {
+          expect(target).not.toHaveProperty('reactions');
+          if (part === 'counts') expect(target).toHaveProperty('viewerReaction', null);
+          else expect(target).not.toHaveProperty('viewerReaction');
+        }
         const retried = await request(part + '-recovered', 'GET', postPath, secondReader);
         expect(retried.value?.post).toMatchObject({ ...expected, viewerReaction: null, reactions: {} });
       } finally {
