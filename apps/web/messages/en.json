@@ -12425,6 +12425,7 @@
   "shell_language_switch_failed": "Could not open {language}. The current page is still available.",
   "shell_language_switching": "Changing language to {language}…",
   "shell_manage_following": "Manage following",
+  "rw_shell_discover": "Discover",
   "shell_navigation": "Main navigation",
   "shell_new_activity": "New activity",
   "shell_open_navigation": "Open navigation",
