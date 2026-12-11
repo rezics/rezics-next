@@ -1,3 +1,4 @@
+import { CreatorCommerceNavigation } from './creator-commerce-navigation';
 import { ContentItem } from '@rezics/ui/content-item';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -26,16 +27,28 @@ export function StatementAmount({
   locale,
   moneyUnit,
   presentation,
+  emphasize = false,
 }: {
   value: number;
   currency: string;
   locale: string;
   moneyUnit?: unknown;
   presentation?: 'evidence' | 'summary';
+  emphasize?: boolean;
 }) {
+  const evidence = formatMinorAmount(locale, currency, value, moneyUnit, presentation);
+  const display = emphasize && evidence ? formatMinorAmount(locale, currency, value, moneyUnit, 'summary') : null;
+  // Emphasize only a separate localized price. Keep raw or unknown units intact.
   return (
     <span className="tabular-nums">
-      {formatMinorAmount(locale, currency, value, moneyUnit, presentation) ?? m.statements_amount_unavailable()}
+      {display && evidence && evidence !== display && evidence.startsWith(display) ? (
+        <>
+          <strong className="text-xl font-semibold tracking-tight text-foreground">{display}</strong>
+          <span className="text-sm font-normal text-muted-foreground">{evidence.slice(display.length)}</span>
+        </>
+      ) : (
+        (evidence ?? m.statements_amount_unavailable())
+      )}
     </span>
   );
 }
@@ -104,13 +117,13 @@ export function StatementNotice({
 
 export function StatementPayment({ statement, locale }: { statement: CreatorStatement; locale: string }) {
   return (
-    <section className="space-y-3 border-t border-border pt-5" aria-labelledby="statement-payment">
-      <h2 id="statement-payment" className="text-lg font-semibold">
+    <section className="min-w-0 space-y-3 border-t border-border pt-5" aria-labelledby="statement-payment">
+      <h2 id="statement-payment" tabIndex={-1} className="scroll-mt-24 text-lg font-semibold">
         {m.statements_payment_heading()}
       </h2>
       <p>{statement.state === 'paid' ? m.statements_paid() : m.statements_open()}</p>
       {statement.state === 'paid' && (
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+        <dl className="grid min-w-0 gap-1 text-sm [&_dd]:mb-2 [&_dd]:wrap-anywhere">
           <dt className="text-muted-foreground">{m.statements_paid_reference()}</dt>
           <dd className="break-words">
             {statement.paidReference?.trim() ? statement.paidReference : m.statements_unknown()}
@@ -150,8 +163,9 @@ export function CreatorStatementsPage({
     ...(onMovement ? { onMovement } : {}),
   };
   return (
-    <section className="max-w-4xl min-w-0 space-y-6 text-foreground" aria-labelledby="statements-heading">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <section className="min-w-0 space-y-4 wrap-anywhere text-foreground" aria-labelledby="statements-heading">
+      {page.kind === 'ready' && <CreatorCommerceNavigation section="statements" locale={locale} sectionHref={href} />}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeading id="statements-heading" tabIndex={-1}>
           {m.statements_heading()}
         </PageHeading>
@@ -178,23 +192,25 @@ export function CreatorStatementsPage({
                 description={m.statements_empty_hint()}
               />
             ) : (
-              <ul className="divide-y divide-border">
+              <ul className="divide-y divide-border border-y">
                 {page.payoutStatements.map((statement) => (
                   <ContentItem
                     key={statement.id}
                     title={`${statementMonth(statement.period, locale)} · ${statement.currency.toUpperCase()}`}
                     headingLevel={2}
+                    className="py-5 [&_[data-content-item-slot=trailing]]:basis-full"
                     href={statementHref(locale, statement.id, undefined, cursor)}
                     state={
-                      <span className="text-sm text-muted-foreground">
+                      <span className="text-sm font-medium">
                         {statement.state === 'paid' ? m.statements_paid() : m.statements_open()}
                       </span>
                     }
                     trailing={
-                      <div className="min-w-0 space-y-1 sm:text-right">
+                      <div className="min-w-0 space-y-1 @min-[40rem]/content-item:text-end">
                         <p className="text-sm text-muted-foreground">{m.statements_creator_share()}</p>
                         <p className="break-words font-semibold">
                           <StatementAmount
+                            emphasize
                             value={statement.creatorShareMinor}
                             moneyUnit={recordedMoneyUnit(statement)}
                             currency={statement.currency}

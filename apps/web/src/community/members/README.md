@@ -160,17 +160,19 @@ route and `admin-api.ts`; `/home/edge/projects/rezics/rezics/apps/web/features/r
 
 ## Management presentation
 
-Decision: keep the native member, ban and claim readers and writers separate; use shared identity-first rows,
-fields, reference disclosures and inline action reviews. Selection preserves the bounded roster coordinate.
-The admitted Realm label leads page identity, supplied account labels lead rows, and exact account/Realm operands
-remain inspectable before a command. Missing producer fields stay unavailable; membership never grants moderation.
-Native inspection denial revokes the roster and removes selection; failed and unavailable inspections retain their
-separate explanations without borrowing roster identity.
-Action receipts and retry controls remain owned by their original episodes, independently of page/readback errors.
-Controls wrap at phone widths; cancelling a review returns focus only inside its still-current selection.
-All eight message catalogues supply the added bounded-page guidance.
+Open Members from Community in Manage Realm. A ready roster supplies the Realm name and authorizes the return
+to `/realms/$id/manage?section=community`. All other states link to the public Realm by ID without preloading it.
+A signed-out visitor can sign in and return to the same address. The [December 12 review](../../../../../ref/web/reference-structure.md#observed-pages)
+found that public navigation displaced the first management input on phones. Put the exact Account lookup and
+roster directly below the title. Keep the section rail in Manage Realm. This destination has one roster.
 
-Source orientation: this document, `../realm-ban-lifetime.md`, `../realm-claim-current-review.md`, their current
-consumers and regression sources, and the read-only main checkout `.reference/INDEX.md`. Focused regression and
-named-state story sources are updated in the maintainer-authorized source window. Browser, native and ordinary
-acceptance execute after landing. The final installed Web workspace typecheck remains the worker's required gate.
+On desktop and phone, match a name to the supplied reference and membership state before inspecting the
+Account. A concealed row has no identity or controls. A row selection or exact ID lookup replaces the roster
+with one inspection. Keep the Account and Realm references available for review. Show addition, removal and
+ban actions only on their own advice. Escape cancels an open add or remove review first. Closing an inspection
+restores the original roster coordinate and a still-current trigger or the roster heading.
+
+Refresh on the first page and explicit cursor moves keep the current rows visible and inactive while waiting.
+The visit clears its selection index before dispatch. A failure drops the old display and retries the staged
+address. Denial or retirement removes all private rows, advice, receipts and the management return. Test these
+transitions with delayed reads, long names, duplicate names, a sparse page and an accepted but unconfirmed change.

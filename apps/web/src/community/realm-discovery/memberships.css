@@ -1,0 +1,56 @@
+/* Keep the membership controller's identity, independent advice and selected review in one reading order. */
+[data-slot='my-realms-page'] {
+  container-type: inline-size;
+}
+
+[data-slot='my-realms-page'] [data-slot='my-realms-item'] {
+  display: grid;
+  gap: 0.75rem 1.5rem;
+  padding-block: 0;
+
+  & > * {
+    margin: 0;
+    min-width: 0;
+  }
+
+  & h2 {
+    font-size: 1.125rem;
+    line-height: 1.4;
+  }
+
+  & nav {
+    flex-flow: row wrap;
+  }
+
+  & nav a,
+  & footer > button {
+    min-height: 2.75rem;
+  }
+
+  & footer {
+    border: 0;
+    padding: 0;
+  }
+
+  & [data-slot='my-realms-leave-review'] {
+    border-inline-start: 2px solid var(--border);
+  }
+
+  @container (min-width: 42rem) {
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 32%);
+
+    & > div:has(nav, [data-action-state]) {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+    }
+
+    & nav {
+      align-items: stretch;
+      flex-direction: column;
+    }
+
+    & footer {
+      grid-column: 1 / -1;
+    }
+  }
+}

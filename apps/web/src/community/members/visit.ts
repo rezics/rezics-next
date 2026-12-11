@@ -35,6 +35,7 @@ export type MembersSnapshot = {
   read: MemberPageRead | { kind: 'loading' | 'retired' };
   address: MemberAddress;
   selection: Selection | null;
+  moving?: true;
   removing?: true;
   removal?:
     | { kind: 'changed' }
@@ -201,13 +202,16 @@ export class RealmMembersVisit {
     this.pageBusy = true;
     this.selectedOperation++;
     this.rows.clear();
-    // Retire the old observation before calling the next address, including on failed continuation.
-    this.value = {
-      read: { kind: 'loading' },
-      address,
-      selection: null,
-      ...(this.value.removal ? { removal: this.value.removal } : {}),
-    };
+    // Keep the admitted rows for display only. The cleared index and pageBusy block selection.
+    this.value =
+      move.direction !== 'initial' && this.value.read.kind === 'ready' && !this.value.selection
+        ? { ...this.value, moving: true }
+        : {
+            read: { kind: 'loading' },
+            address,
+            selection: null,
+            ...(this.value.removal ? { removal: this.value.removal } : {}),
+          };
     this.emit();
     let read: MemberPageRead;
     try {
@@ -269,7 +273,14 @@ export class RealmMembersVisit {
     this.admitted() && this.value.read.kind === 'ready' && sameCoordinate(this.navigation.current, address);
 
   private beginMove(direction: Exclude<WindowDirection, 'initial'>, target: MemberAddress): StagedWindowMove | null {
-    if (!this.admitted() || this.pageBusy || this.value.read.kind !== 'ready' || this.value.selection) return null;
+    if (
+      !this.admitted() ||
+      this.pageBusy ||
+      this.value.read.kind !== 'ready' ||
+      this.value.selection ||
+      (this.value.removal?.kind === 'accepted' && this.value.removal.status === 'checking')
+    )
+      return null;
     return stageWindowMove(this.navigation, direction, target, this.value.read.page.authority);
   }
 
@@ -513,6 +524,7 @@ export class RealmMembersVisit {
     const { read, removal, selection } = this.value;
     if (
       !this.admitted() ||
+      this.pageBusy ||
       selection ||
       read.kind !== 'ready' ||
       removal?.kind !== 'accepted' ||

@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import type { StaffRead } from '../src/platform/staff/actions';
+import { m } from '../src/paraglide/messages.js';
 import { privateReaderFingerprint } from '../src/moderation/private-reader-origin';
 
 test('staff links are removed on session replacement and a late reply cannot revive them', async () => {
@@ -64,8 +65,15 @@ test('staff links are removed on session replacement and a late reply cannot rev
     const moderation = () => node.querySelector('a[href$="/moderation/workbench"]');
     const imports = () => node.querySelector('a[href$="/imports/review"]');
     const exposure = () => node.querySelector('a[href$="/platform/exposure"]');
+    expect(node.querySelector('a[href$="/accounts"]')).not.toBeNull();
     expect(moderation()).not.toBeNull();
     expect(imports()).not.toBeNull();
+    expect(node.textContent).toContain(m.rw_staff_workbench());
+    expect(node.textContent).toContain(m.rw_staff_reviews());
+    expect(node.textContent).not.toContain(m.rw_staff_platform());
+    expect(node.textContent).not.toContain(m.rw_staff_exposure());
+    expect(node.textContent).not.toContain(session.subject);
+    expect(node.textContent).toContain(m.staff_tools_unavailable());
     expect(exposure()).toBeNull();
     expect(node.querySelector('a[href$="/review/account-verifications"]')).toBeNull();
 
@@ -109,6 +117,37 @@ test('staff links are removed on session replacement and a late reply cannot rev
     expect(exposure()).not.toBeNull();
     expect(node.querySelector('a[href$="/moderation/catalogue"]')).not.toBeNull();
     expect(node.querySelector('a[href$="/catalogue/definitions/publish"]')).not.toBeNull();
+    expect(node.textContent).toContain(m.rw_staff_platform());
+    const existing = exposure();
+    const refresh = node.querySelector('button')!;
+    await act(async () => {
+      refresh.focus();
+      refresh.click();
+    });
+    await settle(5);
+    expect(exposure()).toBe(existing);
+    expect(node.textContent).toContain(m.staff_tools_loading());
+    expect(refresh.getAttribute('aria-disabled')).toBe('true');
+    const denied = { state: 'denied' } as const;
+    await act(async () =>
+      calls[4]!.resolve({
+        origin: { ...origin, subject: 'reviewer-two' },
+        duties: {
+          moderation: denied,
+          catalogue: denied,
+          imports: denied,
+          verification: denied,
+          publication: denied,
+          exposure: denied,
+        },
+      }),
+    );
+    expect(node.querySelector('section a')).toBeNull();
+    expect(node.querySelector('button')).toBeNull();
+    expect(node.textContent).toContain(m.staff_tools_empty());
+    expect(node.textContent).not.toContain(m.staff_tools_unavailable());
+    expect(node.textContent).not.toContain(m.rw_staff_platform());
+    expect(window.document.activeElement).toBe(node.querySelector('h1'));
   } finally {
     await act(async () => root.unmount());
     client.clear();

@@ -44,17 +44,23 @@ export function CreateNavigationGuard(props: CreateNavigationProps) {
 
 function RouterCreateNavigationGuard({ latest }: { latest: MutableRefObject<CreateNavigationProps> }) {
   const resolved = useRef(false);
+  const stay = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
   const needsDecision = shouldBlock(latest.current);
   const blocker = useBlocker({
     shouldBlockFn: () => {
       if (!shouldBlock(latest.current)) return false;
       resolved.current = false;
+      returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       return true;
     },
     disabled: !needsDecision,
     enableBeforeUnload: false,
     withResolver: true,
   });
+  useEffect(() => {
+    if (blocker.status === 'blocked' && shouldBlock(latest.current)) stay.current?.focus();
+  }, [blocker.status, latest]);
   const blockerRef = useRef(blocker);
   blockerRef.current = blocker;
   useEffect(() => {
@@ -87,7 +93,10 @@ function RouterCreateNavigationGuard({ latest }: { latest: MutableRefObject<Crea
     if (leave && shouldBlock(latest.current)) {
       latest.current.onLeave();
       blocker.proceed();
-    } else blocker.reset();
+    } else {
+      blocker.reset();
+      if (current(latest.current) && returnFocus.current?.isConnected) returnFocus.current.focus();
+    }
   }
 
   if (blocker.status !== 'blocked') return null;
@@ -97,7 +106,9 @@ function RouterCreateNavigationGuard({ latest }: { latest: MutableRefObject<Crea
       <p>{m.zone_editor_leave({}, options)}</p>
       {latest.current.requestMayComplete ? <p>{m.zones_create_uncertain({}, options)}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => resolve(false)}>{m.zone_editor_stay({}, options)}</Button>
+        <Button ref={stay} onClick={() => resolve(false)}>
+          {m.zone_editor_stay({}, options)}
+        </Button>
         <Button variant="outline" onClick={() => resolve(true)}>
           {m.zone_editor_discard({}, options)}
         </Button>

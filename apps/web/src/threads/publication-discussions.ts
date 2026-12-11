@@ -1,6 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { checkDocument } from '@rezics/document';
+import { receiveBoardQuestions, type BoardQuestion } from './board-question-status';
 import { documentExcerpt } from '../features/pages/document-excerpt';
 import { isRecord } from '../features/pages/shared';
 import { readPageAuthors, type PageAuthors } from '../identity/read';
@@ -10,7 +11,14 @@ const limit = 20;
 const id = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
 export type DiscussionSearch = { sort?: 'hot' | 'new'; cursor?: string };
-type DiscussionRow = { id: string; title: string | null; authorId: string; createdAt: string; excerpt: string };
+type DiscussionRow = {
+  id: string;
+  title: string | null;
+  authorId: string;
+  createdAt: string;
+  excerpt: string;
+  revisionId?: string;
+};
 export type DiscussionPage =
   | {
       state: 'ready';
@@ -19,8 +27,17 @@ export type DiscussionPage =
       next: string | null;
       authors: PageAuthors;
       now: string;
+      questions: BoardQuestion[];
+      rankRefreshedAt: string | null;
     }
   | { state: 'closed' | 'expired' | 'unavailable' };
+
+export function discussionWindowHref(locale: string, search: DiscussionSearch): string {
+  const params = new URLSearchParams();
+  if (search.sort) params.set('sort', search.sort);
+  if (search.cursor) params.set('cursor', search.cursor);
+  return `/${locale}/discussions${params.size ? `?${params}` : ''}`;
+}
 
 export function discussionSearch(search: Record<string, unknown>): DiscussionSearch {
   return {
@@ -46,12 +63,15 @@ function projectDiscussion(value: unknown): DiscussionRow {
     !isRecord(value.firstPost)
   )
     throw new TypeError('Invalid Global discussion');
-  const body = value.firstPost.availability === 'available' ? value.firstPost.body : undefined;
+  const available = value.firstPost.availability === 'available';
+  const body = available ? value.firstPost.body : undefined;
+  const revisionId = value.firstPost.revisionId;
   return {
     id: value.id,
     title: value.title,
     authorId: value.authorId,
     createdAt: value.createdAt,
+    ...(available && typeof revisionId === 'string' && id.test(revisionId) ? { revisionId } : {}),
     excerpt: checkDocument(body) ? documentExcerpt(body, 280).text : '',
   };
 }
@@ -62,11 +82,10 @@ export async function readGlobalDiscussions(
   signal?: AbortSignal,
 ): Promise<DiscussionPage> {
   try {
-    const result = await client['publication-places']({ placeId: PAGE_GLOBAL_CONTEXT })
-      .threads.get({
-        query: { ...search, sort: search.sort === 'hot' ? 'hot' : 'newest', kind: 'discussion', limit },
-        ...(signal ? { fetch: { signal } } : {}),
-      });
+    const result = await client['publication-places']({ placeId: PAGE_GLOBAL_CONTEXT }).threads.get({
+      query: { ...search, sort: search.sort === 'hot' ? 'hot' : 'newest', kind: 'discussion', limit },
+      ...(signal ? { fetch: { signal } } : {}),
+    });
     signal?.throwIfAborted();
     if (result.error) {
       if (isPlatformClosedProblem(result.status, result.error.value)) return { state: 'closed' };
@@ -80,7 +99,7 @@ export async function readGlobalDiscussions(
       !isRecord(data) ||
       data.placeId !== PAGE_GLOBAL_CONTEXT ||
       !Array.isArray(data.pinnedThreads) ||
-      data.pinnedThreads.length > limit ||
+      data.pinnedThreads.length > 5 ||
       !Array.isArray(data.threads) ||
       data.threads.length > limit ||
       (data.next !== null && (typeof data.next !== 'string' || data.next.length === 0 || data.next.length > 4096))
@@ -100,7 +119,23 @@ export async function readGlobalDiscussions(
       [...pinnedThreads, ...threads].map((row) => row.authorId),
       signal,
     );
-    return { state: 'ready', pinnedThreads, threads, next: data.next, authors, now: new Date().toISOString() };
+    const questions = receiveBoardQuestions(data.questions, seen) ?? [];
+    const rankRefreshedAt =
+      search.sort === 'hot' &&
+      typeof data.rankRefreshedAt === 'string' &&
+      Number.isFinite(Date.parse(data.rankRefreshedAt))
+        ? data.rankRefreshedAt
+        : null;
+    return {
+      state: 'ready',
+      pinnedThreads,
+      threads,
+      questions,
+      rankRefreshedAt,
+      next: data.next,
+      authors,
+      now: new Date().toISOString(),
+    };
   } catch (error) {
     signal?.throwIfAborted();
     return { state: isPlatformClosedError(error) ? 'closed' : 'unavailable' };

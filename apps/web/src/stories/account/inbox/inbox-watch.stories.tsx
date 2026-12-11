@@ -70,7 +70,7 @@ async function mixedWatchPlay({ canvasElement }: { canvasElement: HTMLElement })
   await expect(within(list).getByText(m.inbox_kind_publication_activity())).toBeVisible();
   await expect(within(list).getByText(m.inbox_actor_unknown())).toBeVisible();
   await expect(within(list).getByText(m.inbox_actor_moderation())).toBeVisible();
-  await expect(within(list).getByRole('link', { name: 'A new post on a thread you watch' })).toHaveAttribute(
+  await expect(within(list).getByRole('link', { name: /^A new post on a thread you watch\./ })).toHaveAttribute(
     'href',
     watchHref,
   );

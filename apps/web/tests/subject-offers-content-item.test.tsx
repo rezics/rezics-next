@@ -113,18 +113,16 @@ test('choice: exact received identities survive equal titles and shared Editions
         expect(row.getAttribute('data-slot')).toBe('list-row');
         expect(heading.getAttribute('data-content-item-slot')).toBe('title');
         expect(heading.textContent).toBe(offer.title);
-        expect(heading.classList.contains('line-clamp-2')).toBe(true);
+        expect(row.classList.contains('[&_h3]:line-clamp-2')).toBe(true);
         expect(links).toHaveLength(1);
         expect(links[0]!.getAttribute('href')).toBe(`/fr/offers/${encodeURIComponent(offer.id)}`);
         expect(links[0]!.getAttribute('aria-label')).toBe(
           m.subject_purchase_review_offer({ title: offer.title }, { locale }),
         );
         expect(row.querySelector('li, img, a a, a button, a summary, a form')).toBeNull();
-        expect(row.querySelector('[data-content-item-slot="state"]')?.textContent).toBe(
-          m.subject_choice_supplied({}, { locale }),
-        );
+        expect(row.querySelector('button[aria-pressed]')?.getAttribute('aria-pressed')).toBe('false');
         expect(row.textContent).toContain(m.subject_choice_revision({ revision: offer.revision }, { locale }));
-        expect(row.textContent).toContain(m.benefit_acquisition({}, { locale }));
+        expect(row.textContent).toContain(m.benefit_heading({}, { locale }));
       }
       expect(rows[0]!.querySelector('[data-offer-capture-label]')?.textContent).toBe(
         rows[1]!.querySelector('[data-offer-capture-label]')?.textContent,
@@ -209,7 +207,7 @@ test('choice: exact received identities survive equal titles and shared Editions
           '[data-offer-comparison], [data-offer-inspection], button[aria-pressed="true"], a[href*="/editions/"], form',
         ),
       ).toBeNull();
-      expect(window.document.activeElement).toBe(compare);
+      expect(window.document.activeElement).toBe(toggles[1]);
     });
   } finally {
     setLocale(originalLocale, { reload: false });
@@ -375,7 +373,7 @@ async function retainedSummaryContract() {
       expect(heading.hidden || heading.classList.contains('sr-only') || heading.hasAttribute('aria-hidden')).toBe(
         false,
       );
-      expect(heading.classList.contains('line-clamp-2')).toBe(true);
+      expect(row.classList.contains('[&_h3]:line-clamp-2')).toBe(true);
       expect(links).toHaveLength(1);
       expect(links[0]!.textContent).toBe(offer.title);
       expect(links[0]!.getAttribute('href')).toBe(`/fr/offers/${encodeURIComponent(offer.id)}`);
@@ -385,9 +383,7 @@ async function retainedSummaryContract() {
       expect(links[0]!.getAttribute('aria-label')).toContain(heading.textContent);
       expect(links[0]!.hasAttribute('role') || links[0]!.hasAttribute('tabindex')).toBe(false);
       expect(row.querySelector('li, img, a a, a button, a summary, a form')).toBeNull();
-      expect(row.querySelector('[data-content-item-slot="state"]')?.textContent).toBe(
-        m.subject_choice_supplied({}, { locale }),
-      );
+      expect(row.querySelector('button[aria-pressed]')?.getAttribute('aria-pressed')).toBe('false');
       expect(row.querySelector('[data-content-item-slot="preview"]')?.textContent).toBe(
         m.subject_purchase_review({}, { locale }),
       );
@@ -409,37 +405,18 @@ async function retainedSummaryContract() {
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
     }).format(1299);
-    const zeroCapture = m.money_formatted_recorded_minor(
-      {
-        display: zeroPrice,
-        amount: String(zero.unitAmountMinor),
-        currency: zero.currency.toUpperCase(),
-        exponent: '2',
-      },
-      { locale },
-    );
     const unknownCapture = m.money_raw_minor_unknown_unit(
       { amount: String(unknown.unitAmountMinor), currency: unknown.currency.toUpperCase() },
       { locale },
     );
-    const wholeCapture = m.money_formatted_recorded_minor(
-      {
-        display: wholePrice,
-        amount: String(whole.unitAmountMinor),
-        currency: whole.currency.toUpperCase(),
-        exponent: '0',
-      },
-      { locale },
-    );
     expect(facts).toEqual([
       [
-        `${zeroCapture} · ${m.commerce_before_tax({}, { locale })}`,
-        m.benefit_fixed_version({}, { locale }),
-        m.benefit_acquisition({}, { locale }),
+        `${zeroPrice} · ${m.commerce_before_tax({}, { locale })}`,
+        m.benefit_heading({}, { locale }),
         `${m.benefit_licence({}, { locale })}: ${zero.contentEdition!.source.licence}`,
       ],
-      [`${unknownCapture} · ${m.commerce_before_tax({}, { locale })}`, m.benefit_terms_unavailable({}, { locale })],
-      [wholeCapture, m.benefit_terms_unavailable({}, { locale })],
+      [`${unknownCapture} · ${m.commerce_before_tax({}, { locale })}`, m.rw_buyer_missing_terms({}, { locale })],
+      [`${wholePrice} · ${m.commerce_tax_unknown({}, { locale })}`, m.rw_buyer_missing_terms({}, { locale })],
     ]);
     expect(document.querySelector('a[href*="/editions/"], form')).toBeNull();
     const row = rows[0]!;

@@ -4,6 +4,8 @@ import {
   admitKnowledgeNavigationPage,
   parseKnowledgeNavigationRequest,
   readKnowledgeNavigation,
+  type KnowledgeNavigationRequest,
+  type KnowledgeNavigationResult,
 } from '../src/knowledge/navigation-read';
 import { KnowledgeNavigationReading } from '../src/knowledge/navigation-model';
 import { KnowledgeNavigationReturn } from '../src/knowledge/navigation-return';
@@ -157,6 +159,39 @@ test('structure replacement and retirement discard late rows and old callbacks',
   expect(calls).toBe(2);
   expect(reader.getSnapshot().page).toBeUndefined();
   expect(reader.getSnapshot().frontier.breadcrumbs).toEqual([]);
+});
+
+test('changing the notebook Subject drops the old cursor and retires its delayed continuation', async () => {
+  const requests: KnowledgeNavigationRequest[] = [];
+  const continuation = Promise.withResolvers<KnowledgeNavigationResult>();
+  const subjectId = id(42);
+  const reader = new KnowledgeNavigationReading(
+    async (request) => {
+      requests.push(request);
+      if (request.cursor) return continuation.promise;
+      return { state: 'ready', page: { kind: 'owned', notebooks: [], next: 'next' } };
+    },
+    { request: { kind: 'owned' }, breadcrumbs: [] },
+  );
+  await reader.open();
+  reader.actions(reader.getSnapshot()).more();
+  const stale = reader.actions(reader.getSnapshot());
+  stale.filter(subjectId);
+  expect(reader.getSnapshot().page).toBeUndefined();
+  await Promise.resolve();
+  continuation.resolve({ state: 'denied' });
+  await continuation.promise;
+  stale.filter(id(43));
+  expect(reader.getSnapshot().state).toBe('ready');
+  expect(reader.getSnapshot().frontier.request).toEqual({ kind: 'owned', subjectId });
+  reader.actions(reader.getSnapshot()).filter(undefined);
+  expect(requests).toEqual([
+    { kind: 'owned' },
+    { kind: 'owned', cursor: 'next' },
+    { kind: 'owned', subjectId },
+    { kind: 'owned' },
+  ]);
+  reader.retire();
 });
 
 test('editor returns consume a bounded frontier once; expiry and identity replacement require restart', () => {

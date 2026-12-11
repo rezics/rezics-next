@@ -459,6 +459,50 @@ test('an expired continuation can restart the same visit at its first-page limit
   container.remove();
 });
 
+test('review stays beside its group, restores focus on cancel and disappears on refusal', async () => {
+  const group = 'catalogue_contribution_review_and_publication_notifications';
+  setInitial(subjectA, group);
+  const client = createClient(signedIn(subjectA, 'csrf-one'));
+  const router = makeRouter(client);
+  await router.load();
+  const container = window.document.createElement('main');
+  window.document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(createApp(client, router)));
+    const open = actionButton(container, 'open', group);
+    await click(open);
+    const review = open.closest('li')?.querySelector('section');
+    expect(review?.textContent).toContain(m.exposure_open_effect({ group }));
+    expect(window.document.activeElement).toBe(review);
+    await act(async () => {
+      review!.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(window.document.activeElement).toBe(open);
+    expect(container.textContent).not.toContain(m.exposure_confirm_title());
+    expect(changeCalls).toHaveLength(0);
+
+    await click(open);
+    await click(button(container, m.exposure_reload()));
+    expect(container.textContent).toContain(group);
+    expect(button(container, m.exposure_confirm()).disabled).toBe(true);
+    await resolveRead(0, {
+      sessionSubject: subjectA,
+      page: { status: 'denied', discovery: { status: 'available', groups: ['collections'] } },
+    });
+    expect(container.textContent).toContain(m.exposure_denied());
+    expect(container.textContent).toContain(m.exposure_unknown());
+    expect(container.textContent).not.toContain(group);
+    expect(container.textContent).not.toContain(m.exposure_confirm_title());
+    expect(container.textContent).not.toContain(m.exposure_grants_link());
+    expect(changeCalls).toHaveLength(0);
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    client.clear();
+  }
+});
+
 afterAll(async () => {
   await window.happyDOM.close();
   mock.restore();
