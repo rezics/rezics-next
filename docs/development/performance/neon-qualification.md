@@ -843,6 +843,50 @@ bun scripts/remote-check.ts --allowed-hosts b,c --estimate-ms 300000 --max-ms 11
 
 [Mounted Detail checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/detail-read-cut/native-detail.log)
 
+#### Check compact public Book relation disclosure in the holder preview
+
+`cdfbe698413a1` composes the existing candidate disclosure query
+into the native Book relation preview. It checks hide, record
+lifecycle, retraction and statement disclosure against the same
+client snapshot as the exact current compact assertion. The
+caller consumes the result for the exact holder, property,
+statement and slot. Signed-reader overlays, imported Sources, and
+expanded or unproved slots still use their current read paths.
+The ordinary foreign-target authorization and slot diagnostics
+remain in the response path.
+
+C `mxj5vmfz-87d9f5d6` passed the grouped native holder and
+related-target withdrawal case with 37 assertions. The published
+card case failed on the ordering of two independent Access
+observations. `39bf5bd9981d2` checks that both observations occur
+with the expected query counts. The next C run reached the new
+compact-disclosure assertions, then found zero separate recording
+Source reads in both arms. `68d305aed3e39` limits the optimization
+to the demonstrated disclosure saving and retains the existing
+recording Source lookup. The early placement attempt was
+interrupted before the native command to protect the running C
+mixed window. The grouped holder result was reused for the
+remaining card check.
+[Combined mounted attempt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-detail-native-link-disclosure/native-c.log) ·
+[Card control with no separate recording Source reads](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-detail-native-link-disclosure/card-c.log) ·
+[Interrupted placement](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-detail-native-link-disclosure/native-local.log)
+
+C `mxj670co-60eb6199` passed 203 assertions on
+`68d305aed3e39af9271e3c9532b4bbf5e8149277` with zero reruns
+and durable PostgreSQL. The forced stock read submitted the
+exact author candidate in the separate concealment query. The
+native read omitted that submission and matched the response.
+The case checks bilingual terms, compact hide, adopted
+statements, imported Source takedown and related-author
+withdrawal. It establishes the saved submission for qualifying
+previews. This Detail change postdates the combined C mixed run.
+Standalone and mixed throughput on the final Detail source are
+unmeasured. Scoped lint and formatting passed. The mounted
+command used tests-only mode.
+[Exact focused command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-detail-native-link-disclosure/run-final-card-c.sh) ·
+[Final native log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-detail-native-link-disclosure/final-card-c.log) ·
+[Final lifecycle receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-detail-native-link-disclosure/final-card-c.jsonl)
+
 ### Paired signed and stock serving on A
 
 The pair uses `d826c5fe803dc` and a single original seed dump. The signed and stock arms each
