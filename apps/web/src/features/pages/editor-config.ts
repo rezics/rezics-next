@@ -1,6 +1,13 @@
-import { APPEARANCE, UI_LOCALES, platformRegistry, validateComposition } from '@rezics/composition';
+import {
+  APPEARANCE,
+  UI_LOCALES,
+  pickText,
+  platformRegistry,
+  validateComposition,
+  walkStructuralContent,
+} from '@rezics/composition';
 import type { CompositionDocument, CompositionRegistry } from '@rezics/composition';
-import type { Config } from '@puckeditor/core';
+import type { ComponentConfig, Config, Field } from '@puckeditor/core';
 
 type Schema = {
   '~kind'?: string;
@@ -339,6 +346,8 @@ function transformNode(
 
   if (schema !== undefined) {
     for (const [prop, propSchema] of Object.entries(schemaProperties(schema))) {
+      // Editorial notes are always maps. Keep translations attached to the entry on reorder.
+      if (node.type === 'BookEditorial' && prop === 'entries') continue;
       if (Object.hasOwn(props, prop)) {
         props[prop] = transformValue(props[prop], propSchema, direction, [prop], localizedValues);
         if (optionalJsonInput(propSchema) && props[prop] === undefined) delete props[prop];
@@ -364,11 +373,71 @@ function transformNode(
   };
 }
 
+function bookChoices(nodes: Pick<EditorNode, 'props'>[], locale: string) {
+  return nodes.map(({ props }) => {
+    const title = props.title as string | Record<string, string>;
+    const value = props.id as string;
+    const label = title && pickText(title, locale).text;
+    return { value, label: label ? `${label} (${value})` : value };
+  });
+}
+
+/** The source must be an independent, non-geographic Work list on this page. */
+function bookSources(registry: CompositionRegistry, document: CompositionDocument, locale: string) {
+  const independent = {
+    ...registry,
+    components: registry.components.filter(({ type }) => type !== 'BookTabs'),
+  };
+  const sources = [...walkStructuralContent(independent, document.content)].filter(
+    ({ type, props }) =>
+      type === 'TypeList' &&
+      Array.isArray(props.types) &&
+      props.types.length === 1 &&
+      props.types[0] === 'schema:Book' &&
+      props.geo === undefined,
+  );
+  return bookChoices(sources, locale);
+}
+
+type EditorComponent = Omit<ComponentConfig, 'render'> & { render: () => null };
+
+function bookTabs(locale: string, title: Schema): EditorComponent {
+  const language = UI_LOCALES.find((item) => item === locale) ?? 'en';
+  const list = (sort: 'name' | 'collections') => ({
+    type: 'TypeList',
+    props: { id: crypto.randomUUID(), title: { [language]: '' }, types: [{ value: 'schema:Book' }], sort, limit: 6 },
+  });
+  return {
+    fields: {
+      title: fieldFor(title, 'BookTabs', 'title', locale) as Field,
+      active: { type: 'select', options: [] },
+      children: { type: 'slot', allow: ['TypeList', 'BookFeed'] },
+    },
+    // Puck preserves supplied child IDs on insertion. Issue a fresh pair for every group.
+    get defaultProps() {
+      const first = list('name');
+      return { title: { [language]: '' }, active: first.props.id, children: [first, list('collections')] };
+    },
+    resolveFields({ props }, { fields }) {
+      return { ...fields, active: { type: 'select', options: bookChoices(props.children, locale) } };
+    },
+    permissions: { duplicate: false },
+    render: () => null,
+  };
+}
+
 /** Build Puck's editor fields and valid initial props directly from the platform schemas. */
-export function editorConfig(registry: CompositionRegistry, { locale }: { locale: string }): Config {
+export function editorConfig(
+  registry: CompositionRegistry,
+  { locale, currentDocument }: { locale: string; currentDocument?: () => CompositionDocument },
+): Config {
   const components: Record<string, unknown> = {};
   for (const component of registry.components) {
     const schema = asSchema(component.props);
+    if (component.type === 'BookTabs') {
+      components[component.type] = bookTabs(locale, schemaProperties(schema).title!);
+      continue;
+    }
     const fields: Record<string, unknown> = {};
     const defaultProps: Record<string, unknown> = {};
 
@@ -382,7 +451,27 @@ export function editorConfig(registry: CompositionRegistry, { locale }: { locale
       defaultProps[slot] = [];
     }
 
-    components[component.type] = { fields, defaultProps, render: () => null };
+    const config: EditorComponent = { fields: fields as Record<string, Field>, defaultProps, render: () => null };
+    if (component.type === 'BookFeed') {
+      config.fields!.source = { type: 'select', options: [] };
+      config.resolveFields = (_, { fields, appState }) => ({
+        ...fields,
+        source: {
+          type: 'select',
+          options: bookSources(registry, toComposition(appState.data as PageEditorData, registry), locale),
+        },
+      });
+      // Never silently rebind an existing feed when its declared source disappears.
+      if (currentDocument) {
+        config.defaultProps = {
+          ...defaultProps,
+          get source() {
+            return bookSources(registry, currentDocument(), locale)[0]?.value ?? '';
+          },
+        };
+      }
+    }
+    components[component.type] = config;
   }
 
   const root = asSchema(registry.root);

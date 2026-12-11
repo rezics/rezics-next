@@ -19,6 +19,7 @@ import { layoutComponents, PageRoot } from './layout';
 import { editorConfig, fromComposition, publishErrors, toComposition, type PageEditorData } from './editor-config';
 import { PageLocaleProvider } from './data';
 import { m } from '../../paraglide/messages.js';
+import { withBookEditorialEditor } from '../../zones/book-editorial-editor';
 import { presentationEditorDictionary, presentationMessageOptions } from './curate-view-editor-messages';
 import type { CorrectionTarget } from './curate-view-editor-state';
 
@@ -177,20 +178,26 @@ function dataPlaceholder(type: string, locale: string) {
   );
 }
 
-function editorConfiguration(registry: CompositionRegistry, locale: string): Config {
-  const base = editorConfig(registry, { locale });
+function editorConfiguration(
+  registry: CompositionRegistry,
+  locale: string,
+  currentDocument?: () => CompositionDocument,
+): Config {
+  const base = editorConfig(registry, { locale, ...(currentDocument ? { currentDocument } : {}) });
   const components: Record<string, unknown> = {};
   for (const definition of registry.components) {
     const baseComponent = (base.components as Record<string, Record<string, unknown>>)[definition.type]!;
     const layout = (layoutComponents as Record<string, ComponentType<RenderProps>>)[definition.type];
-    components[definition.type] = {
-      ...baseComponent,
-      render: layout ? layoutRenderer(layout, definition.slots) : dataPlaceholder(definition.type, locale),
-    };
+    // Keep insertion-time defaults live when installing the canvas renderer.
+    const renderer = definition.type === 'BookTabs' ? layoutComponents.Stack : layout;
+    baseComponent.render = renderer
+      ? layoutRenderer(renderer, definition.slots)
+      : dataPlaceholder(definition.type, locale);
+    components[definition.type] = baseComponent;
   }
 
   const root = base.root as Record<string, unknown>;
-  return {
+  const config = {
     ...base,
     components,
     root: {
@@ -205,6 +212,7 @@ function editorConfiguration(registry: CompositionRegistry, locale: string): Con
       },
     },
   } as Config;
+  return config.components.BookEditorial ? withBookEditorialEditor(config, locale) : config;
 }
 
 // Resource editors share the same registry fields, layout renderers and data placeholders.
@@ -260,10 +268,14 @@ export function PageEditor({
   const [errors, setErrors] = useState<CompositionViolation[]>([]);
   const focusedCorrection = useRef<CorrectionTarget | null>(null);
   const correctionContext = useMemo(() => ({ target: correction, focused: focusedCorrection }), [correction]);
-  const config = useMemo(() => editorConfiguration(platformRegistry, locale), [locale]);
   const options = presentationMessageOptions(locale);
   // Puck owns the current mounted editor. A keyed remount restores the parent's per-view snapshot.
   const [data] = useState(() => draft ?? fromComposition(document));
+  const current = useRef(data);
+  const config = useMemo(
+    () => editorConfiguration(platformRegistry, locale, () => toComposition(current.current)),
+    [locale],
+  );
 
   function handlePublish(edited: PageEditorData) {
     if (publishDisabled) return;
@@ -292,8 +304,9 @@ export function PageEditor({
           </Button>
         )}
         onChange={(edited) => {
+          current.current = edited as PageEditorData;
           setErrors([]);
-          onChange?.(edited as PageEditorData);
+          onChange?.(current.current);
         }}
         overrides={{
           header: ({ children }) => violationsHeader(children, errors, pointerPrefix, locale),
