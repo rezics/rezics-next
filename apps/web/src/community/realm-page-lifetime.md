@@ -211,14 +211,18 @@ Unknown and unauthorized sections stay closed, including on a direct visit.
   workbench owns queue, appeal and case checks. Narrower operators can enter their task directly.
 - Overview links to permitted queues without estimating totals. It can show current membership, visibility,
   a confirmed empty rules selection and the next scheduled reading by UTC date. An available empty schedule
-  offers an add action. A missing observation supplies no work count.
+  offers an add action. A missing observation supplies no work count. Managers can inspect
+  [discussion openings](../insights/participation/README.md) independently of discussion-report access.
+  The Overview and shell menu expose the same admitted links, including on narrow screens.
 
 The optional `from` coordinate accepts this locale and this Realm's public addresses with validated reading
 operands. A direct visit or an invalid coordinate returns to the current Realm home. The opener can regain
 focus only for the matching reader, Realm, return address and still-admitted action. Selecting a section closes
 the phone menu and moves focus to its heading. A later interaction takes precedence.
 
-Keep opened editors above responsive navigation and hidden and inert across section changes. The native editor
+The root reading outlet treats only `section` as a window of the same management visit. The guards still run.
+A different Realm, locale, return origin or viewer crosses the boundary. Keep opened editors mounted, hidden
+and inert while visiting another section. The native editor
 owns drafts, request keys and uncertain outcomes. Leaving the workspace uses the editor's departure protection.
 Loss of a grant removes the corresponding controller. Reader replacement, including an equal session write,
 retires the old admission. Orphaning closes the workspace. After removal only the
