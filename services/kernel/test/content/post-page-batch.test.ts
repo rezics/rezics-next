@@ -3,7 +3,12 @@ import { fromPlainText } from '@rezics/document';
 import { routeOf } from '../../src/route/route.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import counts from '../../src/content/reaction-count-page.sql';
-import { readPostMetadata, type NativePostMetadata, type RetainContentRead } from '../../src/content/reads.ts';
+import {
+  listThreadPosts,
+  readPostMetadata,
+  type NativePostMetadata,
+  type RetainContentRead,
+} from '../../src/content/reads.ts';
 import chain from '../../src/content/read-chain.sql';
 import posts from '../../src/content/read-post-batch.sql';
 import revisions from '../../src/content/read-revision-batch.sql';
@@ -72,7 +77,37 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       parent.id,
     ]);
     expect(first.value?.next).toBeString();
-    const next = path + '?limit=3&cursor=' + encodeURIComponent(first.value!.next);
+    const cursor: string = first.value!.next;
+    const actor = world.system.actors.other.actor;
+    const clientId = `discussion-reader-${crypto.randomUUID()}`;
+    await world.system.nativeAuth.internal.registerClient({
+      clientId,
+      firstParty: true,
+      scopes: [...world.system.auth.ordinaryScopes],
+    });
+    const otherClient = await world.system.auth.issue({
+      accountId: actor.accountId,
+      clientId,
+      scopes: world.system.auth.ordinaryScopes,
+    });
+    for (const switched of [world.system.actors.author.actor, otherClient.actor]) {
+      await expect(
+        listThreadPosts(deps, threadId, { actor: switched, deadline: Date.now() + 30_000 }, cursor, 3),
+      ).rejects.toThrow('Invalid content cursor');
+    }
+    await expect(
+      listThreadPosts(
+        deps,
+        threadId,
+        {
+          actor: { ...actor, authnEpoch: actor.authnEpoch + 1 },
+          deadline: Date.now() + 30_000,
+        },
+        cursor,
+        3,
+      ),
+    ).rejects.toThrow();
+    const next = path + '?limit=3&cursor=' + encodeURIComponent(cursor);
     const read = () => world.call('GET', next, member);
     const trace = observeSql(pool);
     try {
@@ -205,6 +240,60 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
     expect(guest.value?.posts[2]).toMatchObject({ id: parent.id, availability: 'withheld', body: null, sha256: null });
     expect(guest.text).not.toContain('Intermediate parent');
     expect(guest.text).not.toContain('viewerReaction');
+
+    const erased = await create('Erased reply bytes');
+    await world.command('DELETE', `/v1/posts/${erased.id}`, undefined);
+    const readingPath = `/v1/threads/${threadId}/reading-page`;
+    const concealed = async (personal: boolean) => {
+      const result = await world.call('GET', readingPath, personal ? member : {});
+      expect(result.response.status, result.text).toBe(200);
+      const { replies, actions } = result.value!;
+      for (const id of [parent.id, erased.id]) {
+        const entry = replies.items.find((item: { id: string }) => item.id === id);
+        expect(entry).toMatchObject({ body: null, sha256: null, removed: true });
+        for (const key of ['authorId', 'revisionId', 'decisionId', 'reactions', 'viewerReaction'])
+          expect(entry).not.toHaveProperty(key);
+        expect(actions.references.some((ref: { id: string }) => ref.id === id)).toBe(false);
+      }
+      expect(result.text).not.toContain('Erased reply bytes');
+      expect(result.text).not.toContain('Intermediate parent');
+      expect(result.text).not.toContain('Invisible draft candidate');
+      const visible = replies.items.find((item: { id: string }) => item.id === free.id);
+      expect(visible).toMatchObject(free);
+      if (personal) expect(visible).toHaveProperty('viewerReaction', null);
+      else expect(result.text).not.toContain('viewerReaction');
+    };
+    await concealed(false);
+    await concealed(true);
+
+    // Even a new private draft changes the reader's original candidate
+    // interval. Do not return the acquired slots under a different frontier.
+    const frontier = observeSql(pool);
+    const barrier = frontier.hold({ statement: counts.sql }, 'before');
+    const waiting = world.call('GET', readingPath, member);
+    try {
+      await Promise.race([
+        barrier.entered,
+        waiting.then((result) => {
+          throw new Error(`Reading page returned ${result.response.status} before hydration`);
+        }),
+      ]);
+      await world.command('POST', path, {
+        body: fromPlainText('Invisible draft candidate'),
+        subjectIds: [],
+        licence: 'CC0-1.0',
+        visibility: 'draft',
+      });
+    } finally {
+      barrier.release();
+      await frontier.close();
+    }
+    const changed = await waiting;
+    expect(changed.response.status, changed.text).toBe(503);
+    expect(changed.value?.code).toBe('dependency_unavailable');
+    expect(changed.value).not.toHaveProperty('thread');
+    expect(changed.text).not.toContain('viewerReaction');
+    await concealed(true);
 
     // Reusing the enclosing root for interval selection cannot carry it across
     // a reaction read. The second observation must conceal a withdrawn thread.

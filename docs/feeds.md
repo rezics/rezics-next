@@ -228,7 +228,15 @@ charges those windows, current Source and Access work, and the closing proof. Ex
   frontiers on the selected policy route. The setup consumes native source events outside the measured reads.
   The database pass charges each plan and retains the index evidence for activity, support and Subject queries.
   An equivalent second pass counts application JSON operations and bytes without the database diagnostic notices.
-  The two passes must return the same keys and payload sizes.
+  The two passes must return the same keys and payload sizes. A first visit to each page is also charged
+  before scaling. Each scale keeps another reader's 4,096 follow records and 4,096 expired role assignments
+  on a neighboring resource fixed. The page must retain identical application statements, control counts,
+  selected query byte sizes, selected relation rows and complete application payload sizes. Total examined
+  rows and blocks may rise by at most 24 and 36 respectively. All protocol bytes, including live timestamps,
+  statement preparation and schema refresh, remain subject to native constant-byte and catalogue checks.
+  Absolute ceilings on the three-request fixture include 4,096 queries, 65,536 examined rows and blocks
+  each, 4 MiB of database requests and 1 MiB of database results. The application pass also caps JSON work
+  at 16,384 serializations totaling 16 MiB and 1,024 parses totaling 512 KiB.
 
 ## Activity, delivery and current authority
 
