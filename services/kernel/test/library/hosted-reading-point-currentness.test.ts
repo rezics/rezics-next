@@ -220,6 +220,7 @@ test('point resume and metadata bind saved and empty results to the current owne
     expect(bodyReads.count()).toBe(0);
 
     const absentSubject = newId(ownerRoute);
+    const absentStart = bodyReads.observer.records.length;
     expect((await ownerRead(`/v1/libraryHostedReading?subjectId=${absentSubject}`)).value).toEqual({
       state: 'none',
       subjectId: absentSubject,
@@ -230,12 +231,22 @@ test('point resume and metadata bind saved and empty results to the current owne
     });
     expect(controlled.calls).toHaveLength(2);
 
+    // The prepared adapter can decorate generated queries. Capture the exact
+    // executed selection, including that decoration, on the native owner pool.
+    const selections = bodyReads.observer.records
+      .slice(absentStart)
+      .filter(
+        ({ statement, parameters }) =>
+          statement.includes('FROM library.hosted_reading, input') && parameters.includes(absentSubject),
+      );
+    expect(selections).toHaveLength(2);
+    expect(selections[0]!.statement).toBe(selections[1]!.statement);
     for (const path of [
       `/v1/libraryHostedReading?subjectId=${absentSubject}`,
       `/v1/libraryHostedReading/metadata?subjectId=${absentSubject}`,
     ]) {
       const { observer } = bodyReads;
-      const selected = observer.hold({ statement: checkpoint.sql }, 'after');
+      const selected = observer.hold({ statement: selections[0]!.statement }, 'after');
       const request = ownerRead(path);
       const early = request.then(({ status }) => {
         throw new Error(`Empty checkpoint returned ${status} before final admission`);

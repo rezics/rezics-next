@@ -30,7 +30,11 @@ async function mountedHostedReadingList(signal?: AbortSignal) {
       ...(signal === undefined ? {} : { signal }),
     }),
   );
-  return { status: response.status, value: (await response.json()) as Record<string, any> };
+  const text = await response.text();
+  // The HTTP adapter can close an aborted body before serializing the problem.
+  // A live request must always carry its JSON result.
+  const value = signal?.aborted && text === '' ? {} : JSON.parse(text);
+  return { status: response.status, value: value as Record<string, any> };
 }
 
 async function subjectOnRoute(route: number): Promise<string> {

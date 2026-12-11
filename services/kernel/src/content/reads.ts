@@ -188,6 +188,13 @@ export type ContentReadDependencies = Readonly<{
 export type RetainContentRead<T> = (
   current: (qualify?: (client: AccessClient) => Promise<void>) => Promise<Anchored<T | null>>,
 ) => void;
+/** A chapter consumes one exact body and closes the same Post observation
+ * after checking its canonical bytes. The close never selects another body. */
+type ExactBodyRead = Readonly<{
+  expectedSha256: string;
+  close: RetainContentRead<NativePostMetadata>;
+}>;
+
 export type NativeDraftMetadata = Readonly<{
   id: string;
   threadId: string;
@@ -1759,7 +1766,7 @@ async function disclose(
   threadReference = threadDetail,
   beforeFinal?: () => Promise<void>,
   metadataOnly: false | 'draft' | 'post' | 'opening' | 'thread-search' | 'published-opening' = false,
-  retain?: RetainContentRead<NativeDisclosed>,
+  retain?: RetainContentRead<NativeDisclosed> | ExactBodyRead,
   opening?: ScopedOpening,
   observeBodyBytes?: (bytes: number) => void,
 ): Promise<Anchored<NativeDisclosed | null>> {
@@ -1831,10 +1838,12 @@ async function disclose(
       if (time) releaseOperationalTime(time);
     }
   };
+  const exactBody = typeof retain === 'object' ? retain : undefined;
   const discloseCurrent = async (
     client: AccessClient,
     checks: readonly AccessCheck[],
     captureBodyBytes = false,
+    closingBody = false,
   ): Promise<NativeDisclosed | null> => {
     if (!initial || !publication || checks.length !== rows.length) return null;
     if (context.authorRealmId !== undefined && publication.realmId !== context.authorRealmId) return null;
@@ -1919,7 +1928,19 @@ async function disclose(
         },
       };
     }
-    if (metadataOnly === 'post' || metadataOnly === 'opening' || metadataOnly === 'published-opening') {
+    if (
+      exactBody &&
+      (!revisionId ||
+        !postId ||
+        erased ||
+        withheld ||
+        current.posts[0].id !== postId ||
+        current.revision.id !== revisionId ||
+        current.revision.availability !== 'available' ||
+        current.revision.sha256?.toString('hex') !== exactBody.expectedSha256)
+    )
+      return null;
+    if (closingBody || metadataOnly === 'post' || metadataOnly === 'opening' || metadataOnly === 'published-opening') {
       const post = current.posts[0];
       const revision = current.revision;
       if (erased || withheld || revision.availability !== 'available') return null;
@@ -2036,17 +2057,21 @@ async function disclose(
   // Retained observations keep the original source rows, renew any owned buyer
   // read time and prepare fresh Realm evidence. Initial cached associations
   // cannot survive final revalidation.
-  retain?.((qualify) =>
+  const retainCurrent =
+    typeof retain === 'function'
+      ? retain
+      : (retain?.close as unknown as RetainContentRead<NativeDisclosed> | undefined);
+  retainCurrent?.((qualify) =>
     realmDisclosure.run({}, () =>
       withReadChecks(async (checks) => {
         let final = await snapshot(dependencies, threadId, context, async (client) => {
-          const value = await discloseCurrent(client, checks);
+          const value = await discloseCurrent(client, checks, false, exactBody !== undefined);
           if (value) await qualify?.(client);
           return value;
         });
         if (final.anchor.epoch !== observed.anchor.epoch) return { ...final, value: null };
         if (final.value && !(await publication!.recheck())) return { ...final, value: null };
-        if (metadataOnly === false && final.value && !('firstPostId' in final.value))
+        if (!exactBody && metadataOnly === false && final.value && !('firstPostId' in final.value))
           final = {
             ...final,
             value: await readableCitation(dependencies, context, final.value as PostEntry | ThreadView),
@@ -2827,7 +2852,7 @@ export async function readPost(
   postId: PostId,
   context: ReadContext,
   revisionId?: RevisionId,
-  retain?: RetainContentRead<PostEntry>,
+  retain?: RetainContentRead<PostEntry> | ExactBodyRead,
 ): Promise<Anchored<PostEntry | null>> {
   // Captured before the first await so the command-response binding survives
   // later deadline hops. Absent on every ordinary read.
@@ -2853,7 +2878,7 @@ export async function readPost(
         false,
         undefined,
         false,
-        retain as unknown as RetainContentRead<NativeDisclosed> | undefined,
+        typeof retain === 'function' ? (retain as unknown as RetainContentRead<NativeDisclosed>) : retain,
       )) as Anchored<PostEntry | null>,
   );
 }
