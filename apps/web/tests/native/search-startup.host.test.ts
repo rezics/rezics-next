@@ -5,6 +5,7 @@ import { requestLanguages } from '../../src/kernel/languages.ts';
 import { discoveryRequest } from '../../src/search/search-request.ts';
 import { searchLoaderDeps } from '../../src/search/search-params.ts';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
+import { problemCode } from './book-catalogue-browser.ts';
 import { prepareBookCatalogueSearch } from './book-catalogue-journey-fixture.ts';
 import { startCompressedPreview } from './compressed-assets.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
@@ -27,7 +28,7 @@ let compressed: ReturnType<typeof startCompressedPreview>;
 nativeBeforeAll(lifecycle, 720_000, async () => {
   if (matrix) await prepareNativeAuthMessages();
   await prepareBookCatalogueSearch();
-  stack = await startNativeWebStack({ bundledClient: true, mixedDiscovery: true });
+  stack = await startNativeWebStack({ bundledClient: true, mixedDiscovery: true, observeDiscovery: true });
   for (let i = 0; i < 12; i++) {
     const labels = i === 0 ? titles : { en: `Volume ${i}`, 'zh-Hant': `卷冊 ${i}` };
     const response = await stack.kernel(
@@ -282,7 +283,14 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
     const result = page
       .locator(`[data-search-overlay-results] a[href*="/subjects/${encodeURIComponent(subjectId)}/"]:visible`)
       .first();
-    await result.waitFor({ state: 'visible', timeout: 30_000 });
+    const refused = page.locator(
+      '[data-search-overlay-results] [data-search-recovery]:not([data-search-recovery="loading"]):visible',
+    );
+    await result.or(refused).first().waitFor({ state: 'visible', timeout: 30_000 });
+    if (!(await result.isVisible())) {
+      report.refusalMs = performance.now() - start;
+      throw new Error('Search recovery ' + (await refused.first().getAttribute('data-search-recovery')));
+    }
     report.submissionMs = performance.now() - start;
     const after = await sample(page);
     report.after = after;
@@ -325,11 +333,12 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
       )
       .catch(() => null);
   } finally {
-    const searches = (await stack.sampleKernelRequests())
+    const attempts = (await stack.sampleKernelRequests())
       .slice(requestsBefore)
-      .filter(({ url, fixtureRequest }) => !fixtureRequest && url === '/v1/subjects:search')
-      .map(({ responseStatus }) => responseStatus);
-    Object.assign(report, { navigations, nativeSubmits, searches, errors });
+      .filter(({ url, fixtureRequest }) => !fixtureRequest && url === '/v1/subjects:search');
+    const searches = attempts.map(({ responseStatus }) => responseStatus);
+    const serving = attempts.map(({ discovery, failure }) => ({ ...discovery, problem: problemCode(failure?.body) }));
+    Object.assign(report, { navigations, nativeSubmits, searches, serving, errors });
     console.info('search-startup-sample', JSON.stringify(report));
     await page.close();
   }
