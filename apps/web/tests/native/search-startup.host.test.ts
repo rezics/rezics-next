@@ -170,8 +170,8 @@ async function sample(page: Page) {
       loading: !!results?.querySelector('[data-search-results][aria-busy]'),
       results: !!results?.querySelector('[data-search-results]'),
       query: new URLSearchParams(location.hash.split('?')[1]).get('q'),
-      path: location.pathname,
-      locale: document.documentElement.lang,
+      observedPath: location.pathname,
+      observedLocale: document.documentElement.lang,
       laterScripts: all.length - entries.length,
       laterBytes: all
         .filter((entry) => entry.responseEnd > (marks.hydration ?? 0))

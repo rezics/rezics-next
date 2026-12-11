@@ -9,6 +9,8 @@ const roots = [
 
 const groups = {
   editor: /\/(@tiptap|prosemirror-[^/]+|packages\/editor)\//,
+  typebox: /\/typebox\//,
+  document: /\/packages\/document\/src\//,
   rating: /\/kernel\/rating\/question-management-schemas\.ts$/,
   elysia: /\/elysia\//,
   definitions: /\/definitions\/.*\.json$/,
@@ -32,6 +34,7 @@ export function startupGraph(): Plugin {
           : roots.find(([, suffix]) => entry.moduleIds.some((id) => id.endsWith(suffix)))?.[0];
         if (!root) continue;
         const files = new Set([entry.fileName]);
+        const importers = new Set<string>();
         let bytes = 0;
         const modules: Record<string, number> = {};
         for (const file of files) {
@@ -40,11 +43,24 @@ export function startupGraph(): Plugin {
           bytes += Buffer.byteLength(chunk.code);
           for (const dependency of chunk.imports) files.add(dependency);
           for (const [id, part] of Object.entries(chunk.modules)) {
+            if (root === 'entry' && part.renderedLength) {
+              const imported = this.getModuleInfo(id)?.importedIds ?? [];
+              for (const [name, test] of [
+                ['document', groups.document],
+                ['typebox', groups.typebox],
+              ] as const) {
+                if (!test.test(id) && imported.some((module) => test.test(module))) {
+                  const file = id.match(/\/((?:apps|packages)\/[^?]+)(?:\?.*)?$/)?.[1];
+                  if (file) importers.add(name + ' ' + file);
+                }
+              }
+            }
             for (const [key, match] of Object.entries(groups)) {
               if (match.test(id)) modules[key] = (modules[key] ?? 0) + part.renderedLength;
             }
           }
         }
+        if (importers.size) console.info('search-startup-importers', JSON.stringify([...importers].sort()));
         console.info(
           'search-startup-graph',
           JSON.stringify({ root, name: entry.fileName, files: files.size, bytes, modules }),
