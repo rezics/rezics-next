@@ -24,7 +24,9 @@ undone, but its late completion cannot advance the retired queue. Leaving does n
 already accepted. A lost response keeps its immutable intent and Idempotency-Key for an explicit retry in this visit.
 Other choices are disabled until recovery reads the current server slot and projected totals. Replay receipts and
 conflicts cannot finalize counts or selection; a failed current read retries only that read. Recovery does not survive
-session/target replacement, unmount or reload. The browser key is forwarded unchanged after the existing reader fence.
+session/target replacement, unmount or reload. The browser supplies a raw UUIDv4.
+After the reader check, Web encodes the same UUID as a Structured Field String in the Kernel request. Every replay
+uses that exact string. A caller that sends an already quoted or malformed key cannot start a native command.
 
 Session observation reads only the existing QueryClient session entry and subscribes to its cache events. It makes
 no session/native request and retains no session history. A cache without a known signed-in account and CSRF token

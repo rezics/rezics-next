@@ -377,6 +377,21 @@ test('the real controller server-renders one native GET query input and no extra
   expect(markup).not.toContain('disabled=""');
 });
 
+test('before hydration the single GET field is reachable at phone width without a JavaScript-only tap', () => {
+  const html = renderToStaticMarkup(
+    createElement(
+      QueryClientProvider,
+      { client: new QueryClient() },
+      createElement(RecentSearchBinding, null, createElement(HeaderSearch, { locale: 'zh-Hant', nativeEntry: true })),
+    ),
+  );
+  expect(inputCount(html)).toBe(1);
+  expect(html).toContain('method="get" action="/zh-Hant/search"');
+  expect(html).toContain('data-native-search="true"');
+  expect(html.match(/<form[^>]+>/)?.[0]).not.toMatch(/(?:^| )hidden[ "]/);
+  expect(html.match(/<button[^>]+class="header-search-trigger[^>]*>/)?.[0]).toMatch(/ hidden[ "]/);
+});
+
 test('ready suggestions keep localized canonical targets and each member type frame', () => {
   const mixed: SuggestionResult = {
     ...result,

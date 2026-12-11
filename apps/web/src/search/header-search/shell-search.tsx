@@ -99,6 +99,7 @@ export function ShellSearch({ scope, compact = false }: { scope?: SearchScope; c
   return (
     <HeaderSearch
       keyboardShortcut
+      nativeEntry={!compact && !hydrated && Boolean(headerSearchAction(getLocale(), activeScope))}
       presentation={compact ? 'icon' : 'responsive'}
       locale={getLocale()}
       history={history}

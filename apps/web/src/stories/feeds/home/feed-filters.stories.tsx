@@ -1,3 +1,4 @@
+import { homeKindDescriptions } from '../../../features/pages/home-kind-descriptions';
 import { useRef, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -96,7 +97,7 @@ function PreparedContext({ long = false, initial = 'ready' }: { long?: boolean; 
               ? { status: 'preparing' }
               : currentState.current === 'denied'
                 ? { status: 'denied' }
-                : { status: 'ready', kinds: homeKindStoryPage(cursor), asOf: page.asOf }
+                : { status: 'ready', kinds: homeKindDescriptions(homeKindStoryPage(cursor)), asOf: page.asOf }
           }
           readRealm={async () =>
             currentState.current === 'denied' ? { status: 'denied' } : { status: 'ready', realm: space }

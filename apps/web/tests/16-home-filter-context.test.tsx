@@ -1,3 +1,4 @@
+import { homeKindDescriptions } from '../src/features/pages/home-kind-descriptions';
 import './support/ensure-document.ts';
 import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
@@ -108,10 +109,11 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
       metadata++;
       return {
         status: 'ready' as const,
-        kinds: {
+        kinds: homeKindDescriptions({
           values: Array.from({ length: size }, (_, i) => ({ ...kind, id: i === 0 ? kind.id : `schema:Prepared${i}` })),
           next: null,
-        },
+        }),
+        asOf: '2026-11-01T00:00:00Z',
       };
     },
     readSpace: async () => {

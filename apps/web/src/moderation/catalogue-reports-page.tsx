@@ -24,13 +24,6 @@ import { ModerationDisclosure, ModerationReadNotice } from './presentation';
 
 const loading: CatalogueReportsPageState = { state: 'loading', reports: [], next: null };
 
-export function catalogueReportsSearch(search: Record<string, unknown>): CatalogueReportInput {
-  const filter = search.targetKind === 'account' ? ({ targetKind: 'account' } as const) : {};
-  if (search.reportId !== undefined)
-    return { ...filter, reportId: typeof search.reportId === 'string' ? search.reportId : '' };
-  return typeof search.cursor === 'string' ? { ...filter, cursor: search.cursor } : filter;
-}
-
 export type CatalogueReportsViewProps = {
   page: CatalogueReportsPageState;
   onSelect: (reportId: string) => void;

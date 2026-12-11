@@ -1460,7 +1460,8 @@
         "apps/web/src/library/yearly-goal-native.ts",
         "apps/web/src/library/yearly-goal-current.tsx",
         "apps/web/src/library/copies-query.ts",
-        "apps/web/src/library/reading-insights/route.ts"
+        "apps/web/src/library/reading-insights/address.ts",
+        "apps/web/src/library/reading-insights/page.tsx"
       ],
       "allowedDependencies": [
         "client",
@@ -1571,6 +1572,7 @@
         "apps/web/src/features/pages/subject-page-application.tsx",
         "apps/web/src/features/pages/visit-host-port.ts",
         "apps/web/src/search/public-collection-directory/index.ts",
+        "apps/web/src/search/header-search/native-entry.ts",
         "apps/web/src/search/saved-query-condition-input.tsx",
         "apps/web/src/search/recent.tsx",
         "apps/web/src/search/recent-host.tsx",
@@ -1597,6 +1599,7 @@
         "apps/web/src/features/pages/type-inheritance.ts",
         "apps/web/src/features/pages/subject-read.ts",
         "apps/web/src/features/pages/subject-page-load.ts",
+        "apps/web/src/features/pages/document-value.tsx",
         "apps/web/src/features/pages/values.tsx",
         "apps/web/src/features/pages/subject-community-lifetime.tsx",
         "apps/web/src/features/pages/view-heading.tsx",
@@ -1812,6 +1815,7 @@
         "apps/web/src/threads/board-navigation.ts",
         "apps/web/src/ratings/own-classifications/types.ts",
         "apps/web/src/ratings/own-classifications/window-navigation.ts",
+        "apps/web/src/moderation/catalogue-reports-address.ts",
         "apps/web/src/moderation/workbench-queue/window-history.ts",
         "apps/web/src/moderation/reporter-history/focus.ts",
         "apps/web/src/moderation/reporter-history/model.ts",
@@ -2023,6 +2027,7 @@
         "apps/web/src/reader/lifetime/**"
       ],
       "publicEntries": [
+        "apps/web/src/document-body.tsx",
         "apps/web/src/identity/read.ts",
         "apps/web/src/features/feed/feed-results.tsx",
         "apps/web/src/books/catalogue/shelf-link.tsx",
@@ -2412,7 +2417,7 @@
       "kind": "UI/transport library",
       "owner": "web",
       "paths": ["packages/client/src/**"],
-      "publicEntries": ["@rezics/client"],
+      "publicEntries": ["@rezics/client", "@rezics/client/question-management-schemas"],
       "allowedDependencies": [
         "access-policy",
         "auth-contract",

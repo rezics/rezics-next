@@ -254,7 +254,13 @@ test('Home kind choices send directory-only pages and refuse result and count fi
   }) as typeof fetch;
   try {
     const first = await readHomeKinds({ data: { locale: 'en' } });
-    expect(first).toMatchObject({ status: 'ready', kinds: { next: 'illustrative-kind-frontier' } });
+    expect(first).toMatchObject({
+      status: 'ready',
+      kinds: {
+        values: [{ id: 'schema:Book', descriptions: { en: expect.any(String) } }],
+        next: 'illustrative-kind-frontier',
+      },
+    });
     expect(await readHomeKinds({ data: { locale: 'en', cursor: 'illustrative-kind-frontier' } })).toMatchObject({
       status: 'ready',
       kinds: { values: [{ id: 'account' }], next: null },

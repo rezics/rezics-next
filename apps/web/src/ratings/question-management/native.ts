@@ -1,13 +1,15 @@
 import {
   createKernelClient,
-  QuestionManagementResponseSchema,
-  RatingQuestionLabelHistorySchema,
   type KernelClient,
   type QuestionCreateResult,
   type QuestionLabelHistory,
   type QuestionLabelResult,
   type QuestionLifecycleResult,
 } from '@rezics/client';
+import {
+  QuestionManagementResponseSchema,
+  RatingQuestionLabelHistorySchema,
+} from '@rezics/client/question-management-schemas';
 import { Value } from 'typebox/value';
 import { requestLanguages } from '../../kernel/languages';
 import { parseQuestionManagementIntent } from './intent';
