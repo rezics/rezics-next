@@ -9193,9 +9193,13 @@ selects the browser editing journey and reuses the B asset result.
 C `mxh9ozeo-258c69c0` built the pinned Worker and brought up the native
 stack. The private browser stopped before authoring because its full
 Chromium 1255 executable was absent. A preflight confirmed the
-executable on A and B. The selected follow-up moved to B and kept
-the same authoring selector. The separate growth case has no new
-valid result.
+executable on A and B. B `mxha8omm-19571c86` passed the selected
+authoring journey at `64eaf9b0e6b97`. The local log stream ended during
+SQL analysis. Reconciliation recovered native exit 0, verified the
+prepared source and settled cleanup on the same physical run.
+The command took 225.500 seconds, including the logged 91.090-second
+Worker build. The resource receipt measured 254.152 seconds of
+host-side preparation. The separate growth case remains open.
 
 ```sh
 bun scripts/check-run.ts --hosts "$hosts_file" --workspace "$candidate" --cwd . \
@@ -9208,7 +9212,9 @@ bun scripts/check-run.ts --hosts "$hosts_file" --workspace "$candidate" --cwd . 
 
 [B combined output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-screen-composer-batch/b-prepared.log) ·
 [Complete browser timings](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-screen-composer-batch/first-screen-browser-resources.json.gz) ·
-[Compiled asset ownership](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-screen-composer-batch/first-screen-attribution.json.gz)
+[Compiled asset ownership](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-screen-composer-batch/first-screen-attribution.json.gz) ·
+[B authoring terminal receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/document-authoring-current-realm/b-terminal-summary.json) ·
+[B authoring timing](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/document-authoring-current-realm/b-physical-timing.json)
 
 ### Restored stock Book route and continuation evidence
 
@@ -10736,9 +10742,11 @@ The B browser run and C editor follow-up both logged an isolated live
 analysis clone. `64eaf9b0e6b97` lets an empty setting take the existing
 owned TCP cache path, which still verifies the derived schema and
 toolchain. Nonempty external connections and socket-owned databases
-retain their separate preparation. The already running C editor check
-uses the prior source. The cache change requires its own live timing
-receipt before assigning any preparation saving.
+retain their separate preparation. The selected authoring command
+passed on B in 225.500 seconds with the correction. C used the earlier
+source and stopped at browser launch after 554.325 seconds. The hosts
+and final outcomes differ. B's retained output stops before the SQL
+analysis verdict, so the timings do not isolate the cache's savings.
 
 For the next Detail increment, one frozen B batch combines distinct-key
 holder reads, queued same-key reads, current Related and Source withdrawal,
