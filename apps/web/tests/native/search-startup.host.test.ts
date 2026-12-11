@@ -6,6 +6,7 @@ import { discoveryRequest } from '../../src/search/search-request.ts';
 import { searchLoaderDeps } from '../../src/search/search-params.ts';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { prepareBookCatalogueSearch } from './book-catalogue-journey-fixture.ts';
+import { startCompressedPreview } from './compressed-assets.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
 
@@ -20,6 +21,7 @@ let stack: NativeWebStack;
 let browser: Browser;
 let auth: NativeAuthStack;
 let subjectId: string;
+let compressed: ReturnType<typeof startCompressedPreview>;
 
 // The search fixture is ready only once the ordinary public page and the discovery index agree on its identity.
 nativeBeforeAll(lifecycle, 720_000, async () => {
@@ -62,7 +64,11 @@ nativeBeforeAll(lifecycle, 720_000, async () => {
   expect((await home.text()).includes('data-feed-id=')).toBe(true);
   browser = await chromium.launch();
   lifecycle.register({ label: 'Search Chromium', close: () => browser.close() });
-  if (matrix) auth = await startAuthStack(stack, { preparedMessages: true, useHeadlessShell: true });
+  if (matrix) {
+    compressed = startCompressedPreview(stack.web);
+    lifecycle.register({ label: 'Search compression comparison', close: compressed.close });
+    auth = await startAuthStack(stack, { preparedMessages: true, useHeadlessShell: true });
+  }
   console.info('search-startup-browser', JSON.stringify({ version: browser.version(), network, cpuThrottle: 1 }));
 });
 nativeAfterAll(lifecycle, 180_000);
@@ -73,6 +79,7 @@ type Trial = {
   member: boolean;
   input: 'early' | 'ready' | 'enter' | 'none';
   locale: keyof typeof titles;
+  compression?: 'gzip';
 };
 type Marks = {
   hydration?: number;
@@ -215,14 +222,20 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
   try {
     step('document');
     const path = '/' + trial.locale + (trial.path === 'home' ? '' : '/books');
-    const response = await page.goto(new URL(path, stack.web).href, { waitUntil: 'commit', timeout: 60_000 });
+    const response = await page.goto(new URL(path, trial.compression ? compressed.origin : stack.web).href, {
+      waitUntil: 'commit',
+      timeout: 60_000,
+    });
     if (response?.status() !== 200) throw new Error('document status ' + response?.status());
     if (trial.input === 'none') {
       const timing = await measurements();
       const pageReady =
         trial.path === 'home' ? '[data-home-feed-mounted=true] [data-feed-id]' : 'main [data-slot=book-catalogue]';
       await page.locator(pageReady).first().waitFor({ state: 'visible' });
-      report.ok = !!timing.scripts && errors.length === 0;
+      report.ok =
+        !!timing.scripts &&
+        errors.length === 0 &&
+        (!trial.compression || (timing.encoded > 0 && timing.encoded < timing.decoded));
       return report;
     }
     if (trial.input === 'ready') await measurements();
@@ -332,6 +345,9 @@ nativeTest(
       if (matrix)
         for (let i = 0; i < 3; i++)
           trials.push({ path, device: 'desktop', member: false, input: 'none', locale: 'en' });
+      if (matrix)
+        for (let i = 0; i < 3; i++)
+          trials.push({ path, device: 'desktop', member: false, input: 'none', locale: 'en', compression: 'gzip' });
       for (const device of ['phone', 'desktop'] as const) {
         const core: Trial = { path, device, member: false, input: 'early', locale: 'zh-Hant' };
         if (path === 'home' || matrix) trials.push(core);
@@ -373,7 +389,15 @@ nativeTest(
     expect(
       samples
         .filter((entry) => !entry.ok)
-        .map(({ path, device, member, input, visit, stage }) => ({ path, device, member, input, visit, stage })),
+        .map(({ path, device, member, input, visit, stage, compression }) => ({
+          path,
+          device,
+          member,
+          input,
+          visit,
+          stage,
+          compression,
+        })),
     ).toEqual([]);
   },
   lifecycle,
