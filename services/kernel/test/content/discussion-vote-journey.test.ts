@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import counts from '../../src/content/reaction-count-page.sql';
+import chain from '../../src/content/read-chain.sql';
 import slots from '../../src/content/reaction-viewer.sql';
 import { observeSql } from './support/sql-observer.ts';
 import {
@@ -155,7 +156,17 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
             // Two list observations, each with initial and final proofs for all 21 selected posts.
             expect(buyerReads).toBe(84);
           }
-          console.info('discussion-sql', JSON.stringify({ op, count: trace.records.length, buyerReads }));
+          const selected = trace.records.filter(({ statement }) => statement === chain.sql);
+          const openingReads = selected.filter(
+            ({ parameters }) => parameters[chain.params.indexOf('kind')] === 'opening',
+          ).length;
+          const exactBodyReads = selected.filter(
+            ({ parameters }) => parameters[chain.params.indexOf('include_body')] === true,
+          ).length;
+          console.info(
+            'discussion-sql',
+            JSON.stringify({ op, count: trace.records.length, buyerReads, openingReads, exactBodyReads }),
+          );
         } finally {
           await trace.close();
         }

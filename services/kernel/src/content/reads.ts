@@ -586,12 +586,48 @@ async function chain(
   threadId: string,
   postId?: string,
   revisionId?: string,
+  opening = false,
 ): Promise<Chain | null> {
-  const thread = await point(client, 'thread', threadId);
-  if (!thread) return null;
+  let thread: Row | null;
   const posts: Row[] = [];
-  const seen = new Set<string>();
   let id = postId;
+  if ((opening || id) && !realmSubjectReadRoot(client)) {
+    const home = route(threadId);
+    if (id && route(id) !== home) return null;
+    const parameters = {
+      route: home,
+      id: opening ? threadId : id!,
+      kind: opening ? 'opening' : 'thread_post',
+      thread_id: threadId,
+      include_body: false,
+    };
+    const { rows } = await client.query<Row>(
+      read.sql,
+      read.params.map((name) => parameters[name as keyof typeof parameters]),
+    );
+    thread = rows.find((row) => row.kind === 'thread' && row.id === threadId) ?? null;
+    const selected = rows.find((row) => row.kind === 'post');
+    if (
+      rows.length !== 2 ||
+      !thread ||
+      !selected ||
+      !selected.head_id ||
+      selected.thread_id !== threadId ||
+      selected.id !== (opening ? thread.first_post_id : id) ||
+      route(selected.id) !== home
+    )
+      return null;
+    posts.push(selected);
+    id = selected.parent_id ?? undefined;
+  } else {
+    thread = await point(client, 'thread', threadId);
+    if (!thread) return null;
+    if (opening) {
+      if (!thread.first_post_id) return null;
+      id = thread.first_post_id;
+    }
+  }
+  const seen = new Set(posts.map((post) => post.id));
   while (id) {
     if (route(id) !== route(threadId) || seen.has(id) || posts.length >= 33) return null;
     seen.add(id);
@@ -1729,6 +1765,8 @@ async function disclose(
 ): Promise<Anchored<NativeDisclosed | null>> {
   const observed = await snapshot(dependencies, threadId, context, async (client) => {
     if (threadDetail) {
+      // Charged Realm/Subject observations keep their per-point native accounting.
+      if (!realmSubjectReadRoot(client)) return chain(client, threadId, undefined, undefined, true);
       const thread = await point(client, 'thread', threadId);
       return thread?.first_post_id ? chain(client, threadId, thread.first_post_id) : null;
     }
@@ -3237,21 +3275,43 @@ async function publishedPostPage(
   return { entries, finish: () => read(retained, false) };
 }
 
+type PostPageEnrichment = (entries: readonly PostEntry[]) => Promise<void>;
+
+/** The enclosing reading page and its exact raw interval can use one
+ * authorized root. Only a closure bound to this actor, thread and cursor
+ * can reopen the selected Posts and finish that root after enrichment. */
+export async function prepareThreadPostPage(
+  dependencies: ContentReadDependencies,
+  threadId: string,
+  context: ReadContext,
+  cursor: string | undefined,
+  limit: number,
+) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Page limit must be 1 to 100');
+  let finishRoot!: Parameters<RetainContentRead<ThreadView>>[0];
+  const observed = await readThread(dependencies, threadId, context, (finish) => {
+    finishRoot = finish;
+  });
+  if (!observed.value) throw new ContentNotFoundError();
+  const root = { value: observed.value, anchor: observed.anchor };
+  return {
+    ...root,
+    posts: (beforeFinal?: PostPageEnrichment) =>
+      list(dependencies, threadId, context, cursor, limit, root, finishRoot, beforeFinal),
+  };
+}
+
 async function list(
   dependencies: ContentReadDependencies,
   threadId: string,
   context: ReadContext,
   cursor: string | undefined,
   limit: number,
-  beforeFinal?: (entries: readonly PostEntry[]) => Promise<void>,
+  root: Anchored<ThreadView>,
+  finishRoot: Parameters<RetainContentRead<ThreadView>>[0],
+  beforeFinal?: PostPageEnrichment,
 ): Promise<Page<PostEntry>> {
   const clock = dependencies.clock;
-  if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Page limit must be 1 to 100');
-  let finishRoot!: Parameters<RetainContentRead<ThreadView>>[0];
-  const root = await readThread(dependencies, threadId, context, (finish) => {
-    finishRoot = finish;
-  });
-  if (!root.value) throw new ContentNotFoundError();
   const binding = threadPostsCursorBinding(threadId, context.actor);
   let after: Key | null = null;
   if (cursor !== undefined) {
@@ -3364,7 +3424,8 @@ export async function listThreadPosts(
   limit = 100,
   beforeFinal?: (entries: readonly PostEntry[]) => Promise<void>,
 ): Promise<Page<PostEntry>> {
-  return (await list(dependencies, threadId, context, cursor, limit, beforeFinal)) as Page<PostEntry>;
+  const selected = await prepareThreadPostPage(dependencies, threadId, context, cursor, limit);
+  return selected.posts(beforeFinal);
 }
 export async function listPostRevisions(
   dependencies: ContentReadDependencies,
@@ -4315,8 +4376,11 @@ async function prepareEditionSourceAuthority(
   const realmAllowed = async () =>
     !realmId ||
     (
-      await snapshot(dependencies, realmId, context, async (client) =>
-        (await realmValid(client)) && (await realmCheck!(client, time)),
+      await snapshot(
+        dependencies,
+        realmId,
+        context,
+        async (client) => (await realmValid(client)) && (await realmCheck!(client, time)),
       )
     ).value;
   // Native pending erasure is checked at the creator's independently anchored home.

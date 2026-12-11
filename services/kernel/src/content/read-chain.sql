@@ -1,5 +1,7 @@
 -- Each branch is an exact route/identity probe. Boards are always invoked on
 -- their own independently anchored connection, never joined to thread storage.
+-- Ordinary opening and thread_post observations return the two linked
+-- metadata rows together. Only a separate revision read may select bytes.
 WITH input AS NOT MATERIALIZED (
   SELECT :route::integer AS route, :id::uuid AS id, :kind::text AS kind,
          :thread_id::uuid AS thread_id, :include_body::boolean AS include_body
@@ -24,8 +26,9 @@ SELECT 'thread', t.thread_id, t.thread_id, t.board_id, NULL::uuid, t.author_acco
        NULL::timestamptz, t.kind, NULL::text, NULL::jsonb, NULL::uuid, NULL::timestamptz, false, NULL::uuid,
        NULL::text, NULL::uuid, t.publication_place_id, t.question,
        to_char(t.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
-FROM input i JOIN content.thread t ON t.route=i.route AND t.thread_id=i.id
-WHERE i.kind='thread'
+FROM input i JOIN content.thread t ON t.route=i.route
+  AND t.thread_id=CASE WHEN i.kind='thread' THEN i.id ELSE i.thread_id END
+WHERE i.kind IN ('thread','opening','thread_post')
 UNION ALL
 SELECT 'post', p.post_id, p.thread_id, NULL::uuid, p.reply_to_post_id, p.author_account_id,
        p.head_revision_id, NULL::uuid, NULL::text, p.visibility, p.security_revision::text,
@@ -34,14 +37,17 @@ SELECT 'post', p.post_id, p.thread_id, NULL::uuid, p.reply_to_post_id, p.author_
        NULL::text, NULL::text, NULL::jsonb, NULL::uuid, p.deleted_at,
        p.purge_started_at IS NULL AND NOT p.purge_completed AND h.availability='available', d.decision_id,
        rr.mode, rr.decision_id, NULL::uuid, NULL::boolean, NULL::text
-FROM input i JOIN content.post p ON p.route=i.route AND p.post_id=i.id AND p.thread_id=i.thread_id
+FROM input i JOIN content.post p ON p.route=i.route AND p.thread_id=i.thread_id
+  AND p.post_id=CASE WHEN i.kind='opening' THEN (
+    SELECT t.first_post_id FROM content.thread t WHERE t.route=i.route AND t.thread_id=i.thread_id
+  ) ELSE i.id END
 JOIN content.revision h ON h.route=i.route AND h.thread_id=p.thread_id
   AND h.post_id=p.post_id AND h.revision_id=p.head_revision_id
 LEFT JOIN content.post_revision_restriction rr ON rr.route=p.route AND rr.revision_id=p.head_revision_id
   AND rr.lifted_at IS NULL
 LEFT JOIN content.moderation_decision d ON d.route=p.route AND d.target_kind='post'
   AND d.target_id=p.post_id AND d.security_revision=p.security_revision
-WHERE i.kind='post'
+WHERE i.kind IN ('post','opening','thread_post')
 UNION ALL
 SELECT 'revision', r.revision_id, r.thread_id, r.board_id, r.post_id, NULL::uuid,
        NULL::uuid, NULL::uuid, NULL::text, NULL::text, NULL::text,

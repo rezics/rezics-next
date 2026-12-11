@@ -3,6 +3,8 @@ import { fromPlainText } from '@rezics/document';
 import { routeOf } from '../../src/route/route.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import counts from '../../src/content/reaction-count-page.sql';
+import { readPostMetadata, type NativePostMetadata, type RetainContentRead } from '../../src/content/reads.ts';
+import chain from '../../src/content/read-chain.sql';
 import posts from '../../src/content/read-post-batch.sql';
 import revisions from '../../src/content/read-revision-batch.sql';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
@@ -25,6 +27,39 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
   };
   try {
     const top = await create('Root reply');
+    // The catalogue and chapter metadata readers require the exact opening
+    // revision at both observations, without selecting the document body.
+    const threadId = world.mainTarget.threadId;
+    const openingId = world.mainTarget.postId;
+    const header = await world.call('GET', '/v1/threads/' + threadId);
+    expect(header.response.status, header.text).toBe(200);
+    const revisionId: string = header.value!.thread.firstPost.revisionId;
+    const deps = { pool, clock: () => new Date(), access: world.system.access, tokens: world.system.tokenKeys };
+    const guestContext = { actor: { kind: 'anonymous' as const }, deadline: Date.now() + 30_000 };
+    const metadata = observeSql(pool);
+    try {
+      let finish!: Parameters<RetainContentRead<NativePostMetadata>>[0];
+      const initial = await readPostMetadata(deps, threadId, openingId, guestContext, revisionId, (check) => {
+        finish = check;
+      });
+      expect(initial.value).toMatchObject({ id: openingId, threadId, revisionId, documentKind: 'opening' });
+      expect(initial.value).not.toHaveProperty('body');
+      expect((await finish()).value).toEqual(initial.value);
+      const probes = metadata.records.filter(({ statement }) => statement === chain.sql);
+      const linked = probes.filter(({ parameters }) => parameters[chain.params.indexOf('kind')] === 'thread_post');
+      expect(linked).toHaveLength(3);
+      for (const { parameters } of linked) {
+        expect(parameters[chain.params.indexOf('id')]).toBe(openingId);
+        expect(parameters[chain.params.indexOf('thread_id')]).toBe(threadId);
+      }
+      expect(probes.every(({ parameters }) => parameters[chain.params.indexOf('include_body')] === false)).toBe(true);
+      const revisions = probes.filter(({ parameters }) => parameters[chain.params.indexOf('kind')] === 'revision');
+      expect(revisions).toHaveLength(3);
+      for (const { parameters } of revisions) expect(parameters[chain.params.indexOf('id')]).toBe(revisionId);
+      expect((await readPostMetadata(deps, threadId, top.id, guestContext, revisionId)).value).toBeNull();
+    } finally {
+      await metadata.close();
+    }
     const parent = await create('Intermediate parent', top.id);
     const firstChild = await create('First nested reply', parent.id);
     const secondChild = await create('Second nested reply', parent.id);
@@ -45,6 +80,17 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       expect(before.response.status, before.text).toBe(200);
       expect(before.value?.posts).toMatchObject([firstChild, secondChild, free]);
       expect(before.value?.next).toBeNull();
+      const linked = trace.records.filter(
+        ({ statement, parameters }) =>
+          statement === chain.sql &&
+          ['opening', 'thread_post'].includes(String(parameters[chain.params.indexOf('kind')])),
+      );
+      expect(linked.some(({ parameters }) => parameters[chain.params.indexOf('kind')] === 'opening')).toBe(true);
+      expect(linked.some(({ parameters }) => parameters[chain.params.indexOf('kind')] === 'thread_post')).toBe(true);
+      for (const { parameters } of linked) {
+        expect(parameters[chain.params.indexOf('include_body')]).toBe(false);
+        expect(parameters[chain.params.indexOf('thread_id')]).toBe(world.mainTarget.threadId);
+      }
       const buyers = trace.records.filter(({ statement }) => statement.includes("content_post->'benefit'"));
       // Only selected posts receive a buyer probe. Both off-page parents need ordinary, independent access.
       expect(buyers).toHaveLength(6);
@@ -135,6 +181,36 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
     expect(guest.value?.posts[2]).toMatchObject({ id: parent.id, availability: 'withheld', body: null, sha256: null });
     expect(guest.text).not.toContain('Intermediate parent');
     expect(guest.text).not.toContain('viewerReaction');
+
+    // Reusing the enclosing root for interval selection cannot carry it across
+    // a reaction read. The second observation must conceal a withdrawn thread.
+    const removal = observeSql(pool);
+    const block = removal.hold({ statement: counts.sql }, 'after');
+    const reading = world.call('GET', `/v1/threads/${threadId}/reading-page`);
+    try {
+      await Promise.race([
+        block.entered,
+        reading.then((result) => {
+          throw new Error(`Reading page returned ${result.response.status} before reaction hydration`);
+        }),
+      ]);
+      await world.command(
+        'POST',
+        `/v1/threads/${threadId}:takeDown`,
+        { reason: 'Withdraw during reading' },
+        {
+          bearer: world.governance.bearer,
+          expectedStatus: 200,
+        },
+      );
+    } finally {
+      block.release();
+      await removal.close();
+    }
+    const hidden = await reading;
+    expect(hidden.response.status, hidden.text).toBe(404);
+    expect(hidden.text).not.toContain('Still visible');
+    expect(hidden.value).not.toHaveProperty('thread');
   } finally {
     await world.system.close();
   }
