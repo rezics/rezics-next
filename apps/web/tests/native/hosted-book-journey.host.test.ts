@@ -396,7 +396,16 @@ nativeTest(
       const beforeDirect = (await trace()).length;
       await page.goto(direct.href, { waitUntil: 'domcontentloaded' });
       await hydrate(page);
-      await exactBody.waitFor({ state: 'visible' });
+      try {
+        await exactBody.waitFor({ state: 'visible' });
+      } catch (cause) {
+        const requests = (await trace()).slice(beforeDirect).map(({ url, responseStatus }) => ({
+          path: url.split('?')[0],
+          status: responseStatus,
+        }));
+        const statuses = await page.locator('main [role="status"]').allTextContents();
+        throw new Error(`Direct chapter did not render ${JSON.stringify({ requests, statuses })}`, { cause });
+      }
       expect(await action.count()).toBe(0);
       expect(subjectReads((await trace()).slice(beforeDirect), control.subjectId)).toEqual([]);
 

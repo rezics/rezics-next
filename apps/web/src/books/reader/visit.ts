@@ -13,7 +13,6 @@ export type HostedBookVisit =
   | Readonly<{ state: 'catalogues'; page: HostedDiscoveryPage; sessionReader?: string }>
   | Readonly<{
       state: 'ready';
-      sessionReader?: string;
       subjectId?: string;
       epubExportHref?: string;
       narrataPlayHref?: string;

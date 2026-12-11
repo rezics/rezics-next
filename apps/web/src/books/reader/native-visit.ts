@@ -50,7 +50,6 @@ export const readHostedBookVisit = createServerFn({ method: 'GET' })
       (env as ChapterPrintBinding).HOSTED_BOOK_PRINT_OFFER,
     );
     if (visit.state !== 'ready') return visit;
-    if (subject) visit = { ...visit, sessionReader: subject };
     const release = visit.address.publication.releaseRevisionId;
     const narrata = env as NarrataBookBinding;
     if (

@@ -188,6 +188,7 @@ nativeTest(
     await chosen.waitFor();
     timing('Work to available catalogues', performance.now() - started);
     started = performance.now();
+    const beforeChoice = stack.kernelRequests().length;
     await chosen.click();
     const reader = page.locator('[data-slot="hosted-book-reader"]');
     const chapter = reader
@@ -208,8 +209,14 @@ nativeTest(
         outline: document.querySelector('main [data-slot="book-outline"]') !== null,
         statuses: [...document.querySelectorAll('main [role="status"]')].map((element) => element.textContent?.trim()),
       }));
+      await stack.syncKernelRequests();
+      const requests = stack
+        .kernelRequests()
+        .slice(beforeChoice)
+        .filter(({ fixtureRequest }) => !fixtureRequest)
+        .map(({ url, responseStatus }) => ({ path: url.split('?')[0], status: responseStatus }));
       throw new Error(
-        `Cannot open the published chapter: ${JSON.stringify({ ...state, rootStatus: root.status, rootItems: root.data?.items.map(({ kind, availability }) => ({ kind, availability })) })}`,
+        `Cannot open the published chapter: ${JSON.stringify({ ...state, requests, rootStatus: root.status, rootItems: root.data?.items.map(({ kind, availability }) => ({ kind, availability })) })}`,
         { cause: error },
       );
     }
