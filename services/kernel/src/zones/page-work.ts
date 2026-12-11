@@ -142,7 +142,7 @@ export async function zonePageWork(deps: { pool: Pool; tokens: KeyRing; clock: (
     replay,
     progress,
     finish,
-    async complete(key: string, read: ZoneReplayPosition, following?: ZonePagePosition) {
+    async complete(key: string, read: ZoneReplayPosition, following?: ZonePagePosition, completed?: ZonePagePosition) {
       if (replay) return replay.next;
       if (!anchor) {
         if (following) return progress(following);
@@ -152,7 +152,9 @@ export async function zonePageWork(deps: { pool: Pool; tokens: KeyRing; clock: (
       const next = following ? await token() : null;
       const { basis, rows, exhausted } = read;
       await store({
-        reads: following?.reads ?? {},
+        // Reopening the terminal window still needs the companion reads' locators for fresh disclosure.
+        reads:
+          following?.reads ?? Object.fromEntries(Object.entries(completed?.reads ?? {}).filter(([id]) => id !== key)),
         ...(previous ? { predecessor: previous } : {}),
         replay: {
           locator: anchor,

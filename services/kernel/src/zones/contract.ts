@@ -1,6 +1,8 @@
 import { memoizedValue } from '../memoized.ts';
 import {
   APPEARANCE,
+  MAX_BOOK_FILTERS,
+  MAX_BOOK_GROUPS,
   MAX_ZONE_PAGES,
   MAX_ZONE_SCOPE,
   MAX_ZONE_DIRECTORY_SECTIONS,
@@ -169,22 +171,53 @@ const pageLanguagesSchema = t.Array(
   { minItems: 1, maxItems: 8, uniqueItems: true },
 );
 
+export const BOOK_CLASSIFICATION_LIMIT = 16;
+const bookKey = t.String({ pattern: '^[A-Za-z0-9_-]{1,64}(?![\\s\\S])' });
+const bookId = t.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])' });
+const bookFilter = {
+  node: bookKey,
+  property: t.Union([t.Literal('schema:keywords'), t.Literal('schema:genre')]),
+  scheme: bookId,
+  concept: bookId,
+};
+const bookSelection = t.Object(
+  {
+    tabs: t.Optional(t.Record(bookKey, bookKey, { ...closed, maxProperties: MAX_BOOK_GROUPS })),
+    filters: t.Optional(t.Array(t.Object(bookFilter, closed), { maxItems: MAX_BOOK_FILTERS, uniqueItems: true })),
+  },
+  closed,
+);
+
 export function ZonePageRequestSchema() {
   return memoizedValue(ZonePageRequestSchema, () =>
     t.Object(
       {
         target: pageTargetSchema(),
         languages: t.Optional(pageLanguagesSchema),
+        selection: t.Optional(bookSelection),
         geoClusters: t.Optional(geoScopedClusterRequestSchema),
       },
-      closed,
+      {
+        ...closed,
+        if: { required: ['selection'] },
+        then: { properties: { target: { required: ['route'] }, geoClusters: false } },
+      },
     ),
   );
 }
 
 /** The existing common page response with a top-level public Zone shell. */
 export function ZonePageResponseSchema() {
-  return memoizedValue(ZonePageResponseSchema, () => extendPageResponseSchema({ zone: ZonePublicSchema() }));
+  return memoizedValue(ZonePageResponseSchema, () =>
+    extendPageResponseSchema({
+      zone: ZonePublicSchema(),
+      classifications: t.Optional(
+        t.Array(t.Object({ ...bookFilter, label: t.String({ minLength: 1 }) }, closed), {
+          maxItems: BOOK_CLASSIFICATION_LIMIT,
+        }),
+      ),
+    }),
+  );
 }
 
 // Keep the shared CompositionDocument envelope; resource commands apply validateZoneConfiguration
