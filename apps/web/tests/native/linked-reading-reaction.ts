@@ -1,7 +1,43 @@
 import { expect } from 'bun:test';
-import type { Page } from 'playwright';
+import type { Locator, Page, Response } from 'playwright';
 import { problemCode } from './book-catalogue-browser.ts';
 import type { NativeWebStack } from './stack.ts';
+
+/** Wait for the reader's actual voted command, keeping disabled controls and unissued commands observable. */
+export async function clickVote(page: Page, choice: Locator, device: string) {
+  const states: { status: number; command: boolean }[] = [];
+  const observe = (response: Response) => {
+    const request = response.request();
+    if (request.method() !== 'POST' || states.length >= 12) return;
+    states.push({ status: response.status(), command: !!request.headers()['idempotency-key'] });
+  };
+  page.on('response', observe);
+  try {
+    await choice.and(page.locator('button:enabled:not([aria-disabled="true"])')).waitFor({ state: 'visible' });
+    const [response] = await Promise.all([
+      page.waitForResponse((r) => r.request().method() === 'POST' && !!r.request().headers()['idempotency-key']),
+      device === 'phone' ? choice.tap() : choice.click(),
+    ]);
+    expect(await response.finished()).toBeNull();
+    expect(response.ok()).toBe(true);
+    return response;
+  } catch (error) {
+    const votes = await choice
+      .evaluateAll((nodes) =>
+        nodes.map((element) => ({
+          disabled: element.matches(':disabled') || element.getAttribute('aria-disabled') === 'true',
+          pressed: element.getAttribute('aria-pressed'),
+          unavailable: !!element.closest('[data-slot="vote-unavailable"]'),
+          active: document.activeElement === element,
+        })),
+      )
+      .catch(() => []);
+    console.info('linked-reading-vote-failure', JSON.stringify({ device, votes, states }));
+    throw error;
+  } finally {
+    page.off('response', observe);
+  }
+}
 
 /** One real click per transition. Local pressed state, response end and exact private readback are distinct clocks. */
 export async function voteOnReply(stack: NativeWebStack, page: Page, id: string, device: string) {
@@ -46,12 +82,7 @@ export async function voteOnReply(stack: NativeWebStack, page: Page, id: string,
       },
       { mark, value },
     );
-    const [response] = await Promise.all([
-      page.waitForResponse((r) => r.request().method() === 'POST' && !!r.request().headers()['idempotency-key']),
-      choice.click(),
-    ]);
-    expect(await response.finished()).toBeNull();
-    expect(response.ok()).toBe(true);
+    const response = await clickVote(page, choice, device);
     const timing = response.request().timing();
     const current = await read();
     const privateRead = await page.evaluate((name) => performance.measure(name + '-private', name).duration, mark);

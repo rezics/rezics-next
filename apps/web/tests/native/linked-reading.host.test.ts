@@ -41,6 +41,7 @@ async function contextFor({ device, member }: View) {
     hasTouch: phone,
   });
   if (member) {
+    await stack.authPersona('bob', 'renew');
     const journey = await auth.signIn('bob', { context, sessionOnly: true });
     await journey.continueOnPage().close();
   }
@@ -154,6 +155,16 @@ async function timed(
         locations: requests.filter((r) => r.url.split('?')[0]?.endsWith('/location')).length,
         readingPages: requests.filter((r) => r.url.split('?')[0]?.endsWith('/reading-page')).length,
         failures: requests.filter((r) => (r.responseStatus ?? 0) >= 400).map((r) => r.responseStatus),
+        ...(!ok && {
+          paths: requests.slice(0, 30).map((r) => ({
+            method: r.method,
+            route: r.url
+              .split('?')[0]!
+              .replace(/[a-f0-9-]{32,}/g, ':id')
+              .slice(0, 100),
+            status: r.responseStatus,
+          })),
+        }),
       }),
     );
   }
@@ -231,9 +242,14 @@ async function readCharacter(page: Page, view: View, visit: number) {
     await page.waitForURL((url) => url.pathname === work.path);
     await visible(page.getByText(work.label, { exact: true }));
   });
-  await timed(page, trial, 'cast-credit', async () => {
+  await timed(page, trial, 'characters', async () => {
     await openView(page, work.id, 'characters');
     await visible(page.locator(`main a[href*="/subjects/${character.id}/"]`));
+  });
+  await timed(page, trial, 'cast-credit', async () => {
+    await page.goBack({ waitUntil: 'commit' });
+    await page.waitForURL((url) => url.pathname === work.path);
+    await openView(page, work.id, 'credits');
     await visible(page.locator(`main a[href*="/subjects/${cast.id}/"]`));
   });
   await timed(page, trial, 'return-to-appearances', async () => {

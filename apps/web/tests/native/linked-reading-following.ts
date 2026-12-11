@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 import type { Page } from 'playwright';
 import { publishCharacterThread, type ReadingFixture } from './linked-reading-fixture.ts';
+import { clickVote } from './linked-reading-reaction.ts';
 import { fixtureKey, nativeFollowingJson } from './native-following-fixture.ts';
 import type { NativeWebStack } from './stack.ts';
 
@@ -15,6 +16,8 @@ type Step = (action: string, run: () => Promise<void>) => Promise<void>;
 
 /** The fixture author publishes after the follow. Only production delivery can fill this reader's inbox. */
 export async function prepareFollowing(stack: NativeWebStack, fixture: ReadingFixture) {
+  // These setup identities may outlive their original short-lived bearer during the public browser matrix.
+  for (const actor of ['governor', 'alice', 'bob']) await stack.authPersona(actor, 'renew');
   await nativeFollowingJson(stack, 'governor', '/v1/platform/exposure/personal_library:open', {
     method: 'POST',
     key: fixtureKey(),
@@ -131,11 +134,7 @@ export async function followAndReturn(
     const choice = page
       .locator(`#post-${target.firstPost.id} [data-slot="reactions"] button[aria-label^="Upvote"]`)
       .first();
-    const [response] = await Promise.all([
-      page.waitForResponse((r) => r.request().method() === 'POST' && !!r.request().headers()['idempotency-key']),
-      choice.click(),
-    ]);
-    expect(await response.finished()).toBeNull();
+    await clickVote(page, choice, device);
     const current = await nativeFollowingJson<{ thread: { viewerReaction: string | null } }>(
       stack,
       'bob',
@@ -148,13 +147,13 @@ export async function followAndReturn(
     await first();
     const row = rows.filter({ has: page.getByRole('link', { name: target.title, exact: true }) });
     const selected = row.locator('button[aria-label^="Upvote"][aria-pressed="true"]');
-    await selected.first().waitFor({ state: 'visible' });
     await frame(page);
     const after = await position();
     console.info(
       'linked-reading-return',
       JSON.stringify({ device, visit, before, after, deltaPx: after.top - before.top }),
     );
+    await selected.first().waitFor({ state: 'visible' });
     expect(after.inView).toBe(true);
     if (before.focused) expect(after.focused).toBe(true);
   });
