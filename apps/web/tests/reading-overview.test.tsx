@@ -269,6 +269,26 @@ test('community destinations retain population and return, distinguish supplied 
     .replace(/\s+/g, ' ')
     .trim();
   expect(text).toBe('Join the conversation Discussion 0 Reviews Lists 1,234+');
+  expect(html).not.toContain('/questions');
+  const zone = renderToStaticMarkup(
+    <ReadingCommunity
+      {...navigation}
+      realm={undefined}
+      base="/en/zones/books/subjects/work"
+      tabs={[{ view: 'discussion' }]}
+    />,
+  );
+  expect(zone).not.toContain('/questions');
+  const closed = renderToStaticMarkup(
+    <ReadingCommunity
+      base={base}
+      locale="en"
+      labels={viewTabLabels()}
+      tabs={[{ view: 'discussion' }]}
+      community={{ regions: { discussion: { state: 'closed' } }, authors: {}, now: '2026-10-24T01:00:00Z' }}
+    />,
+  );
+  expect(closed).not.toContain('/questions');
   expect(renderToStaticMarkup(<ReadingCommunity {...navigation} tabs={[{ view: 'details' }]} />)).toBe('');
 });
 
@@ -287,6 +307,8 @@ test('reading overviews leave review previews to the mounted review section', as
     const community = /<nav\b[^>]*data-slot="reading-community"[^>]*>[\s\S]*?<\/nav>/.exec(html)?.[0];
     expect(html).toContain('data-slot="review-list"');
     expect(community).toContain('data-view="discussion"');
+    expect(community).toMatch(/href="\/en\/subjects\/[^"]+\/questions"/);
+    expect(community).toContain(m.subject_questions());
     expect(community).not.toContain('data-view="reviews"');
   }
 });

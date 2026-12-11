@@ -443,6 +443,7 @@ export function SubjectCommunityRegion({
   subject,
   locale,
   href,
+  questionsHref,
   paged = false,
   node,
   currentHref,
@@ -459,6 +460,7 @@ export function SubjectCommunityRegion({
   subject: { id: string; label: string };
   locale: string;
   href: string;
+  questionsHref?: string | null;
   paged?: boolean;
   node?: string;
   currentHref?: string;
@@ -650,9 +652,16 @@ export function SubjectCommunityRegion({
           {title}
         </StreamHeading>
         {!bookReviews && !paged && region.state === 'ready' && (
-          <a data-slot="see-all" className={actionClass} href={href}>
-            {m.home_see_all({}, options)}
-          </a>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 [&_a]:min-h-11">
+            {!review && questionsHref && (
+              <a className={actionClass} href={questionsHref}>
+                {m.subject_questions({}, options)}
+              </a>
+            )}
+            <a data-slot="see-all" className={actionClass} href={href}>
+              {m.home_see_all({}, options)}
+            </a>
+          </div>
         )}
       </div>
       {bookReviews && region.state === 'ready' && (
