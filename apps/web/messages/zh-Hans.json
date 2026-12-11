@@ -11416,6 +11416,7 @@
   "search_input_restart_request": "清除此请求并重新开始",
   "search_input_submitted_value": "提交的值",
   "search_kind_choice": "类型为 {value} 的结果",
+  "rw_search_other_types": "其他结果类型",
   "search_kind_navigation_all": "全部",
   "search_kind_navigation_more": "在筛选中选择更多结果类型。",
   "search_kind_navigation_selected": "已选结果类型：{kinds}",

@@ -11693,6 +11693,7 @@
   "search_input_restart_request": "Clear this request and start again",
   "search_input_submitted_value": "Submitted value",
   "search_kind_choice": "Results for Type {value}",
+  "rw_search_other_types": "Other result types",
   "search_kind_navigation_all": "All",
   "search_kind_navigation_more": "Choose more result types in Filters.",
   "search_kind_navigation_selected": "Selected result types: {kinds}",

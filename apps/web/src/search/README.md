@@ -24,6 +24,19 @@ or listeners. Crossing the compact breakpoint while editing preserves the input 
 keeps numeric result scroll offsets for the most recent twelve history entries, keyed by entry and reader.
 Returning from a result restores its offset when the panel content can scroll to it.
 
+Mixed results show **All** and up to three exact type links in two columns on narrow panels and four on wider
+panels. Reserve places for committed selections, then Book, Account and Person when returned, then the remaining
+page order. **Other result types** reveals the remaining links in place, including before hydration. Labels
+wrap in their own column. A single current destination has a check and `aria-current`. Multiple selections
+stay visible together with no single current link.
+If the metadata page lacks a selected type, retain its exact ID. Omit the group when only **All** would remain.
+
+Each link replaces only the committed kinds and clears the hit cursor. Keep the host address, ordinary modified
+clicks and the existing Search history and focus handoffs. Opening the disclosure makes no request. Use **Filters**
+to combine types or request more metadata. Verify keyboard narrowing, Back to the original cursor and
+multi-selection on phone in `tests/search-result-kind-navigation.test.ts`. Check Mixed Cards and More Kind
+Metadata under Discover/Search/Header Results at 390 and 1280 pixels.
+
 Result-kind traversal is keyed by the query, locale and initial discovery checkpoint (`as_of`); a changed checkpoint
 starts a fresh traversal. Mixed DiscoveryResults copy (unnamed-account fallback, verified-as text, empty and recovery
 messages, and recovery actions) uses the region's supplied locale. DiscoveryKinds chrome, labels, progress and failure

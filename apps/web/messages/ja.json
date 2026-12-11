@@ -11393,6 +11393,7 @@
   "search_input_restart_request": "リクエストを消去してやり直す",
   "search_input_submitted_value": "送信された値",
   "search_kind_choice": "タイプ {value} の結果",
+  "rw_search_other_types": "その他の結果タイプ",
   "search_kind_navigation_all": "すべて",
   "search_kind_navigation_more": "フィルターでほかの結果タイプも選べます。",
   "search_kind_navigation_selected": "選択中の結果タイプ：{kinds}",

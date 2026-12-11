@@ -11393,6 +11393,7 @@
   "search_input_restart_request": "Effacer cette requête et recommencer",
   "search_input_submitted_value": "Valeur envoyée",
   "search_kind_choice": "Résultats pour le type {value}",
+  "rw_search_other_types": "Autres types de résultats",
   "search_kind_navigation_all": "Tous",
   "search_kind_navigation_more": "Choisissez d’autres types de résultats dans les filtres.",
   "search_kind_navigation_selected": "Types de résultats sélectionnés : {kinds}",

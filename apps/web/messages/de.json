@@ -11393,6 +11393,7 @@
   "search_input_restart_request": "Anfrage löschen und neu starten",
   "search_input_submitted_value": "Übermittelter Wert",
   "search_kind_choice": "Ergebnisse für den Typ {value}",
+  "rw_search_other_types": "Weitere Ergebnistypen",
   "search_kind_navigation_all": "Alle",
   "search_kind_navigation_more": "Weitere Ergebnistypen unter „Filter“ auswählen.",
   "search_kind_navigation_selected": "Ausgewählte Ergebnistypen: {kinds}",
