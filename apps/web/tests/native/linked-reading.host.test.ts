@@ -1,4 +1,5 @@
 import { expect } from 'bun:test';
+import { voteOnReply } from './linked-reading-reaction.ts';
 import type { BrowserContext, Locator, Page } from 'playwright';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
@@ -33,13 +34,13 @@ let windows: ReplyWindow[];
 
 async function contextFor({ device, member }: View) {
   const phone = device === 'phone';
-  const context = await auth.newContext(member ? 'alice' : 'anonymous', {
+  const context = await auth.newContext(member ? 'bob' : 'anonymous', {
     viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 850 },
     isMobile: phone,
     hasTouch: phone,
   });
   if (member) {
-    const journey = await auth.signIn('alice', { context, sessionOnly: true });
+    const journey = await auth.signIn('bob', { context, sessionOnly: true });
     await journey.continueOnPage().close();
   }
   const source = await context.newPage();
@@ -303,6 +304,26 @@ for (const view of views) {
           }
         }
         expect(failures).toEqual([]);
+      },
+      lifecycle,
+    );
+  }
+
+  if (view.member) {
+    nativeTest(
+      `R ${name} sets, changes and clears one visible reply vote`,
+      180_000,
+      async () => {
+        const context = await contextFor(view);
+        try {
+          const page = await instrument(context);
+          const target = windows.at(-1)!;
+          await open(page, target.path);
+          await ready(page, true);
+          await voteOnReply(stack, page, target.target.id, view.device);
+        } finally {
+          await context.close();
+        }
       },
       lifecycle,
     );

@@ -145,7 +145,7 @@ export async function prepareLinkedReading(
         headers: headers(),
         body: JSON.stringify({
           placeId: realmId,
-          subjectId: catalogue.character.id,
+          subjectIds: [catalogue.character.id],
           title,
           body: fromPlainText('Which route does Mara take?'),
           licence,
