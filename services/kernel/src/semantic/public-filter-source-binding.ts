@@ -2554,7 +2554,7 @@ export function createNativePublicFilterSourceBinding(
       receipt,
     };
   }
-  function ordinaryMixedAdvance(state: RepairState): boolean {
+  function ordinaryRepairAdvance(state: RepairState): boolean {
     return (
       state.phase === 'advance' &&
       state.owner !== 'accounts' &&
@@ -2573,14 +2573,14 @@ export function createNativePublicFilterSourceBinding(
     );
   }
 
-  function repairProjectionState(record: RepairRecord, mixed: boolean): RepairState {
+  function repairProjectionState(record: RepairRecord, fusedAdvanceAllowed: boolean): RepairState {
     const { input } = record;
     const version = record.output?.advancedVersion;
     if (version === undefined) {
       if (input.phase !== 'project') throw new BindingError('binding_mismatch');
       return input;
     }
-    if (!mixed || !ordinaryMixedAdvance(input) || typeof version !== 'bigint')
+    if (!fusedAdvanceAllowed || !ordinaryRepairAdvance(input) || typeof version !== 'bigint')
       throw new BindingError('binding_mismatch');
     return { ...input, phase: 'project', version };
   }
@@ -2892,6 +2892,7 @@ export function createNativePublicFilterSourceBinding(
     });
     if (heldBirth !== undefined && !originalSubject) throw new BindingError('binding_mismatch');
     const mixed = 'representation' in bootstrap.definition.capture;
+    const fusedAdvanceAllowed = mixed || stockSubjectRepairAdvance(joined.cut, originalSubject);
     const keys = { bootstrap: id, execution: request.execution, predecessor: request.frontier ?? '' };
     const retainedLink =
       originalSubject || (mixed && request.frontier !== null)
@@ -3217,7 +3218,7 @@ export function createNativePublicFilterSourceBinding(
         }
       } else if (state.phase === 'advance' && replay?.output?.advancedVersion !== undefined) {
         // The projection's final native home check reopens the exact committed command.
-        next = repairProjectionState(replay, mixed);
+        next = repairProjectionState(replay, fusedAdvanceAllowed);
       } else if (state.phase === 'advance') {
         const route = routeOf(state.subject!);
         if (route === null || partitionOf(route) !== state.partition) throw new BindingError('binding_mismatch');
@@ -3288,8 +3289,8 @@ export function createNativePublicFilterSourceBinding(
         };
       }
       const advanceAndProject =
-        mixed &&
-        ordinaryMixedAdvance(state) &&
+        fusedAdvanceAllowed &&
+        ordinaryRepairAdvance(state) &&
         (replay
           ? replay.output?.advancedVersion !== undefined
           : request.homeLimit === repairHomeBatchLimit && request.inputLimit === 64);
@@ -5267,6 +5268,10 @@ export function createNativePublicFilterSourceBinding(
     );
   }
 
+  function stockSubjectRepairAdvance(cut: Awaited<ReturnType<typeof loadBootstrap>>, originalSubject: boolean) {
+    return originalSubject && cut.row.ack_protocol === 0 && cut.row.subscription_protocol === 0;
+  }
+
   type RepairReadScope = {
     input: Omit<NativeSourceRepairStepRead, 'predecessor'>;
     deadline: number;
@@ -5554,7 +5559,7 @@ export function createNativePublicFilterSourceBinding(
           if (record.output || record.account || receiptDigests.length) throw new BindingError('binding_mismatch');
           expected = { ...record.input, heldPageStart: record.input.partition, phase: 'scan' };
         } else if (record.output) {
-          const project = repairProjectionState(record, mixed);
+          const project = repairProjectionState(record, mixed || stockSubjectRepairAdvance(cut, originalSubject));
           if (
             project.subject === null ||
             !record.output.request ||
@@ -5977,7 +5982,11 @@ export function createNativePublicFilterSourceBinding(
         const receiptDigests = unpackRepairLocatorDigests(row.repair_locator_digests, row.input_limit);
         const record = decode<RepairRecord>(row.state);
         if (!record.output || row.complete) throw new BindingError('binding_mismatch');
-        const project = repairProjectionState(record, 'representation' in cut.definition.capture);
+        const project = repairProjectionState(
+          record,
+          'representation' in cut.definition.capture ||
+            stockSubjectRepairAdvance(cut, boundSubjectPublication(cut, { execution, queried: joined.queried })),
+        );
         // Resolve the exact original native projection input and allowance. A freshly generated build,
         // changed continuation, newer Source position or equivalent caller body fails the digest check.
         const page = await readRetainedPublicFilterProjectionPage(

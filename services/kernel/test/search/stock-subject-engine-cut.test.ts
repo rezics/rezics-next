@@ -109,6 +109,15 @@ test.each([false, true])(
       expect(active).toMatchObject({ id: original.id, target: original.target, uuid: original.uuid, drained: true });
       expect(active.exactCut).toBe(!change);
       if (refusedPass) expect(BigInt(active.pass)).toBeGreaterThan(BigInt(refusedPass));
+      const { rows: fused } = await fixture.inspect<{ verified: boolean; allowance: number }>(
+        `SELECT s.verified_root IS NOT NULL AS verified,s.input_limit AS allowance
+         FROM semantic.public_filter_repair_step s
+         WHERE s.partition_no=0 AND s.execution=$1
+           AND semantic.public_filter_native_json(s.state::jsonb)#>>'{output,advancedVersion}' IS NOT NULL`,
+        [original.id],
+      );
+      expect(fused.length).toBeGreaterThan(0);
+      for (const page of fused) expect(page).toEqual({ verified: true, allowance: 64 });
       const alias = subjectAlias(prefix);
       const identity = await search.request<Record<string, { settings: { index: { uuid: string } } }>>(
         'GET',
