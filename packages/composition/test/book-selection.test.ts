@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test';
 import { Compile } from 'typebox/schema';
 import { bundledRelease } from '../../definitions/src/bundled.ts';
 import {
+  BOOK_THEMED_PREVIEW_LIMIT,
   BookSelectionError,
   bookFeedFilter,
   compositionSchema,
@@ -13,12 +14,14 @@ import {
   PageReadLimitError,
   parseBookSelection,
   planReads,
+  readCost,
   platformRegistry,
   selectBookPage,
   validateComposition,
   validateDocumentFilters,
   walkStructuralContent,
   type BookEditorialProps,
+  type BookFeedRead,
   type BookFilter,
   type BookSelection,
   type BookTab,
@@ -274,4 +277,75 @@ test('the exported schema binds a tab to a bounded node key and retains the edit
   expect(validator.Check(page(tabs('group', list('a'))))).toBe(false);
   const component = platformRegistry.components.find((item) => item.type === 'BookTabs');
   expect(component?.props).toMatchObject({ properties: { active: { '~safety': 'plainText', maxLength: 64 } } });
+});
+
+test('Book feeds budget each returned chapter or review together with its work', () => {
+  function slots(order: BookFeedRead['order']) {
+    return readCost({ kind: 'bookFeed', source: 'works', order, limit: 6 });
+  }
+  expect(slots('latestChapters')).toBe(12);
+  expect(slots('updated')).toBe(12);
+  expect(slots('recentReviews')).toBe(12);
+  expect(slots('newSerials')).toBe(6);
+  expect(slots('new')).toBe(6);
+  expect(slots('recentlyCompleted')).toBe(6);
+  expect(slots('topRatedCompleted')).toBe(6);
+});
+
+test('editorial slots include chapter targets, linked Collections and each native occurrence preview', () => {
+  const work = { id: 'w', workId: tag.concept, note: { en: 'Introduction' } };
+  const chapter = { ...work, catalogueId: tag.scheme, chapterId: genre.concept };
+  const collection = { id: 'c', collectionId: genre.scheme, note: work.note };
+  const scheduled = ['2028-02-29', '2028-03-01'].map((day) => ({ ...work, id: day, day }));
+  const document = page(
+    { type: 'BookEditorial', props: { id: 'pick', section: 'daily', entries: scheduled } },
+    {
+      type: 'BookEditorial',
+      props: { id: 'links', section: 'featured', entries: [{ ...work, collectionId: genre.scheme }] },
+    },
+    {
+      type: 'BookEditorial',
+      props: {
+        id: 'guide',
+        section: 'guide',
+        entries: [
+          ...Array.from({ length: 4 }, (_, i) => ({ ...chapter, id: 'chapter-' + i })),
+          ...Array.from({ length: 3 }, (_, i) => ({ ...work, id: 'classic-' + i })),
+        ],
+      },
+    },
+    {
+      type: 'BookEditorial',
+      props: {
+        id: 'lists',
+        section: 'themed',
+        entries: [collection, { ...collection, id: 'repeat' }],
+      },
+    },
+  );
+  expect(BOOK_THEMED_PREVIEW_LIMIT).toBe(6);
+  expect(validateComposition(platformRegistry, document)).toEqual([]);
+  expect(Object.values(plan(document).reads).map(readCost)).toEqual([1, 2, 11, 14]);
+});
+
+test('only the active feed is charged at runtime, and the largest reachable plan must fit at publication', () => {
+  const feed = (id: string, order: BookFeedRead['order']): BookTab => ({
+    type: 'BookFeed',
+    props: { id, source: 'works', title: id, order, limit: 12 },
+  });
+  const group = tabs('discovery', feed('new', 'new'), feed('updates', 'updated'));
+  const fixed = Array.from({ length: 4 }, (_, i) =>
+    list('fixed-' + i, 24, JSON.stringify({ saved: 'books/list-' + i })),
+  );
+  const full = page(list('works', 8), ...fixed, group);
+  const select = (document: CompositionDocument) => selectBookPage(document, { tabs: { discovery: 'updates' } });
+  const slots = (document: CompositionDocument) =>
+    Object.values(plan(document).reads).reduce((total, read) => total + readCost(read), 0);
+  expect(slots(full)).toBe(116);
+  expect(slots(select(full))).toBe(128);
+  expect(validateComposition(platformRegistry, full)).toEqual([]);
+  const over = page(list('works', 9), ...fixed, group);
+  expect(slots(over)).toBe(117);
+  expect(validateComposition(platformRegistry, over)).toEqual(limit);
+  expect(() => plan(select(over))).toThrow(PageReadLimitError);
 });

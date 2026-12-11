@@ -60,6 +60,7 @@ export {
 } from './zone.ts';
 export { UI_LOCALES, pickZoneName, zonePrimaryLanguage, type ZoneLanguage } from './zone-language.ts';
 export {
+  BOOK_THEMED_PREVIEW_LIMIT,
   MAX_PAGE_COST,
   MAX_PAGE_READS,
   PageContinuationError,

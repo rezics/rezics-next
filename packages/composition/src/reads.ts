@@ -12,16 +12,34 @@ import {
 
 export const MAX_PAGE_READS = 16;
 
-/** Subjects the distinct reads of one page may return in total. */
+/** Output slots the distinct reads of one page may return in total. */
 export const MAX_PAGE_COST = 128;
 
-/** Subjects one read can return: one subject, or a search read's limit. */
+// Each themed Collection keeps this many native occurrences, including repeated works.
+export const BOOK_THEMED_PREVIEW_LIMIT = 6;
+
+/** Charge dependent rows too. A shared read is counted once, before disclosure can shorten its output. */
 export function readCost(read: PageRead): number {
-  return read.kind === 'subject' || read.kind === 'reactions' || read.kind === 'account'
-    ? 1
-    : read.kind === 'search'
-      ? read.body.limit
-      : read.limit;
+  switch (read.kind) {
+    case 'subject':
+    case 'reactions':
+    case 'account':
+      return 1;
+    case 'search':
+      return read.body.limit;
+    case 'bookFeed':
+      // Updated collapses releases by work, but still returns the exact chapter alongside the work.
+      return read.order === 'updated' || read.order === 'latestChapters' || read.order === 'recentReviews'
+        ? 2 * read.limit
+        : read.limit;
+    case 'bookEditorial':
+      if (read.section === 'themed') return read.limit * (1 + BOOK_THEMED_PREVIEW_LIMIT);
+      if (read.section === 'guide') return read.limit + read.entries.filter((entry) => entry.chapterId).length;
+      if (read.section === 'featured') return read.limit + read.entries.filter((entry) => entry.collectionId).length;
+      return read.limit;
+    default:
+      return read.limit;
+  }
 }
 
 export interface PageReadPlan {
