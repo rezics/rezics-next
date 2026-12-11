@@ -1,4 +1,8 @@
 import type { MouseEvent, Ref } from 'react';
+import { ChevronRight } from 'lucide-react';
+import { formatCount, type Count } from '../../features/count';
+import type { ViewTab } from '../../features/pages/views';
+import type { ViewTabLabels } from '../../features/pages/view-tabs';
 import { realmsWindowHref } from './realm-windows/address';
 import type { Movement } from './realm-windows/visit';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -41,18 +45,55 @@ export function PublicAccountState({
   );
 }
 
-/** The native view flag is independent of whether its first page happens to be empty. */
-export function PublicAccountLinks({ handle, locale, realms }: { handle: string; locale: string; realms: boolean }) {
-  return realms ? (
-    <nav aria-label={m.public_account_more()} className="text-sm">
-      <a
-        href={accountHref(locale, handle, 'realms')}
-        className="inline-flex items-center text-primary underline underline-offset-4"
-      >
-        {m.public_account_realms()}
-      </a>
+/** These are public destinations. Realms has its own native publication flag and no public total. */
+export function PublicAccountLinks({
+  handle,
+  locale,
+  realms,
+  links,
+  labels,
+  active,
+}: {
+  handle: string;
+  locale: string;
+  realms: boolean;
+  links: readonly ViewTab[];
+  labels: ViewTabLabels['names'] | undefined;
+  active: string;
+}) {
+  const destinations: { view: string; label: string; count?: Count }[] = labels
+    ? links.map((link) => ({ ...link, label: labels[link.view] }))
+    : [];
+  if (realms) destinations.push({ view: 'realms', label: m.public_account_realms() });
+  if (!destinations.length) return null;
+  return (
+    <nav
+      aria-label={m.public_account_more()}
+      data-slot="profile-links"
+      className="space-y-2 border-t border-border pt-4"
+    >
+      <h2 className="text-base font-semibold">{m.public_account_more()}</h2>
+      <ul className="grid min-w-0 gap-x-6 sm:grid-cols-2">
+        {destinations.map(({ view, label, count }) => (
+          <li key={view} className="min-w-0">
+            <a
+              href={accountHref(locale, handle, view)}
+              aria-current={view === active ? 'page' : undefined}
+              className="flex min-h-11 items-center gap-2 rounded-md px-2 text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:font-semibold"
+            >
+              <span className="min-w-0 flex-1 wrap-anywhere">{label}</span>
+              {count && (
+                <span data-slot="count" className="text-muted-foreground tabular-nums">
+                  {formatCount(count, locale)}
+                </span>
+              )}
+              <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+            </a>
+          </li>
+        ))}
+      </ul>
     </nav>
-  ) : null;
+  );
 }
 
 export function PublicRealmsPage({
