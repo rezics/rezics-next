@@ -67,6 +67,21 @@ export type HostedReadingValidation =
 /** Content validates save selections, projects exact current metadata for owner pages,
  * and rechecks current Access before exact resume. Private facts grant no read access. */
 export type HostedReadingPort = Readonly<{
+  /** Resolve a current publication by Subject, catalogue and occurrence, without reading chapter bytes. */
+  readCurrentChapter?(
+    actor: unknown,
+    reference: Readonly<{
+      subjectId: string;
+      catalogueId: string;
+      occurrenceId: string;
+      languages?: readonly string[];
+    }>,
+    deadline: number,
+  ): Promise<
+    | (Extract<HostedReadingMetadata, { availability: 'available' }> &
+        Readonly<{ publicationRevisionId: string; structureRevisionId: string }>)
+    | null
+  >;
   validateSelection(
     actor: unknown,
     selection: HostedReadingSelection,

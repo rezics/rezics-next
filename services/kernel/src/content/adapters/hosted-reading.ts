@@ -1,7 +1,12 @@
+import { canonicalLanguageKey } from '@rezics/definitions/language';
 import type { Actor } from '../../request/access.ts';
 import { ContentNotFoundError } from '../reads.ts';
 import { InvalidHostedStructureError } from '../hosted-chapters-model.ts';
-import { resolveHostedOccurrence, resolveHostedOccurrenceMetadata } from '../hosted-chapters-reads.ts';
+import {
+  readHostedCatalogue,
+  resolveHostedOccurrence,
+  resolveHostedOccurrenceMetadata,
+} from '../hosted-chapters-reads.ts';
 import type { HostedDependencies } from '../hosted-chapters-model.ts';
 import { hasHostedReadingSubjectAssociation } from '../hosted-reading-association.ts';
 import type {
@@ -78,6 +83,46 @@ async function resolve(
  * before save and rechecks current catalogue/target Access on resume. */
 export function createNativeHostedReadingPort(deps: HostedDependencies): HostedReadingPort {
   const port: HostedReadingPort = {
+    async readCurrentChapter(actor, { subjectId, catalogueId, occurrenceId, languages }, deadline) {
+      const context = { actor: actor as Actor, deadline };
+      const preferred = new Set(languages?.map(canonicalLanguageKey));
+      preferred.delete(null);
+      try {
+        const { value } = await resolveHostedOccurrenceMetadata(
+          deps,
+          catalogueId,
+          occurrenceId,
+          { kind: 'publication', ...(preferred.size ? { preferredLanguages: [...preferred].join(',') } : {}) },
+          context,
+        );
+        const { occurrence } = value;
+        if (
+          !value.sourceRevisionId ||
+          occurrence.availability !== 'available' ||
+          occurrence.kind !== 'chapter' ||
+          !(await hasHostedReadingSubjectAssociation(deps, context.actor, subjectId, catalogueId, deadline))
+        )
+          return null;
+        // An exact occurrence in a former publication can remain readable after withdrawal.
+        const current = await readHostedCatalogue(deps, catalogueId, { kind: 'publication' }, context);
+        if (current.value.revisionId !== value.revisionId) return null;
+        return {
+          availability: 'available',
+          publicationRevisionId: value.revisionId,
+          structureRevisionId: value.sourceRevisionId,
+          occurrenceId: occurrence.occurrenceId,
+          parentId: occurrence.parentId,
+          position: occurrence.position,
+          kind: 'chapter',
+          title: occurrence.title,
+          ...(occurrence.selectedLanguage == null ? {} : { bodyLanguage: occurrence.selectedLanguage }),
+          target: occurrence.target,
+        };
+      } catch (error) {
+        if (error instanceof ContentNotFoundError || error instanceof InvalidHostedStructureError) return null;
+        throw error;
+      }
+    },
     async validateSelection(actor, selection, deadline): Promise<HostedReadingValidation> {
       if (!hostedReadingSelectionShape(selection)) return { ok: false, reason: 'invalid_selection' };
       if (
