@@ -13,6 +13,7 @@ import {
 function coordinates(search: WorkbenchSearch) {
   return workbenchSearch({
     place: search.place,
+    publicationKind: search.publicationKind,
     realm: search.realm,
     queue: 'reports',
     targetKind: search.historyTargetKind ?? 'all',

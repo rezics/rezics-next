@@ -53,6 +53,7 @@ export function HomeFeedKindControl({
         <Label htmlFor={id}>{m.home_kind_label({}, options)}</Label>
         <SharedSelect.Select
           value={selected?.id ?? null}
+          disabled={!snapshot.kinds && !selected}
           items={[
             { value: null, label: m.home_kind_all({}, options) },
             ...visibleKinds.map((kind) => ({
@@ -71,11 +72,14 @@ export function HomeFeedKindControl({
           <SharedSelect.SelectTrigger
             id={id}
             aria-describedby={selected?.description ? `${id}-meaning` : undefined}
-            className="max-w-full"
+            className="min-w-0 max-w-full"
           >
             <SharedSelect.SelectValue />
           </SharedSelect.SelectTrigger>
-          <SharedSelect.SelectContent portalContainer={dialog}>
+          <SharedSelect.SelectContent
+            portalContainer={dialog}
+            className="[&_[data-slot=select-item]>span:first-child]:min-w-0 [&_[data-slot=select-item]>span:first-child]:whitespace-normal [&_[data-slot=select-item]>span:first-child]:wrap-anywhere"
+          >
             <SharedSelect.SelectGroup>
               <SharedSelect.SelectItem value={null}>{m.home_kind_all({}, options)}</SharedSelect.SelectItem>
               {visibleKinds.map((kind) => (

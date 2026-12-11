@@ -1,0 +1,55 @@
+# Realm discussion activity
+
+An organizer planning the next reading session can compare recent openings, inspect a discussion and
+return to the same period. **Manage Realm → Discussion activity** opens
+`/insights/participation/{realmId}`. A manager needs no report grant. A reports-only moderator keeps
+[discussion reports](../README.md) and gains no access here. Both entries can appear together with
+distinct names. The [2026-12-12 comparison](../../../../../ref/web/reference-structure.md#outside-references)
+informs two choices. Reddit separates community activity from moderation decisions. The LINUX DO
+directory puts the next conversation within reach of its date. A bounded page cannot support its posting rates.
+
+## What counts
+
+Use the [Insights periods](../README.md#decisions-and-coverage). A manager selects 7 or 28 completed UTC
+days and either period to see its dated rows. The default is the recent week. The address keeps `days`,
+`window=previous` when selected and the opaque page cursor. Both period controls reuse the same observation.
+Refreshing replaces that observation. Every row opens its thread in the current locale. Back rechecks the
+page and returns focus to the surviving opener or heading for the same reader. The management link returns
+to `/realms/{realmId}/manage` and preserves an [admitted original Realm address](../../community/realm-management/address.ts).
+
+Count each currently readable discussion once by thread ID and first publication time. Content checks the
+Realm and discussion, including member access. A delayed publication can have an older creation date. Native
+order uses creation time and thread ID, so retain the supplied order, mark pins and use only `publishedAt`
+to assign dates. Validate both cohorts before trusting a repeated pin. Exclude reviews, drafts, erased,
+taken-down and withheld openings. A reply, edit or later pin creates no event. The page describes what
+this manager can still read. Disclosure changes and index delays may change the next read.
+
+Only a terminal first page with dates for all eligible discussions can show zero or an exact visible count.
+An undated opening and an incomplete page have separate explanations. Either makes both counts minimums,
+with Unknown for an empty sample. Continuations replace the page and never add observations together.
+A sparse page can continue. An expired cursor requires starting again. No membership trends, replies,
+private performance, readership or reach are inferred.
+
+## Admission and cost
+
+The signed-in route has a private, non-indexed head and no private loader or query payload. Each server read
+uses one prepared credential, one ten-second deadline and at most three native requests. Read the exact
+[Realm settings](../../../../../services/kernel/src/community/README.md#operation-readrealmsettingspage)
+before and after the discussion read. Both require current readership and management of the active, owned,
+writable Realm. A changed head, identity or refusal withholds the observation. These are independent reads.
+
+One exact [publication place](../../../../../services/kernel/src/content/README.md#publication-pins)
+page seeks by route, discussion policy, descending creation time and thread ID. It uses the existing
+200-candidate bound, up to 20 ordinary discussions and at most five initial pins. There is no refill,
+per-item read, new index, event store or background work. Web projects at most 56 complete days and keeps
+one applied page during replacement. No author, post body, settings content or report enters the response.
+An origin or scope mismatch, account or session replacement, locale change, departure or failed replacement
+retires the private rows and controls. Retry repeats the selected read.
+
+## Acceptance
+
+After route and locale generation, run
+`bun run --cwd apps/web test src/insights/participation/native.test.ts src/insights/participation/view.test.tsx tests/realm-management.test.tsx`.
+Exercise the routed `realms-management-discussion-activity--*` stories at desktop1280 and phone390.
+Verify manager-only entry, reports-only denial, the earlier period by keyboard, thread Back, the original
+named Realm return, a delayed refresh followed by revocation, sparse and expired pages, long titles and retry.

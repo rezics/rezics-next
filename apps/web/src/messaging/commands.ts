@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import type { MessagingCompositions } from './composition';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CommandResult, MessagingCommand, MessagingPort, PendingMessage, Result } from './model';
 
 export function useMessagingCommands(port: MessagingPort, closed: () => void) {
@@ -48,15 +49,23 @@ export function useMessagingOutbox(
   conversationId: string,
   membershipId: string,
   closed: () => void,
+  compositions: MessagingCompositions,
 ) {
-  const [draft, setDraft] = useState('');
-  const [pending, setPending] = useState<PendingMessage[]>([]);
-  const attempts = useRef(new Map<string, string>());
+  const saved = compositions.read(conversationId, membershipId);
+  const [draft, setDraft] = useState(saved?.draft ?? '');
+  // Leaving a reader aborts its commands. Only an explicit retry can resume an uncertain send.
+  const [pending, setPending] = useState<PendingMessage[]>(
+    () => saved?.pending.map((entry) => ({ ...entry, status: 'failed' })) ?? [],
+  );
+  const [attempts] = useState(() => new Map(pending.map((entry) => [entry.clientMessageId, entry.body])));
+  useLayoutEffect(() => {
+    compositions.save(conversationId, membershipId, draft, pending);
+  }, [compositions, conversationId, membershipId, draft, pending]);
   const sending = useRef(new Set<string>());
   const { run } = useMessagingCommands(port, closed);
 
   async function send(clientMessageId: string) {
-    const body = attempts.current.get(clientMessageId);
+    const body = attempts.get(clientMessageId);
     if (!body || sending.current.has(clientMessageId)) return;
     sending.current.add(clientMessageId);
     setPending((previous) =>
@@ -64,9 +73,9 @@ export function useMessagingOutbox(
     );
     const result = await run({ kind: 'send', conversationId, membershipId, clientMessageId, body });
     sending.current.delete(clientMessageId);
-    if (!result || !attempts.current.has(clientMessageId)) return;
+    if (!result || !attempts.has(clientMessageId)) return;
     if (result.kind === 'ready') {
-      attempts.current.delete(clientMessageId);
+      attempts.delete(clientMessageId);
       setPending((previous) => previous.filter((entry) => entry.clientMessageId !== clientMessageId));
     } else {
       setPending((previous) =>
@@ -77,11 +86,11 @@ export function useMessagingOutbox(
   }
 
   const retire = useCallback(() => {
-    attempts.current.clear();
+    attempts.clear();
     sending.current.clear();
     setDraft('');
     setPending([]);
-  }, []);
+  }, [attempts]);
 
   return {
     draft,
@@ -91,7 +100,7 @@ export function useMessagingOutbox(
     retry: send,
     send(body: string) {
       const clientMessageId = crypto.randomUUID();
-      attempts.current.set(clientMessageId, body);
+      attempts.set(clientMessageId, body);
       setDraft('');
       setPending((previous) => [...previous, { clientMessageId, body, status: 'sending' }]);
       return send(clientMessageId);

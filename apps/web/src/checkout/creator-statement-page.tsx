@@ -1,3 +1,5 @@
+import { CreatorCommerceNavigation } from './creator-commerce-navigation';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -16,6 +18,7 @@ import {
   StatementPayment,
   StatementTime,
   statementHref,
+  statementsHref,
   statementMonth,
 } from './creator-statements-page';
 
@@ -72,13 +75,22 @@ export function CreatorStatementPage({
         [m.statements_dispute_fee(), statement.disputeFeeMinor],
         [m.statements_refunds(), statement.refundsMinor],
         [m.statements_chargebacks(), statement.chargebacksMinor],
-        [m.statements_net(), statement.netReceiptsMinor],
-        [m.statements_creator_share(), statement.creatorShareMinor],
         [m.statements_platform_share(), statement.rezicsShareMinor],
       ] as const)
     : [];
   return (
-    <section className="max-w-4xl min-w-0 space-y-6 text-foreground" aria-labelledby="statement-heading">
+    <section
+      className="@container/statement min-w-0 space-y-5 wrap-anywhere text-foreground"
+      aria-labelledby="statement-heading"
+    >
+      {statement && (
+        <CreatorCommerceNavigation
+          section="statements"
+          detail
+          locale={locale}
+          sectionHref={statementsHref(locale, from)}
+        />
+      )}
       <Link
         data-statement-router-link=""
         preload={false}
@@ -94,7 +106,7 @@ export function CreatorStatementPage({
             {m.statements_detail_heading()}
           </PageHeading>
           {statement && (
-            <p className="text-lg">
+            <p className="text-lg font-medium tabular-nums">
               {statementMonth(statement.period, locale)} · {statement.currency.toUpperCase()}
             </p>
           )}
@@ -112,37 +124,69 @@ export function CreatorStatementPage({
         </>
       ) : (
         <>
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.statements_intro()}</p>
-          <section className="min-w-0" aria-labelledby="statement-summary">
-            <StatementAccountingSummaryFrame>
-              <h2 id="statement-summary" className="text-lg font-semibold">
-                {m.statements_summary()}
-              </h2>
-              <p className="text-sm leading-relaxed text-muted-foreground">{m.statements_amount_note()}</p>
-              <dl className="grid min-w-0 gap-x-6 gap-y-4 sm:grid-cols-2">
-                {summary.map(([label, value]) => (
-                  <div
-                    key={label}
-                    className="min-w-0 space-y-1 border-b pb-3 last:border-0 last:pb-0 sm:border-0 sm:pb-0"
-                  >
-                    <dt className="text-sm text-muted-foreground">{label}</dt>
-                    <dd className="break-words text-base font-semibold tabular-nums">
-                      <StatementAmount
-                        value={value}
-                        currency={page.statement.currency}
-                        moneyUnit={recordedMoneyUnit(page.statement)}
-                        locale={locale}
-                      />
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="text-sm leading-relaxed text-muted-foreground">{m.statements_accounting_note()}</p>
-            </StatementAccountingSummaryFrame>
-          </section>
-          {payment ?? <StatementPayment statement={page.statement} locale={locale} />}
-          <section className="min-w-0 space-y-4" aria-labelledby="statement-lines">
-            <h2 id="statement-lines" tabIndex={-1} className="text-xl font-semibold">
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium">
+            <a className="inline-flex min-h-10 items-center underline underline-offset-4" href="#statement-payment">
+              {m.statements_payment_heading()}
+            </a>
+            <a className="inline-flex min-h-10 items-center underline underline-offset-4" href="#statement-lines">
+              {m.statements_lines()}
+            </a>
+          </div>
+          <div className="grid min-w-0 items-start gap-6 @min-[48rem]/statement:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] @min-[48rem]/statement:gap-10">
+            <section className="min-w-0 border-t pt-5" aria-labelledby="statement-summary">
+              <StatementAccountingSummaryFrame>
+                <h2 id="statement-summary" className="text-lg font-semibold">
+                  {m.statements_summary()}
+                </h2>
+                <dl className="space-y-4">
+                  {(
+                    [
+                      [m.statements_creator_share(), page.statement.creatorShareMinor],
+                      [m.statements_net(), page.statement.netReceiptsMinor],
+                    ] as const
+                  ).map(([label, value]) => (
+                    <div key={label} className="space-y-1">
+                      <dt className="text-sm font-medium">{label}</dt>
+                      <dd>
+                        <StatementAmount
+                          emphasize
+                          value={value}
+                          currency={page.statement.currency}
+                          moneyUnit={recordedMoneyUnit(page.statement)}
+                          locale={locale}
+                        />
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="text-sm leading-relaxed text-muted-foreground">{m.statements_amount_note()}</p>
+                <NativeDisclosure label={m.rw_creator_breakdown()}>
+                  <dl className="min-w-0 divide-y text-sm">
+                    {summary.map(([label, value]) => (
+                      <div
+                        key={label}
+                        className="grid min-w-0 gap-1 py-3 @min-[30rem]/statement:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+                      >
+                        <dt className="text-muted-foreground">{label}</dt>
+                        <dd className="min-w-0 @min-[30rem]/statement:text-end">
+                          <StatementAmount
+                            value={value}
+                            currency={page.statement.currency}
+                            moneyUnit={recordedMoneyUnit(page.statement)}
+                            locale={locale}
+                          />
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </NativeDisclosure>
+                <p className="text-sm leading-relaxed text-muted-foreground">{m.statements_accounting_note()}</p>
+              </StatementAccountingSummaryFrame>
+            </section>
+            <div className="min-w-0">{payment ?? <StatementPayment statement={page.statement} locale={locale} />}</div>
+          </div>
+          <section className="min-w-0 space-y-3 border-t pt-5" aria-labelledby="statement-lines">
+            <h2 id="statement-lines" tabIndex={-1} className="scroll-mt-24 text-xl font-semibold">
               {m.statements_lines()}
             </h2>
             <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.statements_lines_note()}</p>
@@ -171,17 +215,26 @@ export function CreatorStatementPage({
                       {page.lines.lines.map((line) => (
                         <li key={line.balanceTransactionId} className="min-w-0">
                           <ContentItemFrame as="div" className="min-w-0 space-y-3 py-3 sm:py-4">
-                            <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-6 gap-y-3">
-                              <ContentItemHeading
-                                level={3}
-                                className="min-w-0 break-words text-[17px] leading-snug font-semibold sm:text-lg md:text-xl"
-                              >
-                                {lineKind(line.kind)}
-                              </ContentItemHeading>
-                              <dl className="min-w-0 sm:text-right">
+                            <div className="grid min-w-0 items-start gap-x-6 gap-y-2 @min-[38rem]/statement:grid-cols-2">
+                              <div className="min-w-0 space-y-1">
+                                <ContentItemHeading
+                                  level={3}
+                                  className="min-w-0 break-words text-[17px] leading-snug font-semibold sm:text-lg md:text-xl"
+                                >
+                                  {lineKind(line.kind)}
+                                </ContentItemHeading>
+                                <dl className="min-w-0 text-sm">
+                                  <dt className="text-muted-foreground">{m.statements_recorded()}</dt>
+                                  <dd className="break-words tabular-nums">
+                                    <StatementTime value={line.recordedAt} locale={locale} />
+                                  </dd>
+                                </dl>
+                              </div>
+                              <dl className="min-w-0 @min-[38rem]/statement:text-end">
                                 <dt className="text-sm text-muted-foreground">{m.statements_net()}</dt>
                                 <dd className="break-words text-base font-semibold tabular-nums">
                                   <StatementAmount
+                                    emphasize
                                     moneyUnit={recordedMoneyUnit(line)}
                                     value={line.netReceiptsMinor}
                                     currency={line.currency}
@@ -190,12 +243,6 @@ export function CreatorStatementPage({
                                 </dd>
                               </dl>
                             </div>
-                            <dl className="grid min-w-0 gap-x-4 gap-y-1 border-t pt-3 text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-6">
-                              <dt className="text-muted-foreground">{m.statements_recorded()}</dt>
-                              <dd className="break-words tabular-nums sm:text-right">
-                                <StatementTime value={line.recordedAt} locale={locale} />
-                              </dd>
-                            </dl>
                             <Accordion className="min-w-0">
                               <AccordionItem value="source">
                                 <AccordionTrigger>{m.statements_line_source_details()}</AccordionTrigger>
@@ -271,7 +318,7 @@ export function CreatorStatementPage({
               )}
             </StatementLineHistoryFrame>
           </section>
-          <Accordion className="min-w-0 bg-card text-card-foreground">
+          <Accordion className="min-w-0 border-t">
             <AccordionItem value="provenance">
               <AccordionTrigger>{m.statements_provenance()}</AccordionTrigger>
               <AccordionContent keepMounted>

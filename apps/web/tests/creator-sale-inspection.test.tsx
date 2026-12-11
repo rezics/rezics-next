@@ -22,18 +22,19 @@ test('one observation exposes exact recorded terms, full references and all sett
     creatorSaleFixture.targetSubjectId,
     'Long / 作品 '.repeat(100),
     'not a payout',
-    'own periods and lines',
+    'does not identify a royalty statement or prove a payout',
     'buyer’s order',
   ])
     expect(html).toContain(value);
   expect(html).toContain(`dateTime="${creatorSaleFixture.createdAt}"`);
   expect(html).not.toContain('/orders/');
+  expect(html).not.toContain('href="/en/creator/statements"');
   expect(render({ ...creatorSaleFixture, moneyUnit: null, taxBehavior: null })).toContain('without guessing');
   expect(render({ ...creatorSaleFixture, moneyUnit: null })).not.toContain('$12.99');
   for (const [settlement, meaning] of [
-    ['paid', 'does not establish available funds'],
+    ['paid', 'does not mean funds are available'],
     ['pending', 'not confirmed earnings'],
-    ['failed', 'does not establish a successful payment'],
+    ['failed', 'does not show a successful payment'],
     ['unknown', 'not treat this sale as confirmed payment'],
   ] as const)
     expect(render({ ...creatorSaleFixture, settlement })).toContain(meaning);
@@ -106,7 +107,7 @@ test('comparison keeps payment facts independent and incompatible or unknown mon
     creatorSaleFixture.targetSubjectId,
     'different currencies',
     'Payment pending',
-    'does not establish available funds',
+    'does not mean funds are available',
     'not confirmed earnings',
     'stripe-api',
     'stripe-money-v1',
@@ -115,8 +116,8 @@ test('comparison keeps payment facts independent and incompatible or unknown mon
     expect(html).toContain(text);
   expect(html).not.toContain('$25.98');
   expect(html).not.toContain('/orders/');
-  expect(renderComparison({ ...second, moneyUnit: null })).toContain('At least one recorded unit is unknown');
-  expect(renderComparison({ ...second, currency: 'usd' })).toContain('matching recorded currency and unit metadata');
+  expect(renderComparison({ ...second, moneyUnit: null })).toContain('At least one price unit is unknown');
+  expect(renderComparison({ ...second, currency: 'usd' })).toContain('the same currency and price unit');
   expect(
     recordedUnitRelationship([
       creatorSaleFixture,

@@ -231,7 +231,7 @@ export const UnknownSettlement: Story = {
   },
   async play({ canvasElement }) {
     const canvas = await orderMain(canvasElement);
-    await canvas.findByRole('heading', { name: m.order_pending(), level: 1 });
+    await canvas.findByRole('heading', { name: m.rw_buyer_payment_unknown(), level: 1 });
     await canvas.findByText(m.order_confirming());
     await canvas.findByText(m.order_entitlement_unavailable());
     await expect(canvas.queryByText(m.order_paid_total())).toBeNull();
@@ -294,6 +294,12 @@ export const MappedRefundedPage: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: m.order_paid(), level: 1 });
     await canvas.findByText(m.order_entitlement_revoked());
+    await userEvent.click(await canvas.findByRole('link', { name: m.entitlements_detail_heading() }));
+    await canvas.findByText(m.entitlements_refund_consequence());
+    await expect(canvas.getByRole('link', { name: m.order_receipt() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/orders/${paidRecording.order.id}`,
+    );
     await expect(canvas.queryByRole('link', { name: m.benefit_open_reader() })).toBeNull();
   },
 };

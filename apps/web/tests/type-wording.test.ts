@@ -34,6 +34,7 @@ test('catalogue selectors, chips and recovery use Type in all eight launch local
     'search_subject_type_help',
     'search_kind_navigation_selected',
     'search_kind_navigation_more',
+    'rw_search_other_types',
     'search_constraint_identity_kind_unavailable',
     'discovery_more_kinds',
   ];

@@ -1,3 +1,4 @@
+import { useCreatorStatementAccess } from './creator-commerce-navigation';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -44,6 +45,7 @@ type Props = {
 
 /** One supplied historical observation. Opening, copying and link preparation perform no reads. */
 export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareDeparture, returned, cursor }: Props) {
+  const statements = useCreatorStatementAccess();
   const heading = useRef<HTMLHeadingElement>(null);
   const live = useRef({ isCurrent, mounted: true, attempt: 0 });
   live.current.isCurrent = isCurrent;
@@ -123,14 +125,19 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
       }}
     >
       <div className="space-y-2">
-        <h2 id="creator-sale-inspection-heading" ref={heading} tabIndex={-1} className="text-xl font-semibold">
+        <h2
+          id="creator-sale-inspection-heading"
+          ref={heading}
+          tabIndex={-1}
+          className="scroll-mt-24 text-xl font-semibold"
+        >
           {m.creator_sale_inspection()}
         </h2>
         <p className="whitespace-pre-wrap font-medium [overflow-wrap:anywhere]">{sale.title}</p>
         <p className="text-sm text-muted-foreground">{m.creator_review_recorded_title_hint()}</p>
         <dl className="grid min-w-0 gap-4 pt-2 sm:grid-cols-2">
           <Fact label={m.creator_sale_unit_price()}>
-            <span className="font-serif text-xl tabular-nums">{amount ?? m.statements_amount_unavailable()}</span>
+            <span className="text-xl font-semibold tabular-nums">{amount ?? m.statements_amount_unavailable()}</span>
           </Fact>
           <Fact label={m.creator_sale_currency()}>{sale.currency.toUpperCase()}</Fact>
         </dl>
@@ -282,7 +289,7 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
             [
               [destinations.offer, m.creator_sale_open_offer()],
               [destinations.work, m.creator_sale_open_work()],
-              [creatorSaleStatementDestination(locale), m.statements_heading()],
+              ...(statements ? [[creatorSaleStatementDestination(locale), m.statements_heading()] as const] : []),
             ] as const
           ).map(([href, label]) =>
             href ? (

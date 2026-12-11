@@ -23,6 +23,7 @@ type QueueIdentity = {
   scopeKind: 'board' | 'realm';
   scopeId: string;
   realm?: string;
+  publicationKind?: 'review';
   queue: WorkbenchQueueKindWindow;
   targetKind: WorkbenchSearch['targetKind'];
   order: WorkbenchSearch['order'];
@@ -105,6 +106,7 @@ function identityOf(search: WorkbenchSearch): QueueIdentity | null {
     scopeKind: scope.kind === 'board' ? 'board' : scope.target.kind,
     scopeId: scope.kind === 'board' ? scope.boardId : scope.target.id,
     ...(scope.kind === 'board' && scope.realmId ? { realm: scope.realmId } : {}),
+    ...(search.publicationKind ? { publicationKind: search.publicationKind } : {}),
     queue: search.queue,
     targetKind: search.targetKind,
     order: search.order,
@@ -119,6 +121,7 @@ function sameIdentity(a: QueueIdentity, b: QueueIdentity): boolean {
     a.scopeKind === b.scopeKind &&
     a.scopeId === b.scopeId &&
     a.realm === b.realm &&
+    a.publicationKind === b.publicationKind &&
     a.queue === b.queue &&
     a.targetKind === b.targetKind &&
     a.order === b.order &&
@@ -162,6 +165,7 @@ function caseSearchMatchesQueue(identity: QueueIdentity, address: WorkbenchAddre
       ? search.container.kind === identity.scopeKind && search.container.id === identity.scopeId
       : identity.scopeKind === 'board' && search.boardId === identity.scopeId) &&
     search.realm === identity.realm &&
+    search.publicationKind === identity.publicationKind &&
     search.queue === identity.queue &&
     search.status === (identity.queue === 'resolved' ? 'resolved' : 'pending') &&
     search.targetKind === identity.targetKind &&

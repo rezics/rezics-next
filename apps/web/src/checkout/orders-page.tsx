@@ -1,7 +1,8 @@
 import { BuyerHistoryControls } from './buyer-history-controls';
 import type { BuyerHistoryNavigation } from './buyer-history-visit';
 import { purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-return';
-import { OrderHistoryDirectoryFrame } from './order-history-workspace';
+import { BuyerDirectory } from './buyer-layout';
+import { Badge } from '@rezics/ui/shadcn/badge';
 import { ContentItem } from '@rezics/ui/content-item';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { m } from '../paraglide/messages.js';
@@ -20,7 +21,7 @@ function settlementLabel(settlement: BuyerOrder['settlement']): string {
   if (settlement === 'paid') return m.orders_status_paid();
   if (settlement === 'failed') return m.orders_status_failed();
   if (settlement === 'pending') return m.orders_status_pending();
-  return m.orders_status_unknown();
+  return m.rw_buyer_payment_unknown();
 }
 
 function entitlementLabel(order: BuyerOrder): string {
@@ -42,6 +43,7 @@ export function OrdersPage({
   navigation?: BuyerHistoryNavigation | undefined;
   history?: PurchaseHistoryPosition;
 }) {
+  const placed = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
   const records =
     page.orders.length === 0 ? (
       <EmptyState
@@ -50,75 +52,77 @@ export function OrdersPage({
         description={m.orders_empty_hint()}
       />
     ) : (
-      <ul className="divide-y divide-border">
-        {page.orders.map((order) => (
-          <ContentItem
-            key={order.id}
-            title={order.title}
-            headingLevel={2}
-            href={purchaseHistoryHref(locale, `orders/${order.id}`, history)}
-            data-order-row
-            data-order-id={order.id}
-            data-settlement={order.settlement}
-            data-entitlement={order.entitlementId ?? ''}
-            trailing={
-              <p className="min-w-0 break-words text-lg font-semibold tabular-nums sm:max-w-56">
-                <span className="sr-only">{m.order_recorded_price()}</span>
-                <strong className="font-semibold">{price(order, locale)}</strong>
-                <span className="block text-xs font-normal leading-relaxed text-muted-foreground">
-                  {order.currency.toUpperCase()} ·{' '}
-                  {recordedTaxBehavior(order) === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}
-                </span>
-              </p>
-            }
-            metadata={
-              <dl className="grid min-w-0 w-full grid-cols-[fit-content(42%)_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm break-words">
-                <dt className="text-muted-foreground">{m.orders_status_label()}</dt>
-                <dd className="min-w-0">{settlementLabel(order.settlement)}</dd>
-                <dt className="text-muted-foreground">{m.orders_entitlement_label()}</dt>
-                <dd className="min-w-0">{entitlementLabel(order)}</dd>
-                <dt className="text-muted-foreground">{m.order_ordered_at()}</dt>
-                <dd className="min-w-0">
-                  <time dateTime={order.createdAt}>
-                    {new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(order.createdAt))}
-                  </time>
-                </dd>
-              </dl>
-            }
-          />
-        ))}
+      <ul className="min-w-0 divide-y">
+        {page.orders.map((order) => {
+          const time = placed.format(new Date(order.createdAt));
+          const status = settlementLabel(order.settlement);
+          return (
+            <ContentItem
+              key={order.id}
+              title={order.title}
+              primaryLinkLabel={`${order.title} · ${status} · ${time}`}
+              headingLevel={2}
+              href={purchaseHistoryHref(locale, `orders/${order.id}`, history)}
+              className="wrap-anywhere"
+              data-order-row
+              data-order-id={order.id}
+              data-settlement={order.settlement}
+              data-entitlement={order.entitlementId ?? ''}
+              trailing={
+                <p className="min-w-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-lg tabular-nums @min-[40rem]/content-item:max-w-56 @min-[40rem]/content-item:flex-col @min-[40rem]/content-item:items-end @min-[40rem]/content-item:text-end">
+                  <span className="text-xs text-muted-foreground">{m.order_recorded_price()}</span>
+                  <strong className="font-semibold">{price(order, locale)}</strong>
+                  <span className="block text-xs font-normal leading-relaxed text-muted-foreground">
+                    {order.currency.toUpperCase()} ·{' '}
+                    {recordedTaxBehavior(order) === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}
+                  </span>
+                </p>
+              }
+              metadata={
+                <dl className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-2 text-sm [&>div]:flex [&>div]:flex-wrap [&>div]:items-baseline [&>div]:gap-x-1.5 [&_dd]:text-foreground">
+                  <div>
+                    <dt>{m.orders_status_label()}</dt>
+                    <dd className="min-w-0">
+                      <Badge
+                        variant={order.settlement === 'paid' ? 'secondary' : 'outline'}
+                        className="h-auto max-w-full whitespace-normal"
+                      >
+                        {status}
+                      </Badge>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{m.orders_entitlement_label()}</dt>
+                    <dd className="min-w-0">{entitlementLabel(order)}</dd>
+                  </div>
+                  <div>
+                    <dt>{m.order_ordered_at()}</dt>
+                    <dd className="min-w-0">
+                      <time dateTime={order.createdAt}>{time}</time>
+                    </dd>
+                  </div>
+                </dl>
+              }
+            />
+          );
+        })}
       </ul>
     );
   return (
-    <OrderHistoryDirectoryFrame
-      heading={m.orders_heading()}
-      context={
-        <p>
-          <a
-            href={purchaseHistoryHref(locale, 'entitlements', history)}
-            className="inline-flex items-center text-primary underline underline-offset-4"
-          >
-            {m.entitlements_heading()}
-          </a>
-        </p>
-      }
-      records={records}
-      controls={
-        <BuyerHistoryControls
-          list="orders"
-          locale={locale}
-          history={history}
-          continuation={continuation}
-          next={page.next}
-          navigation={navigation}
-          label={m.orders_pagination()}
-        />
-      }
-      status={
-        <p className="sr-only" role="status" aria-live="polite">
-          {m.buyer_history_ready()}
-        </p>
-      }
-    />
+    <BuyerDirectory list="orders" locale={locale} history={history}>
+      {records}
+      <BuyerHistoryControls
+        list="orders"
+        locale={locale}
+        history={history}
+        continuation={continuation}
+        next={page.next}
+        navigation={navigation}
+        label={m.orders_pagination()}
+      />
+      <p className="sr-only" role="status">
+        {m.buyer_history_ready()}
+      </p>
+    </BuyerDirectory>
   );
 }
