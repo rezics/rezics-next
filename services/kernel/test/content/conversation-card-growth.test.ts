@@ -27,9 +27,10 @@ const pageSize = 20;
 // Personal Home reserves six Continue, seven Discover and seven Following slots.
 const homeWidth = 7;
 const staleContinuationRows = 65;
-const axes = ['unrelated-content', 'selected-history', 'account-authority', 'repair-backlog'] as const;
+const axes = ['unrelated-content', 'selected-history', 'account-authority', 'repair-backlog', 'other-follows'] as const;
 type Axis = (typeof axes)[number];
 type Population = {
+  subjectIds: string[];
   threadIds: string[];
   postIds: string[];
   revisionIds: string[];
@@ -176,13 +177,19 @@ beforeAll(async () => {
 }, 300_000);
 
 afterAll(async () => {
-  if (staleThreadIds.length)
-    await database?.admin.query('DELETE FROM content.subject_thread WHERE route=$1 AND thread_id=ANY($2::uuid[])', [
-      subjectRoute,
-      staleThreadIds,
-    ]);
-  await base?.system.close();
-  await database?.close();
+  try {
+    if (staleThreadIds.length)
+      await database?.admin.query('DELETE FROM content.subject_thread WHERE route=$1 AND thread_id=ANY($2::uuid[])', [
+        subjectRoute,
+        staleThreadIds,
+      ]);
+  } finally {
+    try {
+      await database?.close();
+    } finally {
+      await base?.system.close();
+    }
+  }
 });
 
 function utf8Json(value: unknown, stringify: typeof JSON.stringify): number {
@@ -280,6 +287,7 @@ async function addSparseSubjectRows(): Promise<string[]> {
 function makePopulation(): Population {
   const limit = scales.at(-1)!;
   return {
+    subjectIds: Array.from({ length: limit }, () => newId(subjectRoute)),
     threadIds: Array.from({ length: limit }, () => newId(contentRoute)),
     postIds: Array.from({ length: limit }, () => newId(contentRoute)),
     revisionIds: Array.from({ length: limit }, () => newId(contentRoute)),
@@ -371,6 +379,16 @@ async function grow(axis: Axis, population: Population, start: number, scale: nu
          FROM unnest($3::uuid[], $4::uuid[]) AS item(subject_id, transaction_id)`,
       [routeOf(boardId), boardId, ids, transactions],
     );
+  } else if (axis === 'other-follows') {
+    const reader = world.base.other.accountId;
+    await database.admin.query(
+      `INSERT INTO library.follow
+         (route, account_id, target_id, target_type, state, reason, created_at, updated_at, transaction_id)
+       SELECT $1, $2, item.target_id, 'subject', 'following', 'explicit',
+              '2000-01-01T00:00:00Z', '2000-01-01T00:00:00Z', item.transaction_id
+         FROM unnest($3::uuid[], $4::uuid[]) AS item(target_id, transaction_id)`,
+      [routeOf(reader), reader, population.subjectIds.slice(start, scale), transactions],
+    );
   } else {
     if (start === 0) await seedRetiredFrontiers(database.admin, contentRoute);
     await seedActivityFrontiers(database.admin, contentRoute, population.boardIds.slice(start, scale), false);
@@ -379,6 +397,7 @@ async function grow(axis: Axis, population: Population, start: number, scale: nu
     await database.admin.query('ANALYZE content.thread, content.post, content.revision, content.subject_thread');
   else if (axis === 'selected-history') await database.admin.query('ANALYZE content.conversation_activity_episode');
   else if (axis === 'account-authority') await database.admin.query('ANALYZE access.resource_grant');
+  else if (axis === 'other-follows') await database.admin.query('ANALYZE library.follow');
   else await database.admin.query('ANALYZE content.conversation_activity_board_frontier');
 }
 
@@ -423,6 +442,30 @@ function assertIndexedSnapshots(capture: Capture): void {
       });
       expect(indexed, 'each selected and confirmed snapshot uses a full indexed ' + key + ' key').toBe(true);
     }
+  }
+
+  const followChecks = capture.statements.flatMap((sql, statement) =>
+    /FROM\s+library\.follow\b/i.test(sql) && /target_id\s*=\s*ANY/i.test(sql) ? [statement] : [],
+  );
+  expect(followChecks.length).toBeGreaterThan(0);
+  const followPlans = capture.plans.flatMap((plan, index) => {
+    const statement = capture.planStatements?.[index];
+    return statement !== undefined && followChecks.includes(statement) ? [planNodes(plan)] : [];
+  });
+  expect(followPlans.length).toBeGreaterThan(0);
+  for (const nodes of followPlans) {
+    expect(
+      nodes.some((node) => {
+        const condition = String(node['Index Cond'] ?? '');
+        return (
+          /Index/.test(String(node['Node Type'])) &&
+          /route/i.test(condition) &&
+          /account_id/i.test(condition) &&
+          /target_id/i.test(condition)
+        );
+      }),
+      'current viewer support uses indexed target keys',
+    ).toBe(true);
   }
 
   const subjectPageStatements = capture.statements.flatMap((sql, statement) =>
@@ -485,7 +528,7 @@ function assertBoundedGrowth(axis: Axis, samples: readonly Sample[]): void {
 }
 
 test.serial(
-  'complete Home, Following and Subject conversation pages stay bounded across four independent histories',
+  'complete Home, Following and Subject conversation pages stay bounded across five independent histories',
   async () => {
     const home = await readFeed('home');
     expect(home.value.feedItems).toHaveLength(homeWidth);
