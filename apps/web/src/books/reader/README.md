@@ -71,7 +71,11 @@ accessible description. The served language and current contents location remain
 
 `routes/books_.$id.read.tsx` uses the file router's non-nested segment to mount the session-aware reader beside the
 public `/books` catalogue. The locale rewrite exposes the same reader URL. The route uses `staleTime: 0`,
-`gcTime: 0`, `shouldReload: true` and `sessionReread: true`.
+`gcTime: 0`, `shouldReload: true` and `sessionReread: 'unless-prepared'`.
+The private, no-store server function prepares its own credential for each online visit. A successful
+read for the same signed-in account needs no second fetch when the shell first observes that identity.
+Failures, anonymous reads and a different account cannot suppress the session refresh. New navigation,
+Retry and current disclosure checks still open a fresh read.
 The default catalogue visit is the current public publication's root contents. Subject discovery uses the same
 route with `view=catalogues`; its path ID is then the Subject ID. It calls the generated
 `subjects({id}).hostedCatalogues.get` once with `includeTitle=1`, `limit=20` and the original optional opaque cursor

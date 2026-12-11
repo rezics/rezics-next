@@ -17,7 +17,7 @@ import { narrataPlayLabel } from '../narrata/book';
 
 /** The books_ segment keeps the localized reader URL while mounting it beside the Book catalogue. */
 export const Route = createFileRoute('/books_/$id/read')({
-  staticData: { sessionReread: true },
+  staticData: { sessionReread: 'unless-prepared' },
   validateSearch: parseHostedBookSearch,
   staleTime: 0,
   gcTime: 0,

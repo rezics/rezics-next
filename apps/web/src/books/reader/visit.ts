@@ -10,9 +10,10 @@ import type { BookAddress, BookContentsAddress, BookSelection } from './source';
 
 export type HostedBookVisit =
   | HostedFailure
-  | Readonly<{ state: 'catalogues'; page: HostedDiscoveryPage }>
+  | Readonly<{ state: 'catalogues'; page: HostedDiscoveryPage; sessionReader?: string }>
   | Readonly<{
       state: 'ready';
+      sessionReader?: string;
       subjectId?: string;
       epubExportHref?: string;
       narrataPlayHref?: string;

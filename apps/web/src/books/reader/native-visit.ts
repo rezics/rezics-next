@@ -38,7 +38,9 @@ export const readHostedBookVisit = createServerFn({ method: 'GET' })
         data.search.cursor,
         request.signal,
       );
-      return result.state === 'ready' ? { state: 'catalogues', page: result.value } : result;
+      return result.state === 'ready'
+        ? { state: 'catalogues', page: result.value, ...(subject && { sessionReader: subject }) }
+        : result;
     }
     let visit = await observeHostedBookVisit(
       createHostedCatalogueApi(client, authorization, request.signal),
@@ -48,6 +50,7 @@ export const readHostedBookVisit = createServerFn({ method: 'GET' })
       (env as ChapterPrintBinding).HOSTED_BOOK_PRINT_OFFER,
     );
     if (visit.state !== 'ready') return visit;
+    if (subject) visit = { ...visit, sessionReader: subject };
     const release = visit.address.publication.releaseRevisionId;
     const narrata = env as NarrataBookBinding;
     if (

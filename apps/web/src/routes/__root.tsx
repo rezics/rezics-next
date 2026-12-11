@@ -1,3 +1,4 @@
+import { needsSessionRead, type SessionReread } from '../shell/session-reread';
 import { CurrentReadingHead, CurrentReadingOutlet } from '../shell/current-reading';
 import { NavigationLoadingFeedback } from '../shell/loading-feedback';
 import { LoadingFeedbackProvider } from '@rezics/ui/loading-feedback';
@@ -212,7 +213,7 @@ export function Root({ children }: { children: ReactNode }) {
   const locale = getLocale();
   router.options.context.buyerHistory?.observeLocale(locale);
   const options = { locale };
-  const { state: session } = useSession();
+  const { state: session, subject: reader } = useSession();
   const platformClosed = useRouterState({
     select: (state) => state.matches.some((match) => match.status === 'error' && isPlatformClosedError(match.error)),
   });
@@ -225,16 +226,23 @@ export function Root({ children }: { children: ReactNode }) {
           error?: unknown;
           _notFound?: boolean;
           routeId?: string;
-          staticData?: { sessionReread?: boolean };
+          loaderData?: unknown;
+          staticData?: { sessionReread?: SessionReread };
         };
         const route = match.routeId
           ? (
-              router.routesById as unknown as Record<string, { options?: { staticData?: { sessionReread?: boolean } } }>
+              router.routesById as unknown as Record<
+                string,
+                { options?: { staticData?: { sessionReread?: SessionReread } } }
+              >
             )[match.routeId]
           : undefined;
         return (
-          match.staticData?.sessionReread === true ||
-          route?.options?.staticData?.sessionReread === true ||
+          needsSessionRead(
+            match.staticData?.sessionReread ?? route?.options?.staticData?.sessionReread,
+            match.status === 'success' ? match.loaderData : undefined,
+            reader,
+          ) ||
           match._notFound === true ||
           match.status === 'notFound' ||
           isNotFound(match.error) ||
