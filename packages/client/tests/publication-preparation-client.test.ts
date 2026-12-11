@@ -8,10 +8,8 @@ type PreparationRead = Awaited<ReturnType<PublicationPath['preparation']['get']>
 const preparation: RealmPublicationPreparation = {
   realm: {
     realmId: 'realm-1',
-    spaceId: 'space-1',
     contextId: 'context-1',
     title: { state: 'available', value: 'Realm' },
-    hostTitle: { state: 'available', value: 'Space' },
   },
   subject: {
     originalId: 'subject-1',

@@ -29,14 +29,14 @@ boundaries. API responses alone supply assertions. Timing barriers never impleme
 Scope row: **Posts, threads and boards**. Stage: **specified red** for the complete capability.
 
 User job: readers, authors and moderators create, read, page and revise threads, posts, replies and immutable
-revisions on boards, with current disclosure, licences, references and media claims.
+revisions in Global and Realm publication places, with current disclosure, licences, references and media claims.
 
 Personas: anonymous, author, Realm member, outsider and moderator. Fixtures: `ratings/content` for paged discussions
 and deterministic revocation; the bound thread/disclosure/media suites retain their own native fixtures. Media
 claims are covered here, including uploader identity, parent disclosure and lifecycle.
 
-Decision: reading-card `placeId` is the Board identity. Subject discussion pages confirm the Subject on the
-disclosed thread and the Board home separately; they do not pass the Board id to `readSubjectThread` as a place.
+Reading-card `placeId` identifies Global or a Realm. Subject discussion pages confirm the Subject and selected
+publication place on the disclosed thread.
 Subject and author list query limits stay decimal-digit strings on the HTTP schema so a mismatched continuation is
 `400`, not a missing route. Focused post-editing browser cases remain the fewest that pin the mounted edit/delete
 journey; they consume the composed reading-page rather than split thread and post lists. Conversation-row items are
@@ -62,30 +62,18 @@ stay RFC 8941 quoted strings.
 Scenarios and evidence on this base:
 
 - `content-thread-outcomes`, `content-disclosure-outcomes` and `content-media-outcomes` are bound by native wrappers
-  under `services/kernel/test/content/`; stage **driver registered**. These retain their frozen scenarios and fixture
-  rules without duplication.
-- Board pages by sort (`hot`, `active`, `newest`) have native HTTP coverage in `boards-http`, `board-ranking-http`
-  and `board-hot-http`; stage **implementation exposed**. Author activity reads have native `author-item-reads` and
-  `author-item-public-views` coverage; stage **implementation exposed**.
-- `late-board-revocation`: take the board down or revoke its protected read grant after the board check for thread,
-  post head, exact revision, subject-thread and author-activity reads. Final output must disclose no now-ineligible
-  item, summary, count, source or cursor material. Stage **driver registered**:
-  `test/content/late-board-revocation-point-reads.test.ts` is the one native family for those surfaces.
-- `late-board-revocation-pages`: the frozen suite declares literal cases for hot, active and newest board first and
-  continuation pages, and thread post first and continuation pages. Each has a late board takedown, late protected
-  read-grant revocation, and unchanged public and protected positive controls. Stage **driver registered**:
-  `test/content/user-cases-driver.ts` binds `holdPage`, and `test/content/late-board-revocation-pages.test.ts` pins
-  the native HTTP family. No extra stories.
+  under `services/kernel/test/content/`; retain their frozen scenarios and fixture rules. Native coverage on the current publication contract is tracked
+  by the owning suites.
+- Global discussion pages use the publication-place feed. Hot, active and newest windows retain the exact sort and
+  cursor. Author activity reads have the native `author-item-reads` and `author-item-public-views` suites.
+- Late-revocation acceptance still needs native holds around final disclosure on the current Realm and Thread
+  boundaries. The frozen Board revocation cases record the retired contract and require a current binding.
 
-Native acceptance commands, from the repository root:
+Native publication acceptance commands, from the repository root:
 
 ```sh
-bun run --cwd services/kernel check test/content/thread-outcomes.test.ts test/content/disclosure-outcomes.test.ts test/content/media-outcomes.test.ts test/content/subject-threads-http.test.ts test/content/boards-http.test.ts test/content/board-ranking-http.test.ts test/content/board-hot-http.test.ts test/content/author-item-reads.test.ts test/content/author-item-public-views.test.ts test/content/late-board-revocation-point-reads.test.ts test/content/late-board-revocation-pages.test.ts
-CONTENT_USER_CASES_DRIVER=/absolute/path/to/native-driver.ts bun test specs/content-user-cases-outcomes.test.ts --test-name-pattern late-board-revocation-pages
+bun run --cwd services/kernel check test/content/realm-subject-discussion.test.ts test/content/publication-place-controls.test.ts test/content/new-thread-media.test.ts
 ```
-
-The second command uses the bound native driver. Existing board-sort tests do not establish the late point-read or
-page outcomes.
 
 Community poll evidence covers authoring a question with exact catalogue Subject choices, guest tally, casting,
 replacement, withdrawal, closure, and author and voter erasure. See
@@ -280,17 +268,15 @@ array does not permit adding response fields. Request paths and fixture IDs may 
 | Driver methods                  | Landed HTTP contract and source                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `putVote`, `ownVote`            | `rating.vote_put/get`: PUT/GET `/v1/subjects/{id}/ratings/{questionId}/vote`, PUT body `{ units }`, 200 `{ units, revision, at }`. GET selects the authenticated caller, with 401 for anonymous and 404 for the fixture outsider with no vote. [Rating, HTTP](../../services/kernel/src/rating/README.md#http).                                                                                                                                                                                                                                                        |
-| `createThread`                  | `thread.create`: POST `/v1/threads`, 201 `{ thread }`; request `boardId`, `title`, `kind`, `subjectIds`, `body`, `licence`, `visibility`, optional `voteCitation`. Review kind and citation are already landed, including immutable publication-time units/revision. [Content, Reviews](../../services/kernel/src/content/README.md#reviews).                                                                                                                                                                                                                          |
+| `createThread` | `thread.create`: POST `/v1/threads`, 201 `{ thread }`. The request sends `placeId`, `title`, `kind`, `subjectIds`, `body`, `licence` and `visibility`. A review sends its primary `subjectId` and any admitted vote citation. [Content publication contract](../../services/kernel/src/content/README.md#realm-subject-discussion). |
 | `createPost`, `revise`          | `post.create/revise`: POST `/v1/threads/{id}/posts` (201 `{ post }`) and `/v1/posts/{id}/revisions` (200 `{ post }`). Send body/licence; thread/post IDs select the path, and omitted metadata is preserved. OpenAPI request/response schemas; [Content](../../services/kernel/src/content/README.md).                                                                                                                                                                                                                                                                 |
 | `readPost`, `readRevision`      | `post.get/revision`: GET `/v1/posts/{id}` or `/v1/posts/{id}/revisions/{revisionId}`, 200 `{ post }`. Returned id, threadId, revisionId, boardId, subjectIds, licence, body and voteCitation supply the asserted Post subset. Unreadable draft/protected/taken-down posts and exact revisions stay 404. [Content, Subject threads](../../services/kernel/src/content/README.md#subject-threads).                                                                                                                                                                       |
 | `subjectReviews`                | `subject_threads.list`: GET `/v1/subjects/{id}/threads?place=&kind=review&limit=&cursor=`, 200 `{ threads, next }`; map threads to items, preserve next. Current target/place/disclosure filtering, relays and replay remain required. [Content, Subject threads](../../services/kernel/src/content/README.md#subject-threads).                                                                                                                                                                                                                                        |
 | `realmFigure`                   | `rating.aggregate_get`: GET `/v1/subjects/{id}/ratings?question=&population=`, 200 `{ subject, question, figures }`; unwrap one entry with population, count, freshness and optional mean/histogram/remaining. Mean is stored units, so ten votes of 20 produce mean 20, not 10. No score or readiness state is returned. [Rating, HTTP](../../services/kernel/src/rating/README.md#http).                                                                                                                                                                             |
 | `joinPrivateRealm`              | `realm.add_member`: POST `/v1/realms/{realmId}/members`, `{ accountId }`, 202 `{ workflowId }`, then native drain. The same vote counts in both populations; membership alone cannot change Global. [Community, Membership commands](../../services/kernel/src/community/README.md#participation-on-the-space-home), [Rating, Voter Realm membership](../../services/kernel/src/rating/README.md#voter-realm-membership).                                                                                                                                                            |
 | `suspend`                       | `account.suspend`: POST `/v1/accounts/{accountId}:suspend`, `{ reason }`, 200 `{ suspension }`. Provision platform governance authority separately from Realm moderation; drain the native eligibility transition. [Access, suspension policy](../../services/kernel/src/access/README.md), [Rating, Voter eligibility](../../services/kernel/src/rating/README.md#voter-eligibility).                                                                                                                                                                                 |
-| `createBoard`                   | `board.create`: POST `/v1/realms/{realmId}/boards`, `{ conceptId, title, purpose: discussion, visibility }`, 201 `{ board }`; fixture provides a real Realm and its scheme/concept. [Community, board scheme](../../services/kernel/src/community/README.md), OpenAPI. `board.create_global`: POST `/v1/boards` creates Global boards with the same fields and `realmId: null`; governance needs `board:create` on Global Context.                                                                                                                                     |
-| `takedown`, `revokeBoardRead`   | `board.takedown/post.takedown`: POST `/v1/boards/{id}:takeDown` or `/v1/posts/{id}:takeDown`, `{ reason }`, 200. `grant.revoke`: POST `/v1/grants:revoke`, exact resource/subject/actions/valid grant tuple, 200 `{ grant }`. Fixture grants must cover board and post takedown independently, and the protected reader must have no alternative board-read grant. [Content, Subject threads](../../services/kernel/src/content/README.md#subject-threads), [Access, Grant create/change/revoke](../../services/kernel/src/access/README.md#grant-createchangerevoke). |
-| `page`, `holdPage`              | `board_threads.list` / `post.list`: GET `/v1/boards/{id}/threads?sort=&limit=&cursor=` or `/v1/threads/{id}/posts?limit=&cursor=`, 200 `{ threads, next, rankRefreshedAt }` or `{ posts, next, reactionsAsOf }`. Preserve metadata; map the array to items. All literal sort/post, first/continuation, takedown/grant and unchanged-control scenarios stay intact. `holdPage` remains a timing-only native test barrier; its implementation belongs to the binding.                                                                                                    |
-| `provision`, `effects`, `close` | Isolated native test lifecycle, not public endpoints. Subjects/Realms/boards use production creation APIs; accounts/grants and delivery controls are permitted fixture setup. Effects drain/replay production events and workers; cleanup joins held requests. No manufactured votes, figures or relay rows. Global boards use `board.create_global` with explicit governance grants.                                                                                                                                                                                  |
+| Publication and reply pages | GET `/v1/publication-places/{placeId}/threads?kind=discussion&sort=&limit=&cursor=` or `/v1/threads/{id}/posts?limit=&cursor=` preserves the native continuation. A timing barrier belongs to the native binding. |
+| `provision`, `effects`, `close` | The native lifecycle provisions Subjects and Realms through their production creation APIs. Effects drain production events and workers. Cleanup joins held requests. |
 | `subjectFigure`, `searchCard`   | The subject consumer is GET `/v1/subjects/{id}/figure` (`rating.figure_get`), 200 `{ figure }` with the named `PublicFigure` DTO. `subject.get` stays without a figure: its ETag follows the subject head revision, so frequently changing figures stay outside it. POST `/v1/subjects:search` (`subject.search`) still needs the same DTO on search hits. [Rating, HTTP](../../services/kernel/src/rating/README.md#http).                                                                                                                                            |
 
 The suite composes vote target/question identifiers from its own request arguments solely for citations; the driver's
@@ -323,11 +309,9 @@ Missing product behaviours retained by this suite:
   [Search, Global rating order](../../services/kernel/src/search/README.md#global-rating-order) documents the public
   producer boundary and pending runtime composition; indexed score alone cannot supply the asserted figure.
 
-Global board creation is available through `board.create_global`: POST `/v1/boards` with explicit governance
-`board:create` on Global Context. Published and protected reviews boards can coexist for one Concept without a
-Realm scheme. `test/content/global-board-create-http.test.ts` proves HTTP creation, vote-citing reviews,
-discussions, Global subject listings, protected disclosure and idempotency. The Global provisioning gap is closed;
-the composed binding's Global-place review assertions remain required.
+Global discussions and reviews use the Global publication place. A review binds the exact primary Subject and
+retains the current checked vote citation. The Realm/Subject publication and controls suites exercise the mounted
+contract. The composed binding's Global review assertions remain required.
 
 Review vote citations are **not missing**: both `thread.create` and `post.revise` accept voteCitation, and post and
 revision responses expose it. Late-page disclosure/barrier acceptance remains the binding's concern, unchanged.

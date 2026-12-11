@@ -137,7 +137,7 @@ export function interceptBoardSnapshot(pool: Pool, boardId: string, occurrence: 
             (Array.isArray(queryArgs[1]) ? queryArgs[1] : undefined) ??
             (typeof statement === 'string' ? undefined : statement.values) ??
             [];
-          if (!closed && !reached && sql.includes('content.board') && values.includes(boardId)) {
+          if (!closed && !reached && sql.includes('content.publication_policy') && values.includes(boardId)) {
             matched++;
             if (matched === occurrence) {
               reached = true;
@@ -187,8 +187,8 @@ export function captureBoardWatchPageQueries(pool: Pool, boardId: string) {
             (Array.isArray(queryArgs[1]) ? queryArgs[1] : undefined) ??
             (typeof statement === 'string' ? undefined : statement.values) ??
             [];
-          const boardRead = !closed && values.includes(boardId) && /\bFROM\s+content\.board\b/iu.test(sql);
-          const watchRead = !closed && values.includes(boardId) && /\bFROM\s+content\.board_watch\b/iu.test(sql);
+          const boardRead = !closed && values.includes(boardId) && /\bFROM\s+content\.publication_policy\b/iu.test(sql);
+          const watchRead = !closed && values.includes(boardId) && /\bFROM\s+content\.publication_watch\b/iu.test(sql);
           if (boardRead) counts.boardPointReads++;
           if (watchRead) counts.selectedWatchReads++;
           const pending = Reflect.apply(target, thisArg, queryArgs) as Promise<{ rows?: readonly unknown[] }>;

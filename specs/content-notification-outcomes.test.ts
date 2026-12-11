@@ -88,7 +88,7 @@ async function thread(protectedRealm = false, actor = fixture.author): Promise<T
   return ok(
     await driver.createThread(
       {
-        boardId: protectedRealm ? fixture.protectedBoardId : fixture.publicBoardId,
+        placeId: protectedRealm ? fixture.protectedPlaceId : fixture.publicPlaceId,
         body: body(),
         visibility: 'published',
       },
@@ -216,7 +216,7 @@ test("a mention in a post's first published revision notifies each mentioned acc
 
   const opening = ok(
     await driver.createThread(
-      { boardId: fixture.publicBoardId, body: body([fixture.mentioned]), visibility: 'published' },
+      { placeId: fixture.publicPlaceId, body: body([fixture.mentioned]), visibility: 'published' },
       options(),
     ),
     201,

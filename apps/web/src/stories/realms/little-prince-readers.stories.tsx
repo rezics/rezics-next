@@ -2,7 +2,6 @@ import { pickText } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { littlePrinceRealm, littlePrinceWork } from '../../kernel/fake/little-prince-readers';
-import boardRealmRecording from '../../kernel/recorded/board-realm.json';
 import boardRealmThreadRecording from '../../kernel/recorded/board-realm-thread.json';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -17,7 +16,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A reading group for one book. The illustrative Realm home connects the recorded work, board and edition discussion through the application routes.',
+          'A reading group for one book. The illustrative Realm home connects the recorded work and edition discussion through the application routes.',
       },
     },
   },
@@ -25,35 +24,24 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The line above the title names the Realm, then the board on a thread page; each is a link. */
-function crumbReady(heading: string, names: readonly string[]) {
-  return async (context: { canvasElement: HTMLElement }) => {
-    await pageReady(context);
-    const view = within(within(context.canvasElement).getByRole('main'));
-    const title = await view.findByRole('heading', { level: 1, name: heading });
-    const line = await view.findByRole('navigation', { name: m.board_context_label() });
-    for (const name of names) await within(line).findByRole('link', { name });
-    expect(line.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  };
+async function discussionReady(context: { canvasElement: HTMLElement }) {
+  await pageReady(context);
+  const view = within(within(context.canvasElement).getByRole('main'));
+  const title = await view.findByRole('heading', { level: 1, name: thread });
+  const contextLine = await view.findByRole('navigation', { name: m.board_context_label() });
+  const realmLink = await within(contextLine).findByRole('link', { name: littlePrinceRealm.title });
+  expect(contextLine.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  return realmLink;
 }
 
-const realm = littlePrinceRealm.title;
-const board = boardRealmRecording.board.title;
 const thread = boardRealmThreadRecording.thread.title;
-const boardId = boardRealmRecording.board.id;
 const realmPath = `/realms/${littlePrinceRealm.realmId}`;
-const boardPath = `/audiences/${boardId}`;
 const threadPath = threadHref(boardRealmThreadRecording.thread);
-
-function boardReturn() {
-  return `/${getLocale()}/realms/by-address/${littlePrinceRealm.address}?node=boards#realm-board-${boardId}`;
-}
 
 async function home(context: { canvasElement: HTMLElement }) {
   await pageReady(context);
   const view = within(within(context.canvasElement).getByRole('main'));
   await view.findByRole('heading', { level: 1, name: littlePrinceRealm.title });
-  await view.findByRole('heading', { level: 2, name: realm });
   return view;
 }
 
@@ -79,33 +67,15 @@ export const Catalogue: Story = {
   },
 };
 
-export const BoardSignedOut: Story = {
-  name: 'Board · Reading room',
-  play: async (context) => {
-    await crumbReady(board, [realm])(context);
-    const link = within(context.canvasElement).getByRole('link', { name: m.realm_reading_return() });
-    expect(link).toHaveAttribute('href', boardReturn());
-  },
-  render: () => (
-    <PageStory visitor="Signed Out" path={`${boardPath}?${new URLSearchParams({ returnTo: boardReturn() })}`} />
-  ),
-};
-
 export const ThreadSignedOut: Story = {
   name: 'Discussion · Choosing an edition',
-  play: crumbReady(thread, [realm, board]),
+  play: async (context) => void (await discussionReady(context)),
   render: () => <PageStory visitor="Signed Out" path={threadPath} />,
-};
-
-export const BoardSignedIn: Story = {
-  name: 'Board · Signed in',
-  play: crumbReady(board, [realm]),
-  render: () => <PageStory visitor="Signed In" path={boardPath} />,
 };
 
 export const ThreadSignedIn: Story = {
   name: 'Discussion · Signed in',
-  play: crumbReady(thread, [realm, board]),
+  play: ThreadSignedOut.play,
   render: () => <PageStory visitor="Signed In" path={threadPath} />,
 };
 
@@ -115,15 +85,11 @@ export const EditionDiscussionVisit: Story = {
   render: () => <PageStory visitor="Signed Out" path={realmPath} />,
   play: async (context) => {
     const view = await home(context);
-    const canvas = within(context.canvasElement);
-    const address = location.href;
     await userEvent.click(await view.findByRole('link', { name: thread }));
-    await canvas.findByRole('heading', { level: 1, name: thread });
-    await canvas.findByText('I have never read it. Is there an edition you would start with?');
-    await userEvent.click(canvas.getByRole('link', { name: m.board_reading_return() }));
-    await canvas.findByRole('heading', { level: 1, name: board });
-    await userEvent.click(canvas.getByRole('link', { name: m.realm_reading_return() }));
+    const returnLink = await discussionReady(context);
+    const opening = context.canvasElement.querySelector('[data-block-id="edition-question"]');
+    await expect(opening).toHaveTextContent('I have never read it. Is there an edition you would start with?');
+    await userEvent.click(returnLink);
     await home(context);
-    await expect(location.href).toBe(address);
   },
 };

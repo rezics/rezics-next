@@ -361,7 +361,7 @@ test('a native first-publication mention reads the independent board anchor and 
     for (let attempt = 0; attempt < 8; attempt++) {
       const result = await driver.createThread(
         {
-          boardId: people.publicBoardId,
+          placeId: people.publicPlaceId,
           visibility: 'published',
           body: {
             version: 'rezics-document-v1',
@@ -380,7 +380,7 @@ test('a native first-publication mention reads the independent board anchor and 
         { actor: people.author, key: JSON.stringify(`independent-board-mention-${attempt}`) },
       );
       expect(result.response.status).toBe(201);
-      if (routeOf(result.value!.id) !== routeOf(people.publicBoardId)) {
+      if (routeOf(result.value!.id) !== routeOf(people.publicPlaceId)) {
         created = result.value;
         break;
       }

@@ -33,7 +33,7 @@ export async function publicationDriverFixture() {
       return ok(
         await driver.createThread(
           {
-            boardId: protectedRealm ? people.protectedBoardId : people.publicBoardId,
+            placeId: protectedRealm ? people.protectedPlaceId : people.publicPlaceId,
             body: mentions(),
             visibility: 'published',
           },

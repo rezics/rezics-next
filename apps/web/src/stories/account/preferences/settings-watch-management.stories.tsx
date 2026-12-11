@@ -4,10 +4,11 @@ import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import {
   settingsWatchesFixture,
   watchSettingsAccount,
-  watchedBoard,
+  watchedPublication,
   watchedThread,
 } from '../../../kernel/fake/settings-watches';
 import { m } from '../../../paraglide/messages.js';
+import { localizeHref } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
 
 function loadWatches(loseRemovalResponse = false) {
@@ -50,21 +51,22 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Inventory: Story = {
-  name: 'Switch between thread and board watches',
+  name: 'Switch between thread and discussion watches',
   play: async ({ canvas, loaded, userEvent }) => {
     const fixture = loaded.fixture as WatchesFixture;
     const watches = within(await canvas.findByRole('region', { name: m.settings_watches_heading() }));
     const thread = watches.getByRole('button', { name: m.settings_watches_thread() });
-    const board = watches.getByRole('button', { name: m.settings_watches_board() });
+    const publication = watches.getByRole('button', { name: m.settings_watches_board() });
     await expect(await watches.findByRole('link', { name: watchedThread.title })).toBeVisible();
     await expect(thread).toHaveAttribute('aria-pressed', 'true');
 
-    await userEvent.click(board);
-    await expect(await watches.findByText(watchedBoard.title, { exact: true })).toBeVisible();
+    await userEvent.click(publication);
+    const link = await watches.findByRole('link', { name: (name) => name.startsWith(watchedPublication.title) });
+    await expect(link).toHaveAttribute('href', localizeHref('/discussions'));
     await expect(watches.getByText(m.board_directory_global(), { exact: true })).toBeVisible();
-    await expect(board).toHaveAttribute('aria-pressed', 'true');
+    await expect(publication).toHaveAttribute('aria-pressed', 'true');
     await expect(watches.queryByRole('link', { name: watchedThread.title })).not.toBeInTheDocument();
-    await expect(fixture.reads).toEqual(['thread', 'board']);
+    await expect(fixture.reads).toEqual(['thread', 'publication']);
     await expect(fixture.attempts).toHaveLength(0);
   },
 };

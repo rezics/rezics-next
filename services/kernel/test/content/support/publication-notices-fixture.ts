@@ -62,13 +62,14 @@ export async function publicationNoticesFixture() {
     setup,
     people,
     call,
-    async thread(accounts: Persona[] = [], visibility = 'published', boardId = people.publicBoardId) {
+    async thread(accounts: Persona[] = [], visibility = 'published', placeId = people.publicPlaceId) {
       const { thread } = await call<{ thread: Thread }>(people.author, 'POST', '/v1/threads', {
         title: 'Publication notices',
         body: mentions(...accounts),
         licence: 'MIT',
         subjectIds: [],
-        boardId,
+        placeId,
+        kind: 'discussion',
         visibility,
       });
       setup.remember(thread.id);

@@ -18,7 +18,7 @@ const app = join(import.meta.dir, '..');
 const root = resolve(app, '../..');
 const ui = join(root, 'packages/ui');
 const locales = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'];
-const pages = ['home', 'subject', 'missing-subject', 'shell', 'board', 'thread', 'search', 'search-empty'];
+const pages = ['home', 'subject', 'missing-subject', 'shell', 'thread', 'search', 'search-empty'];
 const visitors = ['Signed In', 'Signed Out'] as const;
 type Visitor = (typeof visitors)[number];
 type StoryIndexEntry = { id: string; importPath: string; name: string; type: string };
@@ -735,33 +735,6 @@ test(
       allHits.push(...localeHits.flat());
     }
     expect(allHits, 'non-English page stories contain no untranslated message or type-name text').toEqual([]);
-  },
-  timeout,
-);
-
-test(
-  'the board story renders the board route for signed-in and signed-out visitors in English and Traditional Chinese',
-  async () => {
-    for (const locale of ['en', 'zh-Hant']) {
-      const own = await Bun.file(join(app, 'messages', `${locale}.json`)).json();
-      const signedIn = await openStory('board', 'Signed In', locale);
-      try {
-        const main = signedIn.page.getByRole('main');
-        expect(await main.getByRole('link', { name: own.board_start_thread, exact: true }).count()).toBe(1);
-        expect(await main.getByRole('link', { name: own.account_sign_in, exact: true }).count()).toBe(0);
-      } finally {
-        await signedIn.context.close();
-      }
-
-      const signedOut = await openStory('board', 'Signed Out', locale);
-      try {
-        const main = signedOut.page.getByRole('main');
-        expect(await main.getByRole('link', { name: own.board_sign_in_to_start, exact: true }).count()).toBe(1);
-        expect(await main.getByRole('link', { name: own.board_start_thread, exact: true }).count()).toBe(0);
-      } finally {
-        await signedOut.context.close();
-      }
-    }
   },
   timeout,
 );

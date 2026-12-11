@@ -6,7 +6,7 @@ import { settledWithin } from './lifecycle.ts';
 import { readInbox } from './native-notifications-fixture.ts';
 import {
   canonicalQuestionUrl,
-  findAnsweredThread,
+  findQuestionThread,
   openAnsweredThread,
   type AnsweredThreadEntry,
   type AnsweredWindowGap,
@@ -24,7 +24,7 @@ type Question = {
   openingPostId: string;
   title: string;
   threadUrl: string;
-  boardUrl: string;
+  questionsUrl: string;
 };
 type Reply = { id: string; revisionId: string };
 
@@ -69,7 +69,7 @@ async function waitForReplySubmission(
 async function readAnsweredBoardEvidence(
   stack: NativeWebStack,
   window: URL,
-  boardId: string,
+  placeId: string,
   threadId: string,
   reply: Reply,
 ) {
@@ -87,12 +87,10 @@ async function readAnsweredBoardEvidence(
   }
 
   const sort = window.searchParams.get('sort');
-  const firstPage = new URLSearchParams({ sort: sort === 'hot' || sort === 'new' ? sort : 'active' });
+  const firstPage = new URLSearchParams({ kind: 'discussion', sort: sort === 'hot' ? sort : 'newest' });
   const filteredPage = new URLSearchParams(firstPage);
   filteredPage.set('questionStatus', 'answered');
-  const cursor = window.searchParams.get('cursor');
-  if (cursor) filteredPage.set('cursor', cursor);
-  const path = `/v1/audiences/${boardId}/page`;
+  const path = `/v1/publication-places/${placeId}/threads`;
   const [filtered, unfiltered, selection] = await Promise.all([
     read(`${path}?${filteredPage}`, 'alice'),
     read(`${path}?${firstPage}`, 'alice'),
@@ -108,7 +106,7 @@ async function readAnsweredBoardEvidence(
       : undefined;
     return {
       status,
-      exactRow: rows?.some((card: { thread?: { id?: string } }) => card?.thread?.id === threadId) ?? null,
+      exactRow: rows?.some((thread: { id?: string }) => thread.id === threadId) ?? null,
       question:
         question === 'answered' || question === 'unaccepted' || question === 'no-public-replies' ? question : null,
       hasNext: typeof value?.next === 'string' ? true : value?.next === null ? false : null,
@@ -138,7 +136,7 @@ export async function answerQuestionAndReturn({
   responder,
   aliceId,
   bobId,
-  boardId,
+  placeId,
   question,
   input,
   stage,
@@ -151,14 +149,14 @@ export async function answerQuestionAndReturn({
   responder: Page;
   aliceId: string;
   bobId: string;
-  boardId: string;
+  placeId: string;
   question: Question;
   input: QuestionJourneyInput;
   stage: (name: string) => void;
   recordAnsweredThreadEntry: (entry: AnsweredThreadEntry) => void;
   recordAnsweredBoardEntry: (entry: AnsweredBoardEntry) => void;
 }) {
-  const { threadId, openingPostId, title, threadUrl, boardUrl } = question;
+  const { threadId, openingPostId, title, threadUrl, questionsUrl } = question;
   const { activate, typeText } = input;
   const marker = crypto.randomUUID().slice(0, 8);
   const original = `Original answer ${marker}`;
@@ -172,7 +170,6 @@ export async function answerQuestionAndReturn({
       ? (value.posts as Json[]).filter(
           (post) =>
             post.threadId === threadId &&
-            post.boardId === boardId &&
             post.parentId === openingPostId &&
             post.authorId === bobId &&
             post.visibility === 'published' &&
@@ -310,30 +307,31 @@ export async function answerQuestionAndReturn({
   await expect(inboxFilter).toHaveAttribute('aria-pressed', 'true');
   await expect(notice).toHaveCount(1);
 
-  stage('answered-board-admission');
-  const originalBoard = new URL(boardUrl);
-  const boardDocument = await asker.goto(boardUrl, { waitUntil: 'domcontentloaded' });
-  if (!boardDocument || boardDocument.status() !== 200) throw new Error('The original Board document was not admitted');
-  const landedBoard = new URL(boardDocument.url());
-  if (landedBoard.origin !== originalBoard.origin || landedBoard.pathname !== originalBoard.pathname)
-    throw new Error('The document did not open the original Board');
+  stage('subject-questions-admission');
+  const originalQuestions = new URL(questionsUrl);
+  const questionsDocument = await asker.goto(questionsUrl, { waitUntil: 'domcontentloaded' });
+  if (!questionsDocument || questionsDocument.status() !== 200)
+    throw new Error('The original Subject Questions document was not admitted');
+  const landedQuestions = new URL(questionsDocument.url());
+  if (landedQuestions.origin !== originalQuestions.origin || landedQuestions.pathname !== originalQuestions.pathname)
+    throw new Error('The document did not open the original Subject Questions');
   await hydrated(asker);
   const gaps: AnsweredWindowGap[] = [];
   const documentStatuses: number[] = [];
-  const readBoardDocument = (response: Response) => {
+  const readQuestionsDocument = (response: Response) => {
     const url = new URL(response.url());
     const request = response.request();
     if (
-      url.origin === originalBoard.origin &&
-      url.pathname === originalBoard.pathname &&
+      url.origin === originalQuestions.origin &&
+      url.pathname === originalQuestions.pathname &&
       request.isNavigationRequest() &&
       request.method() === 'GET' &&
       documentStatuses.length < 8
     )
       documentStatuses.push(response.status());
   };
-  asker.on('response', readBoardDocument);
-  const { answered, row, result, boardWindow, pagesVisited } = await findAnsweredThread(
+  asker.on('response', readQuestionsDocument);
+  const { result, questionsWindow, pagesVisited } = await findQuestionThread(
     asker,
     { id: threadId, title },
     activate,
@@ -343,34 +341,29 @@ export async function answerQuestionAndReturn({
     .catch(async (error: unknown) => {
       const window = new URL(asker.url());
       const matchedBoard =
-        window.origin === originalBoard.origin &&
-        window.pathname === originalBoard.pathname &&
-        window.searchParams.get('questionStatus') === 'answered';
+        window.origin === originalQuestions.origin &&
+        window.pathname === originalQuestions.pathname &&
+        window.searchParams.get('realm') === placeId;
       recordAnsweredBoardEntry({
         gaps,
         documentStatuses,
-        ...(matchedBoard ? { native: await readAnsweredBoardEvidence(stack, window, boardId, threadId, reply) } : {}),
+        ...(matchedBoard ? { native: await readAnsweredBoardEvidence(stack, window, placeId, threadId, reply) } : {}),
       });
       throw error;
     })
-    .finally(() => asker.off('response', readBoardDocument));
-  stage('answered-row-return-link');
-  const resultTarget = new URL((await result.getAttribute('href')) ?? '/', boardWindow);
-  const boardReturn = resultTarget.searchParams.get('boardReturn');
-  const rowAnchor = await row.getAttribute('id');
-  const returnUrl = boardReturn && new URL(boardReturn, boardWindow);
+    .finally(() => asker.off('response', readQuestionsDocument));
+  stage('question-subject-return-link');
+  const resultTarget = new URL((await result.getAttribute('href')) ?? '/', questionsWindow);
+  const subjectReturn = resultTarget.searchParams.get('subjectReturn');
+  const expected = new URL(questionsWindow);
+  expected.hash = 'subject-community-feed';
   if (
-    resultTarget.origin !== originalBoard.origin ||
+    resultTarget.origin !== originalQuestions.origin ||
     !resultTarget.pathname.split('/').includes(threadId) ||
-    !returnUrl ||
-    !rowAnchor ||
-    returnUrl.hash !== `#${rowAnchor}`
+    !subjectReturn ||
+    canonicalQuestionUrl(new URL(subjectReturn, questionsWindow).href) !== canonicalQuestionUrl(expected.href)
   )
-    throw new Error('The Answered result did not retain the exact Thread and Board row');
-  const returnWindow = new URL(returnUrl);
-  returnWindow.hash = '';
-  if (canonicalQuestionUrl(returnWindow.href) !== canonicalQuestionUrl(boardWindow))
-    throw new Error('The Answered result did not retain the caller’s Board window');
+    throw new Error('The question result did not retain its exact Subject Questions window');
   const answeredThreadEntry = await openAnsweredThread({
     result,
     target: resultTarget,
@@ -385,12 +378,8 @@ export async function answerQuestionAndReturn({
   const answer = acceptedCard(asker).getByRole('link', { name: 'Open accepted reply', exact: true });
   await expect(answer).toBeVisible();
   const exact = new URL((await answer.getAttribute('href')) ?? '/', asker.url());
-  if (
-    exact.origin !== originalBoard.origin ||
-    exact.pathname !== exactRevisionPath ||
-    exact.searchParams.get('boardReturn') !== boardReturn
-  )
-    throw new Error('The accepted card did not retain the selected historical revision and original Board window');
+  if (exact.origin !== originalQuestions.origin || exact.pathname !== exactRevisionPath)
+    throw new Error('The accepted card did not retain the selected historical revision ');
   stage('answered-revision-admission');
   await activate(answer);
   await asker.waitForURL((url) => url.pathname === exactRevisionPath);
@@ -400,13 +389,15 @@ export async function answerQuestionAndReturn({
   const revisionBody = revisionPage.locator('[data-slot="post-reading-body"]');
   await revisionBody.getByText(original, { exact: true }).waitFor();
   await expect(revisionBody.getByText(edited, { exact: true })).toHaveCount(0);
-  stage('answered-exact-reply-return');
-  await activate(asker.getByRole('link', { name: 'Back to thread', exact: true }));
-  await asker.waitForURL((url) => url.searchParams.get('post') === reply.id);
-  stage('answered-board-window-return');
-  await activate(asker.getByRole('link', { name: 'Back to this board', exact: true }));
-  await expect.poll(() => canonicalQuestionUrl(asker.url())).toBe(canonicalQuestionUrl(returnUrl.href));
-  await expect(answered).toHaveAttribute('aria-current', 'page');
+  stage('answered-exact-thread-return');
+  await asker.goBack({ waitUntil: 'domcontentloaded' });
+  await hydrated(asker);
+  await expect(replyRow(asker, reply.id).getByText(edited, { exact: true })).toBeVisible();
+  stage('subject-questions-window-return');
+  const back = asker.locator('[data-slot="thread-subject-return"]');
+  await expect(back).toHaveAttribute('href', subjectReturn);
+  await activate(back);
+  await expect.poll(() => canonicalQuestionUrl(asker.url())).toBe(canonicalQuestionUrl(expected.href));
   await expect(result).toBeVisible();
   return {
     threadId,
@@ -418,7 +409,7 @@ export async function answerQuestionAndReturn({
     openedFromNotice,
     inboxWindow,
     exactRevision: exact.href,
-    boardWindow,
+    questionsWindow,
     answeredPagesVisited: pagesVisited,
     ...(gaps.length ? { answeredWindowGaps: gaps } : {}),
     answeredThreadEntry,

@@ -235,11 +235,9 @@ Home supplies the admitted watermark from the generated feed response when prese
 signed-in Discovery review at phone width shows disclosed counts, the supplied selection and current action advice.
 
 Home receives the existing public verification configuration with its page result and reuses `PostActions` for
-reporting. The row's canonical destination also feeds that owner's copy/recovery flow. Missing verification
-configuration keeps reporting explicitly unavailable. Realm recent cards and Board openings pass their
-native thread identity, comment count and admitted destinations. Realm receives vote counts, viewer
-selection and action advice for the same bounded recent rows in the parent read. Board retains pin,
-slow-mode, return focus and the installed report menu. No row fetches on mount.
+reporting. The row's canonical destination also feeds that owner's copy and recovery flow. Realm recent cards pass
+their native thread identity, comment count and admitted destinations. Realm receives vote counts, viewer selection
+and action advice for the same bounded recent rows in the parent read. No row fetches on mount.
 Presentation is O(NR) for the native page cap (20) and fixed installed kind set. One explicit vote owns one write
 and at most its bounded readback; sharing owns no kernel reads. The focused action-bar scenarios cover 1, 10 and 20
 mounted rows, session/source retirement, receipt settlement/refusal, exact unknown retry, Home Continue, sign-in and
@@ -248,24 +246,18 @@ dark, long-string and keyboard variants at 390 and 1280 through the normal verif
 
 ## Content previews
 
-Home thread and reply cards and Board openings use `TextContentPreview`. Short excerpts are visible directly.
-Longer excerpts get a teaser ending on a grapheme boundary and a native disclosure that keeps focus on the same
-control when it opens or closes. The expanded content stays within the caller's existing response: Home uses the
-summary excerpt and Board uses the opening's bounded text projection. The title opens the full conversation.
-Board keeps ownership of spoiler reveal and source replacement. Expanding issues no read.
-
-`Feeds/Items/Content Preview` enters both real routes with prepared Kernel responses for the same recorded thread.
-The scenarios exercise keyboard disclosure, detail navigation, the action row, and current or unavailable counts.
+Home and Realm discussion cards use the supplied opening excerpt. `TextContentPreview` shows short excerpts
+directly and keeps keyboard focus on the disclosure while opening or closing longer text. Expanding issues no read.
+The title opens the full conversation.
 
 ### Route and owner handoff
 
 | Priority | Mounted caller                                                                                                     | Installed behavior and owner action                                                                                                                                                                                                                                                                              |
 | -------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1        | Home `routes/index.tsx` via `HomeFeed`; Board `routes/boards/$id.tsx` via `BoardFeed`                              | Both use the shared list, preview and Reaction Bar. Their comments links preserve the admitted navigation and show only the native numeric count beside the bubble.                                                                                                                                              |
+| 1        | Home `routes/index.tsx` via `HomeFeed`; Realm Home via `RealmDiscussionFeed`                              | Both use the shared list, preview and Reaction Bar. Their comments links preserve the admitted navigation and show only the native numeric count beside the bubble.                                                                                                                                              |
 | 2        | Thread `routes/threads/$id_.$slug.tsx` via `PostReadingFrame`                                                      | The opening post uses the shared comments and vote controls, with composition using the existing reply callback. Its full document, exact revisions and rating provenance belong to the detail view.                                                                                                             |
 | 3        | Book overview and Reviews tab via `subject-review-row.tsx` and `subject-community-interactions.tsx`                | Book (#05) has installed the engagement layout with native citations and a public reply link. In `SubjectReviewBody`, `ContentPreviewDisclosure` can take the permitted teaser and admitted rich body or truncation link within the existing spoiler gate. Keep the units and scale tied to the native citation. |
 | 3        | Book Discussion tab via `subject-community-card-view.tsx` and `subject-community-interactions.tsx`                 | The Reaction Bar owns counts, selection and allowed operations. The card supplies the admitted comments destination, watch advice, retry destination and last-activity time.                                                                                                                                     |
-| 3        | Board `GET /v1/audiences/:id/page` and reaction readback through `GET /v1/threads/:id`                                | Kernel Content owns count coverage. Disclosed zero votes remain zero and omitted operands from partial maps remain unavailable.                                                                                                                                                                                  |
 | 4        | Public contributions via `accounts/public-profile/contributions/row.tsx`; review results via `search/discovery.ts` | Accounts owns public contribution summaries and their contextual actions. Search owns result navigation. Both can adopt the shared text preview when their rows supply an admitted expandable excerpt.                                                                                                           |
 
 ## Post images

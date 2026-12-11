@@ -5,8 +5,7 @@ import { sessionQuery } from '../session/query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, within } from 'storybook/test';
 import { RealmShelf, type RealmShelfTransport } from '../session/community-application';
-import type { PublishedSubject, RealmBoard, RealmHome } from '../community/realm-page-model';
-import boardsRecording from '../kernel/recorded/realm-boards.json';
+import type { PublishedSubject, RealmHome } from '../community/realm-page-model';
 import publicationsRecording from '../kernel/recorded/realm-publications.json';
 import subjectsRecording from '../kernel/recorded/realm-subjects.json';
 import realmRecording from '../kernel/recorded/realm.json';
@@ -26,7 +25,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The Space and Realm page shelf uses separate native board and publication continuations. Curation selects existing subjects and changes only this Realm shelf. These recorded-content interaction examples exercise UI states; native commands remain the authority for permission, replay and head conflicts. Subject links use the existing Global fallback until Semantic delivers the Realm page binding. Review these same IDs with phone 390 and desktop 1280 viewport globals, locale and theme globals.',
+          'The Realm publication shelf pages through published Subjects and lets curators select existing Subjects. These fixtures exercise continuation, review, retry and head conflicts.',
       },
     },
     viewport: {
@@ -41,12 +40,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 type Mode = 'ready' | 'empty' | 'denied' | 'unavailable' | 'stale' | 'loading' | 'conflict' | 'uncertain' | 'authority';
 
-const boards: RealmBoard[] = boardsRecording.items.map((board) => ({
-  id: board.id,
-  title: board.title,
-  purpose: board.purpose === 'reviews' ? 'reviews' : 'discussion',
-  visibility: 'published',
-}));
 const subjects: PublishedSubject[] = Object.entries(subjectsRecording.subjects).map(([id, read]) => {
   const publicationId = publicationsRecording.items.find((item) => item.subjectId === id)?.publicationId;
   return {
@@ -178,12 +171,8 @@ function Example({
       }
       return result;
     },
-    boards: async () => {
-      if (mode === 'loading') return new Promise(() => {});
-      if (mode === 'denied' || mode === 'unavailable' || mode === 'stale') return { kind: mode };
-      return { kind: 'page', items: boards.slice(1), next: null, unavailable: 0 };
-    },
     publications: async () => {
+      if (mode === 'loading') return new Promise(() => {});
       if (mode === 'denied' || mode === 'unavailable' || mode === 'stale') return { kind: mode };
       return { kind: 'page', items: subjects.slice(1), next: null, unavailable: 0 };
     },
@@ -205,9 +194,8 @@ function Example({
     title: realmRecording.realm.title,
     visibility: 'public',
     viewer: null,
-    boards: mode === 'empty' ? [] : boards.slice(0, 1),
+    boards: [],
     published: mode === 'empty' ? [] : subjects.slice(0, 1),
-    boardNext: mode === 'empty' ? null : 'boards-next',
     publicationNext: mode === 'empty' ? null : 'publications-next',
   };
   return (
@@ -277,9 +265,6 @@ export const LaterItems: Story = {
   render: () => <Example />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(view.getByRole('button', { name: m.realm_boards_more() }));
-    await view.findByRole('link', { name: boards[1]!.title ?? '' });
-    await expect(view.getByRole('button', { name: m.realm_publications_more() })).toBeEnabled();
     await userEvent.click(view.getByRole('button', { name: m.realm_publications_more() }));
     await view.findByRole('link', { name: subjects[1]!.labels[getLocale()] ?? subjects[1]!.label ?? '' });
   },
@@ -289,7 +274,7 @@ export const Loading: Story = {
   render: () => <Example mode="loading" />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(view.getByRole('button', { name: m.realm_boards_more() }));
+    await userEvent.click(view.getByRole('button', { name: m.realm_publications_more() }));
     await expect(view.getByRole('button', { name: m.realm_shelf_loading() })).toBeDisabled();
   },
 };
@@ -306,16 +291,16 @@ export const Unavailable: Story = {
   render: () => <Example mode="unavailable" />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(view.getByRole('button', { name: m.realm_boards_more() }));
+    await userEvent.click(view.getByRole('button', { name: m.realm_publications_more() }));
     await view.findByText(m.realm_shelf_unavailable());
-    await expect(view.queryByText(m.realm_boards_empty())).toBeNull();
+    await expect(view.queryByText(m.realm_published_empty())).toBeNull();
   },
 };
 export const CursorExpired: Story = {
   render: () => <Example mode="stale" />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(view.getByRole('button', { name: m.realm_boards_more() }));
+    await userEvent.click(view.getByRole('button', { name: m.realm_publications_more() }));
     await view.findByText(m.realm_shelf_stale());
     await userEvent.click(view.getByRole('button', { name: m.realm_shelf_restart() }));
     await view.findByText(m.realm_shelf_stale());

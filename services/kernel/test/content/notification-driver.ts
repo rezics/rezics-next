@@ -137,7 +137,7 @@ export type ContentNotificationInterleavingDriver = Omit<ContentNotificationDriv
     input: Parameters<CreateThread>[0] & { title?: string },
     options: Parameters<CreateThread>[1],
   ): ReturnType<CreateThread>;
-  watchBoard(boardId: string, actor: Persona): Promise<ApiResult<unknown>>;
+  watchPublication(placeId: string, actor: Persona): Promise<ApiResult<unknown>>;
   inboxDuringActorHydration(
     accountId: string,
     actor: Persona,
@@ -300,8 +300,8 @@ async function buildContentNotificationDriver(growth: boolean): Promise<{
     async provision() {
       if (fixtureValue) return fixtureValue;
       fixtureValue = fixture;
-      setup.remember(fixture.publicBoardId);
-      setup.remember(fixture.protectedBoardId);
+      setup.remember(fixture.publicPlaceId);
+      setup.remember(fixture.protectedPlaceId);
       return fixtureValue;
     },
     async createThread(input, options) {
@@ -314,7 +314,8 @@ async function buildContentNotificationDriver(growth: boolean): Promise<{
           body: documentOf(input.body),
           licence: 'MIT',
           subjectIds: [],
-          boardId: input.boardId,
+          placeId: input.placeId,
+          kind: 'discussion',
           visibility: input.visibility,
         },
         options.key,
@@ -405,10 +406,10 @@ async function buildContentNotificationDriver(growth: boolean): Promise<{
         };
       });
     },
-    watchBoard(boardId, actor) {
+    watchPublication(placeId, actor) {
       return request(
         'PUT',
-        `/v1/audiences/${boardId}/watch`,
+        `/v1/publication-places/${placeId}/watch?kind=discussion`,
         actor,
         { watching: true, expectedRevision: 0 },
         JSON.stringify(crypto.randomUUID()),

@@ -36,7 +36,7 @@ type FixturePersonas = {
 
 export type CommunityFixture = FixturePersonas & {
   conceptId: string;
-  boardId: string;
+  placeId: string;
   threadId: string;
   openingPostId: string;
   openingRevisionId: string;
@@ -56,21 +56,17 @@ export type WebFixture = CommunityFixture & {
 };
 
 export const communityOwnerActions = [
-  'board:create',
   'realm:create',
 ] as const satisfies readonly (typeof firstPublicWebOwnerActions)[number][];
 
 export const questionRealmOwnerScopes = [
   'subject:create',
   'subject:read',
-  'space:read',
   'realm:create',
   'realm:manage',
   'realm:participate',
   'realm:read',
   'context:read',
-  'board:create',
-  'board:read',
 ] as const;
 
 function expectStatus(result: { status: number; body: Json }, expected: number, operation: string): Json {
@@ -279,53 +275,27 @@ export async function seedCommunityEntities(
   accountId: string,
   importedWorkId?: string,
 ): Promise<Omit<CommunityFixture, 'owner' | 'outsider'>> {
-  const boardTitle = 'First-public Web Discussion';
-  const concept = await createSubject(call, bearer, 'skos:Concept', boardTitle);
+  const title = 'First-public Web Discussion';
+  const concept = await createSubject(call, bearer, 'skos:Concept', title);
   const conceptId = concept.id;
-  const topic = expectStatus(await readSubject(call, conceptId), 200, 'read exact public Board Concept').subject as
+  const topic = expectStatus(await readSubject(call, conceptId), 200, 'read the exact public Concept').subject as
     | Json
     | undefined;
-  if (topic?.id !== conceptId || topic.type !== 'skos:Concept' || (topic.labels as Json | undefined)?.en !== boardTitle)
-    throw new Error('Public Board Concept did not match the ordinary authored Subject');
+  if (topic?.id !== conceptId || topic.type !== 'skos:Concept' || (topic.labels as Json | undefined)?.en !== title)
+    throw new Error('Public Concept did not match the ordinary authored Subject');
 
-  const board = expectStatus(
-    await call('POST', '/v1/boards', {
-      bearer,
-      body: { conceptId, title: boardTitle, purpose: 'discussion', visibility: 'published' },
-    }),
-    201,
-    'owner creates public Global Board',
-  ).board as Json | undefined;
-  const boardId = requireId(board?.id, 'Board');
-  const isPublicBoard = (row: Json) =>
-    row.id === boardId &&
-    row.realmId === null &&
-    row.title === boardTitle &&
-    row.purpose === 'discussion' &&
-    row.visibility === 'published' &&
-    row.availability === 'available';
-  if (!board || !isPublicBoard(board)) throw new Error('Board creation did not acknowledge the exact public Board');
-
-  const directory = expectStatus(
-    await call('GET', '/v1/boards', { query: { purpose: 'discussion', limit: '100' } }),
-    200,
-    'read public Global Board directory',
-  );
-  if (!Array.isArray(directory.boards) || !(directory.boards as Json[]).some(isPublicBoard))
-    throw new Error('The exact published Board was absent from the public Global Board directory');
-
+  const placeId = GLOBAL_CONTEXT;
   const discussionSubjectId = importedWorkId ?? conceptId;
   const licence = 'CC-BY-4.0';
   const thread = expectStatus(
     await call('POST', '/v1/threads', {
       bearer,
       body: {
-        boardId,
-        kind: 'discussion',
+        placeId,
         title: 'A note for the first-public discussion',
         body: fromPlainText('This original note opens the first-public discussion.'),
         licence,
-        subjectIds: [discussionSubjectId],
+        subjectId: discussionSubjectId,
         visibility: 'published',
       },
     }),
@@ -337,7 +307,7 @@ export async function seedCommunityEntities(
   const openingPostId = requireId(opening?.id, 'Opening post');
   const openingRevisionId = requireId(opening?.revisionId, 'Opening revision');
   if (
-    thread?.boardId !== boardId ||
+    thread?.placeId !== placeId ||
     thread.kind !== 'discussion' ||
     opening?.authorId !== accountId ||
     opening.licence !== licence ||
@@ -360,43 +330,22 @@ export async function seedCommunityEntities(
   const realmId = requireId(realm.realmId, 'Realm');
   if (realm.visibility !== 'public') throw new Error('Expected a public Realm');
   const realmAddress = typeof realm.address === 'string' ? realm.address : null;
-  return { conceptId, boardId, threadId, openingPostId, openingRevisionId, realmAddress, realmId };
+  return { conceptId, placeId, threadId, openingPostId, openingRevisionId, realmAddress, realmId };
 }
 
 /** Create only the background community. The browser actors join and author the discussion themselves. */
-export function seedQuestionRealm(call: KernelCall, bearer: string) {
-  return seedReaderRealm(call, bearer, {
-    name: 'Question Readers',
-    address: 'question-readers',
-    boardTitle: 'Questions about translation',
-    purpose: 'discussion',
-  });
+export async function seedQuestionRealm(call: KernelCall, bearer: string) {
+  const realm = await seedReaderRealm(call, bearer, 'Question Readers', 'question-readers');
+  const subjectLabel = 'Questions about translation';
+  const { id: subjectId } = await createSubject(call, bearer, 'skos:Concept', subjectLabel);
+  return { ...realm, subjectId, subjectLabel };
 }
 
 export function seedBookReviewRealm(call: KernelCall, bearer: string) {
-  return seedReaderRealm(call, bearer, {
-    name: 'Book Review Readers',
-    address: 'book-review-readers',
-    boardTitle: 'Book reviews',
-    purpose: 'reviews',
-  });
+  return seedReaderRealm(call, bearer, 'Book Review Readers', 'book-review-readers');
 }
 
-async function seedReaderRealm(
-  call: KernelCall,
-  bearer: string,
-  {
-    name,
-    address,
-    boardTitle,
-    purpose,
-  }: {
-    name: string;
-    address: string;
-    boardTitle: string;
-    purpose: 'discussion' | 'reviews';
-  },
-) {
+async function seedReaderRealm(call: KernelCall, bearer: string, name: string, address: string) {
   const realmTitle = `${name} Realm`;
   const realmAddress = `${address}-${crypto.randomUUID().slice(0, 8)}`;
   const realm = expectStatus(
@@ -416,49 +365,10 @@ async function seedReaderRealm(
     body: { address: realmAddress },
   });
   if (claimed.status !== 202) expectStatus(claimed, 200, 'claim the reader Realm address');
-  const latest = expectStatus(await call('GET', `/v1/realms/${realmId}`), 200, 'read the addressed Realm')
-    .realm as Json;
-  const realmHead = requireId(latest.headRevisionId, 'reader Realm head');
-
-  const scheme = await createSubject(call, bearer, 'skos:ConceptScheme', `${name} Board Scheme`);
-  const configured = expectStatus(
-    await call('PUT', `/v1/realms/${realmId}/boardScheme`, {
-      bearer,
-      ifMatch: realmHead,
-      body: { schemeId: scheme.id },
-    }),
-    200,
-    'set the reader Realm Board scheme',
-  ).realm as Json | undefined;
-  if (configured?.realmId !== realmId || configured.boardSchemeId !== scheme.id)
-    throw new Error('The reader Realm did not retain its selected Board scheme');
-
-  const concept = await createSubject(call, bearer, 'skos:Concept', boardTitle, {
-    'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-  });
-  const board = expectStatus(
-    await call('POST', `/v1/realms/${realmId}/boards`, {
-      bearer,
-      body: { conceptId: concept.id, title: boardTitle, purpose, visibility: 'published' },
-    }),
-    201,
-    'publish the reader Realm Board',
-  ).board as Json | undefined;
-  const boardId = requireId(board?.id, 'reader Board');
-  if (
-    board?.realmId !== realmId ||
-    board.title !== boardTitle ||
-    board.purpose !== purpose ||
-    board.visibility !== 'published' ||
-    board.availability !== 'available'
-  )
-    throw new Error(`The reader Board was not the published ${purpose} Board of the fixture Realm`);
-
   const addressDeadline = Date.now() + 30_000;
   while (Date.now() < addressDeadline) {
     const resolved = await call('GET', `/v1/realmAddresses/${realmAddress}`);
-    if (resolved.status === 200 && resolved.body.realmId === realmId)
-      return { realmId, realmAddress, boardId, boardTitle, realmTitle };
+    if (resolved.status === 200 && resolved.body.realmId === realmId) return { realmId, realmAddress, realmTitle };
     if (resolved.status !== 404) expectStatus(resolved, 200, 'resolve the public reader Realm address');
     await Bun.sleep(100);
   }

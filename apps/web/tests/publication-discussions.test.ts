@@ -64,26 +64,22 @@ test('ordinary Thread context resolves native Realm or Global place without any 
       const path = new URL(new Request(input, init).url).pathname;
       paths.push(path);
       if (path === `/v1/realms/${realm.realmId}`) return Response.json({ realm });
-      return Response.json({ board: { id: id(4), title: 'Restricted readers', realmId: realm.realmId } });
+      throw new Error(`Unexpected native read ${path}`);
     }) as typeof fetch,
   });
   const signal = new AbortController().signal;
-  const globalThread = { boardId: id(3), placeId: PAGE_GLOBAL_CONTEXT, audienceId: null };
-  const realmThread = { boardId: id(3), placeId: realm.realmId, audienceId: null };
+  const globalThread = { placeId: PAGE_GLOBAL_CONTEXT };
+  const realmThread = { placeId: realm.realmId };
   expect(await readThreadPublicationContext(client, globalThread, null, signal)).toEqual({
-    publicationPlace: { id: PAGE_GLOBAL_CONTEXT, kind: 'global', audienceId: null },
+    publicationPlace: { id: PAGE_GLOBAL_CONTEXT, kind: 'global' },
   });
   expect(paths).toEqual([]);
   expect(await readThreadPublicationContext(client, realmThread, null, signal)).toMatchObject({
-    publicationPlace: { id: realm.realmId, kind: 'realm', audienceId: null },
+    publicationPlace: { id: realm.realmId, kind: 'realm' },
     realm: { id: realm.realmId, title: realm.title },
   });
   expect(paths).toEqual([`/v1/realms/${realm.realmId}`]);
   paths.length = 0;
-  const audienceThread = { ...realmThread, audienceId: id(4) };
-  expect(await readThreadPublicationContext(client, audienceThread, 'Bearer reader', signal)).toMatchObject({
-    publicationPlace: { id: realm.realmId, kind: 'realm', audienceId: id(4) },
-    board: { id: id(4), title: 'Restricted readers' },
-  });
-  expect(paths.sort()).toEqual([`/v1/audiences/${id(4)}`, `/v1/realms/${realm.realmId}`]);
+  expect(await readThreadPublicationContext(client, { placeId: 'invalid' }, 'Bearer reader', signal)).toEqual({});
+  expect(paths).toEqual([]);
 });

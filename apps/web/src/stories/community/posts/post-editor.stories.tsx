@@ -28,7 +28,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const reply = () => <PageStory visitor="Signed In" path={pagePaths['thread']} />;
-const newThread = () => <PageStory visitor="Signed In" path={pagePaths['board-new']} />;
+const newThread = () => <PageStory visitor="Signed In" credentialMode="session" path={pagePaths['discussion-new']} />;
 let subjectQueries: string[] = [];
 let releaseLateSubjects: (() => void) | undefined;
 const emptyReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
@@ -261,7 +261,7 @@ export const NewThreadDeparture: Story = {
     const view = within(canvasElement);
     const title = await view.findByLabelText(m.thread_title_label());
     await userEvent.type(title, 'An opening that is not saved yet');
-    const destination = view.getByRole('link', { name: m.board_threads_heading() });
+    const destination = view.getByRole('link', { name: m.board_directory_discussion() });
     await userEvent.click(destination);
     let dialog = await screen.findByRole('alertdialog', { name: m.thread_authoring_leave_title() });
     await expect(dialog).toHaveTextContent(m.thread_authoring_leave_unsaved());
@@ -270,18 +270,13 @@ export const NewThreadDeparture: Story = {
     await userEvent.click(destination);
     dialog = await screen.findByRole('alertdialog', { name: m.thread_authoring_leave_title() });
     await userEvent.click(within(dialog).getByRole('button', { name: m.thread_authoring_leave() }));
-    await view.findByRole('heading', { name: m.board_threads_heading() });
+    await view.findByRole('heading', { level: 1, name: m.board_directory_discussion() });
   },
 };
 export const NewThreadSubjects: Story = {
   tags: ['interaction'],
   name: 'New thread / Choose subjects',
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      path={`${pagePaths['board-new']}?subject=${searchRecording.subjects[0]!.id}&subjectTitle=Original%20title%20hint`}
-    />
-  ),
+  render: newThread,
   beforeEach: () => {
     const original = globalThis.fetch;
     subjectQueries = [];
@@ -306,8 +301,6 @@ export const NewThreadSubjects: Story = {
     await newThreadReady(context);
     const canvas = within(context.canvasElement);
     const region = within(canvas.getByRole('region', { name: m.thread_discussion_subjects() }));
-    await expect(region.getByText('Original title hint')).toBeVisible();
-    await userEvent.click(region.getByRole('button'));
     await expect(region.queryByRole('listitem')).toBeNull();
     const body = canvas.getByRole('textbox', { name: m.thread_new_body_label() });
     await userEvent.click(body);
@@ -315,8 +308,14 @@ export const NewThreadSubjects: Story = {
     const input = region.getByRole('combobox');
     await userEvent.type(input, 'The');
     for (const subject of searchRecording.subjects) {
+      if (input.getAttribute('aria-expanded') === 'false') await userEvent.keyboard('{ArrowDown}');
       const title = pickText(subject.labels, getLocale()).text;
-      await userEvent.click(await screen.findByRole('option', { name: new RegExp(title) }));
+      const option = await waitFor(() => {
+        const item = screen.getByRole('option', { name: new RegExp(title) });
+        expect(getComputedStyle(item).pointerEvents).not.toBe('none');
+        return item;
+      });
+      await userEvent.click(option);
     }
     await expect(region.getAllByRole('listitem')).toHaveLength(2);
     await userEvent.clear(input);

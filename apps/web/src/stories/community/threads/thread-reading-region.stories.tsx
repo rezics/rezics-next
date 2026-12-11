@@ -8,8 +8,8 @@ import owned from '../../../kernel/recorded/thread-owned.json';
 import subject from '../../../kernel/recorded/subject.json';
 import historyThread from '../../../kernel/recorded/thread-history-thread.json';
 import historyRealm from '../../../kernel/recorded/thread-history-realm.json';
-import historyAccounts from '../../../kernel/recorded/thread-history-accounts.json';
 import { mountedReplyEditor } from './reply-editor-interaction';
+import { PageStory, pagePaths } from '../../page';
 
 const meta = {
   title: 'Community/Threads/Thread Reading Region Archive',
@@ -157,44 +157,28 @@ export const OwnEdit: Story = {
 };
 export const History: Story = {
   tags: ['interaction'],
-  args: { state: 'history' },
+  render: () => <PageStory visitor="Signed Out" path={pagePaths['thread-history']} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { level: 1, name: historyThread.thread.title });
     await canvas.findByRole('link', { name: historyRealm.realm.title });
     await userEvent.click((await canvas.findAllByRole('button', { name: m.thread_history_show() }))[0]!);
-    const history = await canvas.findByRole('region', { name: m.thread_history_heading() });
-    await expect(history).toBeVisible();
-    await expect(await canvas.findByText(m.thread_history_version({ number: '1' }))).toBeVisible();
-    const list = history.querySelector(':scope > ol');
-    if (!list) throw new Error('The captured history has no revision list.');
-    const versions = Array.from(list.children) as HTMLElement[];
-    await expect(versions).toHaveLength(2);
-    const firstDocument = versions[0]!.querySelector('[data-slot="document-body"]');
-    const firstProvenance = within(versions[0]!).getByRole('complementary', {
-      name: m.thread_provenance_heading(),
-    });
-    if (
-      !firstDocument ||
-      !(firstDocument.compareDocumentPosition(firstProvenance) & Node.DOCUMENT_POSITION_FOLLOWING)
-    ) {
-      throw new Error('The recorded document must appear before its revision details.');
-    }
-    await expect(firstProvenance).toBeVisible();
-    await within(versions[0]!).findByText('LicenseRef-rezics-terms', { exact: true });
-    await within(versions[0]!).findByRole('heading', { name: m.thread_history_version({ number: '1' }) });
-    await within(versions[0]!).findByText('The first words stay visible.');
-    await within(versions[0]!).findByRole('link', { name: 'An example link' });
-    await within(versions[0]!).findByRole('list');
-    await within(versions[0]!).findByText('const saved = true;');
-    await expect(versions[0]!).not.toHaveTextContent('The current version adds this sentence.');
-    await within(versions[1]!).findByRole('heading', { name: m.thread_history_version({ number: '2' }) });
-    await within(versions[1]!).findByText('The current version adds this sentence.');
-    const author = historyAccounts.accounts[0];
-    if (!author?.handle) throw new Error('The captured history has no current author handle.');
-    await within(versions[0]!).findByText(`@${author.handle}`, { exact: true });
-    await within(versions[1]!).findByText(`@${author.handle}`, { exact: true });
-    await expect(history).toHaveTextContent('LicenseRef-rezics-terms');
+    const history = within(await canvas.findByRole('region', { name: m.thread_history_heading() }));
+    const versions = await history.findByRole('list', { name: m.thread_history_heading() });
+    await expect(versions.children).toHaveLength(2);
+    const inspect = (number: string) => history.getByRole('button', { name: m.revision_history_inspect({ number }) });
+    await userEvent.click(inspect('1'));
+    const first = within(await history.findByRole('region', { name: m.revision_history_inspector({ number: '1' }) }));
+    await expect(first.getByText('The first words stay visible.')).toBeVisible();
+    await expect(first.getByRole('link', { name: 'An example link' })).toBeVisible();
+    await expect(first.getByText('const saved = true;')).toBeVisible();
+    await expect(first.getByRole('complementary', { name: m.post_history_recorded_context() })).toBeVisible();
+    await expect(versions.children[0]).toHaveTextContent('LicenseRef-rezics-terms');
+
+    await userEvent.click(inspect('2'));
+    const second = within(await history.findByRole('region', { name: m.revision_history_inspector({ number: '2' }) }));
+    await expect(second.getByText('The current version adds this sentence.')).toBeVisible();
+    await expect(history.queryByRole('region', { name: m.revision_history_inspector({ number: '1' }) })).toBeNull();
   },
 };
 export const HistoryRetry: Story = {

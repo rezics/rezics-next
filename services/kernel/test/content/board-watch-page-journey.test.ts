@@ -18,18 +18,17 @@ afterEach(async () => {
   await f?.close();
 });
 
-test('private Board companion admits exact revisions and keeps current state separate from original receipts', async () => {
+test('private publication watch admits exact revisions and keeps current state separate from original receipts', async () => {
   const account = f.accounts.principal;
-  const watch = `/v1/audiences/${f.boardId}/watch`;
-  const page = `${watch}/page`;
-  const read = () => f.call(account, 'GET', page);
+  const watch = `/v1/publication-places/${f.placeId}/watch?kind=discussion`;
+  const read = () => f.call(account, 'GET', watch);
   const initial = await read();
   expect(initial.headers.get('cache-control')).toBe('private, no-store');
-  expect(Object.keys(initial.value).sort()).toEqual(['accountId', 'actions', 'boardId', 'source', 'viewer']);
+  expect(Object.keys(initial.value).sort()).toEqual(['accountId', 'actions', 'placeId', 'source', 'viewer']);
   expect(initial).toMatchObject({
     status: 200,
     value: {
-      boardId: f.boardId,
+      placeId: f.placeId,
       accountId: account,
       viewer: { state: 'current', watching: false, revision: 0 },
       actions: { watch: 'available', unwatch: 'not-applicable' },
@@ -43,7 +42,7 @@ test('private Board companion admits exact revisions and keeps current state sep
   });
   const firstEpisode = (
     await f.db.admin.query(
-      'SELECT watch_id,created_at::text AS created_at FROM content.board_watch WHERE route=$1 AND watcher_account_id=$2 AND board_id=$3',
+      'SELECT watch_id,created_at::text AS created_at FROM content.publication_watch WHERE route=$1 AND watcher_account_id=$2 AND board_id=$3',
       [routeOf(account), account, f.boardId],
     )
   ).rows[0]!;
@@ -64,7 +63,7 @@ test('private Board companion admits exact revisions and keeps current state sep
     value: { revision: 2 },
   });
   await f.db.admin.query(
-    'UPDATE content.board_watch SET created_at=$4::timestamptz WHERE route=$1 AND watcher_account_id=$2 AND board_id=$3',
+    'UPDATE content.publication_watch SET created_at=$4::timestamptz WHERE route=$1 AND watcher_account_id=$2 AND board_id=$3',
     [routeOf(account), account, f.boardId, '2000-01-01T00:00:00Z'],
   );
   expect(await f.call(account, 'PUT', watch, input, key)).toMatchObject({
@@ -79,7 +78,7 @@ test('private Board companion admits exact revisions and keeps current state sep
   expect(await read()).toMatchObject({ status: 200, value: { viewer: { watching: true, revision: 3 } } });
   const nextEpisode = (
     await f.db.admin.query(
-      'SELECT watch_id,created_at::text AS created_at FROM content.board_watch WHERE route=$1 AND watcher_account_id=$2 AND board_id=$3',
+      'SELECT watch_id,created_at::text AS created_at FROM content.publication_watch WHERE route=$1 AND watcher_account_id=$2 AND board_id=$3',
       [routeOf(account), account, f.boardId],
     )
   ).rows[0]!;
@@ -89,14 +88,14 @@ test('private Board companion admits exact revisions and keeps current state sep
 
 test('watch-page advice stays read-only and revoked authority cannot create or replay a receipt', async () => {
   const account = f.accounts.principal;
-  const watch = `/v1/audiences/${f.boardId}/watch`;
+  const watch = `/v1/publication-places/${f.placeId}/watch?kind=discussion`;
   const command = { watching: true, expectedRevision: 0 };
   const key = crypto.randomUUID();
   await f.db.admin.query(
     "DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND action='account:update'",
     [routeOf(account), account, account],
   );
-  expect(await f.call(account, 'GET', `${watch}/page`)).toMatchObject({
+  expect(await f.call(account, 'GET', watch)).toMatchObject({
     status: 200,
     value: {
       viewer: { watching: false, revision: 0 },
@@ -113,9 +112,9 @@ test('watch-page advice stays read-only and revoked authority cannot create or r
   expect(await f.call(account, 'PUT', watch, command, key)).toMatchObject({ status: 403 });
 });
 
-test('suspended watch owners and failing native Board dependencies never become revision zero', async () => {
+test('suspended watch owners and failing native policy dependencies never become revision zero', async () => {
   const account = f.accounts.recipient;
-  const path = `/v1/audiences/${f.boardId}/watch/page`;
+  const path = `/v1/publication-places/${f.placeId}/watch?kind=discussion`;
   await suspendAccount(f.db.pool, account);
   expect(await f.call(account, 'GET', path)).toMatchObject({ status: 403 });
 
@@ -131,13 +130,13 @@ test('suspended watch owners and failing native Board dependencies never become 
 
 test('watch-page revision and Board concealment changes between source observations fail closed', async () => {
   const account = f.accounts.principal;
-  const path = `/v1/audiences/${f.boardId}/watch/page`;
+  const path = `/v1/publication-places/${f.placeId}/watch?kind=discussion`;
   const revisionGate = interceptBoardSnapshot(f.db.pool, f.boardId, 3, 'pause');
   try {
     const pending = f.call(account, 'GET', path);
     await revisionGate.reached;
     await f.db.admin.query(
-      "UPDATE content.board SET title='Changed during watch read',security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
+      "UPDATE content.publication_policy SET title='Changed during watch read',security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
       [routeOf(f.boardId), f.boardId],
     );
     revisionGate.release();
@@ -177,9 +176,9 @@ test('watch-page indexed work, authority and retained bytes stay fixed across in
       const owner = f.accounts.actor;
       const ownerRoute = routeOf(owner)!;
       const boardRoute = routeOf(f.boardId)!;
-      const path = `/v1/audiences/${f.boardId}/watch/page`;
+      const path = `/v1/publication-places/${f.placeId}/watch?kind=discussion`;
       expect(
-        await f.call(owner, 'PUT', `/v1/audiences/${f.boardId}/watch`, { watching: true, expectedRevision: 0 }),
+        await f.call(owner, 'PUT', `/v1/publication-places/${f.placeId}/watch?kind=discussion`, { watching: true, expectedRevision: 0 }),
       ).toMatchObject({ status: 200, value: { watching: true, revision: 1 } });
       const report = await checkGrowth(f.db, {
         name: `mounted Board watch companion: ${population}`,
@@ -236,7 +235,7 @@ test('watch-page indexed work, authority and retained bytes stay fixed across in
               population === 'unrelated watches' ? true : index % 2 === 1,
             );
             await db.admin.query(
-              `INSERT INTO content.board_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
+              `INSERT INTO content.publication_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
                SELECT $1,$2,board,watch,watching,CASE WHEN watching THEN 3 ELSE 2 END,
                       clock_timestamp()+ordinal*interval '1 microsecond'
                FROM unnest($3::uuid[],$4::uuid[],$5::boolean[]) WITH ORDINALITY n(board,watch,watching,ordinal)`,
@@ -246,7 +245,7 @@ test('watch-page indexed work, authority and retained bytes stay fixed across in
             const subscribers = Array.from({ length: count }, () => newId(boardRoute));
             const watches = Array.from({ length: count }, () => newId(boardRoute));
             await db.admin.query(
-              `INSERT INTO content.board_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
+              `INSERT INTO content.publication_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
                SELECT $1,subscriber,$2,watch,true,1,clock_timestamp()+ordinal*interval '1 microsecond'
                FROM unnest($3::uuid[],$4::uuid[]) WITH ORDINALITY n(subscriber,watch,ordinal)`,
               [boardRoute, f.boardId, subscribers, watches],
@@ -256,7 +255,7 @@ test('watch-page indexed work, authority and retained bytes stay fixed across in
             const threads = Array.from({ length: count }, () => newId(boardRoute));
             const sources = Array.from({ length: count }, () => newId(boardRoute));
             await db.admin.query(
-              `INSERT INTO content.board_watch_notice_work
+              `INSERT INTO content.publication_watch_notice_work
                  (route,post_id,board_id,thread_id,source_epoch,source_position,source_id,published_at)
                SELECT $1,post,$2,thread,1,ordinal,source,clock_timestamp()
                FROM unnest($3::uuid[],$4::uuid[],$5::uuid[]) WITH ORDINALITY n(post,thread,source,ordinal)`,
@@ -288,7 +287,7 @@ test('watch-page indexed work, authority and retained bytes stay fixed across in
           const response = await f.call(owner, 'GET', path);
           expect(response.status).toBe(200);
           expect(response.value).toMatchObject({
-            boardId: f.boardId,
+            placeId: f.placeId,
             accountId: owner,
             viewer: { state: 'current', watching: true, revision: 1 },
             actions: { watch: 'not-applicable', unwatch: 'available' },
@@ -310,10 +309,10 @@ test('watch-page indexed work, authority and retained bytes stay fixed across in
       expect(report.samples.map((sample) => sample.scale)).toEqual([256, 1024, 4096]);
       const growingRelations =
         population === 'publications'
-          ? ['content.board_watch_notice_work']
+          ? ['content.publication_watch_notice_work']
           : population === 'Access and Accounts'
             ? ['access.account', 'access.resource_grant']
-            : ['content.board_watch'];
+            : ['content.publication_watch'];
       assertGrowthAccessPaths(report.name, report.samples, growingRelations);
       expect(
         report.samples.every(

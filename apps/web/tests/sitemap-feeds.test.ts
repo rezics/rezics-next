@@ -23,14 +23,12 @@ const locales = ['en', 'zh-Hans', 'zh-Hant', 'ja', 'ko', 'de', 'fr', 'es'] as co
 const lastModified = '2026-10-19T00:00:00.000Z';
 const id = '00000000-0000-4000-8000-000000000001';
 
-type FeedName = 'boards' | 'threads' | 'realms' | 'spaces';
+type FeedName = 'threads' | 'realms';
 type SourceName = FeedName | 'agents' | 'collections' | 'subjects';
 
 const samplePages: Record<FeedName, { items: Record<string, unknown>[]; next: string }> = {
-  boards: { items: [{ id, lastModified }], next: 'boards-next' },
   threads: { items: [{ id, title: 'A discussion?', lastModified }], next: 'threads-next' },
   realms: { items: [{ id, lastModified, canonicalDestination: { kind: 'realm', realmId: id } }], next: 'realms-next' },
-  spaces: { items: [{ id, address: 'sample-space', lastModified }], next: 'spaces-next' },
 };
 const subjectItem = {
   id,
@@ -60,7 +58,9 @@ function endpoint(feed: SourceName) {
   };
 }
 
+const installedClient = { ...(await import('../src/kernel/client.ts')) };
 mock.module('../src/kernel/client.ts', () => ({
+  ...installedClient,
   kernelClient() {
     return {
       'subject-pages': endpoint('subjects'),
@@ -152,28 +152,18 @@ function exportOptions<Item>(store: MemoryStore, runner: MemorySteps, feed: Site
   } satisfies SitemapExportOptions<Item>;
 }
 
-test('sitemapFeeds loads every registered feed including board, thread, Realm and Space canonical page families', async () => {
+test('sitemapFeeds loads every registered feed including thread and Realm canonical page families', async () => {
   const endpointModule = await import('../src/sitemap/feeds.ts');
   const { threadHref } = await import('../src/threads/thread-href.ts');
   const feeds = endpointModule.sitemapFeeds();
-  expect(feeds.map(({ type }) => type).sort()).toEqual([
-    'agents',
-    'boards',
-    'collections',
-    'realms',
-    'spaces',
-    'subjects',
-    'threads',
-  ]);
+  expect(feeds.map(({ type }) => type).sort()).toEqual(['agents', 'collections', 'realms', 'subjects', 'threads']);
 
   const paths: Record<SourceName, string> = {
     agents: '/@CurrentHandle',
     collections: `/collections/${id}`,
     subjects: `/subjects/${id}/sample-subject`,
-    boards: `/audiences/${id}`,
     threads: threadHref({ id, title: 'A discussion?' }),
     realms: `/realms/${id}`,
-    spaces: '/realms/by-address/sample-space',
   };
   endpointCalls.length = 0;
   for (const feed of feeds) {
@@ -190,7 +180,7 @@ test('sitemapFeeds loads every registered feed including board, thread, Realm an
     } else expect(page).toEqual(nativePages[type]);
     expect(endpointCalls.at(-1)).toEqual({ feed: type, query: { cursor: `${type}-cursor`, limit: 1_000 } });
     const item = page.items[0] as Record<string, unknown>;
-    const meaningfulTime = ['agents', 'boards', 'subjects', 'threads'].includes(type) ? lastModified : undefined;
+    const meaningfulTime = ['agents', 'subjects', 'threads'].includes(type) ? lastModified : undefined;
     expect(feed.family(item)).toEqual(family(paths[type], meaningfulTime));
     if (type === 'subjects') {
       const { subjectCanonicalPage } = await import('../src/sitemap/subject-canonical.ts');
@@ -199,6 +189,8 @@ test('sitemapFeeds loads every registered feed including board, thread, Realm an
         next: null,
       }).items[0]!;
       expect(feed.family(unknownTime)).toEqual(family(paths[type]));
+    } else if (type === 'agents') {
+      expect(feed.family({ ...item, lastModified: 'invalid' })).toEqual(family(paths[type]));
     } else expect(feed.family({ ...item, lastModified: undefined })).toEqual(family(paths[type]));
   }
 });
@@ -210,7 +202,7 @@ test('random opaque cursors do not stop advancing feeds, and reads stay at one p
     let issued = 0;
     let packed = 0;
     const feed: SitemapExportFeed<number> & { key(item: number): string } = {
-      type: 'boards',
+      type: 'realms',
       key: (item) => `${keyedId(item).slice(24, 28)}${keyedId(item)}`,
       async read(cursor) {
         reads += 1;
@@ -227,7 +219,7 @@ test('random opaque cursors do not stop advancing feeds, and reads stay at one p
       },
       family: (item) => {
         packed += 1;
-        return family(`/audiences/${keyedId(item)}`, lastModified);
+        return family(`/realms/${keyedId(item)}`, lastModified);
       },
     };
     const store = new MemoryStore();
@@ -251,7 +243,7 @@ test('keyed segment state stays bounded as the feed grows', async () => {
     const emptyPages = 25;
     const positions = new Map<string, number>();
     const feed: SitemapExportFeed<{ id: string }> & { key(item: { id: string }): string } = {
-      type: 'boards',
+      type: 'realms',
       key: ({ id: itemId }) => `${itemId.slice(24, 28)}${itemId}`,
       async read(cursor) {
         const position = cursor === null ? 0 : positions.get(cursor);
@@ -267,7 +259,7 @@ test('keyed segment state stays bounded as the feed grows', async () => {
         if (next !== null) positions.set(next, position + 1);
         return { items, next };
       },
-      family: () => family('/audiences/example', lastModified),
+      family: () => family('/realms/example', lastModified),
     };
     const store = new MemoryStore();
     const options = exportOptions(store, new MemorySteps(), feed);
@@ -283,12 +275,12 @@ test('keyed segment state stays bounded as the feed grows', async () => {
 test('legacy segment state resumes without carrying cursor history into progress checks', async () => {
   const store = new MemoryStore();
   await store.put(
-    'runs/legacy-state/state/boards.json',
+    'runs/legacy-state/state/realms.json',
     JSON.stringify({ segment: 1, cursor: 'resume-token', cursors: ['remembered-token'], restarted: false }),
   );
   const cursors: (string | null)[] = [];
   const feed: SitemapExportFeed<{ id: string }> & { key(item: { id: string }): string } = {
-    type: 'boards',
+    type: 'realms',
     key: ({ id: itemId }) => `${itemId.slice(24, 28)}${itemId}`,
     async read(cursor) {
       cursors.push(cursor);
@@ -296,7 +288,7 @@ test('legacy segment state resumes without carrying cursor history into progress
       if (cursor === 'remembered-token') return { items: [{ id: keyedId(2) }], next: null };
       throw new Error(`unexpected cursor ${cursor}`);
     },
-    family: () => family('/audiences/example', lastModified),
+    family: () => family('/realms/example', lastModified),
   };
 
   const completed = await exportSitemapFeedSegment(
@@ -311,7 +303,7 @@ test('legacy segment state resumes without carrying cursor history into progress
 
 test('item-order stalls fail for keyed feeds and repeated thread ids, regardless of cursor tokens', async () => {
   const badKeyedFeed = (
-    type: 'boards' | 'realms' | 'spaces',
+    type: 'realms' | 'collections',
   ): SitemapExportFeed<{ id: string }> & {
     key(item: { id: string }): string;
   } => {
@@ -327,7 +319,7 @@ test('item-order stalls fail for keyed feeds and repeated thread ids, regardless
       family: () => family(`/${type}/example`, lastModified),
     };
   };
-  for (const type of ['boards', 'realms', 'spaces'] as const) {
+  for (const type of ['realms', 'collections'] as const) {
     const feed = badKeyedFeed(type);
     await expect(
       exportSitemapFeed(`bad-${type}`, feed, exportOptions(new MemoryStore(), new MemorySteps(), feed)),
@@ -350,7 +342,7 @@ test('an expired 400 cursor still restarts the feed exactly once', async () => {
   const cursors: (string | null)[] = [];
   let restarted = false;
   const feed: SitemapExportFeed<string> = {
-    type: 'boards',
+    type: 'realms',
     async read(cursor) {
       cursors.push(cursor);
       if (cursor === 'expired-token' && !restarted) {
@@ -358,39 +350,31 @@ test('an expired 400 cursor still restarts the feed exactly once', async () => {
         throw Object.assign(new Error('cursor expired'), { status: 400 });
       }
       return cursor === null
-        ? { items: ['board'], next: restarted ? null : 'expired-token' }
-        : { items: ['board'], next: null };
+        ? { items: ['realm'], next: restarted ? null : 'expired-token' }
+        : { items: ['realm'], next: null };
     },
-    family: () => family('/audiences/example', lastModified),
+    family: () => family('/realms/example', lastModified),
   };
   await exportSitemapFeed('expired-cursor', feed, exportOptions(new MemoryStore(), new MemorySteps(), feed));
   expect(cursors).toEqual([null, 'expired-token', null]);
 });
 
-test('default Community feeds consume actual tagged native canonical destinations and standalone Space inventory without hydration and retain sparse cursors raw items and unavailable replacement failure', async () => {
+test('the Realm feed uses native canonical destinations without hydration and handles sparse cursors and unavailable replacement reads', async () => {
   const { feed: realms } = await import('../src/sitemap/feeds/realms.ts');
-  const { feed: spaces } = await import('../src/sitemap/feeds/spaces.ts');
   type RealmPage = Kernel['~Routes']['v1']['sitemap']['realms']['get']['response'][200];
-  type RealmPage = Kernel['~Routes']['v1']['sitemap']['spaces']['get']['response'][200];
-  const carriedAddress = 'current space/空?#%';
-  const standaloneAddress = 'standalone space/空?#%';
+  const address = 'current realm/空?#%';
   const realmId = keyedId(20);
   const realmPage: RealmPage = {
     items: [
       {
         id: keyedId(1),
         lastModified,
-        canonicalDestination: { kind: 'space', spaceId: keyedId(10), address: carriedAddress },
+        canonicalDestination: { kind: 'realm', realmId: keyedId(1), address },
       },
       { id: keyedId(2), lastModified, canonicalDestination: { kind: 'realm', realmId } },
     ],
     next: 'opaque-source-cursor',
   };
-  const realmPage: RealmPage = {
-    items: [{ id: keyedId(3), address: standaloneAddress, lastModified }],
-    next: 'opaque-source-cursor',
-  };
-
   async function verify<Item extends { id: string }>(
     feed: SitemapFeed<Item>,
     source: { items: Item[]; next: string | null },
@@ -416,7 +400,7 @@ test('default Community feeds consume actual tagged native canonical destination
     expect(page).toBe(source);
     expect(page.items).toBe(source.items);
     expect(endpointCalls).toEqual([{ feed: feed.type, query: { limit: 1_000 } }]);
-    // Both default adapters preserve the native page, ids and ordering key.
+    // The default adapter preserves the native page, ids and ordering key.
     page.items.forEach((item, index) => {
       expect(item).toBe(source.items[index]);
       expect(feed.key!(item)).toBe(`${item.id.slice(24, 28)}${item.id}`);
@@ -459,8 +443,7 @@ test('default Community feeds consume actual tagged native canonical destination
   }
 
   try {
-    await verify(realms, realmPage, [`/realms/by-address/${encodeURIComponent(carriedAddress)}`, `/realms/${realmId}`]);
-    await verify(spaces, realmPage, [`/realms/by-address/${encodeURIComponent(standaloneAddress)}`]);
+    await verify(realms, realmPage, [`/realms/by-address/${encodeURIComponent(address)}`, `/realms/${realmId}`]);
   } finally {
     feedResponse = undefined;
   }
@@ -519,7 +502,7 @@ test('default subject projection exports a full native window with multiple view
     for (const unavailable of [
       { status: 503 },
       { status: 200, data: { subjectPages: [{ ...subjectItem, target: undefined }], next: null } },
-      ...['posts', 'reviews', 'collections'].map((view) => ({
+      ...['details', 'credits', 'editions'].map((view) => ({
         status: 200,
         data: {
           subjectPages: [

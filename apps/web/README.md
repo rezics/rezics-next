@@ -1387,133 +1387,17 @@ and displays only supplied native progress through the shared formatter.
   `PageStory.homeFeedFixture` is the single explicit Home fixture hook; the PageStory provider owner must
   retain this hook when changing its recording setup. No global provider behavior changes.
 
-### Global board directory (`/<locale>/boards`)
+### Global discussions and authoring
 
-Choose Discussions or Reviews, then Open a returned board to use its existing reading and creation flow. Listing
-supplies a destination, never creation permission. There is no automatic board creation or Realm-board substitution.
-The URL retains `purpose` and opaque `cursor`; changing purpose resets the cursor. Retry preserves the query and
-leaves drafts alone. Previous remembers one predecessor reached through a returned Next cursor; direct cursor URLs
-invent no predecessor. Loading, terminal empty, sparse empty with continuation, unavailable/Retry and native
-closed/denied remain distinct. Pending and refused reads hide previous rows and all hidden metadata.
+`/<locale>/discussions` reads a single page from the Global publication place. The current sort and opaque cursor
+remain in the address. Realm Home shows its own discussion feed. Each row links to the exact conversation and
+uses the supplied opening excerpt and engagement data.
 
-`src/threads/board-directory.ts` derives rows from the generated native collection's BoardView. The source contract is
-`GET /v1/boards?purpose=discussion|reviews&cursor&limit` → `{ boards, next }`, limit 1–100, default 20.
-The served loader and explicit retries use `createNativeBoardDirectoryAdapter` with the actual `client.boards.get`.
-The server-only default resolves the current first-party session credential on each action and forwards the incoming
-request's abort signal. Session or native failures never retry anonymously or become an empty directory. Native
-anonymous FINAL disclosure owns the public Global result for every caller, including authenticated callers. The
-defensive client filter retains only available, published boards with native `realmId: null` and the requested
-purpose. Global `community: null` supplies no description or Realm membership. Navigation/review owners can link
-to `/audiences?purpose=reviews` or `/audiences?purpose=discussion`.
-
-- **Touches/bound:** One page per load, retry or explicit continuation; zero per-board requests or automatic refill.
-  Client work/storage O(limit), one predecessor. The producer owns the signed range/current disclosure neighborhood:
-  ≤4 × limit candidates, O(limit × log R), R = N + U × t + M. No second search or permission authority.
-- **Focused outcomes:** `tests/board-directory.test.ts` covers purpose/cursor to the actual recorded board destination
-  and unavailable/sparse/current refusal, plus generated-client transport, credential/signal forwarding, one-call
-  continuations and fresh retry refusal. These source/adapter checks do not establish native acceptance; existing
-  native bound/privacy suites remain later integration proof.
-- **Stories:** `patterns-community-board-directory--current`, `--select-purpose`, `--continue`, `--open`, `--retry`,
-  `--loading`, `--empty`, `--sparse`, `--unavailable`, `--denied`, `--closed`; the same suffixes under
-  `pages-community-board-directory` reuse the region in AppShell. Use phone390/desktop1280 and locale/theme globals.
-  Patterns includes attached docs and action plays. Story-only DTO fixtures reuse the committed Global discussion
-  board; they do not establish native acceptance or screenshot review.
-
-### Board page (`/<locale>/boards/<id>`)
-
-- `BoardThreads` in `src/threads/board-continuation/` renders one returned page. An empty page with `next` says
-  no discussions are visible on this page and retains Next; only `next: null` uses the terminal empty-board copy.
-  Next preserves the opaque cursor and current Active, Hot or New choice. It never fetches more pages automatically.
-  Active and Hot show the supplied `rankRefreshedAt` as a refresh time, with an exact timestamp available on the time;
-  an absent timestamp supplies no freshness claim. New shows no rank freshness. Rows use only returned activity data.
-  The Patterns/Community/Board Continuation folder documents empty, terminal and keyboard continuation behavior.
-  Review the same IDs at phone390/desktop1280 using locale and theme globals:
-  `patterns-community-board-continuation--empty-page`, `--continue-hot`,
-  `--terminal-empty`; the composed page is `pages-community-board-continuation--continue-hot`.
-  `tests/board-continuation.test.ts` covers traversal and current board/page read failures; native integration and
-  Root screenshot review remain separate proof.
-- **Touches:** Root preferences/D and public board plus thread-page K reads started together, then one batched
-  identity read for the page's authors; preserve kernel thread order and pass `next` as the paging cursor. Each row
-  is compact: author, reply count and last activity come from the thread row itself, with no read per thread. The
-  `sort` search parameter (`hot` or `new`, Active when absent or unknown) is the threads read's `sort` query, `new`
-  sending none
-- **Bound:** ≤3 K (board and one page of at most s ≤ 100 threads, then at most one identity read), ≤1 D, 0 R/A;
-  work and buffered JSON are O(s)
-- **Growth check:** `tests/request-cost.test.ts`: `board page stays within its bound as s grows`
-
-#### Community presentation
-
-`BoardCommunity` is the actual route region and the reusable Community Feed pattern. Its token-surface banner and
-initials are explicit image fallbacks. The header retains the board title and uses the containing Realm's actual
-name and description from supplied community presentation, otherwise its readable title and summary. An authored
-empty description stays empty. The About column sits beside the feed on desktop and follows it on phones. Cards use the existing byline,
-adaptive Menu and ListRow, with a two-line preview drawn only from the returned, available opening document's text
-nodes (at most 128 nodes and 280 characters). Erased or withheld openings retain their returned slot without a body
-preview. Reactions and reply counts appear only when supplied; omitted aggregates make no zero claim. Optional rank
-freshness now lives in the expandable order help, retaining the exact supplied timestamp.
-
-The existing board source boundary consumes the adopted `BoardView.community: CommunityPresentation | null`
-when supplied by Content's presentation producer. `threads/board-community-source.ts` isolates the exact closed
-consumer declarations and runtime validation until the native model and generated client exports are installed.
-Only a genuinely null `realmId` yields null/Global. An absent, invalid or unavailable Realm presentation produces an
-explicit unavailable adapter, without a cached positive value. The existing optional Realm read supplies only
-readable active Realm labels, state and visibility; a failed read never changes board identity.
-
-The supplied DTO names the Realm independently of its classification Context and account owner.
-Selected Realm icon/banner summaries use only their available derivatives through the current-authorized site media
-route; none/unavailable and failed bytes use token surfaces or initials. No original URL or owner avatar is used.
-Only `members.state: current` renders a supplied count; unknown explains that the count is unavailable, never zero.
-The actual current-membership aggregate remains unknown until its Accounts source/version/removal coverage producer
-is installed. Available rules render the exact supplied native Text revision and link to the existing revision
-reader; none and unavailable have distinct explanations. An empty rules document remains empty. There is no rules
-store, detail lookup or guessed metadata endpoint in Web. These consumer declarations are a temporary seam for
-`services/kernel/src/content/community-presentation-model.ts` and `realm-media.ts`, not delivered native APIs.
-
-The existing `threadActivity` adapter accepts supplied reply counts, while the
-current native `ThreadView` has no reply-count field. The feed never derives a count by reading replies. Opening
-`mediaIds` are references without safe preview summaries, so they do not become thumbnail URLs or extra media reads.
-
-`readPageAuthors` keeps one `GET /v1/accounts?ids=...` for the page. `Byline` uses only an avatar summary included in
-that response, with published variants through the site's `/media` route and initials on failure. The current ids
-producer, `services/kernel/src/access/account-data.ts::readPublicIdentities`, returns basic identities without
-avatars. Native `services/kernel/src/content/avatar.ts::readAvatarSummaries` is the bounded existing enrichment port
-for a real batch producer; the page never requests individual profiles to fill this gap.
-
-Join/Joined reuses `RealmMembership` and its native command/standing-refresh behavior. The creation entry shares its
-existing browser-only membership and participation query: a refused, pending or unavailable current read offers no
-Start action. Supplied presentation admission also restricts the existing Join/Leave controls; it never overrides
-the fresh personal standing or authorizes a command. No cached success is actionable during a standing refresh.
-A successful public participation read can allow a nonmember to enter the existing composer; the
-native command still authorizes submission. A Global board has no Join and retains the existing signed-in composer
-entry. Missing Realm metadata never converts a Realm board into Global Context. The public read cost remains the
-existing board, page and batched identities, plus one optional Realm read; current personal participation uses the
-existing two native point reads, shared by both actions. No per-card request is added.
-
-The owned folder `src/stories/patterns/board-community/` documents the actual component and interaction states.
-Review `patterns-community-community-feed--feed`, `--realm`, `--overflow`, `--sort`, `--open-thread`, `--start-thread`,
-`--continue-hot`, `--empty`, `--protected`, `--source-unavailable`, `--loading`, `--error` and `--closed` through the
-same phone390/desktop1280, locale and theme globals. Actual Pages are `pages-community-community-board--global`,
-`--realm` and `--continue-hot`; `pages-community-board-continuation--continue-hot` also uses this component.
-The two focused cases in `tests/board-community.test.ts` cover disclosed previews/counts, sort/cursor continuation,
-removed slots and primary/optional source failures. Recorded responses do not prove native authority or signing.
-The additional `--presentation` and `--no-optionals` states pass explicit producer-contract fixtures through the
-actual loader, covering current/unknown counts, exact rules, authored empty description and none/unavailable images.
-They are review inputs while the native producer is pending. Web/Root review uses the same IDs at 390/1280 in light
-and dark; no screenshot approval or acceptance pass is claimed by local typing.
-
-- **Touches:** Existing board and bounded thread-page reads, optional current Realm labels and one author batch.
-  Presentation enrichment arrives in the existing board response; participation keeps its existing personal reads.
-- **Bound:** O(returned page size) feed rendering plus at most one supplied Text rules revision of 64 KiB and two
-  image summaries of at most twelve variants each. No per-card HTTP, count query, hidden-body read or ancestry scan.
-- **Growth check:** Existing board request-cost, native cursor/privacy and membership suites remain the integration
-  proof; this consumer adds no growth harness or allowance.
-
-### New-thread page (`/<locale>/boards/<id>/new`)
-
-- **Touches:** Root preferences/D and one public board K read; no thread list is loaded
-- **Bound:** ≤1 K, ≤1 D, 0 R/A; constant
-- **Growth check:** `tests/posting.test.ts`: `a signed-in member starts a thread from its board and lands on it` records
-  the page and write kernel calls
+Signed-in readers open `/<locale>/discussions/new/<placeId>` to start a discussion in Global or a Realm. A Subject
+discussion, question or review opens `/<locale>/subjects/<id>/publish/<placeId>/<kind>` with current native
+publication advice. The composer retains the admitted destination and primary Subject. Submission uses
+`POST /v1/threads` with the publication place. The [Content owner](../../services/kernel/src/content/README.md#realm-subject-discussion)
+defines the publication contract.
 
 ### Thread page (`/<locale>/threads/<id>`)
 
@@ -1528,14 +1412,14 @@ and dark; no screenshot approval or acceptance pass is claimed by local typing.
 - **Growth check:** `tests/request-cost.test.ts`: `thread page stays within its bound as s grows`
   `tests/reactions-cost.test.ts`: `thread page reads stay within their bound as s grows`
 
-### Board and thread personal state
+### Thread personal state
 
-- **Touches:** Board and thread HTML reads use anonymous kernel requests and do not resolve the reader's session. Once
+- **Touches:** Public thread HTML reads use anonymous kernel requests and do not resolve the reader's session. Once
   hydrated, a signed-in thread reader makes one `personalRead` for the reader id and one reaction read for the thread
   plus each post on the visible page. It supplies own-post edit/delete controls, reaction selections and the reply
   composer. Signed-out readers make no personal thread read and receive the sign-in reply link.
 - **Bound:** At most `s + 1` personal kernel reads for a thread page with `s` posts, independent of reaction counts;
-  0 personal reads for a signed-out reader. The board and thread public HTML is identical across session states apart
+  0 personal reads for a signed-out reader. The thread public HTML is identical across session states apart
   from the CSP nonce.
 - **Growth check:** `tests/thread-personal.test.ts` verifies anonymous server rendering, browser-only personal data,
   reserved personal-control space and query updates after reply, edit, delete and reaction.
@@ -1546,20 +1430,11 @@ and dark; no screenshot approval or acceptance pass is claimed by local typing.
 - **Bound:** At most 100 distinct account ids, collected in document order in O(page document nodes); ids beyond that bound remain unresolved. This adds at most 1 K to the thread page bound above. The post composer's exact `GET /v1/accounts?handle=` lookup waits for a 200 ms typing pause and aborts stale requests, with at most one request in flight
 - **Growth check:** `tests/mentions.test.ts` loads pages mentioning 0, 1, 10, 100 and 120 distinct accounts; `packages/editor/tests/editor-mention.test.ts` covers one lookup for a quickly typed ten-character handle, cancellation, selection and accessibility
 
-### Realm crumb
+### Discussion context
 
-The line above a thread title reads `Realm › Board`, and the line above a board title names the Realm. Both are links:
-the Realm to `/<locale>/realms/<id>`, the board to its page. A board view carries `realmId`, which is `null` for a
-board outside every Realm. `readBoardRealm` in `threads/board-context.ts` makes the one Realm read, in the reader's
-language through the client's `accept-language`.
-
-- **Touches:** one `GET /v1/realms/<id>` K read per thread or board page view when the board has a Realm, none
-  otherwise. On the thread page it follows the board read and runs beside the post-page read, with the reader's
-  credential when there is one; on the board page it follows the board read and runs beside the thread-list read. A
-  Realm that cannot be read is left out of the line and the page renders without it
-- **Bound:** +1 K, constant per page view, independent of the number of threads and posts
-- **Growth check:** `tests/board-realm-crumb.test.ts`: a thread with one post and a thread with a full page of posts
-  each make one Realm read, and a board page makes one
+The conversation header links to its current publication place. A Realm discussion returns to the exact Realm,
+and a Global discussion returns to Discussions. A separately admitted Subject return can restore the reader's
+original Subject view.
 
 ### Thread subjects
 
@@ -1625,25 +1500,15 @@ before redirecting. Otherwise it reads the home by ID. Each branch makes a bound
 and leaves shelf continuation to the existing separate endpoints. An anonymous request carries no session bearer.
 `tests/realm-pages-cost.test.ts` checks request and display bounds at 1, 10 and 100 fixture rows.
 
-Decision: when the Realm is unavailable, the page shows its own unavailable state and never substitutes Global boards or publications.
-The named and UUID Realm routes share the Home, Categories, Tags, Catalogue, Publications,
-About and permission-gated Settings views. Home merges only the admitted recent board prefixes by creation time, with
-bounded opening-post excerpts and the supplied public reply count. The Home board return opens Home. Categories uses
-admitted board rows and its ordinary cursor and focus return. Publications keeps its own page and focus. Bare links
-open Home. Existing shelf nodes and catalogue/schedule fragments select their matching views.
-When the recent discussion feed is empty and complete, a public Realm with an admitted published discussion Board
-offers a contextual Categories link. The chosen Board provides its own current participation advice.
-Join and Follow sign-in links on a readable Realm view use the current same-site address, including its
-view, query and fragment. Shelf continuation and publication returns retain their own admitted address.
-About and the Home sidebar display the same Realm description,
-public count and rules. Settings reuses the admitted appearance, rules, schedule, members, questions, moderation,
-access and lifecycle controls. A public or ordinary member visit does not expose those tools.
-A Realm tag directory requires a scoped Content tag observation. The installed Kernel Home and board shelf do not
-return this observation, so the live view reports unavailable. The populated Storybook view supplies its own scoped
-directory and thread links. The layout and view changes add no Kernel requests to the existing Home admission.
+The named and UUID Realm routes share Home, Categories, Tags, Catalogue, Publications, About and permission-gated
+Settings. Home reads the Realm's discussion feed and links directly to its conversations. Categories shows the
+Realm's Subjects, currently Characters. An empty public discussion feed with an available discussion source links
+to Categories. Shelf continuation and publication returns retain their admitted address.
 
-Decision: `RealmCommunityBoards` renders the Categories shelf and shows native recent discussion prefixes when home or board-shelf admits them; membership completion restores the header control rather than a shelf heading.
-Decision: the VN Realm catalogue-to-community walk uses actual seeded work identities. `seed:dev` still publishes a Global Board, so the walk creates one public visual-novel Realm through the documented Realm, thread and publication commands, then discovers or opens that Realm. It never substitutes Global.
+Join and Follow sign-in links on a readable Realm view use the current same-site address, including its view, query
+and fragment. About and Home show the Realm description, member count and rules. Settings uses current authority
+for appearance, rules, schedule, members, questions, moderation, access and lifecycle. The Tags view requires a
+scoped Content observation. Storybook supplies illustrative tag data.
 
 ### Realm claim review
 
@@ -1843,12 +1708,7 @@ mirrors, grant writes or new membership workflows.
 - **Growth check:** `tests/realm-pages-cost.test.ts`: `my Realms is one page read, however many Realms the person has joined` at 1, 10 and 100
 
 The signed-in Account menu links to My Realms. The page remains private and `noindex, nofollow`; it renders only the
-current account's native membership page and links each Realm by its native id. `space.stories.tsx#Unavailable` uses
-the recorded Realm and discussion responses plus named failure responses for membership and a deleted published subject;
-`space.stories.tsx#BoardsUnavailable` injects a native-shaped 503 to verify the route does not present an empty board
-list. `realms.stories.tsx#AccountMenuNavigation` uses the recorded My Realms response and exercises the menu link by
-keyboard. The native browser receipt additionally covers a real empty My Realms response and the real zero-board
-Realm response at 390 and 1280 pixels.
+current account's native membership page and links each Realm by its native id.
 
 ### Collection editing
 
@@ -2159,12 +2019,11 @@ confirmation. This uses existing command responses and queue DTOs, without addit
 `Patterns/Appeal Resolution` documents pending, uncertain-response retry, confirmed outcomes, current-authority refusal,
 conflict and read-only states, with shared locale/theme/viewport globals and the same component used by the page.
 
-### Board moderation reports (`/audiences/{id}/moderation`)
+### Publication moderation
 
-- **Touches:** One page of at most 20 reports for the selected board, thread or known post, then one existing target read for each distinct target on that page. A post-specific report page uses `?post=<id>`; report APIs are target-scoped, so the page does not discover child reports by walking the board.
-- **Bound:** Reports use at most `1 + D` kernel reads for `D` distinct targets on the selected page. The appeals tab uses one page of at most 20 native appeals with the decision statement and target included in each row, then one existing target read per distinct post or thread; it makes no per-appeal decision reads. Each submitted moderator action issues one write.
-- **Growth check:** `tests/moderation-reports.test.ts` pages repeated targets and confirms one target read per distinct identity and preserves the cursor. `tests/native/native-moderation.host.test.ts` fixes the appeal page and target while adding 1, 8 and 64 unrelated posts; the page still makes one appeal request, one target read and no decision reads.
-- **Visual check:** Report stories cover open and resolved reports in English and Simplified Chinese. Appeal stories cover a pending native appeal in all launch locales and the empty queue in English and Simplified Chinese; use light and dark themes at 390 and 1280 pixels.
+The moderation Workbench opens current report, appeal and history windows for an admitted publication place.
+A selected case opens its exact evidence in the Workbench case reader. The moderation owner documents
+[queue scope and case admission](src/moderation/README.md).
 
 ### Catalogue moderation reports (`/moderation/catalogue`)
 
@@ -2240,23 +2099,6 @@ reads were the shared document wrapper/renderer, exact/history reads, native con
 contract, media import credit type and the existing Worker `coverSrc` route.
 Local verification: `bun run --cwd apps/web typecheck` passed with no type errors in 1,146 files. Acceptance,
 native, browser and screenshot checks were not run under the minimal verification contract.
-
-The reusable [Moderation report queue](src/moderation/board-report-queue.mdx) is the
-actual report review region. It separates submitted evidence, the exact ordinarily readable revision and the
-current target. Review actions open on demand; one nonempty takedown reason is capped at 1,024 characters, while
-dismissal needs no reason. Failed commands keep the draft and unchanged command intent. Pending and confirmed
-commands remain visible; a takedown confirmation does not claim that projected report outcomes have finished.
-Confirmed takedowns hide both body surfaces for that target throughout the returned page without another read.
-Native outcomes and resolution times stay visible until navigation. Empty pages retain native continuation.
-The route supplies Back to board from its known board ID without a header lookup or invented community metadata.
-Loading/error states expose no report details. Appeal and reporter-status destinations remain separate.
-
-Use the same `patterns-moderation-queue--open`, `--resolved`, `--target-unavailable`, `--revision-differs`,
-`--native-denied`, `--uncertain-retry`, `--retry-confirmed`, `--confirmed-takedown`, `--confirmed-dismissal`,
-`--empty-with-next`, `--loading` and `--error` IDs at phone390/desktop1280 with locale/theme toolbar globals.
-Pages keep `pages-community-moderation-reports--open-reports` and `--resolved-reports`, and provide
-`--target-unavailable`, `--revision-differs`, `--native-denied`, `--uncertain-retry`, `--empty-with-next`, `--loading`
-and `--error`. These are interface review inputs; native proof and visual approval remain separate.
 
 ### Post edit
 

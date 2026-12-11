@@ -1,14 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { env } from '../../../../.storybook/cloudflare-workers';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import accountRecording from '../../../kernel/recorded/accounts.json';
 import realmRecording from '../../../kernel/recorded/realm.json';
-import boardRecording from '../../../kernel/recorded/board.json';
 import threadRecording from '../../../kernel/recorded/thread.json';
 import subjectRecording from '../../../kernel/recorded/subject.json';
 import { authoredReadingPage } from '../../../kernel/fake/thread-reading-page';
+import { communityCurrentEntry, communityThreadPage } from '../../../kernel/fake/subject-community';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import type { ReadingPage } from '../../../threads/thread-page';
@@ -17,7 +18,7 @@ import { threadLocation } from '../../../threads/thread-href';
 import { PageStory } from '../../page';
 
 const workId = subjectRecording.subject.id;
-const boardId = boardRecording.board.id;
+const subject = { id: workId, label: subjectRecording.subject.labels.en };
 const reviewer = threadRecording.thread.authorId;
 const reviewerIdentity = accountRecording.accounts.find((account) => account.id === reviewer)!;
 const initialText = 'The quiet conversations between the two travellers carry the ending.';
@@ -94,6 +95,7 @@ function installFixture(large = false) {
   if (base.firstPost.availability !== 'available') throw new Error('Expected an available recorded opening post');
   const thread = {
     ...base,
+    placeId: PAGE_GLOBAL_CONTEXT,
     title: reviewTitle,
     kind: 'review' as const,
     subjectIds: [workId],
@@ -128,9 +130,30 @@ function installFixture(large = false) {
     const { origin, pathname, searchParams } = new URL(request.url);
     if (origin !== storyKernelOrigin) return previous(input, init);
     if (request.method === 'GET') {
-      if (pathname === `/v1/audiences/${boardId}`)
-        return Response.json({ board: { ...boardRecording.board, purpose: 'reviews', title: 'Book reviews' } });
-      if (pathname === `/v1/audiences/${boardId}/slowMode`)
+      if (
+        pathname === `/v1/subjects/${workId}/threads` &&
+        searchParams.get('place') === PAGE_GLOBAL_CONTEXT &&
+        searchParams.get('kind') === 'review'
+      )
+        return Response.json(
+          communityThreadPage(
+            'review',
+            subject,
+            [],
+            null,
+            PAGE_GLOBAL_CONTEXT,
+            communityCurrentEntry(
+              'review',
+              subject,
+              PAGE_GLOBAL_CONTEXT,
+              request.headers.has('authorization') ? 'allowed' : 'sign-in',
+            ),
+          ),
+        );
+      if (
+        pathname === `/v1/publication-places/${PAGE_GLOBAL_CONTEXT}/slow-mode` &&
+        searchParams.get('kind') === 'review'
+      )
         return Response.json({
           intervalSeconds: 0,
           retryAt: null,
@@ -227,10 +250,9 @@ const installLargeFixture = () => installFixture(true);
 
 function ReviewStory({ edit, large = false }: { edit?: boolean; large?: boolean }) {
   const locale = getLocale();
-  const search = new URLSearchParams({ subject: workId, subjectTitle: subjectRecording.subject.labels.en });
   const entry = edit
     ? threadLocation(locale, { id: threadRecording.thread.id, title: reviewTitle })
-    : `/${locale}/audiences/${boardId}/new?${search}`;
+    : `/${locale}/subjects/${workId}/publish/${PAGE_GLOBAL_CONTEXT}/review`;
   return (
     <PageStory
       visitor="Signed In"

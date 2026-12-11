@@ -28,7 +28,6 @@ import subjectRecording from './recorded/subject.json';
 import subjectUncoveredRecording from './recorded/subject-uncovered.json';
 import ratingVoteRecording from './recorded/rating-vote.json';
 import subjectReviewThreadsRecording from './recorded/subject-review-threads.json';
-import boardRecording from './recorded/board.json';
 import boardThreadsRecording from './recorded/board-threads.json';
 import threadRecording from './recorded/thread.json';
 import threadPostsRecording from './recorded/thread-posts.json';
@@ -64,18 +63,15 @@ import libraryPublishedLogRecording from './recorded/library-published-log.json'
 import libraryPublishedLogsRecording from './recorded/library-published-logs.json';
 import settingsPreferencesRecording from './recorded/settings-preferences.json';
 import myRealmsRecording from './recorded/my-realms.json';
-import realmBoardsRecording from './recorded/realm-boards.json';
 import realmMemberRecording from './recorded/realm-member.json';
 import realmParticipationRecording from './recorded/realm-participation.json';
 import realmPublicationsRecording from './recorded/realm-publications.json';
 import realmRecording from './recorded/realm.json';
 import realmSubjectsRecording from './recorded/realm-subjects.json';
 import realmAddressRecording from './recorded/realm-address.json';
-import boardRealmRecording from './recorded/board-realm.json';
 import boardRealmRealmRecording from './recorded/board-realm-realm.json';
 import boardRealmThreadPostsRecording from './recorded/board-realm-thread-posts.json';
 import boardRealmThreadRecording from './recorded/board-realm-thread.json';
-import boardRealmThreadsRecording from './recorded/board-realm-threads.json';
 
 const platformProfile = platformProfileJson as PresentationProfile;
 const platformDigest = profileDigest(platformProfile);
@@ -138,7 +134,6 @@ const reviewFakeRecordings: Record<string, KernelRecording> = {
   subject: subjectRecording,
   'my-realms': myRealmsRecording,
   realm: realmRecording,
-  'realm-boards': realmBoardsRecording,
   'rating-vote': ratingVoteRecording,
   'subject-review-threads': subjectReviewThreadsRecording,
 };
@@ -364,8 +359,8 @@ function publishedSubject(id: string, recordings: Record<string, KernelRecording
   return isRecord(payload) ? { status: 200, ...payload } : undefined;
 }
 
-/** The reads of the recorded Realm board: the board, its Realm, its threads, and its thread with the posts. */
-function boardRealmRead(
+/** The recorded Realm and conversation used by the Little Prince readers. */
+function littlePrinceConversationRecording(
   method: string,
   pathname: string,
   recordings: Record<string, KernelRecording>,
@@ -450,7 +445,7 @@ async function selectRecording(
   if (request.method === 'GET' && pathname === `/v1/publication-places/${PAGE_GLOBAL_CONTEXT}/threads`) {
     const query = new URL(request.url).searchParams;
     const page = recordings['board-threads'];
-    if (page && query.get('kind') === 'discussion' && !query.has('audienceId')) {
+    if (page && query.get('kind') === 'discussion') {
       const scope = (rows: unknown) =>
         Array.isArray(rows)
           ? rows
@@ -509,8 +504,8 @@ async function selectRecording(
     return recordings['settings-preferences'];
   const community = communityRecording(request.method, pathname, recordings);
   if (community) return community;
-  const boardRealm = boardRealmRead(request.method, pathname, recordings);
-  if (boardRealm) return boardRealm;
+  const conversation = littlePrinceConversationRecording(request.method, pathname, recordings);
+  if (conversation) return conversation;
   if (request.method === 'GET' && pathname === '/v1/subjects:suggest') {
     const subjects = Array.isArray(recordings.search?.subjects) ? recordings.search.subjects : [];
     return suggestionRead(subjects, request);
@@ -670,14 +665,15 @@ function libraryStoryRecordings(): Record<string, KernelRecording> {
   return JSON.parse(JSON.stringify(recordings).replaceAll(owner, storyViewerId)) as Record<string, KernelRecording>;
 }
 
-/** The Realm board's recordings, with the recorded account standing in for the author of its thread. */
-function boardRealmStoryRecordings(): Record<string, KernelRecording> {
+/** The Realm conversation recordings use the recorded account as the author. */
+function littlePrinceConversationRecordings(): Record<string, KernelRecording> {
   const recordings: Record<string, KernelRecording> = {
-    'board-realm': boardRealmRecording,
     'board-realm-realm': boardRealmRealmRecording,
-    'board-realm-thread': boardRealmThreadRecording,
+    'board-realm-thread': {
+      ...boardRealmThreadRecording,
+      thread: { ...boardRealmThreadRecording.thread, placeId: boardRealmRealmRecording.realm.realmId },
+    },
     'board-realm-thread-posts': boardRealmThreadPostsRecording,
-    'board-realm-threads': boardRealmThreadsRecording,
   };
   const known = accountsRecording.accounts[0]?.id;
   if (!known) return recordings;
@@ -752,7 +748,6 @@ export function createStoryRecordedKernelFetch(): typeof fetch {
     'subject-reactions': subjectReactionsRecording,
     'subject-reaction': subjectReactionRecording,
     'subject-uncovered': subjectUncoveredRecording,
-    board: boardRecording,
     'board-threads': boardThreadsWithActivity(),
     thread: threadRecording,
     'thread-posts': threadPostsRecording,
@@ -776,13 +771,12 @@ export function createStoryRecordedKernelFetch(): typeof fetch {
     'subject-review-threads': subjectReviewThreadsRecording,
     'my-realms': myRealmsRecording,
     realm: realmRecording,
-    'realm-boards': realmBoardsRecording,
     'realm-member': realmMemberRecording,
     'realm-participation': realmParticipationRecording,
     'realm-publications': realmPublicationsRecording,
     'realm-subjects': realmSubjectsRecording,
     'realm-address': realmAddressRecording,
-    ...boardRealmStoryRecordings(),
+    ...littlePrinceConversationRecordings(),
   });
 }
 
@@ -1172,7 +1166,6 @@ export function createFakeKernelFetch(given: Fixtures, observe?: (call: FakeKern
         return recordedResponse(reviewFakeRecordings['subject-review-threads']!);
     }
     const sitemap = sitemapRecording(request.method, url.pathname, {
-      board: boardRecording,
       thread: threadRecording,
       realm: realmRecording,
     });

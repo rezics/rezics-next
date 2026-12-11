@@ -17,8 +17,8 @@ test('published watch pages distinguish available kinds and retain only personal
     variants.map((row: any) => [row.properties.state.const, row.properties.kind.const ?? row.properties.kind.enum]),
   ).toEqual([
     ['available', 'thread'],
-    ['available', 'board'],
-    ['unavailable', ['thread', 'board']],
+    ['available', 'publication'],
+    ['unavailable', ['thread', 'publication']],
   ]);
   for (const row of variants) expect(row.additionalProperties).toBe(false);
   expect(Object.keys(variants[2].properties).sort()).toEqual([
@@ -34,17 +34,24 @@ test('published watch pages distinguish available kinds and retain only personal
     expect(row.required).toEqual(expect.arrayContaining(['resourceId', 'title', 'place', 'command']));
 });
 
-test('published watch selection, removal and board CAS inputs remain explicit', () => {
+test('published watch selection, removal and publication-place CAS inputs remain explicit', () => {
   const selection = inventory.parameters.find((parameter: any) => parameter.name === 'kind');
-  expect(selection).toMatchObject({ in: 'query', required: true, schema: { enum: ['thread', 'board'] } });
+  expect(selection).toMatchObject({ in: 'query', required: true, schema: { enum: ['thread', 'publication'] } });
   const removal = contract.paths['/v1/accounts/{accountId}/watches/{watchId}'].delete;
   expect(removal.requestBody.content['application/json'].schema).toMatchObject({
     additionalProperties: false,
     required: ['expectedRevision'],
   });
-  const board = contract.paths['/v1/audiences/{id}/watch'];
-  expect(board.get.responses['200'].content['application/json'].schema.required).toEqual(['watching', 'revision']);
-  expect(board.put.requestBody.content['application/json'].schema).toMatchObject({
+  const place = contract.paths['/v1/publication-places/{placeId}/watch'];
+  expect(place.get.parameters.find((parameter: any) => parameter.name === 'kind')).toMatchObject({
+    in: 'query',
+    required: true,
+    schema: { enum: ['discussion', 'review'] },
+  });
+  const read = place.get.responses['200'].content['application/json'].schema;
+  expect(read.required).toEqual(['placeId', 'accountId', 'viewer', 'actions', 'source']);
+  expect(read.properties.viewer.required).toEqual(['state', 'watching', 'revision']);
+  expect(place.put.requestBody.content['application/json'].schema).toMatchObject({
     additionalProperties: false,
     required: ['watching', 'expectedRevision'],
   });

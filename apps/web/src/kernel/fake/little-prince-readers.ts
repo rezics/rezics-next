@@ -2,7 +2,6 @@ import type { ReadingPageResponse } from '@rezics/client';
 import type { NativeRealmHomePage } from '../../community/realm-home-native';
 import { parseSearchResourceScope, removeSearchResourceScope } from '../../search/advanced-scope';
 import type { FakeRoute } from '../fake-modules';
-import boardRecording from '../recorded/board-realm.json';
 import realmRecording from '../recorded/board-realm-realm.json';
 import threadRecording from '../recorded/board-realm-thread.json';
 import workRecording from '../recorded/subject.json';
@@ -22,36 +21,19 @@ export const littlePrinceRealm = {
   presentation: { avatarMediaId: null, bannerMediaId: null, rules: null },
 } satisfies NativeRealmHomePage['realm'];
 
-const board = boardRecording.board;
 const thread = { ...threadRecording.thread, placeId: littlePrinceRealm.realmId } as ReadingPageResponse['thread'];
 export const littlePrinceWork = workRecording.subject;
-const boards = {
-  items: [
-    {
-      ...board,
-      visibility: 'published',
-      availability: 'available',
-      purpose: 'discussion',
-      recent: {
-        state: 'current',
-        complete: true,
-        threads: [
-          {
-            thread,
-            target: { kind: 'thread', id: thread.id, boardId: board.id },
-            comments: { state: 'unavailable' },
-            interaction: {
-              target: { kind: 'thread', id: thread.id },
-              counts: { state: 'unavailable' },
-              viewer: { state: 'not-applicable' },
-            },
-            actions: { react: 'sign-in', reply: 'sign-in', share: 'available' },
-          },
-        ],
-      },
-    },
-  ],
-  next: null,
+const discussion = {
+  thread,
+  pinned: false,
+  target: { kind: 'thread', id: thread.id, boardId: threadRecording.thread.boardId },
+  comments: { state: 'unavailable' },
+  interaction: {
+    target: { kind: 'thread', id: thread.id },
+    counts: { state: 'unavailable' },
+    viewer: { state: 'not-applicable' },
+  },
+  actions: { react: 'sign-in', reply: 'sign-in', share: 'available' },
 } as const;
 
 function summary(languages: readonly string[]) {
@@ -109,7 +91,7 @@ function home(languages: readonly string[]): NativeRealmHomePage {
       state: 'current',
       complete: true,
       pinRevision: '0',
-      threads: boards.items[0].recent.threads.map((row) => ({ ...row, pinned: false })),
+      threads: [discussion],
     },
     publications: publications(languages),
     viewer: { state: 'anonymous' },

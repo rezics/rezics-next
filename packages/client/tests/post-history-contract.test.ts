@@ -14,6 +14,7 @@ test('post history and exact revision reads keep their compatible route addresse
   const headRevisionId = '019a1b2c-3d4e-7f00-8a00-000000000006';
   const boardId = '019a1b2c-3d4e-7f00-8a00-000000000007';
   const conversationId = '019a1b2c-3d4e-7f00-8a00-000000000008';
+  const placeId = '019a1b2c-3d4e-7f00-8a00-000000000009';
   const page: PostHistoryPage = {
     viewer: { kind: 'anonymous' },
     conversation: {
@@ -22,22 +23,11 @@ test('post history and exact revision reads keep their compatible route addresse
       title: 'History',
       authorId,
       boardId,
+      placeId,
       subjectIds: [subjectId],
       createdAt: '2026-10-01T00:00:00.000Z',
     },
-    board: {
-      id: boardId,
-      realmId: null,
-      community: null,
-      route: 1,
-      title: 'Reviews',
-      purpose: 'reviews',
-      visibility: 'published',
-      securityRevision: '1',
-      availability: 'available',
-      createdAt: '2026-10-01T00:00:00.000Z',
-    },
-    place: { kind: 'global', id: boardId },
+    place: { kind: 'global', id: placeId },
     head: {
       postId,
       revisionId: headRevisionId,
@@ -82,7 +72,6 @@ test('post history and exact revision reads keep their compatible route addresse
     currentness: {
       source: 'current',
       conversation: 'current',
-      board: 'current',
       place: 'current',
       head: 'current',
       authors: 'current',
@@ -132,6 +121,7 @@ test('post history and exact revision reads keep their compatible route addresse
   expect(history.data).toMatchObject({
     page: {
       authors: { items: [{ id: authorId, state: 'concealed' }] },
+      place: { kind: 'global', id: placeId },
       reviewScores: {
         items: [
           {
@@ -183,7 +173,6 @@ test('generated history contract includes the full page and bounded disclosure v
   expect(page.required).toEqual([
     'viewer',
     'conversation',
-    'board',
     'place',
     'head',
     'authors',

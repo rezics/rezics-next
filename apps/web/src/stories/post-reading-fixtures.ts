@@ -1,4 +1,5 @@
 import { fromMarkdown, type DocumentNode } from '@rezics/document';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { ThreadPost } from '../threads/reads';
 import type { PageAuthor } from '../identity/read';
 import type { ThreadReadingPage } from '../threads/thread-reading';
@@ -83,7 +84,7 @@ export function preparedPostReading(blocks = 24) {
     ],
   };
   const page: ThreadReadingPage = {
-    thread: { ...(recordedThread.thread as ThreadReadingPage['thread']), firstPost: post },
+    thread: { ...recordedThread.thread, placeId: PAGE_GLOBAL_CONTEXT, firstPost: post } as ThreadReadingPage['thread'],
     posts: { posts: [post], next: null, reactionsAsOf: null },
     authors,
     mentions: {},

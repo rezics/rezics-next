@@ -2,13 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../.storybook/kernel-origin';
 import { littlePrinceRealm } from '../kernel/fake/little-prince-readers';
-import {
-  interfaceBoardId,
-  interfaceBoardTitle,
-  interfaceRealmHome,
-  interfaceReviewBoardTitle,
-  interfaceRealmAddress,
-} from '../kernel/fake/realm-home-interface';
+import { interfaceRealmHome, interfaceRealmAddress } from '../kernel/fake/realm-home-interface';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageStory, pageReady, type PageStoryContext } from './page';
@@ -130,7 +124,7 @@ function browseResponse(query: URLSearchParams) {
 
 const prepareBrowse = prepareDirectory(browseResponse);
 
-function prepareQuietRealm(includeDiscussionBoard: boolean) {
+function prepareQuietRealm() {
   return prepareDirectory(browseResponse, (pathname) => {
     if (pathname !== `/v1/realms/${quietRealm.realmId}/home`) return;
     const home = interfaceRealmHome(false);
@@ -141,7 +135,6 @@ function prepareQuietRealm(includeDiscussionBoard: boolean) {
         realmId: quietRealm.realmId,
         title: quietRealm.name,
         summary: quietRealm.description,
-        address: null,
       },
       presentation: {
         ...home.presentation,
@@ -149,15 +142,12 @@ function prepareQuietRealm(includeDiscussionBoard: boolean) {
         name: quietRealm.name,
         description: quietRealm.description,
       },
-      discussions: includeDiscussionBoard
-        ? { state: 'current', complete: true, pinRevision: '0', threads: [] }
-        : { state: 'unavailable' },
+      discussions: { state: 'current', complete: true, pinRevision: '0', threads: [] },
     });
   });
 }
 
-const prepareQuietRealmWithDiscussion = prepareQuietRealm(true);
-const prepareQuietRealmWithReviews = prepareQuietRealm(false);
+const prepareQuietRealmHome = prepareQuietRealm();
 const browseRead = fn(browseResponse);
 const prepareBrowseReturn = prepareDirectory(browseRead);
 let browsePage: PageStoryContext | undefined;
@@ -183,9 +173,9 @@ async function enterQuietRealm(context: { canvasElement: HTMLElement }) {
   return { canvas, feed };
 }
 
-export const QuietRealmDiscussion: Story = {
-  name: 'Quiet Realm · find a discussion Board',
-  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareQuietRealmWithDiscussion} />,
+export const QuietRealmCategories: Story = {
+  name: 'Quiet Realm · browse categories',
+  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareQuietRealmHome} />,
   play: async (context) => {
     const { canvas, feed } = await enterQuietRealm(context);
     const link = feed.getByRole('link', { name: m.realm_view_categories() });
@@ -196,26 +186,7 @@ export const QuietRealmDiscussion: Story = {
     for (let step = 0; step < 48 && link.ownerDocument.activeElement !== link; step++) await userEvent.tab();
     await expect(link).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    const categories = within(await canvas.findByRole('region', { name: m.realm_view_categories() }));
-    const board = categories.getByRole('link', { name: interfaceBoardTitle });
-    await expect(board).toHaveAttribute('href', `/${getLocale()}/audiences/${interfaceBoardId}`);
-    await userEvent.click(board);
-    await expect(await canvas.findByRole('heading', { level: 1, name: interfaceBoardTitle })).toBeVisible();
-    await expect(await canvas.findByRole('link', { name: m.board_sign_in_to_start() })).toBeVisible();
-  },
-};
-
-export const QuietRealmReviewsOnly: Story = {
-  name: 'Quiet Realm · reviews only',
-  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareQuietRealmWithReviews} />,
-  play: async (context) => {
-    const { canvas, feed } = await enterQuietRealm(context);
-    await expect(feed.queryByRole('link', { name: m.realm_view_categories() })).toBeNull();
-    const navigation = within(canvas.getByRole('navigation', { name: m.realm_view_navigation() }));
-    await userEvent.click(navigation.getByRole('link', { name: m.realm_view_categories() }));
-    const categories = within(await canvas.findByRole('region', { name: m.realm_view_categories() }));
-    await expect(categories.getByRole('link', { name: interfaceReviewBoardTitle })).toBeVisible();
-    await expect(categories.queryByRole('link', { name: interfaceBoardTitle })).toBeNull();
+    await expect(await canvas.findByRole('region', { name: m.character_person_characters() })).toBeVisible();
   },
 };
 

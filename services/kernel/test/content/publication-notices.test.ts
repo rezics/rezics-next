@@ -71,7 +71,7 @@ test('current recipient authority, preferences and ancestor disclosure govern pu
     author,
     readers: [controlRecipient, preferenceRecipient],
   } = f.people;
-  const protectedThread = await f.thread([], 'published', f.people.protectedBoardId);
+  const protectedThread = await f.thread([], 'published', f.people.protectedPlaceId);
   const denied = await f.reply(protectedThread, [mentioned]);
   await f.call(mentioned, 'GET', `/v1/posts/${denied.id}`);
   await f.setup.realmMember(mentioned, false);

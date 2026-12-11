@@ -2,33 +2,17 @@ import { contentRequestId } from './adapters/bind.ts';
 import { memoizedValue } from '../memoized.ts';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
-import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import type { editionRoutes } from './edition-routes.ts';
-import { readBoardWatchState, setBoardWatch } from './board-watch.ts';
-import { readBoardWatchPage } from './board-watch-page.ts';
 import { listWatches, removeWatch } from './watch-management.ts';
-import { ContentNotFoundError } from './reads.ts';
 import { WatchManagementKindSchema, WatchManagementPageSchema, strictContentSchema } from './schemas.ts';
 import type { WatchDependencies } from './watch-authority.ts';
 
 const closed = { additionalProperties: false };
 const revision = t.Integer({ minimum: 0, maximum: 2147483646 });
-const state = t.Object({ watching: t.Boolean(), revision }, closed);
-const advice = t.Union([t.Literal('available'), t.Literal('denied'), t.Literal('not-applicable')]);
-const page = t.Object(
-  {
-    boardId: t.String(),
-    accountId: t.String(),
-    viewer: t.Object({ state: t.Literal('current'), watching: t.Boolean(), revision }, closed),
-    actions: t.Object({ watch: advice, unwatch: advice }, closed),
-    source: t.Object({ epoch: t.Integer(), position: t.String() }, closed),
-  },
-  closed,
-);
 function sessionHeader() {
   return memoizedValue(sessionHeader, () => ({ [SESSION_HEADER]: t.String() }));
 }
@@ -64,7 +48,7 @@ function writeDetail() {
   }));
 }
 
-/** Native Content methods consumed by board controls and Settings. No alternate board list exists. */
+/** Current account watch inventory and self-removal. */
 export function watchRoutes(app: ReturnType<typeof editionRoutes>, deps: WatchDependencies) {
   return app
     .get(

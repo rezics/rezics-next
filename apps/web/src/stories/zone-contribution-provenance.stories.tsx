@@ -12,16 +12,11 @@ const locale = 'en';
 const zoneId = '01940000-0000-7000-8000-000000000010';
 const realmId = '01940000-0000-7000-8000-000000000020';
 const subjectId = '01940000-0000-7000-8000-000000000030';
-const board = {
-  id: '01940000-0000-7000-8000-000000000040',
-  purpose: 'discussion',
-  visibility: 'protected',
-} as const;
 const ownerView: RealmExplanationOwnerView = {
   realmId,
   subjectId,
   manage: 'admitted',
-  board,
+  visibility: 'protected',
   discussion: {
     state: 'ready',
     context: { subjectId, subjectLabel: null, place: { kind: 'realm', id: realmId, title: 'Reading club' } },
@@ -29,15 +24,13 @@ const ownerView: RealmExplanationOwnerView = {
       kind: 'subjectThreads',
       id: subjectId,
       place: realmId,
-      board: board.id,
       threadKind: 'discussion',
       limit: 5,
     },
-    entry: { state: 'current', action: 'allowed', board: { id: board.id, title: 'Member discussion' } },
+    entry: { state: 'current', action: 'allowed', policy: { title: 'Member discussion', revision: '1' } },
   },
   note: {
     realmId,
-    boardId: board.id,
     subjectId,
     postId: '01940000-0000-7000-8000-000000000050',
     revisionId: '01940000-0000-7000-8000-000000000060',
@@ -108,6 +101,10 @@ export const RealmOwner: Story = {
     const destination = order.getAttribute('href');
     if (trigger) await userEvent.keyboard('{Escape}');
     const explanation = within(canvas.getByRole('region', { name: 'Realm explanation' }));
+    await expect(explanation.getByRole('link', { name: 'Open Realm discussion composer' })).toHaveAttribute(
+      'href',
+      `/${locale}/subjects/${subjectId}/publish/${realmId}/discussion`,
+    );
     const note = explanation.getByText(ownerView.note!.text);
     const revision = explanation.getByRole('link', { name: 'Open explanation revision' });
     const revisionHref = revision.getAttribute('href');

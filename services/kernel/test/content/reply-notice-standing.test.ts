@@ -4,6 +4,7 @@ import { createReplyNoticeEffect } from '../../src/content/reply-notices.ts';
 import { contentNoticeEffects } from '../../src/content/relays.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { replyNoticeFixture } from './support/reply-notice-fixture.ts';
+import { installRealmMember } from './support/native-board-host.ts';
 
 let f: Awaited<ReturnType<typeof replyNoticeFixture>>;
 beforeAll(async () => {
@@ -54,9 +55,9 @@ test('the real standing port observes a containing Realm read revocation at send
       [route, realm],
     );
     await client.query(
-      `INSERT INTO content.board(route,board_id,subject_id,title,realm_id,visibility,security_revision,recorded_transaction_id)
-      VALUES ($1,$2,$3,'Realm reply board',$4,'published',1,$5)`,
-      [route, board, newId(route), realm, crypto.randomUUID()],
+      `INSERT INTO content.publication_policy(route,board_id,title,realm_id,visibility,security_revision,recorded_transaction_id)
+      VALUES ($1,$2,'Realm reply policy',$3,'published',1,$4)`,
+      [route, board, realm, crypto.randomUUID()],
     );
     await client.query('COMMIT');
   } catch (error) {
@@ -70,9 +71,10 @@ test('the real standing port observes a containing Realm read revocation at send
       await f.accounts.grant(account, 'realm:read', { route, id: realm });
       await f.accounts.grant(account, 'realm:participate', { route, id: realm });
       await f.accounts.grant(account, 'board:read', { route, id: board });
-      await f.accounts.grant(account, 'thread:create', { route, id: board });
+      await f.accounts.grant(account, 'thread:create', { route, id: realm });
+      await installRealmMember(f.db.pool, realm, account);
     }
-    const thread = await f.thread(f.accounts.recipient, 'published', board);
+    const thread = await f.thread(f.accounts.recipient, 'published', realm);
     const control = await f.post(thread.id);
     await createReplyNoticeEffect(f.db.pool, f.accounts.access).run(
       (await f.envelope(control.id)).events.find(Boolean)!,

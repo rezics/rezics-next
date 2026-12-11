@@ -14,7 +14,7 @@ import {
   type NativeContentSystem,
 } from './native-system.ts';
 import { seedGovernanceAuthority } from './disclosure-fixtures.ts';
-import { grantNativeCreationAuthority, provisionNativeDiscussionBoard } from './native-board-host.ts';
+import { grantNativeCreationAuthority, provisionNativeDiscussionPlace } from './native-board-host.ts';
 import type { ApiResult, Fixture, NoticeKind, Persona } from '../../../../../specs/content-notification-driver.ts';
 
 const AUDIENCE = 'https://content.test';
@@ -51,7 +51,6 @@ export type NotificationFixture = {
 };
 
 type Credential = { bearer: string; actor: AccountActor };
-type BoardResult = { id: string; realmId: string; sourceIds: string[] };
 
 function accountPersona(credential: Credential): Persona {
   return { id: credential.actor.accountId, bearer: credential.bearer };
@@ -166,19 +165,6 @@ async function registerPersona(
   return { bearer, actor };
 }
 
-async function createBoard(
-  system: NativeContentSystem,
-  label: string,
-  realmVisibility: 'public' | 'protected',
-): Promise<BoardResult> {
-  const board = await provisionNativeDiscussionBoard(system.kernel, nativeOperator(system), {
-    label: `${label} notification`,
-    realmVisibility,
-
-  });
-  return { id: board.id, realmId: board.realmId, sourceIds: board.sourceIds };
-}
-
 async function installGrant(
   system: NativeContentSystem,
   resourceId: string,
@@ -219,7 +205,6 @@ export async function createNotificationFixture(options: { growth?: boolean } = 
         'realm:create',
         'realm:manage',
         'realm:participate',
-        'board:create',
         'subject:create',
       ),
     );
@@ -247,8 +232,10 @@ export async function createNotificationFixture(options: { growth?: boolean } = 
       secondModerator,
       reporter,
       readers,
-      publicBoardId: '',
-      protectedBoardId: '',
+      publicPlaceId: '',
+      protectedPlaceId: '',
+      publicPolicyId: '',
+      protectedPolicyId: '',
       now: new Date(Date.now() + 1_000).toISOString(),
     };
     let currentNow = fixture.now;
@@ -261,45 +248,52 @@ export async function createNotificationFixture(options: { growth?: boolean } = 
     await system.clock.setCursorVerificationTime(fixture.now);
     await bootstrapRelease(system.database.pool, bundledRelease, () => new Date(fixture.now));
 
-    // One operator creates both boards. Parallel subject writes hash onto nearby
-    // partitions and exhaust the command fence; provision them in order.
-    const publicBoard = await createBoard(system, 'public', 'public');
-    const protectedBoard = await createBoard(system, 'protected', 'protected');
-    fixture.publicBoardId = publicBoard.id;
-    fixture.protectedBoardId = protectedBoard.id;
-    for (const id of [...publicBoard.sourceIds, ...protectedBoard.sourceIds])
-      contentPartitions.add(partitionOf(route(id)));
+    const operator = nativeOperator(system);
+    const publicPlace = await provisionNativeDiscussionPlace(system.kernel, system.database.pool, operator, {
+      label: 'Public notification',
+    });
+    const protectedPlace = await provisionNativeDiscussionPlace(system.kernel, system.database.pool, operator, {
+      label: 'Protected notification',
+      realmVisibility: 'protected',
+    });
+    fixture.publicPlaceId = publicPlace.realmId;
+    fixture.protectedPlaceId = protectedPlace.realmId;
+    fixture.publicPolicyId = publicPlace.policyId;
+    fixture.protectedPolicyId = protectedPlace.policyId;
+    for (const placeId of [publicPlace.realmId, protectedPlace.realmId])
+      contentPartitions.add(partitionOf(route(placeId)));
 
     const realmMembers = [author, replier, mentioned, moderator, secondModerator, reporter];
     await Promise.all(
       realmMembers.map(async (account) => {
         await Promise.all([
-          setMemberRecord(system, protectedBoard.realmId, account, fixture.now, true),
-          installGrant(system, protectedBoard.id, account.id, ['board:read']),
+          setMemberRecord(system, protectedPlace.realmId, account, fixture.now, true),
+          installGrant(system, protectedPlace.policyId, account.id, ['board:read']),
         ]);
       }),
     );
-    await installGrant(system, protectedBoard.id, author.id, ['thread:create']);
+    for (const place of [publicPlace, protectedPlace])
+      await installGrant(system, place.realmId, author.id, ['thread:create']);
     // Public Realm content is readable without membership, but creating a post
     // still requires the actual Realm participation scope and member evidence.
     // Install that evidence only for the fixture personas that author posts.
     await Promise.all(
       [author, replier, mentioned].map((account) =>
-        setMemberRecord(system, publicBoard.realmId, account, fixture.now, true),
+        setMemberRecord(system, publicPlace.realmId, account, fixture.now, true),
       ),
     );
     await Promise.all(
-      [replier, mentioned].map((account) => installGrant(system, publicBoard.id, account.id, ['board:read'])),
+      [replier, mentioned].map((account) => installGrant(system, publicPlace.policyId, account.id, ['board:read'])),
     );
-    await installGrant(system, protectedBoard.realmId, moderator.id, [
+    await installGrant(system, protectedPlace.realmId, moderator.id, [
       'moderation:takedown',
       'moderation:read_reports',
     ]);
-    await installGrant(system, protectedBoard.realmId, secondModerator.id, [
+    await installGrant(system, protectedPlace.realmId, secondModerator.id, [
       'moderation:takedown',
       'moderation:read_reports',
     ]);
-    for (const boardId of [publicBoard.id, protectedBoard.id]) {
+    for (const boardId of [publicPlace.policyId, protectedPlace.policyId]) {
       await installGrant(system, boardId, moderator.id, ['moderation:takedown', 'moderation:read_reports']);
       await installGrant(system, boardId, secondModerator.id, ['moderation:takedown', 'moderation:read_reports']);
     }
@@ -341,7 +335,7 @@ export async function createNotificationFixture(options: { growth?: boolean } = 
       ...(growthDatabase ? { growthDatabase } : {}),
       workClock: () => new Date(currentNow),
       fixture,
-      protectedRealmId: protectedBoard.realmId,
+      protectedRealmId: protectedPlace.realmId,
       accountPartitions,
       contentPartitions,
       async close() {
@@ -367,7 +361,7 @@ export async function createNotificationFixture(options: { growth?: boolean } = 
         await installGrant(system, id, reporterId, ['report:create']);
       },
       async realmMember(account, member) {
-        await setMemberRecord(system, protectedBoard.realmId, account, currentNow, member);
+        await setMemberRecord(system, protectedPlace.realmId, account, currentNow, member);
       },
       async setPreference(account, kind, allowed) {
         const path = `/v1/accounts/${account.id}/preferences`;

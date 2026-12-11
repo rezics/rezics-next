@@ -425,7 +425,7 @@ export async function runDevelopmentSeed(options: DevelopmentSeedOptions = {}): 
   await attachDevelopmentShowcase(result, composedReport);
   if (report.state === 'complete') {
     process.stdout.write(
-      `Development showcase: work=${report.community.source.subjectId} board=${report.community.board.id} ` +
+      `Development showcase: work=${report.community.source.subjectId} place=${report.community.placeId} ` +
         `thread=${report.community.thread.threadId} post=${report.community.thread.postId} ` +
         `edition=${report.edition.editionId} offer=${report.offer.offerId}\n`,
     );

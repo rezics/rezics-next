@@ -8,7 +8,7 @@ import type { CloudEvent, Envelope } from '../../../src/events/log.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../../support/growth.ts';
 import { createNativeContentSystemWithWriteRateOverrides, nativeOperator } from './native-system.ts';
 import { seedGovernanceAuthority } from './disclosure-fixtures.ts';
-import { grantResource, installRealmMember, provisionNativeDiscussionBoard } from './native-board-host.ts';
+import { grantResource, installRealmMember, provisionNativeDiscussionPlace } from './native-board-host.ts';
 
 const WRITE_RATE_OVERRIDES = JSON.stringify({
   'new-account': { write: { maximum: 10_000, seconds: 86_400 } },
@@ -42,10 +42,6 @@ export async function replyNoticeFixture() {
     db = growth;
     instrumentNativePool(system.database.pool, growth);
     const operator = nativeOperator(system);
-    const board = await provisionNativeDiscussionBoard(system.kernel, operator, {
-      label: 'Reply notice',
-
-    });
     const recipient = system.actors.author;
     const actor = system.actors.other;
     const principal = system.actors.moderator;
@@ -56,13 +52,6 @@ export async function replyNoticeFixture() {
     ]);
     async function grant(subject: string, action: string, target: { route: number; id: string }): Promise<void> {
       await seedGovernanceAuthority(system.database.pool, target.route, target.id, subject, [action]);
-    }
-    for (const id of credentials.keys()) {
-      await grant(id, 'account:read', grantResource(id));
-      await grant(id, 'account:update', grantResource(id));
-      await grant(id, 'board:read', grantResource(board.id));
-      await grant(id, 'thread:create', grantResource(board.id));
-      await installRealmMember(system.database.pool, board.realmId, id);
     }
     const originalQuery = growth.admin.query.bind(growth.admin);
     growth.admin.query = new Proxy(originalQuery, {
@@ -104,17 +93,31 @@ export async function replyNoticeFixture() {
         responseBytes: responseBody === null ? 0 : Buffer.byteLength(responseBody, 'utf8'),
       };
     }
+    const { realmId: placeId, policyId: boardId } = await provisionNativeDiscussionPlace(
+      system.kernel,
+      growth.pool,
+      operator,
+      { label: 'Reply notice' },
+    );
+    for (const id of credentials.keys()) {
+      await grant(id, 'account:read', grantResource(id));
+      await grant(id, 'account:update', grantResource(id));
+      await grant(id, 'board:read', grantResource(boardId));
+      await grant(id, 'thread:create', grantResource(placeId));
+      await installRealmMember(system.database.pool, placeId, id);
+    }
     async function thread(
       author = recipient.actor.accountId,
       visibility: 'published' | 'draft' = 'published',
-      boardId = board.id,
+      targetPlaceId = placeId,
     ) {
       const result = await call(author, 'POST', '/v1/threads', {
         title: 'Reply notices',
         body: fromPlainText('Opening post'),
         licence: 'MIT',
         subjectIds: [],
-        boardId,
+        placeId: targetPlaceId,
+        kind: 'discussion',
         visibility,
       });
       expect(result).toMatchObject({ status: 201 });
@@ -177,7 +180,8 @@ export async function replyNoticeFixture() {
         access: system.access,
         grant,
       },
-      boardId: board.id,
+      boardId,
+      placeId,
       call,
       async readWithScopes(accountId: string, path: string, scopes: readonly string[]) {
         const { bearer } = await system.auth.issue({ accountId, clientId: system.auth.ordinaryClient.id, scopes });

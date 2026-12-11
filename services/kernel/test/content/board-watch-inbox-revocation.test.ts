@@ -1,30 +1,30 @@
 import { expect, test } from 'bun:test';
 import { createContentNotificationDriver } from './notification-driver.ts';
 
-test('native watched Board notices recheck only the watcher Realm membership on list and saved exact reads', async () => {
+test('native publication watch notices recheck only the watcher Realm membership on list and saved exact reads', async () => {
   const driver = await createContentNotificationDriver();
   try {
     const people = await driver.provision();
     const watcher = people.replier;
     const author = people.author;
-    const publicTitle = 'Public watched Board control';
-    const protectedTitle = 'Protected watched Board private title';
+    const publicTitle = 'Public watched place control';
+    const protectedTitle = 'Protected watched place private title';
     const accountId = watcher.id;
     const query = { limit: 20 };
 
     await driver.fixtures.notificationAllowed(watcher, 'publication_activity', true);
-    for (const boardId of [people.publicBoardId, people.protectedBoardId]) {
-      const watch = await driver.watchBoard(boardId, watcher);
+    for (const placeId of [people.publicPlaceId, people.protectedPlaceId]) {
+      const watch = await driver.watchPublication(placeId, watcher);
       expect(watch.response.status).toBe(200);
       expect(watch.value).toEqual({ watching: true, revision: 1 });
     }
 
-    // A Board watch receives only openings published strictly after its start.
+    // A publication watch receives only openings published strictly after its start.
     await driver.fixtures.now(new Date(Date.parse(people.now) + 1_000).toISOString());
-    const publishOpening = async (boardId: string, title: string) => {
+    const publishOpening = async (placeId: string, title: string) => {
       const result = await driver.createThread(
         {
-          boardId,
+          placeId,
           title,
           visibility: 'published',
           body: {
@@ -41,8 +41,8 @@ test('native watched Board notices recheck only the watcher Realm membership on 
       expect(result.response.status).toBe(201);
       return result.value!;
     };
-    const control = await publishOpening(people.publicBoardId, publicTitle);
-    const protectedOpening = await publishOpening(people.protectedBoardId, protectedTitle);
+    const control = await publishOpening(people.publicPlaceId, publicTitle);
+    const protectedOpening = await publishOpening(people.protectedPlaceId, protectedTitle);
 
     // Drain the native outbox through the real registered effects worker; the test never inserts notices.
     await driver.effects('drain');
@@ -59,12 +59,12 @@ test('native watched Board notices recheck only the watcher Realm membership on 
     expect(exactBefore.value?.notice).toMatchObject({
       id: protectedNoticeId,
       kind: 'publication_activity',
-      summary: 'new activity on a watched board',
+      summary: 'new discussion in a watched place',
       currentTarget: {
         state: 'available',
         threadId: protectedOpening.id,
         postId: protectedOpening.firstPost.id,
-        boardId: people.protectedBoardId,
+        boardId: people.protectedPolicyId,
         threadTitle: protectedTitle,
         boardTitle: expect.any(String),
       },
@@ -96,7 +96,7 @@ test('native watched Board notices recheck only the watcher Realm membership on 
     for (const value of [
       protectedOpening.id,
       protectedOpening.firstPost.id,
-      people.protectedBoardId,
+      people.protectedPolicyId,
       protectedTitle,
       exactBeforeWire.notice.target.boardTitle,
     ]) {
@@ -104,7 +104,7 @@ test('native watched Board notices recheck only the watcher Realm membership on 
       expect(exactAfterWire).not.toContain(value);
     }
     expect(JSON.parse(exactAfterWire)).not.toHaveProperty('notice');
-    expect(exactAfterWire).not.toContain('new activity on a watched board');
+    expect(exactAfterWire).not.toContain('new discussion in a watched place');
     const exactPublic = await driver.readNotice(accountId, publicNoticeId, watcher);
     expect(exactPublic.response.status).toBe(200);
     expect(exactPublic.value?.notice).toMatchObject({ id: publicNoticeId, kind: 'publication_activity' });

@@ -6,13 +6,13 @@ import { waitForSignedInAccountMenu } from '../support/account-menu.ts';
 import type { NativeAuthStack } from './auth-stack.ts';
 import { settledWithin } from './lifecycle.ts';
 import { nativeRouteOf, waitForRealmMembership } from './native-realms-spaces-fixture.ts';
-import { canonicalQuestionUrl, findAnsweredThread } from './question-answered-board.ts';
+import { canonicalQuestionUrl, findQuestionThread } from './question-answered-board.ts';
+import { subjectQuestionsPath, type RealmQuestionFixture } from './question-realm-browser.ts';
 import type { NativeWebStack } from './stack.ts';
 
 type Reply = { id: string; revisionId: string; text: string };
 const moderator = 'question-answer-moderator';
 const clearLabel = 'Clear accepted answer';
-const boardReturnLabel = 'Back to this board';
 const threadReturnLabel = 'Back to thread';
 const clearTimeout = 25_000;
 
@@ -67,9 +67,9 @@ export async function runHiddenAnswerJourney({
 }: {
   stack: NativeWebStack;
   auth: NativeAuthStack;
-  fixture: { realmId: string; boardId: string; boardTitle: string };
+  fixture: RealmQuestionFixture;
 }) {
-  const { realmId, boardId, boardTitle } = fixture;
+  const { realmId, subjectId } = fixture;
   let stage = 'resolve ordinary fixture actors';
   const operations: { operation: string; status: number }[] = [];
   let hiddenClear: HiddenClearObservation | undefined;
@@ -134,18 +134,19 @@ export async function runHiddenAnswerJourney({
 
     const marker = crypto.randomUUID().slice(0, 8);
     const title = `Which edition has the appendix? ${marker}`;
-    const boardUrl = new URL(`/en/audiences/${boardId}`, stack.web);
+    const questionsUrl = new URL(subjectQuestionsPath(fixture), stack.web);
     const created = await native('publish-ordinary-question', 201, 'POST', '/v1/threads', 'alice', {
-      boardId,
+      placeId: realmId,
+      subjectId,
+      question: true,
       title,
       body: fromPlainText('I am looking for the edition that includes the appendix.'),
       licence: 'CC-BY-SA-4.0',
-      subjectIds: [],
       visibility: 'published',
     });
     const thread = created.thread as Json | undefined;
-    if (thread?.authorId !== author.accountId || thread.boardId !== boardId)
-      throw new Error('Native publication returned a different question author or Board');
+    if (thread?.authorId !== author.accountId || thread.placeId !== realmId)
+      throw new Error('Native publication returned a different question author or Realm');
     const threadId = requireId(thread.id, 'question Thread');
     const parentId = requireId((thread.firstPost as Json | undefined)?.id, 'question opening Post');
 
@@ -180,9 +181,15 @@ export async function runHiddenAnswerJourney({
       const asker = (
         await auth.signIn('alice', { context: authorContext, onStage: (operation) => mark(`author-auth-${operation}`) })
       ).continueOnPage();
-      mark('author-open-question-from-board');
-      await openPage(asker, boardUrl.href);
-      await asker.locator(`[data-thread-id="${threadId}"]`).getByRole('link', { name: title, exact: true }).click();
+      mark('author-open-question-from-subject');
+      await openPage(asker, questionsUrl.href);
+      const { result: authorQuestion } = await findQuestionThread(
+        asker,
+        { id: threadId, title },
+        (link) => link.click(),
+        mark,
+      );
+      await authorQuestion.click();
       await expect(asker.getByRole('heading', { name: title, level: 1, exact: true })).toBeVisible();
 
       mark('author-accept-exact-former-reply');
@@ -191,37 +198,34 @@ export async function runHiddenAnswerJourney({
       await expect(confirmation(asker)).toHaveText('Answer accepted.');
       await checkedAnswerLink(asker, former);
 
-      mark('independent-reader-open-answered-board');
+      mark('independent-reader-open-subject-questions');
       const readerContext = await auth.newContext('anonymous');
       try {
         const reader = await readerContext.newPage();
-        await openPage(reader, boardUrl.href);
-        const {
-          answered,
-          row: boardRow,
-          result,
-          boardWindow,
-        } = await findAnsweredThread(reader, { id: threadId, title }, (link) => link.click(), mark);
-        mark('reader-capture-filtered-board-and-exact-link');
-        const threadUrl = new URL((await result.getAttribute('href')) ?? '/', boardWindow);
-        const boardReturn = threadUrl.searchParams.get('boardReturn');
-        const rowId = await boardRow.getAttribute('id');
-        const expectedReturn = new URL(boardWindow);
-        expectedReturn.hash = rowId ?? '';
+        await openPage(reader, questionsUrl.href);
+        const { result, questionsWindow } = await findQuestionThread(
+          reader,
+          { id: threadId, title },
+          (link) => link.click(),
+          mark,
+        );
+        mark('reader-capture-subject-questions-and-exact-link');
+        const threadUrl = new URL((await result.getAttribute('href')) ?? '/', questionsWindow);
+        const subjectReturn = threadUrl.searchParams.get('subjectReturn');
+        const expectedReturn = new URL(questionsWindow);
+        expectedReturn.hash = 'subject-community-feed';
         if (
-          !rowId ||
-          !boardReturn ||
-          threadUrl.origin !== boardUrl.origin ||
+          !subjectReturn ||
+          threadUrl.origin !== questionsUrl.origin ||
           !threadUrl.pathname.split('/').includes(threadId) ||
-          canonicalQuestionUrl(new URL(boardReturn, boardWindow).href) !== canonicalQuestionUrl(expectedReturn.href)
+          canonicalQuestionUrl(new URL(subjectReturn, questionsWindow).href) !==
+            canonicalQuestionUrl(expectedReturn.href)
         )
-          throw new Error('The Answered result did not retain its exact Thread, Board window and row');
+          throw new Error('The result did not retain its exact Thread and Subject Questions window');
         await result.click();
         await expect(reader.getByRole('heading', { name: title, level: 1, exact: true })).toBeVisible();
         await expect(row(reader, former).getByText(former.text, { exact: true })).toBeVisible();
         const oldRevision = await checkedAnswerLink(reader, former);
-        if (oldRevision.searchParams.get('boardReturn') !== boardReturn)
-          throw new Error('The formerly accepted revision lost its Board return');
 
         mark('reader-confirm-old-exact-link-before-moderation');
         const before = await readerContext.newPage();
@@ -247,15 +251,25 @@ export async function runHiddenAnswerJourney({
         await acceptedLink(reader).click();
         await reader.waitForURL((url) => url.pathname === oldRevision.pathname);
         await expectUnavailableRevision(reader, former, replacement);
-        mark('reader-return-to-original-filtered-board');
-        const back = reader.getByRole('link', { name: boardReturnLabel, exact: true });
-        await expect(back).toHaveAttribute('href', boardReturn);
+        mark('reader-return-to-original-subject-questions');
+        await expect(reader.locator('[data-slot="thread-subject-return"]')).toHaveCount(0);
+        await reader.goBack({ waitUntil: 'domcontentloaded' });
+        await hydrated(reader);
+        const back = reader.locator('[data-slot="thread-subject-return"]');
+        await expect(back).toHaveAttribute('href', subjectReturn);
         await back.click();
         await reader.waitForURL((url) => canonicalQuestionUrl(url.href) === canonicalQuestionUrl(expectedReturn.href));
-        await expect(reader.getByRole('heading', { name: boardTitle, level: 1, exact: true })).toBeVisible();
-        await expect(answered).toHaveAttribute('aria-current', 'page');
-        await expect(reader.getByRole('heading', { name: 'Questions', level: 2, exact: true })).toBeFocused();
-        await expect(boardRow).toHaveCount(0);
+        await expect(reader.getByRole('region', { name: 'Questions', exact: true })).toBeVisible();
+        await expect(result).toBeVisible();
+        const answered = await native(
+          'withheld-answer-is-absent-from-answered-projection',
+          200,
+          'GET',
+          `/v1/publication-places/${realmId}/threads?kind=discussion&questionStatus=answered`,
+          'anonymous',
+        );
+        const answeredThreads = [...(answered.threads as Json[]), ...(answered.pinnedThreads as Json[])];
+        expect(answeredThreads.some(({ id }) => id === threadId)).toBe(false);
 
         const coldReader = await readerContext.newPage();
         mark('fresh-reader-sees-withheld-thread-row');
@@ -267,10 +281,10 @@ export async function runHiddenAnswerJourney({
         await expect(acceptedCard(coldReader)).toHaveCount(0);
         await expect(coldReader.getByRole('button', { name: clearLabel, exact: true })).toHaveCount(0);
 
-        mark('cold-exact-link-is-neutral-without-board-admission');
+        mark('cold-exact-link-is-neutral-without-thread-navigation');
         await openPage(coldReader, oldRevision.href, [200, 404]);
         await expectUnavailableRevision(coldReader, former, replacement);
-        await expect(coldReader.getByRole('link', { name: boardReturnLabel, exact: true })).toHaveCount(0);
+        await expect(coldReader.locator('[data-slot="thread-subject-return"]')).toHaveCount(0);
 
         const observation: HiddenClearObservation = { browserPostStatuses: [] };
         hiddenClear = observation;
@@ -304,7 +318,7 @@ export async function runHiddenAnswerJourney({
         const observeBrowserPost = (response: Response) => {
           const url = new URL(response.url());
           if (
-            url.origin === boardUrl.origin &&
+            url.origin === questionsUrl.origin &&
             url.pathname.startsWith('/_serverFn/') &&
             response.request().method() === 'POST' &&
             observation.browserPostStatuses.length < 4
@@ -405,18 +419,17 @@ export async function runHiddenAnswerJourney({
         await checkedAnswerLink(asker, replacement);
         mark('fresh-reader-confirms-persisted-replacement');
         await openPage(coldReader, threadUrl.href);
-        const newRevision = await checkedAnswerLink(coldReader, replacement);
-        if (newRevision.searchParams.get('boardReturn') !== boardReturn)
-          throw new Error('The replacement revision lost the original Board return');
+        await checkedAnswerLink(coldReader, replacement);
+        await expect(coldReader.locator('[data-slot="thread-subject-return"]')).toHaveAttribute('href', subjectReturn);
         await expect(coldReader.getByText(former.text, { exact: true })).toHaveCount(0);
 
         return {
           realmId,
-          boardId,
+          subjectId,
           threadId,
           former: { postId: former.id, revisionId: former.revisionId },
           replacement: { postId: replacement.id, revisionId: replacement.revisionId },
-          boardReturn,
+          subjectReturn,
           hiddenClear,
           operations,
         };
@@ -429,7 +442,7 @@ export async function runHiddenAnswerJourney({
   } catch {
     throw Object.assign(new Error('The mounted hidden-answer journey did not complete'), {
       stage,
-      observed: { realmId, boardId, operations, ...(hiddenClear ? { hiddenClear } : {}) },
+      observed: { realmId, subjectId, operations, ...(hiddenClear ? { hiddenClear } : {}) },
     });
   }
 }

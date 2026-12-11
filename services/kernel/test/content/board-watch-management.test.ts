@@ -9,6 +9,7 @@ import { suspendAccount } from '../support/native-suspension-driver.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { BOARD_WATCH_RECIPIENT_BUDGET, processBoardWatchNoticePage } from '../../src/content/board-watch-notices.ts';
 import { interceptThreadSnapshot } from './support/watch-management-fixture.ts';
+import { installRealmMember } from './support/native-board-host.ts';
 
 setDefaultTimeout(180_000);
 let f: Awaited<ReturnType<typeof replyNoticeFixture>>;
@@ -19,8 +20,8 @@ beforeAll(async () => {
 afterAll(async () => {
   await f?.close();
 });
-const path = () => `/v1/audiences/${f.boardId}/watch`;
-const management = (id: string, kind = 'board', limit = 20) => `/v1/accounts/${id}/watches?kind=${kind}&limit=${limit}`;
+const path = () => `/v1/publication-places/${f.placeId}/watch?kind=discussion`;
+const management = (id: string, kind = 'publication', limit = 20) => `/v1/accounts/${id}/watches?kind=${kind}&limit=${limit}`;
 async function publication(postId: string) {
   return (await f.envelope(postId)).events.find(Boolean)!;
 }
@@ -34,7 +35,7 @@ function effect() {
 
 test('mounted board state uses CAS and exact retry, and delayed first opening sends once with independent preferences', async () => {
   const reader = f.accounts.principal;
-  expect(await f.call(reader, 'GET', path())).toMatchObject({ status: 200, value: { watching: false, revision: 0 } });
+  expect(await f.call(reader, 'GET', path())).toMatchObject({ status: 200, value: { viewer: { watching: false, revision: 0 } } });
   const key = (initialWatchKey = crypto.randomUUID());
   const input = { watching: true, expectedRevision: 0 };
   expect(await f.call(reader, 'PUT', path(), input, key)).toMatchObject({
@@ -43,7 +44,7 @@ test('mounted board state uses CAS and exact retry, and delayed first opening se
   });
   const firstWatchId = (
     await f.db.admin.query<{ watch_id: string }>(
-      'SELECT watch_id FROM content.board_watch WHERE board_id=$1 AND watcher_account_id=$2',
+      'SELECT watch_id FROM content.publication_watch WHERE board_id=$1 AND watcher_account_id=$2',
       [f.boardId, reader],
     )
   ).rows[0]!.watch_id;
@@ -66,7 +67,7 @@ test('mounted board state uses CAS and exact retry, and delayed first opening se
   });
   const restartedWatchId = (
     await f.db.admin.query<{ watch_id: string }>(
-      'SELECT watch_id FROM content.board_watch WHERE board_id=$1 AND watcher_account_id=$2',
+      'SELECT watch_id FROM content.publication_watch WHERE board_id=$1 AND watcher_account_id=$2',
       [f.boardId, reader],
     )
   ).rows[0]!.watch_id;
@@ -147,7 +148,7 @@ test('mounted board state uses CAS and exact retry, and delayed first opening se
 test('withdrawal closes a started opening before restoration can reach its remaining permitted subscriber', async () => {
   const missing = Array.from({ length: 2 * BOARD_WATCH_RECIPIENT_BUDGET + 1 }, () => newId(0x7654));
   await f.db.admin.query(
-    `INSERT INTO content.board_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
+    `INSERT INTO content.publication_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
      SELECT $1,recipient,$2,watch,true,1,clock_timestamp() FROM unnest($3::uuid[],$4::uuid[]) n(recipient,watch)`,
     [0x7654, f.boardId, missing, missing.map(() => newId(0x7654))],
   );
@@ -167,7 +168,7 @@ test('withdrawal closes a started opening before restoration can reach its remai
     await effect().run(event);
     expect(await f.notices(opening.firstPost.id)).toEqual([]);
   } finally {
-    await f.db.admin.query('DELETE FROM content.board_watch WHERE watcher_account_id=ANY($1::uuid[])', [missing]);
+    await f.db.admin.query('DELETE FROM content.publication_watch WHERE watcher_account_id=ANY($1::uuid[])', [missing]);
   }
 });
 
@@ -197,7 +198,7 @@ test('one private reader pages explicit kinds, conceals unavailable targets and 
     (await f.call(f.accounts.actor, 'GET', `${management(f.accounts.actor, 'thread', 1)}&cursor=${first.value.next}`))
       .status,
   ).toBe(400);
-  expect((await f.call(reader, 'GET', `${management(reader, 'board', 1)}&cursor=${first.value.next}`)).status).toBe(
+  expect((await f.call(reader, 'GET', `${management(reader, 'publication', 1)}&cursor=${first.value.next}`)).status).toBe(
     400,
   );
   expect((await f.call(f.accounts.actor, 'GET', management(reader, 'thread'))).status).toBe(404);
@@ -229,23 +230,23 @@ test('one private reader pages explicit kinds, conceals unavailable targets and 
   expect((await f.call(reader, 'GET', management(reader))).value.items).toEqual([
     {
       id: board.id,
-      kind: 'board',
+      kind: 'publication',
       revision: board.revision,
       createdAt: board.createdAt,
       state: 'unavailable',
-      command: { watchId: board.id, kind: 'board', expectedRevision: board.revision },
+      command: { watchId: board.id, kind: 'publication', expectedRevision: board.revision },
     },
   ]);
   expect(
     (
-      await f.call(reader, 'DELETE', `/v1/accounts/${reader}/watches/${board.id}?kind=board`, {
+      await f.call(reader, 'DELETE', `/v1/accounts/${reader}/watches/${board.id}?kind=publication`, {
         expectedRevision: board.revision + 1,
       })
     ).status,
   ).toBe(409);
   expect(
     (
-      await f.call(reader, 'DELETE', `/v1/accounts/${reader}/watches/${board.id}?kind=board`, {
+      await f.call(reader, 'DELETE', `/v1/accounts/${reader}/watches/${board.id}?kind=publication`, {
         expectedRevision: board.revision,
       })
     ).status,
@@ -265,15 +266,15 @@ test('one private reader pages explicit kinds, conceals unavailable targets and 
 test('board stop and restart rotate the private episode identity and reject stale CAS revisions', async () => {
   const reader = f.accounts.actor;
   const route = routeOf(reader)!;
-  const boardPath = `/v1/audiences/${f.boardId}/watch`;
-  await f.db.admin.query('DELETE FROM content.board_watch WHERE route=$1 AND watcher_account_id=$2', [route, reader]);
-  expect((await f.call(reader, 'GET', boardPath)).value).toEqual({ watching: false, revision: 0 });
+  const boardPath = `/v1/publication-places/${f.placeId}/watch?kind=discussion`;
+  await f.db.admin.query('DELETE FROM content.publication_watch WHERE route=$1 AND watcher_account_id=$2', [route, reader]);
+  expect((await f.call(reader, 'GET', boardPath)).value.viewer).toMatchObject({ watching: false, revision: 0 });
   expect((await f.call(reader, 'PUT', boardPath, { watching: true, expectedRevision: 0 })).value).toEqual({
     watching: true,
     revision: 1,
   });
   const first = (
-    await f.db.admin.query('SELECT watch_id FROM content.board_watch WHERE route=$1 AND watcher_account_id=$2', [
+    await f.db.admin.query('SELECT watch_id FROM content.publication_watch WHERE route=$1 AND watcher_account_id=$2', [
       route,
       reader,
     ])
@@ -288,17 +289,17 @@ test('board stop and restart rotate the private episode identity and reject stal
     revision: 3,
   });
   const second = (
-    await f.db.admin.query('SELECT watch_id FROM content.board_watch WHERE route=$1 AND watcher_account_id=$2', [
+    await f.db.admin.query('SELECT watch_id FROM content.publication_watch WHERE route=$1 AND watcher_account_id=$2', [
       route,
       reader,
     ])
   ).rows[0]!.watch_id as string;
   expect(second).not.toBe(first);
   expect((await f.call(reader, 'PUT', boardPath, { watching: false, expectedRevision: 2 })).status).toBe(409);
-  expect((await f.call(reader, 'GET', management(reader, 'board'))).value.items).toMatchObject([
-    { id: second, state: 'available', resourceId: f.boardId, revision: 3 },
+  expect((await f.call(reader, 'GET', management(reader, 'publication'))).value.items).toMatchObject([
+    { id: second, state: 'available', resourceId: f.boardId, place: { placeId: f.placeId }, revision: 3 },
   ]);
-  await f.db.admin.query('DELETE FROM content.board_watch WHERE route=$1 AND watcher_account_id=$2', [route, reader]);
+  await f.db.admin.query('DELETE FROM content.publication_watch WHERE route=$1 AND watcher_account_id=$2', [route, reader]);
 });
 
 test('empty inventory is terminal and a full sparse raw page returns no refill before same-cursor continuation', async () => {
@@ -422,9 +423,9 @@ test('inventory finishes current target disclosure after later rows hydrate', as
       [route, realm, realmRevision, context, f.accounts.recipient],
     );
     await setup.query(
-      `INSERT INTO content.board(route,board_id,subject_id,title,realm_id,visibility,security_revision,recorded_transaction_id)
-       VALUES($1,$2,$3,'Realm watch board',$4,'published',1,$5)`,
-      [route, secondaryBoard, newId(route), realm, crypto.randomUUID()],
+      `INSERT INTO content.publication_policy(route,board_id,title,realm_id,visibility,security_revision,recorded_transaction_id)
+       VALUES($1,$2,'Realm watch policy',$3,'published',1,$4)`,
+      [route, secondaryBoard, realm, crypto.randomUUID()],
     );
     await setup.query('COMMIT');
   } catch (error) {
@@ -437,9 +438,10 @@ test('inventory finishes current target disclosure after later rows hydrate', as
     await f.accounts.grant(account, 'realm:read', { route, id: realm });
     await f.accounts.grant(account, 'realm:participate', { route, id: realm });
     await f.accounts.grant(account, 'board:read', { route, id: secondaryBoard });
-    await f.accounts.grant(account, 'thread:create', { route, id: secondaryBoard });
+    await f.accounts.grant(account, 'thread:create', { route, id: realm });
+    await installRealmMember(f.db.pool, realm, account);
   }
-  const realmThread = await f.thread(f.accounts.recipient, 'published', secondaryBoard);
+  const realmThread = await f.thread(f.accounts.recipient, 'published', realm);
   const later = await f.thread();
   for (const thread of [realmThread, later])
     expect((await f.call(reader, 'PUT', `/v1/threads/${thread.id}/watch`)).status).toBe(204);
@@ -477,7 +479,7 @@ test('inventory finishes current target disclosure after later rows hydrate', as
     expect.objectContaining({ id: expect.any(String), resourceId: realmThread.id, state: 'available' }),
   );
 
-  const revokedThread = await f.thread(f.accounts.recipient, 'published', secondaryBoard);
+  const revokedThread = await f.thread(f.accounts.recipient, 'published', realm);
   expect((await f.call(reader, 'PUT', `/v1/threads/${revokedThread.id}/watch`)).status).toBe(204);
   await f.db.admin.query(
     `UPDATE content.thread_watch SET created_at='2026-10-31T00:00:00Z'::timestamptz WHERE thread_id=$1 AND watcher_account_id=$2`,
@@ -515,7 +517,7 @@ test('inventory finishes current target disclosure after later rows hydrate', as
     await f.db.admin.query('DELETE FROM access.resource_denial WHERE transaction_id=$1', [realmDenial]);
   }
 
-  const removalThread = await f.thread(f.accounts.recipient, 'published', secondaryBoard);
+  const removalThread = await f.thread(f.accounts.recipient, 'published', realm);
   expect((await f.call(reader, 'PUT', `/v1/threads/${removalThread.id}/watch`)).status).toBe(204);
   await f.db.admin.query(
     `UPDATE content.thread_watch SET created_at='2026-11-01T00:00:00Z'::timestamptz WHERE thread_id=$1 AND watcher_account_id=$2`,
@@ -651,7 +653,7 @@ test('unwatch, erasure and late replay cannot recreate subscriptions or old noti
   } while (cursor);
   await effect().run(event);
   expect(
-    (await f.db.admin.query('SELECT 1 FROM content.board_watch WHERE watcher_account_id=$1', [reader])).rows,
+    (await f.db.admin.query('SELECT 1 FROM content.publication_watch WHERE watcher_account_id=$1', [reader])).rows,
   ).toEqual([]);
   expect((await f.notices(opening.firstPost.id)).filter((notice) => notice.recipient_id === reader)).toHaveLength(0);
 });

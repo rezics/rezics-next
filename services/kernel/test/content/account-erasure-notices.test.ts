@@ -32,7 +32,7 @@ import {
   grantNativeCreationAuthority,
   grantResource,
   installRealmMember,
-  provisionNativeDiscussionBoard,
+  provisionNativeDiscussionPlace,
 } from './support/native-board-host.ts';
 
 let db: GrowthDatabase;
@@ -116,8 +116,8 @@ async function grant(accountId: string, action: string, resourceId: string): Pro
   await seedGovernanceAuthority(db.pool, resource.route, resource.id, accountId, [action]);
 }
 
-async function nativeBoard(title: string) {
-  return provisionNativeDiscussionBoard(kernel, people.staff, {
+async function nativePlace(title: string) {
+  return provisionNativeDiscussionPlace(kernel, db.pool, people.staff, {
     label: title,
     origin: 'https://ordinary.api.test',
 
@@ -327,21 +327,20 @@ test("account notice erasure deletes the account's inbox and seen marker in boun
   const route = routeOf(account.accountId)!;
   const otherRoute = routeOf(other.accountId)!;
 
-  // Boards go through ordinary Realm/board routes so thread creation sees
-  // purpose, Realm and identity. Notices still use the HTTP-returned source ids.
-  const hosted = await nativeBoard('Account notice erasure');
-  const boardId = hosted.id;
+  // Create a real Realm and use its discussion policy for the notice fixtures.
+  const hosted = await nativePlace('Account notice erasure');
+  const boardId = hosted.policyId;
   for (const person of [account, ...replyActors, people.staff]) {
     await grant(person.accountId, 'board:read', boardId);
     await installRealmMember(db.pool, hosted.realmId, person.accountId);
   }
-  await grant(account.accountId, 'thread:create', boardId);
-  await grant(people.staff.accountId, 'thread:create', boardId);
+  await grant(account.accountId, 'thread:create', hosted.realmId);
+  await grant(people.staff.accountId, 'thread:create', hosted.realmId);
 
   const createThread = async (
     persona: { accountId: string; bearer: string },
     title: string,
-    selectedBoardId = boardId,
+    selectedPlaceId = hosted.realmId,
     idempotencyKey?: string,
   ) => {
     const value = await requestKernel<{ thread: { id: string; firstPost: { id: string } } }>(
@@ -351,7 +350,8 @@ test("account notice erasure deletes the account's inbox and seen marker in boun
         body: fromPlainText('Opening post'),
         licence: 'CC0-1.0',
         subjectIds: [],
-        boardId: selectedBoardId,
+        placeId: selectedPlaceId,
+        kind: 'discussion',
         visibility: 'published',
       },
       persona,
@@ -391,14 +391,14 @@ test("account notice erasure deletes the account's inbox and seen marker in boun
   // recipient. A reply authored by the soon-to-be-erased account leaves its
   // identifier in the other recipient's inbox for the normal retention window.
   const mentionThreadIdempotencyKey = JSON.stringify(crypto.randomUUID());
-  const mentionHosted = await nativeBoard('Mention notice board');
-  const mentionBoardId = mentionHosted.id;
+  const mentionHosted = await nativePlace('Mention notice');
+  const mentionBoardId = mentionHosted.policyId;
   for (const person of [account, other, people.staff, people.bob]) {
     await grant(person.accountId, 'board:read', mentionBoardId);
     await installRealmMember(db.pool, mentionHosted.realmId, person.accountId);
   }
-  await grant(people.staff.accountId, 'thread:create', mentionBoardId);
-  const otherThread = await createThread(people.staff, 'Account mention', mentionBoardId, mentionThreadIdempotencyKey);
+  await grant(people.staff.accountId, 'thread:create', mentionHosted.realmId);
+  const otherThread = await createThread(people.staff, 'Account mention', mentionHosted.realmId, mentionThreadIdempotencyKey);
   expect(routeOf(otherThread.id)).not.toBe(routeOf(mentionBoardId));
   for (const persona of [account, other, people.staff, people.bob]) {
     await grant(persona.accountId, 'thread:read', otherThread.id);
@@ -669,10 +669,10 @@ test("a per-thread author erasure through its route leaves the author's inbox in
     });
     return value;
   };
-  const hosted = await nativeBoard('Inbox erasure');
-  const boardId = hosted.id;
+  const hosted = await nativePlace('Inbox erasure');
+  const boardId = hosted.policyId;
   await grant(author.accountId, 'board:read', boardId);
-  await grant(author.accountId, 'thread:create', boardId);
+  await grant(author.accountId, 'thread:create', hosted.realmId);
   await installRealmMember(db.pool, hosted.realmId, author.accountId);
   await installRealmMember(db.pool, hosted.realmId, people.bob.accountId);
   const created = await call(
@@ -682,7 +682,8 @@ test("a per-thread author erasure through its route leaves the author's inbox in
       body: fromPlainText('Per-thread content'),
       licence: 'CC0-1.0',
       subjectIds: [],
-      boardId,
+      placeId: hosted.realmId,
+      kind: 'discussion',
       visibility: 'published',
     },
     author,

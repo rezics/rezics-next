@@ -2,15 +2,13 @@ import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
 import { routeOf } from '../../../src/route/route.ts';
+import { readPublicationPolicy } from '../../../src/content/publication-policy.ts';
 
 export type NativeHttpKernel = { handle(request: Request): Promise<Response> };
 export type NativeHttpActor = { bearer: string };
-export type NativeDiscussionBoard = {
-  id: string;
+export type NativeDiscussionPlace = {
+  policyId: string;
   realmId: string;
-  schemeId: string;
-  conceptId: string;
-  sourceIds: string[];
 };
 
 type JsonObject = Record<string, unknown>;
@@ -118,30 +116,29 @@ function resourceOf(id: string): { route: number; id: string } {
   return { route, id };
 }
 
-/** Realm, scheme, concept and published Board through ordinary HTTP routes. */
-export async function provisionNativeDiscussionBoard(
+/** Create the Realm through the mounted API and resolve its discussion policy for fixture evidence. */
+export async function provisionNativeDiscussionPlace(
   kernel: NativeHttpKernel,
+  pool: Pool,
   creator: NativeHttpActor,
   options: {
     label: string;
     origin?: string;
     realmVisibility?: 'public' | 'protected';
-
   },
-): Promise<NativeDiscussionBoard> {
+): Promise<NativeDiscussionPlace> {
   const origin = options.origin ?? 'https://content.test';
-  const label = options.label;
-  const realmBody = await expectCreated(
-    await command<{ realm: { realmId: string; headRevisionId: string } }>(
+  const { label, realmVisibility = 'public' } = options;
+  const result = await expectCreated(
+    await command<{ realm: { realmId: string } }>(
       kernel,
       creator,
       'POST',
       '/v1/realms',
       {
-
         title: `${label} Realm`,
         summary: `${label} fixture`,
-        visibility: 'public',
+        visibility: realmVisibility,
         contextId: GLOBAL_CONTEXT,
       },
       origin,
@@ -149,91 +146,11 @@ export async function provisionNativeDiscussionBoard(
     201,
     `${label} Realm creation`,
   );
-  const realm = jsonObject(realmBody.realm, `${label} Realm`);
+  const realm = jsonObject(result.realm, `${label} Realm`);
   const realmId = stringField(realm.realmId, `${label} Realm id`);
-  let realmHeadRevisionId = stringField(realm.headRevisionId, `${label} Realm head`);
-  if (options.realmVisibility === 'protected') {
-    const protectedBody = await expectCreated(
-      await command<{ realm: { headRevisionId: string } }>(
-        kernel,
-        creator,
-        'PATCH',
-        `/v1/realms/${realmId}`,
-        { visibility: 'protected' },
-        origin,
-        { 'if-match': JSON.stringify(realmHeadRevisionId) },
-      ),
-      200,
-      `${label} Realm protection`,
-    );
-    realmHeadRevisionId = stringField(
-      jsonObject(protectedBody.realm, `${label} protected Realm`).headRevisionId,
-      `${label} protected Realm head`,
-    );
-  }
-
-  const schemeBody = await expectCreated(
-    await command<{ subject: { id: string } }>(
-      kernel,
-      creator,
-      'POST',
-      '/v1/subjects',
-      { type: 'skos:ConceptScheme', labels: { en: `${label} scheme` } },
-      origin,
-    ),
-    201,
-    `${label} scheme creation`,
-  );
-  const schemeId = stringField(jsonObject(schemeBody.subject, `${label} scheme`).id, `${label} scheme id`);
-
-  const conceptBody = await expectCreated(
-    await command<{ subject: { id: string } }>(
-      kernel,
-      creator,
-      'POST',
-      '/v1/subjects',
-      {
-        type: 'skos:Concept',
-        labels: { en: `${label} concept` },
-        statements: {
-          'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: schemeId } }],
-        },
-      },
-      origin,
-    ),
-    201,
-    `${label} concept creation`,
-  );
-  const conceptId = stringField(jsonObject(conceptBody.subject, `${label} concept`).id, `${label} concept id`);
-
-  await expectCreated(
-    await command(kernel, creator, 'PUT', `/v1/realms/${realmId}/boardScheme`, { schemeId }, origin, {
-      'if-match': JSON.stringify(realmHeadRevisionId),
-    }),
-    200,
-    `${label} board scheme update`,
-  );
-
-  const boardBody = await expectCreated(
-    await command<{ board: { id: string } }>(
-      kernel,
-      creator,
-      'POST',
-      `/v1/realms/${realmId}/audiences`,
-      { conceptId, title: `${label} board`, visibility: 'published' },
-      origin,
-    ),
-    201,
-    `${label} board creation`,
-  );
-  const boardId = stringField(jsonObject(boardBody.board, `${label} board`).id, `${label} board id`);
-  return {
-    id: boardId,
-    realmId,
-    schemeId,
-    conceptId,
-    sourceIds: [realmId, schemeId, conceptId, boardId],
-  };
+  const policyId = await readPublicationPolicy(pool, { placeId: realmId, kind: 'discussion' }, Date.now() + 10_000);
+  if (!policyId) throw new Error(`${label} Realm discussion policy is missing`);
+  return { policyId, realmId };
 }
 
 export function grantResource(id: string): { route: number; id: string } {

@@ -23,7 +23,7 @@ const routes = [
   ['library/progress.$id.tsx', '/library/progress/example'],
   ['settings.tsx', '/settings'],
   ['collections/new.tsx', '/collections/new'],
-  ['boards/$id_.new.tsx', '/audiences/example/new'],
+  ['discussions_.new.$placeId.tsx', '/discussions/new/example'],
   ['orders/$id.tsx', '/orders/example'],
   ['curate/presentation.tsx', '/curate/presentation'],
   ['realms/index.tsx', '/realms'],
@@ -508,14 +508,17 @@ lifetimeTest(
     const robots = await response.text();
     expect(robots).toContain('User-agent: *\nAllow: /\n');
     for (const locale of locales) {
-      for (const [, path] of routes) expect(blocked(robots, `/${locale}${path}`), path).toBe(path !== '/realms');
+      for (const [, path] of routes)
+        expect(blocked(robots, `/${locale}${path}`), path).toBe(
+          !['/realms', '/discussions/new/example'].includes(path),
+        );
       for (const path of [
         '/realms',
         '/realms/example',
         '/offers/example',
         '/subjects/example',
         '/collections/example',
-        '/audiences/example',
+        '/discussions',
       ])
         expect(blocked(robots, `/${locale}${path}`), path).toBe(false);
     }

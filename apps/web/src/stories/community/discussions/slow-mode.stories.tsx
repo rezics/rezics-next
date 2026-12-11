@@ -3,6 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { fromPlainText } from '@rezics/document';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { m } from '../../../paraglide/messages.js';
 import { sessionQuery } from '../../../session/query';
 import recorded from '../../../kernel/recorded/thread.json';
@@ -17,8 +18,8 @@ import {
 import { PatternStory } from '../../page';
 
 const meta = {
-  title: 'Community/Boards/Slow Mode Policy',
-  id: 'pages-community-board-slow-mode',
+  title: 'Community/Discussions/Slow Mode Policy',
+  id: 'pages-community-discussion-slow-mode',
   parameters: {
     layout: 'fullscreen',
     viewport: {
@@ -29,8 +30,7 @@ const meta = {
     },
     docs: {
       description: {
-        component:
-          'Illustrative native-format slow-mode policy for the actual setting and composer. Positive native recordings remain deferred until Content installs boards({ id }).slowMode.',
+        component: 'Illustrative publication-place slow mode in the shared settings control and discussion composer.',
       },
     },
   },
@@ -38,12 +38,11 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const draft = fromPlainText('A reply kept while the board enforces its posting interval.', 'blocks');
+const draft = fromPlainText('A reply kept while the posting interval is active.', 'blocks');
 const longDraft = fromPlainText(
   'A long draft that remains readable while the posting interval is active. '.repeat(24),
   'blocks',
 );
-const boardId = recorded.thread.boardId;
 
 function policy(
   intervalSeconds: SlowModePolicy['intervalSeconds'],
@@ -106,10 +105,10 @@ function Journey({
     <PatternStory visitor="Signed In">
       <Host port={port}>
         <main className="mx-auto grid w-full min-w-0 max-w-4xl gap-6 p-4 sm:p-8">
-          <SlowModeSetting boardId={boardId} />
+          <SlowModeSetting boardId={PAGE_GLOBAL_CONTEXT} />
           <PostComposer
             titleRequired
-            boardId={boardId}
+            boardId={PAGE_GLOBAL_CONTEXT}
             initialKey="0192f3a0-6c1e-7b2a-9d4e-000000000092"
             initialBody={body}
             onSubmit={async () =>

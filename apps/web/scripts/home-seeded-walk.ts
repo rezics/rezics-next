@@ -128,7 +128,7 @@ async function accessToken(stack: Stack, email: string, password: string): Promi
 
 type Showcase = {
   workId: string;
-  boardId: string;
+  placeId: string;
   threadId: string;
   collections: { id: string; memberIds: string[] }[];
 };
@@ -140,7 +140,7 @@ async function readShowcase(): Promise<Showcase> {
       community?: {
         state?: string;
         source?: { subjectId?: unknown };
-        board?: { id?: unknown };
+        placeId?: unknown;
         thread?: { threadId?: unknown };
       };
       collections?: {
@@ -162,7 +162,7 @@ async function readShowcase(): Promise<Showcase> {
   if (collections.length === 0) throw new Error('the seed published no public Collection');
   return {
     workId: requireId(community.source?.subjectId, 'seeded work'),
-    boardId: requireId(community.board?.id, 'seeded board'),
+    placeId: requireId(community.placeId, 'seeded publication place'),
     threadId: requireId(community.thread?.threadId, 'seeded thread'),
     collections,
   };
@@ -262,7 +262,7 @@ async function main() {
     const showcase = await readShowcase();
     steps.push({
       name: 'seed',
-      observed: { workId: showcase.workId, boardId: showcase.boardId, collections: showcase.collections.length },
+      observed: { workId: showcase.workId, placeId: showcase.placeId, collections: showcase.collections.length },
     });
 
     const keys = JSON.parse(await readFile(join(root, '.temp/local-stack/keys.json'), 'utf8')) as { password: string };

@@ -18,16 +18,14 @@ import {
 } from './author-contribution-actions-schema.ts';
 import { listOwnDrafts, resumeOwnDraft } from './own-drafts.ts';
 import { listBoardThreads, type ContentBoardDependencies } from './boards.ts';
-import { BoardOpeningChangedError, createBoardPageReader, type BoardOpeningPage } from './board-page.ts';
-import { BoardPinLimitError, setBoardThreadPin } from './board-pin.ts';
-import { readSelectedBoardPinAdvice } from './board-pin-advice.ts';
+import { BoardPinLimitError } from './board-pin.ts';
 import { publicationPlaceControlRoutes } from './publication-place-controls.ts';
 import { readPublicationPolicy } from './publication-policy.ts';
 import { readRealmThreadTags } from './realm-thread-tags.ts';
 import { RealmThreadTagsQuerySchema, RealmThreadTagsResponseSchema } from './realm-thread-tag-schemas.ts';
 import { listSubjectThreads } from './subject-threads.ts';
 import { listSubjectCommunity } from './subject-community-feed.ts';
-import { InvalidSitemapCursorError, listSitemapBoards, listSitemapThreads } from './sitemap.ts';
+import { InvalidSitemapCursorError, listSitemapThreads } from './sitemap.ts';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
@@ -125,19 +123,8 @@ import {
   type SubjectReactionKind,
 } from './reads.ts';
 import {
-  BoardResponseSchema,
-  GlobalBoardDirectoryQuerySchema,
-  GlobalBoardDirectoryResponseSchema,
-  BoardViewSchema,
   BoardThreadsQuerySchema,
   BoardThreadsResponseSchema,
-  BoardPageQuerySchema,
-  BoardPageResponseSchema,
-  BoardPinAdviceInputSchema,
-  BoardPinAdviceResponseSchema,
-  BoardThreadPinInputSchema,
-  BoardThreadPinResponseSchema,
-  SitemapBoardPageSchema,
   SitemapQuerySchema,
   SitemapThreadPageSchema,
   ContentPageQuerySchema,
@@ -162,7 +149,6 @@ import {
   SubjectThreadsResponseSchema,
   SubjectCommunityQuerySchema,
   SubjectCommunityResponseSchema,
-  ReviewDestinationPageSchema,
   AuthorThreadsQuerySchema,
   AuthorThreadsResponseSchema,
   AuthorPostsQuerySchema,
@@ -170,13 +156,7 @@ import {
   OwnDraftQuerySchema,
   OwnDraftResponseSchema,
 } from './schemas.ts';
-import {
-  BoardSlowAdmissionUnavailableError,
-  BoardSlowModeError,
-  BoardSlowModeInputError,
-  readBoardSlowMode,
-  setBoardSlowMode,
-} from './board-slow.ts';
+import { BoardSlowAdmissionUnavailableError, BoardSlowModeError, BoardSlowModeInputError } from './board-slow.ts';
 
 export type Dependencies = ContentCommandDependencies &
   ContentBoardDependencies &
@@ -300,109 +280,8 @@ function threadResponse() {
 function postResponse() {
   return memoizedValue(postResponse, () => strictContentSchema(PostResponseSchema()));
 }
-function boardResponse() {
-  return memoizedValue(boardResponse, () => strictContentSchema(BoardResponseSchema()));
-}
-const slowModeInput = t.Object(
-  { intervalSeconds: t.Integer({ minimum: 0, maximum: 86400 }) },
-  { additionalProperties: false },
-);
-const slowModeResponse = t.Object(
-  {
-    intervalSeconds: t.Integer({ minimum: 0, maximum: 86400 }),
-    retryAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
-    nextEligibleAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
-    canChange: t.Boolean(),
-    exempt: t.Boolean(),
-    admissionState: t.Union([t.Literal('ready'), t.Literal('interval'), t.Literal('pending')]),
-    retryAfterSeconds: t.Integer({ minimum: 0, maximum: 86400 }),
-  },
-  { additionalProperties: false },
-);
-function globalBoardDirectoryQuery() {
-  return memoizedValue(globalBoardDirectoryQuery, () => strictContentSchema(GlobalBoardDirectoryQuerySchema));
-}
-function globalBoardDirectoryResponse() {
-  return memoizedValue(globalBoardDirectoryResponse, () => strictContentSchema(GlobalBoardDirectoryResponseSchema()));
-}
-const realmBoardsQuery = t.Object(
-  {
-    cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
-    limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100, multipleOf: 1 })),
-  },
-  { additionalProperties: false },
-);
-function realmBoardsResponse() {
-  return memoizedValue(realmBoardsResponse, () =>
-    t.Object(
-      { items: t.Array(BoardViewSchema(), { maxItems: 100 }), next: t.Union([t.String(), t.Null()]) },
-      { additionalProperties: false },
-    ),
-  );
-}
-const reviewDestinationQuery = t.Object(
-  {
-    subjectId: t.String({ minLength: 1, maxLength: 64 }),
-    cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
-    boardId: t.Optional(t.String({ minLength: 1, maxLength: 64 })),
-  },
-  { additionalProperties: false },
-);
-const boardCreateInput = t.Object(
-  {
-    conceptId: t.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' }),
-    title: t.String({ minLength: 1, maxLength: 1024 }),
-    visibility: t.Union([t.Literal('published'), t.Literal('protected'), t.Literal('draft')]),
-    purpose: t.Optional(t.Union([t.Literal('discussion'), t.Literal('reviews')])),
-  },
-  { additionalProperties: false },
-);
-function boardCreateBody() {
-  return memoizedValue(boardCreateBody, () => strictContentSchema(boardCreateInput));
-}
-function globalBoardCreateBody() {
-  return memoizedValue(globalBoardCreateBody, () =>
-    strictContentSchema(
-      t.Object(
-        {
-          ...boardCreateInput.properties,
-          visibility: t.Union([t.Literal('published'), t.Literal('protected')]),
-          purpose: t.Union([t.Literal('discussion'), t.Literal('reviews')]),
-        },
-        { additionalProperties: false },
-      ),
-    ),
-  );
-}
-function boardThreadsQuery() {
-  return memoizedValue(boardThreadsQuery, () => strictContentSchema(BoardThreadsQuerySchema));
-}
-function boardThreadsResponse() {
-  return memoizedValue(boardThreadsResponse, () => strictContentSchema(BoardThreadsResponseSchema()));
-}
-function boardPageQuery() {
-  return memoizedValue(boardPageQuery, () => strictContentSchema(BoardPageQuerySchema));
-}
-function boardPageResponse() {
-  return memoizedValue(boardPageResponse, () => strictContentSchema(BoardPageResponseSchema()));
-}
-function boardPinAdviceInput() {
-  return memoizedValue(boardPinAdviceInput, () => strictContentSchema(BoardPinAdviceInputSchema));
-}
-function boardPinAdviceResponse() {
-  return memoizedValue(boardPinAdviceResponse, () => strictContentSchema(BoardPinAdviceResponseSchema));
-}
-function boardThreadPinInput() {
-  return memoizedValue(boardThreadPinInput, () => strictContentSchema(BoardThreadPinInputSchema));
-}
-function boardThreadPinResponse() {
-  return memoizedValue(boardThreadPinResponse, () => strictContentSchema(BoardThreadPinResponseSchema));
-}
 function sitemapQuery() {
   return memoizedValue(sitemapQuery, () => strictContentSchema(SitemapQuerySchema));
-}
-function sitemapBoardPage() {
-  return memoizedValue(sitemapBoardPage, () => strictContentSchema(SitemapBoardPageSchema));
 }
 function sitemapThreadPage() {
   return memoizedValue(sitemapThreadPage, () => strictContentSchema(SitemapThreadPageSchema));
@@ -593,7 +472,6 @@ function sessionComponent(anchor: AnchoredPosition) {
 
 export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
   const placeControls = publicationPlaceControlRoutes(app, dependencies);
-  const readBoardPage = createBoardPageReader(dependencies);
   const oversized = new WeakSet<Request>();
   const parseBody = (context: { request: Request; contentType: string }) => parseContentBody(context, oversized);
   const rejectOversized = ({ request }: { request: Request }) => {
@@ -844,10 +722,12 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         ),
         response: {
           201: withHeaders(
-            strictContentSchema(t.Object(
-              { ...ThreadResponseSchema().properties, ...PostResponseSchema().properties },
-              { additionalProperties: false },
-            )),
+            strictContentSchema(
+              t.Object(
+                { ...ThreadResponseSchema().properties, ...PostResponseSchema().properties },
+                { additionalProperties: false },
+              ),
+            ),
             { ...sessionHeader(), location: t.String() },
           ),
           ...writeFailures(),
@@ -1513,11 +1393,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         contentOperation(() =>
           admission.run('normal', job, async () => {
             set.headers['cache-control'] = 'private, no-store';
-            const policy = await readPublicationPolicy(
-              dependencies.pool,
-              { placeId, kind },
-              job.deadline,
-            );
+            const policy = await readPublicationPolicy(dependencies.pool, { placeId, kind }, job.deadline);
             if (!policy) throw new ProblemError('not_found');
             const page = await listBoardThreads(dependencies, policy, { actor, deadline: job.deadline }, query);
             for (const anchor of page.anchors) session.record(sessionComponent(anchor));

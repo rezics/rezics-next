@@ -109,7 +109,7 @@ test('the walk requires the admitted Web fixture and stops on incomplete catalog
   expect(walk).not.toContain("'--dev'");
 });
 
-test('community selects only the Board and Realm journeys, with every other path explicitly unselected', () => {
+test('community selects only the Global discussion and Realm journeys, with every other path explicitly unselected', () => {
   const all = selectFirstPublicPaths([]);
   expect(all.scope).toBe('all');
   expect(all.paths).toEqual(FIRST_PUBLIC_SCOPE_PATHS);
@@ -154,25 +154,17 @@ test('a Web fixture privately checkpoints both personas and resumes the exact pa
 test.each([undefined, fixtureId(9)])(
   'community entities keep the exact authored Concept and opening context (%s)',
   async (workId) => {
-    const [accountId, conceptId, boardId, threadId, openingPostId, openingRevisionId, spaceId, realmId] = [
-      1, 2, 3, 4, 5, 6, 7, 8,
-    ].map(fixtureId);
+    const [accountId, conceptId, threadId, openingPostId, openingRevisionId, realmId] = [1, 2, 4, 5, 6, 8].map(
+      fixtureId,
+    );
+    const placeId = GLOBAL_CONTEXT;
     const bearer = 'ordinary-owner';
     const title = 'First-public Web Discussion';
     const subject = { id: conceptId, type: 'skos:Concept', labels: { en: title }, revision: 1 };
-    const board = {
-      id: boardId,
-      realmId: null,
-      title,
-      purpose: 'discussion',
-      visibility: 'published',
-      availability: 'available',
-    };
     const subjectIds = [workId ?? conceptId];
-    const spaceAddress = 'web-space';
     const thread = {
       id: threadId,
-      boardId,
+      placeId,
       kind: 'discussion',
       firstPost: {
         id: openingPostId,
@@ -183,51 +175,33 @@ test.each([undefined, fixtureId(9)])(
         subjectIds,
       },
     };
-    const realm = { realmId, spaceId, visibility: 'public' };
+    const realmAddress = 'web-realm';
+    const realm = { realmId, address: realmAddress, visibility: 'public' };
     const requests = [
       ['POST', '/v1/subjects', bearer, { type: subject.type, labels: subject.labels }, 201, { subject }],
       ['GET', `/v1/subjects/${conceptId}`, undefined, undefined, 200, { subject }],
       [
         'POST',
-        '/v1/audiences',
-        bearer,
-        { conceptId, title, purpose: 'discussion', visibility: 'published' },
-        201,
-        { board },
-      ],
-      ['GET', '/v1/audiences', undefined, undefined, 200, { boards: [board] }],
-      [
-        'POST',
         '/v1/threads',
         bearer,
         {
-          boardId,
-          kind: 'discussion',
+          placeId,
           title: 'A note for the first-public discussion',
           licence: 'CC-BY-4.0',
           visibility: 'published',
-          subjectIds,
+          subjectId: subjectIds[0],
           body: expect.objectContaining({ version: 'rezics-document-v1', profile: 'text' }),
         },
         201,
         { thread },
       ],
-      ['POST', '/v1/spaces', bearer, { title: 'First-public Web Space' }, 201, { space: { spaceId } }],
       [
         'POST',
         '/v1/realms',
         bearer,
-        { spaceId, title: 'First-public Web Realm', visibility: 'public', contextId: GLOBAL_CONTEXT },
+        { title: 'First-public Web Realm', visibility: 'public', contextId: GLOBAL_CONTEXT },
         201,
         { realm },
-      ],
-      [
-        'GET',
-        `/v1/spaces/${spaceId}`,
-        undefined,
-        undefined,
-        200,
-        { space: { spaceId, realmId, address: spaceAddress } },
       ],
     ] as const;
     let index = 0;
@@ -235,25 +209,22 @@ test.each([undefined, fixtureId(9)])(
       const [verb, target, credential, body, status, response] = requests[index++]!;
       expect([method, path, options?.bearer]).toEqual([verb, target, credential]);
       expect(options?.body).toEqual(body);
-      if (path === '/v1/audiences' && method === 'GET')
-        expect(options?.query).toEqual({ purpose: 'discussion', limit: '100' });
       return { status, headers: new Headers(), body: response };
     };
     expect(await seedCommunityEntities(call, bearer, accountId!, workId)).toEqual({
       conceptId,
-      boardId,
+      placeId,
       threadId,
       openingPostId,
       openingRevisionId,
-      spaceId,
-      spaceAddress,
+      realmAddress,
       realmId,
     });
     expect(index).toBe(requests.length);
   },
 );
 
-test('a different anonymous Subject stops the community fixture before Board creation', async () => {
+test('a different anonymous Subject stops the community fixture before discussion publication', async () => {
   const id = fixtureId(2);
   const subject = { id, type: 'skos:Concept', labels: { en: 'First-public Web Discussion' }, revision: 1 };
   const calls: string[] = [];
@@ -265,6 +236,6 @@ test('a different anonymous Subject stops the community fixture before Board cre
       body: { subject: method === 'POST' ? subject : { ...subject, id: fixtureId(3) } },
     };
   };
-  await expect(seedCommunityEntities(call, 'ordinary-owner', fixtureId(1))).rejects.toThrow('Public Board Concept');
+  await expect(seedCommunityEntities(call, 'ordinary-owner', fixtureId(1))).rejects.toThrow('Public Concept');
   expect(calls).toEqual(['POST /v1/subjects', `GET /v1/subjects/${id}`]);
 });

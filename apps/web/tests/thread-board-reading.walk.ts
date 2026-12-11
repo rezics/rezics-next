@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Seeded Board thread reading walk. Run under `dev-stack.ts walk` so the stack, persona
+ * Seeded Subject discussion reading walk. Run under `dev-stack.ts walk` so the stack, persona
  * and seed:dev pipeline are the supported local ones. Evidence stays under `.temp/thread-reading/`.
  */
 import { chmod, mkdir, writeFile } from 'node:fs/promises';
@@ -21,7 +21,7 @@ const visits = [
 type ShowcaseCommunity = {
   state: string;
   source: { subjectId: string; externalId: string };
-  board: { id: string; purpose: string };
+  placeId: string;
   thread: { threadId: string; postId: string };
 };
 type SeedResult = {
@@ -38,16 +38,14 @@ type ReadingPage = {
   thread: {
     id: string;
     title: string | null;
-    boardId: string;
+    placeId: string;
     subjectIds?: string[];
     firstPost: { id: string; availability: string; body?: unknown; mediaIds?: string[]; authorId?: string };
   };
   replies: { items: { id: string; availability: string; body?: unknown; mediaIds?: string[] }[]; next: string | null };
 };
-type BoardPage = {
-  board: { id: string; title: string | null };
-  threads: { thread: { id: string; title: string | null } }[];
-  pinnedThreads?: { thread: { id: string } }[];
+type SubjectDiscussionPage = {
+  threads: { id: string }[];
   next: string | null;
 };
 
@@ -220,7 +218,8 @@ async function walkPersona(
     kernel: string;
     locale: string;
     workPath: string;
-    boardId: string;
+    subjectId: string;
+    placeId: string;
     threadId: string;
     postId: string;
     width: number;
@@ -232,20 +231,23 @@ async function walkPersona(
   await page.context().addCookies([{ name: 'rezics_theme', value: input.theme, url: input.web }]);
   const work = await open(page, `${input.web}${localizedPath(input.locale, input.workPath)}`);
   if (work && work.status() >= 400) throw new Error(`Work page returned ${work.status()}`);
-  const boardLink = page.locator(`a[href*="/audiences/${input.boardId}"]`).first();
-  await boardLink.waitFor({ state: 'visible', timeout: 60_000 });
-  await boardLink.click();
-  await page.locator('main').waitFor({ state: 'visible', timeout: 60_000 });
-  const boardNative = await json<BoardPage>(`${input.kernel}/v1/audiences/${input.boardId}/page`);
-  if (boardNative.status !== 200) throw new Error(`Native board page returned ${boardNative.status}`);
-  const threadRow = page.locator(`[data-thread-id="${input.threadId}"]`).first();
-  await threadRow.waitFor({ state: 'visible', timeout: 60_000 });
-  await threadRow.locator('a[href*="/threads/"]').first().click();
+  const discussion = await json<SubjectDiscussionPage>(
+    `${input.kernel}/v1/subjects/${input.subjectId}/threads?${new URLSearchParams({
+      place: input.placeId,
+      kind: 'discussion',
+      limit: '20',
+    })}`,
+  );
+  if (discussion.status !== 200 || !discussion.body.threads.some(({ id }) => id === input.threadId))
+    throw new Error(`Native Subject discussions omitted the seeded thread (HTTP ${discussion.status})`);
+  const thread = page.getByRole('main').locator(`a[href*="/threads/${input.threadId}/"]`).first();
+  await thread.waitFor({ state: 'visible', timeout: 60_000 });
+  await thread.click();
   await page.locator('main').waitFor({ state: 'visible', timeout: 60_000 });
   await page.locator(`#thread-${input.threadId}`).waitFor({ state: 'visible', timeout: 60_000 });
   const reading = await compareReading(page, input.kernel, input.threadId, input.postId);
   const threadHref = page.url();
-  const context = page.locator('nav a[href*="/audiences/"], nav a[href*="/realms/"]').first();
+  const context = page.locator('nav a[href*="/realms/"]').first();
   const author = page.locator('a[href*="/@"]').first();
   const subject = page.locator('ul a[href*="/subjects/"]').first();
   const destinations: Record<string, string> = {};
@@ -259,8 +261,8 @@ async function walkPersona(
     width: input.width,
     theme: input.theme,
     workStatus: work?.status() ?? null,
-    boardStatus: boardNative.status,
-    boardNext: boardNative.next,
+    discussionStatus: discussion.status,
+    discussionNext: discussion.body.next,
     threadTitle: reading.title,
     opening: reading.opening,
     replies: reading.replies,
@@ -274,7 +276,7 @@ async function walkPersona(
 async function signUp(page: Page, web: string, issuer: string): Promise<{ handle: string }> {
   const handle = `walk${crypto.randomUUID().replace(/-/g, '').slice(0, 10)}`;
   const email = `${handle}@rezics.test`;
-  const password = 'Board-thread-reading-walk-9f3a';
+  const password = 'Subject-discussion-walk-9f3a';
   await open(page, `${web}/en/`);
   await page
     .getByRole('link', { name: /sign in/i })
@@ -335,10 +337,10 @@ async function main(): Promise<void> {
   if (
     !community ||
     community.state !== 'published' ||
-    !uuid.test(community.board.id) ||
+    !uuid.test(community.placeId) ||
     !uuid.test(community.thread.threadId)
   )
-    throw new Error('Seed did not publish a discussion Board and thread');
+    throw new Error('Seed did not publish a Subject discussion');
   const reading = seed.readings?.find(
     (item) =>
       item.source === 'vndb' && item.externalId === community.source.externalId && item.selection === 'selected',
@@ -363,7 +365,8 @@ async function main(): Promise<void> {
           kernel,
           locale: visit.locale,
           workPath,
-          boardId: community.board.id,
+          subjectId: community.source.subjectId,
+          placeId: community.placeId,
           threadId: community.thread.threadId,
           postId: community.thread.postId,
           width: visit.width,
@@ -382,7 +385,8 @@ async function main(): Promise<void> {
         kernel,
         locale: 'en',
         workPath,
-        boardId: community.board.id,
+        subjectId: community.source.subjectId,
+        placeId: community.placeId,
         threadId: community.thread.threadId,
         postId: community.thread.postId,
         width: 1280,
@@ -399,7 +403,7 @@ async function main(): Promise<void> {
     personas: ['anonymous', 'ordinary-member'],
     community: {
       subjectId: community.source.subjectId,
-      boardId: community.board.id,
+      placeId: community.placeId,
       threadId: community.thread.threadId,
       postId: community.thread.postId,
     },

@@ -432,7 +432,7 @@ type NotificationGrowthFixture = Awaited<ReturnType<ContentNotificationGrowthDri
 
 async function createRunnerThread(driver: ContentNotificationGrowthDriver, fixture: NotificationGrowthFixture) {
   const result = await driver.createThread(
-    { boardId: fixture.publicBoardId, body: fromPlainText('Moderation runner cost'), visibility: 'published' },
+    { placeId: fixture.publicPlaceId, body: fromPlainText('Moderation runner cost'), visibility: 'published' },
     { actor: fixture.author, key: JSON.stringify(crypto.randomUUID()) },
   );
   if (!result.response.ok || !result.value)

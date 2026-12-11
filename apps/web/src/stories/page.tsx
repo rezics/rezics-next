@@ -1,4 +1,5 @@
 import { NativeAccountsProvider } from '../settings/adapters/accounts-browser';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { accountProfileHref } from '../accounts/profile-editor/address';
 import { selectHomeFeedStory, type HomeFeedStory } from '../kernel/fake/home-feed-stories';
 import { setLabelCatalogueStory } from '../kernel/fake/library-labels';
@@ -29,16 +30,12 @@ import { selectRatingsFixture, type RatingsFixtureName } from '../kernel/fake/ra
 import { threadHref } from '../threads/thread-href';
 import { RatingsPreviewContext } from '../features/pages/subject-ratings-view';
 import { PUBLIC_RATING_SCALE, type Ratings, type RatingSources } from '../features/pages/subject-ratings';
-import boardRecording from '../kernel/recorded/board.json';
-import boardThreadsRecording from '../kernel/recorded/board-threads.json';
 import searchEmptyRecording from '../kernel/recorded/search-empty.json';
 import searchRecording from '../kernel/recorded/search.json';
 import searchTypedRecording from '../kernel/recorded/search-typed.json';
 import subjectRecording from '../kernel/recorded/subject.json';
 import threadRecording from '../kernel/recorded/thread.json';
 import threadHistoryRecording from '../kernel/recorded/thread-history-thread.json';
-import threadHistoryAccountsRecording from '../kernel/recorded/thread-history-accounts.json';
-import threadHistoryRealmRecording from '../kernel/recorded/thread-history-realm.json';
 import threadOwnedRecording from '../kernel/recorded/thread-owned.json';
 import threadOwnedPostsRecording from '../kernel/recorded/thread-owned-posts.json';
 import offerRecording from '../kernel/recorded/offer.json';
@@ -80,7 +77,6 @@ export const pagePaths = {
     'en',
   ).href.replace(/^\/en/, ''),
   'missing-subject': `/subjects/${missingSubjectId}`,
-  board: `/audiences/${boardRecording.board.id}`,
   thread: threadHref(threadRecording.thread),
   'thread-history': threadHref(threadHistoryRecording.thread),
   'thread-owned': threadHref(threadOwnedRecording.thread),
@@ -88,7 +84,7 @@ export const pagePaths = {
     id: deletedOrganizationThreadId,
     title: threadOwnedRecording.thread.title,
   }),
-  'board-new': `/audiences/${boardRecording.board.id}/new`,
+  'discussion-new': `/discussions/new/${PAGE_GLOBAL_CONTEXT}`,
   offer: `/offers/${offerRecording.offer.id}`,
   'offer-cjk': `/offers/${offerCjkRecording.offer.id}`,
   'offer-delisted': `/offers/${offerDelistedRecording.offer.id}`,
@@ -356,24 +352,6 @@ async function listItemWithLink(view: ReturnType<typeof within>, name: string): 
   expect(items.some((item: HTMLElement) => item.contains(link))).toBe(true);
 }
 
-export async function boardReady(context: { canvasElement: HTMLElement }) {
-  await pageReady(context);
-  const view = viewOf(context);
-  const title = boardThreadsRecording.threads[0]?.title;
-  if (!title) throw new Error('The recorded board has no thread.');
-  await view.findByRole('heading', { level: 1, name: boardRecording.board.title });
-  await view.findByRole('heading', { level: 2, name: m.board_threads_heading() });
-  await listItemWithLink(view, title);
-  const primary = await view.findByRole('link', { name: title });
-  await view.findByRole('link', {
-    name: 'A long title about the quiet planet, the little fox, and the stars that guide every traveler home',
-  });
-  await view.findByRole('link', { name: 'When the stars are quiet, where does the fox sleep?' });
-  const row = primary.closest<HTMLElement>('[data-slot="list-row"]');
-  if (!row) throw new Error('The board thread title is not in a ListRow.');
-  row.dataset.overlay = 'visible';
-}
-
 export async function threadReady(context: { canvasElement: HTMLElement }) {
   await pageReady(context);
   const view = viewOf(context);
@@ -403,33 +381,6 @@ export async function threadPolishReady(context: { canvasElement: HTMLElement })
   await view.findByRole('heading', { level: 2, name: m.thread_posts_heading() });
   await view.findAllByText(m.thread_post_edited());
   await expect(view.getAllByText(m.thread_post_edited())).toHaveLength(1);
-}
-
-/** The captured post history shows two real API revisions in order with each document and licence. */
-export async function threadHistoryReady(context: { canvasElement: HTMLElement }) {
-  await pageReady(context);
-  const view = viewOf(context);
-  await view.findByRole('heading', { level: 1, name: threadHistoryRecording.thread.title });
-  await view.findByRole('link', { name: threadHistoryRealmRecording.realm.title });
-  await userEvent.click(await view.findByRole('button', { name: m.thread_history_show() }));
-  const history = await view.findByRole('region', { name: m.thread_history_heading() });
-  const list = history.querySelector(':scope > ol');
-  if (!list) throw new Error('The captured history has no revision list.');
-  const versions = Array.from(list.children) as HTMLElement[];
-  expect(versions).toHaveLength(2);
-  await within(versions[0]!).findByRole('heading', { name: m.thread_history_version({ number: '1' }) });
-  await within(versions[0]!).findByText('The first words stay visible.');
-  await within(versions[0]!).findByRole('link', { name: 'An example link' });
-  await within(versions[0]!).findByRole('list');
-  await within(versions[0]!).findByText('const saved = true;');
-  await expect(versions[0]!).not.toHaveTextContent('The current version adds this sentence.');
-  await within(versions[1]!).findByRole('heading', { name: m.thread_history_version({ number: '2' }) });
-  await within(versions[1]!).findByText('The current version adds this sentence.');
-  const author = threadHistoryAccountsRecording.accounts[0];
-  if (!author?.handle) throw new Error('The captured history has no current author handle.');
-  await within(versions[0]!).findByText(`@${author.handle}`, { exact: true });
-  await within(versions[1]!).findByText(`@${author.handle}`, { exact: true });
-  await expect(history).toHaveTextContent('LicenseRef-rezics-terms');
 }
 
 /** The offer page shows its locale's subject label, the read's price and one checkout control. */

@@ -1,16 +1,9 @@
 # Original report page lifetime
 
-The Reports branch of the board moderation route now binds
-`prepareModerationReportRead` → `readModerationReportPage` → `ModerationReportsPage` →
-`ModerationReportsView` → `BoardReportQueue` → `ReportReviewCard`. The Appeals branch now shares the moderation-local original-reader observation described in
-[private reader lifetime](private-reader-lifetime.md). The server read still prepares the native viewer, uses
-private no-store responses and generated native reads with limit 20, and independently resolves
-and deduplicates targets, exact reported revisions, authors and declared media.
-
-Decision: classify installed list failures from the numeric top-level HTTP status; Reports keeps cursor failures stale,
-authorization failures denied and dependency failures retryable, while Appeals keeps those outcomes stale, closed and
-unavailable. The delegated Board menu exposes its localized moderation destination only to signed-in viewers, and a
-ready empty Appeals page retains Refresh without appeal rows or resolution actions.
+The [moderation Workbench](README.md) serves the current publication queues. Its [case and appeal guide](workbench-case.md)
+describes the mounted readers, and [selection](workbench-selection.md) covers loaded reports and bulk dismissal.
+This document records the lifetime exercised by the standalone `ModerationReportsPage`, `ModerationReportsView`,
+`BoardReportQueue` and `ReportReviewCard` fixtures.
 
 Each native report read allocates a fresh generation and original input object containing the board,
 thread, post, cursor and normalized status/kind/order. Post scope continues to take precedence over
@@ -35,7 +28,7 @@ local handoff and mounted ownership fence restoring old props or a shallow loade
 identity is not a retirement marker: default cache structural sharing may reuse it in a healthy newly
 prepared native generation. A replacement QueryClient or action transport
 requires a fresh native page. The standalone prepared View and server rendering with no browser session
-source remain explicit fixtures; the default route always uses the browser-bound Page wrapper.
+source remain explicit fixtures.
 
 Queued individual and bulk commands check their original caller immediately before transport and
 before completion or refresh callbacks. Each review controller keeps its exact immutable command/key
@@ -106,9 +99,8 @@ Only changed Web workspace typing is run in this implementation attempt. Authore
 acceptance, native disclosure/growth, browser, Storybook, root and stack verification remain UNRUN and
 belong to integration. Typing is not whole-feature or Goal completion.
 
-Affected existing story families are `patterns-moderation-queue--` (all queue states) and
-`pages-community-moderation-reports--` (Reports states). Story IDs and fixtures are unchanged; Appeals
-shares this connected lifetime.
+The `patterns-moderation-queue--` stories exercise the standalone report controls. The current Workbench and
+case inspection stories use `pages-moderation-workbench-queue--` and `pages-moderation-case-inspection--`.
 
 Implementation references read were the existing reports loader/page, queue/card/action/bulk composition,
 current session query, delivered Appeals, Decision and Reporter consumers and route, recovered reply-context

@@ -145,26 +145,11 @@ retry/restart controls; focus restoration never takes focus from an intervening 
 Decision: the Realm visit consumes the existing `RealmMembership` and `RealmShelf` completion receipts and
 restores keyboard focus synchronously only to the same admitted Realm, node, cursor window and connected selected
 region while both receipt predicates and the page lifetime remain current; otherwise the command host keeps its local
-focus and recovery. Membership completion stays on the header control. Hydrated standing remains visible before the
-membership caller is command-ready. Board start-thread uses mounted create advice only for a known signed-in subject;
-unknown, unavailable, and signed-in-without-subject visits render no composer entry. `RealmCommunityBoards` is the one
-shelf mount and presents native recent discussion prefixes when the home or board shelf admits them. Those two edges
-are pinned in `realm-participation`; no new stories.
-
-Realm Home render the admitted recent-discussion snapshot through FeedResults, ContentItem and
-FeedActionBar. The Board shelf uses the same content row and actions at compact density. Board and Realm Home
-use the same desktop content and About columns. The public comment link keeps the supplying Board and Realm
-return, and opens the thread's posts heading even when composition is unavailable. The exact thread reaction
-target, as-of counts and viewer advice come from the selected native recent snapshot. A keyed current visit
-retires vote and share feedback when the source or session changes. The browser performs no per-row hydration.
-The Readers Across Languages stories use the same discussion on Home, Board and thread to verify this contract.
-Realm Home passes the selected native pin advice to the card's trailing moderation menu. The existing
-confirmation, command and readback bind to the exact discussion and opening revision. Realm reports open
-from the About column when the current viewer can read that queue. Readers Across Languages exposes the
-moderator Home under its example Realm and under Realms → Moderation → Content Cards.
-
-Decision: an unavailable Realm shows its own state and never substitutes Global boards or publications.
-Decision: the VN Realm catalogue-to-community walk derives Subject identities from seed results and opens a public visual-novel Realm created through the documented Realm/Board/publication commands when `seed:dev` still publishes only a Global Board.
+focus and recovery. Membership completion stays on the header control. A start action requires current publication
+advice and a known reader for writing. Realm Home uses the admitted discussion snapshot for its feed. The comment
+link opens the thread's posts heading, and the conversation links back to its Realm. Reaction and pin advice apply
+to the exact selected discussion. A keyed visit retires old feedback when the source or session changes. The browser
+performs no per-row hydration. The Readers Across Languages stories exercise Realm Home and its discussion return.
 
 ## Application capability boundary
 

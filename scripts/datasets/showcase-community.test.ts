@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
 import type { CrossMediaSeedResult } from '../../services/importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { GLOBAL_CONTEXT } from '../../services/importer/src/dev-fixtures/seed/ordinary-owner-grants.ts';
 import { createDevelopmentShowcaseClient, seedDevelopmentCommunity } from './showcase-community.ts';
 
 const accountId = '20000000-0000-7000-8000-000000000001';
 const subjectId = '10000000-0000-7000-8000-000000000001';
-const boardId = '30000000-0000-7000-8000-000000000001';
 const threadId = '40000000-0000-7000-8000-000000000001';
 const postId = '50000000-0000-7000-8000-000000000001';
 const revisionId = '60000000-0000-7000-8000-000000000001';
@@ -44,163 +44,89 @@ class MemoryJournal {
   }
 }
 
-test('native Board and authored thread resume unknown delivery and repeated seed without duplicate effects', async () => {
+test('the authored Global discussion resumes unknown delivery and repeated seed without duplicate effects', async () => {
   const journal = new MemoryJournal();
-  const stored = new Map<string, unknown>();
-  const calls: { method: string; path: string; key?: string; body?: Record<string, unknown>; authorized: boolean }[] =
-    [];
-  const effects = { board: 0, thread: 0 };
-  let boardPosts = 0;
+  const actor = { accountId, clientId: 'rezics-dev-showcase' };
+  const response = {
+    thread: {
+      id: threadId,
+      placeId: GLOBAL_CONTEXT,
+      kind: 'discussion',
+      authorId: accountId,
+      availability: 'available',
+      visibility: 'published',
+      firstPost: {
+        id: postId,
+        revisionId,
+        sha256,
+        authorId: accountId,
+        licence: 'CC-BY-4.0',
+        subjectIds: [subjectId],
+      },
+    },
+  };
+  const commands: { key: string; body: unknown }[] = [];
+  let effects = 0;
+  let publicReads = 0;
   const fetcher: typeof fetch = async (request, init) => {
     const url = new URL(String(request));
-    const method = init?.method ?? 'GET';
     const headers = new Headers(init?.headers);
-    const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : undefined;
-    calls.push({ method, path: url.pathname, ...(body ? { body } : {}), authorized: headers.has('authorization') });
-    if (method === 'GET') {
-      expect(url.searchParams.get('purpose')).toBe('discussion');
+    if (init?.method === 'GET') {
+      expect(url.pathname).toBe(`/v1/threads/${threadId}`);
       expect(headers.has('authorization')).toBe(false);
-      return Response.json({
-        boards: [
-          {
-            id: boardId,
-            realmId: null,
-            title: 'Development showcase discussion',
-            purpose: 'discussion',
-            visibility: 'published',
-            availability: 'available',
-          },
-        ],
-        next: null,
-      });
+      publicReads++;
+      return Response.json(response);
     }
 
-    const encodedKey = headers.get('idempotency-key');
-    const key = encodedKey ? (JSON.parse(encodedKey) as string) : '';
-    const prior = stored.get(key);
-    calls[calls.length - 1]!.key = key;
+    expect(init?.method).toBe('POST');
+    expect(url.pathname).toBe('/v1/threads');
     expect(headers.get('content-type')).toBe('application/json');
     expect(headers.get('authorization')).toBe('Bearer showcase-token');
-    if (url.pathname === '/v1/boards') {
-      if (!prior) {
-        effects.board++;
-        stored.set(key, {
-          board: {
-            id: boardId,
-            realmId: null,
-            title: 'Development showcase discussion',
-            purpose: 'discussion',
-            visibility: 'published',
-            availability: 'available',
-          },
-        });
-      }
-      boardPosts++;
-      if (boardPosts === 1) throw new Error('connection closed after commit');
-      return Response.json(stored.get(key), { status: 201 });
-    }
-    if (url.pathname === '/v1/threads') {
-      if (!prior) {
-        effects.thread++;
-        stored.set(key, {
-          thread: {
-            id: threadId,
-            boardId,
-            kind: 'discussion',
-            authorId: accountId,
-            firstPost: {
-              id: postId,
-              revisionId,
-              sha256,
-              authorId: accountId,
-              licence: 'CC-BY-4.0',
-              subjectIds: [subjectId],
-            },
-          },
-        });
-      }
-      return Response.json(stored.get(key), { status: 201 });
-    }
-    throw new Error(`Unexpected route ${url.pathname}`);
+    const key = JSON.parse(headers.get('idempotency-key') ?? 'null') as string;
+    if (!commands.some((entry) => entry.key === key)) effects++;
+    commands.push({ key, body: JSON.parse(String(init?.body)) as unknown });
+    if (commands.length === 1) throw new Error('connection closed after commit');
+    return Response.json(response, { status: 201 });
   };
   const client = createDevelopmentShowcaseClient({
     origin: 'http://kernel.test',
-    actor: { accountId, clientId: 'rezics-dev-showcase' },
+    actor,
     credential: { keyId: 'credential-1' },
     tokenProvider: async () => 'showcase-token',
     journal,
     fetch: fetcher,
   });
 
-  const first = await seedDevelopmentCommunity({
-    result: imported,
-    actor: { accountId, clientId: 'rezics-dev-showcase' },
-    client,
+  const input = { result: imported, actor, client };
+  expect(await seedDevelopmentCommunity(input)).toMatchObject({
+    state: 'unknown_delivery',
+    operation: 'thread.create',
   });
-  expect(first).toMatchObject({ state: 'unknown_delivery', operation: 'board.create_global' });
-  const resumed = await seedDevelopmentCommunity({
-    result: imported,
-    actor: { accountId, clientId: 'rezics-dev-showcase' },
-    client,
-  });
-  const repeated = await seedDevelopmentCommunity({
-    result: imported,
-    actor: { accountId, clientId: 'rezics-dev-showcase' },
-    client,
-  });
-
-  expect(resumed).toMatchObject({
+  const resumed = await seedDevelopmentCommunity(input);
+  const repeated = await seedDevelopmentCommunity(input);
+  expect(resumed).toEqual({
     state: 'published',
-    source: { subjectId },
-    board: { id: boardId },
-    thread: { threadId },
+    source: { provider: 'vndb', externalId: 'v2002', subjectId },
+    placeId: GLOBAL_CONTEXT,
+    thread: { threadId, postId, revisionId, sha256 },
   });
   expect(repeated).toEqual(resumed);
-  expect(effects).toEqual({ board: 1, thread: 1 });
-  const boardCommands = calls.filter((call) => call.method === 'POST' && call.path === '/v1/boards');
-  const threadCommands = calls.filter((call) => call.method === 'POST' && call.path === '/v1/threads');
-  expect(boardCommands.map(({ key, body }) => ({ key, body }))).toEqual([
-    {
-      key: 'local-showcase-board:' + subjectId,
-      body: {
-        conceptId: subjectId,
-        title: 'Development showcase discussion',
-        purpose: 'discussion',
-        visibility: 'published',
-      },
-    },
-    {
-      key: 'local-showcase-board:' + subjectId,
-      body: {
-        conceptId: subjectId,
-        title: 'Development showcase discussion',
-        purpose: 'discussion',
-        visibility: 'published',
-      },
-    },
-    {
-      key: 'local-showcase-board:' + subjectId,
-      body: {
-        conceptId: subjectId,
-        title: 'Development showcase discussion',
-        purpose: 'discussion',
-        visibility: 'published',
-      },
-    },
-  ]);
-  expect(threadCommands[0]?.body).toMatchObject({
-    boardId,
-    subjectIds: [subjectId],
-    licence: 'CC-BY-4.0',
-    visibility: 'published',
-  });
-  expect(threadCommands.map((call) => call.key)).toEqual([
-    'local-showcase-thread:' + subjectId,
-    'local-showcase-thread:' + subjectId,
-  ]);
+  expect(effects).toBe(1);
+  expect(publicReads).toBe(2);
+  expect(commands).toHaveLength(3);
+  for (const command of commands) {
+    expect(command).toEqual(commands[0]!);
+    expect(command.key).toBe('local-showcase-subject-discussion:' + subjectId);
+    expect(command.body).toMatchObject({
+      placeId: GLOBAL_CONTEXT,
+      subjectId,
+      licence: 'CC-BY-4.0',
+      visibility: 'published',
+    });
+  }
 });
 
-test('a refused Board command stops before directory or thread work, and a missing source performs no request', async () => {
+test('a refused discussion command stops before public readback, and a missing source performs no request', async () => {
   const journal = new MemoryJournal();
   const actor = { accountId, clientId: 'rezics-dev-showcase' };
   const refusedClient = createDevelopmentShowcaseClient({
@@ -212,7 +138,7 @@ test('a refused Board command stops before directory or thread work, and a missi
     fetch: async () => Response.json({ code: 'forbidden' }, { status: 403 }),
   });
   const refused = await seedDevelopmentCommunity({ result: imported, actor, client: refusedClient });
-  expect(refused).toMatchObject({ state: 'refused', operation: 'board.create_global', code: 'http-403' });
+  expect(refused).toMatchObject({ state: 'refused', operation: 'thread.create', code: 'http-403' });
 
   const missing = await seedDevelopmentCommunity({
     result: { readings: [], workLinks: [] } as Pick<CrossMediaSeedResult, 'readings' | 'workLinks'>,

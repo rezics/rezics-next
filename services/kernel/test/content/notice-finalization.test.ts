@@ -235,7 +235,7 @@ test('a published opening delivers mentions once and required outcomes survive o
     const people = await driver.provision();
     const created = await driver.createThread(
       {
-        boardId: people.publicBoardId,
+        placeId: people.publicPlaceId,
         visibility: 'published',
         body: mentions(people.mentioned.id, people.mentioned.id, people.author.id),
       },

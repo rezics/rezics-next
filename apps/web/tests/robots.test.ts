@@ -14,7 +14,7 @@ test('robots names the configured root sitemap and retains private path rules on
   expect(body).not.toContain('untrusted.example');
   expect(body).toContain('Allow: /\n');
   for (const locale of locales)
-    for (const route of ['/settings', '/library', '/orders', '/collections/new', '/audiences/*/new', '/curate'])
+    for (const route of ['/settings', '/library', '/orders', '/collections/new', '/curate'])
       expect(body).toContain(`Disallow: /${locale}${route}\n`);
   for (const path of ['/auth/', '/api/', '/_serverFn/', '/checkout', '/orders/'])
     expect(body).toContain(`Disallow: ${path}\n`);
@@ -116,8 +116,6 @@ test('actual private account creator library and editor route families are disal
         '/moderation/decisions/decision',
         '/imports/review',
         '/collections/new',
-        '/audiences/book-club/new',
-        '/audiences/book-club/moderation',
         '/curate/presentation',
         '/catalogue/new',
         '/catalogue/publication?work=book',
@@ -153,8 +151,7 @@ test('actual private account creator library and editor route families are disal
         '/knowledge/documents/document?revisionId=published',
         '/@reader',
         '/@studio/collections',
-        '/audiences',
-        '/audiences/book-club',
+        '/discussions',
         '/threads/thread/a-discussion',
         '/collections/published?labels=favourites&cursor=next',
         '/realms',

@@ -30,14 +30,7 @@ test('Web fixture grants use a dedicated create-or-match client with only fixtur
     clientId: 'rezics-dev-first-public-web-grantor',
     firstParty: true,
     mode: 'create-or-match',
-    scopes: [
-      'access:grant',
-      'board:create',
-      'realm:create',
-      'zone:create',
-      'exposure:open',
-      'exposure:close',
-    ],
+    scopes: ['access:grant', 'realm:create', 'zone:create', 'exposure:open', 'exposure:close'],
   });
 });
 

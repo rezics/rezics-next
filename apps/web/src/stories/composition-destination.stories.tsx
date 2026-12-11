@@ -1,10 +1,11 @@
 import type { Meta } from '@storybook/react-vite';
-import discussionBoard from '../kernel/recorded/board-realm.json';
-import reviewBoards from '../kernel/recorded/realm-boards.json';
-import reviewSubject from '../kernel/recorded/subject.json';
-import { PageStory } from './page';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { within } from 'storybook/test';
+import { littlePrinceRealm } from '../kernel/fake/little-prince-readers';
+import { communitySubject } from '../kernel/fake/subject-community';
+import { m } from '../paraglide/messages.js';
+import { PageStory, newThreadReady } from './page';
 
-const reviewBoard = reviewBoards.items.find((board) => board.purpose === 'reviews')!;
 const meta = {
   title: 'Community/Authoring/Composition Destination',
   id: 'pages-threads-composition-destination',
@@ -13,14 +14,21 @@ const meta = {
 export default meta;
 
 export const Discussion = {
-  render: () => <PageStory visitor="Signed In" path={`/audiences/${discussionBoard.board.id}/new`} />,
+  render: () => (
+    <PageStory visitor="Signed In" credentialMode="session" path={`/discussions/new/${littlePrinceRealm.realmId}`} />
+  ),
+  play: newThreadReady,
 };
 
 export const Review = {
   render: () => (
     <PageStory
       visitor="Signed In"
-      path={`/audiences/${reviewBoard.id}/new?${new URLSearchParams({ subject: reviewSubject.subject.id, subjectTitle: 'Review subject' })}`}
+      credentialMode="session"
+      path={`/subjects/${communitySubject.id}/publish/${PAGE_GLOBAL_CONTEXT}/review`}
     />
   ),
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    await within(canvasElement).findByRole('heading', { level: 1, name: m.thread_review_write() });
+  },
 };

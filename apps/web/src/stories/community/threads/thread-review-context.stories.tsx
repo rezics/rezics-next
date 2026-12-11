@@ -74,11 +74,11 @@ function ReviewContextStory({ state }: { state: 'available' | 'withheld' | 'unav
         context={context(state)}
         thread={thread}
         posts={[post]}
-        cursor="opaque-board-page"
-        boardReturn="/en/audiences/77777777-7777-4777-8777-777777777777?sort=active"
+        cursor="opaque-thread-page"
+        placeReturn={`/${locale}/realms/77777777-7777-4777-8777-777777777777`}
         locale={locale}
       />
-      <a className="underline" href={threadLocation(locale, thread, 'opaque-board-page', postId)}>
+      <a className="underline" href={threadLocation(locale, thread, 'opaque-thread-page', postId)}>
         Return to the selected post
       </a>
     </main>

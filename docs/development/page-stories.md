@@ -117,14 +117,13 @@ The closed Character Search story covers the current refusal. Admitted Character
 depends on current-reader binding in their installed Web producers. The published catalogue at `13e4810fb3d8` indexed these entries.
 Browser acceptance is pending.
 
-## Installed organization, operator, board and watch management
+## Installed organization, operator and watch management
 
 | Route and journey | CSF exports | Story IDs |
 | --- | --- | --- |
 | Auth `/automated/open`, private review, retry and refused approval | apps/auth/src/stories/account/managed-accounts/opening-entry.stories.tsx#Ready, apps/auth/src/stories/account/managed-accounts/opening-entry.stories.tsx#PrivateReview, apps/auth/src/stories/account/managed-accounts/opening-entry.stories.tsx#ReviewRetry, apps/auth/src/stories/account/managed-accounts/opening-entry.stories.tsx#ApprovalRefused | `pages-account-operator-opening--ready`, `pages-account-operator-opening--private-review`, `pages-account-operator-opening--review-retry`, `pages-account-operator-opening--approval-refused` |
 | Auth `/organizations/members`, owner and restricted roster, paging and selected-member review before submission | apps/auth/src/stories/account/organizations/membership-entry.stories.tsx#OwnerRoster, apps/auth/src/stories/account/organizations/membership-entry.stories.tsx#RestrictedRoster, apps/auth/src/stories/account/organizations/membership-entry.stories.tsx#ReviewSelectedMember | `pages-account-organization-membership-entry--owner-roster`, `pages-account-organization-membership-entry--restricted-roster`, `pages-account-organization-membership-entry--review-selected-member` |
 | Shared `/settings#watches`, switch subscription kind and recover a removal | apps/web/src/stories/account/preferences/settings-watch-management.stories.tsx#Inventory, apps/web/src/stories/account/preferences/settings-watch-management.stories.tsx#RetryRemoval | `pages-account-settings-watch-management--inventory`, `pages-account-settings-watch-management--retry-removal` |
-| Web `/boards`, public directory and exact next-page retry | apps/web/src/stories/community/boards/board-directory-route.stories.tsx#FirstPage, apps/web/src/stories/community/boards/board-directory-route.stories.tsx#ContinueAndRetry | `pages-community-board-directory-route--first-page`, `pages-community-board-directory-route--continue-and-retry` |
 
 The published catalogue at `97a23d0e409` indexed all eleven entries. Browser acceptance is pending.
 
@@ -239,53 +238,13 @@ Decision: Library states with an existing API but no exact story export are `mis
 | apps/web/src/routes/__root.tsx | error                   | member    | missing | missing |
 | apps/web/src/routes/__root.tsx | error                   | suspended | missing | missing |
 
-## apps/web/src/routes/boards/$id.tsx
+## Discussion authoring
 
-| Route                              | State                   | Viewer    | Desktop                                          | Phone   |
-| ---------------------------------- | ----------------------- | --------- | ------------------------------------------------ | ------- |
-| apps/web/src/routes/boards/$id.tsx | populated               | anonymous | apps/web/src/stories/board.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/boards/$id.tsx | populated               | member    | apps/web/src/stories/board.stories.tsx#SignedIn  | missing |
-| apps/web/src/routes/boards/$id.tsx | populated               | suspended | missing                                          | missing |
-| apps/web/src/routes/boards/$id.tsx | empty                   | anonymous | missing                                          | missing |
-| apps/web/src/routes/boards/$id.tsx | empty                   | member    | missing                                          | missing |
-| apps/web/src/routes/boards/$id.tsx | empty                   | suspended | missing                                          | missing |
-| apps/web/src/routes/boards/$id.tsx | long content            | anonymous | missing                                          | missing |
-| apps/web/src/routes/boards/$id.tsx | long content            | member    | missing                                          | missing |
-| apps/web/src/routes/boards/$id.tsx | long content            | suspended | missing                                          | missing |
-| apps/web/src/routes/boards/$id.tsx | preparing / unavailable | anonymous | missing                                          | missing |
-| apps/web/src/routes/boards/$id.tsx | preparing / unavailable | member    | missing                                          | missing |
-| apps/web/src/routes/boards/$id.tsx | preparing / unavailable | suspended | missing                                          | missing |
-| apps/web/src/routes/boards/$id.tsx | error                   | anonymous | missing                                          | missing |
-| apps/web/src/routes/boards/$id.tsx | error                   | member    | missing                                          | missing |
-| apps/web/src/routes/boards/$id.tsx | error                   | suspended | missing                                          | missing |
-
-## apps/web/src/routes/boards/$id_.moderation.tsx
-
-| Route                                          | State              | Viewer    | Desktop                                                         | Phone                                                           |
-| ---------------------------------------------- | ------------------ | --------- | --------------------------------------------------------------- | --------------------------------------------------------------- |
-| apps/web/src/routes/boards/$id_.moderation.tsx | open reports       | moderator | apps/web/src/stories/moderation/queues/board-reports.stories.tsx#OpenReports | apps/web/src/stories/moderation/queues/board-reports.stories.tsx#OpenReports |
-| apps/web/src/routes/boards/$id_.moderation.tsx | pending appeal     | moderator | apps/web/src/stories/moderation/appeals/board-appeals.stories.tsx#Pending     | apps/web/src/stories/moderation/appeals/board-appeals.stories.tsx#Pending     |
-| apps/web/src/routes/boards/$id_.moderation.tsx | empty appeal queue | moderator | apps/web/src/stories/moderation/appeals/board-appeals.stories.tsx#Empty       | apps/web/src/stories/moderation/appeals/board-appeals.stories.tsx#Empty       |
-
-## apps/web/src/routes/boards/$id_.new.tsx
-
-| Route                                   | State                   | Viewer    | Desktop                                                  | Phone   |
-| --------------------------------------- | ----------------------- | --------- | -------------------------------------------------------- | ------- |
-| apps/web/src/routes/boards/$id_.new.tsx | populated               | anonymous | apps/web/src/stories/community/posts/post-editor.stories.tsx#NewThreadEmpty | missing |
-| apps/web/src/routes/boards/$id_.new.tsx | populated               | member    | missing                                                  | missing |
-| apps/web/src/routes/boards/$id_.new.tsx | populated               | suspended | missing                                                  | missing |
-| apps/web/src/routes/boards/$id_.new.tsx | empty                   | anonymous | missing                                                  | missing |
-| apps/web/src/routes/boards/$id_.new.tsx | empty                   | member    | missing                                                  | missing |
-| apps/web/src/routes/boards/$id_.new.tsx | empty                   | suspended | missing                                                  | missing |
-| apps/web/src/routes/boards/$id_.new.tsx | long content            | anonymous | missing                                                  | missing |
-| apps/web/src/routes/boards/$id_.new.tsx | long content            | member    | missing                                                  | missing |
-| apps/web/src/routes/boards/$id_.new.tsx | long content            | suspended | missing                                                  | missing |
-| apps/web/src/routes/boards/$id_.new.tsx | preparing / unavailable | anonymous | missing                                                  | missing |
-| apps/web/src/routes/boards/$id_.new.tsx | preparing / unavailable | member    | missing                                                  | missing |
-| apps/web/src/routes/boards/$id_.new.tsx | preparing / unavailable | suspended | missing                                                  | missing |
-| apps/web/src/routes/boards/$id_.new.tsx | error                   | anonymous | missing                                                  | missing |
-| apps/web/src/routes/boards/$id_.new.tsx | error                   | member    | missing                                                  | missing |
-| apps/web/src/routes/boards/$id_.new.tsx | error                   | suspended | missing                                                  | missing |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/discussions_.new.$placeId.tsx | empty composer | member | apps/web/src/stories/community/posts/post-editor.stories.tsx#NewThreadEmpty |
+| apps/web/src/routes/discussions_.new.$placeId.tsx | open a Realm discussion | member | apps/web/src/stories/composition-destination.stories.tsx#Discussion |
+| apps/web/src/routes/subjects/$id_.publish.$placeId.$kind.tsx | open a Subject review | member | apps/web/src/stories/composition-destination.stories.tsx#Review |
 
 ## apps/web/src/routes/collections/$id.tsx
 
@@ -672,9 +631,8 @@ Named owner lifecycle states use recorded Library rows and native-shaped import 
 
 ## apps/web/src/routes/realms/$id.tsx
 
-The Realm entry resolves the Realm and redirects to its carrying Space when that Space has an address.
-Readers Across Languages exercises this route for both public and signed-in views. Boards and Catalogue use
-the same Realm and illustrate its connected destinations.
+The Realm entry resolves the Realm and redirects to its verified public address when one is configured.
+Readers Across Languages exercises the public and signed-in home, Categories, Catalogue and a discussion visit.
 
 | Route                              | State                   | Viewer    | Desktop                                                                 | Phone                                                                   |
 | ---------------------------------- | ----------------------- | --------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -771,8 +729,8 @@ these exports do not establish those coverage cells or native authorization acce
 
 | Route                                   | State                                        | Viewer                          | Desktop                                                  | Phone                                                    |
 | --------------------------------------- | -------------------------------------------- | ------------------------------- | -------------------------------------------------------- | -------------------------------------------------------- |
-| apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | anonymous                       | apps/web/src/stories/community/spaces/space-home.stories.tsx#SignedOut         | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | member                          | apps/web/src/stories/community/spaces/space-home.stories.tsx#Member          | apps/web/src/stories/community/spaces/space-home.stories.tsx#Member          |
+| apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | anonymous                       | apps/web/src/stories/community/spaces/space-home.stories.tsx#ByAddress         | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | member                          | apps/web/src/stories/realms/readers-across-languages.stories.tsx#Member          | apps/web/src/stories/realms/readers-across-languages.stories.tsx#Member          |
 | apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | suspended                       | missing                                                  | missing                                                  |
 | apps/web/src/routes/realms/by-address/$address.tsx | empty                                        | anonymous                       | missing                                                  | missing                                                  |
 | apps/web/src/routes/realms/by-address/$address.tsx | empty                                        | member                          | missing                                                  | missing                                                  |
@@ -786,8 +744,6 @@ these exports do not establish those coverage cells or native authorization acce
 | apps/web/src/routes/realms/by-address/$address.tsx | error                                        | anonymous                       | missing                                                  | missing                                                  |
 | apps/web/src/routes/realms/by-address/$address.tsx | error                                        | member                          | missing                                                  | missing                                                  |
 | apps/web/src/routes/realms/by-address/$address.tsx | error                                        | suspended                       | missing                                                  | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | unavailable membership and published subject | member                          | apps/web/src/stories/community/spaces/space-home.stories.tsx#Unavailable       | apps/web/src/stories/community/spaces/space-home.stories.tsx#Unavailable       |
-| apps/web/src/routes/realms/by-address/$address.tsx | unavailable board-list read                  | anonymous                       | apps/web/src/stories/community/spaces/space-home.stories.tsx#BoardsUnavailable | apps/web/src/stories/community/spaces/space-home.stories.tsx#BoardsUnavailable |
 | apps/web/src/routes/realms/by-address/$address.tsx | Zone home                                    | member or visitor as applicable | missing                                                  | missing                                                  |
 | apps/web/src/routes/realms/by-address/$address.tsx | subject inside a Zone                        | member or visitor as applicable | missing                                                  | missing                                                  |
 | apps/web/src/routes/realms/by-address/$address.tsx | preparing (202 continuation)                 | member or visitor as applicable | missing                                                  | missing                                                  |
@@ -796,8 +752,8 @@ these exports do not establish those coverage cells or native authorization acce
 | apps/web/src/routes/realms/by-address/$address.tsx | visitor                                      | member or visitor as applicable | missing                                                  | missing                                                  |
 | Route                                   | State                                        | Viewer                          | Desktop                                                  | Phone                                                    |
 | --------------------------------------- | -----------------------                      | ------------------------------- | ------------------------------------------------         | -------                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | anonymous                       | apps/web/src/stories/community/spaces/space-home.stories.tsx#SignedOut         | missing                                                  |
-| apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | member                          | apps/web/src/stories/community/spaces/space-home.stories.tsx#Member          | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | anonymous                       | apps/web/src/stories/community/spaces/space-home.stories.tsx#ByAddress         | missing                                                  |
+| apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | member                          | apps/web/src/stories/realms/readers-across-languages.stories.tsx#Member          | missing                                                  |
 | apps/web/src/routes/realms/by-address/$address.tsx | populated                                    | suspended                       | missing                                                  | missing                                                  |
 | apps/web/src/routes/realms/by-address/$address.tsx | empty                                        | anonymous                       | missing                                                  | missing                                                  |
 | apps/web/src/routes/realms/by-address/$address.tsx | empty                                        | member                          | missing                                                  | missing                                                  |
@@ -1467,63 +1423,6 @@ certify native authorization. The native fixture retains its real response captu
 - apps/web/src/routes/__root.tsx — error — member — phone
 - apps/web/src/routes/__root.tsx — error — suspended — desktop
 - apps/web/src/routes/__root.tsx — error — suspended — phone
-- apps/web/src/routes/boards/$id.tsx — populated — anonymous — phone
-- apps/web/src/routes/boards/$id.tsx — populated — member — phone
-- apps/web/src/routes/boards/$id.tsx — populated — suspended — desktop
-- apps/web/src/routes/boards/$id.tsx — populated — suspended — phone
-- apps/web/src/routes/boards/$id.tsx — empty — anonymous — desktop
-- apps/web/src/routes/boards/$id.tsx — empty — anonymous — phone
-- apps/web/src/routes/boards/$id.tsx — empty — member — desktop
-- apps/web/src/routes/boards/$id.tsx — empty — member — phone
-- apps/web/src/routes/boards/$id.tsx — empty — suspended — desktop
-- apps/web/src/routes/boards/$id.tsx — empty — suspended — phone
-- apps/web/src/routes/boards/$id.tsx — long content — anonymous — desktop
-- apps/web/src/routes/boards/$id.tsx — long content — anonymous — phone
-- apps/web/src/routes/boards/$id.tsx — long content — member — desktop
-- apps/web/src/routes/boards/$id.tsx — long content — member — phone
-- apps/web/src/routes/boards/$id.tsx — long content — suspended — desktop
-- apps/web/src/routes/boards/$id.tsx — long content — suspended — phone
-- apps/web/src/routes/boards/$id.tsx — preparing / unavailable — anonymous — desktop
-- apps/web/src/routes/boards/$id.tsx — preparing / unavailable — anonymous — phone
-- apps/web/src/routes/boards/$id.tsx — preparing / unavailable — member — desktop
-- apps/web/src/routes/boards/$id.tsx — preparing / unavailable — member — phone
-- apps/web/src/routes/boards/$id.tsx — preparing / unavailable — suspended — desktop
-- apps/web/src/routes/boards/$id.tsx — preparing / unavailable — suspended — phone
-- apps/web/src/routes/boards/$id.tsx — error — anonymous — desktop
-- apps/web/src/routes/boards/$id.tsx — error — anonymous — phone
-- apps/web/src/routes/boards/$id.tsx — error — member — desktop
-- apps/web/src/routes/boards/$id.tsx — error — member — phone
-- apps/web/src/routes/boards/$id.tsx — error — suspended — desktop
-- apps/web/src/routes/boards/$id.tsx — error — suspended — phone
-- apps/web/src/routes/boards/$id_.new.tsx — populated — anonymous — phone
-- apps/web/src/routes/boards/$id_.new.tsx — populated — member — desktop
-- apps/web/src/routes/boards/$id_.new.tsx — populated — member — phone
-- apps/web/src/routes/boards/$id_.new.tsx — populated — suspended — desktop
-- apps/web/src/routes/boards/$id_.new.tsx — populated — suspended — phone
-- apps/web/src/routes/boards/$id_.new.tsx — empty — anonymous — desktop
-- apps/web/src/routes/boards/$id_.new.tsx — empty — anonymous — phone
-- apps/web/src/routes/boards/$id_.new.tsx — empty — member — desktop
-- apps/web/src/routes/boards/$id_.new.tsx — empty — member — phone
-- apps/web/src/routes/boards/$id_.new.tsx — empty — suspended — desktop
-- apps/web/src/routes/boards/$id_.new.tsx — empty — suspended — phone
-- apps/web/src/routes/boards/$id_.new.tsx — long content — anonymous — desktop
-- apps/web/src/routes/boards/$id_.new.tsx — long content — anonymous — phone
-- apps/web/src/routes/boards/$id_.new.tsx — long content — member — desktop
-- apps/web/src/routes/boards/$id_.new.tsx — long content — member — phone
-- apps/web/src/routes/boards/$id_.new.tsx — long content — suspended — desktop
-- apps/web/src/routes/boards/$id_.new.tsx — long content — suspended — phone
-- apps/web/src/routes/boards/$id_.new.tsx — preparing / unavailable — anonymous — desktop
-- apps/web/src/routes/boards/$id_.new.tsx — preparing / unavailable — anonymous — phone
-- apps/web/src/routes/boards/$id_.new.tsx — preparing / unavailable — member — desktop
-- apps/web/src/routes/boards/$id_.new.tsx — preparing / unavailable — member — phone
-- apps/web/src/routes/boards/$id_.new.tsx — preparing / unavailable — suspended — desktop
-- apps/web/src/routes/boards/$id_.new.tsx — preparing / unavailable — suspended — phone
-- apps/web/src/routes/boards/$id_.new.tsx — error — anonymous — desktop
-- apps/web/src/routes/boards/$id_.new.tsx — error — anonymous — phone
-- apps/web/src/routes/boards/$id_.new.tsx — error — member — desktop
-- apps/web/src/routes/boards/$id_.new.tsx — error — member — phone
-- apps/web/src/routes/boards/$id_.new.tsx — error — suspended — desktop
-- apps/web/src/routes/boards/$id_.new.tsx — error — suspended — phone
 - apps/web/src/routes/curate/presentation.tsx — populated — member — desktop
 - apps/web/src/routes/curate/presentation.tsx — populated — member — phone
 - apps/web/src/routes/curate/presentation.tsx — populated — owner or curator — desktop

@@ -102,8 +102,7 @@ export async function appearanceRecording(
     return request.headers.get('authorization') === ownerCredential
       ? { status: 204 }
       : { status: 403, code: 'forbidden' };
-  if (path === `/v1/realms/${snapshot.realmId}/audiences` || path === `/v1/realms/${snapshot.realmId}/publications`)
-    return { status: 200, items: [], next: null };
+  if (path === `/v1/realms/${snapshot.realmId}/publicationShelf`) return { status: 200, items: [], next: null };
   const presentation = path === `/v1/realms/${snapshot.realmId}/presentation`;
   const page = path === `/v1/realms/${snapshot.realmId}/home`;
   if (!presentation && !page) return;

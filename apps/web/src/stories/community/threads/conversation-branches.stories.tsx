@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { fromPlainText } from '@rezics/document';
 import { ThreadReading, type ThreadReadingPage } from '../../../threads/thread-reading';
@@ -33,6 +34,7 @@ const rows = Array.from({ length: 12 }, (_, index) => ({
 const page: ThreadReadingPage = {
   thread: {
     ...recording.thread,
+    placeId: PAGE_GLOBAL_CONTEXT,
     kind: 'discussion',
     availability: 'available',
     visibility: 'published',

@@ -280,13 +280,13 @@ type CommunityWalkContext = WalkContext<CommunityFixture> & {
         }
       | undefined
     >;
-    prepareThreadCreation?(boardId: string, title: string, authorId: string): Promise<() => Promise<CreatedThread>>;
+    prepareThreadCreation?(placeId: string, title: string, authorId: string): Promise<() => Promise<CreatedThread>>;
   };
 };
 
 async function walkW01(ctx: WalkContext): Promise<unknown> {
   const visits: unknown[] = [];
-  const routes = ['/', '/books', '/collections', '/audiences'];
+  const routes = ['/', '/books', '/collections', '/discussions'];
   for (const viewport of [desktop, phone]) {
     await ctx.page.setViewportSize(viewport);
     for (const locale of launchLocales) {
@@ -567,21 +567,13 @@ async function withOwnerPage<T>(
 }
 
 async function walkW29(ctx: CommunityWalkContext): Promise<unknown> {
-  const { boardId, threadId: seededThreadId, owner } = ctx.seed;
-  if (!boardId || !seededThreadId) throw new Error('seed published no board or thread');
-  const boardPath = `/en/audiences/${boardId}`;
-  const directory = await gotoPage(ctx.page, `${ctx.stack.web}/en/audiences`);
-  if (directory.status !== 200) throw new Error(`Board directory HTTP ${directory.status}`);
-  const boardLink = ctx.page.locator(`a[href="${boardPath}"]`);
-  await ctx.page
-    .getByRole('link', { name: /^Open / })
-    .and(boardLink)
-    .click();
-  await ctx.page.waitForURL((url) => url.origin === ctx.stack.web && url.pathname === boardPath);
-  await hydrated(ctx.page);
-  if ((await ctx.page.locator('[data-slot="create-thread"]').count()) !== 0)
-    throw new Error('The anonymous Board disclosed a create-thread action');
-  const board = ctx.page.url();
+  const { placeId, threadId: seededThreadId, owner } = ctx.seed;
+  if (!placeId || !seededThreadId) throw new Error('Seed published no Global discussion');
+  const discussionPath = '/en/discussions';
+  const directory = await gotoPage(ctx.page, `${ctx.stack.web}${discussionPath}`);
+  if (directory.status !== 200) throw new Error(`Global discussions HTTP ${directory.status}`);
+  const composerPath = `${discussionPath}/new/${placeId}`;
+  const discussions = ctx.page.url();
 
   const thread = ctx.page.locator(`a[href*="/threads/${seededThreadId}"]`).first();
   await thread.click();
@@ -593,7 +585,7 @@ async function walkW29(ctx: CommunityWalkContext): Promise<unknown> {
   if (
     native.status !== 200 ||
     current?.id !== seededThreadId ||
-    current.boardId !== boardId ||
+    current.placeId !== placeId ||
     opening?.id !== ctx.seed.openingPostId ||
     opening.revisionId !== ctx.seed.openingRevisionId ||
     opening.authorId !== owner.accountId
@@ -614,20 +606,18 @@ async function walkW29(ctx: CommunityWalkContext): Promise<unknown> {
     throw new Error(`The exact native opening history was absent (HTTP ${history.status})`);
   const observed: Json = {
     directory: directory.url,
-    board,
     thread: ctx.page.url(),
     native: native.status,
     history: history.status,
   };
-  return withOwnerPage(ctx, board, observed, async (page, enter) => {
-    enter('Open the exact composer from the signed-in Board action');
+  return withOwnerPage(ctx, discussions, observed, async (page, enter) => {
+    enter('Open the exact composer from signed-in Global discussions');
     const startThread = page.getByRole('link', { name: 'Start a new thread', exact: true });
     await startThread.waitFor({ state: 'visible' });
-    const composerPath = `${boardPath}/new`;
     const href = await startThread.getAttribute('href');
     const destination = href && new URL(href, page.url());
     if (!destination || destination.origin !== ctx.stack.web || destination.pathname !== composerPath)
-      throw new Error('The Board action did not target the exact composer');
+      throw new Error('Global discussions did not link to the exact composer');
     await startThread.click();
     await page.waitForURL((url) => url.origin === ctx.stack.web && url.pathname === composerPath);
     await hydrated(page);
@@ -641,7 +631,7 @@ async function walkW29(ctx: CommunityWalkContext): Promise<unknown> {
 
     enter('Publish the thread and open its exact mounted conversation document');
     const openedThread = /^\/en\/threads\/([0-9a-f-]{36})(?:\/|$)/iu;
-    const readCreation = await ctx.community?.prepareThreadCreation?.(boardId, title, owner.accountId);
+    const readCreation = await ctx.community?.prepareThreadCreation?.(placeId, title, owner.accountId);
     const document = page.waitForResponse(
       (response) => {
         const url = new URL(response.url());
@@ -674,7 +664,7 @@ async function walkW29(ctx: CommunityWalkContext): Promise<unknown> {
     if (
       published.status !== 200 ||
       publishedThread?.id !== threadId ||
-      publishedThread.boardId !== boardId ||
+      publishedThread.placeId !== placeId ||
       publishedThread.title !== title ||
       typeof publishedOpening?.id !== 'string' ||
       typeof publishedOpening.revisionId !== 'string' ||
@@ -713,7 +703,6 @@ async function walkW29(ctx: CommunityWalkContext): Promise<unknown> {
     enter('Read the exact current reply from the native conversation');
     const matchesReply = (post: Json) =>
       post.threadId === threadId &&
-      post.boardId === boardId &&
       post.parentId === openingPostId &&
       post.authorId === owner.accountId &&
       post.visibility === 'published' &&

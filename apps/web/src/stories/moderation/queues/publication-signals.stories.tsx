@@ -41,7 +41,7 @@ function prepareSignals(access: 'review' | 'read-only' | 'denied', loseReceipt =
     const releaseRequests = prepareStoryServerRequests();
     let retainedKey: string | null = null;
     let attempts = 0;
-    const fetcher: typeof fetch = async (input, init) => {
+    async function fetcher(...[input, init]: Parameters<typeof fetch>) {
       const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
       if (url.origin !== storyKernelOrigin) return previous(input, init);
       const markReviewed = url.pathname === `${signalsPath}/${signal.id}:markReviewed`;
@@ -77,8 +77,8 @@ function prepareSignals(access: 'review' | 'read-only' | 'denied', loseReceipt =
               ? 'native+frontier/3'
               : null;
       return Response.json({ state, items, nextCursor, viewer });
-    };
-    globalThis.fetch = fetcher;
+    }
+    globalThis.fetch = Object.assign(fetcher, { preconnect: previous.preconnect });
     return () => {
       if (globalThis.fetch === fetcher) globalThis.fetch = previous;
       releaseRequests();

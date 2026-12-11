@@ -5,12 +5,10 @@ import * as Queue from './board-report-queue.stories';
 
 # Moderation report queue
 
-`BoardReportQueue` renders the real board moderation page's bounded report page. Each report is one native list item
-with a shared review frame, a localized target-kind heading and a separately labelled target identity. The full
-submitted reason and evidence, historical reported revision, and current target are separately labelled. A retained
-ID identifies a case; it does not grant permission to disclose its content or replace a missing title. Missing,
-refused and removed content stays neutral. There are no reporter identities, other-report summaries, copied bodies,
-stretched links over evidence or per-card detail requests.
+The [moderation Workbench](?path=/story/pages-moderation-workbench-queue--later-window-case-return) lists bounded
+publication queues and opens exact cases. The standalone `BoardReportQueue` patterns below exercise the report review
+card and bulk dismissal controls. The review card presents the submitted reason, reported revision, and current
+target under separate labels and withholds content when the source is unavailable.
 
 Open **Review report** to enter one takedown reason, or dismiss without a reason. The shared controls keep the draft
 when the panel closes. A request disables the form and announces submission. An unchanged retry retains its command
@@ -60,9 +58,7 @@ new endpoints, background work or per-card discovery reads.
 <Canvas of={Queue.BulkPartial} />
 <Canvas of={Queue.BulkUncertain} />
 
-An empty page with a continuation still offers Next page. It does not imply a total count or an exhausted queue.
-Loading and error states show no report details. The page uses its known board route for Back to board; it does not
-invent a community name or fetch one merely for the heading.
+An empty page with a continuation still offers Next page. Loading and error states withhold report details.
 
 <Canvas of={Queue.Open} />
 <Canvas of={Queue.Resolved} />
@@ -82,7 +78,5 @@ IDs use `patterns-moderation-queue--` with suffixes `open`, `resolved`, `target-
 `native-denied`, `uncertain-retry`, `retry-confirmed`, `confirmed-takedown`, `confirmed-dismissal`, `empty-with-next`,
 `bulk-selected`, `bulk-partial`, `bulk-uncertain`, `loading`, `error`, `empty`, `pending-submission`, `stale-conflict` and `reason-validation`.
 
-Page IDs use `pages-community-moderation-reports--` with suffixes `open-reports`, `resolved-reports`,
-`target-unavailable`, `revision-differs`, `native-denied`, `uncertain-retry`, `empty-with-next`, `loading`, `error`
-and `appeals`. Pages reuse this composition inside the site shell. These fixtures and plays support Web review and
-Root screenshots at 390/1280; they establish neither native acceptance nor visual approval.
+The [case inspection stories](?path=/story/pages-moderation-case-inspection--reported-and-current) show the shared
+review card with evidence and return to the publication queue.

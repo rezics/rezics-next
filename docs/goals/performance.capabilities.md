@@ -329,7 +329,7 @@ rank refresh, public/Realm point reads and listings, and Realm/Global creation. 
 existing Cost parser and its declared-test scanner. Raw candidate preparation and nested Access/Realm work remain
 charged before output filtering; Realm point/list and creation paths retain their reached Semantic work. Native
 execution for these declarations remains open until the original integrated-dev selections record this revision.
-The exact producer/caller map and work-unit derivation live in the [Kernel performance contract](../../services/kernel/performance-contract.md#content-board-source-map).
+The exact producer/caller map and work-unit derivation live in the [Kernel performance contract](../../services/kernel/performance-contract.md#content-publication-source-map).
 
 ### Imports and lifecycle operation coverage
 

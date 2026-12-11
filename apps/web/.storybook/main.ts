@@ -80,7 +80,7 @@ const config: StorybookConfig = {
           'Components',
         ],
         'Feeds',
-        ['Home', ['Home Feed'], 'Boards', 'Items'],
+        ['Home', ['Home Feed'], 'Items'],
         'Lists',
         ['Type Lists', 'Member Lists'],
         'Discover',

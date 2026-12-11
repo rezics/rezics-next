@@ -240,7 +240,7 @@ Account tools and Create use the same shell router link. The shell keeps the loc
 link. Sign-in, issuer security, account switching and contributed query or fragment addresses retain their
 existing document or exact-address behavior. The no-script navigation continues to use native anchors.
 
-Review **Site Shell → Navigation → Global Destinations** in Storybook. The Book Catalogue and Board Reviews
+Review **Site Shell → Navigation → Global Destinations** in Storybook. The Book Catalogue and Discussions
 entries use prepared data in the production route tree. At phone or desktop width, use the global Home link,
 then go Back. On Board Reviews, the selected Reviews purpose remains current. The installed shell browser
 check exercises the same entries through the rail, drawer and bottom tabs.

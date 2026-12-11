@@ -67,6 +67,8 @@ test('the derived publication event retains its exact required payload and creat
     actorId: string;
     placeId: string;
     kind: 'discussion' | 'review';
+    threadPublishedAt?: string;
+    question?: true;
     subjectIds: string[];
     activityAt: string;
   }>();
