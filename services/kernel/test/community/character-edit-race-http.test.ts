@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
+import { settleJourneyEffects } from '../performance/support/settle-journey-effects.ts';
 import type { Candidate } from '../../../../specs/semantic-driver.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -65,7 +66,7 @@ test('independent editorial submissions race on the observed Global head without
     });
     alternatives.push(candidate);
   }
-  await driver.settle();
+  await settleJourneyEffects();
   const submit = async (candidate: string, head: number) => {
     const started = performance.now();
     const response = await driver.request({
@@ -98,12 +99,23 @@ test('independent editorial submissions race on the observed Global head without
         realms: number;
         links: number;
         events: number;
+        discoveryWakes: number;
+        frontierJobs: number;
+        frontierOpen: number;
+        witnessesPending: number;
       }>(
         `SELECT (SELECT count(*)::int FROM semantic.revision WHERE subject_id=$1::uuid) AS character,
       (SELECT count(*)::int FROM semantic.revision WHERE subject_id<>$1::uuid) AS "otherRevisions",
       (SELECT count(*)::int FROM community.publication WHERE subject_id=$1::uuid) AS realms,
       (SELECT count(*)::int FROM semantic.inbound_link WHERE subject_id=$1::uuid AND present) AS links,
-      (SELECT count(*)::int FROM core.outbox WHERE subject=$1::text) AS events`,
+      (SELECT count(*)::int FROM core.outbox WHERE subject=$1::text) AS events,
+      (SELECT count(*)::int FROM core.outbox WHERE type='com.rezics.community.realm-discovery.invalidated.v1'
+          AND data->'target'->>'kind'='realm') AS "discoveryWakes",
+      (SELECT count(*)::int FROM dbos.workflow_status
+          WHERE workflow_uuid LIKE 'fx:%:community_realm_dependency_frontiers') AS "frontierJobs",
+      (SELECT count(*)::int FROM core.history_event_consumer
+          WHERE consumer='community_realm_dependency_frontiers' AND state='open') AS "frontierOpen",
+      (SELECT count(*)::int FROM community.realm_discovery_tuple_witness WHERE state<>'ready') AS "witnessesPending"`,
         [characterId],
       )
     )[0]!;
@@ -248,7 +260,7 @@ test('independent editorial submissions race on the observed Global head without
     const work = await readCharacter(driver, workId);
     expect(work.statements['schema:character']![0]!.value.content).toBe(characterId);
     const drainStart = performance.now();
-    await driver.settle();
+    const effects = await settleJourneyEffects();
     const drainMs = performance.now() - drainStart;
     const after = await snapshot();
     console.info(
@@ -263,6 +275,7 @@ test('independent editorial submissions race on the observed Global head without
         winnerWitness,
         recoveryWitness,
         drainMs,
+        effects,
       }),
     );
     expect(after).toMatchObject({
@@ -275,7 +288,7 @@ test('independent editorial submissions race on the observed Global head without
   await round(0);
   const head = (await list()).adoption.head;
   expect((await submit(statementId, head)).status).toBe(200);
-  await driver.settle();
+  await settleJourneyEffects();
   const route = routeOf(characterId)!;
   const db = await openGrowthDatabase(system.database.pool.options.connectionString!);
   try {
@@ -293,5 +306,14 @@ test('independent editorial submissions race on the observed Global head without
   } finally {
     await db.close();
   }
+  // Keep the seed's user-facing projections out of the reader and editor clock.
+  // The native background producer can still be publishing Realm provenance.
+  const start = performance.now();
+  const before = await snapshot();
+  const effects = await settleJourneyEffects();
+  console.info(
+    'character-seed',
+    JSON.stringify({ before, after: await snapshot(), drainMs: performance.now() - start, effects }),
+  );
   await round(4096);
 }, 300_000);
