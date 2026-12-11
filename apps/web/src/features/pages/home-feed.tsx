@@ -1,6 +1,17 @@
+import { useRouter } from '@tanstack/react-router';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { saveReadingEntry } from '../../shell/reading-history';
 import { websiteSignInHref } from '../../session/return-target';
-import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -33,7 +44,7 @@ import {
   type HomeQuestionsReader,
   type HomeQuestionReader,
 } from './home-feed-questions';
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import {
   createHomeFeedWindow,
   HOME_FEED_HISTORY_CURSOR_LIMIT,
@@ -61,6 +72,7 @@ export function HomeFeed({
   as: Root = 'main',
   stream = 'home',
   signedIn = false,
+  reader,
   busy = false,
   input,
   onSelect,
@@ -82,6 +94,7 @@ export function HomeFeed({
   as?: 'main' | 'div' | undefined;
   stream?: FeedStream;
   signedIn?: boolean;
+  reader?: string | null | undefined;
   busy?: boolean;
   /** Current native request: a replacement selection or refresh cancels pagination focus. */
   input?: FeedInput;
@@ -126,6 +139,21 @@ export function HomeFeed({
       ?.focus();
   useEffect(() => setMounted(true), []);
   const page = result.state === 'ready' ? result.page : undefined;
+  const router = useRouter({ warn: false });
+  const returnOwner =
+    reader && signedIn && !busy && stream === 'following' && page?.sources.following === 'ready'
+      ? JSON.stringify([locale, reader, requestKey])
+      : undefined;
+  useLayoutEffect(() => {
+    const region = boundary.current;
+    if (!router || !region || !returnOwner) return;
+    restoreHistoryReturnFocus(router, 'home-feed', region, returnOwner, (id) =>
+      Array.from(region.querySelectorAll<HTMLAnchorElement>('a[data-content-item-link="home-activity"]')).find(
+        (link) => link.closest<HTMLElement>('[data-feed-id]')?.dataset.feedId === id,
+      ),
+    );
+  }, [page, returnOwner, router]);
+
   const menuWindow = useMemo(
     () => ({ page, busy, requestKey, stream, locale }),
     [page, busy, requestKey, stream, locale],
@@ -232,6 +260,25 @@ export function HomeFeed({
             const presentation = homeFeedItemPresentation(item, locale, reactions.origin);
             return {
               ...presentation,
+              ...(item.source === 'following' &&
+                (item.destination.kind === 'thread' || item.destination.kind === 'post') && {
+                  primaryLinkDataSlot: 'home-activity',
+                  onClick(event: MouseEvent<HTMLLIElement>) {
+                    if (!router || !returnOwner || currentMenuWindow.current !== menuWindow) return;
+                    const href = presentation.href;
+                    const browser = event.currentTarget.ownerDocument.defaultView;
+                    if (!href || !browser || !(event.target instanceof browser.Element)) return;
+                    const link = event.target.closest<HTMLAnchorElement>('a[data-content-item-link="home-activity"]');
+                    if (!link || link.origin !== browser.location.origin || link.getAttribute('href') !== href) return;
+                    const selection = readHomeFeedNavigationDescriptor(browser.history.state, browser.location, locale);
+                    if (!selection || selection.frontierUnavailable || requestIdentity(selection.input) !== requestKey)
+                      return;
+                    if (!rememberHistoryReturnFocus(router, 'home-feed', event, returnOwner, { link, key: item.id }))
+                      return;
+                    event.preventDefault();
+                    void router.navigate({ href });
+                  },
+                }),
               actions: (
                 <HomeFeedActions
                   key={item.id}
@@ -724,6 +771,7 @@ export function HomeFeedConsumer({
       verification={verification}
       locale={locale}
       signedIn={signedIn}
+      reader={reader}
       stream={snapshot.input.stream}
       busy={snapshot.busy}
       input={snapshot.input}

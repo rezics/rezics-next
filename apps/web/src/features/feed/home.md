@@ -72,6 +72,13 @@ question point revalidation remain unchanged. Returning to a frozen Following do
 before displaying private rows again. The ordinary same-page navigation shortcut still applies to an unchanged public
 Home selection.
 
+A normal Following card activation keeps its existing thread or exact-reply URL. Within the same browser visit the
+Shell remembers the current history key, reader, selection, activity ID and viewport offset in memory. Back still
+reads the current private page. Only that same surviving card can regain focus and position. A changed reader,
+selection, removed activity or deliberate interaction during loading prevents restoration. Modified clicks,
+downloads and navigation before hydration remain native links. No activity ID, offset or account is added to the
+history entry or URL.
+
 ## Question choice receiving
 
 The [question selection lifetime](../pages/home-question-lifetime.md) owns bounded generated directory/point

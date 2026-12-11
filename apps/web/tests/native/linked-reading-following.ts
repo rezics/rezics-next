@@ -161,6 +161,7 @@ export async function followAndReturn(
     );
     if (!voteFailure) await selected.first().waitFor({ state: 'visible' });
     expect(after.inView).toBe(true);
+    expect(Math.abs(after.top - before.top)).toBeLessThanOrEqual(8);
     if (before.focused) expect(after.focused).toBe(true);
     expect(voteFailure).toBeUndefined();
   });
