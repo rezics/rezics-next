@@ -154,6 +154,11 @@ catalogue indexes. Publication retries the live revision read while the new Work
 one at a time. If several pushes arrive, a newer pending run can replace an older
 one. The workflow can also be started manually on `dev` with `dry_run` to validate the build and Wrangler packaging.
 
+The Web and composed UI builds give content-hashed assets a one-year immutable browser cache. The Storybook
+[static headers](../../apps/web/.storybook/public/_headers) apply only to the Vite asset and manager chunk
+directories. Keep mutable output such as entry HTML, catalogue indexes and build metadata under the default
+revalidation policy.
+
 A Web preview tab can outlive a publication. If its Vite bootstrap or a lazy Story fails to load, the preview
 checks the HTML for the same Story address with a fresh HTTP request. It reloads the same Story once when the
 deployed bootstrap module has changed. Same-build failures keep Storybook's error, and the retry guard

@@ -44,8 +44,8 @@ function generatedMessageExports(directory: string): Map<string, string> {
   return exports;
 }
 
-/** Dev module runners cannot tree-shake the generated namespace's thousands of re-exports. */
-export function messageImports(appRoot: string): Plugin {
+/** Keep each consumer's messages in its own module graph. */
+export function messageImports(appRoot: string, apply: 'serve' | 'build' = 'serve'): Plugin {
   const entry = resolve(appRoot, 'src/paraglide/messages.js').replaceAll('\\', '/');
   const directory = resolve(appRoot, 'src/paraglide/messages');
   let messageExports: Map<string, string> | undefined;
@@ -53,7 +53,7 @@ export function messageImports(appRoot: string): Plugin {
 
   return {
     name: 'paraglide-message-imports',
-    apply: 'serve',
+    apply,
     enforce: 'post',
     transform(code, id) {
       if (!code.includes('paraglide/messages')) return;

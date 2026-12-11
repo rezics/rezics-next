@@ -5,11 +5,15 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { PendingPage } from '../../shell/pending';
 import { createBooksPreview } from '../../zones/previews/books';
 import { followZoneHome } from '../zone-navigation';
-import { EditorialZoneSettings } from './editorial-settings';
 import { zonePreviewState, ZonePreview } from './preview';
 
 const SampleBookOverview = lazy(() =>
   import('./book-overview').then(({ SampleBookOverview }) => ({ default: SampleBookOverview })),
+);
+
+// The editorial preview is a separate destination with its own Storybook providers.
+const EditorialZoneSettings = lazy(() =>
+  import('./editorial-settings').then(({ EditorialZoneSettings }) => ({ default: EditorialZoneSettings })),
 );
 
 const preview = createBooksPreview((work) => (
@@ -241,7 +245,11 @@ export const ReadingGuide: Story = {
 };
 
 export const Settings: Story = {
-  render: () => <EditorialZoneSettings zone={preview} />,
+  render: () => (
+    <Suspense fallback={<PendingPage />}>
+      <EditorialZoneSettings zone={preview} />
+    </Suspense>
+  ),
   parameters: {
     docs: {
       description: {

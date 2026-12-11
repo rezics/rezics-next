@@ -108,6 +108,7 @@ const config: StorybookConfig = {
   // Generated cover images for the recorded summaries, served where the site's media route would be.
   staticDirs: [
     { from: '../public', to: '/' },
+    { from: './public', to: '/' },
     {
       from: '../node_modules/@fontsource-variable/manrope/files',
       to: '/node_modules/@fontsource-variable/manrope/files',
@@ -173,7 +174,7 @@ const config: StorybookConfig = {
           outdir: resolve(root, options.outdir),
         }),
       );
-      if (development) config.plugins.push(messageImports(root));
+      config.plugins.push(messageImports(root, development ? 'serve' : 'build'));
     }
     config.plugins.push(tailwindcss());
     config.optimizeDeps ??= {};

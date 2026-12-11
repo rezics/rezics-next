@@ -12,6 +12,7 @@ import {
 import platformProfileJson from '@rezics/composition/profiles/platform.json' with { type: 'json' };
 import type { Related, Subject, Summary } from '../subject/types';
 import { demoAgentAccounts, demoAgentSubjects } from './agent-fixtures';
+import { fakeAdmitted } from './fake-admissions';
 import { answerFakeRoute, discoveredRecordings, mergeFakeFixtures } from './fake-modules.ts';
 import defaultFixtures from './fixtures.json' with { type: 'json' };
 import { storyViewerId } from './fake/identities.ts';
@@ -615,11 +616,8 @@ async function selectRecording(
   return Object.values(recordings).find((recording) => recording.query === text && recording.filterType === type);
 }
 
-/** Set before rendering a story to preview its admitted controls. Defaults to closed. */
-let fakeAdmitted: string[] = [];
-export function setFakeAdmitted(admitted: string[]): void {
-  fakeAdmitted = [...admitted];
-}
+export { setFakeAdmitted } from './fake-admissions';
+
 function exposureResponse(request: Request, admitted = fakeAdmitted): Response | undefined {
   if (request.method !== 'GET' || new URL(request.url).pathname !== '/v1/platform/exposure') return;
   return Response.json({ admitted: [...new Set(admitted)].sort() }, { headers: { 'cache-control': 'no-store' } });
