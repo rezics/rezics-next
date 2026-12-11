@@ -3,8 +3,8 @@
 REZICS is a platform for running communities, building a shared encyclopedia, and publishing and
 reading books. People can use each part on its own.
 
-- **[Communities](docs/README.md#communities).** Start a group, set its rules, follow posts, join
-  a discussion, and moderate replies. A group can grow around a shared interest without a wiki.
+- **[Posts and communities](docs/README.md#posts-and-communities).** Browse a feed, share a short
+  post, or follow a long discussion. Start a group with its own membership, rules, and moderation.
 - **[Encyclopedia](docs/README.md#encyclopedia).** Create a cited character page before any fan
   community exists. Several communities can later use that entry and make their own editorial choices.
 - **[Reading and publishing](docs/README.md#reading-and-publishing).** Publish a chapter, choose
