@@ -73,7 +73,7 @@ export async function readCharacter(
   driver: CommunityDriver,
   characterId: string,
   actor: Account | null = null,
-  context = GLOBAL_CONTEXT,
+  context: string = GLOBAL_CONTEXT,
   language = 'zh-Hant',
 ) {
   const query = new URLSearchParams({ context, language });
@@ -86,48 +86,67 @@ export async function readCharacter(
   ).subject;
 }
 
-export async function selectAlias(
+export async function selectStatement(
   driver: CommunityDriver,
   characterId: string,
   reviewer: Account,
   context: string,
   candidate: string,
+  property = aliasProperty,
 ) {
   const path = `/v1/subjects/${characterId}`;
+  const start = performance.now();
   await characterRequest(driver, {
     method: 'POST',
     path: `${path}/candidates/${candidate}:accept`,
     actor: reviewer,
     body: { context, expected_head: null },
   });
-  const query = new URLSearchParams({ context, property: aliasProperty });
+  const accepted = performance.now();
+  const query = new URLSearchParams({ context, property });
   const list = await characterRequest<{ adoption: { head: number } | null }>(driver, {
     method: 'GET',
     path: `${path}/candidates?${query}`,
     actor: reviewer,
   });
+  const listed = performance.now();
   await characterRequest(driver, {
     method: 'POST',
     path: `${path}:adopt`,
     actor: reviewer,
     body: {
       context,
-      property: aliasProperty,
+      property,
       mode: 'replace',
       selection: [{ candidate, rank: 'preferred' }],
       expected_head: list.adoption?.head ?? null,
     },
   });
+  return { acceptMs: accepted - start, listMs: listed - accepted, adoptMs: performance.now() - listed };
 }
 
-export async function correctCharacter(
-  driver: CommunityDriver,
-  characterId: string,
-  editor: Account,
-  reviewer: Account,
-  pair = 0,
-) {
-  const { candidate } = await characterRequest<{ candidate: string }>(
+// This Community fixture provisions only the platform and content grants. Allow
+// a second person to suggest evidence without sharing the Global review grant.
+export async function grantCharacterContribution(driver: CommunityDriver, governance: Account, contributor: Account) {
+  await characterRequest(
+    driver,
+    {
+      actor: governance,
+      method: 'POST',
+      path: '/v1/grants',
+      body: {
+        resource: { route: 0, id: GLOBAL_CONTEXT },
+        subject: { kind: 'account', id: contributor.id },
+        actions: ['statement:propose'],
+        valid: '(,)',
+      },
+    },
+    201,
+  );
+}
+
+export async function proposeAlias(driver: CommunityDriver, characterId: string, editor: Account, pair = 0) {
+  return characterRequest<{ candidate: string; revision: number }>(
     driver,
     {
       method: 'POST',
@@ -137,6 +156,16 @@ export async function correctCharacter(
     },
     201,
   );
-  await selectAlias(driver, characterId, reviewer, GLOBAL_CONTEXT, candidate);
+}
+
+export async function correctCharacter(
+  driver: CommunityDriver,
+  characterId: string,
+  editor: Account,
+  reviewer: Account,
+  pair = 0,
+) {
+  const { candidate } = await proposeAlias(driver, characterId, editor, pair);
+  await selectStatement(driver, characterId, reviewer, GLOBAL_CONTEXT, candidate);
   return candidate;
 }
