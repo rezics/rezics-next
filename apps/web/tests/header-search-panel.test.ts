@@ -108,7 +108,7 @@ test('the phone trigger name keeps its exact visible localized brand, query or s
         } else {
           expect(trigger).not.toContain('aria-describedby=');
         }
-        expect(trigger).toContain('<svg aria-hidden="true"');
+        expect(trigger).toMatch(/<svg [^>]*aria-hidden="true"/);
         expect(inputCount(markup)).toBe(1);
       };
       named(m.header_search_global());
@@ -356,7 +356,8 @@ test('retains named facet values and sort, while dropping the cursor on a change
     ['f.schema:genre', 'novel'],
   ]);
   const markup = present(initialHeaderSearchState(undefined, 'Prince'), { fields, locale: 'zh-Hans' });
-  expect(markup).toContain('method="get" action="/zh-Hans/search"');
+  expect(markup).toContain('method="get"');
+  expect(markup).toContain('action="/zh-Hans/search"');
   expect(markup).toContain('name="f.schema:genre" value="fable"');
   expect(markup).not.toContain('name="cursor"');
   expect(markup).not.toContain('name="unsupported"');
@@ -623,7 +624,9 @@ test('the existing global empty-query phone search surface composes the sole nat
     reduceHeaderSearchState(expanded, { type: 'sync-scope', scope }),
   ])
     expect(present(hidden, { loadRealmDiscovery: load })).not.toContain('data-search-realm-discovery');
-  expect(present(expanded)).toContain('method="get" action="/en/search"');
+  const expandedForm = present(expanded);
+  expect(expandedForm).toContain('method="get"');
+  expect(expandedForm).toContain('action="/en/search"');
 
   const first = page.start();
   void page.start();

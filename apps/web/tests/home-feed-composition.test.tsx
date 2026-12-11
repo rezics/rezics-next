@@ -457,10 +457,12 @@ test('The default home route renders a bounded mixed discovery Following and Con
 
   const client = new QueryClient();
   const loaded = await client.fetchQuery(homePageQuery('en'));
-  const publicHtml = renderToStaticMarkup(
-    <QueryClientProvider client={client}>
-      <Home />
-    </QueryClientProvider>,
+  const publicHtml = serverCall.run(true, () =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <Home />
+      </QueryClientProvider>,
+    ),
   );
   expect(publicHtml).toContain('The Little Prince');
   expect(publicHtml).not.toContain('Letters from B-612');
@@ -475,10 +477,12 @@ test('The default home route renders a bounded mixed discovery Following and Con
   selected = 'unavailable';
   try {
     await fallbackClient.fetchQuery(homePageQuery('en'));
-    const fallback = renderToStaticMarkup(
-      <QueryClientProvider client={fallbackClient}>
-        <Home />
-      </QueryClientProvider>,
+    const fallback = serverCall.run(true, () =>
+      renderToStaticMarkup(
+        <QueryClientProvider client={fallbackClient}>
+          <Home />
+        </QueryClientProvider>,
+      ),
     );
     expect(fallback).toContain('id="home-catalogue"');
     expect(fallback).not.toContain('data-feed-source="continue"');
