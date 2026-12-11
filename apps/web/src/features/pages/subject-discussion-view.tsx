@@ -1,13 +1,13 @@
 import { ContentItem } from '@rezics/ui/content-item';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { subjectCompanionHref } from '../../subject/subject-href';
 import { threadLocation } from '../../threads/thread-href';
 import { FeedRows } from '../feed/feed-results';
 import { CommunityNativeByline, CommunityNativePresentation } from './subject-community-card-view';
-import { subjectPublicationHref } from './subject-community-navigation';
+import { subjectPublicationHref, subjectQuestionAnchor } from './subject-community-navigation';
 import { SubjectCommunityPreview } from './subject-community-preview';
 import { SubjectReviewRow } from './subject-review-row';
 import type {
@@ -101,12 +101,14 @@ function DiscussionRow({
   now,
   locale,
   returnHref,
+  questionAnchor,
 }: {
   item: DiscussionItem;
   authors: SubjectDiscussionRead['authors'];
   now: string;
   locale: string;
   returnHref: string;
+  questionAnchor?: string | undefined;
 }) {
   const options = { locale: locale as never };
   if (item.kind === 'quotation') {
@@ -163,6 +165,13 @@ function DiscussionRow({
   return (
     <ContentItem
       data-feed-kind={kind}
+      id={questionAnchor}
+      {...(questionAnchor ? { primaryLinkDataSlot: 'subject-question' } : {})}
+      className={
+        questionAnchor
+          ? 'scroll-mt-[calc(var(--shell-header-height,4rem)+2rem)] [&>a:focus]:outline-2 [&>a:focus]:outline-offset-2 [&>a:focus]:outline-ring'
+          : undefined
+      }
       headingLevel={2}
       title={thread.title || m.threads_untitled({}, options)}
       href={href}
@@ -221,6 +230,25 @@ export function SubjectDiscussionView({
   const feedTitle = questions ? title : m.subject_discussion_feed({}, options);
   const { authoring, feed, realms } = read;
   const returnHref = `${visitHref}#${feedAnchor}`;
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!questions || !section.current) return;
+    const { ownerDocument: document } = section.current;
+    const hash = document.location.hash;
+    if (!hash.startsWith('#subject-question-') || !subjectCommunityVisitReturn(visitHref + hash, locale)) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== document.documentElement && active.id !== 'main-content')
+      return;
+    // Resolve only inside the freshly admitted window. A missing question must never focus its neighbour.
+    const row = document.getElementById(hash.slice(1));
+    const link =
+      row && section.current.contains(row)
+        ? row.querySelector<HTMLAnchorElement>(':scope > a[data-content-item-link="subject-question"]')
+        : null;
+    const target = link ?? section.current;
+    target.focus({ preventScroll: true });
+    (link && row ? row : section.current).scrollIntoView({ block: 'start', inline: 'nearest' });
+  }, [questions, visitHref, locale]);
   const publishHref = authoring
     ? subjectPublicationHref({
         locale,
@@ -313,19 +341,29 @@ export function SubjectDiscussionView({
           {settings}
         </section>
       )}
-      <section id={feedAnchor} aria-label={feedTitle} className={sectionClass}>
+      <section
+        ref={section}
+        id={feedAnchor}
+        tabIndex={questions ? -1 : undefined}
+        aria-label={feedTitle}
+        className={sectionClass}
+      >
         {feed.state === 'ready' && feed.items.length > 0 && (
           <FeedRows as="ol">
-            {feed.items.map((item) => (
-              <DiscussionRow
-                key={item.kind === 'quotation' ? item.id : item.thread.id}
-                item={item}
-                authors={read.authors}
-                now={read.now}
-                locale={locale}
-                returnHref={returnHref}
-              />
-            ))}
+            {feed.items.map((item) => {
+              const anchor = questions && item.kind === 'question' ? subjectQuestionAnchor(item.thread.id) : undefined;
+              return (
+                <DiscussionRow
+                  key={item.kind === 'quotation' ? item.id : item.thread.id}
+                  item={item}
+                  authors={read.authors}
+                  now={read.now}
+                  locale={locale}
+                  questionAnchor={anchor}
+                  returnHref={anchor ? `${visitHref}#${anchor}` : returnHref}
+                />
+              );
+            })}
           </FeedRows>
         )}
         <WindowStatus

@@ -77,11 +77,22 @@ export function subjectPublicationHref(input: {
   return query.size > 0 ? `${href}?${query}` : href;
 }
 
-/** Restore the originating Subject reading window. */
-export function subjectPublicationReturn(value: unknown, subjectIds: readonly string[], locale?: string) {
+export function subjectQuestionAnchor(threadId: string) {
+  return `subject-question-${threadId}`;
+}
+
+/** Restore the originating Subject reading window and only the current Thread's question row. */
+export function subjectPublicationReturn(
+  value: unknown,
+  subjectIds: readonly string[],
+  locale?: string,
+  threadId?: string,
+) {
   const accepted = subjectCommunityVisitReturn(value, locale);
   if (!accepted) return;
   const url = new URL(accepted, 'https://rezics.invalid');
+  if (url.hash.startsWith('#subject-question-') && (!threadId || url.hash !== `#${subjectQuestionAnchor(threadId)}`))
+    return;
   const [, , area, subjectId] = url.pathname.split('/');
   if (area === 'subjects' && subjectId && subjectIds.includes(subjectId)) return accepted;
 }
