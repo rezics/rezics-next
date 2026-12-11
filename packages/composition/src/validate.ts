@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import canonicalize from 'canonicalize';
 import { FilterError } from '@rezics/filter';
+import { isBookTab, MAX_BOOK_GROUPS } from './book-selection.ts';
+import { validateBookEditorial } from './book-editorial.ts';
+import { validateBookFeedSources } from './book-feed.ts';
 import { publicFilterProp, parseConfiguredPageFilter, typeListFilter } from './filter.ts';
 import { geoTypeListProp, typeListSearchOptions } from './geo-type-list.ts';
 import {
+  MAX_BOOK_TABS,
   MAX_COMPOSITION_BYTES,
   MAX_COMPOSITION_DEPTH,
   MAX_COMPOSITION_NODES,
@@ -14,7 +18,7 @@ import {
   type CompositionViolationCode,
   type SchemaNode,
 } from './registry.ts';
-import { MAX_PAGE_COST, PageReadLimitError, planReads, readCost } from './reads.ts';
+import { allPlansFit } from './reads.ts';
 import { CURIE, HREF, LOCALE_KEY, MAX_LOCALIZED_ENTRIES, NODE_ID, PLAIN_TEXT, safetyKind } from './strings.ts';
 
 const MAX_VIOLATIONS = 64;
@@ -256,6 +260,9 @@ interface PageState {
   /** Pointers to the `level` of every level-1 `Heading`, in walk order. */
   headings: string[];
   subjectHeaders: number;
+  bookGroups: number;
+  editorialDays: Set<string>;
+  hasBookFeeds: boolean;
 }
 
 function recordId(value: unknown, pointer: string, seen: Set<string>, add: Add): void {
@@ -284,7 +291,7 @@ function validateProps(
   if (!Object.hasOwn(props, 'id')) add(join(pointer, 'id'), 'invalid');
   else recordId(props.id, join(pointer, 'id'), page.ids, add);
   for (const key of Object.keys(props)) {
-    if (key !== 'id' && !slots.has(key) && properties[key] === undefined) add(join(pointer, key), 'invalid');
+    if (key !== 'id' && !slots.has(key) && !Object.hasOwn(properties, key)) add(join(pointer, key), 'invalid');
   }
   for (const [key, property] of Object.entries(properties)) {
     if (!Object.hasOwn(props, key)) {
@@ -292,6 +299,19 @@ function validateProps(
       continue;
     }
     if (property !== geoTypeListProp) walkSchema(property, props[key], join(pointer, key), add);
+  }
+  if (component.type === 'BookEditorial') validateBookEditorial(props, pointer, add, page.editorialDays);
+  if (component.type === 'BookFeed') page.hasBookFeeds = true;
+  if (component.type === 'BookTabs' && Array.isArray(props.children)) {
+    if (++page.bookGroups > MAX_BOOK_GROUPS) add(pointer, 'limit');
+    const children = join(pointer, 'children');
+    if (props.children.length < 2 || props.children.length > MAX_BOOK_TABS) add(children, 'limit');
+    let declared = false;
+    for (const [index, child] of props.children.entries()) {
+      if (!isBookTab(child)) add(join(children, index), 'invalid');
+      else if (child.props.id === props.active) declared = true;
+    }
+    if (!declared) add(join(pointer, 'active'), 'invalid');
   }
   if (component.type === 'TypeList' && Array.isArray(props.types)) {
     try {
@@ -359,13 +379,20 @@ function validateNode(
   validateProps(components, component, value.props, join(pointer, 'props'), page, add);
 }
 
-function validateDocument(registry: CompositionRegistry, value: unknown, add: Add): void {
+function validateDocument(registry: CompositionRegistry, value: unknown, add: Add): PageState | undefined {
   if (!isRecord(value)) {
     add('', 'invalid');
     return;
   }
   const components = new Map(registry.components.map((component) => [component.type, component]));
-  const page: PageState = { ids: new Set(), headings: [], subjectHeaders: 0 };
+  const page: PageState = {
+    ids: new Set(),
+    headings: [],
+    subjectHeaders: 0,
+    bookGroups: 0,
+    editorialDays: new Set(),
+    hasBookFeeds: false,
+  };
   for (const key of Object.keys(value)) {
     if (key !== 'root' && key !== 'content') add(join('', key), 'invalid');
   }
@@ -383,6 +410,7 @@ function validateDocument(registry: CompositionRegistry, value: unknown, add: Ad
         add(pointer, 'duplicate');
     }
   }
+  return page;
 }
 
 function validateRoot(schema: SchemaNode, value: unknown, add: Add): void {
@@ -460,20 +488,17 @@ export function validateComposition(registry: CompositionRegistry, value: unknow
   const limit = limitViolation(registry, value);
   if (limit) return [limit];
   const found = new Map<string, CompositionViolationCode>();
-  validateDocument(registry, value, (pointer, code) => put(found, pointer, code));
-  if (found.size === 0) {
-    try {
-      const plan = planReads(registry, value as CompositionDocument, {
-        subject: '00000000-0000-8000-8000-000000000000',
-        account: { id: '00000000-0000-8000-8000-000000000000', handle: 'placeholder' },
-      });
-      let cost = 0;
-      for (const read of Object.values(plan.reads)) cost += readCost(read);
-      if (cost > MAX_PAGE_COST) return [{ pointer: '/content', code: 'limit' }];
-    } catch (error) {
-      if (error instanceof PageReadLimitError) return [{ pointer: '/content', code: 'limit' }];
-      throw error;
-    }
+  const page = validateDocument(registry, value, (pointer, code) => put(found, pointer, code));
+  if (found.size === 0 && page?.hasBookFeeds) {
+    for (const { pointer, code } of validateBookFeedSources(value as CompositionDocument)) put(found, pointer, code);
   }
+  if (
+    found.size === 0 &&
+    !allPlansFit(registry, value as CompositionDocument, {
+      subject: '00000000-0000-8000-8000-000000000000',
+      account: { id: '00000000-0000-8000-8000-000000000000', handle: 'placeholder' },
+    })
+  )
+    return [{ pointer: '/content', code: 'limit' }];
   return finish(found);
 }

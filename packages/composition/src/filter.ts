@@ -1,4 +1,5 @@
 import Type, { type TSchema } from 'typebox';
+import { SUBJECT_ID_PATTERN } from './strings.ts';
 import type { CompositionDocument, CompositionNode, CompositionRegistry, CompositionViolation } from './registry.ts';
 import {
   FILTER_LIMITS,
@@ -29,9 +30,21 @@ const range = {
   ...closed({ gte: { type: 'number' }, lte: { type: 'number' }, unit: text }, []),
   anyOf: [{ required: ['gte'] }, { required: ['lte'] }],
 };
+const subject = { type: 'string', pattern: SUBJECT_ID_PATTERN };
 const leaves = [
   closed({ type: closed({ in: selection(curie) }) }),
   closed({ statement: closed({ property: curie, in: selection(text), qualifiers }, ['property', 'in']) }),
+  closed({
+    statement: closed(
+      {
+        property: curie,
+        in: { ...selection(subject), maxItems: 1 },
+        concept: closed({ scheme: subject, includeChildren: { type: 'boolean' } }, ['scheme']),
+        qualifiers,
+      },
+      ['property', 'in', 'concept'],
+    ),
+  }),
   closed({ statement: closed({ property: curie, range, qualifiers }, ['property', 'range']) }),
   closed({
     saved: { type: 'string', maxLength: 96, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*/[a-z0-9]+(?:-[a-z0-9]+)*(?![\\s\\S])' },

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { CompositionComponent, CompositionRegistry } from './registry.ts';
+import { MAX_BOOK_TABS, type CompositionComponent, type CompositionRegistry } from './registry.ts';
 import { NODE_ID_PATTERN } from './string-patterns.ts';
 
 const NODE = '#/$defs/node';
@@ -22,6 +22,19 @@ function componentSchema(component: CompositionComponent): Record<string, unknow
     ...(source.properties ?? {}),
   };
   for (const slot of component.slots) properties[slot] = { type: 'array', items: { $ref: NODE } };
+  if (component.type === 'BookTabs') {
+    properties.children = {
+      type: 'array',
+      minItems: 2,
+      maxItems: MAX_BOOK_TABS,
+      items: {
+        anyOf: [
+          { $ref: '#/$defs/BookFeed' },
+          { $ref: '#/$defs/TypeList', properties: { props: { properties: { types: { const: ['schema:Book'] } } } } },
+        ],
+      },
+    };
+  }
   return {
     type: 'object',
     additionalProperties: false,

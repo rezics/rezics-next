@@ -2,6 +2,8 @@
 import { LITERARY_REVIEW_PREVIEW_LIMIT, PAGE_GLOBAL_CONTEXT } from './page-context.ts';
 import Type, { type TSchema } from 'typebox';
 import type { FilterDocument } from '@rezics/filter';
+import { bookEditorialComponent, type BookEditorialRead } from './book-editorial.ts';
+import { bookFeedComponent, type BookFeedRead } from './book-feed-component.ts';
 import { publicFilterProp, typeListFilter } from './filter.ts';
 import {
   geoTypeListProp,
@@ -16,7 +18,9 @@ import {
   HREF_PATTERN,
   LOCALE_KEY_PATTERN,
   MAX_LOCALIZED_ENTRIES,
+  NODE_ID_PATTERN,
   PLAIN_TEXT_PATTERN,
+  SUBJECT_ID_PATTERN,
   type SafetyKind,
   curie,
   href,
@@ -70,6 +74,8 @@ type TypeListRead<Options extends TypeListSearchOptions = TypeListSearchOptions>
 export type GeoTypeListRead = TypeListRead<GeoTypeListOptions>;
 
 export type PageRead =
+  | BookEditorialRead
+  | BookFeedRead
   | { kind: 'members'; source: MemberSource; filter?: string; sort: 'id'; limit: number; cursor?: string }
   | { kind: 'subject'; id: string; context?: string }
   | {
@@ -97,7 +103,7 @@ export type PageRead =
       id: string;
       place: string;
       threadKind: 'discussion' | 'review';
-          reviewQuery?: SubjectReviewQuery;
+      reviewQuery?: SubjectReviewQuery;
       limit: number;
       cursor?: string;
     }
@@ -183,6 +189,8 @@ export interface SchemaNode {
 
 const TYPE_NAME = /^[A-Z][A-Za-z0-9]{0,63}$/u;
 const closed = { additionalProperties: false } as const;
+const tabKey = Type.String({ minLength: 1, maxLength: 64, pattern: NODE_ID_PATTERN });
+export const MAX_BOOK_TABS = 8;
 
 function asSchema(schema: TSchema): SchemaNode {
   return schema as SchemaNode;
@@ -229,7 +237,7 @@ function isSafeString(schema: SchemaNode): boolean {
   if (kind === 'curie') return schema.pattern === CURIE_PATTERN && schema.maxLength === 128;
   if (kind === 'subjectId')
     return (
-      schema.pattern === '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])' &&
+      schema.pattern === SUBJECT_ID_PATTERN &&
       schema.format === 'uuid' &&
       schema.minLength === 36 &&
       schema.maxLength === 36
@@ -239,7 +247,7 @@ function isSafeString(schema: SchemaNode): boolean {
 
 /** Every string this schema can accept is a safety string or a literal. `label` is `<Type>.<prop>`. */
 function assertAdmitted(schema: SchemaNode, label: string): void {
-  if (schema === publicFilterProp || schema === geoTypeListProp) return;
+  if (schema === publicFilterProp || schema === geoTypeListProp || schema === tabKey) return;
   if (safetyKind(schema) === 'localizedText') {
     if (!isLocalizedText(schema)) refuse(label);
     return;
@@ -640,6 +648,13 @@ export const platformRegistry = defineRegistry({
         sort: 'id',
         limit: props.paged === true ? Math.min(12, props.limit as number) : (props.limit as number),
       }),
+    },
+    bookEditorialComponent,
+    bookFeedComponent,
+    {
+      type: 'BookTabs',
+      props: Type.Object({ title: localizedText({ maxLength: 120 }), active: tabKey }, closed),
+      slots: ['children'],
     },
     {
       type: 'TypeList',
