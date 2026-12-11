@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import { slug } from '@rezics/definitions/slug';
-import type { Realm, ThreadPage } from '../../../../specs/community-driver.ts';
+import type { Account, Realm, ThreadPage } from '../../../../specs/community-driver.ts';
 import type { Candidate, Subject } from '../../../../specs/semantic-driver.ts';
 import readPublication from '../../src/community/publication-read.sql';
 import readRealm from '../../src/community/realm-read.sql';
@@ -33,11 +33,11 @@ test('a visitor can read a cited Character before two independent Realms adopt i
   const { characterId, workId, statementId } = await createCharacterWork(driver, subjectOwner);
   const subjectPath = `/v1/subjects/${characterId}`;
   const directoryPath = `${subjectPath}/community-realms`;
-  const readDirectory = (query = '') =>
+  const readDirectory = (query = '', actor: Account | null = null) =>
     characterRequest<{
       realms: { id: string; title: string; official: boolean; includeInFeed: boolean }[];
       next: string | null;
-    }>(driver, { method: 'GET', path: directoryPath + query, actor: null });
+    }>(driver, { method: 'GET', path: directoryPath + query, actor });
   await driver.settle();
   expect(await queryCommunityDatabase('SELECT realm_id FROM community.realm LIMIT 1')).toEqual([]);
   const original = await readCharacter(driver, characterId);
@@ -50,7 +50,18 @@ test('a visitor can read a cited Character before two independent Realms adopt i
   const url = `/zh-Hant/subjects/${characterId}/${slug(original.labels['zh-Hant']!)}`;
   const citation = original.statements[aliasProperty]![0]!.references[0]!;
   expect(citation.parts[0]!.value.content).toContain('https://zh.wikisource.org/');
-  console.info('character-reuse', JSON.stringify({ characterId, workId, url, statementId, citation }));
+  console.info(
+    'character-reuse',
+    JSON.stringify({
+      characterId,
+      workId,
+      url,
+      statementId,
+      citation,
+      labels: original.labels,
+      selected: original.statements[aliasProperty],
+    }),
+  );
   const verifyWork = async () => {
     const links = await characterRequest<{ links: { subject: string }[] }>(driver, {
       actor: null,
@@ -122,8 +133,40 @@ test('a visitor can read a cited Character before two independent Realms adopt i
   };
   const first = await adopt('Reading club');
   const second = await adopt('Character archive');
-  // Withdraw the first key in the bounded directory while its publication head is in flight.
+  // Pause the first visible publication inside the directory snapshot to test both final checks.
   const [one, two] = first.realm.realmId < second.realm.realmId ? [first, second] : [second, first];
+  const changeDuringAdmission = async (mutation: () => Promise<void>) => {
+    const hold = observer.hold({ statement: readPublication.sql }, 'after');
+    const inFlight = readDirectory('?limit=1');
+    try {
+      await Promise.race([
+        hold.entered,
+        inFlight.then(() => {
+          throw new Error('Directory released before checking publication');
+        }),
+      ]);
+      await mutation();
+    } finally {
+      hold.release();
+    }
+    expect((await inFlight).realms.map(({ id }) => id)).toEqual([two.realm.realmId]);
+  };
+  const patch = async (visibility: Realm['visibility'], title: string) => {
+    const { realm } = await characterRequest<{ realm: Realm }>(driver, {
+      actor: owner,
+      method: 'PATCH',
+      path: `/v1/realms/${one.realm.realmId}`,
+      body: { visibility, title },
+      ifMatch: JSON.stringify(one.realm.headRevisionId),
+    });
+    one.realm = realm;
+  };
+  const publicTitle = one.realm.title;
+  await changeDuringAdmission(() => patch('protected', 'Members only'));
+  expect((await readDirectory('', outsider)).realms.map(({ id }) => id)).toEqual([two.realm.realmId]);
+  expect((await readDirectory('', owner)).realms[0]).toMatchObject({ id: one.realm.realmId, title: 'Members only' });
+  await patch('public', publicTitle);
+  expect((await readDirectory()).realms[0]).toMatchObject({ id: one.realm.realmId, title: publicTitle });
   const { discussion, privateDiscussion } = await discussCharacter(driver, owner, characterId, one.realm);
   const publicDiscussions = async () => {
     for (const actor of [null, outsider]) {
@@ -270,26 +313,14 @@ test('a visitor can read a cited Character before two independent Realms adopt i
   };
   expect(await shelf(one.realm)).toEqual([characterId]);
   expect(await shelf(two.realm)).toEqual([characterId]);
-  const hold = observer.hold({ statement: readPublication.sql }, 'after');
-  const inFlight = readDirectory('?limit=1');
-  try {
-    await Promise.race([
-      hold.entered,
-      inFlight.then(() => {
-        throw new Error('Directory released before checking publication');
-      }),
-    ]);
+  await changeDuringAdmission(async () => {
     await characterRequest(driver, {
       method: 'POST',
       actor: owner,
       path: `/v1/realms/${one.realm.realmId}/publications/${characterId}:withdraw`,
       ifMatch: JSON.stringify(one.publication.publicationId),
     });
-  } finally {
-    hold.release();
-  }
-  const retained = (await inFlight).realms;
-  expect(retained.map(({ id }) => id)).toEqual([two.realm.realmId]);
+  });
   expect((await readDirectory()).realms.map(({ id }) => id)).toEqual([two.realm.realmId]);
   await characterRequest(
     driver,
