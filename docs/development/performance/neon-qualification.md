@@ -5781,6 +5781,71 @@ bun scripts/remote-check.ts --allowed-hosts c --bind-source \
 [Final C output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/native-c-owned.log) ·
 [Final C receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/native-c-owned.jsonl)
 
+#### Share a fresh Global observation before ranking Book peers
+
+`522c19ca4f7fd` prepares each enrolled anonymous follower under
+its own request, before taking the shared opening checkout. Only
+the installed native Book Access authorizer and its known forwarding
+adapters can defer that check. The leader completes its own opening
+check. Waiting and late members retain their separate gate observations.
+On the owned client, one fresh Global Context and database-time
+submission serves the eligible followers. Access still evaluates
+each request's binding and evidence deadline. The shared observation
+uses the owner client's lifetime, while each follower retains its
+shorter deadline and independent liveness check.
+
+Build the rank roster after the opening checkout settles. A native
+denial excludes its original. If the shared checkout or its transport
+fails, the live originals can use their independent opening checks.
+FINAL uses its own observation, current Access, and commit-confirmed
+cursor custody. The earlier opening row remains preparation evidence.
+Reusing it as the authorization decision would remove the last opening
+submission but move the authorization cut before independent
+preparations finish.
+
+The earlier C offer contained 733 scalar opening reads and 4,822.209
+SQL-ms. Retaining one leader and one follower submission per
+serialized group leaves at most 506 replaceable reads and 3,351.253
+SQL-ms in that trace, 3.52% of observed first-page permit occupancy.
+This subtraction assumes each selected peer can share and timings
+stay fixed. It includes no new throughput measurement. The focused
+local run passed nine tests and 69 assertions, including failure
+of the shared checkout after one provisional success and one denial.
+The live accepted originals used independent checks before ranking.
+The native marker follows transparent adapters and stops at a custom
+`authorize` override.
+[Earlier trace reducer](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-prerank-access/grade-opening-checks.py) ·
+[Bound on removable native exchanges](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-prerank-access/opening-check-upper-bound.json)
+
+C `mxj1aivt-c0fe7ebb` completed the source-bound ordinary
+HTTP journey on `522c19ca4f7fd63a98578d3ed200be4d39a14418`.
+It passed 466 assertions with zero failures and zero reruns.
+The eight queued and late originals used one scalar leader
+and one shared follower submission before named attachment,
+down from eight scalar submissions. Both gate observations
+remain in the native trace. FINAL retained the separate leader
+and peer observations on its own transaction. The run also
+passed exact continuations and linked Detail, current withdrawal,
+rank movement, lost acknowledgements, durable Create and replay,
+and both publishers with independent restart and recovery.
+The command took 418.044 seconds and reached database cleanup.
+The selected compiler check passed and printed existing workspace
+diagnostics outside the changed files.
+
+```sh
+bun test services/kernel/test/access/book-global-peer-read.test.ts \
+  services/kernel/test/search/stock-book-rank-openings.test.ts
+bun scripts/remote-check.ts --allowed-hosts c --bind-source \
+  --estimate-ms 470000 --max-ms 1180000 . -- \
+  env KERNEL_CHECK_DURABLE_DATABASE=1 KERNEL_CHECK_CONCURRENCY=1 \
+  bun run --cwd services/kernel check test/search/book-word-filter-http.test.ts -- \
+  --test-name-pattern '^ordinary Book filter HTTP'
+```
+
+[C exact invocation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-prerank-access/run-c.sh) ·
+[C output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-prerank-access/native-c.log) ·
+[C terminal receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-prerank-access/native-c.jsonl)
+
 #### Single-A mix with paid window settlement
 
 A `mxizmfjf-0d97ab14` ran product source `27e45c9568a36bacb7a48380cd904980788bbfbc`
@@ -5841,6 +5906,54 @@ bash .temp/neon-performance-audit/neon-direct-batch/book-window-retry/run-mix-a.
 [Search continuation origins](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/mixed-a/27e45c9568a36bacb7a48380cd904980788bbfbc/continuation-origin.json) ·
 [Bound serving inputs](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/mixed-a/27e45c9568a36bacb7a48380cd904980788bbfbc/input.sha256) ·
 [Archived runner](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/run-mix-a.sh)
+
+#### Locate the mixed-load refusals by original
+
+Join the 20,000 scheduled originals from `mxizmfjf-0d97ab14` to
+the listener admission events by native request ID. All 12,518
+failed standalone Details saw Normal entry overload. The queue
+rejected 12,233 and displaced 285. Of 3,000 Search originals,
+2,459 lost a full first-page queue and another 32 were displaced.
+Six first pages returned not ready after entry. For Create, the early
+Normal capacity guard refused 1,657 of 2,000 originals. Normal
+entry refused another 188 and displaced 38. The other 85 Create
+failures were 56 deadlines and 29 transaction retry exhaustions.
+
+The first-page Search trace overlaps the offer for 69.318
+permit-seconds, averaging 3.47 held permits out of 32. That is
+10.83% of the nominal permit budget at the admitted rate. The
+trace excludes continuation, linked Detail and Create occupancy.
+At the current cost per completed Search journey, the target
+would require 46.63 permits for its first pages alone. These two
+observations price Search at the observed rate and at the target,
+respectively. Attribution of the whole Detail loss requires a
+same-source control.
+
+The 100 in-offer samples averaged 15.14 HTTP database sessions
+idle in an open transaction waiting for client input, versus 4.55
+active HTTP sessions. The samples establish held transactions
+between submissions. Route attribution and the responsible client
+work remain open. The 335 committed Detail holder batches dispatched
+during the offer served 765 holders. Median elapsed time from group
+dispatch through checkout and commit was 132 ms. This observation
+includes scheduling and pool time and covers the grouped path.
+
+The four-process local Detail-only cell reached 794.4/s at 800
+offered/s. An older one-application A diagnostic with 32 permits
+and 40 sessions reached 615.33 exact Detail/s at 750 offered/s
+over three seconds with twelve Books. Both establish speed within
+their fixture boundaries. To price each neighbor's effect on Detail
+on the current source, hold the listener, caps, Detail roster,
+issuer and live publishers fixed. Use one prepared fixture for
+Detail alone, Detail with Search, Detail with Create and the full
+mix. Grade each window from its planned arrivals and settle admitted
+and publisher work before the next window. The combined capacity
+gate remains required.
+[Per-request admission join](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-prerank-access/single-a-admission-join.json) ·
+[Join command source](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-prerank-access/grade-mixed-admission.py) ·
+[Holder observations](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/mixed-a/27e45c9568a36bacb7a48380cd904980788bbfbc/artifacts/candidate/primary-batches.json) ·
+[Database activity samples](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-window-retry/mixed-a/27e45c9568a36bacb7a48380cd904980788bbfbc/artifacts/candidate/activity.json) ·
+[One-application Detail-only A control](public-detail-batching.md#covered-holder-batch)
 
 ### Recheck a settled Book cut within the retained request
 
