@@ -33,7 +33,6 @@ import relationLocators from '../../src/semantic/current-relations-live-candidat
 import relationCompactFacts from '../../src/semantic/current-relations-compact.sql';
 import relationProvenance from '../../src/semantic/scope-leaf-selection-provenance.sql';
 import slotDisclosure from '../../src/semantic/slots-read-hidden.sql';
-import factSources from '../../src/semantic/subject-read-hidden.sql';
 
 test('native Book card delivery warms locale changes and statement visibility before erasure', async () => {
   const fixture = await createListPresentationFixture({ poolMax: 1 });
@@ -135,7 +134,6 @@ test('native Book card delivery warms locale changes and statement visibility be
           relationLocators: reads(relationLocators),
           relationCompacts: reads(relationCompactFacts),
           relationSources: reads(relationProvenance),
-          recordingSources: reads(factSources),
           disclosureOperands: records
             .filter(
               ({ statement }) =>
@@ -490,23 +488,9 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect((await readFacts())?.['schema:author']?.length).toBeGreaterThan(0);
 
     const compactBook = historical[1]!;
-    // The native credit retains its birth revision after the current label changes.
-    const compactEdit = await fixture.call(
-      'PATCH',
-      `/v1/subjects/${compactBook}/terms`,
-      {
-        labels: { en: 'Different recording revision' },
-      },
-      'editor',
-      { 'if-match': '"1"' },
-    );
-    expect(compactEdit.status).toBe(200);
     const compact = await detail(compactBook);
     const compactAuthor = compact.response.body.subject.statements['schema:author'][0].id;
     expect(compact.relationLocators).toBe(0);
-    const stockCompact = await detail(compactBook, bilingual, true);
-    expect(compact.response).toEqual(stockCompact.response);
-    expect(compact.recordingSources).toBeLessThan(stockCompact.recordingSources);
     await fixture.checked('POST', `/v1/subjects/${compactBook}/candidates/${compactAuthor}:hide`, {
       reason: 'Withdraw a native compact credit',
     });

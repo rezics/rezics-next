@@ -6275,7 +6275,10 @@ from 206 to 165. First-page permit residence during the offer
 increased from 68.84 to 77.60 permit-seconds. Dividing by
 exact first pages through drain gives 127.47 and 164.41
 permit-ms respectively, including failed work held under the
-measured permits. The observed first-page population limits
+measured permits. At the combined window's observed price, 150
+exact first pages/s would occupy 24.66 of the 32 permits
+before continuing a Search or serving any Detail or Create.
+The observed first-page population limits
 this offer to 23.60 Search journeys/s even if every downstream
 step completes. Fixing every observed restart would recover at
 most 4.95 journeys/s in this ledger. Reduce common native work

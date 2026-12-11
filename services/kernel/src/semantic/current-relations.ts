@@ -31,13 +31,6 @@ const nativePreviews = new WeakMap<
     current: ReadonlyMap<string, NativePreviewProof>;
   }
 >();
-const nativeRecordings = new WeakMap<FactRow, { client: CommandTransaction; subject: string }>();
-
-export function hasNativeRelationRecording(client: CommandTransaction, subject: string, fact: FactRow): boolean {
-  const proof = nativeRecordings.get(fact);
-  return proof?.client === client && proof.subject === subject;
-}
-
 export function publicGlobalRelationPreviewSql(): string {
   return memoizedValue(publicGlobalRelationPreviewSql, () => {
     const bound = globalLinkPreviews.params.length;
@@ -207,25 +200,16 @@ export async function currentRelationFacts(
   }
 
   if (!valid.length) return facts;
-  const held = options.previews && nativePreviews.get(options.previews);
+  const held = !readsPrivateStatements() && options.previews ? nativePreviews.get(options.previews) : undefined;
   const native = new Set<string>();
   const unresolved = [];
   for (const entry of valid) {
     const { candidate } = entry;
     const key = currentRelationKey(candidate);
     const proved = held?.client === client && held.current.get(key);
-    if (
-      !readsPrivateStatements() &&
-      proved &&
-      candidate.context === GLOBAL_CONTEXT &&
-      candidate.slot === proved.slot &&
-      candidate.requireRelation
-    ) {
+    if (proved && candidate.context === GLOBAL_CONTEXT && candidate.slot === proved.slot && candidate.requireRelation) {
       native.add(key);
-      if (!proved.hidden && (await matchesCandidate(client, proved.fact, candidate))) {
-        facts.set(key, proved.fact);
-        nativeRecordings.set(proved.fact, { client, subject: candidate.subject });
-      }
+      if (!proved.hidden && (await matchesCandidate(client, proved.fact, candidate))) facts.set(key, proved.fact);
     } else unresolved.push(entry);
   }
   const liveRows = (
