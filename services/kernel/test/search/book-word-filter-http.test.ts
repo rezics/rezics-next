@@ -92,6 +92,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   const sharedOpeningRead = 'semantic_book_search_opening_v1';
   const bookGlobalAccess = 'semantic_book_global_access_v1';
   const bookGlobalPeerAccess = 'semantic_book_global_peer_access_v1';
+  const bookFinalOpening = 'access_open_groups_at_partition_v2';
   const bookFinalSetup = `BEGIN ISOLATION LEVEL REPEATABLE READ; ${bookPopulationGenericPlans}`;
   const globalAccessClients = new WeakMap<object, Client>();
   const observedClient = (query: unknown) =>
@@ -112,15 +113,14 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       refuseBookGlobal = undefined;
       return Reflect.apply(queryNative, this, [{ ...query, values }, ...args.slice(1)]);
     }
-    const result = Reflect.apply(queryNative, this, args);
-    if (advanceBookRank && query === bookFinalSetup) {
+    if (advanceBookRank && typeof query === 'object' && query.name === bookFinalOpening) {
       const index = advanceBookRank;
       advanceBookRank = undefined;
-      return Promise.resolve(result).then(async (reply) => {
-        await fixture.inspect('SELECT search.advance_discovery_book_rank($1,0,false)', [index]);
-        return reply;
-      });
+      return fixture
+        .inspect('SELECT search.advance_discovery_book_rank($1,0,false)', [index])
+        .then(() => Reflect.apply(queryNative, this, args));
     }
+    const result = Reflect.apply(queryNative, this, args);
     if (pauseOpening && typeof query === 'object' && query.name === sharedOpeningRead) {
       const pause = pauseOpening;
       pauseOpening = undefined;
@@ -570,7 +570,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       }),
     ).toBe(false);
     expect(queries('stock_book_rank_retain_and_release_v2')).toHaveLength(0);
-    const closingAt = sql.mock.calls.indexOf(queries('access_open_groups_at_partition_v2').at(-1)!);
+    const closingAt = sql.mock.calls.indexOf(queries(bookFinalOpening).at(-1)!);
     const sealedAt = sql.mock.calls.indexOf(retainedSeal[0]!);
     expect(closingAt).toBeGreaterThan(preparedThrough);
     expect(sealedAt).toBeGreaterThan(closingAt);
