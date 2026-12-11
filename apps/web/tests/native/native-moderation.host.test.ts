@@ -1,5 +1,6 @@
 import { expect as bunExpect } from 'bun:test';
-import { relative, resolve } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import type { Locator, Page, Request, Response as BrowserResponse } from 'playwright';
 import { releaseWebOutputEnv } from '../../scripts/bundled-web-startup.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
@@ -51,21 +52,16 @@ function pageFor(journey: Awaited<ReturnType<NativeModerationFixture['auth']['si
   return page;
 }
 
-async function waitForCommunityReport(
-  current: NativeModerationFixture,
-  kind: 'board' | 'space' | 'realm',
-  targetId: string,
-  reportId: string,
-) {
-  const path = `/v1/${kind}s/${targetId}/reports?limit=20`;
-  const persona = kind === 'board' ? 'appeal-moderator' : 'moderator';
-  const deadline = Date.now() + 20_000;
-  while (Date.now() < deadline) {
-    const page = await nativeJson<{ reports: { id: string }[] }>(await current.stack.kernel(path, {}, persona), path);
-    if (page.reports.some(({ id }) => id === reportId)) return;
-    await Bun.sleep(250);
-  }
-  throw new Error(`The selected ${kind} queue did not receive its report`);
+function discussionQueue(placeId: string, queue: 'reports' | 'appeals') {
+  return `/v1/publication-places/${placeId}/${queue}?kind=discussion&limit=20`;
+}
+
+function discussionWorkbench(current: NativeModerationFixture) {
+  return `${current.stack.web}/en/moderation/workbench?place=${current.realmId}`;
+}
+
+function caseLink(page: Page, id: string) {
+  return page.locator('[data-workbench-frame]').getByRole('link', { name: `Open case ${id}`, exact: true });
 }
 
 async function visit(page: Page, url: string): Promise<Awaited<ReturnType<Page['goto']>>> {
@@ -144,25 +140,12 @@ async function visitReportRoute(
   follow?: {
     link: Locator;
     matches?: (url: URL) => boolean;
-    management?: { url: string; trigger: Locator; panel: Locator };
   },
 ): Promise<BrowserResponse | null> {
   const target = new URL(url);
   let document: BrowserResponse | null = null;
   await observeReportBrowserSteps(page, target, 120_000, async (step) => {
     if (follow) {
-      if (follow.management) {
-        const { url, trigger, panel } = follow.management;
-        await step('community document', (timeout) => page.goto(url, { waitUntil: 'domcontentloaded', timeout }));
-        await step('exact community route', (timeout) =>
-          page.waitForURL(url, { waitUntil: 'domcontentloaded', timeout }),
-        );
-        await step('community hydration', (timeout) =>
-          page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout }),
-        );
-        await step('open community management', (timeout) => trigger.click({ timeout }));
-        await step('mounted community management', (timeout) => panel.waitFor({ state: 'visible', timeout }));
-      }
       await step('mounted scope link', (timeout) => follow.link.waitFor({ state: 'visible', timeout }));
       await step('follow link', (timeout) => follow.link.click({ timeout }));
     } else
@@ -265,74 +248,63 @@ async function nativeJson<T>(response: Response, path: string): Promise<T> {
   return JSON.parse(body) as T;
 }
 
-async function waitForDecisionId(): Promise<string> {
-  const current = fixture!;
+async function waitForDecisionNotice(current: NativeModerationFixture) {
   const accountId = current.identities['moderation-author'].accountId;
   const path = `/v1/accounts/${accountId}/notifications?limit=50`;
   const deadline = Date.now() + 20_000;
   while (Date.now() < deadline) {
-    const response = await current.stack.kernel(path, {}, 'moderation-author');
-    if (response.ok) {
-      const body = (await response.json()) as {
-        items: { kind: string; decisionId: string | null; postId: string | null }[];
+    const { items } = await nativeJson<{
+      items: { id: string; kind: string; decisionId: string | null; postId: string | null }[];
+    }>(await current.stack.kernel(path, {}, 'moderation-author'), path);
+    const notice = items.find((item) => item.kind === 'moderation_decision' && item.postId === current.postId);
+    if (notice?.decisionId) {
+      bunExpect(notice).toMatchObject({
+        threadId: current.threadId,
+        actorId: null,
+        actions: { open: { kind: 'moderation_decision', decisionId: notice.decisionId } },
+      });
+      return {
+        noticeId: notice.id,
+        decisionId: notice.decisionId,
+        path: `/v1/accounts/${accountId}/notifications/${notice.id}`,
       };
-      const notice = body.items.find(
-        (item) => item.kind === 'moderation_decision' && item.postId === current.postId && item.decisionId,
-      );
-      if (notice?.decisionId) return notice.decisionId;
     }
     await Bun.sleep(250);
   }
-  throw new Error(`No native decision notice was delivered to ${accountId} within 20 seconds`);
+  throw new Error(`No author decision notice for post ${current.postId} within 20 seconds`);
 }
 
-async function waitForReport(postId: string): Promise<{
-  reports: {
-    id: string;
-    target: { kind: string; id: string };
-    reason: string;
-    evidence: string | null;
-  }[];
-}> {
-  const current = fixture!;
-  const path = `/v1/posts/${postId}/reports?limit=20`;
-  const deadline = Date.now() + 20_000;
-  while (Date.now() < deadline) {
-    const response = await current.stack.kernel(path, {}, 'moderator');
-    const text = await response.text();
-    if (!response.ok) throw new Error(`GET ${path}: ${response.status} ${text}`);
-    const page = JSON.parse(text) as {
-      reports: {
-        id: string;
-        target: { kind: string; id: string };
-        reason: string;
-        evidence: string | null;
-      }[];
-    };
-    if (page.reports.some((report) => report.target.id === postId)) return page;
-    await Bun.sleep(250);
-  }
-  throw new Error(`The report projection for post ${postId} was not available within 20 seconds`);
+type NativeReport = {
+  id: string;
+  target: { kind: string; id: string };
+  revisionId: string | null;
+  reason: string;
+  reporterId: string | null;
+  evidence: string | null;
+  outcome: string | null;
+};
+
+async function reportQueue(current: NativeModerationFixture, path: string) {
+  const { reports } = await nativeJson<{ reports: NativeReport[] }>(
+    await current.stack.kernel(path, {}, 'moderator'),
+    path,
+  );
+  return reports;
 }
 
-async function waitForReportOutcome(
-  postId: string,
+async function waitForReport(
+  current: NativeModerationFixture,
+  path: string,
   reportId: string,
-  outcome: 'actioned' | 'dismissed',
-): Promise<void> {
-  const current = fixture!;
-  const path = `/v1/posts/${postId}/reports?limit=20`;
+  outcome: 'actioned' | 'dismissed' | null = null,
+) {
   const deadline = Date.now() + 20_000;
   while (Date.now() < deadline) {
-    const response = await current.stack.kernel(path, {}, 'moderator');
-    const text = await response.text();
-    if (!response.ok) throw new Error(`GET ${path}: ${response.status} ${text}`);
-    const page = JSON.parse(text) as { reports: { id: string; outcome: string | null }[] };
-    const report = page.reports.find((item) => item.id === reportId);
-    if (report?.outcome === outcome) return;
+    const report = (await reportQueue(current, path)).find((item) => item.id === reportId);
+    if (report?.outcome === outcome) return report;
     await Bun.sleep(250);
   }
-  throw new Error(`The native report ${reportId} did not reach ${outcome} within 20 seconds`);
+  throw new Error(`Report ${reportId} did not reach ${outcome ?? 'pending'} in ${path} within 20 seconds`);
 }
 
 nativeTest('a catalogue moderator finds the Global reports queue through the staff entry', 120_000, async () => {
@@ -354,212 +326,136 @@ nativeTest('a catalogue moderator finds the Global reports queue through the sta
 });
 
 nativeTest(
-  'readable Board and Realm pages submit their exact target and community queues keep Space reports separate',
+  'a Realm report stays separate from discussions at the same place through dismissal and reporter readback',
   240_000,
   async () => {
     const current = fixture!;
+    const realmUrl = `${current.stack.web}/en/realms/${current.realmId}`;
     const journey = await current.auth.signIn('moderation-alice', {
       context: await current.auth.newContext('moderation-alice'),
       sessionOnly: true,
     });
     const page = journey.continueOnPage();
-    const cases = [
-      {
-        path: `/en/audiences/${current.boardId}`,
-        name: 'Board actions',
-        label: 'Report this board',
-        kind: 'board',
-        id: current.boardId,
-      },
-      {
-        path: `/en/realms/${current.realmId}`,
-        name: 'More actions',
-        label: 'Report this Realm',
-        kind: 'realm',
-        id: current.realmId,
-      },
-    ] as const;
-    const receipts = new Map<'board' | 'space' | 'realm', string>();
     try {
-      const spaceReport = await nativeJson<{ reportId: string }>(
-        await current.stack.kernel(
-          '/v1/reports',
-          {
-            method: 'POST',
-            headers: {
-              'content-type': 'application/json',
-              'idempotency-key': JSON.stringify(crypto.randomUUID()),
-            },
-            body: JSON.stringify({
-              target: { kind: 'space', id: current.spaceId },
-              reason: 'spam',
-              botToken: nativeReportTurnstileToken,
-            }),
-          },
-          'moderation-alice',
-        ),
-        '/v1/reports',
-      );
-      receipts.set('space', spaceReport.reportId);
-      for (const { path, name, label, kind, id } of cases) {
-        const header = kind === 'board' ? page : page.locator('[data-slot="community-home-actions"]');
-        const actions = header.getByRole('button', { name, exact: true }).and(page.locator(':enabled'));
-        const document = await visitReportRoute(page, current.stack.web + path, actions);
-        const reportAction = await openReportTargetMenu(page, name, label, document, header);
-        if (kind === 'board') {
-          bunExpect(await page.getByRole('menuitem', { name: 'Moderator workbench', exact: true }).count()).toBe(0);
-        } else {
-          bunExpect(await page.getByRole('menuitem', { name: 'Report this Space', exact: true }).count()).toBe(0);
-        }
-        await reportAction.press('Enter');
-        const dialog = page.getByRole('dialog', { name: label });
-        await dialog.getByRole('radio', { name: 'Spam', exact: true }).check();
-        const submit = dialog.getByRole('button', { name: 'Submit report', exact: true });
-        await submit.click();
-        await dialog.getByRole('status', { name: 'Thank you for your report.', exact: true }).waitFor();
-        const receipt = page.getByRole('link', { name: 'View report status' });
-        await page.keyboard.press('Escape');
-        const href = await receipt.getAttribute('href');
-        const reportId = href?.split('/').at(-1);
-        if (!reportId || [...receipts.values()].includes(reportId))
-          throw new Error(`Expected a distinct receipt for ${kind}`);
-        receipts.set(kind, reportId);
-        await visitReportRoute(
-          page,
-          `${current.stack.web}/en/moderation/reports/${reportId}`,
-          page.getByRole('article', { name: 'Your report', exact: true }),
-          { link: receipt },
-        );
-        const outcome = await nativeJson<{
-          report: { target: { kind: string; id: string }; revisionId: string | null };
-        }>(await current.stack.kernel(`/v1/reports/${reportId}`, {}, 'moderation-alice'), `/v1/reports/${reportId}`);
-        bunExpect(outcome.report.target).toEqual({ kind, id });
-        bunExpect(outcome.report.revisionId).toBeNull();
-      }
-      const reporterCookies = await journey.context.cookies(current.stack.web);
-      await journey.context.close();
-      const boardReportId = receipts.get('board')!;
-      await waitForCommunityReport(current, 'board', current.boardId, boardReportId);
-      const boardJourney = await current.auth.signIn('appeal-moderator', {
-        context: await current.auth.newContext('appeal-moderator'),
-        sessionOnly: true,
-      });
-      const boardModerator = boardJourney.continueOnPage();
-      try {
-        const actions = boardModerator
-          .getByRole('button', { name: 'Board actions', exact: true })
-          .and(boardModerator.locator(':enabled'));
-        await visitReportRoute(boardModerator, `${current.stack.web}/en/audiences/${current.boardId}`, actions);
-        await actions.click();
-        const queuePath = '/en/moderation/workbench';
-        const matchesBoard = (url: URL, key: 'board' | 'boardId') =>
-          url.searchParams.get(key) === current.boardId &&
-          !url.searchParams.has('scope') &&
-          !url.searchParams.has('container');
-        const queue = boardModerator.locator('[data-workbench-frame]').filter({
-          hasText: current.boardId,
-          has: boardModerator.getByText('Queue access checked', { exact: true }),
-        });
-        const report = queue.getByRole('link', { name: `Open case ${boardReportId}`, exact: true });
-        await visitReportRoute(boardModerator, current.stack.web + queuePath, report, {
-          link: boardModerator.getByRole('menuitem', { name: 'Moderator workbench', exact: true }),
-          matches: (url) => url.pathname === queuePath && matchesBoard(url, 'board'),
-        });
-        for (const other of [receipts.get('space')!, receipts.get('realm')!])
-          bunExpect(await queue.getByRole('link', { name: `Open case ${other}`, exact: true }).count()).toBe(0);
-        const casePath = `/en/moderation/cases/${boardReportId}`;
-        const review = boardModerator.getByRole('article').filter({ hasText: boardReportId });
-        await visitReportRoute(
-          boardModerator,
-          current.stack.web + casePath,
-          review.getByRole('button', { name: 'Review report', exact: true }),
-          { link: report, matches: (url) => url.pathname === casePath && matchesBoard(url, 'boardId') },
-        );
-        await openReportReview(boardModerator, review);
-        await review.getByRole('button', { name: 'Dismiss', exact: true }).click();
-        await expect(review).toContainText('Dismissed');
-      } finally {
-        await boardJourney.context.close();
-      }
+      await routeNativeReportVerification(page);
+      const header = page.locator('[data-slot="community-home-actions"]');
+      const actions = header.getByRole('button', { name: 'More actions', exact: true }).and(page.locator(':enabled'));
+      const document = await visitReportRoute(page, realmUrl, actions);
+      const label = 'Report this Realm';
+      const reportAction = await openReportTargetMenu(page, 'More actions', label, document, header);
+      bunExpect(await page.getByRole('menuitem', { name: 'Report this Space', exact: true }).count()).toBe(0);
+      await reportAction.press('Enter');
+      const dialog = page.getByRole('dialog', { name: label, exact: true });
+      await dialog.getByRole('radio', { name: 'Spam', exact: true }).check();
+      const target = { kind: 'realm', id: current.realmId } as const;
+      const reportId = await submitReport(current, page, dialog, { target, reason: 'spam' });
+      const receiptPath = `/en/moderation/reports/${reportId}`;
+      const status = page.getByRole('article', { name: 'Your report', exact: true });
+      await followReportReceipt(page, dialog, header, current.stack.web, reportId);
+      await expect(status).toContainText('Pending review');
+
+      const realmReports = `/v1/realms/${current.realmId}/reports?limit=20`;
+      const report = await waitForReport(current, realmReports, reportId);
+      bunExpect(report).toMatchObject({ target, revisionId: null, reason: 'spam' });
+      const discussions = await reportQueue(current, discussionQueue(current.realmId, 'reports'));
+      bunExpect(discussions.map(({ id }) => id)).not.toContain(reportId);
+
+      // The Realm's own report link must select the container, even when it also hosts discussions.
       const moderatorJourney = await current.auth.signIn('moderator', {
         context: await current.auth.newContext('moderator'),
         sessionOnly: true,
       });
       const moderator = moderatorJourney.continueOnPage();
       try {
-        for (const [kind, targetId, label] of [
-          ['space', current.spaceId, 'Reports about this Space'],
-          ['realm', current.realmId, 'Reports about this Realm'],
-        ] as const) {
-          const reportId = receipts.get(kind)!;
-          const otherReportId = receipts.get(kind === 'space' ? 'realm' : 'space')!;
-          const matchesScope = (url: URL) =>
-            url.searchParams.get('scope') === kind && url.searchParams.get('container') === targetId;
-          const matchesQueue = (url: URL) => url.pathname === '/en/moderation/workbench' && matchesScope(url);
-          const queueUrl = `${current.stack.web}/en/moderation/workbench`;
-          await waitForCommunityReport(current, kind, targetId, reportId);
-          const scope = moderator.locator('[data-workbench-frame]').filter({
-            hasText: targetId,
-            has: moderator.getByText('Queue access checked', { exact: true }),
-          });
-          const report = scope.getByRole('link', { name: new RegExp(reportId) });
-          const panel = moderator.locator('[data-slot="community-management-workspace"]');
-          const link = panel.getByRole('link', { name: label, exact: true });
-          await visitReportRoute(moderator, queueUrl, report, {
-            link,
-            matches: matchesQueue,
-            management: {
-              url: `${current.stack.web}/en/realms/${current.realmId}`,
-              trigger: moderator.getByRole('button', { name: 'Manage community', exact: true }),
-              panel,
-            },
-          });
-          bunExpect(await moderator.getByRole('link', { name: new RegExp(otherReportId) }).count()).toBe(0);
-          bunExpect(await moderator.getByRole('link', { name: new RegExp(receipts.get('board')!) }).count()).toBe(0);
-          const casePath = `/en/moderation/cases/${reportId}`;
-          const review = moderator.getByRole('article').filter({ hasText: reportId });
-          await visitReportRoute(
-            moderator,
-            current.stack.web + casePath,
-            review.getByRole('button', { name: 'Review report', exact: true }),
-            { link: report, matches: (url) => url.pathname === casePath && matchesScope(url) },
-          );
-          await openReportReview(moderator, review);
-          bunExpect(await review.getByRole('button', { name: 'Take down', exact: true }).count()).toBe(0);
-          await review.getByRole('button', { name: 'Dismiss', exact: true }).click();
-          await expect(review).toContainText('Dismissed');
-          await visitReportRoute(moderator, queueUrl, scope.getByText('Queue access checked', { exact: true }), {
-            link: moderator.getByRole('link', { name: 'Return to this queue', exact: true }),
-            matches: matchesQueue,
-          });
-        }
+        const queueUrl = `${current.stack.web}/en/moderation/workbench`;
+        const matchesScope = (url: URL) =>
+          url.searchParams.get('scope') === 'realm' &&
+          url.searchParams.get('container') === current.realmId &&
+          !url.searchParams.has('place');
+        const matchesQueue = (url: URL) => url.pathname === '/en/moderation/workbench' && matchesScope(url);
+        const link = moderator.getByRole('link', { name: 'Reports about this Realm', exact: true });
+        await visitReportRoute(moderator, realmUrl, link);
+        const open = caseLink(moderator, reportId);
+        await visitReportRoute(moderator, queueUrl, open, { link, matches: matchesQueue });
+        const casePath = `/en/moderation/cases/${reportId}`;
+        const review = moderator.getByRole('article').filter({ hasText: reportId });
         await visitReportRoute(
           moderator,
-          `${current.stack.web}/en/moderation/workbench?realm=${current.realmId}`,
+          current.stack.web + casePath,
+          review.getByRole('button', { name: 'Review report', exact: true }),
+          { link: open, matches: (url) => url.pathname === casePath && matchesScope(url) },
+        );
+        await openReportReview(moderator, review);
+        bunExpect(await review.getByRole('button', { name: 'Take down', exact: true }).count()).toBe(0);
+        await review.getByRole('button', { name: 'Dismiss', exact: true }).click();
+        await expect(review).toContainText('Dismissed');
+        await waitForReport(current, realmReports, reportId, 'dismissed');
+        await visitReportRoute(moderator, queueUrl, moderator.getByText('Queue access checked', { exact: true }), {
+          link: moderator.getByRole('link', { name: 'Return to this queue', exact: true }),
+          matches: matchesQueue,
+        });
+        bunExpect(await open.count()).toBe(0);
+        await visitReportRoute(
+          moderator,
+          `${queueUrl}?realm=${current.realmId}`,
           moderator.getByRole('heading', { name: 'Moderator workbench', exact: true }),
         );
         bunExpect(new URL(moderator.url()).searchParams.get('scope')).toBeNull();
-        bunExpect(await moderator.getByRole('link', { name: new RegExp(receipts.get('realm')!) }).count()).toBe(0);
+        bunExpect(await open.count()).toBe(0);
       } finally {
         await moderatorJourney.context.close();
       }
-      const receiptContext = await current.auth.newContext('moderation-alice');
-      try {
-        await receiptContext.addCookies(reporterCookies);
-        const receiptPage = await receiptContext.newPage();
-        const status = receiptPage.getByRole('article', { name: 'Your report', exact: true });
-        for (const reportId of receipts.values()) {
-          await visitReportRoute(receiptPage, `${current.stack.web}/en/moderation/reports/${reportId}`, status);
-          await expect(status).toContainText('Dismissed');
-        }
-      } finally {
-        await receiptContext.close();
-      }
+      await visitReportRoute(page, current.stack.web + receiptPath, status);
+      await expect(status).toContainText('Dismissed');
     } finally {
-      if (!page.isClosed()) await journey.context.close();
+      await journey.context.close();
     }
   },
+  lifecycle,
 );
+
+// TanStack Start encodes requests and responses differently. Use the codec installed by the served client.
+const reactStart = Bun.resolveSync('@tanstack/react-start/client-rpc', import.meta.dir);
+const startClientCore = Bun.resolveSync('@tanstack/start-client-core', dirname(reactStart));
+const { fromJSON, fromCrossJSON } = await import(Bun.resolveSync('seroval', dirname(startClientCore)));
+
+function matchesCommand(request: Request, expected: object) {
+  try {
+    const { data } = fromJSON(request.postDataJSON());
+    const { idempotencyKey, ...operands } = data;
+    return (
+      typeof idempotencyKey === 'string' &&
+      /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(idempotencyKey) &&
+      isDeepStrictEqual(operands, expected)
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function commandResult(response: BrowserResponse) {
+  bunExpect(response.status()).toBe(200);
+  bunExpect(await response.headerValue('x-tss-serialized')).toBe('true');
+  return fromCrossJSON(await response.json(), {}).result;
+}
+
+async function submitModerationCommand(page: Page, button: Locator, expected: object) {
+  const origin = new URL(page.url()).origin;
+  const [response] = await Promise.all([
+    page.waitForResponse((response) => {
+      const url = new URL(response.url());
+      const request = response.request();
+      return (
+        request.method() === 'POST' &&
+        url.origin === origin &&
+        url.pathname.startsWith('/_serverFn/') &&
+        matchesCommand(request, expected)
+      );
+    }),
+    button.press('Enter'),
+  ]);
+  return commandResult(response);
+}
 
 const reportActionSource = 'src/report/actions.ts';
 const reportActionHandler = 'sendReport_createServerFn_handler';
@@ -592,12 +488,16 @@ function isReportAction(id: string, builtIds: ReadonlySet<string>): boolean {
   }
 }
 
-async function submitPostReport(
+async function submitReport(
   fixture: NativeModerationFixture,
   page: Page,
   dialog: Locator,
-  evidence: string,
-): Promise<void> {
+  expected:
+    | { target: { kind: 'post'; id: string }; revisionId: string; reason: 'other'; evidence: string }
+    | { target: { kind: 'realm'; id: string }; reason: 'spam' },
+): Promise<string> {
+  const payload = { ...expected, botToken: nativeReportTurnstileToken };
+  let reportId: string | undefined;
   const website = new URL(fixture.stack.web).origin;
   const builtIds = reportActionIds();
   const serverPrefix = '/_serverFn/';
@@ -613,7 +513,7 @@ async function submitPostReport(
       path: string;
       reportAction: boolean;
       bodyAvailable: boolean;
-      evidencePresent: boolean;
+      payloadMatches: boolean;
       fixtureTokenPresent: boolean;
       status: number | 'pending' | 'failed';
     }
@@ -626,7 +526,7 @@ async function submitPostReport(
       path,
       reportAction: exactAction(path),
       bodyAvailable: body !== null,
-      evidencePresent: body?.includes(evidence) === true,
+      payloadMatches: matchesCommand(request, payload),
       fixtureTokenPresent: body?.includes(nativeReportTurnstileToken) === true,
       status: 'pending',
     });
@@ -666,13 +566,16 @@ async function submitPostReport(
       page.waitForResponse(
         (response) => {
           const path = route(response.request());
-          return path !== undefined && exactAction(path);
+          return path !== undefined && exactAction(path) && matchesCommand(response.request(), payload);
         },
         { timeout: 15_000 },
       ),
       submit.press('Enter', { timeout: 15_000 }),
     ]);
-    bunExpect(receipt.status()).toBe(200);
+    stage = 'report acknowledgement';
+    const result = await commandResult(receipt);
+    bunExpect(result).toMatchObject({ ok: true, reportId: bunExpect.any(String) });
+    reportId = result.reportId;
     stage = 'report action settled';
   } finally {
     try {
@@ -683,9 +586,11 @@ async function submitPostReport(
         .filter((request) => !request.fixtureRequest && request.method === 'POST' && request.url === '/v1/reports')
         .map((request) => ({ status: request.responseStatus ?? 'pending', failed: request.failure !== undefined }));
       console.info(
-        'W32 served Post report submission',
+        'W32 served report submission',
         JSON.stringify({
           stage,
+          target: expected.target,
+          reportId,
           widgetKey,
           tokenDelivered,
           submitEnabled,
@@ -700,6 +605,35 @@ async function submitPostReport(
     }
   }
   bunExpect(kernel).toEqual([{ status: 201, failed: false }]);
+  if (!reportId) throw new Error('The Website returned no report ID');
+  return reportId;
+}
+
+async function followReportReceipt(page: Page, dialog: Locator, scope: Locator, web: string, reportId: string) {
+  const path = `/en/moderation/reports/${reportId}`;
+  if (await dialog.isVisible()) {
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden', timeout: 15_000 });
+  }
+  const link = scope.getByRole('link', { name: 'View report status', exact: true });
+  await link.waitFor({ state: 'visible', timeout: 15_000 });
+  bunExpect(await link.getAttribute('href')).toBe(path);
+  const receipt = page.getByRole('article', { name: 'Your report', exact: true });
+  await visitReportRoute(page, web + path, receipt, { link });
+  return receipt;
+}
+
+async function checkBrowserCommand(current: NativeModerationFixture, start: number, path: string, status: number) {
+  const requests = (await current.stack.sampleKernelRequests())
+    .slice(start)
+    .filter((request) => !request.fixtureRequest && request.method === 'POST' && request.url === path);
+  bunExpect(requests.map((request) => request.responseStatus)).toEqual([status]);
+}
+
+async function checkRefusal(response: Response, ...privateValues: string[]) {
+  bunExpect([401, 403, 404]).toContain(response.status);
+  const text = await response.text();
+  for (const value of privateValues) bunExpect(text).not.toContain(value);
 }
 
 nativeTest(
@@ -726,66 +660,49 @@ nativeTest(
       ),
     ).toBe(true);
 
-    const postActions = alicePage.locator(`#post-${current.postId}`).getByRole('button', { name: 'More actions' });
-    await postActions.click();
+    // Alice reports the visible revision. Match the actual form, Website receipt and native Post queue by ID.
+    const postPath = `/v1/posts/${current.postId}`;
+    const { post } = await nativeJson<{ post: { id: string; revisionId: string } }>(
+      await current.stack.kernel(postPath, {}, 'moderation-alice'),
+      postPath,
+    );
+    bunExpect(post.id).toBe(current.postId);
+    const reply = alicePage.locator(`#post-${current.postId}`);
+    await reply.getByRole('button', { name: 'More actions', exact: true }).click();
     await alicePage.getByRole('menuitem', { name: 'Report', exact: true }).click();
     const reportDialog = alicePage.getByRole('dialog', { name: 'Report this content', exact: true });
     await reportDialog.getByRole('radio', { name: 'Other', exact: true }).check();
     await reportDialog.getByRole('textbox', { name: 'Additional details', exact: true }).fill(reportEvidence);
-    await submitPostReport(current, alicePage, reportDialog, reportEvidence);
-    const reportLink = alicePage.locator(`#post-${current.postId}`).getByRole('link', {
-      name: 'View report status',
-      exact: true,
-    });
-    try {
-      await reportLink.waitFor({ state: 'visible', timeout: 15_000 });
-    } catch (cause) {
-      const alerts = await reportDialog.getByRole('alert').allTextContents();
-      throw new Error(`No visible report receipt after submission. Report dialog alerts: ${JSON.stringify(alerts)}`, {
-        cause,
-      });
-    }
-    const preModerationPost = await current.stack.kernel(`/v1/posts/${current.postId}`, {}, 'moderation-alice');
-    expect(preModerationPost.status).toBe(200);
-    const reportPath = `/v1/posts/${current.postId}/reports?limit=20`;
-    const reportPage = await waitForReport(current.postId);
-    const report = reportPage.reports.find((item) => item.target.id === current.postId);
-    expect(report).toMatchObject({
+    const submission = {
       target: { kind: 'post', id: current.postId },
+      revisionId: post.revisionId,
       reason: 'other',
       evidence: reportEvidence,
-    });
-    if (!report) throw new Error('The native report queue omitted Alice’s report');
-    const receiptPath = `/en/moderation/reports/${report.id}`;
-    bunExpect(await reportLink.getAttribute('href')).toBe(receiptPath);
-    if (await reportDialog.isVisible()) {
-      await alicePage.keyboard.press('Escape');
-      await reportDialog.waitFor({ state: 'hidden', timeout: 15_000 });
-    }
-    const reporterReceipt = alicePage.getByRole('article', { name: 'Your report', exact: true });
-    await visitReportRoute(alicePage, current.stack.web + receiptPath, reporterReceipt, { link: reportLink });
+    } as const;
+    const reportId = await submitReport(current, alicePage, reportDialog, submission);
+    const reportPath = `${postPath}/reports?limit=20`;
+    const report = await waitForReport(current, reportPath, reportId);
+    bunExpect(report).toMatchObject({ ...submission, reporterId: current.identities['moderation-alice'].accountId });
+    const reporterReceipt = await followReportReceipt(alicePage, reportDialog, reply, current.stack.web, reportId);
     await expect(reporterReceipt).toContainText(reportEvidence);
+    await expect(reporterReceipt).toContainText('Pending review');
     await alicePage.close();
 
-    const ordinaryQueue = await current.stack.kernel(reportPath, {}, 'outsider');
-    const anonymousQueue = await current.stack.kernel(reportPath);
-    expect(ordinaryQueue.status).not.toBe(200);
-    expect(anonymousQueue.status).not.toBe(200);
-    expect(await ordinaryQueue.text()).not.toContain(reportEvidence);
-    expect(await anonymousQueue.text()).not.toContain(reportEvidence);
-    // Both Boards share a Realm. Use the moderator whose grant is limited to the selected Board.
-    const unrelatedQueue = await current.stack.kernel(
+    // The public discussion does not disclose the private case to readers or anonymous visitors.
+    const discussionReports = discussionQueue(current.realmId, 'reports');
+    await waitForReport(current, discussionReports, reportId);
+    const realmReports = await reportQueue(current, `/v1/realms/${current.realmId}/reports?limit=20`);
+    bunExpect(realmReports.map(({ id }) => id)).not.toContain(reportId);
+    for (const persona of ['outsider', undefined] as const) {
+      for (const path of [reportPath, discussionReports, `/v1/reports/${reportId}`]) {
+        await checkRefusal(await current.stack.kernel(path, {}, persona), reportEvidence);
+      }
+    }
+    for (const path of [
+      discussionQueue(current.unrelatedRealmId, 'reports'),
       `/v1/posts/${current.unrelatedPostId}/reports?limit=20`,
-      {},
-      'appeal-moderator',
-    );
-    expect(unrelatedQueue.status).not.toBe(200);
-    const privateReport = await current.stack.kernel(`/v1/reports/${report.id}`, {}, 'outsider');
-    expect(privateReport.status).not.toBe(200);
-    expect(await privateReport.text()).not.toContain(reportEvidence);
-    const anonymousReport = await current.stack.kernel(`/v1/reports/${report.id}`);
-    expect(anonymousReport.status).not.toBe(200);
-    expect(await anonymousReport.text()).not.toContain(reportEvidence);
+    ])
+      await checkRefusal(await current.stack.kernel(path, {}, 'appeal-moderator'), reportEvidence);
 
     const unauthorizedDecision = await current.stack.kernel(
       `/v1/posts/${current.postId}:takeDown`,
@@ -802,7 +719,7 @@ nativeTest(
       headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(crypto.randomUUID()) },
       body: JSON.stringify({ reason: decisionReason }),
     });
-    expect(anonymousDecision.status).not.toBe(200);
+    await checkRefusal(anonymousDecision, decisionReason);
     const unrelatedDecision = await current.stack.kernel(
       `/v1/posts/${current.unrelatedPostId}:takeDown`,
       {
@@ -816,126 +733,103 @@ nativeTest(
     const unrelatedPost = await current.stack.kernel(`/v1/posts/${current.unrelatedPostId}`, {}, 'moderation-alice');
     expect(unrelatedPost.status).toBe(200);
     console.info(
-      `W32 sibling Board takedown HTTP ${unrelatedDecision.status}; reader Post HTTP ${unrelatedPost.status}`,
+      `W32 unrelated Realm takedown HTTP ${unrelatedDecision.status}; reader Post HTTP ${unrelatedPost.status}`,
     );
 
     const outsiderJourney = await current.auth.signIn('outsider');
     const outsiderPage = pageFor(outsiderJourney);
-    const servedReportsUrl = `${current.stack.web}/en/audiences/${current.boardId}/moderation`;
-    const servedPostReportsUrl = `${servedReportsUrl}?post=${current.postId}`;
-    await visit(outsiderPage, servedPostReportsUrl);
-    expect(await outsiderPage.getByText(reportEvidence, { exact: true }).count()).toBe(0);
-    expect((await outsiderPage.locator('body').innerText()).toLowerCase()).not.toContain('personal information');
-    expect(await outsiderPage.getByRole('button', { name: 'Review report', exact: true }).count()).toBe(0);
-    await outsiderPage.close();
+    // Follow the Workbench link for this exact report. The case route captures the place as boardId.
+    const workbench = discussionWorkbench(current);
+    const casePath = `/en/moderation/cases/${reportId}`;
+    const moderator = await current.auth.signIn('moderator');
+    const moderatorPage = pageFor(moderator);
+    const openCase = caseLink(moderatorPage, reportId);
+    await visitReportRoute(moderatorPage, workbench, openCase);
+    const caseHref = await openCase.getAttribute('href');
+    if (!caseHref) throw new Error(`Missing case link for report ${reportId}`);
+    const caseUrl = new URL(caseHref, current.stack.web);
+    bunExpect(caseUrl.pathname).toBe(casePath);
+    bunExpect(caseUrl.searchParams.get('boardId')).toBe(current.realmId);
+    bunExpect(caseUrl.searchParams.get('publicationKind')).toBeNull();
     const anonymousPage = await (await current.auth.context('anonymous')).newPage();
-    await visit(anonymousPage, servedPostReportsUrl);
-    expect(await anonymousPage.getByText(reportEvidence, { exact: true }).count()).toBe(0);
-    await anonymousPage.close();
-
-    const reportCard = (page: Page) =>
-      page
-        .getByRole('article', { name: 'Moderation reports', exact: true })
-        .getByRole('article')
-        .filter({ hasText: report.id });
+    for (const reader of [outsiderPage, anonymousPage]) {
+      await visit(reader, caseUrl.href);
+      bunExpect(await reader.locator('body').textContent()).not.toContain(reportEvidence);
+      bunExpect(await reader.getByRole('button', { name: 'Review report', exact: true }).count()).toBe(0);
+      await reader.close();
+    }
+    const reportCard = (page: Page) => page.getByRole('article').filter({ hasText: reportId });
     const appealModerator = await current.auth.signIn('appeal-moderator');
     const appealModeratorReportPage = pageFor(appealModerator);
-    await visit(appealModeratorReportPage, servedPostReportsUrl);
+    await visit(appealModeratorReportPage, caseUrl.href);
     const appealModeratorReport = reportCard(appealModeratorReportPage);
     await appealModeratorReport.getByText('Submitted evidence', { exact: true }).click();
     await expect(appealModeratorReport).toContainText(reportEvidence);
     await appealModeratorReportPage.close();
 
-    const moderator = await current.auth.signIn('moderator');
-    const moderatorPage = pageFor(moderator);
-    await visit(moderatorPage, servedPostReportsUrl);
     const moderatorReport = reportCard(moderatorPage);
-    await moderatorReport.getByText('Submitted evidence', { exact: true }).click();
+    const evidence = moderatorReport.getByText('Submitted evidence', { exact: true });
+    await visitReportRoute(moderatorPage, caseUrl.href, evidence, { link: openCase });
+    await evidence.click();
     await expect(moderatorReport).toContainText(reportEvidence);
     await openReportReview(moderatorPage, moderatorReport);
     const review = moderatorReport.getByRole('form', { name: 'Review report', exact: true });
-    const nativeStart = current.stack.kernelRequests().length;
     await review.getByLabel('Reason', { exact: true }).fill(decisionReason);
     const takeDown = review.getByRole('button', { name: 'Take down', exact: true });
-    const decisionSubmission = moderatorPage.waitForResponse(
-      (response) =>
-        response.request().method() === 'POST' && new URL(response.url()).origin === new URL(current.stack.web).origin,
-    );
-    await takeDown.focus();
-    await takeDown.press('Enter');
-    const decisionReceipt = await decisionSubmission;
-    const decisionReceiptBody = await decisionReceipt.text().catch((error: unknown) => {
-      const detail = error instanceof Error ? error.message : String(error);
-      return `response body unavailable after served page reload: ${detail}`;
+    const nativeStart = (await current.stack.sampleKernelRequests()).length;
+    const decisionReceipt = await submitModerationCommand(moderatorPage, takeDown, {
+      action: 'take-down',
+      reportId,
+      targetKind: 'post',
+      targetId: current.postId,
+      expectedRevisionId: post.revisionId,
+      reason: decisionReason,
     });
-    const withheldPostAfterDecision = await current.stack.kernel(`/v1/posts/${current.postId}`, {}, 'moderation-alice');
-    const decisionRequests = current.stack
-      .kernelRequests()
-      .slice(nativeStart)
-      .filter((request) => request.method === 'POST');
-    console.info(
-      'served moderation decision response',
-      JSON.stringify({
-        url: decisionReceipt.url(),
-        status: decisionReceipt.status(),
-        body: decisionReceiptBody,
-        withheldPostStatus: withheldPostAfterDecision.status,
-        nativeRequests: decisionRequests.map(({ method, url, failure }) => ({
-          method,
-          url,
-          ...(failure ? { failure } : {}),
-        })),
-      }),
-    );
-    expect(decisionReceipt.status()).toBe(200);
-    expect(withheldPostAfterDecision.status).not.toBe(200);
-    await waitForReportOutcome(current.postId, report.id, 'actioned');
+    bunExpect(decisionReceipt).toEqual({ ok: true });
+    await checkBrowserCommand(current, nativeStart, `${postPath}:takeDown`, 200);
+    await waitForReport(current, reportPath, reportId, 'actioned');
     await reload(moderatorPage);
     await expect(moderatorReport).toContainText('Actioned');
     await moderatorPage.close();
+    console.info('W32 actioned report', JSON.stringify({ reportId, postId: current.postId, place: current.realmId }));
 
-    const decisionId = await waitForDecisionId();
+    // Only the intended author can open this private notification. Follow its real Inbox destination.
+    const { noticeId, decisionId, path: noticePath } = await waitForDecisionNotice(current);
+    const decisionPath = `/v1/moderation-decisions/${decisionId}`;
+    const notice = await nativeJson(await current.stack.kernel(noticePath, {}, 'moderation-author'), noticePath);
+    bunExpect(notice).toMatchObject({ notice: { id: noticeId, decisionId, postId: current.postId } });
+    console.info('W32 author notice', JSON.stringify({ reportId, noticeId, decisionId }));
+    for (const persona of ['outsider', 'moderation-alice', undefined] as const) {
+      await checkRefusal(await current.stack.kernel(noticePath, {}, persona), decisionId, decisionReason);
+      await checkRefusal(await current.stack.kernel(decisionPath, {}, persona), decisionReason);
+    }
     const author = await current.auth.signIn('moderation-author');
     const authorPage = pageFor(author);
     const decisionUrl = `${current.stack.web}/en/moderation/decisions/${decisionId}`;
-    const authorTarget = await current.stack.kernel(`/v1/posts/${current.postId}`, {}, 'moderation-author');
-    console.info('native moderation author target read', JSON.stringify({ status: authorTarget.status }));
-    const decisionPageStart = current.stack.kernelRequests().length;
-    const decisionPageResponse = await visit(authorPage, decisionUrl);
-    const decisionPageRequests = current.stack.kernelRequests().slice(decisionPageStart);
-    console.info(
-      'served moderation decision page receipt',
-      JSON.stringify({
-        status: decisionPageResponse?.status(),
-        nativeRequests: decisionPageRequests.map(({ method, url, failure }) => ({
-          method,
-          url,
-          ...(failure ? { failure } : {}),
-        })),
-        body: await authorPage.locator('body').innerText(),
-      }),
+    const noticeLink = authorPage.locator(
+      `[data-notice-id="${noticeId}"][data-kind="moderation_decision"] [data-content-item-slot="title"] a`,
     );
-    expect(decisionPageResponse?.status()).toBe(200);
-    await expect(authorPage.locator('body')).toContainText(decisionReason);
-    await expect(authorPage.locator('body')).toContainText('This content is withheld.');
-    await expect(authorPage.locator('body')).not.toContainText('A visible reply that Alice can report.');
-
-    const decisionRead = await current.stack.kernel(`/v1/moderation-decisions/${decisionId}`, {}, 'moderation-author');
-    expect(decisionRead.status).toBe(200);
-    const withheldDecision = await decisionRead.json();
-    console.info('native moderation decision receipt', JSON.stringify(withheldDecision));
-    expect(withheldDecision).toMatchObject({
+    await visitReportRoute(authorPage, `${current.stack.web}/en/inbox`, noticeLink);
+    bunExpect(await noticeLink.getAttribute('href')).toBe(`/en/moderation/decisions/${decisionId}`);
+    await visitReportRoute(authorPage, decisionUrl, authorPage.getByText(decisionReason, { exact: true }), {
+      link: noticeLink,
+    });
+    await expect(authorPage.locator('body')).toContainText('The affected item is hidden.');
+    const privatePage = await authorPage.locator('body').textContent();
+    bunExpect(privatePage).not.toContain('A visible reply that Alice can report.');
+    bunExpect(privatePage).not.toContain(reportEvidence);
+    const decisionRead = await current.stack.kernel(decisionPath, {}, 'moderation-author');
+    bunExpect(await nativeJson(decisionRead, decisionPath)).toMatchObject({
       id: decisionId,
       targetKind: 'post',
       targetId: current.postId,
       statement: decisionReason,
+      viewer: { affectedAuthor: true, appeal: { state: 'permitted' } },
+      targetContext: { state: 'concealed' },
+      appeal: null,
     });
-    const withheldPost = await current.stack.kernel(`/v1/posts/${current.postId}`, {}, 'moderation-alice');
-    console.info(
-      'native moderation withheld target recording',
-      JSON.stringify({ postId: current.postId, status: withheldPost.status }),
-    );
-    expect(withheldPost.status).not.toBe(200);
+    const withheldPost = await current.stack.kernel(postPath, {}, 'moderation-alice');
+    bunExpect(withheldPost.status).toBe(404);
     const withheldReaderPage = await alice.context.newPage();
     await visit(withheldReaderPage, threadUrl);
     expect(await withheldReaderPage.locator('body').innerText()).not.toContain(
@@ -946,16 +840,19 @@ nativeTest(
     const staleAuthorPage = await (await current.auth.context('moderation-author')).newPage();
     await visit(staleAuthorPage, decisionUrl);
     await authorPage.getByLabel('Explain why you are appealing', { exact: true }).fill(appealStatement);
-    const appealSubmission = authorPage.waitForResponse(
-      (response) =>
-        response.request().method() === 'POST' && new URL(response.url()).origin === new URL(current.stack.web).origin,
+    const beforeAppeal = (await current.stack.sampleKernelRequests()).length;
+    const appealSubmission = await submitModerationCommand(
+      authorPage,
+      authorPage.getByRole('button', { name: 'Submit appeal', exact: true }),
+      { id: decisionId, statement: appealStatement },
     );
-    await authorPage.getByRole('button', { name: 'Submit appeal', exact: true }).click();
-    expect((await appealSubmission).status()).toBe(200);
+    bunExpect(appealSubmission.state).toBe('acknowledged');
+    await checkBrowserCommand(current, beforeAppeal, `${decisionPath}:appeal`, 201);
     await expect(authorPage.locator('body')).toContainText('Your appeal is pending');
     await staleAuthorPage
       .getByLabel('Explain why you are appealing', { exact: true })
       .fill('A duplicate appeal attempt.');
+    const beforeDuplicate = (await current.stack.sampleKernelRequests()).length;
     await staleAuthorPage.getByRole('button', { name: 'Submit appeal', exact: true }).click();
     await expect(staleAuthorPage.locator('body')).toContainText('Your appeal is pending');
     await expect(staleAuthorPage.getByRole('alert')).toContainText(
@@ -963,62 +860,48 @@ nativeTest(
     );
     await staleAuthorPage.close();
     await authorPage.close();
-    const pendingDecisionResponse = await current.stack.kernel(
-      `/v1/moderation-decisions/${decisionId}`,
-      {},
-      'moderation-author',
+    await checkBrowserCommand(current, beforeDuplicate, `${decisionPath}:appeal`, 409);
+    const pendingDecision = await nativeJson<{ appeal: { id: string; outcome: null } }>(
+      await current.stack.kernel(decisionPath, {}, 'moderation-author'),
+      decisionPath,
     );
-    const pendingDecision = await nativeJson<{
-      appeal: { id: string; outcome: null; statement: null; resolvedAt: null } | null;
-    }>(pendingDecisionResponse, `/v1/moderation-decisions/${decisionId}`);
-    expect(pendingDecision.appeal).toMatchObject({ outcome: null });
-    const appealId = pendingDecision.appeal!.id;
-    const duplicateAppealFailures = current.stack
-      .kernelRequests()
-      .filter(
-        (request) =>
-          request.method === 'POST' &&
-          request.url === `/v1/moderation-decisions/${decisionId}:appeal` &&
-          request.failure?.status === 409,
-      );
-    expect(duplicateAppealFailures.length).toBeGreaterThan(0);
+    bunExpect(pendingDecision).toMatchObject({ id: decisionId, appeal: { id: bunExpect.any(String), outcome: null } });
+    const appealId = pendingDecision.appeal.id;
+    console.info('W32 pending appeal', JSON.stringify({ reportId, decisionId, appealId }));
 
-    const appealQueuePath = `/v1/audiences/${current.boardId}/appeals?limit=20`;
-    const appealQueueResponse = await current.stack.kernel(appealQueuePath, {}, 'appeal-moderator');
-    const appealQueueText = await appealQueueResponse.text();
-    const appealQueue = appealQueueText ? JSON.parse(appealQueueText) : {};
-    const pendingQueueItem = (appealQueue.appeals as Record<string, unknown>[] | undefined)?.find(
-      (item) => item.id === appealId,
-    );
-    console.info('native moderation pending appeal recording', JSON.stringify(pendingQueueItem));
-    const pendingQueueDecision = pendingQueueItem?.decision as
-      | { statement?: string; target?: { kind?: string; id?: string } }
-      | undefined;
-    if (
-      appealQueueResponse.status !== 200 ||
-      typeof pendingQueueDecision?.statement !== 'string' ||
-      pendingQueueDecision.target?.kind !== 'post' ||
-      pendingQueueDecision.target.id !== current.postId
-    )
-      throw new Error(
-        `GET ${appealQueuePath} returned ${appealQueueResponse.status} ${appealQueueText}; expected one native appeal with same-page decision statement and post target`,
+    // The deciding moderator can inspect the appeal but cannot resolve their own decision.
+    const appealQueuePath = discussionQueue(current.realmId, 'appeals');
+    for (const persona of ['moderator', 'appeal-moderator'] as const) {
+      const { appeals } = await nativeJson<{ appeals: { id: string }[] }>(
+        await current.stack.kernel(appealQueuePath, {}, persona),
+        appealQueuePath,
       );
-    expect(pendingQueueDecision.statement).toBe(decisionReason);
-    expect(pendingQueueItem?.statement).toBe(appealStatement);
-    expect(pendingQueueItem?.canResolve).toBe(true);
-    const privateAppealsForOutsider = await current.stack.kernel(appealQueuePath, {}, 'outsider');
-    const privateAppealsForAnonymous = await current.stack.kernel(appealQueuePath);
-    expect(privateAppealsForOutsider.status).not.toBe(200);
-    expect(privateAppealsForAnonymous.status).not.toBe(200);
-    for (const response of [privateAppealsForOutsider, privateAppealsForAnonymous]) {
-      const body = await response.text();
-      expect(body).not.toContain(appealStatement);
-      expect(body).not.toContain(decisionReason);
-      expect(body).not.toContain(reportEvidence);
+      const pending = appeals.find((item) => item.id === appealId);
+      bunExpect(pending).toMatchObject({
+        id: appealId,
+        decisionId,
+        statement: appealStatement,
+        decision: { statement: decisionReason, target: submission.target },
+        canResolve: persona === 'appeal-moderator',
+      });
+      bunExpect(JSON.stringify(appeals)).not.toContain(reportEvidence);
     }
-    for (const persona of ['outsider', undefined] as const) {
+    const resolvePath = `/v1/moderation-appeals/${appealId}:resolve`;
+    for (const persona of ['outsider', undefined] as const)
+      await checkRefusal(
+        await current.stack.kernel(appealQueuePath, {}, persona),
+        appealStatement,
+        decisionReason,
+        reportEvidence,
+      );
+    await checkRefusal(
+      await current.stack.kernel(discussionQueue(current.unrelatedRealmId, 'appeals'), {}, 'appeal-moderator'),
+      appealStatement,
+      decisionReason,
+    );
+    for (const persona of ['moderator', 'outsider', undefined] as const) {
       const unauthorizedAppealResolution = await current.stack.kernel(
-        `/v1/moderation-appeals/${appealId}:resolve`,
+        resolvePath,
         {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(crypto.randomUUID()) },
@@ -1026,38 +909,37 @@ nativeTest(
         },
         persona,
       );
-      expect(unauthorizedAppealResolution.status).not.toBe(200);
-      expect(await unauthorizedAppealResolution.text()).not.toContain(appealStatement);
+      if (persona === 'moderator') bunExpect(unauthorizedAppealResolution.status).toBe(403);
+      await checkRefusal(unauthorizedAppealResolution, appealStatement);
     }
-    const outsiderAppealsPage = await outsiderJourney.context.newPage();
-    await visit(outsiderAppealsPage, `${servedReportsUrl}?tab=appeals`);
-    const outsiderAppealsText = await outsiderAppealsPage.locator('body').innerText();
-    expect(outsiderAppealsText).not.toContain(appealStatement);
-    expect(outsiderAppealsText).not.toContain(decisionReason);
-    await outsiderAppealsPage.close();
 
-    const reportsRoute = new URL(servedReportsUrl);
+    // Select the independent reviewer's exact appeal, not just the pending page containing its row.
     const appealModeratorPage = await appealModerator.context.newPage();
-    await visit(appealModeratorPage, servedPostReportsUrl);
-    await Promise.all([
-      appealModeratorPage.waitForURL(
-        (url) =>
-          url.origin === reportsRoute.origin &&
-          url.pathname === reportsRoute.pathname &&
-          url.searchParams.get('tab') === 'appeals' &&
-          url.searchParams.get('post') === current.postId,
-      ),
-      appealModeratorPage.getByRole('link', { name: 'Appeals', exact: true }).click(),
-    ]);
-    await appealModeratorPage.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
+    await visitReportRoute(appealModeratorPage, workbench);
+    await appealModeratorPage.getByRole('button', { name: 'Pending appeals', exact: true }).click();
+    const openAppeal = caseLink(appealModeratorPage, appealId);
     const appealCard = (page: Page) =>
-      page
-        .getByRole('article', { name: 'Moderation appeals', exact: true })
-        .getByRole('article')
-        .filter({ hasText: appealId });
+      page.locator('[data-workbench-frame]').getByRole('article').filter({ hasText: appealId });
     const selectedAppeal = appealCard(appealModeratorPage);
+    await visitReportRoute(appealModeratorPage, workbench, selectedAppeal, {
+      link: openAppeal,
+      matches: (url) =>
+        url.pathname === '/en/moderation/workbench' &&
+        url.searchParams.get('place') === current.realmId &&
+        url.searchParams.get('queue') === 'appeals' &&
+        url.searchParams.get('case') === appealId &&
+        !url.searchParams.has('publicationKind'),
+    });
     await expect(selectedAppeal).toContainText(appealStatement);
     await expect(selectedAppeal).toContainText(decisionReason);
+    const outsiderAppealsPage = await outsiderJourney.context.newPage();
+    await visit(outsiderAppealsPage, appealModeratorPage.url());
+    const outsiderAppealsText = await outsiderAppealsPage.locator('body').textContent();
+    bunExpect(outsiderAppealsText).not.toContain(appealStatement);
+    bunExpect(outsiderAppealsText).not.toContain(decisionReason);
+    bunExpect(await outsiderAppealsPage.getByRole('button', { name: 'Reverse', exact: true }).count()).toBe(0);
+    await outsiderAppealsPage.close();
+
     const growth = [] as {
       unrelatedPosts: number;
       appealPageRequests: number;
@@ -1072,10 +954,30 @@ nativeTest(
       if (additional) await current.addUnrelatedPosts(additional);
       const before = (await current.stack.sampleKernelRequests()).length;
       await reload(appealModeratorPage);
-      const requests = (await current.stack.sampleKernelRequests()).slice(before);
-      const appealPageRequests = requests.filter(
-        (request) => request.method === 'GET' && request.url.startsWith(`/v1/audiences/${current.boardId}/appeals?`),
-      ).length;
+      await expect(selectedAppeal).toContainText(appealStatement);
+      const requests = (await current.stack.sampleKernelRequests())
+        .slice(before)
+        .filter((request) => !request.fixtureRequest);
+      const reads = requests.filter(
+        (request) =>
+          request.method === 'GET' &&
+          request.url.startsWith('/v1/publication-places/') &&
+          request.url.includes('/appeals?'),
+      );
+      const appealPageRequests = reads.length;
+      bunExpect(
+        reads.map(({ url, responseStatus }) => {
+          const { pathname, searchParams } = new URL(url, current.stack.web);
+          return { pathname, kind: searchParams.get('kind'), inspect: searchParams.get('inspect'), responseStatus };
+        }),
+      ).toEqual([
+        {
+          pathname: `/v1/publication-places/${current.realmId}/appeals`,
+          kind: 'discussion',
+          inspect: appealId,
+          responseStatus: 200,
+        },
+      ]);
       const targetReads = requests.filter(
         (request) => request.method === 'GET' && request.url === `/v1/posts/${current.postId}`,
       ).length;
@@ -1094,43 +996,36 @@ nativeTest(
     await visit(staleAppealPage, appealModeratorPage.url());
     await selectedAppeal.getByLabel('Statement to the author', { exact: true }).fill(resolutionStatement);
     const reverseDecision = selectedAppeal.getByRole('button', { name: 'Reverse', exact: true });
+    const beforeResolution = (await current.stack.sampleKernelRequests()).length;
     await reverseDecision.focus();
     await reverseDecision.press('Enter');
     const resolution = selectedAppeal.getByRole('status').filter({ hasText: 'Decision reversed' });
     await expect(resolution).toContainText(resolutionStatement);
-    await appealModeratorPage.getByRole('button', { name: 'Refresh current state', exact: true }).click();
-    await expect(appealModeratorPage.locator('body')).toContainText('There are no appeals on this page.');
+    await checkBrowserCommand(current, beforeResolution, resolvePath, 200);
+    await selectedAppeal.getByRole('link', { name: 'Return to this queue', exact: true }).click();
+    await expect(appealModeratorPage.locator('body')).toContainText('There are no cases on this page.');
     await expect(appealModeratorPage.locator('body')).not.toContainText(appealStatement);
     await appealModeratorPage.close();
     const staleAppeal = appealCard(staleAppealPage);
     await staleAppeal.getByLabel('Statement to the author', { exact: true }).fill('A second stale appeal resolution.');
     const staleReverse = staleAppeal.getByRole('button', { name: 'Reverse', exact: true });
+    const beforeStaleResolution = (await current.stack.sampleKernelRequests()).length;
     await staleReverse.click();
     await expect(staleAppeal.getByRole('alert')).toContainText('This appeal was already resolved.');
     expect(await staleReverse.count()).toBe(0);
     await staleAppealPage.close();
-    const resolvedResponse = await current.stack.kernel(
-      `/v1/moderation-decisions/${decisionId}`,
-      {},
-      'moderation-author',
-    );
-    const resolvedDecision = await nativeJson<{
-      appeal: { id: string; outcome: string; statement: string; resolvedAt: string };
-    }>(resolvedResponse, `/v1/moderation-decisions/${decisionId}`);
-    const resolutionConflicts = current.stack
-      .kernelRequests()
-      .filter(
-        (request) =>
-          request.method === 'POST' &&
-          request.url === `/v1/moderation-appeals/${appealId}:resolve` &&
-          request.failure?.status === 409,
-      );
-    expect(resolutionConflicts.length).toBeGreaterThan(0);
+    await checkBrowserCommand(current, beforeStaleResolution, resolvePath, 409);
 
-    expect(resolvedDecision.appeal).toMatchObject({
-      id: appealId,
-      outcome: 'reversed',
-      statement: resolutionStatement,
+    // The same decision now carries the independent resolution. The original report remains actioned.
+    const resolvedDecision = await nativeJson(
+      await current.stack.kernel(decisionPath, {}, 'moderation-author'),
+      decisionPath,
+    );
+    bunExpect(resolvedDecision).toMatchObject({
+      id: decisionId,
+      targetKind: 'post',
+      targetId: current.postId,
+      appeal: { id: appealId, outcome: 'reversed', statement: resolutionStatement, resolvedAt: bunExpect.any(String) },
     });
     const finalAuthorPage = await author.context.newPage();
     await visit(finalAuthorPage, decisionUrl);
@@ -1147,19 +1042,25 @@ nativeTest(
     );
     await restoredReaderPage.close();
 
-    const finalAppealsResponse = await current.stack.kernel(
-      `/v1/audiences/${current.boardId}/appeals?limit=20`,
-      {},
-      'appeal-moderator',
+    const finalAppeals = await nativeJson<{ appeals: { id: string }[] }>(
+      await current.stack.kernel(appealQueuePath, {}, 'appeal-moderator'),
+      appealQueuePath,
     );
-    const finalAppealsText = await finalAppealsResponse.text();
-    const finalAppeals = finalAppealsText ? JSON.parse(finalAppealsText) : {};
-    const finalAppeal = (finalAppeals.appeals as Record<string, unknown>[] | undefined)?.find(
-      (item) => item.id === appealId,
+    bunExpect(finalAppeals.appeals.map(({ id }) => id)).not.toContain(appealId);
+    bunExpect(JSON.stringify(finalAppeals)).not.toContain(reportEvidence);
+    const reporterPage = await alice.context.newPage();
+    const finalReceipt = reporterPage.getByRole('article', { name: 'Your report', exact: true });
+    await visitReportRoute(reporterPage, `${current.stack.web}/en/moderation/reports/${reportId}`, finalReceipt);
+    await expect(finalReceipt).toContainText('Actioned');
+    await expect(finalReceipt).toContainText(reportEvidence);
+    const receiptText = await finalReceipt.textContent();
+    for (const privateValue of [decisionReason, appealStatement, resolutionStatement])
+      bunExpect(receiptText).not.toContain(privateValue);
+    await reporterPage.close();
+    console.info(
+      'W32 reversed decision and restored Post',
+      JSON.stringify({ reportId, decisionId, appealId, postId: current.postId }),
     );
-    expect(finalAppealsResponse.status).toBe(200);
-    expect(finalAppeal).toBeUndefined();
-    expect(JSON.stringify(finalAppeals)).not.toContain('PRIVATE_REPORT_SENTINEL');
   },
   lifecycle,
 );
