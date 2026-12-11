@@ -225,7 +225,7 @@ export interface PublicFilterCustody {
       /** Adopt the named original and reserve its first window before acknowledging retention. */
       firstWindow?: Readonly<{
         adoption: BookPitAdoptionBinding;
-        adopted(queried: PublicFilterQueriedObservation): string;
+        adopted(queried: PublicFilterQueriedObservation): string | Promise<string>;
         reserve(
           client: PoolClient,
           queried: PublicFilterQueriedObservation,

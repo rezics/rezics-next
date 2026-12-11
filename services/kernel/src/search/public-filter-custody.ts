@@ -2349,7 +2349,7 @@ export function createPublicFilterCustody(
           const live = boundBookPit ? opened.live_uuid : await checkTarget(consumer, 'afterPit');
           if (live !== consumer.incarnation) throw new Failure('binding_mismatch');
           if (input.claim) {
-            const adoptedWork = firstWindow?.adopted(q);
+            const adoptedWork = firstWindow ? await firstWindow.adopted(q) : undefined;
             const retainedWork = firstWindow ? undefined : claimWork?.retained(q);
             const item = {
               previous_work: claimWork?.previous,

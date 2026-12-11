@@ -23,6 +23,7 @@ type OpeningCheck = (client?: AccessClient) => Promise<void>;
 export type DeferBookOpeningCheck = (check: OpeningCheck) => void;
 
 type Opening<Prepared, Page, GroupOpening> = {
+  joinDuringCapture?: boolean;
   prepare(permit: AdmissionYield, groupOpening?: GroupOpening, deferCheck?: DeferBookOpeningCheck): Promise<Prepared>;
   read(permit: AdmissionYield, prepared: Prepared, stock?: StockBookRankOpening): Promise<Page>;
   share?: Readonly<{
@@ -102,14 +103,18 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
             member.answer.reject(error);
           }
         }
-        // The stock owner persists this exact roster before ranking. Arrivals
-        // during the rank or FINAL must acquire their own opening.
-        close();
-        if (!leader) return;
-        const followers = group.members.slice(leader.index + 1).filter((member) => !member.settled);
+        if (!leader) {
+          close();
+          return;
+        }
+        const lead = leader.member;
+        const joinDuringCapture = !!(lead.share && lead.joinDuringCapture);
+        if (!joinDuringCapture) close();
+        const initialEnd = group.members.length;
+        const followers = group.members.slice(leader.index + 1, initialEnd).filter((member) => !member.settled);
         const opened = new Map<Member, { prepared: Prepared }>();
         const peers: StockBookPagePeer[] = [];
-        if (leader.member.share) {
+        async function preparePeers(followers: Member[]) {
           const deferred: { member: Member; prepared: Prepared; check: OpeningCheck }[] = [];
           const late = followers.filter(
             ({ beforeDispatch, share, settled, job }) =>
@@ -190,32 +195,53 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
             });
           }
         }
+        if (lead.share) await preparePeers(followers);
         const borrowers = followers.filter((member) => !member.settled).map((member) => member.rankMember);
 
         let rank: StockBookRankLocator | undefined;
         let primary: { page: Page } | undefined;
         let authorized: ReadonlySet<string> | undefined;
         let createCursors: (() => Promise<StockBookPageCursors>) | undefined;
-        const opening: StockBookRankOpening | undefined = borrowers.length
-          ? {
-              kind: 'open',
-              members: borrowers,
-              retained(value) {
-                rank = value;
-              },
-              ...(peers.length && {
-                share: {
-                  peers,
-                  confirm(members) {
-                    authorized = members;
+        let sealed = false;
+        const opening: StockBookRankOpening | undefined =
+          borrowers.length || joinDuringCapture
+            ? {
+                kind: 'open',
+                members: borrowers,
+                ...(joinDuringCapture && {
+                  async seal() {
+                    if (sealed) return borrowers;
+                    sealed = true;
+                    close();
+                    const late = group.members.slice(initialEnd).filter((member) => !member.settled && member.share);
+                    if (late.length > 0)
+                      await admission.pauseNormalMember(permit, lead.job, async () => preparePeers(late));
+                    for (const member of late) {
+                      if (member.settled || !opened.has(member)) continue;
+                      followers.push(member);
+                      borrowers.push(member.rankMember);
+                    }
+                    return borrowers;
                   },
-                  retainCursors(create) {
-                    createCursors = create;
-                  },
+                }),
+                retained(value) {
+                  rank = value;
                 },
-              }),
-            }
-          : undefined;
+                get share() {
+                  return peers.length
+                    ? {
+                        peers,
+                        confirm(members: ReadonlySet<string>) {
+                          authorized = members;
+                        },
+                        retainCursors(create: () => Promise<StockBookPageCursors>) {
+                          createCursors = create;
+                        },
+                      }
+                    : undefined;
+                },
+              }
+            : undefined;
         try {
           const { member, prepared } = leader;
           const page = await admission.runNormalMember(permit, member.job, () =>
@@ -225,6 +251,13 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
           member.answer.resolve(page);
         } catch (error) {
           leader.member.answer.reject(error);
+        } finally {
+          if (joinDuringCapture) {
+            close();
+            for (const member of group.members.slice(initialEnd)) {
+              if (!member.settled && !followers.includes(member)) fallback.push(member);
+            }
+          }
         }
 
         for (const member of followers) {
@@ -308,6 +341,7 @@ export function createStockBookRankOpenings<Prepared, Page, GroupOpening = true>
       }),
       settled: false,
       beforeDispatch,
+      ...(opening.joinDuringCapture && { joinDuringCapture: true }),
       ...(release && { release }),
     };
     const abort = () => answer.reject(job.signal?.reason ?? new ProblemError('deadline_exceeded'));

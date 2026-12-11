@@ -977,6 +977,20 @@ function singlePublishedBookKeyword(filter: DiscoveryConsumerCaptureInput['filte
   if (value && routeOf(value) !== null && wordCount) return { value, wordCount };
 }
 
+function stockRankRoster(members: readonly StockBookRankMember[]) {
+  const roster = members.map(({ id, deadline }) => ({ id, deadline }));
+  if (
+    roster.length >= STOCK_BOOK_RANK_GROUP_LIMIT ||
+    new Set(roster.map(({ id }) => id)).size !== roster.length ||
+    roster.some(
+      ({ id, deadline }) =>
+        !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id) || !Number.isSafeInteger(deadline),
+    )
+  )
+    throw new ConsumerFailure('observation_lost');
+  return roster;
+}
+
 type ConsumerWork = {
   independentPit?: true;
   stockRankMembers?: readonly StockBookRankMember[];
@@ -3113,6 +3127,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       bootstrap: PublicSourceBootstrap;
       admitPhysicalOpen?: () => Promise<(() => void) | undefined>;
       admitRankedOpen?: () => Promise<CustodyRankedPitGrant | undefined>;
+      sealStockRank?: () => Promise<readonly StockBookRankMember[]>;
     },
   ): Promise<PublicFilterConsumerCapture> {
     if (!bootstrapBinding(binding)) return m.unavailable('source_pending');
@@ -3251,7 +3266,20 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         page && bookAdoption && retainRankedPageUse && rankedOpen && request
           ? {
               adoption: bookAdoption.binding,
-              adopted: (queried: PublicFilterQueriedObservation) => boundedWork({ ...work, queried, adopted: true }),
+              async adopted(queried: PublicFilterQueriedObservation) {
+                if (freshPit?.sealStockRank) {
+                  const roster = stockRankRoster(await freshPit.sealStockRank());
+                  if (
+                    work.stockRankMembers?.some(
+                      ({ id, deadline }, index) => roster[index]?.id !== id || roster[index]?.deadline !== deadline,
+                    )
+                  )
+                    throw new ConsumerFailure('observation_lost');
+                  if (roster.length > 0) work.stockRankMembers = roster;
+                  m.check();
+                }
+                return boundedWork({ ...work, queried, adopted: true });
+              },
               async reserve(
                 client: PoolClient,
                 queried: PublicFilterQueriedObservation,
@@ -4069,6 +4097,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     selectBookFirstWindow = false,
     waitForRank?: BookRankWait,
     stockRankMembers?: readonly StockBookRankMember[],
+    sealStockRank?: () => Promise<readonly StockBookRankMember[]>,
   ): Promise<PublicFilterConsumerCapture> {
     let unpublished: { registration: string; bootstrap: string } | undefined;
     let undispatchedRank: typeof unpublished;
@@ -4170,6 +4199,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             bootstrap: named.bootstrap,
             adopt: fresh.adopt,
             transfer: fresh.transfer,
+            ...(sealStockRank && { sealStockRank }),
             ...(selectBookFirstWindow &&
               config.discoveryBookView &&
               !config.discoveryPreparation &&
@@ -6345,20 +6375,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       selectBookFirstWindow = false,
       waitForRank?: BookRankWait,
       members?: readonly StockBookRankMember[],
+      sealStockRank?: () => Promise<readonly StockBookRankMember[]>,
     ) {
-      const stockRankMembers = members?.map(({ id, deadline }) => ({ id, deadline }));
       return run(async () => {
         if (page.id !== null || page.queried !== null) throw new ConsumerFailure('observation_lost');
-        if (
-          stockRankMembers &&
-          (stockRankMembers.length >= STOCK_BOOK_RANK_GROUP_LIMIT ||
-            new Set(stockRankMembers.map(({ id }) => id)).size !== stockRankMembers.length ||
-            stockRankMembers.some(
-              ({ id, deadline }) =>
-                !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id) || !Number.isSafeInteger(deadline),
-            ))
-        )
-          throw new ConsumerFailure('observation_lost');
+        const stockRankMembers = members && stockRankRoster(members);
         const result = await capturePlan(
           plan,
           snapshot,
@@ -6369,6 +6390,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           selectBookFirstWindow,
           waitForRank,
           stockRankMembers,
+          sealStockRank,
         );
         if (result.status === 'captured') page.queried = result.queried;
         else page.failed = true;
@@ -6397,7 +6419,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         plan: PublicCanonicalCaptureInput,
         waitForRank?: BookRankWait,
         members?: readonly StockBookRankMember[],
-      ) => capturePage(plan, 'pit', true, waitForRank, members),
+        sealStockRank?: () => Promise<readonly StockBookRankMember[]>,
+      ) => capturePage(plan, 'pit', true, waitForRank, members, sealStockRank),
       query: (q: PublicFilterQueriedObservation, refill?: PublicFilterConsumerRefill) =>
         query(q, refill, false) as Promise<PublicFilterConsumerQuery>,
       queryDiscovery: (q: PublicFilterQueriedObservation, refill?: PublicFilterConsumerRefill) =>

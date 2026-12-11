@@ -758,7 +758,11 @@ export function searchRoutes<App>(
           const observeRelationRelease = createActiveRelationReleaseObserver(pool, job.deadline);
           const bookDisclosure: { state: 'pending' | 'checked' | 'confirmed' } = { state: 'pending' };
           let continuedRank: string | undefined;
-          const share = stock?.kind === 'open' ? stock.share : undefined;
+          const opening = stock?.kind === 'open' ? stock : undefined;
+          const waitForBookOwner: AdmissionYield = (work, options) =>
+            stock?.kind === 'borrow' || opening?.members.length
+              ? (options?.ifUnfunded ?? work)()
+              : permit(work, options);
           let authorized = new Set<string>();
           const checkBook = (client: Parameters<AccessCheck>[0], includePeers = false) =>
             withCurrentExposureGroups(client, bookSearchOpeningGroups, clock, async (groups, time) => {
@@ -766,7 +770,7 @@ export function searchRoutes<App>(
               const checkLeader = async () => {
                 if (!(await check(client, time))) throw new ProblemError('forbidden');
               };
-              const peers = includePeers ? share?.peers : undefined;
+              const peers = includePeers ? opening?.share?.peers : undefined;
               if (peers) {
                 const current = new Set<string>();
                 const shareLeader = peers.length > 0 && canShareBookGlobalRead(check);
@@ -796,13 +800,15 @@ export function searchRoutes<App>(
                     ? {
                         bookOwnerAdmission: {
                           job,
-                          wait: stock ? (work, options) => (options?.ifUnfunded ?? work)() : permit,
+                          wait: waitForBookOwner,
                           hasQueuedNativeWork: () => admission.waitingNormal > 0,
                         },
                         ...(stock && { bookStockRank: stock }),
                         bookDisclosure: {
                           check: (client: Parameters<AccessCheck>[0]) => checkBook(client),
-                          ...(share && { checkGroup: (client: Parameters<AccessCheck>[0]) => checkBook(client, true) }),
+                          ...((opening?.share || opening?.seal) && {
+                            checkGroup: (client: Parameters<AccessCheck>[0]) => checkBook(client, true),
+                          }),
                           confirmed() {
                             if (bookDisclosure.state === 'checked') bookDisclosure.state = 'confirmed';
                           },
@@ -829,7 +835,7 @@ export function searchRoutes<App>(
           );
           if (emptyRecovery !== undefined && !emptyRecoveryCheck().Check(emptyRecovery))
             throw new ProblemError('index_not_ready');
-          if (share && bookDisclosure.state === 'confirmed') share.confirm(authorized);
+          if (bookDisclosure.state === 'confirmed') opening?.share?.confirm(authorized);
           if (rankRequest && continuedRank && page.next === continuedRank && bookDisclosure.state === 'confirmed')
             bookRankContinuations.issue(admission, rankRequest, continuedRank);
           if (rankRequest && body.cursor && bookDisclosure.state === 'confirmed' && 'hits' in page) {
@@ -864,6 +870,7 @@ export function searchRoutes<App>(
             if (rankRequest && body.cursor === undefined) {
               const request = rankRequest;
               return bookRankOpenings(request, admission, job, {
+                joinDuringCapture: true,
                 prepare: prepareMixed,
                 read: (permit, prepared, stock) => readMixed(permit, prepared, stock, request),
                 share: {

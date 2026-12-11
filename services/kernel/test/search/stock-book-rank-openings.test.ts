@@ -20,6 +20,87 @@ async function holdNormalPermit(admission: Admission, job: { deadline: number })
   };
 }
 
+test('a Book group seals peers after capture and admits later requests independently', async () => {
+  const admission = new Admission({ permits: 1, reserved: 1, queue: 4 });
+  const job = { deadline: Date.now() + 5_000 };
+  const capture = Promise.withResolvers<void>();
+  const pit = Promise.withResolvers<void>();
+  const sealed = Promise.withResolvers<void>();
+  const finish = Promise.withResolvers<void>();
+  const key = 'same Book query';
+  const open = createStockBookRankOpenings<string, string>();
+  const share = {
+    async check() {
+      return true;
+    },
+    reply(page: string, { next }: { next: string }) {
+      return page + next;
+    },
+  };
+  const retained = { execution: 'fixture-execution' } as StockBookRankLocator;
+  const leader = open(key, admission, job, {
+    joinDuringCapture: true,
+    async prepare() {
+      return 'leader';
+    },
+    async read(permit, prepared, stock) {
+      if (stock?.kind !== 'open' || !stock.seal) throw new Error('Missing native enrolment');
+      expect(stock.members).toHaveLength(0);
+      capture.resolve();
+      await pit.promise;
+      const peers = await stock.seal();
+      expect(peers).toHaveLength(1);
+      expect(await admission.prepare(job, async () => prepared, permit)).toBe(prepared);
+      sealed.resolve();
+      await finish.promise;
+      stock.retained(retained);
+      stock.share!.confirm(new Set(peers.map(({ id }) => id)));
+      stock.share!.retainCursors(async () => ({ next: ':peer', kindsNext: null }));
+      return prepared;
+    },
+    share,
+  });
+  await capture.promise;
+  const members = [true, false].map((allowed) => {
+    const memberJob = { ...job };
+    return open(key, admission, memberJob, {
+      prepare: (permit) =>
+        admission.prepare(
+          memberJob,
+          async () => {
+            if (!allowed) throw new ProblemError('forbidden');
+            return 'peer';
+          },
+          permit,
+        ),
+      async read() {
+        throw new Error('An enrolled peer started a new capture');
+      },
+      share,
+    });
+  });
+  const replies = Promise.allSettled([leader, ...members]);
+  pit.resolve();
+  await sealed.promise;
+  const independent = open(key, admission, job, {
+    async prepare() {
+      return 'independent';
+    },
+    async read(_permit, prepared, stock) {
+      expect(stock).toBeUndefined();
+      return prepared;
+    },
+  });
+  finish.resolve();
+  expect(await replies).toEqual([
+    { status: 'fulfilled', value: 'leader' },
+    { status: 'fulfilled', value: 'leader:peer' },
+    { status: 'rejected', reason: expect.objectContaining({ code: 'forbidden' }) },
+  ]);
+  expect(await independent).toBe('independent');
+  expect(admission.waiting).toBe(0);
+});
+
 test('the Book opener runs before its followers prepare their independent Access', async () => {
   const admission = new Admission({ permits: 1, reserved: 1, queue: 4 });
   const job = { deadline: Date.now() + 5_000 };

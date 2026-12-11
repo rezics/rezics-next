@@ -10,7 +10,7 @@ export type JobContext = { deadline: number; signal?: AbortSignal };
 
 type AdmissionWork = AdmissionLane | 'bearer';
 
-type HeldNormalJob = { context: JobContext; pending?: Promise<unknown>; member?: true };
+type HeldNormalJob = { context: JobContext; pending?: Promise<unknown>; member?: { group: JobContext } };
 type Limits = {
   permits: number;
   reserved: number;
@@ -167,7 +167,7 @@ export class Admission {
     if (!held || held.member || held.pending) throw new Error('Normal group permit is unavailable');
     requireLiveJob(context);
     const group = held.context;
-    held.member = true;
+    held.member = { group };
     held.context = context;
     try {
       const result = await work();
@@ -178,6 +178,23 @@ export class Admission {
       if (pending) await pending.catch(() => {});
       held.context = group;
       delete held.member;
+    }
+  }
+
+  /** At a caller-owned suspension point, let peers prepare serially on the same permit. */
+  async pauseNormalMember<T>(permit: AdmissionYield, context: JobContext, work: () => Promise<T>): Promise<T> {
+    const held = this.normalJobs.get(permit);
+    if (!held?.member || held.context !== context || held.pending)
+      throw new Error('Normal group member is unavailable');
+    requireLiveJob(context);
+    const member = held.member;
+    held.context = member.group;
+    delete held.member;
+    try {
+      return await work();
+    } finally {
+      held.context = context;
+      held.member = member;
     }
   }
 

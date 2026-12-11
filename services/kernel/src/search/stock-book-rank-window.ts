@@ -43,7 +43,8 @@ export type StockBookRankOpening =
   | Readonly<{
       kind: 'open';
       members: readonly StockBookRankMember[];
-      share?: StockBookPageShare;
+      seal?: () => Promise<readonly StockBookRankMember[]>;
+      share?: StockBookPageShare | undefined;
       retained(rank: StockBookRankLocator): void;
     }>
   | (Readonly<{ kind: 'borrow' }> & StockBookRankBorrow);

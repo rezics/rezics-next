@@ -663,6 +663,7 @@ export function createDefaultDiscoverySearch(
                       })
                   : undefined,
                 context.bookStockRank?.kind === 'open' ? context.bookStockRank.members : undefined,
+                context.bookStockRank?.kind === 'open' ? context.bookStockRank.seal : undefined,
               )
             : native.capture(plan, snapshot));
           config.observeServing?.({

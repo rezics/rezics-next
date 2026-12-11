@@ -61,6 +61,7 @@ export type PublicFilterCoveragePage = Readonly<{
     plan: PublicCanonicalCaptureInput,
     waitForRank?: BookRankWait,
     members?: readonly import('./stock-book-rank-window.ts').StockBookRankMember[],
+    sealStockRank?: () => Promise<readonly import('./stock-book-rank-window.ts').StockBookRankMember[]>,
   ): Promise<PublicFilterConsumerCapture>;
   captureWitness?(): PublicFilterCaptureWitness | undefined;
   query(
