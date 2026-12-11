@@ -214,7 +214,7 @@ async function openView(page: Page, id: string, name: string) {
 }
 
 async function readCharacter(page: Page, view: View, visit: number) {
-  const { character, work, cast, discussionPath, thread } = fixture;
+  const { character, work, cast } = fixture;
   const trial = { ...view, journey: 'W1', visit };
   const heading = page.getByText(character.label, { exact: true });
   await timed(page, trial, 'after-adoption', async () => {
@@ -250,16 +250,39 @@ async function readCharacter(page: Page, view: View, visit: number) {
     await page.goBack({ waitUntil: 'commit' });
     await page.waitForURL((url) => url.pathname === work.path);
     await openView(page, work.id, 'credits');
-    await visible(page.locator(`main a[href*="/subjects/${cast.id}/"]`));
+    const roles = page.locator('[data-slot="subject-streams"]');
+    const actor = roles.getByRole('link', { name: /^(?:cast|voice actors?|voice credits?)$/i });
+    if (await roles.isVisible()) {
+      console.info(
+        'linked-reading-credits',
+        JSON.stringify({ roles: await roles.getByRole('link').allTextContents() }),
+      );
+      if ((await actor.getAttribute('aria-current')) !== 'page') {
+        await actor.click();
+        await page.waitForURL((url) => url.searchParams.has('node'));
+      }
+    }
+    const castLink = page.locator(`main a[href*="/subjects/${cast.id}/"]`);
+    const gate = page.getByRole('button', { name: 'Show spoilers', exact: true });
+    if (!(await castLink.first().isVisible()) && (await gate.first().isVisible())) await gate.first().click();
+    await visible(castLink);
   });
   await timed(page, trial, 'return-to-appearances', async () => {
+    if (new URL(page.url()).searchParams.has('node')) {
+      await page.goBack({ waitUntil: 'commit' });
+      await page.waitForURL((url) => url.pathname.endsWith('/credits') && !url.searchParams.has('node'));
+    }
     await page.goBack({ waitUntil: 'commit' });
     await page.waitForURL((url) => url.pathname === work.path);
     await page.goBack({ waitUntil: 'commit' });
     await page.waitForURL(section);
     await visible(workLink);
   });
-  await timed(page, trial, 'realm-discussion', async () => {
+}
+
+async function readDiscussion(page: Page, view: View, visit: number) {
+  const { discussionPath, thread } = fixture;
+  await timed(page, { ...view, journey: 'W1', visit }, 'realm-discussion', async () => {
     await open(page, discussionPath);
     const link = page.locator(`a[href*="/threads/${thread.id}/"]:visible`).first();
     await link.click();
@@ -355,7 +378,10 @@ nativeTest(
     };
     for (const view of views) {
       const name = view.device + (view.member ? ' member' : ' guest');
-      await withPages(view, 'W1 ' + name, (page, visit) => readCharacter(page, view, visit));
+      await withPages(view, 'W1 ' + name, async (page, visit) => {
+        await attempt('W1 ' + name + ' reference ' + visit, () => readCharacter(page, view, visit));
+        await readDiscussion(page, view, visit);
+      });
       for (const [index, window] of windows.entries()) {
         await withPages(view, 'F2 ' + name + ' history ' + index, (page, visit) =>
           readReply(page, view, visit, window, index),

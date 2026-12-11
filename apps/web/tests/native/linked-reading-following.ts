@@ -130,18 +130,24 @@ export async function followAndReturn(
     await page.locator(`#post-${target.firstPost.id}`).waitFor({ state: 'visible' });
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   });
-  await step('thread-upvote', async () => {
-    const choice = page
-      .locator(`#post-${target.firstPost.id} [data-slot="reactions"] button[aria-label^="Upvote"]`)
-      .first();
-    await clickVote(page, choice, device);
-    const current = await nativeFollowingJson<{ thread: { viewerReaction: string | null } }>(
-      stack,
-      'bob',
-      `/v1/threads/${target.id}`,
-    );
-    expect(current.thread.viewerReaction).toBe('upvote');
-  });
+  let voteFailure: unknown;
+  try {
+    await step('thread-upvote', async () => {
+      const choice = page
+        .locator(`#post-${target.firstPost.id} [data-slot="reactions"] button[aria-label^="Upvote"]`)
+        .first();
+      await clickVote(page, choice, device);
+      const current = await nativeFollowingJson<{ thread: { viewerReaction: string | null } }>(
+        stack,
+        'bob',
+        `/v1/threads/${target.id}`,
+      );
+      expect(current.thread.viewerReaction).toBe('upvote');
+    });
+  } catch (error) {
+    // A vote failure must not erase the independent Back, focus and scroll observations.
+    voteFailure = error;
+  }
   await step('back-to-voted-thread', async () => {
     await page.goBack({ waitUntil: 'commit' });
     await first();
@@ -153,8 +159,9 @@ export async function followAndReturn(
       'linked-reading-return',
       JSON.stringify({ device, visit, before, after, deltaPx: after.top - before.top }),
     );
-    await selected.first().waitFor({ state: 'visible' });
+    if (!voteFailure) await selected.first().waitFor({ state: 'visible' });
     expect(after.inView).toBe(true);
     if (before.focused) expect(after.focused).toBe(true);
+    expect(voteFailure).toBeUndefined();
   });
 }
