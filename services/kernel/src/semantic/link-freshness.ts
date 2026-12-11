@@ -38,25 +38,23 @@ export async function pendingMergeSources(
   members: readonly string[],
   deadline = deadlineFor(FRESHNESS_WAIT_MS),
 ): Promise<string[]> {
-  const groups = new Map<number, string[]>();
+  const routes: number[] = [];
+  const ids: string[] = [];
   for (const id of new Set(members)) {
     const route = routeOf(id);
     if (route === null) continue;
-    const partition = partitionOf(route);
-    const group = groups.get(partition) ?? [];
-    group.push(id);
-    groups.set(partition, group);
+    routes.push(route);
+    ids.push(id);
   }
-  const pending: string[] = [];
-  for (const [partition, group] of groups) {
-    const found = await withReadTransaction(
-      pool,
-      async (client) => readProjectionPending.run(client, { partition_no: partition, members: group }),
-      deadline,
-    );
-    pending.push(...found.map((row) => row.member_id));
-  }
-  return pending;
+  if (!ids.length) return [];
+  // Read all scanned holders on one fresh snapshot per poll. A page can
+  // span as many source homes as rows even when every link has settled.
+  const pending = await withReadTransaction(
+    pool,
+    (client) => readProjectionPending.run(client, { routes, members: ids, partition_nos: routes.map(partitionOf) }),
+    deadline,
+  );
+  return pending.map((row) => row.member_id);
 }
 
 type Behind = Awaited<ReturnType<typeof readLinkCheckpoint.run>>[number];

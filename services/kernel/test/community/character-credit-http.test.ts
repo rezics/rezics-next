@@ -1,5 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import type { Account } from '../../../../specs/community-driver.ts';
+import readPending from '../../src/semantic/merge-read-projection-pending.sql';
+import readRelated from '../../src/semantic/read-subject-related-states.sql';
 import { bootstrapProfile } from '../../src/presentation/profiles.ts';
 import { platformProfile } from '../../src/presentation/setup.ts';
 import { settleJourneyEffects } from '../performance/support/settle-journey-effects.ts';
@@ -73,15 +75,14 @@ test('readers browse a Character’s linked works in both directions and immedia
             pageOffset = observer.records.length;
           await open(actor, language);
           const end = performance.now();
-          const related = observer.records
-            .slice(offset, pageOffset)
-            .filter(({ statement }) => statement.includes('read-subject-related-states.sql'));
+          const statements = observer.records.slice(offset, pageOffset);
           samples.push([
             linked - start,
             pageOffset - offset,
             end - linked,
             observer.records.length - pageOffset,
-            related.length,
+            statements.filter(({ statement }) => statement === readRelated.sql).length,
+            statements.filter(({ statement }) => statement === readPending['~standard'].query.text).length,
           ]);
         }
       } finally {
@@ -99,6 +100,9 @@ test('readers browse a Character’s linked works in both directions and immedia
           }),
         );
       }
+      // One related visibility batch and one pending-merge probe even
+      // when each work belongs to a different partition.
+      for (const sample of samples) expect(sample.slice(4)).toEqual([1, 1]);
     }
   };
   await visit();

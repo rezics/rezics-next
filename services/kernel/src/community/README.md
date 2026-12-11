@@ -460,6 +460,15 @@ be read. A `realm_ban` denial applies to `realm:participate` even when the Realm
 current command to target that exact Realm. `updateRealm` calls it after moving the head
 when the new visibility is protected, in the same transaction as `realm.updated`.
 
+A protected join mints its command time before restoring current consent. A competing
+join with a later time can install the shared group role first. On the first collision
+with the exact role interval or open key during that installation, the command rolls
+back and starts a new attempt at a fresh time under its original deadline. The retry
+must restore the initiator, authorize the operation, and verify the ban, reservation
+and transition proof again. A second conflict or lost authority refuses publication.
+[Membership checks](../../test/community/membership.test.ts) exercise reverse commit
+order, consent loss, a future interval and exact receipt replay.
+
 The native membership `roleReader.work` and `roleReader.batchWork` implement Access's
 optional six-axis work producer contract at the existing role SQL dispatches. They
 support routed pairs at finite ISO instants; batch supports unique pairs for at most
@@ -867,6 +876,15 @@ return `202 { workflowId }`. Protected Realms require manager admission via `POS
 The durable join step can add the corresponding Realm follow. An explicit unfollow takes precedence over an
 implied follow when a later join settles. Leaving or manager removal preserves the existing follow. A ban can remove a membership-implied follow without altering an explicit follow.
 Roles alone create neither membership nor a My Realms entry.
+
+The first protected joins can reach publication in reverse permission-time order. A losing first installation
+of the shared member role retries the whole command once on its exact grant constraint, under the original
+deadline. The retry restores current initiator consent, membership, grants and ban checks. A persistent conflict
+or revoked permission still refuses publication. Ban publication and its receipt replay pass the actual Realm
+and publication transaction to [Accounts](../access/README.md#membership-work) for follow cleanup.
+[Native role races](../../test/community/membership.test.ts) and
+[protected membership visits](../../test/community/membership-publication-authority.test.ts) exercise the grant,
+terminal release, replay and independent explicit follow.
 
 After accepted self-join or leave, Web refreshes `GET /v1/realms/{realmId}/members/me` and
 `GET /v1/realms/{realmId}/participation` at most four times per refresh. An unsettled result retains a pending

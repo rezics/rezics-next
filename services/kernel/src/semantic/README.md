@@ -947,6 +947,16 @@ values. Resolution diagnostics retain a separate bounded 12-row Global preview f
 Stored Global counters support internal queries. Public relation counts require complete current
 proof under the [aggregate disclosure contract](aggregate-disclosure.md).
 
+A non-Global Subject preview with multiple relation properties checks receiver coverage for
+every property before reading the holder. In the authorized holder snapshot,
+`read-subject-property-sources.sql` seeks the Global and selected Context ranges plus the current
+reader's private disclosure keys. A moderator's private probe covers the whole holder. An absent
+property skips that preview's ordered merge and private page. Every positive property still uses
+the current statements, audience, source checks and resolution diagnostics. No negative survives
+this snapshot. Scalar selections and the Global visitor path are independent.
+[Mounted Context and private assertion checks](../../test/community/character-context-http.test.ts)
+also hold one reader open during a local adoption.
+
 A source relation is mapped to a release property only after its direction has been checked against the source's documentation and at least one known record. A source relation that no existing standard term expresses gets a `rezics:` term with its own inverse, labels and group; it is never dropped because no Wikidata property matches, and it is never mapped to a looser term that changes its meaning.
 
 An importer turns a source's subject-to-subject relations into these statements on the native subjects; it never keeps them as descriptive records about the source, which no relation read would see.
@@ -2589,6 +2599,14 @@ The global Context is inserted once by migration; native Context reads and disco
 - Touches: one index range on the anchor's partition (`s + 1` rows, or at most `4s + 1` under a type filter), one pending-merge index probe for the scanned holder ids, one counter probe, and the shared subject-summary reads for holders on the page. Type counts add a separate sample of at most 1,000 index rows.
 - Bound: rows O(s) (O(s + 1,000) with type counts), blocks O(s + log N), summary statements O(partitions touched), independent of in-degree. For i ≤ s returned holders, the summary fill adds O(i × (labels + 65)) rows and O(i × (labels + 65) log N) blocks in bounded per-partition reads; selected-cover costs are derived below. Access authorization retains its existing per-related-subject cost. Subjects without a visible summary are omitted without changing counts.
 - Growth check: `test/semantic/growth-inverse-pages.test.ts`: `an inverse page examines the same rows whatever the anchor's in-degree`.
+
+Each pending-merge poll addresses the distinct scanned holder IDs by their own route and partition in one
+bounded snapshot. The pending set is read again after a wait. It never supplies an authorization decision
+or a cached answer across polls. A pending move still requires a new page read and current issuer and audience
+checks. [Merge and revocation tests](../../test/semantic/freshness-evidence.test.ts) cover a retry across two
+homes and authority loss during a wait. [Character credit visits](../../test/community/character-credit-http.test.ts)
+hold the approved evidence and page size fixed while the number of visible works grows from one to eight.
+Each settled visit reads pending members once, regardless of the number of holder homes.
 
 ### Forward relation page
 
