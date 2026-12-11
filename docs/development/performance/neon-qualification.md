@@ -6085,6 +6085,39 @@ thresholds. Its measurements qualify C only.
 [SSH probe](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/probe-ssh.ts) ·
 [C fallback run log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/cc8bdbce28c3b50f85fbe7e22a58a91372e86ba8/native-c.log)
 
+C `mxj3cvum-819e3627` verified the 17 serving inputs on the
+same pinned revision and passed the mounted case with 173
+assertions. All 20,000 scheduled originals were issued and
+settled. Exact Detail bodies, Search order and exhaustion
+were checked on the successful journeys. Timely correct
+throughput remains below 750/150/100.
+
+| Operation | Offered | Correct RPS | Correct after window | Failed | Unissued | Planned-arrival p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Detail | 15,000 | 157.70 | 39 | 11,807 | 0 | Unavailable |
+| Search | 3,000 | 9.65 | 13 | 2,794 | 0 | Unavailable |
+| Create | 2,000 | 2.00 | 10 | 1,950 | 0 | Unavailable |
+
+The Search first page recorded 2,429 Normal entry refusals,
+including 36 displacements, and 31 `index_not_ready` responses.
+Both indexes contained all 50 originally acknowledged durable
+Creates and replay returned the same response. The standard
+visibility canary reached Discovery in 3.486 seconds and Subject
+in 15.970 seconds.
+
+Across the 20 in-offer samples, Discovery peaked at 56 pending
+positions and an oldest age of 2.286 seconds. Subject peaked
+at 59 and 2.994 seconds. At client drain, Discovery held 69
+at 1.774 seconds and Subject held 83 at 2.711 seconds. Both
+queues were empty 10.289 seconds after that snapshot.
+The native command ran for 979.71 seconds, including 353.73
+seconds of cold SQL analysis. Dependency preparation used
+87.35 seconds on C.
+[C exact-source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/cc8bdbce28c3b50f85fbe7e22a58a91372e86ba8/native-c.jsonl) ·
+[C fixed-arrival grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/cc8bdbce28c3b50f85fbe7e22a58a91372e86ba8/grade.json) ·
+[C queue observations](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/cc8bdbce28c3b50f85fbe7e22a58a91372e86ba8/queue-summary.md) ·
+[C mixed fixture summary](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/cc8bdbce28c3b50f85fbe7e22a58a91372e86ba8/artifacts/candidate/summary.json)
+
 ### Recheck a settled Book cut within the retained request
 
 A `mxeq4jtr-c9494d33` reran the isolated mixed schedule with a
