@@ -16831,13 +16831,6 @@ CREATE UNIQUE INDEX facet_population_successor ON semantic.facet_population_fron
 
 
 --
--- Name: fact_compact_candidate; Type: INDEX; Schema: semantic; Owner: -
---
-
-CREATE INDEX fact_compact_candidate ON semantic.fact USING btree (route, subject_id, statement_id, log_seq DESC) WHERE ((kind = 'statement'::text) AND (operation = 'assert'::text) AND (statement_id IS NOT NULL));
-
-
---
 -- Name: fact_current_relation_key_seek; Type: INDEX; Schema: semantic; Owner: -
 --
 
@@ -16890,7 +16883,7 @@ CREATE INDEX fact_selected_follows_slots ON semantic.fact USING btree (route, su
 -- Name: fact_statement_identity; Type: INDEX; Schema: semantic; Owner: -
 --
 
-CREATE INDEX fact_statement_identity ON semantic.fact USING btree (route, subject_id, statement_id, log_seq DESC) WHERE ((kind = 'statement'::text) AND (statement_id IS NOT NULL));
+CREATE INDEX fact_statement_identity ON semantic.fact USING btree (route, subject_id, statement_id, log_seq DESC) INCLUDE (operation) WHERE ((kind = 'statement'::text) AND (statement_id IS NOT NULL));
 
 
 --
