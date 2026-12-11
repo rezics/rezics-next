@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
+import { settleJourneyEffects } from '../performance/support/settle-journey-effects.ts';
 import type { Account, CommunityDriver, Fixture, Method, Realm } from '../../../../specs/community-driver.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import {
@@ -29,6 +30,9 @@ let secrets: string[];
 beforeEach(async () => {
   driver = await createCommunityDriver();
   fixture = await driver.provision();
+  // The fixture Book links to its author. Settle that projection before taking
+  // the evidence snapshot for the publication permission matrix.
+  await settleJourneyEffects();
   personas = [
     { name: 'anonymous', actor: null, protectedRead: false },
     { name: 'member', actor: fixture.member, protectedRead: true },
@@ -60,12 +64,16 @@ beforeEach(async () => {
     'semantic.subject',
   ])
     expect(tables.map((table) => table.name)).toContain(name);
-  // Compare complete rows, including edits to existing rows, in one SQL snapshot.
+  // In this isolated database each visible PostgreSQL row version is identified
+  // by its physical table, tuple address and inserting transaction. Compare every
+  // version in one snapshot, including same-value updates. Fixed-width fields
+  // avoid hashing or serializing the contents of grants and workflow inputs.
   snapshotSql =
     tables
       .map(
         (table) => `SELECT '${table.name}' AS name,
-        coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text), '[]'::jsonb) AS rows
+        coalesce(string_agg(oidsend(t.tableoid) || tidsend(t.ctid) || xidsend(t.xmin),
+          ''::bytea ORDER BY t.tableoid, t.ctid), ''::bytea) AS versions
         FROM ${table.quoted} t`,
       )
       .join(' UNION ALL ') + ' ORDER BY name';
@@ -92,7 +100,7 @@ async function json<T>(response: Response, status: number): Promise<T> {
   return response.json() as Promise<T>;
 }
 const pathOf = (realm: Realm) => `/v1/realms/${realm.realmId}/publications`;
-const snapshot = () => queryCommunityDatabase<{ name: string; rows: unknown[] }>(snapshotSql);
+const snapshot = () => queryCommunityDatabase<{ name: string; versions: Buffer }>(snapshotSql);
 
 async function identity() {
   return (await snapshot()).filter(

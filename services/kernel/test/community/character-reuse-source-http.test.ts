@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
+import { settleJourneyEffects } from '../performance/support/settle-journey-effects.ts';
 import { bootstrapProfile } from '../../src/presentation/profiles.ts';
 import { platformProfile } from '../../src/presentation/setup.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -65,7 +66,7 @@ test('withdrawing cited support hides that evidence in all readings without chan
   const first = await adoptCharacter(driver, owner, characterId, 'Reading club');
   const second = await adoptCharacter(driver, owner, characterId, 'Character archive');
   await selectStatement(driver, characterId, owner, second.realm.contextId, candidate, property);
-  await driver.settle();
+  await settleJourneyEffects();
   const read = async (withdrawn: boolean) => {
     const checkEvidence = (dto: unknown) => {
       const wire = JSON.stringify(dto);

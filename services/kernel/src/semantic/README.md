@@ -969,6 +969,14 @@ Decision: Labelled forward and property-filtered inverse windows retain the exac
 
 `GET /v1/subjects/:id/links` retains the cross-property listing and response shape when `property` is absent. A property page accepts `filter` (one subject id across its declared qualifiers), `type` (a type CURIE, including its subtypes in the active release), `limit` (1–100, default 20), and an opaque `cursor`. Cursors bind the anchor, property, filter, type and the reader's ordered language ranges. Every returned link includes the holder's shared display summary; compatibility `type` and `label` fields copy its values. Summary labels follow the shared label rule below, including the original-language fallback, without reading unrelated facts.
 
+On links, relations and the Subject graph, the installed Access reader prepares one `subject:read` policy
+for a selected summary set under the existing request permit. Each summary snapshot verifies the current
+related Subject visibility and role grants in groups of at most 200 routed identities. Each new snapshot or
+changed representative selection needs its own decisions. The foreground Subject keeps its separate
+eligibility, freshness and cursor checks. An adapter without native batch authority retains per-item checks.
+The [Character credit test](../../test/community/character-credit-http.test.ts) exercises both languages,
+guest and signed-in reads, and a work takedown while the inverse projection is stale.
+
 Every module embedding a chosen subject label uses `languageRanges` and `chooseLabel` from `language.ts`, including inverse and forward pages, previews and `readSubjectSummaries`. Reads returning all labels retain that shape. The label choice rule is:
 
 1. Parse the whole `Accept-Language` list in descending q order, preserving header order for ties. Ignore malformed entries, q=0 and `*`; put a valid explicit `language` query tag first and keep at most 16 ranges, including that override.

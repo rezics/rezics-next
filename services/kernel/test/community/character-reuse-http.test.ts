@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
+import { settleJourneyEffects } from '../performance/support/settle-journey-effects.ts';
 import { slug } from '@rezics/definitions/slug';
 import type { Account, Realm, ThreadPage } from '../../../../specs/community-driver.ts';
 import type { Candidate, Subject } from '../../../../specs/semantic-driver.ts';
@@ -39,7 +40,7 @@ test('a visitor can read a cited Character before two independent Realms adopt i
       realms: { id: string; title: string; official: boolean; includeInFeed: boolean }[];
       next: string | null;
     }>(driver, { method: 'GET', path: directoryPath + query, actor });
-  await driver.settle();
+  await settleJourneyEffects();
   expect(await queryCommunityDatabase('SELECT realm_id FROM community.realm LIMIT 1')).toEqual([]);
   const original = await readCharacter(driver, characterId);
   expect(original).toMatchObject({
@@ -170,7 +171,7 @@ test('a visitor can read a cited Character before two independent Realms adopt i
     const { realm, publication } = await adoptCharacter(driver, owner, characterId, title);
     expect(publication).toMatchObject({ verdict: 'adopt', subjectId: characterId, realmId: realm.realmId });
     realms.push(realm);
-    await driver.settle();
+    await settleJourneyEffects();
     await sample();
     await verifyWork();
     return { realm, publication };
@@ -250,7 +251,7 @@ test('a visitor can read a cited Character before two independent Realms adopt i
   await visibleAlias(one.realm.contextId, statementId);
   await visibleAlias(two.realm.contextId, statementId);
   await selectStatement(driver, characterId, owner, two.realm.contextId, statementId);
-  await driver.settle();
+  await settleJourneyEffects();
   const footprint = async () =>
     (
       await queryCommunityDatabase<{
@@ -267,7 +268,7 @@ test('a visitor can read a cited Character before two independent Realms adopt i
       )
     )[0]!;
   await grantCharacterContribution(driver, subjectOwner, owner);
-  await driver.settle();
+  await settleJourneyEffects();
   const before = await footprint();
   const measured = async <T>(operation: () => Promise<T>) => {
     const offset = observer.records.length;
@@ -312,7 +313,7 @@ test('a visitor can read a cited Character before two independent Realms adopt i
       return performance.now() - acceptedAt;
     }),
   );
-  const drain = await measured(() => driver.settle());
+  const drain = await measured(() => settleJourneyEffects());
   const after = await footprint();
   expect(after).toMatchObject({
     character: before.character + 3,

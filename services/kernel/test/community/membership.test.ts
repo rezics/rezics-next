@@ -18,6 +18,7 @@ import {
 } from '../../src/community/membership.ts';
 import { enqueueRealmJoin, enqueueRealmLeave, enqueueRealmRemoval } from '../../src/community/join.ts';
 import { createPool, withConnection } from '../../src/database/pool.ts';
+import { removeMembershipFollow } from '../../src/library/follows.ts';
 import { accessCheck, type Access, type AccountActor } from '../../src/request/access.ts';
 import { withRequestDeadline } from '../../src/request/deadline.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -110,6 +111,13 @@ async function install(memberRoute = 0x2140, visibility: 'public' | 'protected' 
        VALUES ($1,$2,$3,NULL,'Realm','',$7,$4,$5,$6)`,
       [route, realmId, realmRevision, GLOBAL_CONTEXT, at, managerId, visibility],
     );
+    // Leaving must take the same Realm ownership lock as a native Realm.
+    await connection.query(
+      `INSERT INTO access.resource_initialization
+         (route, resource_id, resource_type, creator_id, initialized_at)
+       VALUES ($1,$2,'community.realm',$3,$4)`,
+      [route, realmId, managerId, at],
+    );
     await connection.query('COMMIT');
   } catch (error) {
     await connection.query('ROLLBACK');
@@ -173,13 +181,16 @@ beforeAll(async () => {
     }),
   });
   roleReader = membership.roleReader;
-  runtime = await composeWork([createAccountsWorkModule({ realm: membership, access, authorize })], {
-    databaseUrl: url,
-    pool,
-    client,
-    env: { KERNEL_ROUTE_KEY: routeKey },
-    receiptKeys: testReceiptKeys(),
-  });
+  runtime = await composeWork(
+    [createAccountsWorkModule({ realm: membership, access, authorize, removeMembershipFollow })],
+    {
+      databaseUrl: url,
+      pool,
+      client,
+      env: { KERNEL_ROUTE_KEY: routeKey },
+      receiptKeys: testReceiptKeys(),
+    },
+  );
   await runtime.launch();
 }, 120_000);
 
@@ -670,7 +681,7 @@ function command(value: unknown): CommandResult {
 function ports() {
   return createMembershipWorkPorts(
     { pool, env: { KERNEL_ROUTE_KEY: routeKey } },
-    { realm: membership, access, authorize },
+    { realm: membership, access, authorize, removeMembershipFollow },
   );
 }
 

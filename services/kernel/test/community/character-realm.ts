@@ -1,4 +1,5 @@
 import { fromPlainText } from '@rezics/document';
+import { settleJourneyEffects } from '../performance/support/settle-journey-effects.ts';
 import type { Account, CommunityDriver, Publication, Realm, Thread } from '../../../../specs/community-driver.ts';
 import { characterRequest } from './character-journey.ts';
 
@@ -60,6 +61,6 @@ export async function discussCharacter(driver: CommunityDriver, actor: Account, 
     ).thread;
   const discussion = await thread('Why does Baoyu carry jade?', 'published');
   const privateDiscussion = await thread('Spoilers for next week', 'protected');
-  await driver.settle();
+  await settleJourneyEffects();
   return { discussion, privateDiscussion };
 }

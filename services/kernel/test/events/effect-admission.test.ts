@@ -68,9 +68,11 @@ const ownerEffect: Effect = {
   run: runOwnerItem,
 };
 
+const inlineId = 'fae75706-9860-4d77-bb05-1631b8b033fe';
 const legacyEffect: Effect = {
   name: 'legacy_record',
   types: [CREATED, REVISED],
+  isNoop: (event) => event.id === inlineId,
   async run(event) {
     legacyRuns.push(event.id);
   },
@@ -490,3 +492,67 @@ test.serial('lost CAS and crash replay keep processed owner items and determinis
   expect(restored?.state).toBe('processed');
   expect(restored?.changed_at.getTime()).toBe(new Date(missingTime).getTime());
 });
+
+test.serial(
+  'one inline no-op preserves the same event for other subscribers and the adjacent slot for dispatch',
+  async () => {
+    const partition = freshPartition();
+    const events = [inlineId, crypto.randomUUID()].map((id) => eventFor(id, new Date().toISOString()));
+    const envelope = { ...envelopeAt(partition, 1, 1n), events };
+    const id = (seq: number, name: string) => effectWorkflowId(envelope, seq, name);
+    const original = legacyEffect.isNoop!;
+    try {
+      // Registration seals the declaration before either phase.
+      legacyEffect.isNoop = () => true;
+      await withConnection(relayPool, async (client) => {
+        await client.query('BEGIN');
+        try {
+          await effects.admit!(client, [envelope]);
+          await client.query('COMMIT');
+        } catch (error) {
+          await client.query('ROLLBACK');
+          throw error;
+        }
+      });
+      await effects.enqueue([envelope]);
+    } finally {
+      legacyEffect.isNoop = original;
+    }
+    await Promise.all([
+      waitForWorkflow(id(0, ownerEffect.name)),
+      waitForWorkflow(id(1, ownerEffect.name)),
+      waitForWorkflow(id(1, legacyEffect.name)),
+    ]);
+    expect(await DBOS.getWorkflowStatus(id(0, legacyEffect.name))).toBeFalsy();
+    expect(ownerRuns.get(inlineId)).toBe(1);
+    expect(legacyRuns).not.toContain(inlineId);
+    expect(legacyRuns).toContain(events[1]!.id);
+    const rows = (
+      await admin.query(
+        'SELECT workflow_id, state FROM core.history_event_consumer WHERE partition_no=$1 ORDER BY event_seq,consumer',
+        [partition],
+      )
+    ).rows;
+    expect(rows).toEqual(
+      [0, 1].flatMap((seq) =>
+        [ownerEffect.name, legacyEffect.name].map((name) => ({ workflow_id: id(seq, name), state: 'completed' })),
+      ),
+    );
+  },
+);
+
+test.serial(
+  'an inline no-op cannot bypass native custody, owner admission, coordinate input or a dedicated queue',
+  () => {
+    const isNoop = () => true;
+    expect(() => registerEffects([{ ...ownerEffect, isNoop }])).toThrow('Invalid no-op declaration');
+    const native = { ...nativeEffect, isNoop };
+    expect(() => registerEffects([native])).toThrow('Invalid no-op declaration');
+    expect(() => registerEffects([{ ...legacyEffect, queue: 'governance', isNoop }])).toThrow(
+      'Invalid no-op declaration',
+    );
+    expect(() =>
+      registerEffects([{ ...legacyEffect, coordinateInput: { types: [CREATED], async run() {} }, isNoop }]),
+    ).toThrow('Invalid no-op declaration');
+  },
+);

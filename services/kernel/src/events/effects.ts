@@ -27,6 +27,9 @@ export type Effect = {
   delivery?: undefined;
   queue?: typeof MEDIA_QUEUE | 'governance';
   run(event: CloudEvent): Promise<void>;
+  /** A pure, replay-stable proof that this delivery has no work. A true result
+   * retains a completed consumer receipt and creates no workflow. */
+  isNoop?: (event: Readonly<CloudEvent>) => boolean;
   coordinateInput?: {
     types: readonly string[];
     run(event: EffectCoordinates): Promise<void>;
@@ -94,6 +97,7 @@ let compatibilityPool: Pool | undefined;
 export function registerEffects(effects: RegisteredEffect[], pool?: Pool): RegisteredEffects {
   const byName = new Map<string, RegisteredEffect>();
   const subscribers = new Map<string, RegisteredEffect[]>();
+  const noops = new Map<RegisteredEffect, NonNullable<Effect['isNoop']>>();
   for (const effect of effects) {
     if (!/^[a-z][a-z0-9_]{0,62}$/.test(effect.name)) throw new RangeError(`Invalid effect name: ${effect.name}`);
     if (byName.has(effect.name)) throw new RangeError(`Duplicate effect name: ${effect.name}`);
@@ -104,6 +108,20 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
       )
     )
       throw new TypeError(`Invalid coordinate-only events for effect ${effect.name}`);
+    if (effect.delivery === 'native' && 'isNoop' in effect)
+      throw new TypeError(`Invalid no-op declaration for effect ${effect.name}`);
+    if (effect.delivery !== 'native' && effect.isNoop !== undefined) {
+      if (
+        typeof effect.isNoop !== 'function' ||
+        effect.admit ||
+        effect.coordinateInput ||
+        effect.queue ||
+        ERASURE_LOCATOR_EFFECTS.has(effect.name) ||
+        effect.types.some((type) => isIdentityOriginalEffect(effect, { type }))
+      )
+        throw new TypeError(`Invalid no-op declaration for effect ${effect.name}`);
+      noops.set(effect, effect.isNoop);
+    }
     byName.set(effect.name, effect);
     for (const type of new Set(effect.types)) {
       if (type === 'com.rezics.history.minimized.v1') throw new TypeError('A minimized marker has no effect consumers');
@@ -114,6 +132,10 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
       subscribers.set(type, registered);
     }
   }
+
+  // Admission and dispatch consult the same sealed declaration. Already queued
+  // deliveries still execute the original run method on replay.
+  const isNoop = (effect: RegisteredEffect, event: CloudEvent) => noops.get(effect)?.(event) === true;
 
   const runEffect = DBOS.registerStep(
     async (name: string, event: CloudEvent | EffectCoordinates) => {
@@ -175,6 +197,20 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
         return left.index - right.index;
       });
     const pending: ConsumerReceipt[] = [];
+    const completed: string[] = [];
+    const flush = async () => {
+      await insertConsumerReceipts(client, pending);
+      pending.length = 0;
+      if (!completed.length) return;
+      // Also closes an exact receipt left open by a crash before enqueue.
+      // Terminal and transferred dispositions must survive redelivery.
+      await client.query(
+        `UPDATE core.history_event_consumer SET state='completed'
+          WHERE workflow_id=ANY($1::text[]) AND state='open'`,
+        [completed],
+      );
+      completed.length = 0;
+    };
     for (const { envelope } of orderedEnvelopes) {
       const position = envelope.position.toString();
       for (const [eventSeq, event] of envelope.events.entries()) {
@@ -188,17 +224,12 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
           ];
           if (!effect.admit) {
             pending.push(receipt);
-            if (pending.length === maxReceiptBatch) {
-              await insertConsumerReceipts(client, pending);
-              pending.length = 0;
-            }
+            if (isNoop(effect, event)) completed.push(receipt[4]);
+            if (pending.length === maxReceiptBatch) await flush();
             continue;
           }
           // The callback sees all preceding receipts and its own row before it can transfer native custody.
-          if (pending.length) {
-            await insertConsumerReceipts(client, pending);
-            pending.length = 0;
-          }
+          if (pending.length) await flush();
           await insertConsumerReceipts(client, [receipt]);
           await effect.admit(client, event);
           if (effect.delivery === 'native')
@@ -210,7 +241,7 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
         }
       }
     }
-    if (pending.length) await insertConsumerReceipts(client, pending);
+    if (pending.length) await flush();
   };
 
   // Independent native source and receiving commands finish before the generic consumer
@@ -248,7 +279,7 @@ export function registerEffects(effects: RegisteredEffect[], pool?: Pool): Regis
       for (const envelope of envelopes) {
         for (const [eventSeq, event] of envelope.events.entries()) {
           for (const effect of subscribers.get(event.type) ?? []) {
-            if (effect.delivery !== 'native') {
+            if (effect.delivery !== 'native' && !isNoop(effect, event)) {
               const jobs = partitions.get(envelope.partition) ?? [];
               jobs.push({ envelope, eventSeq, event, effect });
               partitions.set(envelope.partition, jobs);
