@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { Locator } from 'playwright';
 import { hostedOccurrenceId } from '../../src/studio/hosted-structure.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
-import { createPrepublishedReaderControl } from './hosted-book-journey-fixture.ts';
+import { createJourneyPost, createPrepublishedReaderControl } from './hosted-book-journey-fixture.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeWebStack } from './stack.ts';
 
@@ -13,7 +13,7 @@ let stack: NativeWebStack;
 let auth: NativeAuthStack;
 
 nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
-  stack = await startNativeWebStack({ localShowcaseBoardCreation: true, bundledClient: true });
+  stack = await startNativeWebStack({ bundledClient: true });
   auth = await startAuthStack(stack, { traceModules: true });
 });
 nativeAfterAll(lifecycle, 180_000);
@@ -67,27 +67,13 @@ nativeTest(
       'Read fixture opening',
     );
     const frenchDocument = fromPlainText(frenchText);
-    const source = admitted(
-      await author.threads.post(
-        {
-          boardId: thread.boardId,
-          title: frenchTitle,
-          body: frenchDocument,
-          licence: 'LicenseRef-rezics-terms',
-          subjectIds: [subjectId],
-          visibility: 'draft',
-        },
-        writeOptions(),
-      ),
-      201,
-      'Create private French source',
-    ).thread;
-    if (source.firstPost.availability !== 'available') throw new Error('The private French source has no saved body');
+    expect(thread.firstPost.id).toBe(control.opening.postId);
+    const source = await createJourneyPost(author, thread.placeId, subjectId, frenchTitle, frenchDocument);
     const french = {
-      threadId: source.id,
-      postId: source.firstPost.id,
-      revisionId: source.firstPost.revisionId,
-      sha256: source.firstPost.sha256,
+      threadId: source.threadId,
+      postId: source.postId,
+      revisionId: source.revisionId,
+      sha256: source.sha256,
     };
     const { threadId, postId, revisionId, sha256 } = control.chapter;
     const english = { threadId, postId, revisionId, sha256 };
