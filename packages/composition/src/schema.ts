@@ -22,7 +22,9 @@ function componentSchema(component: CompositionComponent): Record<string, unknow
     ...(source.properties ?? {}),
   };
   for (const slot of component.slots) properties[slot] = { type: 'array', items: { $ref: NODE } };
+  if (component.type === 'BookFeed') properties.source = properties.id;
   if (component.type === 'BookTabs') {
+    properties.active = properties.id;
     properties.children = {
       type: 'array',
       minItems: 2,

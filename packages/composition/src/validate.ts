@@ -311,7 +311,8 @@ function validateProps(
       if (!isBookTab(child)) add(join(children, index), 'invalid');
       else if (child.props.id === props.active) declared = true;
     }
-    if (!declared) add(join(pointer, 'active'), 'invalid');
+    if (!declared || typeof props.active !== 'string' || !NODE_ID.test(props.active))
+      add(join(pointer, 'active'), 'invalid');
   }
   if (component.type === 'TypeList' && Array.isArray(props.types)) {
     try {

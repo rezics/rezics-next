@@ -18,7 +18,6 @@ import {
   HREF_PATTERN,
   LOCALE_KEY_PATTERN,
   MAX_LOCALIZED_ENTRIES,
-  NODE_ID_PATTERN,
   PLAIN_TEXT_PATTERN,
   SUBJECT_ID_PATTERN,
   type SafetyKind,
@@ -189,7 +188,6 @@ export interface SchemaNode {
 
 const TYPE_NAME = /^[A-Z][A-Za-z0-9]{0,63}$/u;
 const closed = { additionalProperties: false } as const;
-const tabKey = Type.String({ minLength: 1, maxLength: 64, pattern: NODE_ID_PATTERN });
 export const MAX_BOOK_TABS = 8;
 
 function asSchema(schema: TSchema): SchemaNode {
@@ -247,7 +245,7 @@ function isSafeString(schema: SchemaNode): boolean {
 
 /** Every string this schema can accept is a safety string or a literal. `label` is `<Type>.<prop>`. */
 function assertAdmitted(schema: SchemaNode, label: string): void {
-  if (schema === publicFilterProp || schema === geoTypeListProp || schema === tabKey) return;
+  if (schema === publicFilterProp || schema === geoTypeListProp) return;
   if (safetyKind(schema) === 'localizedText') {
     if (!isLocalizedText(schema)) refuse(label);
     return;
@@ -653,7 +651,7 @@ export const platformRegistry = defineRegistry({
     bookFeedComponent,
     {
       type: 'BookTabs',
-      props: Type.Object({ title: localizedText({ maxLength: 120 }), active: tabKey }, closed),
+      props: Type.Object({ title: localizedText({ maxLength: 120 }), active: plainText({ maxLength: 64 }) }, closed),
       slots: ['children'],
     },
     {

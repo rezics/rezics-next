@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test } from 'bun:test';
+import { Compile } from 'typebox/schema';
 import { bundledRelease } from '../../definitions/src/bundled.ts';
 import {
   BookSelectionError,
   bookFeedFilter,
+  compositionSchema,
   MAX_BOOK_FILTERS,
   MAX_BOOK_GROUPS,
   MAX_BOOK_TABS,
@@ -262,4 +264,14 @@ test('all editorial slots share one UTC schedule and charge at most one selected
   expect(validateComposition(platformRegistry, page(first, daily('other', '2028-02-29')))).toEqual([
     { pointer: '/content/1/props/entries/0/day', code: 'duplicate' },
   ]);
+});
+
+test('the exported schema binds a tab to a bounded node key and retains the editor text control', () => {
+  const group = tabs('group', list('a'), list('b'));
+  const validator = Compile(compositionSchema(platformRegistry) as never);
+  expect(validator.Check(page(group))).toBe(true);
+  expect(validator.Check(page({ ...group, props: { ...group.props, active: 'a/b' } }))).toBe(false);
+  expect(validator.Check(page(tabs('group', list('a'))))).toBe(false);
+  const component = platformRegistry.components.find((item) => item.type === 'BookTabs');
+  expect(component?.props).toMatchObject({ properties: { active: { '~safety': 'plainText', maxLength: 64 } } });
 });
