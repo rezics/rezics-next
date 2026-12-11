@@ -36,6 +36,7 @@ import {
 import type { ReactNode } from 'react';
 import {
   createHomeFeedWindow,
+  followingEntryForReader,
   HOME_FEED_HISTORY_CURSOR_LIMIT,
   HOME_FEED_HISTORY_KEY,
   homeFeedHistoryState,
@@ -386,6 +387,7 @@ export function HomeFeedConsumer({
     const descriptor = homeFeedNavigationDescriptor(input, browser.location, locale);
     const state = homeFeedHistoryState(browser.history.state, descriptor);
     saveReadingEntry(browser, mode, state);
+    if (descriptor?.input.stream === 'following' && reader) followingEntryForReader(browser, reader, true);
   };
   // Store callbacks run after construction, when both independent selection stores exist.
   const questions = useState(() =>
@@ -626,11 +628,14 @@ export function HomeFeedConsumer({
     if (typeof globalThis.window === 'undefined') return;
     const browser = globalThis.window;
     const descriptor = readHomeFeedNavigationDescriptor(browser.history.state, browser.location, locale);
-    const selection = descriptor && (signedIn || descriptor.input.stream !== 'following') ? descriptor : undefined;
+    const following = descriptor?.input.stream === 'following';
+    const replaced = following && signedIn && reader && !followingEntryForReader(browser, reader);
+    const selection = following && (!signedIn || replaced) ? undefined : descriptor;
     const input = selection?.input ?? { stream: 'home' as const };
     if (
       (!descriptor && Object.hasOwn(browser.history.state ?? {}, HOME_FEED_HISTORY_KEY)) ||
-      (signedOut && !selection && descriptor?.input.stream === 'following')
+      (following && signedOut) ||
+      replaced
     ) {
       saveNavigation(input, 'replace');
     }
@@ -688,6 +693,7 @@ export function HomeFeedConsumer({
     if (!signedOut || signedIn || typeof globalThis.window === 'undefined') return;
     const browser = globalThis.window;
     const descriptor = readHomeFeedNavigationDescriptor(browser.history.state, browser.location, locale);
+    followingEntryForReader(browser, null);
     // Account resolution does not restart an active public selection.
     if (descriptor?.input.stream === 'following') restoreFromHistory(false);
   }, [signedOut, signedIn, locale]);
