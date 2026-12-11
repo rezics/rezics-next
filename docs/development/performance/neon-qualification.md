@@ -4747,6 +4747,73 @@ bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 450000
 [C native output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-scoped-seal/c-native.log) ·
 [C exact source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-scoped-seal/c-receipt.jsonl)
 
+### Batch the initial Page for a Book with statements
+
+The standard mixed Create includes a label, a keyword relation and a
+word-count statement. Its ordinary Page path used one initialization,
+three change inserts, three component writes, three dependency reads,
+one owner delta install and one publication update. The single-label
+native routine covers a different request shape.
+
+`2673849a234fc` and `b908b87fa8573` keep the initialized publication
+point and submit the new components, ordered changes, dependency rows
+and final point together. The initialized point remains held. The
+batch requires its exact empty state and no earlier native changes,
+components or dependency rows for that Subject. The general transition
+path still handles an existing point or prior intent. A hidden related
+target still records its dependency. The outbox emits the same owner
+key, version, time, event ID and position agreement through the
+existing event envelope. Only the related identity is read for this
+Page proof. Labels are outside its input.
+
+The isolated PostgreSQL 19 comparison used the installed schema
+definitions and the actual owner statements. Its two arms produced
+identical publication, change, component and dependency rows for two
+visible fields and one hidden relation. Both retained two publication
+writes, including both canonical generation advances. A point with
+existing native data refused the batch.
+
+The whole request still charges an accepted attempt independently of
+business rollback. A contended home can finish a current, receipt-only
+transaction, miss the exact receipt, wait, and then reauthorize on a
+fresh writer snapshot. The writer still records the native outbox
+position, checks its deferred effects and awaits durable COMMIT. These
+boundaries constrain further wire consolidation on both ordinary
+Create and replay.
+
+The first C check was cancelled after the isolated Reylo invocation
+identified a repeated named timestamp binding. PostgreSQL had accepted
+the same SQL with literal bindings. The corrected statement shares one
+binding inside the statement, and both the native parity comparison
+and isolated Reylo generation passed before a new C check was launched.
+[Page parity and trigger count](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-initial-page-batch/parity-result.log) ·
+[Disposable parity command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-initial-page-batch/run-page-parity.sh) ·
+[Native SQL generation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-initial-page-batch/reylo-test.log) ·
+[Original C cancellation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-initial-page-batch/binding-preflight/native-c.log) ·
+[Selected C command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-initial-page-batch/run-c.sh)
+
+C `mxj5482b-90f000d5` verified the corrected source
+`b908b87fa8573424317bcfb41fa6373637cf2c9b` and passed all three
+selected files with 675 assertions and zero reruns. The mounted
+birth case exercised the standard label, keyword and word-count
+payload. The fresh Page used the initialization and one grouped
+write. The preexisting-dependency control kept all three individual
+change writes and emitted the prior edge removal. Both persisted
+the ordered changes and the exact current owner event, and replay
+left the original Page intact. The HTTP checks also covered a
+contended home with revoked authority, commit acknowledgement
+and the deferred Source rollback. The mounted Book journey exercised
+exact first and retained pages, withdrawal, both publishers and
+recovery, with all three PostgreSQL durability settings on.
+
+The corrected run analyzed one changed SQL file and reused the
+other 2,523 analyses. Its native command took 436.327 seconds.
+The 12-to-two reduction covers Page persistence for the qualifying
+three-component birth. Fixed-arrival capacity on this source remains
+unmeasured.
+[Combined C native output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-initial-page-batch/native-c.log) ·
+[Exact source and terminal receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-initial-page-batch/native-c.jsonl)
+
 ### Single-A mix after Search opening and closing changes
 
 ```sh
