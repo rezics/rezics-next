@@ -20,6 +20,8 @@ const properties = ['schema:keywords', 'schema:genre'] as const;
 const schemeProperty = 'skos:inScheme';
 const zero = '00000000-0000-0000-0000-000000000000';
 const windowSize = 4;
+const pairLimit = 32;
+const pairLookahead = pairLimit + 1;
 export type BookClassificationSelection = {
   property: (typeof properties)[number];
   scheme: string;
@@ -279,9 +281,9 @@ async function validate(reader: Reader, selections: readonly BookClassificationS
   }));
   const rows = await reader.work.bounded(
     {
-      candidateKeys: 33,
+      candidateKeys: pairLookahead,
       nativePoints: 2 * requests.length,
-      nativeRows: 33 + requests.length,
+      nativeRows: pairLookahead + requests.length,
       statements: 8,
       emptySeeks: requests.length,
       bytes: 24576,
@@ -289,12 +291,17 @@ async function validate(reader: Reader, selections: readonly BookClassificationS
     () =>
       withReadTransaction(
         reader.pool,
-        (client) => readPairs.run(client, { requests: jsonParameter(requests), window_size: 33 }) as Promise<Raw[]>,
+        (client) =>
+          readPairs.run(client, {
+            requests: jsonParameter(requests),
+            per_request_limit: pairLookahead,
+            total_limit: pairLookahead,
+          }) as Promise<Raw[]>,
         reader.deadline,
       ),
   );
   if (rows.some((row) => !row.ready)) return unavailable();
-  if (rows.length > 32) return unavailable();
+  if (rows.length > pairLimit) return unavailable();
   const matches = rows.filter(validLink);
   if (!matches.length) return false;
   const { live, label } = await resolve(reader, matches);

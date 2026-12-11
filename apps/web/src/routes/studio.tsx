@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import * as v from 'valibot';
 import { readOwnedHostedBook } from '../studio/hosted-actions';
 import { hostedId } from '../studio/hosted-contract';
@@ -17,6 +17,7 @@ const searchSchema = v.pipe(
   v.strictObject({
     catalogueId: v.optional(hostedId),
     postId: v.optional(hostedId),
+    section: v.optional(v.picklist(['drafts', 'history', 'create'])),
     books: v.optional(v.literal('1')),
     append: v.optional(v.literal('1')),
     points: v.optional(v.literal('1')),
@@ -34,6 +35,10 @@ const searchSchema = v.pipe(
     cursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
     draftCursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(32768))),
   }),
+  v.check(
+    (value) =>
+      !value.section || !(value.catalogueId || value.postId || value.books || value.cursor || value.draftCursor),
+  ),
   v.check((value) => !(value.catalogueId && value.postId) && !(value.books && (value.catalogueId || value.postId))),
   v.check(
     (value) => !(value.append || value.points || value.prepare || value.import) || value.catalogueId !== undefined,
@@ -89,34 +94,19 @@ function StudioRoute() {
 
   // The mounted shell and this route share the browser session read. Start it before
   // loading the private workspace so an editor import cannot delay session observation.
-  const visit =
-    session.state === 'signed-in' ? (
-      <Suspense fallback={<StudioPreparing />}>
-        <StudioVisit
-          search={search}
-          owner={book?.ok ? book.value : undefined}
-          accountId={session.subject ?? null}
-          csrfToken={session.csrfToken}
-          locale={locale}
-        />
-      </Suspense>
-    ) : (
-      <StudioPreparing />
-    );
-
-  if (search.catalogueId || search.books) return visit;
-
-  return (
-    <div className="mx-auto w-full max-w-screen-2xl px-4 py-6">
-      <nav
-        className="mb-3 flex flex-wrap items-center justify-end"
-        aria-label={m.studio_account_sections({}, { locale })}
-      >
-        <Link className="studio-skip" to="/studio" search={{ books: '1' }}>
-          {m.studio_account_open_books({}, { locale })}
-        </Link>
-      </nav>
-      {visit}
-    </div>
+  // Preparation updates its own stage locator while the same command and recovery visit stay mounted.
+  return session.state === 'signed-in' ? (
+    <Suspense fallback={<StudioPreparing />}>
+      <StudioVisit
+        key={JSON.stringify([session.subject, locale, { ...search, stageId: undefined }])}
+        search={search}
+        owner={book?.ok ? book.value : undefined}
+        accountId={session.subject ?? null}
+        csrfToken={session.csrfToken}
+        locale={locale}
+      />
+    </Suspense>
+  ) : (
+    <StudioPreparing />
   );
 }

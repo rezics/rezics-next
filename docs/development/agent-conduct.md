@@ -48,7 +48,7 @@ outcome changes to the decision owner. [Delivery efficiency](efficiency.md)
 - Research before designing abstractions shared by two or more Goals, security, identity, money, data integrity,
   public contracts and formats, performance-critical structures and hard-to-reverse changes.
 - Owners inspect their references. Use one researcher from the authorized Codex pool for a named decision by default.
-  Justify additional research. Native subagents and authorized Grok CLI share the unit worktree.
+  Justify additional research. Native subagents share the unit worktree.
   [Ownership and modeling](ownership.md#from-brief-to-delivery)
 - Brief the decision, evidence, competing hypotheses, evaluation requirements and deliverable. Measure where possible,
   cite retrieved sources, state confidence and identify what would change the recommendation.

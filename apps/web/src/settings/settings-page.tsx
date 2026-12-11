@@ -18,10 +18,12 @@ import {
   useRef,
   useSyncExternalStore,
   useCallback,
+  type ComponentType,
   type MouseEventHandler,
   type ReactNode,
 } from 'react';
-import { useLocation, useRouter } from '@tanstack/react-router';
+import { ArrowLeft, CircleUserRound } from 'lucide-react';
+import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -52,9 +54,13 @@ import { AccountSafetyCard, AccountSafetySection } from './account-safety';
 import { PaymentMethodsLink } from '../checkout/payment-methods/settings-link';
 import { ContributionProgressSettings } from '../features/engagement/progression-settings';
 import { ProposalRecoverySettings } from '../features/catalogue/proposal-recovery-view';
-import { ManagedAccountsSection } from './managed-accounts';
-import type { ManagedAccountsIO } from './managed-accounts-read';
-import { SectionsNavigation, settingsSections, type SettingsSection } from './sections-navigation';
+import {
+  SectionsNavigation,
+  selectedSettingsSection,
+  settingsSections,
+  type SettingsSection,
+  type SettingsWorkspaceProps,
+} from './sections-navigation';
 import { ManagedAccountDetail } from './managed-account-detail';
 import { managedAccountTarget, managedAccountsBackHref } from './managed-account-detail-read';
 import { readSettingsPage, saveNotifications, savePreferences } from './actions';
@@ -85,6 +91,11 @@ type PreferenceIO = {
   ) => ReturnType<NotificationEditorIO['save']>;
 };
 
+function accountsDirectoryHref(href: string) {
+  const url = new URL(managedAccountsBackHref(href), 'https://rezics.local');
+  return url.pathname.replace(/\/settings\/?$/, '/accounts') + url.search;
+}
+
 export function ManagedAccountSelectionUnavailable({
   backHref,
   onBack,
@@ -98,7 +109,7 @@ export function ManagedAccountSelectionUnavailable({
         <a
           className={cn(
             buttonVariants({ variant: 'link' }),
-            'h-auto min-h-7 max-w-full justify-start whitespace-normal break-words',
+            'h-auto min-h-11 max-w-full justify-start whitespace-normal wrap-anywhere',
           )}
           href={backHref}
           onClick={onBack}
@@ -213,7 +224,7 @@ function SettingsFailure({
             <Button
               type="button"
               variant="outline"
-              className="h-auto max-w-full whitespace-normal break-words text-start min-h-7"
+              className="h-auto max-w-full whitespace-normal wrap-anywhere text-start min-h-11"
               disabled={waiting}
               onClick={onRetry}
             >
@@ -238,14 +249,13 @@ function RetainedSettingsPanel({
 }) {
   // Notification forms must exist in the first HTML for no-JavaScript save; other jobs stay lazy.
   const [visited, setVisited] = useState(selected || id === 'notifications');
-  const [hydrated, setHydrated] = useState(false);
+  const hydrated = useSettingsHydrated();
   const previous = useRef(selected);
   const panel = useRef<HTMLDivElement>(null);
   const lastFocus = useRef<HTMLElement | null>(null);
   const sectionFocus = useSettingsSectionFocus();
   if (selected && !visited) setVisited(true);
   useLayoutEffect(() => {
-    setHydrated(true);
     if (selected && !previous.current) {
       const heading = panel.current?.querySelector<HTMLElement>('h2, [data-settings-focus-region]') ?? panel.current;
       const returned = panel.current?.querySelector<HTMLElement>('[data-settings-return-focus]');
@@ -350,7 +360,7 @@ export function SettingsWatchesOwner({
 function SettingsSections({
   page,
   csrfToken,
-  managedAccountsIO,
+  Workspace,
   watchesIO,
   mutedDiscussionsIO,
   preferenceIO,
@@ -362,7 +372,7 @@ function SettingsSections({
 }: {
   page: Extract<SettingsPage, { signedIn: true }> & { accountId: string };
   csrfToken: string | null;
-  managedAccountsIO?: ManagedAccountsIO | undefined;
+  Workspace?: ComponentType<SettingsWorkspaceProps> | undefined;
   watchesIO?: WatchManagementIO | undefined;
   mutedDiscussionsIO?: MutedDiscussionsIO | undefined;
   preferenceIO: PreferenceIO;
@@ -372,6 +382,8 @@ function SettingsSections({
   ShelfCard?: typeof BoundShelfPreferencesCard;
   PrivacySection?: typeof BoundCollectionPrivacySection;
 }) {
+  const { PageHeading } = useSettingsShell();
+  const hydrated = useSettingsHydrated();
   const collectionsAdmission = useSettingsOperationAdmission('account.collections');
   const collectionsAdmitted = collectionsAdmission === 'available';
   const verificationAdmitted = useSettingsOperation('agent_verification.request');
@@ -410,7 +422,7 @@ function SettingsSections({
   // Native management GET independently authorizes direct selections; URL identity grants no access.
   const managedTarget = requestedManagedTarget ?? undefined;
   const managedSelectionUnavailable = requestedManagedTarget !== undefined && managedTarget === undefined;
-  const managedBackHref = managedAccountsBackHref(location.publicHref);
+  const managedBackHref = accountsDirectoryHref(location.publicHref);
   const returnToManagedDirectory: MouseEventHandler<HTMLAnchorElement> = (event) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
     event.preventDefault();
@@ -421,21 +433,19 @@ function SettingsSections({
       setVersion((current) => Math.max(current, page.preferences.version));
   }, [page, owner]);
   const sections = settingsSections({
-    display: true,
     notifications: 'preferences' in page,
     collections: collectionsAdmitted,
     verification: showVerification,
     readingState: 'preferences' in page ? undefined : page.state,
   });
-  const hash = new URL(location.publicHref, 'https://rezics.local').hash.slice(1);
-  const notificationTarget = notificationPreferenceTarget(location.publicHref);
-  // Query-only managed links are also destinations; an explicit category still permits navigating away.
-  const selected =
-    sections.find((section) => section.id === hash)?.id ??
-    (!hash && managedTarget !== undefined ? 'account' : 'reading');
+  // A fragment is never sent to the server. Wait for hydration before applying it to the shared HTML.
+  const hash = hydrated ? new URL(location.publicHref, 'https://rezics.local').hash.slice(1) : '';
+  const notificationTarget = hydrated ? notificationPreferenceTarget(location.publicHref) : undefined;
+  const current = selectedSettingsSection(sections, hash, hydrated && requestedManagedTarget !== undefined);
+  const selected = current.id;
   const panels: Record<SettingsSection['id'], ReactNode> = {
     reading: (
-      <section id="reading" aria-labelledby="settings-reading-heading" className="scroll-mt-6">
+      <section id="reading" aria-labelledby="settings-reading-heading" className="scroll-mt-20">
         {'preferences' in page ? (
           <ReadingNavigation csrfToken={csrfToken}>
             <ReadingCard
@@ -478,7 +488,7 @@ function SettingsSections({
     search: <SearchPreferences />,
     notifications:
       'preferences' in page ? (
-        <section id="notifications" aria-label={m.inbox_notification_preferences()} className="scroll-mt-6">
+        <section id="notifications" aria-label={m.inbox_notification_preferences()} className="scroll-mt-20">
           {page.page && page.notifications ? (
             <NotificationsCard
               key={csrfToken}
@@ -506,7 +516,7 @@ function SettingsSections({
                     <Button
                       type="button"
                       variant="outline"
-                      className="h-auto max-w-full whitespace-normal break-words text-start min-h-7"
+                      className="h-auto max-w-full whitespace-normal wrap-anywhere text-start min-h-11"
                       onClick={() => void router.invalidate()}
                     >
                       {m.settings_retry()}
@@ -523,17 +533,17 @@ function SettingsSections({
     ),
     privacy: <PrivacySection />,
     verification: (
-      <section id="verification" aria-label={m.settings_verification_heading()} className="scroll-mt-6" tabIndex={-1}>
+      <section id="verification" aria-label={m.settings_verification_heading()} className="scroll-mt-20" tabIndex={-1}>
         <VerificationSection />
       </section>
     ),
     profile: (
-      <section id="profile" aria-label={m.settings_profile_heading()} className="scroll-mt-6">
+      <section id="profile" aria-label={m.settings_profile_heading()} className="scroll-mt-20">
         <ProfileSection content={content} />
       </section>
     ),
     'public-activity': (
-      <section id="public-activity" aria-label={m.settings_public_activity_heading()} className="scroll-mt-6">
+      <section id="public-activity" aria-label={m.settings_public_activity_heading()} className="scroll-mt-20">
         <PublicViewsSection mediaFailure={content.mediaFailure} />
       </section>
     ),
@@ -550,61 +560,132 @@ function SettingsSections({
         ) : managedSelectionUnavailable ? (
           <ManagedAccountSelectionUnavailable backHref={managedBackHref} onBack={returnToManagedDirectory} />
         ) : (
-          <>
-            <AccountSafetySection
-              state="signed-in"
-              accountId={page.accountId}
-              securityHref={page.securityHref}
-              renameAccount={page.renameAccount ?? null}
-              csrfToken={csrfToken}
-              onReload={() => window.location.reload()}
-            />
+          <AccountSafetySection
+            state="signed-in"
+            accountId={page.accountId}
+            securityHref={page.securityHref}
+            renameAccount={page.renameAccount ?? null}
+            csrfToken={csrfToken}
+            onReload={() => window.location.reload()}
+          >
             {selected === 'account' && (
               <>
                 <PaymentMethodsLink />
                 <ContributionProgressSettings accountId={page.accountId} csrfToken={csrfToken} />
-                <ProposalRecoverySettings accountId={page.accountId} csrfToken={csrfToken} locale={getLocale()} />
               </>
             )}
-          </>
+            <ProposalRecoverySettings accountId={page.accountId} csrfToken={csrfToken} locale={getLocale()} />
+          </AccountSafetySection>
         )}
-        <ManagedAccountsSection io={managedAccountsIO} initials={content.initials} />
       </section>
     ),
   };
+  const back = (
+    <Link
+      to="/accounts"
+      preload={false}
+      className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-md px-2 text-sm font-medium wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      <ArrowLeft className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+      {m.managed_title()}
+    </Link>
+  );
+  const navigation = (
+    <>
+      <div className="mb-3 border-b border-border pb-2">{back}</div>
+      <SectionsNavigation
+        sections={sections}
+        selected={selected}
+        onSelect={(id, event) => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+          event.preventDefault();
+          if (!owner.readCurrent()) return;
+          setSectionFocus(event.detail === 0 ? 'keyboard' : 'pointer');
+          void router.navigate({
+            unsafeRelative: 'path',
+            hash: id,
+            search: true,
+            resetScroll: id !== selected && event.detail !== 0,
+            hashScrollIntoView: false,
+          });
+        }}
+        admission={collectionsAdmission}
+      />
+    </>
+  );
   return (
     <SettingsReturnProvider initialProfile={profileReturn} sectionFocus={sectionFocus}>
-      <div className="grid gap-8 lg:grid-cols-[12rem_minmax(0,48rem)] lg:justify-center">
-        <SectionsNavigation
-          sections={sections}
-          selected={selected}
-          onSelect={(id, event) => {
-            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-            event.preventDefault();
-            setSectionFocus(event.detail === 0 ? 'keyboard' : 'pointer');
-            void router.navigate({
-              unsafeRelative: 'path',
-              hash: id,
-              search: true,
-              resetScroll: false,
-              hashScrollIntoView: false,
-            });
-          }}
-          admission={collectionsAdmission}
-        />
-        <div className="min-w-0">
-          {sections.map(({ id }) => (
-            <RetainedSettingsPanel key={id} id={id} selected={id === selected}>
-              {panels[id]}
-            </RetainedSettingsPanel>
-          ))}
+      <header className="min-w-0 space-y-2">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <PageHeading>{m.settings_heading()}</PageHeading>
+          {hydrated && Workspace ? <Workspace current={current.label}>{navigation}</Workspace> : null}
         </div>
+        <p className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+          <CircleUserRound aria-hidden="true" className="size-4 shrink-0" />
+          <span className="min-w-0 wrap-anywhere">
+            {m.managed_your_account()} · <bdi className="font-medium text-foreground">{page.accountId}</bdi>
+          </span>
+        </p>
+      </header>
+      {!hydrated ? (
+        <nav aria-label={m.settings_sections_label()} className="flex flex-wrap items-center gap-x-4">
+          {back}
+          {sections
+            .filter(({ id }) => id === selected || id === 'notifications' || id === 'account')
+            .map(({ id, label }) => (
+              <a
+                className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+                key={id}
+                href={`#${id}`}
+              >
+                {label}
+              </a>
+            ))}
+        </nav>
+      ) : !Workspace ? (
+        <nav aria-label={m.settings_sections_label()}>{navigation}</nav>
+      ) : null}
+      <div
+        className={cn(
+          'min-w-0 space-y-6 [&_h2]:scroll-mt-20 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:wrap-anywhere',
+          // With scripts off, native fragment navigation reveals one panel. Older browsers can read them all.
+          !hydrated &&
+            '[&:not(:has(:target))>:not(:first-child)]:hidden [&:has(:target)>:not(:target):not(:has(:target))]:hidden',
+        )}
+      >
+        {sections.map(({ id }) => (
+          <RetainedSettingsPanel key={id} id={id} selected={id === selected}>
+            {panels[id]}
+          </RetainedSettingsPanel>
+        ))}
+        {!hydrated ? (
+          <section id="account" aria-labelledby="settings-account-heading" className="scroll-mt-20">
+            {requestedManagedTarget !== undefined ? (
+              <ManagedAccountSelectionUnavailable backHref={managedBackHref} />
+            ) : (
+              <AccountSafetyCard
+                state="signed-in"
+                accountId={page.accountId}
+                securityHref={page.securityHref}
+                csrfToken={csrfToken}
+                onReload={() => window.location.reload()}
+              />
+            )}
+          </section>
+        ) : null}
       </div>
     </SettingsReturnProvider>
   );
 }
 
 const subscribeHydration = () => () => {};
+function useSettingsHydrated() {
+  return useSyncExternalStore(
+    subscribeHydration,
+    () => true,
+    () => false,
+  );
+}
 const serverSessionRead = () => undefined;
 const sessionRetries = new WeakMap<QueryClient, Promise<void>>();
 
@@ -653,14 +734,14 @@ export function SettingsSessionRecovery({
         <Button
           type="button"
           variant="outline"
-          className="h-auto max-w-full whitespace-normal break-words text-start min-h-7"
+          className="h-auto max-w-full whitespace-normal wrap-anywhere text-start min-h-11"
           disabled={pending}
           onClick={onRetry}
         >
           {m.settings_retry()}
         </Button>
       ) : null}
-      <div id="display" className="scroll-mt-6">
+      <div id="display" className="scroll-mt-20">
         <DisplayPreferences />
         {editorPreferences}
       </div>
@@ -681,7 +762,7 @@ export function SignedOutSettings({
 }) {
   return (
     <div className="space-y-8">
-      <div id="display" className="scroll-mt-6">
+      <div id="display" className="scroll-mt-20">
         <DisplayPreferences />
         {editorPreferences}
       </div>
@@ -695,7 +776,7 @@ function OwnedSettingsPage({
   page,
   csrfToken,
   preferenceIO,
-  managedAccountsIO,
+  Workspace,
   watchesIO,
   mutedDiscussionsIO,
   content,
@@ -706,7 +787,7 @@ function OwnedSettingsPage({
   page: Extract<SettingsPage, { signedIn: true }> & { accountId: string };
   csrfToken: string | null;
   preferenceIO: PreferenceIO;
-  managedAccountsIO?: ManagedAccountsIO | undefined;
+  Workspace?: ComponentType<SettingsWorkspaceProps> | undefined;
   watchesIO?: WatchManagementIO | undefined;
   mutedDiscussionsIO?: MutedDiscussionsIO | undefined;
   content: SettingsContentPort;
@@ -714,6 +795,7 @@ function OwnedSettingsPage({
   ShelfCard?: typeof BoundShelfPreferencesCard;
   PrivacySection?: typeof BoundCollectionPrivacySection;
 }) {
+  const { PageHeading } = useSettingsShell();
   const owner = useSettingsSessionOwner(csrfToken, page.accountId)!;
   const [returnEntry] = useState(() =>
     typeof globalThis.window === 'undefined'
@@ -725,7 +807,13 @@ function OwnedSettingsPage({
       window.history.replaceState(withoutSettingsWatchReturn(window.history.state), '', window.location.href);
     }
   }, [returnEntry]);
-  if (!owner.readCurrent()) return <SettingsSessionRecovery state="unavailable" onRetry={onRetry} />;
+  if (!owner.readCurrent())
+    return (
+      <>
+        <PageHeading>{m.settings_heading()}</PageHeading>
+        <SettingsSessionRecovery state="unavailable" onRetry={onRetry} />
+      </>
+    );
   return (
     <SettingsSessionContext.Provider value={owner}>
       <SettingsNavigationProvider>
@@ -733,7 +821,7 @@ function OwnedSettingsPage({
           page={page}
           csrfToken={csrfToken}
           preferenceIO={preferenceIO}
-          managedAccountsIO={managedAccountsIO}
+          Workspace={Workspace}
           watchesIO={watchesIO}
           mutedDiscussionsIO={mutedDiscussionsIO}
           content={content}
@@ -750,7 +838,7 @@ function OwnedSettingsPage({
 export function SettingsPageView({
   page,
   requestSession,
-  managedAccountsIO,
+  Workspace,
   watchesIO,
   mutedDiscussionsIO,
   preferenceIO = nativePreferences,
@@ -762,7 +850,7 @@ export function SettingsPageView({
   csrfToken: string | null;
   /** Supplied only by the guarded route, from its request's established session query. */
   requestSession?: SettingsSessionObservation | null;
-  managedAccountsIO?: ManagedAccountsIO | undefined;
+  Workspace?: ComponentType<SettingsWorkspaceProps> | undefined;
   watchesIO?: WatchManagementIO | undefined;
   mutedDiscussionsIO?: MutedDiscussionsIO | undefined;
   preferenceIO?: PreferenceIO;
@@ -773,11 +861,7 @@ export function SettingsPageView({
   const location = useLocation();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const hydrated = useSyncExternalStore(
-    subscribeHydration,
-    () => true,
-    () => false,
-  );
+  const hydrated = useSettingsHydrated();
   const { PageHeading, subscribeSessionQuery, sessionQueryState } = useSettingsShell();
   const browserSession = useSettingsSession();
   // Observe the installed query, as Inbox does; useSession owns the initial request.
@@ -812,17 +896,15 @@ export function SettingsPageView({
       .finally(() => setRetrying(false));
   };
   return (
-    <article className="mx-auto w-full max-w-6xl space-y-8 px-4 text-foreground sm:px-6">
-      <header>
-        <PageHeading>{m.settings_heading()}</PageHeading>
-      </header>
+    <article className="mx-auto w-full min-w-0 max-w-3xl space-y-5 px-1 text-foreground sm:px-4">
+      {!ready && <PageHeading>{m.settings_heading()}</PageHeading>}
       {ready ? (
         <OwnedSettingsPage
           key={JSON.stringify([session.subject, session.csrfToken, generation])}
           page={{ ...page, accountId: page.accountId! }}
           csrfToken={session.csrfToken}
           preferenceIO={preferenceIO}
-          managedAccountsIO={managedAccountsIO}
+          Workspace={Workspace}
           watchesIO={watchesIO}
           mutedDiscussionsIO={mutedDiscussionsIO}
           content={content}
@@ -849,7 +931,7 @@ export function SettingsPageView({
           {/* Any requested account selection keeps its Back link while this session cannot open the detail. */}
           {page.signedIn && requestedManagedTarget !== undefined ? (
             <section id="account" aria-labelledby="settings-account-heading" className="scroll-mt-6 space-y-6">
-              <ManagedAccountSelectionUnavailable backHref={managedAccountsBackHref(location.publicHref)} />
+              <ManagedAccountSelectionUnavailable backHref={accountsDirectoryHref(location.publicHref)} />
             </section>
           ) : null}
         </div>

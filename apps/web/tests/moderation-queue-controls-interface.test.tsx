@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, type ComponentProps, type ReactNode } from 'react';
 import type { userEvent } from 'storybook/test';
+import { chooseSelect } from './select-interaction';
 import * as start from '../.storybook/react-start';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
@@ -34,7 +35,7 @@ async function withView(
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
-  const window = new Window({ url: 'https://site.test/en/audiences/community/moderation' });
+  const window = new Window({ url: 'https://site.test/en/moderation/workbench?place=community' });
   const globals = {
     window,
     document: window.document,
@@ -94,54 +95,53 @@ async function withView(
 }
 
 const scope = { boardId: 'community /?', threadId: 'thread +/雪', postId: 'post?&=é' };
-const expectedReports =
-  '?thread=thread%20%2B%2F%E9%9B%AA&post=post%3F%26%3D%C3%A9&status=pending&targetKind=post&order=oldest';
-const expectedAppeals = '?tab=appeals&thread=thread%20%2B%2F%E9%9B%AA&post=post%3F%26%3D%C3%A9';
-test('the Board review tabs keep the discussion and report filters while leaving each queue cursor behind', async () => {
+test('Board tasks keep discussion and filter operands without exposing sibling tasks on a closed read', async () => {
   await withView(async ({ host, render }) => {
-    await render(<ModerationReportsView {...selectedQueueFixture} {...scope} next={null} />);
-    const navigation = host.querySelector('nav')!;
+    await render(<ModerationReportsView {...selectedQueueFixture} {...scope} next="private-cursor" />);
+    const navigation = host.querySelector('[data-shell-context-navigation]')!;
     expect(navigation.querySelector('[aria-current="page"]')?.textContent).toBe(m.moderation_reports_tab());
-    const appeals = navigation.querySelector('a')!;
+    expect(navigation.textContent).not.toContain(m.moderation_signals_title());
+    const appeals = navigation.querySelector<HTMLAnchorElement>('a[href*="tab=appeals"]')!;
     expect(appeals.textContent).toBe(m.moderation_appeals_tab());
     const destination = new URL(appeals.href);
-    expect(destination.pathname).toBe('/en/audiences/community%20%2F%3F/moderation');
-    expect(Object.fromEntries(destination.searchParams)).toEqual({
-      tab: 'appeals',
+    expect(destination.pathname).toBe('/en/moderation/workbench');
+    const filters = {
+      place: scope.boardId,
       thread: scope.threadId,
       post: scope.postId,
       ...selectedQueueFixture.selection,
-    });
+    };
+    expect(Object.fromEntries(destination.searchParams)).toEqual({ tab: 'appeals', ...filters });
     expect(destination.searchParams.has('cursor')).toBe(false);
-
-    await render(
-      <ModerationAppealsView
-        {...scope}
-        appeals={[]}
-        targets={[]}
-        next={null}
-        state="loading"
-        reportSelection={selectedQueueFixture.selection}
-      />,
-    );
-    const pendingNavigation = host.querySelector('nav')!;
-    expect(pendingNavigation.querySelector('[aria-current="page"]')?.textContent).toBe(m.moderation_appeals_tab());
-    const reports = pendingNavigation.querySelector('a')!;
-    const returnDestination = new URL(reports.href);
-    expect(returnDestination.pathname).toBe(destination.pathname);
-    expect(Object.fromEntries(returnDestination.searchParams)).toEqual({
-      thread: scope.threadId,
-      post: scope.postId,
-      ...selectedQueueFixture.selection,
-    });
-    expect(host.querySelector('header a')?.className).toContain('min-h-11');
+    for (const state of ['ready', 'loading', 'closed', 'unavailable', 'stale'] as const) {
+      await render(
+        <ModerationAppealsView
+          {...scope}
+          appeals={[]}
+          targets={[]}
+          next={null}
+          state={state}
+          reportSelection={selectedQueueFixture.selection}
+        />,
+      );
+      const rail = host.querySelector('[data-shell-context-navigation]');
+      if (state === 'ready') {
+        expect(rail?.querySelector('[aria-current="page"]')?.textContent).toBe(m.moderation_appeals_tab());
+        const reports = rail!.querySelector<HTMLAnchorElement>('a')!;
+        expect(Object.fromEntries(new URL(reports.href).searchParams)).toEqual(filters);
+      } else expect(rail).toBeNull();
+      expect(host.querySelector('header a')?.getAttribute('href')).toBe('/en/realms/community%20%2F%3F');
+    }
   });
 });
 
 function controls(host: HTMLElement) {
   const fieldset = host.querySelector('fieldset')!;
-  const selects = [...fieldset.querySelectorAll('select')];
-  const reset = fieldset.querySelector('button')!;
+  fieldset.closest('details')!.open = true;
+  const selects = [...fieldset.querySelectorAll<HTMLButtonElement>('[role=combobox]')];
+  const reset = [...fieldset.querySelectorAll('button')].find(
+    (button) => button.textContent === m.moderation_filter_reset(),
+  )!;
   const summary = host.ownerDocument.getElementById(fieldset.getAttribute('aria-describedby')!)!;
   return { fieldset, selects, reset, summary };
 }
@@ -174,24 +174,29 @@ test('Moderator queue navigation and filter controls remain independently access
       expect(host.querySelector('h1')?.textContent).toBe(m.moderation_reports_heading());
       expect(host.querySelector('header p')?.textContent).toBe(m.moderation_queue_post_scope());
       const nav = host.querySelector('nav')!;
-      expect(nav.getAttribute('aria-label')).toBe(m.moderation_tabs_label());
+      expect(nav.querySelector('h2')?.textContent).toBe(m.moderation_tabs_label());
       const links = [...nav.querySelectorAll('a')];
-      expect(links.map((link) => link.textContent)).toEqual([m.moderation_reports_tab(), m.moderation_appeals_tab()]);
-      expect(links.map((link) => link.getAttribute('href'))).toEqual([expectedReports, expectedAppeals]);
+      expect(links.map((link) => link.textContent)).toEqual([
+        m.moderation_reports_tab(),
+        m.moderation_appeals_tab(),
+        m.moderation_directory_return(),
+      ]);
       expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
       expect(links[tab === 'reports' ? 0 : 1]!.getAttribute('aria-current')).toBe('page');
-      expect(links[tab === 'reports' ? 0 : 1]!.className).toContain('border-primary');
       const back = host.querySelector('header a')!;
-      expect(back.getAttribute('href')).toBe('/en/audiences/community%20%2F%3F');
+      expect(back.getAttribute('href')).toBe('/en/realms/community%20%2F%3F');
       const { fieldset, selects, reset, summary } = controls(host);
       expect(fieldset.querySelector('legend')?.textContent).toBe(m.moderation_filter_label());
-      expect(selects.map((select) => select.value)).toEqual(['pending', 'post', 'oldest']);
-      expect(selects.map((select) => select.closest('label')?.querySelector('span')?.textContent)).toEqual([
+      expect(selects.map((select) => select.textContent)).toEqual([
+        m.moderation_filter_pending(),
+        m.moderation_queue_post(),
+        m.moderation_filter_oldest(),
+      ]);
+      expect(selects.map((select) => host.querySelector(`label[for="${select.id}"]`)?.textContent)).toEqual([
         m.moderation_filter_status(),
         m.moderation_filter_kind(),
         m.moderation_filter_order(),
       ]);
-      for (const select of selects) expect(select.closest('label')?.htmlFor).toBe(select.id);
       expect(summary.textContent).toBe(
         m.moderation_controls_details_summary({
           status: m.moderation_filter_pending(),
@@ -205,34 +210,37 @@ test('Moderator queue navigation and filter controls remain independently access
       }
       for (const link of links) {
         expect(link.className).toContain('min-h-11');
-        expect(link.className).toContain('min-w-11');
-        expect(link.className).toContain('focus-visible:outline-2');
+        expect(link.className).toContain('wrap-anywhere');
       }
-      for (const select of selects) expect(select.parentElement!.className).toContain('[&_select]:min-h-11');
-      expect(reset.className).toContain('min-h-11');
       back.focus();
-      for (const next of [...links, ...selects, reset]) {
+      for (const next of links) {
         await act(async () => user.tab());
         expect(window.document.activeElement).toBe(next);
       }
       for (const link of [back, ...links]) {
         link.focus();
         await act(async () => user.keyboard('{Enter}'));
+        expect(destinations.at(-1)).toBe(link.getAttribute('href')!);
       }
       expect(calls).toEqual([]);
     }
-    expect(destinations).toEqual([
-      '/en/audiences/community%20%2F%3F',
-      expectedReports,
-      expectedAppeals,
-      '/en/audiences/community%20%2F%3F',
-      expectedReports,
-      expectedAppeals,
-    ]);
+    expect(destinations).toHaveLength(8);
     const changes = [
-      { index: 0, value: 'resolved', expected: { status: 'resolved', targetKind: 'post', order: 'oldest' } },
-      { index: 1, value: 'thread', expected: { status: 'pending', targetKind: 'thread', order: 'oldest' } },
-      { index: 2, value: 'newest', expected: { status: 'pending', targetKind: 'post', order: 'newest' } },
+      {
+        index: 0,
+        value: m.moderation_filter_resolved(),
+        expected: { status: 'resolved', targetKind: 'post', order: 'oldest' },
+      },
+      {
+        index: 1,
+        value: m.moderation_queue_thread(),
+        expected: { status: 'pending', targetKind: 'thread', order: 'oldest' },
+      },
+      {
+        index: 2,
+        value: m.moderation_filter_newest(),
+        expected: { status: 'pending', targetKind: 'post', order: 'newest' },
+      },
     ] as const;
     for (const change of changes) {
       await render(
@@ -247,7 +255,7 @@ test('Moderator queue navigation and filter controls remain independently access
       );
       const { selects, summary } = controls(host);
       const originalSummary = summary.textContent;
-      await act(async () => user.selectOptions(selects[change.index]!, change.value));
+      await chooseSelect(selects[change.index]!, change.value);
       expect(calls.at(-1)).toEqual(change.expected);
       expect(summary.textContent).toBe(originalSummary); // Display follows supplied props only.
       await render(
@@ -262,8 +270,7 @@ test('Moderator queue navigation and filter controls remain independently access
         />,
       );
       const supplied = controls(host);
-      for (const select of supplied.selects)
-        expect(supplied.summary.textContent).toContain(select.selectedOptions[0]!.textContent!);
+      for (const select of supplied.selects) expect(supplied.summary.textContent).toContain(select.textContent!);
     }
     await render(
       <ModerationReportsView
@@ -300,13 +307,13 @@ test('Localized selected labels remain complete in wrapping control groups at ph
             </div>,
           );
           const { fieldset, selects, summary, reset } = controls(host);
-          expect(host.querySelector('nav')?.className).toContain('flex-wrap');
+          expect(host.querySelector('[data-shell-context-navigation] a')?.className).toContain('wrap-anywhere');
           expect(fieldset.className).toContain('flex-wrap');
           expect(fieldset.className).toContain('min-w-0');
           for (const select of selects) {
-            expect(select.closest('label')?.className).toContain('min-w-0');
-            expect(select.parentElement!.className).toContain('max-w-full');
-            expect(summary.textContent).toContain(select.selectedOptions[0]!.textContent!);
+            expect(select.className).toContain('min-w-0');
+            expect(select.className).toContain('max-w-full');
+            expect(summary.textContent).toContain(select.textContent!);
           }
           expect(reset.className).toContain('whitespace-normal');
           expect(summary.closest('article')?.className).toContain('[overflow-wrap:anywhere]');
@@ -355,7 +362,7 @@ test('Pending selection and missing handlers disable only filters while read sta
         }}
       />,
     );
-    await act(async () => user.selectOptions(controls(host).selects[0]!, 'resolved'));
+    await chooseSelect(controls(host).selects[0]!, m.moderation_filter_resolved());
     expect(controls(host).fieldset.disabled).toBe(true);
     expect(host.textContent).toContain(m.moderation_queue_loading());
     expect(host.textContent).not.toContain(postReport.evidence!);
@@ -366,7 +373,7 @@ test('Pending selection and missing handlers disable only filters while read sta
     await act(async () => user.click(controls(host).reset));
     expect(calls).toHaveLength(1);
     await act(async () => release());
-    expect(controls(host).fieldset.disabled).toBe(false);
+    expect(controls(host).fieldset.disabled).toBe(true); // Replacement owns the next editable filters.
     await render(<ModerationReportsView key="no-handler" {...selectedQueueFixture} next={null} />);
     expect(controls(host).fieldset.disabled).toBe(true);
     await act(async () => user.click(controls(host).reset));
@@ -377,7 +384,15 @@ test('Pending selection and missing handlers disable only filters while read sta
       ['stale', m.moderation_queue_stale()],
       ['error', m.moderation_queue_error()],
     ] as const) {
-      await render(<ModerationReportsView key={state} {...selectedQueueFixture} state={state} next="PRIVATE_CURSOR" />);
+      await render(
+        <ModerationReportsView
+          key={state}
+          {...selectedQueueFixture}
+          boardId="community"
+          state={state}
+          next="PRIVATE_CURSOR"
+        />,
+      );
       expect(host.textContent).toContain(message);
       for (const secret of [
         postReport.evidence!,
@@ -388,7 +403,7 @@ test('Pending selection and missing handlers disable only filters while read sta
       ])
         expect(host.innerHTML).not.toContain(secret);
       expect(host.querySelector('textarea, ol')).toBeNull();
-      expect(host.querySelectorAll('nav a')).toHaveLength(2);
+      expect(host.querySelector('[data-shell-context-navigation]')).toBeNull();
     }
     await render(
       <ModerationReportsView
@@ -456,7 +471,7 @@ test('An actual prepared Reports visit retires its controls, records and referen
       input,
       (data) =>
         loadModerationReportsRequest(
-          new Request('https://site.test/boards/community/moderation', {
+          new Request('https://site.test/moderation/workbench?place=community', {
             headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
           }),
           environment,
@@ -467,7 +482,7 @@ test('An actual prepared Reports visit retires its controls, records and referen
     );
     await render(<ModerationReportsPage page={page} input={input} onSelection={() => {}} />);
     expect(host.textContent).toContain(postReport.evidence!);
-    expect(host.querySelectorAll('nav a')).toHaveLength(2);
+    expect(host.querySelectorAll('[data-shell-context-navigation] a')).toHaveLength(4);
     await act(async () =>
       cache.setQueryData(['session'], {
         state: 'signed-in',

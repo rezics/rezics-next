@@ -2,6 +2,7 @@ import type { StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory, pageReady } from '../../page';
+import { selectSettingsCategory } from './category-navigation';
 
 type KernelWrite = { method: string; path: string; body: unknown; key: string | null };
 const writes: KernelWrite[] = [];
@@ -79,8 +80,7 @@ export const savingBoundaries: Story = {
         await expect(originalWrite.path).toMatch(/^\/v1\/accounts\/[^/]+$/);
         await expect(originalWrite.key).toBeTruthy();
 
-        const navigation = within(view.getByRole('navigation', { name: m.settings_sections_label() }));
-        await userEvent.click(navigation.getByRole('link', { name: m.settings_public_activity_heading() }));
+        await selectSettingsCategory(context.canvasElement, m.settings_public_activity_heading());
         const activity = within(await view.findByRole('region', { name: m.settings_public_activity_heading() }));
         await expect(activity.getByText(m.settings_public_activity_save_help())).toBeVisible();
         const reviews = await activity.findByRole('switch', { name: m.settings_public_reviews() });
@@ -97,7 +97,7 @@ export const savingBoundaries: Story = {
         await expect(writes[1]!.key).toBeTruthy();
         await expect(writes[1]!.key).not.toBe(originalWrite.key);
 
-        await userEvent.click(navigation.getByRole('link', { name: m.settings_profile_heading() }));
+        await selectSettingsCategory(context.canvasElement, m.settings_profile_heading());
         await expect(name).toHaveValue(updatedName);
         await expect(save).toBeDisabled();
         await expect(profile.queryByText(m.settings_profile_unsaved())).toBeNull();

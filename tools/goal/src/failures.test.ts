@@ -320,7 +320,7 @@ test('pool exhaustion retries on another locally allowed pool without changing m
     h.dispose();
   }
 });
-test('one real read-only Sol consultation consumes only the evidence bundle, then returns to a fresh worker session', async () => {
+test('one read-only Astra consultation consumes only the evidence bundle, then returns to a fresh worker session', async () => {
   const h = harness(`#!/usr/bin/env bun
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -359,13 +359,13 @@ console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:10,output_
     await job.drain();
     const args: string[] = JSON.parse(readFileSync(join(h.settings.stateDirectory, 'consult-args.json'), 'utf8'));
     expect(args).toContain('read-only');
-    expect(args).toContain('gpt-6.1-sol');
+    expect(args).toContain('gpt-6.3-astra');
     expect(args).toContain('model_reasoning_effort=medium');
     expect(args.at(-1)).toContain('guard rejects input');
     expect(args.at(-1)).not.toContain('BLOCKER: fixing the assertion');
     const next = h.store.attempt({ taskId: task.id, attempt: 2 });
     expect(next.consulted).toBe(true);
-    expect(next.profile.model).toBe('gpt-6-luna');
+    expect(next.profile).toMatchObject({ model: 'gpt-6.3-astra', effort: 'high' });
     expect(next.session).toBe('worker-2');
     expect(h.store.events(task.id).filter((e) => e.kind === 'consultation-completed')).toHaveLength(1);
     expect(readdirSync(h.store.attempt(ref).evidencePath).some((f) => f.endsWith('.jsonl'))).toBe(false);

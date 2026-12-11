@@ -20,7 +20,6 @@ const { NavigationLinks, NavigationProvider, defaultNavigation } = await import(
 const { PhoneCreationLinks } = await import('../src/shell/phone-navigation');
 afterAll(() => mock.restore());
 const owners = {
-  threadsNavigation,
   catalogueNavigation,
   importReviewNavigation,
   communityNavigation,
@@ -58,10 +57,13 @@ test('root composes every journey owner once, with unique ids and destinations',
     expect(root.match(new RegExp(`\\.\\.\\.${name}\\b`, 'g'))).toHaveLength(1);
   }
   expect(root).toContain('<AppShell navigation={commerceNavigation}');
+  expect(defaultNavigation.filter((entry) => entry.id === 'content.discussions')).toHaveLength(1);
   const resolved = resolveNavigation(createNavigation([...defaultNavigation, ...contributions]), context);
   expect(resolved.filter(({ path }) => targets.includes(path)).map(({ path }) => path)).toEqual(targets);
   expect(resolved.find(({ path }) => path === '/discussions')?.current).toBe(true);
-  expect(resolveNavigation(contributions, { ...context, pathname: '/en/discussions-other' })[0]?.current).toBe(false);
+  expect(resolveNavigation(threadsNavigation, { ...context, pathname: '/en/discussions-other' })[0]?.current).toBe(
+    false,
+  );
 });
 
 test('desktop and phone offer the same admitted creation journeys; Global discussions render without JavaScript', () => {

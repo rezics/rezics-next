@@ -94,6 +94,40 @@ test('management adapters use generated native paths and the current caller cred
   }
 });
 
+test('returning from detail restores only directory coordinates and keeps them out of the target read', async () => {
+  const requests: Request[] = [];
+  const client = createKernelClient('https://kernel.example.test', {
+    fetch: (async (input, init) => {
+      requests.push(new Request(input, init));
+      return Response.json(detailExample(organization.id));
+    }) as typeof fetch,
+  });
+  const cursors = readCursors({
+    fromOrganizations: 'group +/&',
+    fromOperators: 'software =?',
+    membersCursor: 'roster',
+    operatorsCursor: 'target',
+    returnTo: 'https://example.test',
+  });
+  const page = await loadDetail(client, 'Bearer fixture', organization.id, cursors);
+  expect(Object.fromEntries(new URL(requests[0]!.url).searchParams)).toEqual({
+    membersCursor: 'roster',
+    operatorsCursor: 'target',
+  });
+  const html = renderToStaticMarkup(
+    createElement(AccountManagementPage, {
+      page: { ...page, issuer: null, organizationsAvailable: false },
+      cursors,
+      retry() {},
+    }),
+  );
+  expect(html).toContain(
+    `href="/${getLocale()}/accounts?organizationsCursor=group+%2B%2F%26&amp;operatorsCursor=software+%3D%3F"`,
+  );
+  expect(html).not.toContain('returnTo');
+  expect(readCursors({ fromOrganizations: 'x'.repeat(4097), fromOperators: [] })).toEqual({});
+});
+
 test('denial and unavailable reads never become an empty successful inventory', async () => {
   for (const [status, expected] of [
     [403, 'denied'],

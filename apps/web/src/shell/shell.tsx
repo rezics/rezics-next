@@ -18,6 +18,7 @@ import { cn } from '@rezics/ui/utils';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Toaster } from '@rezics/ui/toaster';
 import { Menu } from '@rezics/ui/menu';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   Sidebar,
   SidebarContent,
@@ -45,6 +46,7 @@ import { createSettingsShellPort, SettingsShellProvider } from '../settings/adap
 import {
   Bookmark,
   CalendarCheck,
+  FilePenLine,
   Folders,
   Globe,
   Library,
@@ -53,16 +55,16 @@ import {
   Menu as MenuIcon,
   Settings,
   Wrench,
+  ChevronDown,
   ShieldCheck,
   UserRound,
   Users,
 } from 'lucide-react';
 import type { SessionEnv } from '../session/client.ts';
-import { NavigationEntries, NavigationLink, NavigationLinks, NavigationProvider } from './navigation-view';
+import { NavigationEntries, NavigationLink, NavigationProvider } from './navigation-view';
 import { ShellPathLink } from './path-link';
 import {
   navigationPathMatches,
-  navigationPathname,
   type NavigationContribution,
   type NavigationSession,
   type NavigationVisit,
@@ -127,16 +129,32 @@ function GlobalNavigationLinks({
   session: ShellSession;
   surface: 'desktop' | 'phone' | 'script-free';
 }) {
+  const scriptFree = surface === 'script-free';
+  const links = (placement: 'global-sidebar' | 'discover') => (
+    <NavigationEntries context={visit} session={session} placement={placement} desktop={surface !== 'phone'}>
+      {(entry) => (
+        <SidebarMenuItem>
+          <NavigationLink entry={entry} locale={visit.locale} clientRoute={!scriptFree} />
+        </SidebarMenuItem>
+      )}
+    </NavigationEntries>
+  );
   return (
-    <SidebarMenu data-shell-primary-links className={surface === 'script-free' ? 'flex-row flex-wrap' : undefined}>
-      <NavigationEntries context={visit} session={session} placement="global-sidebar" desktop={surface !== 'phone'}>
-        {(entry) => (
-          <SidebarMenuItem>
-            <NavigationLink entry={entry} locale={visit.locale} clientRoute={surface !== 'script-free'} />
-          </SidebarMenuItem>
-        )}
-      </NavigationEntries>
-    </SidebarMenu>
+    <>
+      <SidebarMenu data-shell-primary-links className={scriptFree ? 'flex-row flex-wrap' : undefined}>
+        {links('global-sidebar')}
+      </SidebarMenu>
+      <div className={scriptFree ? 'mt-1' : 'mt-4 border-t border-sidebar-border pt-4'}>
+        <h2
+          className={scriptFree ? 'sr-only' : 'mb-1.5 px-2 text-xs font-semibold tracking-wide text-muted-foreground'}
+        >
+          {m.rw_shell_discover()}
+        </h2>
+        <SidebarMenu data-shell-discovery-links className={scriptFree ? 'flex-row flex-wrap' : undefined}>
+          {links('discover')}
+        </SidebarMenu>
+      </div>
+    </>
   );
 }
 
@@ -179,9 +197,12 @@ function NavigationColumn({ visit, session }: { visit: NavigationVisit; session:
         >
           <SidebarContent className="overflow-y-auto!">
             <SidebarGroup>
-              <GlobalNavigationLinks visit={visit} session={session} surface="desktop" />
-              {open && <ShellContextNavigationOutlet />}
-              {communities}
+              {open && (
+                <ShellContextNavigationOutlet
+                  primary={<GlobalNavigationLinks visit={visit} session={session} surface="desktop" />}
+                  following={communities}
+                />
+              )}
             </SidebarGroup>
           </SidebarContent>
         </nav>
@@ -218,9 +239,10 @@ export function NavigationToggle({
   const communities = useSideNavCommunities();
   const navigation = (
     <nav aria-label={m.shell_navigation()} className="grid gap-3">
-      <GlobalNavigationLinks visit={visit} session={session} surface="phone" />
-      <ShellContextNavigationOutlet />
-      {communities}
+      <ShellContextNavigationOutlet
+        primary={<GlobalNavigationLinks visit={visit} session={session} surface="phone" />}
+        following={communities}
+      />
     </nav>
   );
   return (
@@ -299,7 +321,8 @@ export function AccountMenu({
       variant="ghost"
       className={`${phoneTabClass} h-auto min-h-7 shrink whitespace-normal`}
       aria-current={
-        navigationPathMatches({ locale: getLocale(), pathname: location.pathname }, '/settings', 'prefix') ||
+        navigationPathMatches({ locale, pathname: location.pathname }, '/settings', 'prefix') ||
+        navigationPathMatches({ locale, pathname: location.pathname }, '/accounts', 'prefix') ||
         navigationPathMatches({ locale: getLocale(), pathname: location.pathname }, '/check-in', 'exact') ||
         (canOpenFavorites && navigationPathMatches({ locale, pathname: location.pathname }, '/favorites', 'exact'))
           ? 'page'
@@ -373,6 +396,15 @@ export function AccountMenu({
             aria-labelledby={phone ? 'phone-account-menu-button' : 'account-menu-button'}
             className="grid gap-1"
           >
+            <ShellPathLink path="/accounts" href={`/${locale}/accounts`} className={accountMenuLinkClass}>
+              <Users aria-hidden="true" className="size-3.5" />
+              {m.av_accounts()}
+            </ShellPathLink>
+            <ShellPathLink path="/studio" href={`/${locale}/studio`} className={accountMenuLinkClass}>
+              <FilePenLine aria-hidden="true" />
+              {m.studio_title()}
+            </ShellPathLink>
+            {!phone && settingsLink}
             {canOpenLibrary ? (
               <ShellPathLink path="/library" href={`/${locale}/library`} className={accountMenuLinkClass}>
                 <Library aria-hidden="true" className="size-3.5" />
@@ -417,19 +449,30 @@ export function AccountMenu({
               <Globe aria-hidden="true" className="size-3.5" />
               {m.realms_heading()}
             </Link>
-            {!phone && settingsLink}
-            <a href={`/${locale}/settings#account-tools`} className={accountMenuLinkClass}>
-              <Wrench aria-hidden="true" className="size-3.5" />
-              {m.shell_account_tools()}
-            </a>
-            <ShellPathLink path="/accounts" href={`/${locale}/accounts`} className={accountMenuLinkClass}>
-              <Users aria-hidden="true" className="size-3.5" />
-              {m.av_accounts()}
-            </ShellPathLink>
-            <Link to="/platform/staff" className={accountMenuLinkClass}>
-              <ShieldCheck aria-hidden="true" className="size-3.5" />
-              {m.staff_tools_title()}
-            </Link>
+            <details className="group/tools min-w-0">
+              <NativeDisclosureSummary className={accountMenuLinkClass}>
+                <Wrench aria-hidden="true" />
+                {m.shell_account_tools()}
+                <ChevronDown aria-hidden="true" className="ms-auto group-open/tools:rotate-180" />
+              </NativeDisclosureSummary>
+              <div className="ms-3 grid gap-1 border-s ps-1">
+                <NavigationEntries
+                  context={{ locale, pathname: location.pathname }}
+                  session={session}
+                  placement="account-tools"
+                >
+                  {(entry) =>
+                    entry.id === 'shell.collections' || entry.id === 'shell.studio' ? null : (
+                      <NavigationLink entry={entry} locale={locale} clientRoute />
+                    )
+                  }
+                </NavigationEntries>
+                <Link to="/platform/staff" className={accountMenuLinkClass}>
+                  <ShieldCheck aria-hidden="true" className="size-3.5" />
+                  {m.staff_tools_title()}
+                </Link>
+              </div>
+            </details>
             {securitySettingsHref ? (
               <a
                 href={securitySettingsHref}
@@ -521,8 +564,8 @@ export function AppShell({ children, navigation, subjectPurchase, search, commun
           <FeatureSlotsProvider {...(subjectPurchase ? { subjectPurchase } : {})}>
             <Toaster closeLabel={m.shell_dismiss_notification()} viewportLabel={m.settings_notifications_heading()}>
               <AppearancePreferenceSync />
-              <SideNavProvider communities={communities}>
-                <ShellContextNavigationProvider>
+              <ShellContextNavigationProvider>
+                <SideNavProvider communities={communities}>
                   <HeaderSearchPresetProvider>
                     <ShellZoneHeaderProvider>
                       <ShellContent search={search} notifications={notifications}>
@@ -530,8 +573,8 @@ export function AppShell({ children, navigation, subjectPurchase, search, commun
                       </ShellContent>
                     </ShellZoneHeaderProvider>
                   </HeaderSearchPresetProvider>
-                </ShellContextNavigationProvider>
-              </SideNavProvider>
+                </SideNavProvider>
+              </ShellContextNavigationProvider>
             </Toaster>
           </FeatureSlotsProvider>
         </NavigationProvider>
@@ -648,26 +691,6 @@ function ShellContent({
                     )}
                   >
                     {children}
-                    {session === 'signed-in' &&
-                      navigationPathname({ locale: getLocale(), pathname: location.pathname }) === '/settings' && (
-                        <section
-                          id="account-tools"
-                          aria-labelledby="account-tools-heading"
-                          className="mt-8 scroll-mt-[calc(var(--shell-header-height)+1rem)] border-t border-border/60 pt-6"
-                        >
-                          <h2 id="account-tools-heading" className="mb-3 text-lg font-semibold">
-                            {m.shell_account_tools()}
-                          </h2>
-                          <NavigationLinks
-                            context={{ locale: getLocale(), pathname: location.pathname }}
-                            session={session}
-                            placement="account-tools"
-                            clientRoute
-                            label={m.shell_account_tools()}
-                            className="grid min-w-0 gap-1 sm:grid-cols-2"
-                          />
-                        </section>
-                      )}
                   </div>
                 </SidebarInset>
               </div>

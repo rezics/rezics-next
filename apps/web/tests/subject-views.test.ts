@@ -322,7 +322,7 @@ const renderOverview = (page: SubjectPageData, invitation?: string) =>
     } as never),
   );
 
-test('the host renders a tab bar of the views that have data in the documented order, with counts, scrolling on phones without wrapping', () => {
+test('the host keeps secondary destinations and their counts in More beside the sticky reading links', () => {
   const page = workPage();
   const tabs = subjectTabs(page);
   // Views whose previews do not fit stay tabbed; closed Reviews and Discussion reads are omitted.
@@ -362,7 +362,11 @@ test('the host renders a tab bar of the views that have data in the documented o
   expect(bar).toContain('flex-nowrap');
   expect(bar).not.toContain('flex-wrap');
   expect(bar).toContain('whitespace-nowrap');
-  expect(bar).toMatch(/class="[^"]*sticky top-16/);
+  expect(bar).toContain('sticky top-[var(--shell-header-height,4rem)]');
+  const more = bar.slice(bar.indexOf('data-slot="subject-other-views"'));
+  expect(more).toContain('data-view="lists"');
+  expect(more).toContain('data-view="details"');
+  expect(more).not.toContain('data-view="overview"');
   // It follows the template's header, before any section.
   expect(html.indexOf('data-slot="view-tabs"')).toBeGreaterThan(html.indexOf('</header>'));
   expect(html.indexOf('data-slot="view-tabs"')).toBeLessThan(

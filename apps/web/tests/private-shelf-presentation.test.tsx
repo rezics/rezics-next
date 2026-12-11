@@ -18,7 +18,7 @@ mock.module(Bun.resolveSync('../src/kernel/exposure', import.meta.dir), () => ({
   useOperation: () => false,
 }));
 afterAll(() => mock.restore());
-const { ShelfSummaryNavigation } = await import('../src/library/shelf-summary-view');
+const { ShelfStateFilter, ShelfSummaryNotice } = await import('../src/library/shelf-summary-view');
 const { LabelShelfPage } = await import('../src/library/entries-page');
 const { LabelShelfEntries } = await import('../src/library/shelf-view');
 const request = (search = '') => new Request(`https://kernel.test/v1/libraryEntries${search}`);
@@ -46,10 +46,16 @@ test('status filters retain explicit display and type choices, clear only the cu
         { state: 'unavailable' as const },
       ]) {
         const html = renderToStaticMarkup(
-          <ShelfSummaryNavigation summary={{ page, retry: () => {} }} locale={locale} view={view} />,
+          <>
+            <ShelfStateFilter summary={{ page, retry: () => {} }} locale={locale} view={view} />
+            <ShelfSummaryNotice summary={{ page, retry: () => {} }} />
+          </>,
         );
         expect(html).toContain(m.library_state_in_progress());
-        expect(html).toContain('aria-current="page"');
+        expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+        expect(html.match(/<a /g)).toHaveLength(6);
+        expect(html).not.toContain('/library/collections');
+        expect(html).not.toContain('overflow-x-auto');
         expect(html).toContain(
           shelfHref(locale, { ...view, state: 'completed', cursor: undefined }).replaceAll('&', '&amp;'),
         );
@@ -64,6 +70,17 @@ test('status filters retain explicit display and type choices, clear only the cu
   } finally {
     setLocale(before, { reload: false });
   }
+});
+
+test('a custom state stays selected without borrowing the All count or publishing a new state option', () => {
+  const html = renderToStaticMarkup(
+    <ShelfStateFilter locale="en" view={{ state: 'replaying', cursor: 'private' }} stateLabel="Replaying" />,
+  );
+  expect(html).toContain('Replaying');
+  expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+  expect(html).not.toContain('state=replaying');
+  expect(html).not.toContain('private');
+  expect(html).toContain('href="/en/library"');
 });
 
 test('an empty independent label visit keeps its selected label and returns to the explicit view without its cursor', async () => {

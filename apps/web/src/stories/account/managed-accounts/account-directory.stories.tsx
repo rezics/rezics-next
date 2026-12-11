@@ -1,6 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { automation, human, organization, selectManagementStory } from '../../../accounts/management/story-api';
+import {
+  archive,
+  automation,
+  human,
+  organization,
+  readingGroup,
+  selectManagementStory,
+} from '../../../accounts/management/story-api';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
@@ -13,8 +20,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 function render(mode: Parameters<typeof selectManagementStory>[0]) {
-  selectManagementStory(mode);
-  return <PageStory visitor="Signed In" path="/accounts" />;
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={human.id}
+      path="/accounts"
+      prepareFixture={() => {
+        selectManagementStory(mode);
+        return () => selectManagementStory('populated');
+      }}
+    />
+  );
 }
 export const Current: Story = {
   render: () => render('populated'),
@@ -48,10 +64,67 @@ export const Current: Story = {
     );
     const missing = main.getByRole('heading', { level: 3, name: m.managed_missing_title() }).closest('li')!;
     await expect(within(missing).queryByRole('link')).toBeNull();
+    await expect(within(missing).getByText(m.rw_account_pending())).toBeVisible();
     await expect(missing.querySelector('[data-content-item-slot="state"]')).toHaveTextContent(m.managed_reconciling());
   },
 };
-export const Empty: Story = { render: () => render('empty'), play: ready };
+export const Empty: Story = {
+  parameters: { admitted: [] },
+  render: () => render('empty'),
+  play: async (context) => {
+    await ready(context);
+    const main = within(within(context.canvasElement).getByRole('main'));
+    await expect(main.getByRole('link', { name: m.settings_heading() })).toBeVisible();
+    await expect(main.getByRole('link', { name: m.av_my_verification() })).toBeVisible();
+    await expect(main.getByText(m.managed_no_organizations())).toBeVisible();
+    await expect(main.getByText(m.managed_no_responsibilities())).toBeVisible();
+    await expect(main.queryByRole('link', { name: m.managed_create_organization() })).toBeNull();
+  },
+};
+export const Member: Story = {
+  render: () => render('member'),
+  play: async (context) => {
+    await ready(context);
+    const main = within(within(context.canvasElement).getByRole('main'));
+    const group = main.getByRole('heading', { name: readingGroup.displayName }).closest('li')!;
+    await expect(within(group).getByText(m.managed_member())).toBeVisible();
+    await expect(within(group).queryByRole('link', { name: readingGroup.displayName })).toBeNull();
+    await expect(within(group).getByRole('link', { name: `@${readingGroup.handle}` })).toBeVisible();
+  },
+};
+export const PendingTransfer: Story = {
+  render: () => render('transfer'),
+  play: async (context) => {
+    await ready(context);
+    const main = within(within(context.canvasElement).getByRole('main'));
+    const row = within(main.getByRole('heading', { name: archive.displayName }).closest('li')!);
+    await expect(row.getByText(m.rw_account_pending())).toBeVisible();
+    await expect(row.getByText(m.managed_reconciling())).toBeVisible();
+    await expect(row.queryByRole('link', { name: archive.displayName })).toBeNull();
+    await expect(row.getByRole('link', { name: `@${archive.handle}` })).toBeVisible();
+  },
+};
+export const ReturnToSecondPage: Story = {
+  render: () => render('paged'),
+  play: async (context) => {
+    await ready(context);
+    const main = within(within(context.canvasElement).getByRole('main'));
+    const next = (name: string) =>
+      within(main.getByRole('region', { name })).getByRole('link', { name: m.managed_next() });
+    await userEvent.click(next(m.managed_organizations_title()));
+    await main.findByRole('link', { name: readingGroup.displayName });
+    await expect(main.getByText(automation.displayName, { selector: 'h3' })).toBeVisible();
+    await userEvent.click(next(m.managed_operated_title()));
+    await main.findByRole('link', { name: archive.displayName });
+    await userEvent.click(main.getByRole('link', { name: readingGroup.displayName }));
+    await expect(await main.findByText(m.managed_holders_denied())).toBeVisible();
+    await userEvent.click(main.getByRole('link', { name: m.managed_back() }));
+    await expect(await main.findByRole('link', { name: readingGroup.displayName })).toBeVisible();
+    await expect(main.getByRole('link', { name: archive.displayName })).toBeVisible();
+    await expect(main.queryByRole('link', { name: m.prq_previous() })).toBeNull();
+    await expect(main.getAllByRole('link', { name: m.settings_managed_start_first_page() })).toHaveLength(2);
+  },
+};
 export const Preparing: Story = {
   render: () => render('preparing'),
   play: async (context) => {

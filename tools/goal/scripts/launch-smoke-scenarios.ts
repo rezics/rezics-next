@@ -6,6 +6,7 @@ import { hostname } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { defaultPolicy, readControlPolicy } from '../src/policy.ts';
 import { agentAdapter, withAgentAdapter } from '../src/agents.ts';
+import { checkAutomaticRouting } from '../src/routing.ts';
 import {
   parseJsonLines,
   parseWorkerResult,
@@ -393,9 +394,8 @@ export async function runInnerSmoke(
     tmuxSocket: join(stateDirectory, 'tmux.sock'),
   };
   const routing = readRouting(settings.routingFile, settings.policy?.routing);
+  checkAutomaticRouting(routing);
   const selected = routing.classes.specification.first;
-  if (selected.cli !== 'codex')
-    throw new Error('the configured specification route must select Codex for real provider smoke');
   const codexPools = settings.pools.filter((pool) => pool.cli === 'codex' && pool.classes.includes(selected.poolClass));
   if (!codexPools.length) throw new Error(`no configured Codex pool admits route class ${selected.poolClass}`);
   mkdirSync(stateDirectory, { recursive: true });

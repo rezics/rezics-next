@@ -1,3 +1,4 @@
+import { m } from '../paraglide/messages.js';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import type { StudioFailure } from './contract';
 import {
@@ -10,7 +11,7 @@ import {
 } from './hosted-contract';
 
 export type HostedInventoryState =
-  | Readonly<{ kind: 'loading'; cursor: string | null }>
+  | Readonly<{ kind: 'loading'; cursor: string | null; previous?: HostedOwnerInventory; retry?: boolean }>
   | Readonly<{ kind: 'ready'; cursor: string | null; page: HostedOwnerInventory }>
   | Readonly<{ kind: 'failed'; cursor: string | null; error: StudioFailure }>
   | Readonly<{ kind: 'ended' }>;
@@ -87,7 +88,13 @@ export class HostedInventoryVisit {
     if (this.request) return;
     const request = new AbortController();
     this.request = request;
-    this.update({ kind: 'loading', cursor });
+    const previous = this.state.kind === 'ready' ? this.state.page : null;
+    this.update({
+      kind: 'loading',
+      cursor,
+      ...(previous ? { previous } : {}),
+      retry: this.state.kind === 'failed',
+    });
     try {
       const result = await this.native.listOwn(this.accountId, cursor, request.signal, this.binding);
       if (!this.isCurrent() || request.signal.aborted) {
@@ -122,6 +129,13 @@ export class HostedInventoryVisit {
       if (cursor !== null) this.consumed.add(cursor);
       this.binding = { scope: page.scope, viewer: page.viewer };
       this.update({ kind: 'ready', cursor, page });
+    } catch {
+      if (!this.isCurrent() || request.signal.aborted) return this.retire();
+      this.update({
+        kind: 'failed',
+        cursor,
+        error: { kind: 'unavailable', message: m.studio_books_service_unavailable() },
+      });
     } finally {
       if (this.request === request) this.request = null;
     }

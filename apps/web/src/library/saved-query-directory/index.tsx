@@ -6,8 +6,6 @@ import { RuleEditLink } from '../collection-rule-editor';
 import { CollectionDirectoryRow } from '../collection-browser';
 import type { MineCollection } from '../mine-collections';
 
-export type SavedQueryLayout = 'rows' | 'previews';
-
 /** A row requires the native dynamic DTO and the current session owner. */
 export function ownedSavedQueries(collections: readonly MineCollection[], viewerId: string): MineCollection[] {
   return collections.filter(
@@ -21,34 +19,20 @@ function collectionHref(id: string, returnTo: string): string {
   return `/${getLocale()}/collections/${encodeURIComponent(id)}?${search}`;
 }
 
-function nextPageHref(next: string, layout: SavedQueryLayout): string {
-  const search = new URLSearchParams({ cursor: next, layout });
-  return `/${getLocale()}/library/collections?${search}`;
-}
-
 export function SavedQueryDirectory({
   collections,
   capability,
   viewerId,
   canEditRules,
   currentHref,
-  next,
-  layout,
 }: {
   collections: readonly MineCollection[];
   capability: 'unknown' | 'available' | 'denied' | 'unavailable';
   viewerId: string;
   canEditRules: boolean;
   currentHref: string;
-  next: string | null;
-  layout: SavedQueryLayout;
 }) {
   const queries = ownedSavedQueries(collections, viewerId);
-  const continuation = next ? (
-    <a href={nextPageHref(next, layout)} className={buttonVariants({ variant: 'outline' })}>
-      {m.library_collection_more()}
-    </a>
-  ) : null;
   return (
     <section aria-labelledby="saved-query-directory-heading" data-saved-query-directory>
       <h2 id="saved-query-directory-heading" className="text-lg font-semibold">
@@ -70,41 +54,36 @@ export function SavedQueryDirectory({
           <a href={currentHref} className={buttonVariants({ variant: 'outline' })}>
             {m.library_collections_retry()}
           </a>
-          {continuation}
         </div>
       ) : queries.length ? (
-        <>
-          <ul className="mt-3 space-y-3">
-            {queries.map((collection) => {
-              const href = collectionHref(collection.id, currentHref);
-              return (
-                <CollectionDirectoryRow
-                  key={collection.id}
-                  collection={collection}
-                  destination={href}
-                  summary={false}
-                  headingLevel={3}
-                  actions={
-                    canEditRules ? (
-                      <RuleEditLink
-                        collection={collection}
-                        viewerId={viewerId}
-                        allowed={canEditRules}
-                        resultsHref={href}
-                        className={buttonVariants({ variant: 'outline' })}
-                      />
-                    ) : null
-                  }
-                />
-              );
-            })}
-          </ul>
-          {continuation}
-        </>
+        <ul className="mt-3 space-y-3">
+          {queries.map((collection) => {
+            const href = collectionHref(collection.id, currentHref);
+            return (
+              <CollectionDirectoryRow
+                key={collection.id}
+                collection={collection}
+                destination={href}
+                summary={false}
+                headingLevel={3}
+                actions={
+                  canEditRules ? (
+                    <RuleEditLink
+                      collection={collection}
+                      viewerId={viewerId}
+                      allowed={canEditRules}
+                      resultsHref={href}
+                      className={buttonVariants({ variant: 'outline' })}
+                    />
+                  ) : null
+                }
+              />
+            );
+          })}
+        </ul>
       ) : (
         <div className="mt-3 space-y-2">
           <ResultEmptyState locale={getLocale()} title={m.library_saved_queries_empty_page()} />
-          {continuation}
         </div>
       )}
     </section>
