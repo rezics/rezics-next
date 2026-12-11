@@ -11503,6 +11503,70 @@ python3 .temp/neon-performance-audit/neon-direct-batch/paid-book-opening/price.p
 [Mounted Book command and result](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/paid-book-opening/tests.log) ·
 [Reader refresh counterexample](#current-reader-proof-for-a-detached-book-rank)
 
+#### Enroll exact peers while the physical Book PIT opens
+
+The previous scheduler stopped admitting matching originals
+after the leader prepared Access. An original that arrived
+while the physical PIT was opening could start a separate
+capture for the same anonymous Book request. The fixed latest
+C offer retained 81 paid first windows through drain. Its
+37 full rosters and remaining rosters left 176 vacant positions,
+equivalent to at most 8.80 additional first pages/s at that
+observed window count. The 17 singleton rosters accounted for
+119 of those positions, so the enrolment also covers an opener
+that was alone when the claim started. An earlier C timing
+trace contains 111 physical PIT calls intersecting the offer
+and 82 distinct scheduled Search arrivals overlapping those calls. The median
+clipped PIT call was 5.136 ms. These counts omit HTTP arrival
+delay, roster eligibility, simultaneous openings and later
+journey failures. They establish an opportunity for the focused
+native check.
+[Opportunity counts](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-pit-enrollment/capture-opportunity.json) ·
+[Earlier paid phases](#attribute-paid-book-search-phases-to-native-work)
+
+`4e7f77b32613a` keeps the exact bounded HTTP cohort enrolled
+until the named opener has a valid physical PIT and matching
+live index identity. It pauses the leader outside the native
+retention checkout. Eligible peers prepare sequentially under
+the same permit with their own deadlines and opening Access,
+then the leader resumes. The original claim still binds the exact
+pre-PIT work and its acknowledged engine dispatch. The owner
+commits the final roster in the existing adoption work and
+reserves the first execution in that same transaction. Rank
+dispatch waits for acknowledgement. The final page and per-peer
+cursors still depend on confirmed Source FINAL and current
+disclosure. Requests arriving after this seal use ordinary
+admission. The eight-original limit remains in force.
+
+The local scheduler and permit cases passed all 18 cases with
+109 assertions. The new control admits a late peer while the
+only permit is held, denies another peer in its own Access
+preparation, resumes the leader and opens an independent
+request after the roster seals. Use the mounted durable Book
+journey to verify the existing native retention protocol with
+late arrivals held at the exact physical PIT. The change leaves
+single-A capacity and observed aggregate permit savings to the
+mixed gate.
+
+C `mxj6nuuq-7428c788` compiled and checked the selected files,
+with broader project diagnostics outside the selected files.
+The mounted case reached 75 assertions and then failed an
+ordering assertion. It had confused the first-window reservation
+with the earlier Source-claim statement. `7fe4ab126a606` makes
+the fixture distinguish the claim and the reservation with
+their actual statement names. Product source is unchanged.
+[First C command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-pit-enrollment/run-c.sh) ·
+[First native trace](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-pit-enrollment/native-c.log)
+
+The December 12 placement check found one local SOCKS5 listener
+on port 7897 in the effective configuration for both A and B.
+Ncat connected through that proxy and both streams closed with
+zero received bytes. Configured and fresh SSH attempts to A
+both exited before a remote protocol banner. C used its direct
+connection and started the native check. The transport evidence
+isolates the failure to the proxy-to-destination path or the
+destination service before SSH negotiation.
+
 ### Share late Book preparation and retain cursors in Source FINAL
 
 `5b23fe4ca3d61` makes one fresh opening observation for two
