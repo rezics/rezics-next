@@ -7,7 +7,7 @@ The desktop rail and phone Menu share grouped links and a return to Accounts. On
 that same Menu. The navigation host can close or change size without owning an editor or issuing a personal read.
 
 An admitted fragment selects one panel. Reading is the default for unknown or unavailable sections.
-`#account-tools` opens Account. An explicit section takes precedence over a query-only managed detail.
+An explicit section takes precedence over a query-only managed detail.
 The server cannot see a fragment, so its local links target only sections in the HTML. Reading, native notification
 forms when available, Auth security and POST sign-out work with the existing script-free constraints.
 Hydration applies the fragment without router scrolling. Keyboard section changes focus the visited field or

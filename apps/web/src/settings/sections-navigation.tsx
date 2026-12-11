@@ -77,7 +77,7 @@ export function settingsSections({
 export type SettingsWorkspaceProps = { current: string; children: ReactNode };
 
 export function selectedSettingsSection(sections: readonly SettingsSection[], hash: string, managed: boolean) {
-  const requested = hash === 'account-tools' || (!hash && managed) ? 'account' : hash;
+  const requested = !hash && managed ? 'account' : hash;
   return sections.find(({ id }) => id === requested) ?? sections[0]!;
 }
 

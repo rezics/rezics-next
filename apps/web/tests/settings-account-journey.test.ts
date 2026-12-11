@@ -47,7 +47,6 @@ test('Phone and desktop users can navigate directly to every available settings 
     expect(selectedSettingsSection(sections, section.id, true)).toBe(section);
   }
   expect(selectedSettingsSection(sections, '', true).id).toBe('account');
-  expect(selectedSettingsSection(sections, 'account-tools', false).id).toBe('account');
   expect(selectedSettingsSection(sections, 'unknown', false).id).toBe('reading');
   expect(html).not.toContain('role="tab"');
   expect(html).not.toContain('role="menu"');
