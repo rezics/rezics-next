@@ -138,12 +138,47 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
         const trace = observeSql(pool);
         try {
           const current = await request('trace-' + op, 'GET', path, secondReader);
-          if (op === 'reading-member') expect(current.value?.replies.items).toHaveLength(20);
-          console.info('discussion-sql', JSON.stringify({ op, count: trace.records.length }));
+          const buyerReads = trace.records.filter(({ statement }) =>
+            statement.includes("content_post->'benefit'"),
+          ).length;
+          if (op === 'reading-member') {
+            expect(current.value?.replies.items).toHaveLength(20);
+            // Two list observations, each with initial and final proofs for all 21 selected posts.
+            expect(buyerReads).toBe(84);
+          }
+          console.info('discussion-sql', JSON.stringify({ op, count: trace.records.length, buyerReads }));
         } finally {
           await trace.close();
         }
       }
+      const repeated = [];
+      for (let round = 0; round < 12; round++) {
+        for (const [operation, path, options] of [
+          ['member', threadPath + '/reading-page', secondReader],
+          ['guest', threadPath + '/reading-page', {}],
+          ['return', destination, secondReader],
+        ] as const) {
+          const startCpu = process.cpuUsage();
+          const start = performance.now();
+          const result = await world.call('GET', path, options);
+          const ms = performance.now() - start;
+          const cpu = process.cpuUsage(startCpu);
+          repeated.push({
+            operation,
+            ms,
+            cpuMs: (cpu.user + cpu.system) / 1000,
+            status: result.response.status,
+            bytes: Buffer.byteLength(result.text),
+          });
+          expect(result.response.status, result.text).toBe(200);
+          if (operation === 'return') expect(result.value?.replies.items).toMatchObject([expected]);
+          else {
+            expect(result.value?.replies.items).toHaveLength(20);
+            expect(result.value?.replies.items[0].id).toBe(parent.id);
+          }
+        }
+      }
+      console.info('reading-samples', JSON.stringify(repeated));
     }
 
     // Stall only the selected post's reaction query. A reader on another checkout must still finish.

@@ -4853,8 +4853,8 @@ the actual mounted operation and metadata projection and reserves 16 KiB for rea
 allowance. A serialized author summary must fit 32 KiB. Native content can scan at most 200 ordered candidates per
 `listThreadPosts` call; the reading
 composition calls it once for the response and once for its final check. Each exact candidate disclosure retains the
-existing maximum of 33 post ancestors in each internal observation, so sparse pages can examine up to 400 candidates and 26,400 candidate ancestry
-rows across both calls, in addition to the opening/root and board checks. Reaction counts use one target seek per
+existing maximum of 33 post rows per path in each internal observation. Sparse pages can examine up to 400
+candidates across both calls. Each observation, including any exact fallback, has its own ancestry and Access work. Reaction counts use one target seek per
 target in each represented content partition (at most seven kind rows); own reactions use one viewer-home batch.
 Accounts, handle claims, avatars, verified Subjects, Access preparation, mounted bindings, watch state, and slow-mode
 admission retain their source owners and may span their represented homes. No table scan or unbounded identifier
@@ -4940,13 +4940,37 @@ Decision: duplicate mention identities keep the first disclosed row; mixed docum
   body copies, including discarded work. Use shared catalog classification, async-context background attribution
   and the established invisible-MVCC exclusion. No executed growth measurement is claimed here.
 
+### Published discussion reply pages
+
+A native post candidate interval with 2–21 keys in one published discussion can use the existing routed metadata
+batches. Each key must resolve to an available, published Post and its unrestricted current head. The reader
+follows each distinct parent once per depth and requires a terminal null parent. Missing, cyclic, foreign,
+moderated, erased, protected, draft or oversized initial paths use the original exact reader. Metered callers
+retain their existing exact work accounting.
+
+The initial and retained phases each prepare independent Access and Realm evidence for the same exact discussion.
+Every selected Post keeps its own authenticated buyer probe at the live read time for that phase. An ancestor's
+ordinary check is independent even when that Post is also selected. Each phase reopens all native paths and checks
+the original fingerprints in its own snapshot, withholds changed entries and rechecks publication before releasing
+bytes to the caller. The reader loads bodies only for authorized keys. It retains the original candidate interval
+and cursor through reactions and the last disclosure. The enclosing reading page still reopens the raw selection
+after hydration.
+
+The [native reply-page check](../../test/content/post-page-batch.test.ts) exercises two children sharing off-page
+ancestors, an independent sibling, Commerce failure, a withdrawal between observations and a guest tombstone.
+The [discussion journey](../../test/content/discussion-vote-journey.test.ts) records a full guest and member
+page and the exact return cursor under `REZICS_DISCUSSION_TIMING=1`. Its SQL trace and repeated handler timings
+run separately.
+
 ### Cost: mounted thread reading page
 
 - Touches: the two outer `readThread` calls and the initial/final root in each of the two `listThreadPosts` calls
-  invoke six native thread disclosures before nested watch, erasure, slow-mode and action work. Each candidate
-  disclosure reads its selected ancestry initially and again for native confirmation; 400 candidates at depth 33
-  therefore admit 26,400 ancestry-row visits before thread, revision, Board/Realm and Access work. Each live
-  candidate also loads its revision body after authorization. The six root disclosures load six opening bodies;
+  invoke six native thread disclosures before nested watch, erasure, slow-mode and action work. A published
+  interval reads at most 100 distinct Post metadata keys across at most 33 ancestry batches per observation,
+  plus one thread probe and one head batch. Charge the initial metadata check, the disclosure snapshot and
+  retained recheck independently. Each successful disclosure phase adds a body batch, fresh selected Post and
+  ancestor authorization, the actor's Commerce facts and current Realm confirmation. Ineligible intervals pay
+  for the reached metadata and exact reader work. The six root disclosures load six opening bodies;
   the two account-only outer erasure-admission confirmations add two more. Count additional native source reads
   inside Accounts, Semantic/citations, watch, slow-mode, actions and reactions separately, across their own homes.
 - Bound: preserve both original rounds of at most 200 raw candidates, one 21-row initial output interval or 20-row
