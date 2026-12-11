@@ -111,42 +111,59 @@ test('a visitor can read a cited Character before two independent Realms adopt i
     const samples: number[][] = [];
     const pageStatements: Record<string, number> = {};
 
-    for (let i = 0; i < 12; i++) {
-      const offset = observer.records.length;
-      const start = performance.now();
-      const entry = await readCharacter(driver, characterId);
-      const middle = performance.now();
-      const boundary = observer.records.length;
-      const directory = await readDirectory();
-      const end = performance.now();
-      expect(directory).toEqual({ realms: expected, next: null });
-      const directorySql = observer.records.slice(boundary);
-      const headReads = directorySql.filter(({ statement }) => statement === readPublication['~standard'].query.text);
-      const realmReads = directorySql.filter(({ statement }) => statement === readRealm['~standard'].query.text);
-      expect(headReads).toHaveLength(realms.length);
-      expect(realmReads).toHaveLength(2 * realms.length);
-      const pageStart = performance.now();
-      const pageOffset = observer.records.length;
-      await openPage();
-      samples.push([
-        middle - start,
-        boundary - offset,
-        end - middle,
-        directorySql.length,
-        performance.now() - pageStart,
-        observer.records.length - pageOffset,
-      ]);
-      // Keep source names only. Never record a statement's parameters, viewer or cursor.
-      for (const { statement } of observer.records.slice(pageOffset)) {
-        const source = /\/\*file='([^']+)'\*\//.exec(statement)?.[1];
-        const name = source
-          ? decodeURIComponent(source)
-          : (/^\s*(begin|commit|rollback|set)\b/i.exec(statement)?.[1]?.toUpperCase() ?? 'inline');
-        pageStatements[name] = (pageStatements[name] ?? 0) + 1;
+    const offered = 12;
+    let started = 0;
+    try {
+      while (started < offered) {
+        started++;
+        const offset = observer.records.length;
+        const start = performance.now();
+        const entry = await readCharacter(driver, characterId);
+        const middle = performance.now();
+        const boundary = observer.records.length;
+        const directory = await readDirectory();
+        const end = performance.now();
+        expect(entry).toEqual(original);
+        expect(directory).toEqual({ realms: expected, next: null });
+        const directorySql = observer.records.slice(boundary);
+        const headReads = directorySql.filter(({ statement }) => statement === readPublication['~standard'].query.text);
+        const realmReads = directorySql.filter(({ statement }) => statement === readRealm['~standard'].query.text);
+        expect(headReads).toHaveLength(realms.length);
+        expect(realmReads).toHaveLength(2 * realms.length);
+        const pageStart = performance.now();
+        const pageOffset = observer.records.length;
+        await openPage();
+        samples.push([
+          middle - start,
+          boundary - offset,
+          end - middle,
+          directorySql.length,
+          performance.now() - pageStart,
+          observer.records.length - pageOffset,
+        ]);
+        // Keep source names only. Never record a statement's parameters, viewer or cursor.
+        for (const { statement } of observer.records.slice(pageOffset)) {
+          const source = /\/\*file='([^']+)'\*\//.exec(statement)?.[1];
+          const name = source
+            ? decodeURIComponent(source)
+            : (/^\s*(begin|commit|rollback|set)\b/i.exec(statement)?.[1]?.toUpperCase() ?? 'inline');
+          pageStatements[name] = (pageStatements[name] ?? 0) + 1;
+        }
       }
-      expect(entry).toEqual(original);
+    } finally {
+      console.info(
+        'character-reuse',
+        JSON.stringify({
+          adoptionCount: realms.length,
+          offered,
+          started,
+          failed: started - samples.length,
+          unissued: offered - started,
+          samples,
+          pageStatements,
+        }),
+      );
     }
-    console.info('character-reuse', JSON.stringify({ adoptionCount: realms.length, samples, pageStatements }));
   };
   await sample();
   const adopt = async (title: string) => {
