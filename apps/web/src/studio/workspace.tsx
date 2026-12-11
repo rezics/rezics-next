@@ -43,8 +43,7 @@ import {
   type AuthoringLocation,
 } from '../threads/authoring-departure';
 import { m } from '../paraglide/messages.js';
-import { getLocale, localizeHref, type Locale } from '../paraglide/runtime.js';
-import { HostedInventoryVisit, hostedOwnerBookHref } from './hosted-inventory';
+import { getLocale, type Locale } from '../paraglide/runtime.js';
 import type { HostedHistoryBinding } from './hosted-history';
 import {
   HostedBookStart,
@@ -66,6 +65,8 @@ import { ShellContextNavigation, useShellContextNavigationSelection } from '../s
 import { workbenchCopy } from './workbench-copy';
 import './studio.css';
 
+export { HostedBookInventory } from './hosted-inventory-view';
+
 const noBookStart: HostedBookStartState = { kind: 'idle' };
 const noSubscribe = () => () => {};
 const noSnapshot = () => noBookStart;
@@ -76,6 +77,7 @@ type CanvasDestination =
   | { kind: 'organize'; request: BookOrganizationRequest };
 
 export type StudioWorkspaceProps = {
+  startCreating?: boolean;
   input: StudioInput;
   port: StudioPort;
   bookPort?: BookOrganizerPort;
@@ -112,6 +114,7 @@ function studioNavigationContext({ pathname, search }: AuthoringLocation) {
     search.catalogueId,
     search.postId,
     search.books,
+    search.section,
     search.append,
     search.points,
     search.prepare,
@@ -137,6 +140,7 @@ export function StudioWorkbench(props: WorkbenchProps) {
 
 function StudioWorkbenchVisit({
   controller,
+  startCreating = false,
   input,
   port,
   bookHistory,
@@ -175,8 +179,9 @@ function StudioWorkbenchVisit({
   const insertChoiceBlocks =
     useRef<(reviewed: DocumentSnapshot, blocks: readonly DocumentNode[], afterBlockId?: string) => boolean>(null);
   const historyHeading = useRef<HTMLHeadingElement>(null);
-  const [canvas, setCanvas] = useState<'document' | 'create' | 'organize'>('document');
-  const [creationVisited, setCreationVisited] = useState(false);
+  const enterCreation = startCreating && input.canCreateDraft && !input.initialSelection;
+  const [canvas, setCanvas] = useState<'document' | 'create' | 'organize'>(enterCreation ? 'create' : 'document');
+  const [creationVisited, setCreationVisited] = useState(enterCreation);
   const [pendingOpen, setPendingOpen] = useState<CanvasDestination | null>(null);
   const organization = useBookOrganization(controller, state);
   const [pendingOrganization, setPendingOrganization] = useState<CanvasDestination | null>(null);
@@ -821,7 +826,7 @@ function StudioWorkbenchVisit({
           </div>
         </section>
       ) : null}
-      <ShellContextNavigation label={m.studio_workspace_navigation({}, options)}>
+      <ShellContextNavigation workspace label={m.studio_workspace_navigation({}, options)}>
         <fieldset className="studio-context-navigation studio-stack" disabled={startingBook}>
           {state.structure ? (
             <BookOrganizer
@@ -1360,7 +1365,13 @@ function StudioWorkbenchVisit({
                 <p className="studio-help">{m.studio_workspace_private_help({}, options)}</p>
                 {publicationTools}
                 <StudioPublication controller={controller} state={state} />
-                {hostedReleaseReader ? <HostedReleaseReaderLink binding={hostedReleaseReader} /> : null}
+                {hostedReleaseReader ? (
+                  <HostedReleaseReaderLink
+                    binding={hostedReleaseReader}
+                    publication={state.currentBookPublication}
+                    selected={exact}
+                  />
+                ) : null}
               </WorkbenchRegion>
             </div>
           ) : null}
@@ -1543,105 +1554,5 @@ function NewDraft({
       </Button>
       {disabled ? <p className="studio-help">{m.studio_workspace_create_wait({}, options)}</p> : null}
     </form>
-  );
-}
-
-/** The existing Book inventory remains a bounded list beside the account-draft workspace. */
-export function HostedBookInventory({ visit, locale }: { visit: HostedInventoryVisit; locale: Locale }) {
-  const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
-  const page = state.kind === 'ready' ? state.page : null;
-  const reopen = localizeHref('/studio?books=1', { locale });
-  return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 px-4 py-8">
-      <header className="space-y-2">
-        <h1 className="text-3xl font-semibold">Studio</h1>
-        <p>{m.studio_books_intro({}, { locale })}</p>
-        <a className="studio-skip" href={localizeHref('/studio', { locale })}>
-          {m.studio_account_return({}, { locale })}
-        </a>
-      </header>
-      <section className="studio-stack" aria-labelledby="studio-books-heading" aria-busy={state.kind === 'loading'}>
-        <h2 id="studio-books-heading">{m.studio_books_heading({}, { locale })}</h2>
-        {state.kind === 'loading' ? <p role="status">{m.studio_books_loading({}, { locale })}</p> : null}
-        {state.kind === 'ended' ? (
-          <p role="alert">{m.studio_books_ended({}, { locale })}</p>
-        ) : state.kind === 'failed' ? (
-          <div className="studio-stack" role="alert">
-            <p>{state.error.message}</p>
-            {state.error.kind === 'unavailable' ? (
-              <Button type="button" variant="outline" onClick={() => void visit.load()}>
-                {m.studio_books_retry({}, { locale })}
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-        {page ? (
-          <>
-            <p className="studio-help" role="status">
-              {page.scope.crossHome === 'complete'
-                ? m.studio_books_complete({}, { locale })
-                : page.scope.crossHome === 'partial'
-                  ? m.studio_books_partial({}, { locale })
-                  : m.studio_books_same_home({}, { locale })}
-            </p>
-            {page.items.length ? (
-              <ol className="studio-draft-list">
-                {page.items.map((book) => (
-                  <li key={book.catalogueId}>
-                    <a
-                      className="studio-toc-open whitespace-normal [overflow-wrap:anywhere]"
-                      href={localizeHref(hostedOwnerBookHref(book, page.viewer), { locale })}
-                    >
-                      {book.title ?? m.studio_books_open({ id: book.catalogueId }, { locale })}
-                    </a>
-                    <a
-                      className="studio-toc-open whitespace-normal [overflow-wrap:anywhere]"
-                      href={localizeHref(hostedOwnerBookHref(book, page.viewer, true), { locale })}
-                    >
-                      {m.studio_root_append_entry({}, { locale })}
-                    </a>
-                    <a
-                      className="studio-toc-open whitespace-normal [overflow-wrap:anywhere]"
-                      href={localizeHref(`${hostedOwnerBookHref(book, page.viewer)}&points=1`, { locale })}
-                    >
-                      {m.studio_draft_point_entry({}, { locale })}
-                    </a>
-                    <p className="studio-help">{m.studio_draft_point_entry_help({}, { locale })}</p>
-                    <span className="studio-help">
-                      {book.postVisibility === 'draft'
-                        ? m.studio_books_draft({}, { locale })
-                        : book.postVisibility === 'protected'
-                          ? m.studio_books_protected({}, { locale })
-                          : m.studio_books_published({}, { locale })}
-                      {' · '}
-                      <time dateTime={book.createdAt}>{new Date(book.createdAt).toLocaleDateString(locale)}</time>
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p>
-                {page.scope.crossHome === 'complete' &&
-                state.kind === 'ready' &&
-                state.cursor === null &&
-                page.nextCursor === null
-                  ? m.studio_books_empty({}, { locale })
-                  : m.studio_books_empty_page({}, { locale })}
-              </p>
-            )}
-            {page.nextCursor !== null ? (
-              <Button type="button" variant="outline" onClick={() => void visit.next()}>
-                {m.studio_books_more({}, { locale })}
-              </Button>
-            ) : null}
-          </>
-        ) : null}
-        {state.kind === 'ended' || state.kind === 'failed' || (page && page.scope.crossHome !== 'complete') ? (
-          <a className="studio-skip" href={reopen}>
-            {m.studio_books_reopen({}, { locale })}
-          </a>
-        ) : null}
-      </section>
-    </div>
   );
 }

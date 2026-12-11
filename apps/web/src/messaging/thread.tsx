@@ -1,7 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@rezics/ui/shadcn/alert-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { Locale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
+import type { MessagingCompositions } from './composition';
 import { ChatHistory, MessagingComposer } from './conversation';
 import { MessagingRequest } from './directory';
 import { MessagingGroup } from './groups';
@@ -20,6 +32,7 @@ export async function findRecipient(port: MessagingPort, handle: string, signal:
 
 export function ConversationPanel(props: {
   scope: readonly unknown[];
+  compositions: MessagingCompositions;
   conversation: Conversation;
   locale: Locale;
   port: MessagingPort;
@@ -40,7 +53,7 @@ export function ConversationPanel(props: {
           </h1>
           <DirectDeparture conversation={conversation} change={change} />
         </header>
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="border-t py-3 text-sm text-muted-foreground">
           {m.messaging_page_conversation_closed()}
         </p>
       </section>
@@ -61,6 +74,7 @@ export function ConversationPanel(props: {
 
 function ActiveConversation({
   scope,
+  compositions,
   conversation,
   locale,
   port,
@@ -75,7 +89,7 @@ function ActiveConversation({
     [...scope, 'history', conversationId, conversation.membershipId ?? null],
     (cursor, signal) => port.history(conversationId, cursor, signal),
   );
-  const outbox = useMessagingOutbox(port, conversationId, conversation.membershipId, closed);
+  const outbox = useMessagingOutbox(port, conversationId, conversation.membershipId, closed, compositions);
   const { run } = useMessagingCommands(port, closed);
   const historyDenied = history.first?.kind === 'denied';
   const historyClosed = history.first?.kind === 'closed';
@@ -177,9 +191,9 @@ function ActiveConversation({
   }
 
   return (
-    <section className="min-w-0 space-y-4">
-      <header className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <h1 className="min-w-0 text-2xl font-semibold tracking-tight wrap-anywhere">
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <header className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b pb-2">
+        <h1 className="min-w-0 text-xl font-semibold tracking-tight wrap-anywhere">
           <bdi>{conversation.title}</bdi>
         </h1>
         {conversation.kind === 'group' ? (
@@ -217,7 +231,7 @@ function ActiveConversation({
         onReadThrough={setReadTarget}
       />
       {conversation.canSend === false ? (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="border-t py-3 text-sm text-muted-foreground">
           {m.messaging_page_conversation_closed()}
         </p>
       ) : (
@@ -240,6 +254,7 @@ function DirectDeparture({
   change,
 }: Pick<Parameters<typeof ConversationPanel>[0], 'conversation' | 'change'>) {
   const [status, setStatus] = useState<'ready' | 'pending' | 'failed'>('ready');
+  const [open, setOpen] = useState(false);
   async function leave() {
     setStatus('pending');
     const ok = await change(
@@ -249,15 +264,45 @@ function DirectDeparture({
     setStatus(ok ? 'ready' : 'failed');
   }
   return (
-    <div className="space-y-2">
-      <Button type="button" variant="outline" disabled={status === 'pending'} onClick={() => void leave()}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (status === 'pending') return;
+        setOpen(next);
+        setStatus('ready');
+      }}
+    >
+      <AlertDialogTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-auto min-h-11 max-w-full whitespace-normal text-muted-foreground"
+            disabled={status === 'pending'}
+          />
+        }
+      >
         {m.messaging_page_leave()}
-      </Button>
-      {status === 'failed' ? (
-        <p role="alert" className="text-sm text-destructive">
-          {m.messaging_page_leave_failed()}
-        </p>
-      ) : null}
-    </div>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{m.messaging_page_leave()}</AlertDialogTitle>
+          <AlertDialogDescription className="wrap-anywhere">
+            <bdi>{conversation.title}</bdi> · {m.rw_messages_leave_detail()}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {status === 'failed' ? (
+          <p role="alert" className="text-sm text-destructive">
+            {m.messaging_page_leave_failed()}
+          </p>
+        ) : null}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={status === 'pending'}>{m.messaging_group_cancel()}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" disabled={status === 'pending'} onClick={() => void leave()}>
+            {status === 'pending' ? m.messaging_group_working() : m.messaging_page_leave()}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

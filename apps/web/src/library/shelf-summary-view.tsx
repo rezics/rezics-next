@@ -1,3 +1,6 @@
+import { Menu } from '@rezics/ui/menu';
+import { ChevronDownIcon, CheckIcon } from 'lucide-react';
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { getLocale, locales } from '../paraglide/runtime.js';
@@ -14,7 +17,7 @@ const firstUseImports = libraryNavigation.filter(
     destination.kind === 'navigation' &&
     destination.id.startsWith('library.import-') &&
     destination.signedIn === true &&
-    destination.operation === 'library_entry.put' &&
+    destination.operation !== undefined &&
     typeof destination.href === 'string',
 );
 
@@ -36,9 +39,17 @@ export function shelfSummaryFirstUse(
   );
 }
 
-export function ShelfSummaryCount({ page, locale }: { page: ShelfSummaryState; locale: string }) {
+export function ShelfSummaryCount({
+  page,
+  locale,
+  bucket = 'all',
+}: {
+  page: ShelfSummaryState;
+  locale: string;
+  bucket?: 'all' | 'collections';
+}) {
   if (page.state !== 'loaded') return null;
-  const { shown, total } = page.summary.tabs.all;
+  const { shown, total } = page.summary.tabs[bucket];
   const number = new Intl.NumberFormat(locale);
   return (
     <span className="ml-2 text-base font-normal text-muted-foreground">
@@ -47,28 +58,99 @@ export function ShelfSummaryCount({ page, locale }: { page: ShelfSummaryState; l
   );
 }
 
-/** Count navigation is separate from the eight Collection pins and never substitutes for profile controls. */
-export function ShelfSummaryNavigation({
+export function ShelfStateFilter({
   summary,
   locale,
   view,
+  stateLabel,
+  interactive = false,
 }: {
-  summary: ShelfSummaryPresentation;
+  summary?: ShelfSummaryPresentation | undefined;
   locale: string;
   view: ShelfPresentationIntent;
+  stateLabel?: string | undefined;
+  interactive?: boolean;
 }) {
-  const { page, retry } = summary;
   const labels = {
-    all: m.library_state_all(),
     in_progress: m.library_state_in_progress(),
     planned: m.library_state_planned(),
     completed: m.library_state_completed(),
     paused: m.library_state_paused(),
     dropped: m.library_state_dropped(),
-    collections: m.library_nav_collections(),
   };
+  const states = Object.keys(labels) as (keyof typeof labels)[];
+  const selected = states.find((state) => state === view.state);
+  const current = view.state
+    ? (stateLabel ?? (selected ? labels[selected] : m.library_other()))
+    : m.library_state_all();
   const number = new Intl.NumberFormat(locale);
   const { cursor: _cursor, state: _state, ...selection } = view;
+  const options = (
+    <nav data-shelf-state-options aria-label={m.library_shelf_address_state()} className="min-w-0 p-1">
+      {view.state && !selected ? (
+        <p aria-current="page" className="px-3 py-2 text-sm font-semibold wrap-anywhere">
+          {current}
+        </p>
+      ) : null}
+      {[undefined, ...states].map((state) => {
+        const counts = summary?.page.state === 'loaded' ? summary.page.summary.tabs[state ?? 'all'] : null;
+        const active = state === view.state;
+        return (
+          <a
+            key={state ?? 'all'}
+            href={shelfHref(locale, { ...selection, ...(state ? { state } : {}) })}
+            aria-current={active ? 'page' : undefined}
+            className="flex min-h-11 min-w-11 items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-muted focus-visible:outline-2 aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
+          >
+            <span className="min-w-0 flex-1 wrap-anywhere">{state ? labels[state] : m.library_state_all()}</span>
+            {counts ? (
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {m.library_summary_count({ shown: number.format(counts.shown), total: number.format(counts.total) })}
+              </span>
+            ) : null}
+            {active ? <CheckIcon aria-hidden="true" className="size-4 shrink-0" /> : null}
+          </a>
+        );
+      })}
+    </nav>
+  );
+  const label = (
+    <>
+      <span className="text-muted-foreground">{m.library_shelf_address_state()}</span>
+      <span className="min-w-0 wrap-anywhere">{current}</span>
+    </>
+  );
+  if (!interactive) {
+    return (
+      <details className="min-w-0">
+        <LibraryDisclosureSummary className="gap-2 text-sm">{label}</LibraryDisclosureSummary>
+        {options}
+      </details>
+    );
+  }
+  return (
+    <Menu
+      title={m.library_shelf_address_state()}
+      closeOnNavigation
+      content={options}
+      trigger={
+        <Button
+          type="button"
+          data-shelf-state-filter
+          variant="outline"
+          className="h-auto min-h-11 max-w-full whitespace-normal"
+        >
+          {label}
+          <ChevronDownIcon aria-hidden="true" />
+        </Button>
+      }
+    />
+  );
+}
+
+/** Count failures stay visible without opening the filter or replacing the current entries. */
+export function ShelfSummaryNotice({ summary }: { summary: ShelfSummaryPresentation }) {
+  const { page, retry } = summary;
   const message =
     page.state === 'loaded'
       ? null
@@ -83,55 +165,14 @@ export function ShelfSummaryNavigation({
               : page.state === 'signed-out'
                 ? m.library_sign_in()
                 : m.library_summary_unavailable();
+  if (!message) return null;
   return (
-    <div className="min-w-0 space-y-2" data-shelf-status-strip>
-      <nav aria-label={m.library_summary_heading()} className="min-w-0 overflow-x-auto border-b">
-        <ul className="flex w-max min-w-full gap-1">
-          {(Object.keys(labels) as (keyof typeof labels)[]).map((bucket) => {
-            const counts = page.state === 'loaded' ? page.summary.tabs[bucket] : null;
-            const current = bucket === (view.state ?? 'all');
-            const link = (
-              <li key={bucket}>
-                <a
-                  className={`inline-flex items-center gap-2 border-b-2 px-3 py-1.5 text-sm whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-[-2px] ${current ? 'border-primary font-semibold text-foreground' : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'}`}
-                  href={
-                    bucket === 'collections'
-                      ? `/${locale}/library/collections`
-                      : shelfHref(locale, { ...selection, ...(bucket === 'all' ? {} : { state: bucket }) })
-                  }
-                  aria-current={current ? 'page' : undefined}
-                >
-                  <span>{labels[bucket]}</span>
-                  {counts ? (
-                    <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs tabular-nums">
-                      {m.library_summary_count({
-                        shown: number.format(counts.shown),
-                        total: number.format(counts.total),
-                      })}
-                    </span>
-                  ) : null}
-                </a>
-              </li>
-            );
-            return bucket === 'collections' ? (
-              <Exposure key={bucket} operation="collection.list">
-                {link}
-              </Exposure>
-            ) : (
-              link
-            );
-          })}
-        </ul>
-      </nav>
-      {message ? (
-        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="status">
-          <p>{message}</p>
-          {['unavailable', 'preparing', 'stale'].includes(page.state) ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => void retry()}>
-              {m.library_summary_retry()}
-            </Button>
-          ) : null}
-        </div>
+    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="status">
+      <p>{message}</p>
+      {['unavailable', 'preparing', 'stale'].includes(page.state) ? (
+        <Button type="button" variant="outline" size="sm" onClick={() => void retry()}>
+          {m.library_summary_retry()}
+        </Button>
       ) : null}
     </div>
   );
@@ -146,36 +187,27 @@ export function ShelfSummaryFirstUseLinks({ locale }: { locale: string }) {
         <a className={target} href={`/${locale}/search`}>
           {m.library_browse({}, { locale: messageLocale })}
         </a>
-        <Exposure operation="library_label.list">
-          <a className={target} href={`/${locale}/library/labels`}>
-            {m.library_nav_labels({}, { locale: messageLocale })}
-          </a>
-        </Exposure>
-        <Exposure operation="collection.list">
-          <a className={target} href={`/${locale}/library/collections`}>
-            {m.library_nav_collections({}, { locale: messageLocale })}
-          </a>
-        </Exposure>
       </div>
-      {firstUseImports.length ? (
-        <Exposure operation="library_entry.put">
-          <nav aria-label={m.library_summary_first_use_imports({}, { locale: messageLocale })}>
-            <ul className="flex flex-wrap justify-center gap-2">
-              {firstUseImports.map((destination) =>
-                typeof destination.href === 'string' ? (
-                  <li key={destination.id}>
-                    <a className={target} href={`/${locale}${destination.href}`}>
-                      {typeof destination.label === 'string'
-                        ? destination.label
-                        : destination.label({ locale: messageLocale, pathname: destination.href })}
-                    </a>
-                  </li>
-                ) : null,
-              )}
-            </ul>
-          </nav>
-        </Exposure>
-      ) : null}
+      <nav
+        aria-label={m.library_summary_first_use_imports({}, { locale: messageLocale })}
+        className="has-[ul:empty]:hidden"
+      >
+        <ul className="flex flex-wrap justify-center gap-2">
+          {firstUseImports.map((destination) =>
+            typeof destination.href === 'string' && destination.operation ? (
+              <Exposure key={destination.id} operation={destination.operation}>
+                <li>
+                  <a className={target} href={`/${locale}${destination.href}`}>
+                    {typeof destination.label === 'string'
+                      ? destination.label
+                      : destination.label({ locale: messageLocale, pathname: destination.href })}
+                  </a>
+                </li>
+              </Exposure>
+            ) : null,
+          )}
+        </ul>
+      </nav>
     </div>
   );
 }

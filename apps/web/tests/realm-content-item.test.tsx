@@ -13,6 +13,7 @@ import {
   type RealmDiscoveryEntry,
   type RealmDiscoveryState,
 } from '../src/community/realm-discovery';
+import { DirectoryPresentation } from '../src/community/realm-discovery/RealmDiscoverySection';
 import { m } from '../src/paraglide/messages.js';
 import { ZoneDirectoryCard } from '../src/zones/directory/card';
 
@@ -147,4 +148,41 @@ test('sparse and final empty pages, and unavailable state keep their distinct me
   const unavailable = render({ kind: 'unavailable' });
   expect(unavailable).toContain(m.realm_discovery_unavailable({}, { locale: 'en' }));
   expect(unavailable).toContain(m.realm_discovery_retry({}, { locale: 'en' }));
+});
+
+test('the directory names the applied period and keeps public actions separate through recovery', () => {
+  for (const sort of ['popular', 'trending'] as const) {
+    const section = (state: RealmDiscoveryState, pending = false) =>
+      renderToStaticMarkup(
+        <DirectoryPresentation value>
+          <RealmDiscoverySection
+            locale="en"
+            sort={sort}
+            state={state}
+            pending={pending}
+            onNext={() => {}}
+            renderActions={(entry) => <button type="button">{entry.name} actions</button>}
+          />
+        </DirectoryPresentation>,
+      );
+    const options = { locale: 'en' } as const;
+    const period = sort === 'popular' ? m.realm_discovery_popular_window : m.realm_discovery_trending_window;
+    const loading = section({ kind: 'loading' });
+    expect(loading).toContain('data-slot="skeleton"');
+    expect(loading).toContain(m.realm_discovery_loading({}, options));
+    const pending = section({ kind: 'ready', realms: [realm], next: 'private-frontier' }, true);
+    expect(pending).toContain(period({}, options));
+    expect(pending).toContain(`href="/en/realms/${realm.realmId}"`);
+    expect(pending).toContain(`${realm.name} actions`);
+    expect(pending).toContain('aria-busy="true"');
+    expect(pending).toContain('disabled=""');
+    expect(pending).not.toContain('private-frontier');
+    expect(pending).not.toContain('<time');
+    expect(pending).not.toContain('data-slot="skeleton"');
+    const closed = section({ kind: 'closed' });
+    expect(closed).toContain(m.realm_discovery_closed({}, options));
+    expect(closed).not.toContain(realm.name);
+    expect(closed).not.toContain('Garden contributor');
+    expect(closed).not.toContain(m.realm_discovery_continue({}, options));
+  }
 });

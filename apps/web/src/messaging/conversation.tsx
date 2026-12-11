@@ -82,7 +82,7 @@ export type ChatHistoryProps = {
 export function ChatHistory(props: ChatHistoryProps) {
   const copy = props.copy ?? chatHistoryCopy(props.locale);
   return (
-    <div className="flex h-[clamp(12rem,50dvh,48rem)] min-h-0 min-w-0 flex-1 flex-col">
+    <div className="flex min-h-48 min-w-0 flex-1 flex-col">
       {props.state === 'ready' && props.title ? (
         <h2 className="px-4 py-3 text-lg font-semibold wrap-anywhere">{props.title}</h2>
       ) : null}
@@ -108,10 +108,8 @@ function ChatTimeline({
   viewerAccountId,
 }: ChatHistoryProps & { copy: ChatHistoryCopy }) {
   const names = useMemo(() => new Map(members?.map((member) => [member.accountId, member.name])), [members]);
-  const dateFormat = useMemo(
-    () => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
-    [locale],
-  );
+  const dateFormat = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }), [locale]);
+  const timeFormat = useMemo(() => new Intl.DateTimeFormat(locale, { timeStyle: 'short' }), [locale]);
 
   if (state === 'loading') {
     return <EmptyState title={copy.loadingHistory} density="compact" role="status" busy />;
@@ -164,14 +162,25 @@ function ChatTimeline({
       ) : null}
       <MessageScrollerProvider autoScroll scrollPreviousItemPeek={0}>
         <MessageScroller className="min-h-36 flex-1">
-          <MessageScrollerViewport aria-label={copy.historyLabel} className="px-2 pb-5 sm:px-4" preserveScrollOnPrepend>
-            <MessageScrollerContent className="gap-4 py-3">
-              {messages.map((message) => {
+          <MessageScrollerViewport aria-label={copy.historyLabel} className="px-1 pb-3 sm:px-3" preserveScrollOnPrepend>
+            <MessageScrollerContent className="justify-end gap-3 py-4">
+              {messages.map((message, index) => {
                 const mine = message.senderAccountId === viewerAccountId;
                 const name = mine ? copy.self : names.get(message.senderAccountId ?? '') || copy.unknownSender;
                 const messageDate = message.createdAt ? new Date(message.createdAt) : null;
+                const previous = messages[index - 1]?.createdAt;
+                const validDate = messageDate && Number.isFinite(messageDate.getTime());
+                const startsDay =
+                  validDate && (!previous || new Date(previous).toDateString() !== messageDate.toDateString());
                 return (
                   <MessageScrollerItem key={message.id} messageId={message.id}>
+                    {messageDate && startsDay ? (
+                      <div className="mb-3 flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+                        <time dateTime={message.createdAt ?? undefined} suppressHydrationWarning>
+                          {dateFormat.format(messageDate)}
+                        </time>
+                      </div>
+                    ) : null}
                     <MessageRow align={mine ? 'end' : 'start'}>
                       <MessageContent className="gap-1">
                         <MessageHeader className="flex w-fit flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -182,12 +191,15 @@ function ChatTimeline({
                               className="font-normal"
                               suppressHydrationWarning
                             >
-                              {Number.isNaN(messageDate.getTime()) ? message.createdAt : dateFormat.format(messageDate)}
+                              {validDate ? timeFormat.format(messageDate) : message.createdAt}
                             </time>
                           ) : null}
                         </MessageHeader>
                         <Bubble variant={mine ? 'tinted' : 'muted'} className="max-w-[92%] sm:max-w-[86%]">
-                          <BubbleContent dir="auto" className="wrap-anywhere whitespace-pre-wrap">
+                          <BubbleContent
+                            dir="auto"
+                            className="text-[0.9375rem] leading-relaxed wrap-anywhere whitespace-pre-wrap"
+                          >
                             {message.body ?? copy.deletedMessage}
                           </BubbleContent>
                         </Bubble>
@@ -205,7 +217,10 @@ function ChatTimeline({
                         variant={message.status === 'failed' ? 'destructive' : 'tinted'}
                         className="max-w-[92%] sm:max-w-[86%]"
                       >
-                        <BubbleContent dir="auto" className="wrap-anywhere whitespace-pre-wrap">
+                        <BubbleContent
+                          dir="auto"
+                          className="text-[0.9375rem] leading-relaxed wrap-anywhere whitespace-pre-wrap"
+                        >
                           {message.body}
                         </BubbleContent>
                       </Bubble>
@@ -305,7 +320,18 @@ export function MessagingComposer({
   return (
     <form
       aria-label={copy.composeLabel}
-      className="shrink-0 border-t border-border px-3 py-2 sm:px-4"
+      className="shrink-0 border-t pt-3 pb-1"
+      onKeyDown={(event) => {
+        if (
+          event.key !== 'Enter' ||
+          (!event.metaKey && !event.ctrlKey) ||
+          event.nativeEvent.isComposing ||
+          event.nativeEvent.keyCode === 229
+        )
+          return;
+        event.preventDefault();
+        if (!event.repeat && canSend) event.currentTarget.requestSubmit();
+      }}
       onSubmit={submit}
     >
       <MessageBodyField
@@ -316,10 +342,10 @@ export function MessagingComposer({
         placeholder={copy.composePlaceholder}
         disabled={disabled}
       >
-        <InputGroupAddon align="inline-end" className="pe-2 ps-0">
-          <Button type="submit" className="pointer-coarse:min-h-11" disabled={!canSend}>
+        <InputGroupAddon align="inline-end" className="self-end pe-1 ps-0 pb-1">
+          <Button type="submit" className="min-h-11" aria-keyshortcuts="Control+Enter Meta+Enter" disabled={!canSend}>
             <Send data-icon="inline-start" aria-hidden="true" className="rtl:-scale-x-100" />
-            <span>{copy.send}</span>
+            <span className="max-sm:sr-only">{copy.send}</span>
           </Button>
         </InputGroupAddon>
       </MessageBodyField>
@@ -357,17 +383,31 @@ export function MessageBodyField({
       <InputGroup className="items-end">
         <InputGroupTextarea
           id={id}
-          aria-describedby={descriptionId}
+          dir="auto"
+          aria-describedby={
+            [descriptionId, value.length >= maxLength * 0.9 ? `${id}-length` : null].filter(Boolean).join(' ') ||
+            undefined
+          }
           maxLength={maxLength}
           value={value}
           onChange={(event) => onChange(event.currentTarget.value)}
           placeholder={placeholder}
           disabled={disabled}
           rows={1}
-          className="max-h-36 min-h-11 self-center px-3"
+          className="max-h-36 min-h-13 min-w-0 self-center px-3 py-3.5 text-base"
         />
         {children}
       </InputGroup>
+      {value.length >= maxLength * 0.9 ? (
+        <output
+          id={`${id}-length`}
+          htmlFor={id}
+          aria-live="off"
+          className="text-end text-xs text-muted-foreground tabular-nums"
+        >
+          {value.length} / {maxLength}
+        </output>
+      ) : null}
     </div>
   );
 }

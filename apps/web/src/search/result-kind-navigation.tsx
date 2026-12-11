@@ -1,15 +1,15 @@
 import { useId } from 'react';
 import { useRouter } from '@tanstack/react-router';
-import {
-  NavigationMenu,
-  NavigationMenuItem,
-  NavigationMenuLink,
-  NavigationMenuList,
-} from '@rezics/ui/shadcn/navigation-menu';
+import { Check, ChevronDown } from 'lucide-react';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 import type { DiscoveryKinds } from './discovery';
 import { localizedLabel } from './results';
 import { discoverySearchHref, type SearchLoaderDeps } from './search-params';
+
+const shortcuts = ['schema:Book', 'account', 'schema:Person'];
 
 /** Direct destinations use only the returned metadata page and bounded selected constraints. */
 export function ResultKindNavigation({
@@ -28,44 +28,43 @@ export function ResultKindNavigation({
   onNavigate?: ((href: string) => void) | undefined;
 }) {
   const uid = useId();
-  const selectedId = `${uid}-selected`;
-  const moreId = `${uid}-more`;
   const router = useRouter({ warn: false });
   const selected = state.kinds ?? [];
   const messageLocale = { locale: locale as never };
-  const choices = new Map((kinds?.values ?? []).map((kind) => [kind.id, kind.labels]));
-  // Missing metadata is unknown: retain exact selections, without inventing labels or catalogue membership.
-  for (const id of selected) if (!choices.has(id)) choices.set(id, {});
-  const destinations = [
-    {
-      id: undefined,
-      text: m.search_kind_navigation_all({}, messageLocale),
-      lang: locale,
-      current: selected.length === 0,
-    },
-    ...[...choices].map(([id, labels]) => {
-      const label = localizedLabel(labels, locale);
-      return { id, text: label.text || id, lang: label.lang, current: selected.length === 1 && selected[0] === id };
-    }),
-  ];
-  const describedBy = [selected.length > 1 ? selectedId : undefined, moreId].filter(Boolean).join(' ');
-  return (
-    <NavigationMenu
-      aria-label={m.search_result_kinds({}, messageLocale)}
-      aria-describedby={describedBy}
-      className="min-w-0 w-full max-w-full flex-col items-start gap-2"
-    >
-      <NavigationMenuList className="min-w-0 w-full max-w-full flex-wrap justify-start gap-1">
-        {destinations.map(({ id, text, lang, current }) => {
-          const next = { ...state, kinds: id ? [id] : undefined, cursor: undefined };
+  const choices = new Map((kinds?.values ?? []).map(({ id, labels }) => [id, localizedLabel(labels, locale)]));
+  // A selected type can be outside this page. Keep its exact address without guessing a label.
+  for (const id of selected) if (!choices.has(id)) choices.set(id, { text: id });
+  if (!choices.size) return null;
+
+  const ids = [...new Set([...shortcuts.filter((id) => choices.has(id)), ...choices.keys()])];
+  // Reserve space for exact selections without moving links already in the first group.
+  const direct = [...new Set([...selected, ...ids])].slice(0, 3);
+  const other = ids.filter((id) => !direct.includes(id));
+  const selectedId = selected.length > 1 ? `${uid}-selected` : undefined;
+  const moreId = kinds?.next || selectedId ? `${uid}-more` : undefined;
+
+  function renderLinks(values: (string | undefined)[]) {
+    return (
+      <ul role="list" className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-1 @xl:grid-cols-4">
+        {values.map((id) => {
+          const current = id === undefined ? !selected.length : selected.length === 1 && selected[0] === id;
+          const label =
+            id === undefined
+              ? { text: m.search_kind_navigation_all({}, messageLocale), lang: locale }
+              : choices.get(id)!;
+          const next = { ...state, kinds: id === undefined ? undefined : [id], cursor: undefined };
           const href = hrefForState?.(next) ?? discoverySearchHref(locale, next);
           return (
-            <NavigationMenuItem key={id === undefined ? 'all' : `kind:${id}`} className="min-w-0 max-w-full">
-              <NavigationMenuLink
+            <li key={id === undefined ? 'all' : `kind:${id}`} className="min-w-0">
+              <a
                 href={href}
                 aria-current={current ? 'page' : undefined}
                 aria-disabled={disabled || undefined}
-                className="min-w-0 max-w-full whitespace-normal wrap-anywhere text-start aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground aria-[current=page]:hover:bg-primary/80 aria-disabled:opacity-50"
+                className={cn(
+                  buttonVariants({ variant: 'ghost' }),
+                  'h-auto min-h-11 w-full justify-between rounded-md px-2 py-1.5 text-start whitespace-normal aria-disabled:opacity-50 sm:min-h-9',
+                  current ? 'bg-muted font-semibold' : 'text-primary',
+                )}
                 onClick={(event) => {
                   if (
                     event.defaultPrevented ||
@@ -84,25 +83,53 @@ export function ResultKindNavigation({
                   }
                 }}
               >
-                <span lang={lang} className="min-w-0 wrap-anywhere">
-                  {text}
+                <span lang={label.lang} className="min-w-0 wrap-anywhere">
+                  {label.text || id}
                 </span>
-              </NavigationMenuLink>
-            </NavigationMenuItem>
+                {current && <Check aria-hidden="true" className="size-4 shrink-0 text-primary" />}
+              </a>
+            </li>
           );
         })}
-      </NavigationMenuList>
-      {selected.length > 1 && (
-        <p id={selectedId} className="min-w-0 text-sm text-muted-foreground wrap-anywhere">
+      </ul>
+    );
+  }
+
+  return (
+    <nav
+      aria-labelledby={uid}
+      aria-describedby={[selectedId, moreId].filter(Boolean).join(' ') || undefined}
+      className="@container min-w-0 space-y-1 border-y py-2 text-sm"
+    >
+      <p id={uid} className="font-medium wrap-anywhere">
+        {m.search_result_kinds({}, messageLocale)}
+      </p>
+      {selectedId && (
+        <p id={selectedId} className="wrap-anywhere">
           {m.search_kind_navigation_selected(
-            { kinds: selected.map((id) => localizedLabel(choices.get(id) ?? {}, locale).text || id).join(', ') },
+            { kinds: selected.map((id) => choices.get(id)?.text || id).join(', ') },
             messageLocale,
           )}
         </p>
       )}
-      <p id={moreId} className="min-w-0 text-sm text-muted-foreground wrap-anywhere">
-        {m.search_kind_navigation_more({}, messageLocale)}
-      </p>
-    </NavigationMenu>
+      {renderLinks([undefined, ...ids.filter((id) => direct.includes(id))])}
+      {other.length > 0 && (
+        <NativeDisclosure
+          label={
+            <span className="inline-flex max-w-full items-center gap-1">
+              {m.rw_search_other_types({}, messageLocale)}
+              <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/disclosure:rotate-180" />
+            </span>
+          }
+        >
+          {renderLinks(other)}
+        </NativeDisclosure>
+      )}
+      {moreId && (
+        <p id={moreId} className="text-muted-foreground wrap-anywhere">
+          {m.search_kind_navigation_more({}, messageLocale)}
+        </p>
+      )}
+    </nav>
   );
 }

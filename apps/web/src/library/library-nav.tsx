@@ -1,7 +1,8 @@
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { ListRow, ListRowLink } from '@rezics/ui/list-row';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { cn } from '@rezics/ui/utils';
+import { Button } from '@rezics/ui/shadcn/button';
+import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
+import { ShellContextNavigation } from '../shell/contextual-navigation';
 import { CheckIcon, ChevronDownIcon } from 'lucide-react';
 import { useId, type ComponentProps, type ReactNode } from 'react';
 import { useOperation } from '../kernel/exposure';
@@ -37,9 +38,10 @@ export function libraryNavigationEntries(
   pins: LibraryPinsRead,
   collections: readonly BuiltinCollectionRecord[],
   locale: string,
-): { tabs: LibraryNavigationEntry[]; overflow: LibraryNavigationEntry[] } {
+  progressAvailable = false,
+) {
   const seen = new Set<string>();
-  const tabs: LibraryNavigationEntry[] = [];
+  const pinned: LibraryNavigationEntry[] = [];
   const overflow: LibraryNavigationEntry[] = [];
   const collectionEntry = (collection: BuiltinCollectionRecord): LibraryNavigationEntry => ({
     id: collection.id,
@@ -55,7 +57,7 @@ export function libraryNavigationEntries(
     for (const pin of pins.pins) {
       if (seen.has(pin.collectionId)) continue;
       seen.add(pin.collectionId);
-      (tabs.length < 8 ? tabs : overflow).push({
+      pinned.push({
         ...(pin.target
           ? collectionEntry(pin.target)
           : {
@@ -67,29 +69,7 @@ export function libraryNavigationEntries(
       });
     }
   }
-  for (const builtin of builtinCollectionDestinations(collections, locale)) {
-    if (seen.has(builtin.id)) continue;
-    seen.add(builtin.id);
-    tabs.push({
-      id: builtin.id,
-      label: builtin.title,
-      href: `/${locale}/collections/${encodeURIComponent(builtin.id)}`,
-      current: typeof current === 'object' && current.collectionId === builtin.id,
-    });
-  }
-  for (const collection of collections) {
-    if (seen.has(collection.id) || collection.membershipKind !== 'dynamic' || collection.builtinKind !== 'state')
-      continue;
-    seen.add(collection.id);
-    tabs.push(collectionEntry(collection));
-  }
-  tabs.push(
-    {
-      id: 'insights',
-      label: m.library_insights_title(),
-      href: `/${locale}/library/insights`,
-      current: current === 'insights',
-    },
+  const primary: LibraryNavigationEntry[] = [
     {
       id: 'tracked',
       label: m.library_nav_tracked_entries(),
@@ -108,46 +88,24 @@ export function libraryNavigationEntries(
       href: `/${locale}/library/collections`,
       current: current === 'collections',
     },
-    {
-      id: 'goals',
-      label: m.library_yearly_goal_title(),
-      href: `/${locale}/library/goals`,
-      current: current === 'goals',
-    },
-  );
+  ];
+  for (const builtin of builtinCollectionDestinations(collections, locale)) {
+    if (seen.has(builtin.id)) continue;
+    seen.add(builtin.id);
+    primary.push({
+      id: builtin.id,
+      label: builtin.title,
+      href: `/${locale}/collections/${encodeURIComponent(builtin.id)}`,
+      current: typeof current === 'object' && current.collectionId === builtin.id,
+    });
+  }
+  // A state Collection is a shortcut only when the reader pinned it.
   for (const collection of collections) {
     if (seen.has(collection.id)) continue;
     seen.add(collection.id);
     overflow.push(collectionEntry(collection));
   }
-  return { tabs, overflow };
-}
-
-function DestinationLink({ entry }: { entry: LibraryNavigationEntry }) {
-  const className = cn(
-    buttonVariants({ variant: 'ghost', size: 'sm' }),
-    'max-w-48 shrink-0 text-muted-foreground aria-[current=page]:bg-muted aria-[current=page]:font-semibold aria-[current=page]:text-foreground',
-  );
-  return entry.href ? (
-    <a
-      href={entry.href}
-      title={entry.label}
-      aria-current={entry.current ? 'page' : undefined}
-      data-library-pin={entry.pin?.collectionId}
-      className={className}
-    >
-      <span className="truncate">{entry.label}</span>
-    </a>
-  ) : (
-    <span
-      title={entry.label}
-      aria-current={entry.current ? 'page' : undefined}
-      data-library-pin={entry.pin?.collectionId}
-      className={`${className} cursor-default`}
-    >
-      <span className="truncate">{entry.label}</span>
-    </span>
-  );
+  return { primary, pinned, tools: managementDestinations(current, locale, progressAvailable), overflow };
 }
 
 function destinationMenuEntries(entries: readonly LibraryNavigationEntry[]): MenuEntry[] {
@@ -158,30 +116,46 @@ function destinationMenuEntries(entries: readonly LibraryNavigationEntry[]): Men
   );
 }
 
-/** Supplied identities stay readable even when the one-row shortcuts have to clip their labels. */
-function DestinationList({ entries }: { entries: readonly LibraryNavigationEntry[] }) {
+/** Show full titles in either host. Only the open selector reveals unavailable pin identities. */
+function DestinationList({
+  entries,
+  collectionsCount,
+  showUnavailableId = true,
+}: {
+  showUnavailableId?: boolean;
+  entries: readonly LibraryNavigationEntry[];
+  collectionsCount?: ReactNode;
+}) {
+  const countId = useId();
+  if (!entries.length) return null;
   return (
-    <ul data-library-destinations className="m-0 min-w-0 max-w-full list-none space-y-1 p-1">
+    <ul data-library-destinations className="m-0 min-w-0 max-w-full list-none p-0">
       {entries.map((entry) => (
         <ListRow
           key={entry.id}
           data-library-destination={entry.id}
           data-library-pin={entry.pin?.collectionId}
-          className="min-w-0 p-1 aria-[current=page]:bg-muted"
+          className="min-w-0 rounded-md p-0 aria-[current=page]:bg-muted"
           aria-current={entry.current && !entry.href ? 'page' : undefined}
         >
           <div
             aria-hidden={entry.href ? true : undefined}
-            className={`flex min-w-0 items-start gap-3 px-2 py-1.5 text-sm leading-5 ${entry.current ? 'bg-muted font-semibold' : ''} ${entry.href ? '' : 'text-muted-foreground'}`}
+            className={`flex min-h-11 min-w-0 items-center gap-2 rounded-md px-3 py-2 md:min-h-9 text-sm leading-5 ${entry.current ? 'bg-muted font-semibold' : ''} ${entry.href ? '' : 'text-muted-foreground'}`}
           >
             <div className="min-w-0 flex-1 space-y-1 whitespace-normal [overflow-wrap:anywhere]">
               <span>{entry.label}</span>
-              {!entry.href ? <span className="block text-xs font-normal">{entry.id}</span> : null}
+              {entry.id === 'collections' && collectionsCount ? <span id={countId}>{collectionsCount}</span> : null}
+              {!entry.href && showUnavailableId ? <span className="block text-xs font-normal">{entry.id}</span> : null}
             </div>
             {entry.current ? <CheckIcon aria-hidden="true" className="size-4 shrink-0" /> : null}
           </div>
           {entry.href ? (
-            <ListRowLink href={entry.href} aria-current={entry.current ? 'page' : undefined} className="min-w-0">
+            <ListRowLink
+              href={entry.href}
+              aria-current={entry.current ? 'page' : undefined}
+              aria-describedby={entry.id === 'collections' && collectionsCount ? countId : undefined}
+              className="inset-0 min-w-0"
+            >
               {entry.label}
             </ListRowLink>
           ) : null}
@@ -207,6 +181,18 @@ function managementDestinations(
   }
   destinations.push(
     {
+      id: 'insights',
+      label: m.library_insights_title(),
+      href: `/${locale}/library/insights`,
+      current: current === 'insights',
+    },
+    {
+      id: 'goals',
+      label: m.library_yearly_goal_title(),
+      href: `/${locale}/library/goals`,
+      current: current === 'goals',
+    },
+    {
       id: 'logs',
       label: m.library_my_logs_heading(),
       href: `/${locale}/library/logs`,
@@ -230,38 +216,30 @@ export function libraryNavigationMenuEntries(
   locale = getLocale(),
   progressAvailable = false,
 ): MenuEntry[] {
-  const { tabs, overflow } = libraryNavigationEntries(current, pins, collections, locale);
-  return destinationMenuEntries([...tabs, ...managementDestinations(current, locale, progressAvailable), ...overflow]);
+  const { primary, pinned, tools, overflow } = libraryNavigationEntries(
+    current,
+    pins,
+    collections,
+    locale,
+    progressAvailable,
+  );
+  return destinationMenuEntries([...primary, ...tools, ...pinned, ...overflow]);
 }
 
-function DestinationMenu({
-  entries,
-  current,
-  notice,
-}: {
-  entries: readonly LibraryNavigationEntry[];
-  current?: string | undefined;
-  notice: ReactNode;
-}) {
+function DestinationMenu({ children, current }: { children: ReactNode; current?: string | undefined }) {
   const titleId = useId();
   const purposeId = useId();
   return (
     <Menu
       title={m.library_nav_selector()}
-      content={
-        <div className="min-w-0 max-w-full">
-          <div className="px-3 py-2 empty:hidden">{notice}</div>
-          <DestinationList entries={entries} />
-        </div>
-      }
+      content={<div className="min-w-0 max-w-full">{children}</div>}
       closeOnNavigation
       trigger={
         <Button
-          aria-label={m.library_nav_selector()}
           aria-labelledby={`${titleId} ${purposeId}`}
           variant="outline"
           size="sm"
-          className="max-w-48 shrink-0"
+          className="min-h-11 max-w-full justify-between md:min-h-9 md:w-full"
         >
           <span id={titleId} className="truncate">
             {current ?? m.library_more()}
@@ -276,18 +254,35 @@ function DestinationMenu({
   );
 }
 
-/** One navigation row and one complete responsive reading/selection surface at either viewport. */
+function PinnedDestinations({ entries, inMenu }: { entries: readonly LibraryNavigationEntry[]; inMenu: boolean }) {
+  if (!entries.length) return null;
+  return (
+    <div data-library-pin-shortcuts className="border-t pt-2">
+      <h3 className="px-3 py-1 text-xs font-semibold wrap-anywhere text-muted-foreground">
+        {m.library_pin_pinned_section()}
+      </h3>
+      <DestinationList entries={entries} showUnavailableId={inMenu} />
+    </div>
+  );
+}
+
+/** Keep the public Collection reader in its own shell. Only personal pages take over the desktop rail. */
 export function LibraryNavigation({
   current,
+  currentHref,
   pins,
   collections,
   locale = getLocale(),
+  collectionsCount,
   collectionsState = 'loaded',
   showCollectionsNotice = true,
   progressAvailable = false,
 }: {
+  collectionsCount?: ReactNode;
   progressAvailable?: boolean;
   current: LibraryDestination;
+  /** The active personal page owns its admitted filters, display and window. */
+  currentHref?: string | undefined;
   pins: LibraryPinsRead;
   collections: readonly BuiltinCollectionRecord[];
   locale?: string;
@@ -295,15 +290,40 @@ export function LibraryNavigation({
   /** A leaf page can explain its own Collection read while retaining independent pin notices. */
   showCollectionsNotice?: boolean;
 }) {
-  const destinations = libraryNavigationEntries(current, pins, collections, locale);
-  const overflow = destinations.overflow;
-  // Management destinations are additive to the existing Collection and pin model.
-  const tabs: LibraryNavigationEntry[] = [
-    ...destinations.tabs,
-    ...managementDestinations(current, locale, progressAvailable),
-  ];
-  const all = [...tabs, ...overflow];
-  const phonePins = tabs.filter((entry) => entry.pin).slice(0, 3);
+  const mobile = useIsMobile();
+  const { primary, pinned, tools, overflow } = libraryNavigationEntries(
+    current,
+    pins,
+    collections,
+    locale,
+    progressAvailable,
+  );
+  const selectorOnly = mobile || typeof current === 'object';
+  const limit = selectorOnly ? 3 : 8;
+  const more = [...pinned.slice(limit), ...overflow];
+  const selectedTool = selectorOnly ? undefined : tools.find((entry) => entry.current);
+  const pages = primary.map((entry) =>
+    entry.current && typeof current === 'string' && currentHref ? { ...entry, href: currentHref } : entry,
+  );
+  const destinations = (
+    <DestinationList entries={selectedTool ? [...pages, selectedTool] : pages} collectionsCount={collectionsCount} />
+  );
+  const shortcuts = <PinnedDestinations entries={pinned.slice(0, limit)} inMenu={selectorOnly} />;
+  const additional = (
+    <>
+      <div className="border-t first:border-0">
+        <DestinationList entries={tools.filter((entry) => entry !== selectedTool)} />
+      </div>
+      {more.length ? (
+        <div className="border-t pt-2">
+          <h3 className="px-3 py-1 text-xs font-semibold wrap-anywhere text-muted-foreground">
+            {m.collection_discovery_more()}
+          </h3>
+          <DestinationList entries={more} />
+        </div>
+      ) : null}
+    </>
+  );
   const notice = (
     <LibraryNavigationNotice
       pins={pins}
@@ -311,29 +331,33 @@ export function LibraryNavigation({
       showCollectionsNotice={showCollectionsNotice}
     />
   );
-  return (
-    <div data-library-navigation data-collections-state={collectionsState} className="min-w-0 space-y-2">
-      <nav aria-label={m.library_nav_sidebar_label()} className="flex min-w-0 items-center gap-1">
-        <div
-          data-library-navigation-desktop
-          className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto p-1 lg:flex"
-        >
-          {tabs.map((entry) => (
-            <DestinationLink key={entry.id} entry={entry} />
-          ))}
-        </div>
-        <div
-          data-library-navigation-phone
-          className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto p-1 lg:hidden"
-        >
-          {phonePins.map((entry) => (
-            <DestinationLink key={entry.id} entry={entry} />
-          ))}
-        </div>
-        <DestinationMenu entries={all} current={all.find((entry) => entry.current)?.label} notice={notice} />
+  if (selectorOnly) {
+    const selected = [...primary, ...pinned, ...tools, ...overflow].find((entry) => entry.current);
+    return (
+      <nav
+        aria-label={m.library_nav_sidebar_label()}
+        data-library-navigation
+        data-collections-state={collectionsState}
+        className="min-w-0"
+      >
+        <DestinationMenu current={selected?.label}>
+          {destinations}
+          {shortcuts}
+          {additional}
+        </DestinationMenu>
+        {notice}
       </nav>
-      {notice}
-    </div>
+    );
+  }
+  return (
+    <ShellContextNavigation workspace label={m.library_nav_sidebar_label()}>
+      <div data-library-navigation data-collections-state={collectionsState} className="min-w-0 space-y-2">
+        {destinations}
+        <DestinationMenu>{additional}</DestinationMenu>
+        {notice}
+        {shortcuts}
+      </div>
+    </ShellContextNavigation>
   );
 }
 

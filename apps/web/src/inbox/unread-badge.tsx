@@ -95,7 +95,7 @@ export function InboxUnreadSummary() {
       role="status"
       aria-label={m.inbox_unread_summary()}
       aria-busy={isFetching}
-      className="mt-4 min-w-0 space-y-2"
+      className="mt-1 min-w-0 space-y-1"
     >
       <p className="wrap-anywhere text-sm text-muted-foreground">{copy.status}</p>
       {copy.zero ? (
@@ -106,7 +106,7 @@ export function InboxUnreadSummary() {
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal wrap-anywhere"
+          className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
           disabled={blocked || isFetching || !viewer.isCurrent()}
           onClick={() => {
             if (!viewer.isCurrent() || unreadCountFetchBlocked(viewer, now()) || isFetching) return;

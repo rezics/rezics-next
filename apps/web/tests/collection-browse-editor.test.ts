@@ -131,7 +131,7 @@ test('browse rows preserve the native total and privacy while previewing only th
   expect(row).toContain(m.library_collection_item_count({ count: 40 }));
   expect(row).toContain(m.library_visibility_private());
   expect(row).toContain('href="/collections/');
-  expect(row).toContain(m.library_collection_open());
+  expect(row.match(/<a /g)).toHaveLength(1);
   const preview = await render(createElement(CollectionPreview, { collection: browse }));
   expect(preview).toContain(m.library_collection_item_count({ count: 40 }));
   for (const member of members.slice(0, 3)) expect(preview).toContain(`>${member.subject!.label}<`);

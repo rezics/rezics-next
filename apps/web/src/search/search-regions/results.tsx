@@ -130,9 +130,9 @@ export function SearchResultsRegion({
   return (
     <>
       <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">{m.search_results({}, options)}</p>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
             {savedQuery.state === 'admitted' ? <SaveQuery id="catalogue-search" selection={savedQuery} /> : null}
             <SearchSort
               sort={data?.sort ?? 'relevance'}
@@ -152,7 +152,7 @@ export function SearchResultsRegion({
         </div>
         {data?.queryState && !result && (
           <ResultKindNavigation
-            kinds={data.discovery?.status === 'ready' ? data.discovery.page.kinds : undefined}
+            kinds={discoveryPage?.kinds}
             state={data.queryState}
             locale={locale}
             disabled={invalid}

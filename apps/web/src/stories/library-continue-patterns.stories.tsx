@@ -172,12 +172,13 @@ export const Navigation: Story = {
     const canvas = await continueMain(canvasElement);
     await expect(canvas.queryByRole('heading', { level: 1, name: m.library_continue() })).toBeNull();
     await expect(canvasElement.querySelectorAll('[data-library-navigation]')).toHaveLength(1);
-    if (window.matchMedia('(min-width: 1024px)').matches) {
-      await expect(await canvas.findByRole('link', { name: m.library_continue() })).toHaveAttribute(
+    if (window.matchMedia('(min-width: 768px)').matches) {
+      const rail = within(canvasElement.querySelector<HTMLElement>('[data-library-navigation]')!);
+      await expect(await rail.findByRole('link', { name: m.library_continue() })).toHaveAttribute(
         'aria-current',
         'page',
       );
-      await expect(canvas.getByRole('link', { name: m.library_nav_tracked_entries() })).toHaveAttribute(
+      await expect(rail.getByRole('link', { name: m.library_nav_tracked_entries() })).toHaveAttribute(
         'href',
         `/${getLocale()}/library`,
       );
