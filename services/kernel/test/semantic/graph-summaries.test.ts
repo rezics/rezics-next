@@ -367,7 +367,22 @@ test('bounded graph summary filling preserves the shared 256 ID limit', async ()
   await settle(db, { analyze: true });
   const measured = await capture(db, () => get(graphPath(anchor), 'en', native));
   const graph = measured.value;
-  expect(graph).toEqual(control);
+  // Tokens carry issuance time. Follow each independently signed continuation
+  // through its mounted endpoint and compare the actual remaining statements.
+  const continued = async (body: typeof graph, reader: typeof kernel) => ({
+    ...body,
+    truncated: await Promise.all(
+      body.truncated.map(async ({ cursor, ...entry }: { cursor: string; node: string; property: string }) => ({
+        ...entry,
+        page: await get(
+          `/v1/subjects/${entry.node}/relations?${new URLSearchParams({ property: entry.property, cursor })}`,
+          'en',
+          reader,
+        ),
+      })),
+    ),
+  });
+  expect(await continued(graph, native)).toEqual(await continued(control, kernel));
   expect(graph.nodes).toHaveLength(501);
   expect(graph.edges).toHaveLength(500);
   expect(new Set(graph.nodes.map((node: { id: string }) => node.id)).size).toBe(501);

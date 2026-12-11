@@ -7,6 +7,7 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
 
 const url = process.env.DATABASE_URL;
@@ -27,6 +28,7 @@ const actions = [
 const access = await createRealAccess(admin, { editor }, actions);
 const kernel = createKernel({
   pool,
+  receiptKeys: testReceiptKeys(),
   access: access.access,
   writeRate: access.writeRate,
   routeKey: new Uint8Array(32).fill(81),
