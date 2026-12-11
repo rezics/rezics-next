@@ -8831,6 +8831,13 @@ CREATE INDEX thread_review_discovery_population_idx ON content.thread USING btre
 
 
 --
+-- Name: thread_review_discovery_recent_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX thread_review_discovery_recent_idx ON content.thread USING btree (published_at DESC, thread_id) INCLUDE (review_subject_id) WHERE ((kind = 'review'::text) AND review_live AND (availability = 'available'::text) AND (visibility = 'published'::text) AND (published_at IS NOT NULL));
+
+
+--
 -- Name: thread_watch_account_idx; Type: INDEX; Schema: content; Owner: -
 --
 

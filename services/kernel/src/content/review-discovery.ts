@@ -1173,17 +1173,29 @@ export function createReviewDiscoverySource(
       return withReadTransaction(
         dependencies.pool,
         async (client) => {
-          const result = await client.query<RecentReviewCandidate>(
-            `SELECT t.thread_id::text AS "threadId", t.review_subject_id::text AS "workId",
+          const select = `SELECT t.thread_id::text AS "threadId", t.review_subject_id::text AS "workId",
                     to_char(t.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "publishedAt"
              FROM content.thread t
              WHERE t.kind = 'review' AND t.review_live AND t.availability = 'available'
-               AND t.visibility = 'published' AND t.published_at IS NOT NULL
-               AND (t.published_at < $1::timestamptz OR (t.published_at = $1 AND t.thread_id > $2::uuid))
-             ORDER BY t.published_at DESC, t.thread_id ASC LIMIT $3`,
-            [after?.publishedAt ?? 'infinity', after?.threadId ?? null, limit],
+               AND t.visibility = 'published' AND t.published_at IS NOT NULL`;
+          // The index has opposite directions. Seek the remaining tie first, then strictly older
+          // openings in the same snapshot. A single OR can scan and discard the entire newer prefix.
+          const rows: RecentReviewCandidate[] = [];
+          if (after) {
+            const tied = await client.query<RecentReviewCandidate>(
+              `${select} AND t.published_at = $1::timestamptz AND t.thread_id > $2::uuid
+               ORDER BY t.thread_id LIMIT $3`,
+              [after.publishedAt, after.threadId, limit],
+            );
+            rows.push(...tied.rows);
+            if (rows.length === limit) return rows;
+          }
+          const older = await client.query<RecentReviewCandidate>(
+            `${select} AND t.published_at < $1::timestamptz
+             ORDER BY t.published_at DESC, t.thread_id LIMIT $2`,
+            [after?.publishedAt ?? 'infinity', limit - rows.length],
           );
-          return result.rows;
+          return rows.concat(older.rows);
         },
         deadline,
       );

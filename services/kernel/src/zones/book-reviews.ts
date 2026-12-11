@@ -129,10 +129,10 @@ export async function readZoneBookReviews(
       source: {
         recentCandidates: (key, size) =>
           work.bounded(
-            { statements: 1, candidateKeys: size, nativeRows: size, bytes: size * 160 },
+            { statements: key ? 2 : 1, candidateKeys: size, nativeRows: size, bytes: size * 160 },
             () => source.recentCandidates(key, size),
             (rows) => ({
-              statements: 1,
+              statements: key ? 2 : 1,
               candidateKeys: rows.length,
               nativeRows: rows.length,
               bytes: rows.length * 160,
