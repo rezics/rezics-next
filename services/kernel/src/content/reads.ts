@@ -50,6 +50,7 @@ import { CommandUnavailableError } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
 import { withReadConnection } from './read-connection.ts';
 import { readPartition, readPartitions, type Partition } from '../partition/partition.ts';
+import { readContentAnchors } from './partition-anchors.ts';
 import { accessExplicitCheck, accessCheck } from './access-port.ts';
 import type { Access, AccessCheck, AccessClient, Actor, ReadDecisions, Resource } from '../request/access.ts';
 import { prepareReadDecisions } from './access-port.ts';
@@ -497,13 +498,7 @@ async function batchSnapshot<T>(
 ): Promise<{ value: T; anchors: ReadonlyMap<number, Partition> }> {
   const partitionNos = [...new Set(ids.map((id) => partitionOf(route(id))))];
   async function readBound(client: AccessClient) {
-    const partitions = await readPartitions(client, partitionNos);
-    const anchors = new Map(partitions.map((partition) => [partition.partitionNo, partition]));
-    for (const partitionNo of partitionNos) {
-      const partition = anchors.get(partitionNo);
-      if (!partition) throw new CommandUnavailableError('deadline', partitionNo);
-      if (partition.writeState === 'moved') throw new CommandUnavailableError('moved', partitionNo, partition.movedTo);
-    }
+    const anchors = await readContentAnchors(client, partitionNos);
     return { value: await work(client, anchors), anchors };
   }
   if (snapshotClient) return readBound(snapshotClient);
@@ -1114,15 +1109,7 @@ async function readThreadPublicationBatch(
 ) {
   const places = [...new Set(threads.flatMap((thread) => publicationRealm(thread) ?? []))];
   const extra = [...new Set(places.map((id) => partitionOf(route(id))))].filter((partition) => !anchors.has(partition));
-  const extraPartitions = extra.length ? await readPartitions(client, extra) : [];
-  if (extra.length) {
-    const found = new Map(extraPartitions.map((partition) => [partition.partitionNo, partition]));
-    for (const id of extra) {
-      const partition = found.get(id);
-      if (!partition) throw new CommandUnavailableError('deadline', id);
-      if (partition.writeState === 'moved') throw new CommandUnavailableError('moved', id, partition.movedTo);
-    }
-  }
+  const extraPartitions = extra.length ? [...(await readContentAnchors(client, extra)).values()] : [];
   const realms = await batchRealms(client, places);
   const checked = await decideBoardAndRealms(client, decisions, actor, [], realms);
   const permits = (thread: Row) => {
@@ -3048,6 +3035,201 @@ export function threadPostsCursorBinding(threadId: string, actor: Actor): Cursor
   };
 }
 
+type PublishedPostChain = { thread: Row; posts: Row[]; revision: Row };
+
+/**
+ * Reading pages contain the opening and up to twenty replies. Follow each
+ * distinct parent once per depth. Missing, protected or moderated paths retain
+ * the point reader's explicit-grant, placeholder and erasure handling.
+ */
+async function publishedPostChains(
+  client: AccessClient,
+  threadId: string,
+  ids: readonly string[],
+): Promise<Map<string, PublishedPostChain>> {
+  const result = new Map<string, PublishedPostChain>();
+  const [thread] = await batchRows(client, 'thread', [batchKey(threadId)]);
+  if (
+    !thread ||
+    thread.thread_kind !== 'discussion' ||
+    thread.visibility !== 'published' ||
+    thread.availability !== 'available'
+  )
+    return result;
+  const posts = new Map<string, Row>();
+  let frontier = [...ids];
+  for (let depth = 0; frontier.length && depth < 33; depth++) {
+    if (posts.size + frontier.length > 100) return result;
+    const rows = await batchRows(
+      client,
+      'post',
+      frontier.map((id) => batchKey(id, threadId)),
+    );
+    const parents = new Set<string>();
+    for (const row of rows) {
+      if (
+        row.thread_id !== threadId ||
+        row.visibility !== 'published' ||
+        row.availability !== 'available' ||
+        !row.head_id ||
+        routeOf(row.head_id) !== routeOf(threadId) ||
+        row.revision_restriction !== null
+      )
+        continue;
+      posts.set(row.id, row);
+      if (row.parent_id && routeOf(row.parent_id) === routeOf(threadId)) parents.add(row.parent_id);
+    }
+    frontier = [...parents].filter((parent) => !posts.has(parent));
+  }
+  const heads = await batchRows(
+    client,
+    'revision',
+    ids.flatMap((id) => {
+      const head = posts.get(id)?.head_id;
+      return head ? [batchKey(head, threadId)] : [];
+    }),
+  );
+  const revisions = new Map(heads.map((row) => [row.id, row]));
+  for (const id of ids) {
+    const entry = posts.get(id);
+    const revision = entry?.head_id ? revisions.get(entry.head_id) : undefined;
+    if (
+      !entry ||
+      !revision ||
+      revision.parent_id !== id ||
+      revision.thread_id !== threadId ||
+      revision.availability !== 'available' ||
+      revision.revision_restriction !== null
+    )
+      continue;
+    const path = [entry];
+    const visited = new Set([id]);
+    let parent = entry.parent_id;
+    while (parent && path.length < 33 && !visited.has(parent)) {
+      const row = posts.get(parent);
+      if (!row) break;
+      path.push(row);
+      visited.add(parent);
+      parent = row.parent_id;
+    }
+    if (!parent) result.set(id, { thread, posts: path, revision });
+  }
+  return result;
+}
+
+/**
+ * Only the native read of one exact, published discussion can share an
+ * observation. Each pass prepares fresh evidence, including the buyer's own
+ * Post benefit, and finishes in its own released snapshot. A selected ancestor
+ * must pass its ordinary check even if the buyer also owns that Post.
+ */
+async function publishedPostPage(
+  dependencies: ContentReadDependencies,
+  context: ReadContext,
+  threadId: string,
+  keys: readonly Key[],
+) {
+  if (keys.length < 2 || keys.length > 21 || (context as RealmSubjectReadContext).work) return null;
+  const ids = keys.map(({ id }) => id);
+  const observed = await snapshot(dependencies, threadId, context, (client) =>
+    publishedPostChains(client, threadId, ids),
+  );
+  const source = observed.value;
+  if (source.size !== ids.length) return null;
+  const thread = source.get(ids[0]!)!.thread;
+  const publication = await observeThreadPublication(dependencies, thread, context);
+  if (!publication) return null;
+  const read = (selected: readonly string[], initial: boolean): Promise<PostEntry[]> =>
+    realmDisclosure.run({}, async () => {
+      if (!selected.length) return [];
+      const base = { pool: dependencies.pool, deadline: context.deadline };
+      const time =
+        context.actor.kind === 'account'
+          ? await measureHistory('access_time', () => readNativeAccessTime(base, dependencies.clock))
+          : undefined;
+      try {
+        const access = time ? { ...base, time } : base;
+        const prepareCheck = (row: Row, benefit?: ContentPostBenefit) =>
+          prepare(
+            dependencies,
+            row,
+            context,
+            { observed, publication },
+            false,
+            false,
+            undefined,
+            false,
+            access,
+            undefined,
+            false,
+            benefit,
+          );
+        const root = await prepareCheck(thread);
+        const targets = new Map<string, AccessCheck>();
+        const parents = new Map<string, AccessCheck>();
+        for (const id of selected) {
+          const { posts } = source.get(id)!;
+          targets.set(id, await prepareCheck(posts[0]!, time ? contentPostBenefitForPost(id) : undefined));
+          for (const parent of posts.slice(1))
+            if (!parents.has(parent.id)) parents.set(parent.id, await prepareCheck(parent));
+        }
+        if (initial && dependencies.disclosureBarrier)
+          for (const postId of selected) await dependencies.disclosureBarrier({ threadId, postId });
+        const current = await snapshot(dependencies, threadId, context, async (client) => {
+          const reopened = await publishedPostChains(client, threadId, selected);
+          const allowed = new Map<string, boolean>();
+          const passed: PublishedPostChain[] = [];
+          let rootAllowed: boolean | undefined;
+          for (const id of selected) {
+            const chain = reopened.get(id);
+            if (!chain || fingerprint(chain) !== fingerprint(source.get(id)!)) continue;
+            rootAllowed ??= await root(client, time);
+            if (!rootAllowed) break;
+            if (!(await targets.get(id)!(client, time))) continue;
+            let eligible = true;
+            for (const parent of chain.posts.slice(1)) {
+              if (!allowed.has(parent.id)) allowed.set(parent.id, await parents.get(parent.id)!(client, time));
+              if (!allowed.get(parent.id)) {
+                eligible = false;
+                break;
+              }
+            }
+            if (eligible) passed.push(chain);
+          }
+          const rows = await batchRows(
+            client,
+            'revision',
+            passed.map(({ revision }) => batchKey(revision.id, threadId)),
+            true,
+          );
+          const bodies = new Map(rows.map((row) => [row.id, row]));
+          const result: PostEntry[] = [];
+          for (const { posts, revision } of passed) {
+            const body = bodies.get(revision.id);
+            if (!body || signature(body) !== signature(revision)) continue;
+            const entry = itemView(posts[0]!, body, false);
+            if (entry) result.push(entry);
+          }
+          return result;
+        });
+        if (current.anchor.epoch !== observed.anchor.epoch || !current.value.length || !(await publication.recheck()))
+          return [];
+        const result: PostEntry[] = [];
+        for (const entry of current.value) {
+          const currentEntry = await readableCitation(dependencies, context, entry);
+          contentSourceWitnesses.set(currentEntry, fingerprint(source.get(entry.id)!)!);
+          result.push(currentEntry);
+        }
+        return result;
+      } finally {
+        if (time) releaseOperationalTime(time);
+      }
+    });
+  const entries = await read(ids, true);
+  const retained = entries.map(({ id }) => id);
+  return { entries, finish: () => read(retained, false) };
+}
+
 async function list(
   dependencies: ContentReadDependencies,
   threadId: string,
@@ -3078,7 +3260,7 @@ async function list(
     after = { at: decoded.after[0], id: decoded.after[1] };
   }
   const entries: PostEntry[] = [];
-  const finishEntries: Parameters<RetainContentRead<PostEntry>>[0][] = [];
+  const finishEntries: (() => Promise<readonly PostEntry[]>)[] = [];
   const selectedKeys: Key[] = [];
   let scanned = 0;
   let more = false;
@@ -3088,7 +3270,21 @@ async function list(
       pagePostCandidates(client, { threadId, after, limit: remaining }),
     );
     more = selected.value.nextKey !== null;
-    for (const key of selected.value.candidates) {
+    const keys = selected.value.candidates;
+    const batch =
+      root.value.kind === 'discussion' && root.value.visibility === 'published' && root.value.availability === 'available'
+        ? await publishedPostPage(dependencies, context, threadId, keys)
+        : null;
+    if (batch) {
+      selectedKeys.push(...keys);
+      after = keys.at(-1)!;
+      scanned += keys.length;
+      entries.push(...batch.entries);
+      finishEntries.push(batch.finish);
+      if (!more) break;
+      continue;
+    }
+    for (const key of keys) {
       after = key;
       scanned++;
       selectedKeys.push(key);
@@ -3115,7 +3311,10 @@ async function list(
       );
       if (!result.value) continue;
       entries.push(result.value);
-      finishEntries.push(finishEntry);
+      finishEntries.push(async () => {
+        const current = await finishEntry();
+        return current.value ? [current.value] : [];
+      });
     }
     if (!more) break;
   }
@@ -3124,10 +3323,7 @@ async function list(
   await beforeFinal?.(entries);
   await dependencies.pageDisclosureBarrier?.({ boardId: root.value.boardId, threadId });
   const currentEntries: PostEntry[] = [];
-  for (const finish of finishEntries) {
-    const current = await finish();
-    if (current.value) currentEntries.push(current.value);
-  }
+  for (const finish of finishEntries) currentEntries.push(...(await finish()));
   const final = await finishRoot();
   if (!final.value) throw new ContentNotFoundError();
   const page: Page<PostEntry> = {

@@ -319,4 +319,5 @@ export type {
   ViewerPersonalFact,
 } from './viewer-personal-actions.ts';
 
+export { FOLLOW_SUPPORT_TARGET_LIMIT } from './follow-targets.ts';
 export type { FollowDestination, NativeFollowProjection, NativeFollowTargetAdapter } from './follow-targets.ts';

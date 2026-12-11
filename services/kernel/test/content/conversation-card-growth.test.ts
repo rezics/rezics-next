@@ -399,27 +399,31 @@ function planNodes(value: unknown): Record<string, unknown>[] {
 }
 
 function assertIndexedSnapshots(capture: Capture): void {
-  const snapshotStatements = capture.statements.flatMap((sql, statement) =>
-    /content\.conversation_activity_board_frontier/i.test(sql) ? [statement] : [],
-  );
-  expect(snapshotStatements.length).toBeGreaterThanOrEqual(4);
-  const plans = capture.plans.flatMap((plan, index) => {
-    const statement = capture.planStatements?.[index];
-    return statement !== undefined && snapshotStatements.includes(statement) ? [planNodes(plan)] : [];
-  });
-  expect(plans.length).toBeGreaterThanOrEqual(4);
-  for (const nodes of plans) {
-    const indexedEpisode = nodes.some((node) => {
-      const label = `${node['Relation Name'] ?? ''} ${node['Index Name'] ?? ''}`;
-      const condition = String(node['Index Cond'] ?? '');
-      return (
-        label.includes('conversation_activity_episode') &&
-        /Index/.test(String(node['Node Type'])) &&
-        /route/i.test(condition) &&
-        /thread_id/i.test(condition)
-      );
+  for (const [relation, key] of [
+    ['conversation_activity_episode', 'thread_id'],
+    ['conversation_activity_board_frontier', 'board_id'],
+  ] as const) {
+    const snapshotStatements = capture.statements.flatMap((sql, statement) =>
+      sql.includes('content.' + relation) ? [statement] : [],
+    );
+    expect(snapshotStatements.length).toBeGreaterThanOrEqual(4);
+    const plans = capture.plans.flatMap((plan, index) => {
+      const statement = capture.planStatements?.[index];
+      return statement !== undefined && snapshotStatements.includes(statement) ? [planNodes(plan)] : [];
     });
-    expect(indexedEpisode, 'each selected and confirmed snapshot uses a full indexed thread key').toBe(true);
+    expect(plans.length).toBeGreaterThanOrEqual(4);
+    for (const nodes of plans) {
+      const indexed = nodes.some((node) => {
+        const condition = String(node['Index Cond'] ?? '');
+        return (
+          String(node['Relation Name'] ?? '').includes(relation) &&
+          /Index/.test(String(node['Node Type'])) &&
+          /route/i.test(condition) &&
+          condition.includes(key)
+        );
+      });
+      expect(indexed, 'each selected and confirmed snapshot uses a full indexed ' + key + ' key').toBe(true);
+    }
   }
 
   const subjectPageStatements = capture.statements.flatMap((sql, statement) =>

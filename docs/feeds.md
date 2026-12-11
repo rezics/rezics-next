@@ -210,8 +210,10 @@ charges those windows, current Source and Access work, and the closing proof. Ex
 - **Touches:** compose selected Home/Subject references, both activity snapshots, all page hydration and final
   source/place/Realm/viewer disclosure. Charge existing native batch helpers, Semantic, Accounts, Access, media,
   citation and reaction callees, every participating pool/control/runner phase, full-body reads and serialized bytes.
-- **Bound:** derive from selected T <= 20 native thread keys, represented homes H <= T, fixed page budgets and the
-  installed producer limits. Preserve physical-prefix bounds for initial/final observations. Include duplicate keys,
+- **Bound:** derive from selected T <= 20 native thread keys, up to T thread and T policy homes, fixed page budgets
+  and the [native activity batch](../services/kernel/src/content/README.md#cost-selected-batch-and-native-confirmation).
+  Selection and confirmation each use a separate snapshot with at most six statements on the current database.
+  Preserve physical-prefix bounds for initial/final observations. Include duplicate keys,
   known-zero/lower-bound/withheld, sparse, guest/private, dependency-failure and exact retry branches. Output length
   alone cannot bound authority/history work.
 - **Growth check:** independently grow unrelated threads/posts, selected removed/contribution history, account/
@@ -285,6 +287,32 @@ authorization remain with their original readers. Removed, erased, hidden or rev
 objects are omitted according to that current authority. No projection supplies an allow.
 One retained reference supplies one checked reason; multiple reasons deduplicate by
 canonical object and no reason count or hidden target is exposed.
+
+### Cost of checking current follows
+
+The native feed adapter groups exact subscription reasons by their original type and ID within **one** observation.
+It queries Library once per group of up to three distinct reasons and checks each returned identity before use.
+An unavailable or mismatched batch withholds Following at its input frontier. A negative result removes only the
+affected activities. The adapter neither substitutes a redirected ID nor retains an allow across observations.
+
+Each page load checks support before opening candidate sources and again after reading authors.
+A withdrawn reason consumes its original page position without opening its thread or Subject. The selected activities
+get a fresh check after enrichment and current category checks. Reopening selected keys for Home or a Collection
+curator repeats the two load observations. Each observation with R distinct reasons from P candidates runs
+at most ceil(R / 3) initial owner snapshots, with R ≤ P ≤ 20. Each snapshot checks the partition and active account
+and reads the bounded follow keys. Subject identity, alias and final actor-home checks remain additional Library
+work per distinct Subject. The empty-target admission runs once. The complete page still pays for every raw candidate,
+supported native disclosure and conversation observation.
+
+[Realm Following checks](../services/kernel/test/content/feed-realm.test.ts) exercise a full twenty-thread page on
+one subscription, four distinct subscriptions on continuation, withdrawal during enrichment and failures in each
+reaction query. Set `REZICS_DISCUSSION_TIMING=1` on the admitted Kernel command to record HTTP-handler timings
+including response consumption. Setup, SQL tracing and correctness assertions stay outside the repeated Following
+timing window. Each of six rounds replays the same feed and first discussion concurrently three times per case.
+The second actor remains idle, votes on the displayed thread, or votes on one of six other threads on the page.
+Votes cycle through set, change and clear with aggregate delivery held back. This closed-loop comparison measures
+foreground interaction only. The registered relay has its own convergence and recovery checks.
+The native delivery check remains in [Realm follow](../services/kernel/test/content/realm-follow-journey.test.ts).
 
 ## Retention and recovery
 
@@ -423,6 +451,21 @@ omits all Following items, and does not advance its input frontier; repeating th
 never returns a partial count/slot summary. Existing admission refusals remain their native problem response.
 Decision: keep reaction-summary failure lane-local and retryable by withholding the whole Following page, so mixed
 source positions cannot skip a content card or expose partial viewer state.
+
+The [native discussion and vote journey](../services/kernel/test/content/discussion-vote-journey.test.ts)
+opens the exact edited reply, visits its off-page parent and returns with the same cursor. It records a successful
+write acknowledgement separately from the first subsequent reader response that contains the acknowledged revision.
+A stalled count or viewer query must let another reader finish. A refused exact post read remains retryable.
+With the same failure the reading page retains its text and cursor, marks reactions unavailable and omits private
+reaction state.
+
+For two accounts, the journey sets, changes and clears votes on one reply, then on two different posts. It retries
+each original key and checks the actor slot, receipt and committed event before allowing aggregate delivery.
+Under `REZICS_DISCUSSION_TIMING=1`, personal visibility runs from the vote acknowledgement through the actor's
+next read. Public visibility starts at the first vote acknowledgement for each target, includes deliberate relay lag
+and retry checks, and ends when the guest observes the correct total. Recovery runs from relay resume through both
+workflow results and source checkpoints. These elapsed times include handler dispatch, polling and process messaging.
+The controlled two-event backlog measures recovery behavior only.
 
 ### Cost: Content reaction summaries
 
