@@ -47,12 +47,29 @@ export const HomeReadingDiscovery: Story = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    const featured = within(await canvas.findByRole('region', { name: 'Featured' }));
+    await userEvent.click(featured.getByRole('button', { name: 'Show Dream of the Red Chamber' }));
+    const title = await featured.findByRole('heading', { name: 'Dream of the Red Chamber' });
+    const slide = title.closest('a')!;
+    const cover = slide.querySelector('[data-slot="cover"]')!;
+    await expect(cover).toHaveAttribute('data-ratio', '5:7');
+    await expect(cover.getBoundingClientRect().right).toBeLessThan(title.getBoundingClientRect().left);
+    await expect(canvasElement.querySelector('[data-zone-masthead] [data-zone-header-mark] svg')).toBeVisible();
+
+    await userEvent.click(featured.getByRole('button', { name: 'Next slide' }));
+    await expect(await featured.findByRole('heading', { name: 'War and Peace' })).toBeVisible();
+
     const topicLinks = within(await canvas.findByRole('navigation', { name: 'Browse by topic' }));
     const reading = canvas.getByRole('region', { name: 'A chapter at a time' });
     expect(reading.querySelector('[data-slot="cover"]')).toHaveAttribute('data-ratio', '5:7');
     expect(within(reading).getByRole('heading', { name: 'Ulysses', level: 3 })).toBeVisible();
     const selection = canvas.getByRole('region', { name: 'Families and their cities' });
-    expect(selection.querySelectorAll('[data-slot="cover-card"]')).toHaveLength(3);
+    const covers = Array.from(selection.querySelectorAll('[data-slot="cover"]'));
+    expect(covers).toHaveLength(3);
+    for (const cover of covers) {
+      await expect(cover).toHaveAttribute('data-ratio', '5:7');
+      await expect(cover.getBoundingClientRect().height).toBeLessThanOrEqual(168);
+    }
     expect(within(selection).getByRole('heading', { name: 'Dream of the Red Chamber', level: 3 })).toBeVisible();
     expect(canvas.queryByRole('heading', { name: 'REZICS Desktop' })).not.toBeInTheDocument();
 

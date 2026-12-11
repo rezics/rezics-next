@@ -1,7 +1,9 @@
 import type { ZoneHeaderMode } from '@rezics/composition';
 import { useLocation } from '@tanstack/react-router';
 import { createContext, useCallback, useContext, useLayoutEffect, useState, type ReactNode } from 'react';
+import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { cn } from '@rezics/ui/utils';
+import { Compass, type LucideIcon } from 'lucide-react';
 
 type HeaderState = 'normal' | 'replaced' | 'hidden';
 export type ZoneHeaderHome = { label: string; href?: string; lang?: string; current?: boolean };
@@ -11,7 +13,8 @@ type Origin = {
   path: string;
   home: ZoneHeaderHome;
   artwork: string | undefined;
-  icon: string | undefined;
+  avatar: string | undefined;
+  mark: LucideIcon | undefined;
   masthead: HTMLElement;
 };
 
@@ -131,7 +134,7 @@ export function ShellZoneHeaderProvider({ children }: { children: ReactNode }) {
 
   return (
     <ZoneHeaderContext value={{ path, origin, state, slot, setSlot, setHeader, register }}>
-      <link rel="icon" href={origin?.icon ?? '/favicon.svg'} />
+      <link rel="icon" href={origin?.avatar ?? '/favicon.svg'} />
       {children}
     </ZoneHeaderContext>
   );
@@ -161,13 +164,36 @@ export function ZoneHeaderTitle({ home, compact = false }: { home: ZoneHeaderHom
   );
 }
 
-export function ZoneHeaderArtwork({ src, compact = false }: { src: string | undefined; compact?: boolean }) {
-  const [failed, setFailed] = useState<string>();
-  if (!src || failed === src) return null;
+export function ZoneHeaderBrand({
+  artwork,
+  avatar,
+  mark: Mark = Compass,
+  compact = false,
+}: {
+  artwork?: string | undefined;
+  avatar?: string | undefined;
+  mark?: LucideIcon | undefined;
+  compact?: boolean;
+}) {
+  const [failedArtwork, setFailedArtwork] = useState<string>();
+  if (!artwork || failedArtwork === artwork) {
+    return (
+      <Avatar
+        aria-hidden="true"
+        data-zone-header-mark
+        className={cn('shrink-0 rounded-lg after:hidden', compact ? 'size-7' : 'size-10 sm:size-12')}
+      >
+        {avatar && <AvatarImage src={avatar} alt="" className="rounded-lg" />}
+        <AvatarFallback className="rounded-lg bg-muted text-foreground">
+          <Mark className={compact ? 'size-4' : 'size-5 sm:size-6'} />
+        </AvatarFallback>
+      </Avatar>
+    );
+  }
   return (
     <img
       data-zone-header-artwork
-      src={src}
+      src={artwork}
       alt=""
       className={cn(
         'block h-auto shrink-0 select-none object-contain',
@@ -175,7 +201,7 @@ export function ZoneHeaderArtwork({ src, compact = false }: { src: string | unde
           ? 'max-h-10 w-15 max-[22.5rem]:w-12 sm:w-20 2xl:w-25'
           : 'max-h-18 w-18 max-[22.5rem]:w-15 sm:w-36 lg:w-44',
       )}
-      onError={() => setFailed(src)}
+      onError={() => setFailedArtwork(artwork)}
     />
   );
 }

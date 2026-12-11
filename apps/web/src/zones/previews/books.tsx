@@ -1,12 +1,13 @@
 import type { SubjectRead } from '@rezics/client';
 import type { ContentItemHeadingLevel } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
-import { CoverRow } from '@rezics/ui/cover-card';
+import { Cover } from '@rezics/ui/cover';
+import { CoverRow, type CoverDensity } from '@rezics/ui/cover-card';
 import { ArrowLeft, ArrowRight, LibraryBig } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import classics from '../../../../../fixtures/literature/classics.json';
-import { BookCard } from '../../books/book-card';
+import { BookCard, bookCoverProps } from '../../books/book-card';
 import { DiscoveryHome, type DiscoveryHomeData } from './discovery-home';
 import { SampleCataloguePage, type SampleCatalogue } from './sample-catalogue';
 import {
@@ -173,25 +174,32 @@ function bookDetailPath(work: SampleWork): string {
   return `works/book/${work.id}`;
 }
 
+function sampleBook(work: SampleWork) {
+  const book = byId.get(work.id);
+  return { id: book?.subjectId ?? work.id, title: work.title, author: work.creator, cover: book?.cover ?? null };
+}
+
 function SampleBookCard({
   work,
   href,
   layout,
+  density,
   headingLevel,
   note,
 }: {
   work: SampleWork;
   href?: string | undefined;
   layout?: 'cover' | 'compact' | undefined;
+  density?: CoverDensity | undefined;
   headingLevel?: ContentItemHeadingLevel | undefined;
   note?: string | undefined;
 }) {
-  const book = byId.get(work.id);
   return (
     <BookCard
-      book={{ id: book?.subjectId ?? work.id, title: work.title, author: work.creator, cover: book?.cover ?? null }}
+      book={sampleBook(work)}
       href={href}
       layout={layout}
+      density={density}
       headingLevel={headingLevel}
       note={note}
     />
@@ -212,7 +220,7 @@ function BookCatalogueResults({ entries }: { entries: readonly SampleEntry[] }) 
           tabIndex={-1}
           className="min-w-0 focus:outline-2 focus:outline-ring"
         >
-          <SampleBookCard work={work} href={href} headingLevel={2} />
+          <SampleBookCard work={work} href={href} headingLevel={2} density="large" />
         </li>
       ))}
     </ul>
@@ -302,7 +310,7 @@ function BookHomeSections({ visit, zone }: { visit: SampleVisit; zone: SampleZon
           </h2>
           <p>{collection.description}</p>
         </div>
-        <ul role="list" className="grid min-w-0 grid-cols-3 gap-2 @2xl:gap-4">
+        <ul role="list" className="books-home-selection-covers">
           {collection.entries.map(({ work }) => (
             <li key={work.id} className="min-w-0">
               <SampleBookCard work={work} href={scopedBookHref(visit, work, collectionPath)} />
@@ -411,6 +419,9 @@ export function createBooksPreview(renderOverview?: RenderBookOverview): SampleZ
           <DiscoveryHome
             data={zone.home}
             visit={visit}
+            renderFeatureCover={(work, priority) => (
+              <Cover {...bookCoverProps(sampleBook(work))} size="fill" decorative priority={priority} />
+            )}
             renderTabWorks={(works, label, hrefFor) => (
               <CoverRow
                 ratio="5:7"

@@ -36,6 +36,7 @@ type Feature = { work: SampleWork; destination: SampleDestination };
 export type DiscoveryShelf = { destination: SampleDestination; works: readonly SampleWork[]; catalogue?: string };
 type DiscoveryTab = DiscoveryShelf & { id: string; label: string };
 type DiscoveryTabs = readonly [DiscoveryTab, ...DiscoveryTab[]];
+type RenderFeatureCover = (work: SampleWork, priority: boolean) => ReactNode;
 type RenderTabWorks = (works: readonly SampleWork[], label: string, hrefFor: (work: SampleWork) => string) => ReactNode;
 type Banner = { title: string; description: string; action: SampleLink; icon: LucideIcon };
 type FeatureHeading = { title: string; description?: string; marks: readonly LucideIcon[] };
@@ -118,8 +119,10 @@ function FeatureCarousel({
   featured,
   categories,
   visit,
+  renderCover,
 }: {
   featured: DiscoveryHomeData['featured'];
+  renderCover?: RenderFeatureCover | undefined;
   categories: DiscoveryHomeData['categories'];
   visit: SampleVisit;
 }) {
@@ -157,6 +160,7 @@ function FeatureCarousel({
     <Carousel
       aria-label="Featured"
       className="zone-discovery-carousel"
+      data-feature-layout={renderCover ? 'cover' : undefined}
       setApi={setApi}
       opts={{ loop: true, startIndex: start }}
       onMouseEnter={() => setHovered(true)}
@@ -187,12 +191,19 @@ function FeatureCarousel({
                 href={sampleDestinationHref(visit, destination)}
                 onClick={anchor ? rememberSectionHeading : undefined}
               >
+                {renderCover && <div className="zone-discovery-slide-cover">{renderCover(work, index === start)}</div>}
                 <div className="zone-discovery-slide-info">
-                  <SampleArt work={work} eager={index === start} />
+                  {!renderCover && <SampleArt work={work} eager={index === start} />}
                   <h2>{work.title}</h2>
+                  {renderCover && <p className="zone-discovery-slide-byline">{work.creator}</p>}
                   <p>{work.summary}</p>
+                  {renderCover && (
+                    <span className="zone-discovery-slide-action">
+                      {destination.label} <ArrowRight aria-hidden="true" />
+                    </span>
+                  )}
                 </div>
-                {preview && (
+                {!renderCover && preview && (
                   <div className="zone-discovery-slide-preview">
                     <img
                       src={preview.src}
@@ -203,7 +214,7 @@ function FeatureCarousel({
                     />
                   </div>
                 )}
-                <span className="sr-only">Explore {destination.label}</span>
+                {!renderCover && <span className="sr-only">Explore {destination.label}</span>}
               </a>
             </CarouselItem>
           );
@@ -471,11 +482,13 @@ function CollectionFeature({
 export function DiscoveryHome({
   data,
   visit,
+  renderFeatureCover,
   renderTabWorks,
   children,
 }: {
   data: DiscoveryHomeData;
   visit: SampleVisit;
+  renderFeatureCover?: RenderFeatureCover;
   renderTabWorks?: RenderTabWorks;
   children?: ReactNode;
 }) {
@@ -486,7 +499,7 @@ export function DiscoveryHome({
   return (
     <div className="zone-discovery-home">
       <h1 className="sr-only">{title}</h1>
-      <FeatureCarousel featured={featured} categories={categories} visit={visit} />
+      <FeatureCarousel featured={featured} categories={categories} visit={visit} renderCover={renderFeatureCover} />
       <DailyAndPromo daily={daily} overview={overview} visit={visit} />
       <BrowseTabs tabs={tabs} visit={visit} catalogue={catalogue} renderWorks={renderTabWorks} />
       {children ?? (

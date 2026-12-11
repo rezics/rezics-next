@@ -6,9 +6,11 @@ tab group defaults to Trending and also includes Popular, New and Updated. Each 
 items in its own authored fixture order and opens that list's full sample route. The tab selection and
 the collection selection are independent URL parameters.
 
-Books shares the lead and tab structure. Its catalogue shortcut leads to All Books, and the four tabs use
-the shared fixed-length `CoverRow` for portrait cards. Below the tabs, compact topic links open scoped catalogues, a themed selection pairs three covers with its
-editorial rationale, and the reading sections distinguish chapter entry notes from the classics guide. The reusable
+Books uses the shared carousel with a standalone portrait cover beside the title, author and synopsis at phone
+and desktop widths. Its catalogue shortcut leads to All Books. The four tabs use the shared `CoverRow`, with
+responsive tiles up to 7 rem wide. Below the tabs, compact topic links open scoped
+catalogues, a themed selection pairs three covers at the same maximum width with its editorial rationale, and the
+reading sections distinguish chapter entry notes from the classics guide. The reusable
 [`BookCard`](../../books/book-card.tsx) keeps a 5:7 cover frame in both tiles and compact reading rows. Scoped work visits
 return to the issuing list or home section. The preview catalogue uses the shared filter form, numbered navigation
 and result window. The preview supplies the normalized selection and return fragment.
