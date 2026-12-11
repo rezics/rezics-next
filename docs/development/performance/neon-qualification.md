@@ -3947,6 +3947,31 @@ current Context withdrawal, expired members, independent continuation and
 linked Detail. Require fewer held permit-ms per exact journey before a
 broader A run. Queue rotation has already been tested and withdrawn.
 
+The retained roster census contains 53 openings, 389 positions and 336
+follower positions. Thirty-seven rosters reached width eight. One submission
+per nonempty follower roster would replace 336 per-member submissions with
+52 packets per phase. This is an upper bound of 284 fewer pre-rank checkouts
+and 568 fewer permission submissions across both phases in that retained
+sample. An earlier permit trace assigned all member preparation 5.70% of
+occupied time, and the earlier mounted width-eight FINAL Context and Access
+checks took 4.501 ms across that group. Measure checkout wait separately
+from SQL on width one and width eight under contention. An isolated reduction
+in FINAL statements cannot qualify a capacity improvement. Reopen the packet
+on a repeatable reduction in held permit-ms per complete exact journey.
+[Retained roster census](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/composed-a-stock-cut/60784750c85a757be25e9a950944764f9a9df05d/artifacts/candidate/stock-at-drain.json)
+
+The current window gives 184.43 observed first-page permit-ms per exact
+first page, using offer overlap and counting results through drain. If that
+ratio persisted at 150 exact first pages per second, first pages alone would
+hold 27.66 of 32 permits on average. The earlier stage trace put 46.51% of
+held time between allocation and the query result and 37.28% between
+presentation and successful FINAL. Instrument those stages before sizing a
+new mixed candidate. Distinguish pool wait, engine requests and Source FINAL
+work, and include first-page failures and fallback in the numerator. Group
+opened originals only where the engine and the current Source proof match.
+Keep each original's deadline, cursor and current Access through FINAL.
+[Earlier held-time split](#where-search-holds-its-permit-under-mixed-load)
+
 Twenty queue observations covered the offer. Discovery and Subject peaked
 at four and ten pending positions, respectively, and both reached an oldest
 observed pending age of 724.6 ms. Both queues were empty at client drain.
@@ -9215,6 +9240,44 @@ bun scripts/check-run.ts --hosts "$hosts_file" --workspace "$candidate" --cwd . 
 [Compiled asset ownership](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/first-screen-composer-batch/first-screen-attribution.json.gz) ·
 [B authoring terminal receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/document-authoring-current-realm/b-terminal-summary.json) ·
 [B authoring timing](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/document-authoring-current-realm/b-physical-timing.json)
+
+#### Split four eager route dependencies
+
+`685f856a1a87c` moves the Thread reading view and Collection form outside
+their route definition modules so the router can split their component
+imports. The Hosted Book route validates search directly from its address
+module. The Zone preview reads its title through its dev-only loader and
+keeps preview content on the visited route.
+
+Paired local Node 26.8.2 and Vite 8.4.0 production builds passed for control
+`404c54fd0b215` and candidate `685f856a1a87c`. The entry's on-disk
+JavaScript closure fell from 860 chunks and 6,090,784 bytes to 696 chunks
+and 4,623,706 bytes, a reduction of 1,467,078 bytes (24.09%). The previous
+B numbers were captured in the bundler's ownership output. These totals
+are from the emitted client manifest and files in a matched local pair.
+The Thread page view and Collection editor are outside the candidate's
+static entry closure.
+
+The six local test files returned 80 passes and 26 failures. All 26
+failures came from three files. The same three files on the control produced
+the identical failed test names and 17 passes. The failures therefore
+remain separate from this source increment. Production transport, browser
+hydration and mounted authoring qualify on the B follow-up.
+
+```sh
+bun test --isolate tests/thread-page-lifetime.test.tsx tests/thread-reading.test.ts \
+  tests/thread-post-copy-location.test.tsx tests/post-command-lifetime.test.tsx \
+  tests/collection-create-current-viewer.test.tsx tests/hosted-book-reader.test.tsx
+NODE_ENV=production REZICS_TEST_RUNTIME=1 NATIVE_WEB_BUNDLED_CLIENT=1 \
+  NATIVE_WEB_PREVIEW_ROOT="$output" REZICS_RELEASE_WEB_OUTPUT="$output" \
+  node node_modules/vite/bin/vite.js build --config vite.config.ts --manifest
+```
+
+[Candidate build](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/route-boundaries-browser/local-candidate-build.log) ·
+[Control build](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/route-boundaries-browser/local-control-build.log) ·
+[Candidate checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/route-boundaries-browser/local-focused.log) ·
+[Control checks](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/route-boundaries-browser/local-control-focused.log) ·
+[B browser command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/route-boundaries-browser/run-b.sh)
 
 ### Restored stock Book route and continuation evidence
 
