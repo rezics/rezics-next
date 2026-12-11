@@ -13,7 +13,8 @@ Keep one authority per topic. When adopting a topic here, replace its discussion
   Port only code the new contract needs, add tests and cite `legacy-final:<path>` in the commit.
 - REZICS is pre-production. Update contracts, fixtures and local data directly, without shims or migrations for
   superseded pre-release contracts or data.
-- Infer the requirement from the assignment and relevant owner sections. Fix the owning module and affected uses
+- For product context, start with [How REZICS works](docs/README.md).
+  Infer the requirement from the assignment and relevant owner sections. Fix the owning module and affected uses
   in scope. Coordinate cross-owner findings with the responsible owner. [Direct ownership](docs/development/ownership.md)
 - When designing, building or reviewing UI, look for the whole interaction across pages. Use
   [shared interface components](docs/development/feature-design.md#shared-interface-components) for standard controls
