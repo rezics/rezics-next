@@ -259,7 +259,13 @@ changed restarts its bounded inverse walk; idempotent inbox writes absorb repeat
 Each fanout step reads at most 128 inverse candidates, releases the source home, and
 delivers to one viewer home per transaction. Work is O(targets × recipients) overall,
 O(128 log R) per step. Inventory commit and durable fanout enqueue both precede effect
-success. Idempotent source-derived IDs make retries safe. Library registers follow-change
+success. Idempotent source-derived IDs make retries safe. When Follow coverage is temporarily unavailable
+during cold startup or an inverse change, only the fanout and backfill page steps add that failure to the
+normal command retry policy. Both repeat the same page under the existing eight-attempt limit and
+exponential backoff. Exhaustion remains a visible failure. A missing target, a moved home or an invalid
+cursor cannot be reclassified as pending coverage. [Cold delivery, independent fanout completion and
+withdrawal](../services/kernel/test/content/realm-follow-journey.test.ts) exercise the native worker.
+Library registers follow-change
 backfill beside its existing work. Before reading recent inventory it delivers the
 existing native follow-count replacement and confirms candidate coverage, closing the
 race between new-follow backfill and concurrent activity fanout. Backfill delivers at

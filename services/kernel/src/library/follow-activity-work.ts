@@ -5,7 +5,7 @@ import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
 import { readMembershipWorkConfig } from './access-port.ts';
 import { readAccount } from './access-port.ts';
 import { createFeedActivityStore, feedRoute, type FeedActivityTarget } from '../content/feed-activity.ts';
-import { feedEventSource } from '../content/feed-work.ts';
+import { feedEventSource, FOLLOW_ACTIVITY_PAGE_RETRIES } from '../content/feed-work.ts';
 import { feedSnapshot } from '../content/feed-snapshot.ts';
 import { lookupEventType } from '../events/catalogue.ts';
 import {
@@ -104,7 +104,7 @@ export function registerFollowActivityWork(context: WorkContext): void {
       const examined = input.examined + inventory.activities.length;
       return inventory.next && examined < 2000 ? { ...input, cursor: inventory.next, examined } : null;
     },
-    { name: 'library.followActivityBackfillPage', ...COMMAND_STEP_RETRIES },
+    { name: 'library.followActivityBackfillPage', ...FOLLOW_ACTIVITY_PAGE_RETRIES },
   );
   const continuation = DBOS.registerStep(enqueue, {
     name: 'library.followActivityBackfillContinue',
