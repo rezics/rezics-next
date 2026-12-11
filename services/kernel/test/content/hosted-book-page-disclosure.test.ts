@@ -141,8 +141,25 @@ test('published private selections appear in pages under their own consent and r
     duplicate!.occurrenceId,
     first!.occurrenceId,
   ]);
-  expect(moved.value.items[0]).toMatchObject({ title: 'Moved unconsented chapter' });
-  expect(moved.value.items[2]).toMatchObject({ title: 'Moved private title', target: f.targetA });
+  // Moving the occurrence grants no consent for its title, target, digest
+  // or attribution. Match the complete wire slot so no other field leaks.
+  expect(moved.value.items[0]).toEqual({
+    occurrenceId: unavailable!.occurrenceId,
+    parentId: null,
+    position: 0,
+    kind: 'chapter',
+    availability: 'unavailable',
+  });
+  expect(moved.value.items[1]).toMatchObject({
+    title: 'Moved duplicate title',
+    target: f.targetA,
+    availability: 'available',
+  });
+  expect(moved.value.items[2]).toMatchObject({
+    title: 'Moved private title',
+    target: f.targetA,
+    availability: 'available',
+  });
 
   const progressStart = observer.records.length;
   const firstPage = await get(childrenPath(f.publicationId, 1));

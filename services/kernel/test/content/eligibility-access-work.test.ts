@@ -168,11 +168,13 @@ describe('Content resource eligibility native work', () => {
       expect(run.calls).toHaveLength(1);
       expect(run.calls[0]!.sql).toBe(read.sql);
       expect(run.calls[0]!.parameters[read.params.indexOf('include_body')]).toBe(false);
+      // Post probes include the head, its active revision restriction and
+      // moderation, even when the restriction seek finds no matching row.
       expect(result.usage).toEqual({
-        keys: kind === 'post' ? 3 : 1,
-        points: kind === 'post' ? 4 : 2,
+        keys: kind === 'post' ? 4 : 1,
+        points: kind === 'post' ? 5 : 2,
         witnesses: 0,
-        rows: kind === 'post' ? 7 : 4,
+        rows: kind === 'post' ? 9 : 4,
         bytes: bytes(run.calls[0]!.parameters) + bytes([observed]),
         emptySeeks: 0,
       });
@@ -224,7 +226,7 @@ describe('Content resource eligibility native work', () => {
     const erased = row('post', { availability: 'erased', restorable: false });
     const scoped = await attempt(erased, { ...account, scopes: [] }, { tombstone: true, placeholder: true });
     expect(await scoped.verify()).toBe(false);
-    expect(scoped.work.usage().rows).toBe(7);
+    expect(scoped.work.usage().rows).toBe(9);
     const placeholder = await attempt(erased, anonymous, { tombstone: true, placeholder: true });
     expect(await placeholder.verify()).toBe(true);
     const withheld = row('post', { visibility: 'taken_down', decision_id: principal });
@@ -315,7 +317,7 @@ describe('Content resource eligibility native work', () => {
     await native.point(verify, async () => null);
     native.complete(verify, false);
     const receipt = native.work.verify.actual(verify, false)!;
-    expect(receipt.rows).toBe(7); // Empty probes retain dispatched plan work.
+    expect(receipt.rows).toBe(9); // Empty probes retain dispatched plan work.
     expect(receipt.emptySeeks).toBe(1);
     expect(native.work.verify.actual(verify, false)).toBeUndefined();
   });
