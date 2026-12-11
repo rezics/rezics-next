@@ -786,6 +786,7 @@
         "schema:author",
         "schema:character",
         "schema:contributor",
+        "schema:creativeWorkStatus",
         "schema:datePublished",
         "schema:genre",
         "schema:image",
@@ -4404,7 +4405,9 @@
       "mappings": [],
       "datatype": "wikibase-item",
       "multivalued": true,
-      "qualifiers": [],
+      "qualifiers": [
+        "schema:startDate"
+      ],
       "value": {
         "type": "string",
         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"

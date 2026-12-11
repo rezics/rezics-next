@@ -6448,6 +6448,26 @@ END; $$;
 
 
 --
+-- Name: record_first_book_listing(); Type: FUNCTION; Schema: semantic; Owner: -
+--
+
+CREATE FUNCTION semantic.record_first_book_listing() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.first_book_listing_transaction_id := CASE
+      WHEN NEW.type = 'schema:Book' AND NEW.visibility = 'visible' THEN NEW.recorded_transaction_id END;
+  ELSIF OLD.first_book_listing_transaction_id IS NOT NULL
+        OR NEW.type <> 'schema:Book' OR NEW.visibility <> 'visible' THEN
+    NEW.first_book_listing_transaction_id := OLD.first_book_listing_transaction_id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: record_initial_subject_page_label(integer, uuid, text, text, text, timestamp with time zone); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
@@ -13600,6 +13620,7 @@ CREATE TABLE semantic.subject (
     erasure_key bigint DEFAULT nextval('semantic.erasure_record_key'::regclass) NOT NULL,
     canonical_name text COLLATE pg_catalog."C",
     book_birth_lineage text,
+    first_book_listing_transaction_id uuid,
     CONSTRAINT subject_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
     CONSTRAINT subject_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT subject_security_revision_check CHECK ((security_revision >= 0)),
@@ -18996,6 +19017,13 @@ CREATE TRIGGER fact_immutable_truncate BEFORE TRUNCATE ON semantic.fact FOR EACH
 --
 
 CREATE TRIGGER fact_term_head AFTER INSERT ON semantic.fact REFERENCING NEW TABLE AS inserted_facts FOR EACH STATEMENT EXECUTE FUNCTION semantic.capture_term_head();
+
+
+--
+-- Name: subject first_book_listing; Type: TRIGGER; Schema: semantic; Owner: -
+--
+
+CREATE TRIGGER first_book_listing BEFORE INSERT OR UPDATE OF first_book_listing_transaction_id ON semantic.subject FOR EACH ROW EXECUTE FUNCTION semantic.record_first_book_listing();
 
 
 --

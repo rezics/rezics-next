@@ -51,6 +51,7 @@ test('book work, edition and recipe are profiles of the catalogue', () => {
       'schema:author',
       'schema:character',
       'schema:contributor',
+      'schema:creativeWorkStatus',
       'schema:datePublished',
       'schema:genre',
       'schema:image',

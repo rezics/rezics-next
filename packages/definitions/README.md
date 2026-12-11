@@ -1432,7 +1432,11 @@ content-tag scheme with g105/g249. The six VNDB entries carry ODbL-1.0 metadata
 and cite the VNDB dictionary. Seeds carry `schema:url` for importer bindings and `schema:sameAs` for
 the existing correspondence pattern. Unreviewed provider codes are not published.
 
-`schema:creativeWorkStatus` is admitted only on `schema:VideoGame` (and thus
+Book Works declare serialization with the serialized form Concept on `wdt:P7937`.
+Use the publication scheme and statement evidence in the [Semantic lifecycle](../../services/kernel/src/semantic/book-lifecycle.md).
+A status statement can carry its own `schema:startDate` qualifier at source precision.
+
+`schema:creativeWorkStatus` is admitted on `schema:Book`, `schema:VideoGame` (and thus
 `wd:Q689445`), `wd:Q20631656`, `rezics:AnimeRelease` and `bf:Instance`. It is a
 Concept classification, never a date and never a CreativeWork-wide property.
 Completeness of a particular software release for its work is `wdt:P31` on
