@@ -4858,6 +4858,61 @@ unmeasured.
 [Combined C native output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-initial-page-batch/native-c.log) ·
 [Exact source and terminal receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-initial-page-batch/native-c.jsonl)
 
+### Combine Book Source allocation and History verification
+
+`628936a9c1c6e` extends the existing native Subject and initial
+revision routine to allocate the Source set for eligible ordinary
+Book births with multiple labels or statements. Target type and
+account-agent checks still precede birth. The native routine
+checks the route-derived home. The transaction registers the
+returned Source locator before constructing document and fact
+membership. An actual staged Follows reservation or an incomplete
+native single-label profile uses separate allocation. Generic
+and imported creation keep their existing paths.
+
+The ordinary Book's scoped History write checks the same native
+seal, original transaction, revision and backend transaction
+ID when it associates the receipt and outbox artifacts. The
+Source callback still validates its handle and in-memory seal.
+The Agent Identity path retains its separate native guard.
+The Source seal operation, command fence, deferred checks and
+durable commit remain independent. Two database submissions
+can be removed from an eligible multi-component Book Create.
+
+`0f7e1c971b50e` extends the existing mounted Book case with
+a fault that leaves the native Source set unsealed. It requires
+the scoped History statement to fail before deferred validation
+or COMMIT. The case also verifies rollback, successful retry
+with the same key and exact replay. The positive controls
+check Source membership, receipt and outbox positions, and
+both initial Page paths. An independent source review checked
+the receipt/History requirement and the pre-birth Source
+ordering.
+
+C `mxj7sega-a52887ed` passed seven selected cases with 225
+assertions and zero reruns at `0f7e1c971b50eb9b2049ecd0167c4671c932704f`.
+The three-component birth used one combined Subject, initial
+revision and Source allocation, one seal operation and one
+scoped History write. The native trace recorded zero separate
+allocation and verification submissions. The injected unsealed
+case failed in the History adapter. That backend rolled back
+before deferred validation or COMMIT. The same key then
+created the Book once and replayed the original response.
+The remaining cases covered a contended home and current
+permission, a deferred deadline rollback, lost acknowledgement,
+quantity replay and replay after a release change.
+
+PostgreSQL reported all three durability settings on. The
+selected compiler, lint and format scope returned zero. The
+compiler reported broader pre-existing diagnostics outside
+the selected files. The native command took 134.26 seconds,
+including 31.45 seconds in the compiler, and reused all
+2,524 SQL analyses. The fixed-arrival C mix at `21314d3333cd5`
+predates this change.
+[Focused command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-source-birth-history/run-c.sh) ·
+[Native output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-source-birth-history/native-c.log) ·
+[Exact source and completion receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/book-source-birth-history/native-c.jsonl)
+
 ### Single-A mix after Search opening and closing changes
 
 ```sh
@@ -6363,6 +6418,78 @@ same product changes.
 [Fixed-arrival grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/77c88276f826425ce433d8a7f29842ff71251bf7/grade.json) ·
 [Per-publisher samples](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/77c88276f826425ce433d8a7f29842ff71251bf7/queue-summary.md) ·
 [Final input verification](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/77c88276f826425ce433d8a7f29842ff71251bf7/final-input-match.log)
+
+##### Standard C mix with PIT enrollment and compact Detail disclosure
+
+C `mxj7au2b-267a431d` passed the mounted scenario with 182
+assertions and zero reruns at `21314d3333cd52212ef214ac6f16fa7bf8bbdd9e`.
+The source includes the [extended Book PIT enrollment](#enroll-exact-peers-while-the-physical-book-pit-opens)
+and [compact Detail disclosure](#check-compact-public-book-relation-disclosure-in-the-holder-preview).
+It uses the previous C schedule, driver, 24-Book roster size,
+one listener, 32 Normal permits, 40 connections, a 32-position
+queue, durable PostgreSQL and both publication workers. Each
+run used freshly allocated actors and Subjects and verified its
+own exact response reference against the same archived case.
+
+| Original | Planned | Prior C correct/s | Candidate C correct/s | Candidate late correct | Candidate failed | Candidate unissued | Candidate planned-arrival p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Detail | 15,000 | 157.25 | 151.80 | 53 | 11,800 | 111 | Unavailable |
+| Search and linked Detail | 3,000 | 7.35 | 9.20 | 7 | 2,787 | 22 | Unavailable |
+| Durable Create | 2,000 | 2.60 | 2.05 | 12 | 1,932 | 15 | Unavailable |
+
+The generator hit its existing cap of 400 virtual users. It recorded
+149 dropped iterations over 20,001 scheduled iterations. The
+20,000-original grade counts 148 unissued planned originals.
+All 19,852 issued originals settled. Failures were 16,451 HTTP
+503 and 68 HTTP 409. Each route fell short of 95 percent timely
+correctness. Search rose by 1.85 correct/s and aggregate timely
+goodput fell from 167.20 to 163.05/s. The fresh fixtures, mixed
+product changes and generator drops limit causal attribution.
+The observed window fails the capacity gate.
+
+Search produced 504 exact first pages, 238 exact continuations
+and 191 exact linked Details through drain. The previous counts
+were 472, 198 and 165. Normal entry refused or displaced 2,426
+first pages. Native first-page grants occupied 94.93 permit-seconds
+in the offer, compared with 77.60 previously. This gives 188.34
+permit-ms per exact first page through drain, up from 164.41.
+The candidate recorded 58 full and 36 singleton rosters across
+95 retained openings. The previous run recorded 37 full and 17
+singleton rosters across 81 retained openings. The average roster
+fell from 5.83 to 5.31. The archived counters record final roster
+sizes. They cannot distinguish late participants from originally
+enrolled participants. Committed Detail holder groups had median
+elapsed time of 88 ms, down from 103 ms.
+[Permit and roster comparison](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/21314d3333cd52212ef214ac6f16fa7bf8bbdd9e/permit-comparison.json) ·
+[Continuation refusal origins](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/21314d3333cd52212ef214ac6f16fa7bf8bbdd9e/continuation-origin.json)
+
+| Publisher | In-offer peak depth | In-offer oldest age | Depth at client drain | Oldest at client drain | Verified documents |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Discovery | 58 | 3.710 s | 83 | 3.004 s | 53 of 53 |
+| Subject | 61 | 4.047 s | 82 | 3.470 s | 53 of 53 |
+
+Both queues started empty and were empty at the next observation
+10.814 seconds after client drain. Replay returned the exact
+original HTTP 201. The separate visibility canary reached
+Discovery in 2.962 seconds and Subject in 13.139 seconds. A and
+B both closed SSH before negotiation on the repeated probes.
+This evidence covers the C diagnostic window. It leaves the
+single-A full offer and target-rate publication acceptance open.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/run-mix-c.sh \
+  21314d3333cd52212ef214ac6f16fa7bf8bbdd9e --run-c
+```
+
+Dependency preparation took 41.20 seconds. The native command
+took 667.55 seconds and reused all 2,524 SQL analyses. The newer
+[Book Source allocation and History seal](#combine-book-source-allocation-and-history-verification)
+change runs on a separate product pin and is outside this mix.
+[Native command output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/21314d3333cd52212ef214ac6f16fa7bf8bbdd9e/native-c.log) ·
+[Lifecycle receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/21314d3333cd52212ef214ac6f16fa7bf8bbdd9e/native-c.jsonl) ·
+[Fixed-arrival grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/21314d3333cd52212ef214ac6f16fa7bf8bbdd9e/grade.json) ·
+[Publisher samples](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/21314d3333cd52212ef214ac6f16fa7bf8bbdd9e/queue-summary.md) ·
+[Final input verification](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/21314d3333cd52212ef214ac6f16fa7bf8bbdd9e/final-input-match.log)
 
 ### Recheck a settled Book cut within the retained request
 
