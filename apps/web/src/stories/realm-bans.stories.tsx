@@ -1,14 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { RealmPage } from '../session/community-application';
-import type { RealmPageData } from '../community/realm-page-model';
 import { AppShell } from '../shell/shell';
 import realm from '../kernel/recorded/realm.json';
-import boards from '../kernel/recorded/realm-boards.json';
 import { PatternStory } from './page';
 import { exampleAccountId, RealmBansExample } from './realm-bans/example';
 import { banAndUnban } from './realm-bans/realm-bans.stories';
-import { communityCurrentClaim, communityCurrentClaimStory } from './community-current-claim';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
 
 const meta = {
@@ -18,35 +14,18 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-const page: RealmPageData = {
-  realm: {
-    id: realm.realm.realmId,
-    title: realm.realm.title,
-    summary: realm.realm.summary,
-    visibility: 'public',
-    continuity: communityCurrentClaim,
-    viewer: null,
-    published: [],
-    boards: boards.items.map((board) => ({
-      id: board.id,
-      title: board.title,
-      purpose: 'discussion',
-      visibility: 'published',
-    })),
-  },
-};
-
 export const ManagementJourney: Story = {
-  beforeEach: communityCurrentClaimStory,
   render: () => (
-    <PatternStory visitor="Signed In" path="/realms/by-address/quiet-novel-club">
+    <PatternStory visitor="Signed In" path={`/realms/${realm.realm.realmId}/manage?section=bans`}>
       <AppShell>
-        <RealmPage page={page} realmManagement={<RealmBansExample scenario="empty" />} />
+        <div className="mx-auto max-w-3xl space-y-5">
+          <h1 className="text-xl font-semibold">{realm.realm.title}</h1>
+          <RealmBansExample scenario="empty" />
+        </div>
       </AppShell>
     </PatternStory>
   ),
   play: async (context) => {
-    await userEvent.click(await within(context.canvasElement).findByRole('button', { name: m.community_manage() }));
     await banAndUnban(context);
     const receipt = within(context.canvasElement).getByRole('status', { name: m.realm_bans_details_lifted_heading() });
     await expect(

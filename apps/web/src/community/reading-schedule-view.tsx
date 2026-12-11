@@ -17,6 +17,7 @@ import {
   type ReadingScheduleEntry,
   type ReadingScheduleSave,
 } from './reading-schedule';
+import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { useRealmPageLifetime } from './realm-page-lifetime';
 import { realmPageQuery, addressedRealmQuery } from './realm-queries';
 
@@ -167,6 +168,21 @@ export function ReadingScheduleEditor({
         original.reading !== reading
       );
     });
+  useAuthoringDeparture(
+    changed && result !== 'saved' && result !== 'denied',
+    busy || result === 'unavailable',
+    JSON.stringify([realmId, head, subject]),
+    undefined,
+    () => {
+      mounted.current = false;
+    },
+    undefined,
+    {
+      title: m.rw_realm_leave_schedule(),
+      unsaved: m.realm_setup_leave_unsaved(),
+      pending: m.rw_realm_pending_schedule(),
+    },
+  );
   function change(id: string, fields: Partial<Pick<MeetingDraft, 'date' | 'reading' | 'edition'>>) {
     setDraft((rows) => rows.map((row) => (row.id === id ? { ...row, ...fields } : row)));
     setResult(null);
@@ -217,9 +233,9 @@ export function ReadingScheduleEditor({
 
   return (
     <form aria-labelledby={heading} className="min-w-0 space-y-4" onSubmit={save}>
-      <h3 id={heading} className="font-semibold">
+      <h2 id={heading} className="font-semibold">
         {m.realm_reading_schedule_edit()}
-      </h3>
+      </h2>
       {draft.map(({ id, date, reading, edition }) => (
         <fieldset key={id} className="grid min-w-0 gap-3 border-t border-border py-3 sm:grid-cols-2" disabled={locked}>
           <legend className="pe-2 text-sm font-medium">{edition?.title || m.realm_reading_schedule_meeting()}</legend>

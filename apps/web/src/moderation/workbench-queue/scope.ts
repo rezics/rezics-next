@@ -48,8 +48,12 @@ function flag(value: unknown): true | undefined {
 /** One current queue identity. Catalogue never borrows a board or Realm selector. */
 export function workbenchSearch(search: Record<string, unknown>): WorkbenchSearch {
   const selection = reportSelection(search);
-  const queue: WorkbenchQueueKind =
-    search.queue === 'appeals' || search.queue === 'resolved' ? search.queue : 'reports';
+  const place = token(search.place, 128);
+  // Insights and Board reports link directly to the selected place's pending appeals.
+  const appeals =
+    search.queue === 'appeals' ||
+    (search.queue === undefined && search.tab === 'appeals' && place && search.scope !== 'catalogue');
+  const queue: WorkbenchQueueKind = appeals ? 'appeals' : search.queue === 'resolved' ? 'resolved' : 'reports';
   const cursor = token(search.cursor, 4096);
   const directoryCursor = token(search.directoryCursor, 4096);
   const directoryRealm = token(search.directoryRealm, 128);
@@ -83,7 +87,6 @@ export function workbenchSearch(search: Record<string, unknown>): WorkbenchSearc
     };
   }
   const realm = token(search.realm, 128);
-  const place = token(search.place, 128);
   const realmsCursor = token(search.realmsCursor, 4096);
   const boardsCursor = token(search.boardsCursor, 4096);
   const history = place ? flag(search.history) : undefined;

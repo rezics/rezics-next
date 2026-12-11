@@ -1,6 +1,11 @@
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { KnowledgeDetails, KnowledgeValue } from './workspace';
-import { BookOpen, FileText } from 'lucide-react';
+import { KnowledgeDetails, KnowledgeValue, knowledgeSummary } from './workspace';
+import { ArrowLeft, BookOpen, ChevronRight, Plus } from 'lucide-react';
+import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { coverSrc } from '../media/cover-src';
+import { searchContentSubjects } from '../threads/content-subject-search';
 import { KnowledgeOrganizationOwner } from './organization-page';
 import type { OrganizationOperations } from './organization-read';
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -45,31 +50,59 @@ function sourceId(source: object) {
   return id;
 }
 
+type NavigationPresentation = {
+  notebookTitle?: string | undefined;
+  role?: 'reader' | 'editor' | undefined;
+  primaryAction?: React.ReactNode;
+  actions?: React.ReactNode;
+};
+
 function NavigationFrame({
   locale,
   children,
   outline,
   notebookId,
+  notebookTitle,
+  role,
+  primaryAction,
   actions,
-}: {
+}: NavigationPresentation & {
   locale: string;
   children: React.ReactNode;
   outline: boolean;
   notebookId?: string | undefined;
-  actions?: React.ReactNode;
 }) {
   const options = { locale: locale as never };
   return (
     <div
-      className="mx-auto w-full min-w-0 max-w-3xl space-y-5 pb-8 text-foreground selection:bg-primary/20 [overflow-wrap:anywhere]"
+      className="mx-auto w-full min-w-0 max-w-3xl space-y-6 pb-12 text-foreground [overflow-wrap:anywhere]"
       data-private-knowledge-navigation
     >
       <header className="min-w-0 space-y-3">
-        <PageHeading>
-          {outline ? m.knowledge_navigation_outline({}, options) : m.knowledge_navigation_heading({}, options)}
-        </PageHeading>
-        <p className="text-sm text-muted-foreground">{m.knowledge_workspace_only_you({}, options)}</p>
+        {outline && (
+          <Link to="/knowledge" preload={false} className={`${knowledgeNavigationLink} min-h-10 text-sm`}>
+            <ArrowLeft aria-hidden className="mr-2 size-4 shrink-0" />
+            {m.knowledge_navigation_heading({}, options)}
+          </Link>
+        )}
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+          <PageHeading className="flex-auto">
+            {outline
+              ? (notebookTitle ?? m.knowledge_navigation_outline({}, options))
+              : m.knowledge_navigation_heading({}, options)}
+          </PageHeading>
+          {primaryAction}
+        </div>
+        {role && (
+          <p className="text-sm text-muted-foreground">
+            {role === 'reader'
+              ? m.knowledge_collaboration_read_only({}, options)
+              : m.knowledge_collaboration_editor({}, options)}
+          </p>
+        )}
       </header>
+      {children}
+      {actions}
       {notebookId && (
         <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
           <dl>
@@ -77,8 +110,6 @@ function NavigationFrame({
           </dl>
         </KnowledgeDetails>
       )}
-      {actions}
-      {children}
     </div>
   );
 }
@@ -94,8 +125,8 @@ export function KnowledgeNavigationEntry({
   retryAccess,
   embedded = false,
   selectedDocumentId,
-  actions,
-}: {
+  ...presentation
+}: NavigationPresentation & {
   address: KnowledgeNavigationAddress;
   locale: string;
   binding: string;
@@ -105,7 +136,6 @@ export function KnowledgeNavigationEntry({
   retryAccess?: () => void;
   embedded?: boolean;
   selectedDocumentId?: string | undefined;
-  actions?: React.ReactNode;
 }) {
   const options = { locale: locale as never };
   const owner = JSON.stringify([address, locale, binding, access, sourceId(operations)]);
@@ -157,8 +187,8 @@ export function KnowledgeNavigationEntry({
     <NavigationFrame
       locale={locale}
       outline={address.kind === 'outline'}
-      notebookId={address.kind === 'outline' ? address.notebookId : undefined}
-      actions={actions}
+      notebookId={access === 'available' && address.kind === 'outline' ? address.notebookId : undefined}
+      {...(access === 'available' ? presentation : { primaryAction: presentation.primaryAction })}
     >
       {content}
     </NavigationFrame>
@@ -229,65 +259,140 @@ function KnowledgeNavigationOwner({
       />
     );
   if (!reading) return <p role="status">{m.knowledge_navigation_preparing({}, { locale: locale as never })}</p>;
-  return <KnowledgeNavigationRows reading={reading} locale={locale} />;
+  return (
+    <KnowledgeNavigationRows
+      reading={reading}
+      locale={locale}
+      filterable={!embedded && address.kind === 'owned' && address.subjectId === undefined}
+    />
+  );
 }
 
 /** The flat owned-notebook directory deliberately keeps replacing native pages. */
-function KnowledgeNavigationRows({ reading, locale }: { reading: KnowledgeNavigationReading; locale: string }) {
+function KnowledgeNavigationRows({
+  reading,
+  locale,
+  filterable,
+}: {
+  reading: KnowledgeNavigationReading;
+  locale: string;
+  filterable: boolean;
+}) {
   const snapshot = useSyncExternalStore(reading.subscribe, reading.getSnapshot, reading.getSnapshot);
   const options = { locale: locale as never };
   const { boundary, activate } = useKnowledgeNavigationOrientation(snapshot, reading.getSnapshot);
+  const rowPrefix = useId();
+  const [subjects, setSubjects] = useState<EntityPickerSubject[]>([]);
   const actions = reading.actions(snapshot);
   const page = snapshot.page?.kind === 'owned' ? snapshot.page : undefined;
+  const date = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }), [locale]);
+  const pending = snapshot.state === 'preparing' || snapshot.state === 'retired';
+  useLoadingFeedback(snapshot.state === 'preparing', page ? 'activity' : 'cover');
+  const denied = snapshot.state === 'denied' || snapshot.state === 'signed-out' || snapshot.state === 'retired';
   return (
     <section
       ref={boundary}
       tabIndex={-1}
-      className="min-w-0 space-y-6"
+      className="min-w-0 space-y-4 focus-visible:outline-2 focus-visible:outline-ring"
       aria-label={m.knowledge_navigation_reading({}, options)}
-      aria-busy={snapshot.state === 'preparing'}
+      aria-busy={pending}
     >
-      {snapshot.state === 'preparing' || snapshot.state === 'retired' ? (
-        <p role="status">{m.knowledge_navigation_preparing({}, options)}</p>
-      ) : snapshot.state === 'ready' && page ? (
+      {filterable && !denied && (
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+          <h2 className="font-semibold">{m.rw_knowledge_notebooks({}, options)}</h2>
+          <div className="min-w-0 basis-full sm:basis-80">
+            <EntityPicker
+              search={searchContentSubjects}
+              src={coverSrc}
+              placeholder={m.rw_knowledge_filter({}, options)}
+              label={m.rw_knowledge_filter({}, options)}
+              value={subjects}
+              onValueChange={(next) => {
+                if (reading.getSnapshot() !== snapshot) return;
+                setSubjects(next);
+                actions.filter(next[0]?.id);
+              }}
+            />
+          </div>
+        </div>
+      )}
+      {page && (
         <>
           {page.notebooks.length === 0 && (
-            <p role="status">
-              {page.next ? m.knowledge_navigation_sparse({}, options) : m.knowledge_navigation_empty({}, options)}
+            <p role="status" className="border-t border-border py-6 text-muted-foreground">
+              {page.next
+                ? m.knowledge_navigation_sparse({}, options)
+                : snapshot.frontier.request.kind === 'owned' && snapshot.frontier.request.subjectId
+                  ? m.rw_knowledge_filtered_empty({}, options)
+                  : m.knowledge_navigation_empty({}, options)}
             </p>
           )}
-          <ul className="min-w-0 divide-y divide-border">
+          <ul className="min-w-0 divide-y divide-border empty:hidden border-y border-border">
             {page.notebooks.map((row) => (
-              <li key={row.notebookId} className="flex min-w-0 items-start gap-4 py-5 sm:gap-6">
-                <BookOpen aria-hidden="true" className="mt-3 size-5 shrink-0 text-muted-foreground" />
-                <h2 aria-label={row.title} className="min-w-0 flex-1 text-lg font-semibold leading-snug">
-                  <Link
-                    to="/knowledge/notebooks/$notebookId"
-                    params={{ notebookId: row.notebookId }}
-                    preload={false}
-                    className={knowledgeNavigationLink}
-                  >
-                    <span className="sr-only">{m.knowledge_navigation_open_notebook({}, options)}: </span>
-                    {row.title}
-                  </Link>
-                </h2>
+              <li key={row.notebookId}>
+                <Link
+                  to="/knowledge/notebooks/$notebookId"
+                  params={{ notebookId: row.notebookId }}
+                  aria-label={`${m.knowledge_navigation_open_notebook({}, options)}: ${row.title}`}
+                  aria-describedby={`${rowPrefix}-date-${row.notebookId}`}
+                  preload={false}
+                  className="group flex min-w-0 items-center gap-3 rounded-sm py-4 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring sm:gap-5 sm:px-2"
+                >
+                  <BookOpen aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+                  <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
+                    <h3 className="min-w-0 flex-1 font-semibold leading-snug group-hover:underline">
+                      <bdi>{row.title}</bdi>
+                    </h3>
+                    <time
+                      id={`${rowPrefix}-date-${row.notebookId}`}
+                      dateTime={row.createdAt}
+                      className="text-sm tabular-nums text-muted-foreground"
+                    >
+                      {m.knowledge_organization_notebook_created({}, options)} · {date.format(new Date(row.createdAt))}
+                    </time>
+                  </div>
+                  <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                </Link>
               </li>
             ))}
           </ul>
           {page.next && (
-            <Button className={knowledgeNavigationControl} onClick={(event) => activate(event, actions.more)}>
+            <Button
+              variant="outline"
+              className={knowledgeNavigationControl}
+              disabled={pending}
+              onClick={(event) => activate(event, actions.more)}
+            >
               {m.knowledge_navigation_more({}, options)}
             </Button>
           )}
         </>
-      ) : (
+      )}
+      {filterable && snapshot.state === 'denied' && subjects.length > 0 && (
+        <Button
+          variant="outline"
+          className={knowledgeNavigationControl}
+          onClick={() => {
+            setSubjects([]);
+            actions.filter();
+          }}
+        >
+          {m.rw_knowledge_notebooks({}, options)}
+        </Button>
+      )}
+      {pending ? (
+        <div role="status" className="space-y-3 text-sm text-muted-foreground">
+          {m.knowledge_navigation_preparing({}, options)}
+          {!page && <Skeleton className="h-12 w-full" />}
+        </div>
+      ) : snapshot.state !== 'ready' ? (
         <NavigationFailure
           state={snapshot.state}
           locale={locale}
           retry={(event) => activate(event, actions.retry)}
           restart={(event) => activate(event, actions.restart)}
         />
-      )}
+      ) : null}
     </section>
   );
 }
@@ -401,12 +506,12 @@ function KnowledgeOutlineOwner({
       {organization && (
         <details
           data-knowledge-organization
-          className="min-w-0 border-t border-border pt-4"
+          className="min-w-0 border-t border-border"
           onToggle={(event) => {
             if (event.currentTarget.open) setOrganizationOpened(true);
           }}
         >
-          <NativeDisclosureSummary className="cursor-pointer text-sm font-medium">
+          <NativeDisclosureSummary className={knowledgeSummary}>
             {m.knowledge_navigation_organization({}, options)}
           </NativeDisclosureSummary>
           {organizationOpened && (
@@ -482,6 +587,7 @@ function KnowledgeOutlineBranchRows({
 }) {
   const branch = snapshot.branches.get(parent)!;
   const root = parent === snapshot.root;
+  useLoadingFeedback(branch.state === 'preparing');
   const options = { locale: locale as never };
   const branchIdentity = root ? null : parent;
   const getBranch = useCallback(() => {
@@ -507,11 +613,6 @@ function KnowledgeOutlineBranchRows({
       aria-label={root ? m.knowledge_navigation_reading({}, options) : branch.frontier.breadcrumbs.at(-1)?.title}
       aria-busy={branch.state === 'preparing'}
     >
-      {root && !embedded && (
-        <Link to="/knowledge" preload={false} className={knowledgeNavigationLink}>
-          {m.knowledge_navigation_heading({}, options)}
-        </Link>
-      )}
       {root && (branch.frontier.request.parentPlacementId !== null || branch.frontier.request.cursor !== undefined) && (
         <nav aria-label={m.knowledge_navigation_breadcrumbs({}, options)}>
           <Button
@@ -539,85 +640,97 @@ function KnowledgeOutlineBranchRows({
             const expanded = child?.expanded ?? false;
             const regionId = `${regionPrefix}-${row.placementId}`;
             return (
-              <li
-                key={row.placementId}
-                data-knowledge-placement={row.placementId}
-                className={`min-w-0 py-3 ${row.documentId === selectedDocumentId ? 'border-l-2 border-l-primary pl-2' : ''}`}
-              >
-                <div className="flex min-w-0 items-start gap-2">
-                  {!embedded && <FileText aria-hidden="true" className="mt-3 size-4 shrink-0 text-muted-foreground" />}
-                  <div className="min-w-0 flex-1">
-                    <RowHeading className="text-base font-medium leading-snug">
-                      <Link
-                        to="/knowledge/notebooks/$notebookId/documents/$documentId"
-                        params={{ notebookId: branch.frontier.request.notebookId, documentId: row.documentId }}
-                        preload={false}
-                        className={knowledgeNavigationLink}
-                        ref={
-                          (
-                            restored?.placementId
-                              ? row.placementId === restored.placementId
-                              : row.documentId === selectedDocumentId
-                          )
-                            ? selected
-                            : undefined
-                        }
-                        aria-current={row.documentId === selectedDocumentId ? 'page' : undefined}
-                        onClick={(event) => {
-                          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-                            return;
-                          const frontier = reading.remember(parent, branch, supplied);
-                          if (frontier)
-                            returning?.save(
-                              binding,
-                              { notebookId: branch.frontier.request.notebookId, documentId: row.documentId },
-                              frontier,
-                              row.placementId,
-                            );
-                        }}
-                      >
-                        <span className="sr-only">{m.knowledge_navigation_open_document({}, options)}: </span>
-                        {row.title}
-                      </Link>
-                    </RowHeading>
-                    <Button
-                      variant="ghost"
-                      className={knowledgeNavigationControl}
-                      aria-expanded={expanded}
-                      aria-controls={regionId}
-                      disabled={branch.frontier.breadcrumbs.length >= 32}
-                      onClick={() => actions.toggle(row)}
-                    >
+              <li key={row.placementId} data-knowledge-placement={row.placementId} className="min-w-0">
+                <div
+                  className={`flex min-w-0 items-start rounded-md py-0.5 hover:bg-accent/60 ${
+                    row.documentId === selectedDocumentId ? 'bg-accent text-accent-foreground' : ''
+                  }`}
+                >
+                  <Button
+                    variant="ghost"
+                    className="size-11 shrink-0 text-muted-foreground sm:size-10"
+                    title={
+                      expanded
+                        ? m.knowledge_navigation_collapse({}, options)
+                        : m.knowledge_navigation_children({}, options)
+                    }
+                    aria-expanded={expanded}
+                    aria-controls={regionId}
+                    disabled={branch.frontier.breadcrumbs.length >= 32}
+                    onClick={() => actions.toggle(row)}
+                  >
+                    <ChevronRight aria-hidden className={expanded ? 'rotate-90' : ''} />
+                    <span className="sr-only">
                       {expanded
                         ? m.knowledge_navigation_collapse({}, options)
                         : m.knowledge_navigation_children({}, options)}
-                      <span className="sr-only">: {row.title}</span>
-                    </Button>
-                    {canCreateChild &&
-                    branch.state === 'ready' &&
-                    supplied.frontier.structureRevisionId &&
-                    supplied.frontier.breadcrumbs.length < 31 ? (
-                      <Link
-                        to="/knowledge/new"
-                        search={{
-                          notebookId: branch.frontier.request.notebookId,
-                          parentDocumentId: row.documentId,
-                          parentPlacementId: row.placementId,
-                          structureRevisionId: supplied.frontier.structureRevisionId,
-                        }}
-                        preload={false}
-                        className={knowledgeNavigationLink}
-                        onClick={(event) => {
-                          if (!reading.remember(parent, branch, supplied)) event.preventDefault();
-                        }}
-                      >
-                        {m.knowledge_navigation_create_child({}, options)}
-                        <span className="sr-only">: {row.title}</span>
-                      </Link>
-                    ) : null}
-                  </div>
+                      : {row.title}
+                    </span>
+                  </Button>
+                  <RowHeading className="min-w-0 flex-1 font-medium leading-snug">
+                    <Link
+                      to="/knowledge/notebooks/$notebookId/documents/$documentId"
+                      params={{ notebookId: branch.frontier.request.notebookId, documentId: row.documentId }}
+                      preload={false}
+                      className={`flex min-h-11 items-center rounded-sm py-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring ${embedded ? 'text-sm' : 'text-base'}`}
+                      ref={
+                        (
+                          restored?.placementId
+                            ? row.placementId === restored.placementId
+                            : row.documentId === selectedDocumentId
+                        )
+                          ? selected
+                          : undefined
+                      }
+                      aria-current={row.documentId === selectedDocumentId ? 'page' : undefined}
+                      onClick={(event) => {
+                        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+                          return;
+                        const frontier = reading.remember(parent, branch, supplied);
+                        if (frontier)
+                          returning?.save(
+                            binding,
+                            { notebookId: branch.frontier.request.notebookId, documentId: row.documentId },
+                            frontier,
+                            row.placementId,
+                          );
+                      }}
+                    >
+                      <span className="sr-only">{m.knowledge_navigation_open_document({}, options)}: </span>
+                      {row.title}
+                    </Link>
+                  </RowHeading>
+                  {canCreateChild &&
+                  branch.state === 'ready' &&
+                  supplied.frontier.structureRevisionId &&
+                  supplied.frontier.breadcrumbs.length < 31 ? (
+                    <Link
+                      to="/knowledge/new"
+                      search={{
+                        notebookId: branch.frontier.request.notebookId,
+                        parentDocumentId: row.documentId,
+                        parentPlacementId: row.placementId,
+                        structureRevisionId: supplied.frontier.structureRevisionId,
+                      }}
+                      preload={false}
+                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:size-10"
+                      title={m.knowledge_navigation_create_child({}, options)}
+                      onClick={(event) => {
+                        if (!reading.remember(parent, branch, supplied)) event.preventDefault();
+                      }}
+                    >
+                      <Plus aria-hidden className="size-4" />
+                      <span className="sr-only">
+                        {m.knowledge_navigation_create_child({}, options)}: {row.title}
+                      </span>
+                    </Link>
+                  ) : null}
                 </div>
-                <div id={regionId} hidden={!expanded} className="min-w-0 border-l border-border pl-3 sm:pl-4">
+                <div
+                  id={regionId}
+                  hidden={!expanded}
+                  className={branch.frontier.breadcrumbs.length < 4 ? 'min-w-0 border-l border-border pl-2' : 'min-w-0'}
+                >
                   {expanded && (
                     <KnowledgeOutlineBranchRows
                       reading={reading}

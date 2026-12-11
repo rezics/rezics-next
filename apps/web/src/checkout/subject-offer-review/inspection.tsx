@@ -8,11 +8,13 @@ import type { OfferDestination } from './rows';
 import { OfferObservedRevision, OfferReviewLink, OfferTermsReading } from './terms';
 
 export function SubjectOfferInspection({
+  comparable,
   reading,
   locale,
   labels,
   destination,
 }: {
+  comparable: boolean;
   reading: SubjectOfferReading;
   locale: Locale;
   labels: ReadonlyMap<string, CaptureLabel>;
@@ -69,18 +71,22 @@ export function SubjectOfferInspection({
         >
           {m.subject_choice_next_heading({}, { locale })}
         </h3>
-        <p className="max-w-prose text-sm leading-relaxed">{m.subject_choice_next_meaning({}, { locale })}</p>
+        {comparable && (
+          <p className="max-w-prose text-sm leading-relaxed">{m.subject_choice_next_meaning({}, { locale })}</p>
+        )}
         <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            className="h-auto min-h-7 whitespace-normal text-start"
-            aria-pressed={chosen}
-            disabled={full}
-            onClick={() => reading.toggle(offer, trigger)}
-          >
-            {chosen ? m.subject_choice_remove({}, { locale }) : m.subject_choice_add({}, { locale })}
-          </Button>
+          {comparable && (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto min-h-7 whitespace-normal text-start"
+              aria-pressed={chosen}
+              disabled={full}
+              onClick={() => reading.toggle(offer, trigger)}
+            >
+              {chosen ? m.subject_choice_remove({}, { locale }) : m.subject_choice_add({}, { locale })}
+            </Button>
+          )}
           <Button type="button" variant="outline" onClick={reading.close}>
             {m.subject_choice_return({}, { locale })}
           </Button>

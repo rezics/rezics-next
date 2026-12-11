@@ -10,6 +10,7 @@ import {
   validGroup,
   type Page,
 } from '../src/platform/exposure/data';
+import { m } from '../src/paraglide/messages.js';
 import { ExposureOperation } from '../src/platform/exposure/operation';
 import { PlatformExposurePage } from '../src/platform/exposure/page';
 
@@ -194,8 +195,10 @@ test('read failures are unavailable and the real closed page offers no mutation 
     }),
   );
   expect(markup).toContain('Public status: unknown');
-  expect(markup).toContain('Current platform exposure data could not be loaded');
-  expect(markup).toContain('These are groups from your visible catalogue');
+  expect(markup).toContain(m.exposure_current_unavailable());
+  expect(markup).toContain(m.exposure_partial_inventory());
+  expect(markup).not.toContain('/access/00000000-0000-0000-0000-000000000000');
+  expect(markup).toContain('/platform/staff');
   expect(markup).not.toContain('aria-label="Open collections"');
   expect(markup).not.toContain('aria-label="Close collections"');
 });
@@ -214,7 +217,8 @@ test('native management links to the ordinary fixed Global grant journey without
   );
   expect(markup).toContain('/access/00000000-0000-8000-8000-000000000000');
   expect(markup).toContain('Review tester grants');
-  expect(markup).toContain('That page checks your current grant authority');
+  expect(markup).toContain(m.exposure_grants_help());
+  expect(markup).not.toContain('exposure-management');
   expect(markup).not.toContain('aria-label="Open collections"');
   expect(native.calls.every((call) => call.method === 'GET')).toBe(true);
 });

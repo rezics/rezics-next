@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
-import { QuestionManagementContent } from '../ratings/question-management/page';
+import { useRouter, useRouterState } from '@tanstack/react-router';
+import { PatternStory } from './page';
+import { AppShell } from '../shell/shell';
+import { QuestionManagementContent, QuestionManagementNotice } from '../ratings/question-management/page';
 import type { QuestionManagementHistoryRead, QuestionManagementPageData } from '../ratings/question-management/types';
 
 const realmId = '019a1b2c-3d4e-7f00-8a00-5ab1ec702001';
@@ -33,7 +36,7 @@ const page: QuestionManagementPageData = {
       id: retiredId,
       realmId,
       meaning:
-        'Rate translation accuracy independently from enjoyment of the original work. This long text remains readable at narrow widths and wraps without changing the immutable meaning.',
+        'How clearly does the translation convey the original meaning, including wordplay and changes of register?',
       canonicalLabel: 'Translation accuracy',
       label: 'Translation clarity',
       labelRevision: 2,
@@ -107,9 +110,21 @@ const captionHistory: QuestionManagementHistoryRead = {
 };
 
 const meta = {
-  title: 'Realms/Membership/Manage Questions',
+  title: 'Realms/Publishing/Manage Rating Questions',
   id: 'ratings-realm-question-management',
   component: QuestionManagementContent,
+  decorators: [
+    (Story, { args }) => (
+      <PatternStory
+        visitor="Signed In"
+        path={`/realms/${realmId}/questions${args.address.selectedQuestionId ? `?selectedQuestionId=${args.address.selectedQuestionId}` : ''}`}
+      >
+        <AppShell>
+          <Story />
+        </AppShell>
+      </PatternStory>
+    ),
+  ],
   parameters: {
     layout: 'fullscreen',
     docs: {
@@ -140,10 +155,10 @@ export const ActiveSelection: Story = {
 };
 
 export const CreationReview: Story = {
-  args: { page: { ...page, selected: null } },
+  args: { page: { ...page, selected: null }, address: { selectedQuestionId: null, cursor: null } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.realm_question_create() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.realm_question_create() }));
     await userEvent.type(
       canvas.getByLabelText(m.realm_question_management_meaning()),
       'Rate adaptation fidelity independently.',
@@ -157,9 +172,9 @@ export const CreationReview: Story = {
 export const CaptionHistory: Story = { args: { history: captionHistory } };
 
 export const StaleConflict: Story = {
-  args: { commandStates: { caption: 'stale' }, requireFreshInspection: true },
+  args: { commandStates: { caption: 'stale' }, requireFreshInspection: true, refreshingConflict: true },
   play: async ({ canvasElement }) => {
-    const statuses = within(canvasElement).getAllByRole('status');
+    const statuses = await within(canvasElement).findAllByRole('status');
     await expect(statuses.some((status) => status.textContent === m.realm_question_action_conflict())).toBe(true);
   },
 };
@@ -168,22 +183,51 @@ export const StaleHistoryCursor: Story = {
   args: { history: { state: 'stale-cursor', questionId: retiredId, cursor: 'recorded stale cursor' } },
 };
 
-export const UnavailableAdvice: Story = { args: { page: unavailablePage } };
+export const UnavailableAdvice: Story = {
+  args: { page: unavailablePage, history: captionHistory },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(m.rw_governance_readonly())).toBeVisible();
+    await expect(canvas.getByRole('link', { name: m.realm_claim_status_back() })).toBeVisible();
+    await expect(
+      canvas.queryByRole('link', { name: `${m.rw_realm_manage()} · ${m.rw_realm_publishing()}` }),
+    ).toBeNull();
+    for (const name of [m.realm_question_create(), m.realm_question_caption_edit(), m.realm_question_restore()]) {
+      await expect(canvas.queryByRole('button', { name })).toBeNull();
+    }
+  },
+};
+export const Denied: Story = {
+  render: () => <QuestionManagementNotice realmId={realmId} message={m.home_questions_denied()} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(m.home_questions_denied())).toBeVisible();
+    await expect(canvas.queryByText(page.selected!.question.label)).toBeNull();
+    await expect(
+      canvas.queryByRole('link', { name: `${m.rw_realm_manage()} · ${m.rw_realm_publishing()}` }),
+    ).toBeNull();
+  },
+};
 
 export const CaptionReview: Story = {
-  args: { page: activePage, address: { selectedQuestionId: activeId, cursor: null }, history: captionHistory },
+  args: { page: activePage, address: { selectedQuestionId: activeId, cursor: null } },
   globals: {},
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const edit = canvas.getByRole('button', { name: m.realm_question_caption_edit() });
+    const edit = await canvas.findByRole('button', { name: m.realm_question_caption_edit() });
     edit.focus();
     await userEvent.keyboard('{Enter}');
     await expect(canvas.getByRole('heading', { name: m.realm_question_caption_edit() })).toHaveFocus();
-    const caption = canvas.getByLabelText(m.home_question_label());
+    const caption = canvas.getByLabelText(m.rw_governance_caption());
     await userEvent.clear(caption);
     await userEvent.type(caption, 'A long replacement caption that stays readable at narrow widths.');
-    await userEvent.click(canvas.getByRole('button', { name: m.realm_question_review_definition() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_governance_review_caption() }));
     await expect(canvas.getByText('A long replacement caption that stays readable at narrow widths.')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.access_review_edit() }));
+    await expect(canvas.getByLabelText(m.rw_governance_caption())).toHaveValue(
+      'A long replacement caption that stays readable at narrow widths.',
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_governance_review_caption() }));
   },
 };
 
@@ -192,7 +236,7 @@ export const RestoreConfirmation: Story = {
   globals: {},
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const restore = canvas.getByRole('button', { name: m.realm_question_restore() });
+    const restore = await canvas.findByRole('button', { name: m.realm_question_restore() });
     restore.focus();
     await userEvent.keyboard('{Enter}');
     await expect(canvas.getByRole('button', { name: m.container_lifecycle_confirm() })).toBeVisible();
@@ -213,5 +257,61 @@ export const TerminalWindows: Story = {
     onFirst: () => {},
     onPreviousHistory: () => {},
     onFirstHistory: () => {},
+  },
+};
+
+const longQuestion = {
+  ...page.directory.ratingQuestions[0]!,
+  id: '019a1b2c-3d4e-7f00-8a00-5ab1ec702103',
+  label: 'Continuity of terminology across editions · ' + '翻訳用語の一貫性'.repeat(12),
+  meaning: 'Consider names, place names and terms shared by all editions.',
+};
+function DirectoryStory() {
+  const router = useRouter();
+  const search = useRouterState({ select: (state) => state.location.search as { selectedQuestionId?: string } });
+  const selected = search.selectedQuestionId === activeId ? activePage.selected : null;
+  const directory = { ratingQuestions: [...page.directory.ratingQuestions, longQuestion], next: null };
+  const exact =
+    search.selectedQuestionId === longQuestion.id
+      ? {
+          question: longQuestion,
+          readback: `/v1/rating-questions/${longQuestion.id}`,
+          history: `/v1/rating-questions/${longQuestion.id}/labels`,
+          actions: { caption: null, lifecycle: null },
+        }
+      : selected;
+  return (
+    <QuestionManagementContent
+      key={exact?.question.id ?? 'directory'}
+      page={{ ...page, directory, selected: exact }}
+      address={{ selectedQuestionId: exact?.question.id ?? null, cursor: null }}
+      onSelect={(id) =>
+        void router.navigate({
+          to: '/realms/$id/questions',
+          params: { id: realmId },
+          search: { selectedQuestionId: id },
+        })
+      }
+      onNext={() => undefined}
+      onCreate={() => undefined}
+      onCaption={() => undefined}
+      onLifecycle={() => undefined}
+    />
+  );
+}
+export const DirectoryToDefinition: Story = {
+  args: { address: { selectedQuestionId: null, cursor: null } },
+  render: () => <DirectoryStory />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByRole('link', { name: `${m.rw_realm_manage()} · ${m.rw_realm_publishing()}` }),
+    ).toHaveAttribute('href', expect.stringContaining(`/realms/${realmId}/manage?section=publishing`));
+    const row = await canvas.findByRole('button', { name: /Translation accuracy/ });
+    row.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('heading', { name: 'Translation accuracy' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: /Translation accuracy/ })).toHaveAttribute('aria-current', 'page');
+    await expect(canvas.getByRole('button', { name: m.realm_question_retire() })).toBeVisible();
   },
 };

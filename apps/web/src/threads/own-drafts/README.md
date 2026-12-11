@@ -45,6 +45,37 @@ heading only while that action owns focus; user focus movement, failure and reti
 Native authorization, mounted producer recordings and physical 256/1024/4096 growth acceptance remain Content-owned
 and deferred until executed; generated declarations and Web fixtures do not establish them.
 
+## From a draft or a posting place to the editor
+
+The [December 12 reference review](../../../../../ref/web/reference-structure.md#outside-references) found
+that Goodreads kept the Book beside its question entry and GitHub Discussions kept the chosen category visible.
+Here the signed-in composer names the kind, place and required Subject before the title. Realm rules remain
+available beside writing on desktop and in flow on a phone. Optional Subjects, polls and review citations follow
+the body. The direct preview shows the supplied writing and destination first. Return restores the editor
+selection when the same writing is still current.
+
+A new discussion, question or review can opt into the existing [browser recovery](../README.md#browser-only-writing-recovery).
+Its storage key includes the account, explicit place, post kind, required Subject and up to 16 sorted, distinct
+additional Subject IDs. New publications have a separate identity from a selected native draft or reply. The
+existing 16-slot store and byte limits apply. More references leave the editor and export available without
+browser saving. Recovery covers the title and body. Recreate polls, citations and attachments separately.
+A change from another tab retires local recovery. Retry reads the exact current context again and leaves the
+live editor intact. An unfinished poll and a pending or failed snapshot still require the departure decision.
+A pending or unknown submission locks the original options while preserving access to the exact retry. Only
+the native command can publish.
+
+On `/drafts` each row names the destination, kind, title and save time. Keep the current page visible during
+movement, suspend selection until admission and withdraw it immediately on denial. A valid resume action opens
+the private comparison. Only an admitted discussion opening offers the Studio shortcut. On phones a shortcut
+moves focus past a long server body to the independent browser source. Read-only visits can inspect both.
+The explicit source choice focuses the selected source, Cancel returns to its chooser and leaving returns to
+the original row. An acknowledgement retires old rows and offers a fresh read without claiming a request failed.
+
+Check the routed **Composition Destination** and **Server-saved Drafts** stories at 390 and 1440 pixels.
+Exercise a Subject question through preview and return, a review without a poll, a partial poll through Stay,
+and an edited server draft through Stay and Leave. Check that a changed viewer loses the entire row and
+that the private preview never becomes a published read or a second submission.
+
 ## Installed consumer handoff
 
 The typed seam remains the sole native list/selection boundary; native action paths never become browser fetch URLs

@@ -428,6 +428,45 @@ test('native structure replacement conceals the whole outline until explicit res
   }
 });
 
+test('the directory retains one page during continuation and conceals it on refusal', async () => {
+  const next = Promise.withResolvers<KnowledgeNavigationResult>();
+  const title = 'A field guide to the islands and the winter ferry';
+  const view = await mount(
+    async (request) =>
+      request.cursor
+        ? next.promise
+        : {
+            state: 'ready',
+            page: {
+              kind: 'owned',
+              notebooks: [
+                { notebookId, subjectId: id(50), structureRevisionId, createdAt: '2026-10-02T00:00:00Z', title },
+              ],
+              next: 'opaque-next',
+            },
+          },
+    { kind: 'owned' },
+  );
+  try {
+    const link = view.host.querySelector('a[href*="/notebooks/"]')!;
+    expect(link.textContent).toContain(title);
+    expect(link.querySelector('time')?.dateTime).toBe('2026-10-02T00:00:00Z');
+    const picker = view.host.querySelector('[aria-label="Filter notebooks by subject"]');
+    expect(picker).not.toBeNull();
+    await view.key('More');
+    expect(view.boundary().getAttribute('aria-busy')).toBe('true');
+    expect(link.isConnected).toBe(true);
+    expect(picker?.isConnected).toBe(true);
+    await act(async () => next.resolve({ state: 'denied' }));
+    expect(link.isConnected).toBe(false);
+    expect(picker?.isConnected).toBe(false);
+    expect(view.host.textContent).not.toContain(title);
+    expect(view.host.querySelector('time')).toBeNull();
+  } finally {
+    await view.dispose();
+  }
+});
+
 test('inventory stays replacing and expired returns require explicit restart without an automatic read', async () => {
   const calls: KnowledgeNavigationRequest[] = [];
   const view = await mount(

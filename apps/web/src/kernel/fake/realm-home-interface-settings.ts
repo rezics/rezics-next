@@ -9,6 +9,8 @@ import { interfaceRealmHome, interfaceRealmId } from './realm-home-interface';
 
 const home = interfaceRealmHome(true);
 export const realmSettingsOwnerId = home.realm.creator!;
+export const realmReportsReaderId = '01a1a800-0000-7000-8000-000000000110';
+export const realmBanOperatorId = '01a1a800-0000-7000-8000-000000000111';
 
 function ownerRequest(request: Request): boolean {
   return (
@@ -33,11 +35,18 @@ export function prepareRealmModerationFixture() {
 function discussionRequest(request: Request) {
   return ownerRequest(request) && new URL(request.url).searchParams.get('kind') === 'discussion';
 }
-const readingSchedule: ReadingScheduleEntry[] = [];
+const readingSchedule: ReadingScheduleEntry[] = [
+  {
+    id: '01a1a800-0000-7000-8000-000000000112',
+    date: new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10),
+    reading: 'Compare the two translations of the fox’s farewell.',
+    edition: { id: '01a1a800-0000-7000-8000-000000000113', label: 'The Little Prince · bilingual edition' },
+  },
+];
 const realmActions = [
   { action: 'realm:manage', operations: ['realm.update', 'realm_address.change'] },
   { action: 'realm:ban', operations: ['realm.bans'] },
-  { action: 'moderation:read_reports', operations: ['realm.reports'] },
+  { action: 'moderation:read_reports', operations: ['realm.reports', 'publication_place.reports'] },
 ];
 const permissions: AccessSnapshot = {
   resource: { id: interfaceRealmId, route: 1, type: 'community.realm' },
@@ -72,7 +81,7 @@ const bans: InstalledRealmBanPage = {
   selected: { state: 'not-requested' },
 };
 
-/** Owner-only responses for the Settings preview. Member and anonymous reads fall through to Realm home. */
+/** Realm management decisions stay independent from the public membership fixture. */
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
@@ -175,10 +184,16 @@ export const routes: FakeRoute[] = [
     method: 'POST',
     path: '/v1/viewerActions',
     story: async ({ request }) => {
-      if (!ownerRequest(request)) return;
+      if (request.headers.get('authorization') !== 'Bearer recorded-story-token') return;
+      const viewer = storyAccountId();
       const { resources } = (await request.json()) as { resources: { id: string; type: string }[] };
       const advice = (resource: (typeof resources)[number]) => {
-        if (resource.type === 'community.realm' && resource.id === interfaceRealmId) return realmActions;
+        if (resource.type !== 'community.realm' || resource.id !== interfaceRealmId) return;
+        if (viewer === realmSettingsOwnerId) return realmActions;
+        if (viewer === realmReportsReaderId)
+          return realmActions.filter((entry) => entry.action === 'moderation:read_reports');
+        if (viewer === realmBanOperatorId) return realmActions.filter((entry) => entry.action === 'realm:ban');
+        return [];
       };
       if (!resources.length || !resources.every(advice)) return;
       return {
@@ -216,7 +231,15 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: `${realmPath}/bans`,
-    story: ({ request }) => (ownerRequest(request) ? { status: 200, ...bans } : undefined),
+    story: ({ request }) => {
+      const accountId = storyAccountId();
+      if (
+        request.headers.get('authorization') !== 'Bearer recorded-story-token' ||
+        (accountId !== realmSettingsOwnerId && accountId !== realmBanOperatorId)
+      )
+        return;
+      return { status: 200, ...bans, viewer: { ...bans.viewer, accountId } };
+    },
   },
   {
     method: 'GET',

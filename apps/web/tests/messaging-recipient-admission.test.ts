@@ -45,3 +45,41 @@ test('recipient lookup reads public identity after native Messaging admission', 
   expect(requests.map((request) => new URL(request.url).pathname)).toEqual(['/v1/platform/exposure', '/v1/accounts']);
   expect(new URL(requests[1]!.url).searchParams.get('ids')).toBe(accountId);
 });
+
+test('the directory exposes bounded open previews and omits request, invitation and closed text', async () => {
+  const base = {
+    kind: 'direct',
+    state: 'open',
+    membership: 'active',
+    membershipId: 'membership',
+    peer: null,
+    title: 'A reader',
+    ownerAccountId: null,
+    unreadCount: 1,
+    readThroughMessageId: null,
+    updatedAt: '2026-12-01T11:00:00Z',
+    latestMessage: { body: 'private text' },
+  };
+  const items = [
+    { ...base, id: 'open', latestMessage: { body: '🌙'.repeat(125) } },
+    { ...base, id: 'erased', latestMessage: { body: null } },
+    { ...base, id: 'request', state: 'pending' },
+    { ...base, id: 'incoming', state: 'pending', membership: 'invited' },
+    { ...base, id: 'invited', kind: 'group', membership: 'invited' },
+    { ...base, id: 'closed', state: 'closed' },
+  ];
+  const client = createKernelClient('https://kernel.test', {
+    fetch: (async () => Response.json({ items, viewerAccountId: accountId, nextCursor: null })) as typeof fetch,
+  });
+  const result = await nativeMessagingPort(client).list(null, new AbortController().signal);
+  if (result.kind !== 'ready') throw new Error('Directory unavailable');
+  expect(result.data.items.map((item) => item.preview)).toEqual([
+    '🌙'.repeat(120),
+    null,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ]);
+  expect(JSON.stringify(result)).not.toContain('private text');
+});

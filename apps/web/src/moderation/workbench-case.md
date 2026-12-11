@@ -19,7 +19,7 @@ the captured queue does not invalidate the link. Unknown and concealed IDs share
 
 Subject reports stay on `/moderation/catalogue`, where the catalogue report reader independently loads the subject and
 its reports. A Subject is never converted to a board, thread or post target. An appeal keeps its native ID on
-`/moderation/workbench?queue=appeals&board={boardId}&case={appealId}` with the same cursor. Native `inspect` must select that exact ID independently of the pending page, including
+`/moderation/workbench?queue=appeals&place={boardId}&case={appealId}` with the same cursor. Native `inspect` must select that exact ID independently of the pending page, including
 resolved appeals. Missing inspection is unavailable and never triggers scanning or a refill. This report case page does not imply a platform-wide appeal.
 
 ## Read and disclosure boundary

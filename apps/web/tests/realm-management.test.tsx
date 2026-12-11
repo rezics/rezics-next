@@ -1,0 +1,290 @@
+import { afterAll, afterEach, expect, mock, test } from 'bun:test';
+import { act, createContext, useContext, type ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { CommunityVisitApplication } from '../src/community/contract/visit';
+import type { RealmPageData } from '../src/community/realm-page-model';
+import type { CommunityModerationAdvice } from '../src/moderation/community/admission';
+import type { Section } from '../src/community/realm-management/address';
+
+const { Window } = await import(Bun.resolveSync('happy-dom', import.meta.dir));
+const window = new Window({ url: 'https://site.test/en/realms/one/manage' });
+const globals = {
+  window,
+  document: window.document,
+  location: window.location,
+  navigator: window.navigator,
+  Node: window.Node,
+  Element: window.Element,
+  HTMLElement: window.HTMLElement,
+  Document: window.Document,
+  DocumentFragment: window.DocumentFragment,
+  ResizeObserver: window.ResizeObserver,
+  HTMLInputElement: window.HTMLInputElement,
+  MutationObserver: window.MutationObserver,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+const original = new Map(Object.keys(globals).map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
+for (const [name, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+
+const sessionQuery = { queryKey: ['session'] as const };
+const session = { state: 'signed-in' as const, subject: 'operator', csrfToken: 'test' };
+const realmId = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
+const target = { kind: 'realm' as const, id: realmId };
+const none = { targets: [], banRealmId: null };
+let advice: CommunityModerationAdvice = none;
+let setupReads = 0;
+let appearanceVisits = 0;
+
+let namedRealmId = realmId;
+const readerOrigin = { kind: 'signed-in', subject: session.subject };
+mock.module('../src/community/realm-actions', () => ({
+  locateRealmPage: async () => ({ kind: 'redirect', address: 'reading', readerOrigin }),
+  readRealmPage: async () => ({
+    realm: {
+      id: namedRealmId,
+      address: 'reading',
+      title: 'Reading circle',
+      visibility: 'public',
+      boards: [],
+      published: [],
+      viewer: null,
+      credentialMode: 'session',
+    },
+    readerOrigin,
+  }),
+}));
+mock.module('../src/session/query', () => ({ sessionQuery }));
+mock.module('../src/moderation/community/entry', () => ({
+  useCommunityModerationAdvice: () => advice,
+  CommunityQueueLinks: () => <a href="/reports">Realm reports</a>,
+}));
+mock.module('../src/community/realm-setup-page', () => ({
+  useRealmSetupRead: () => {
+    setupReads++;
+    return undefined;
+  },
+  RealmSetupEntry: () => null,
+}));
+mock.module('../src/community/realm-presentation-panel', () => ({
+  RealmAppearancePanel: () => {
+    appearanceVisits++;
+    return <input aria-label="Rules" />;
+  },
+}));
+mock.module('../src/community/realm-bans-panel', () => ({ RealmBansPanel: () => <div>Private bans</div> }));
+mock.module('../src/community/container-lifecycle-controls', () => ({
+  ContainerLifecyclePanel: ({ onRestriction }: { onRestriction: (state: 'removed') => void }) => (
+    <button data-recovery onClick={() => onRestriction('removed')}>
+      Lifecycle receipt
+    </button>
+  ),
+}));
+mock.module('../src/community/realm-community/publication-controls', () => ({ RealmDiscussionSlowMode: () => null }));
+mock.module('../src/community/reading-schedule-view', () => ({ ReadingScheduleEditor: () => null }));
+
+const { createRoot } = await import('react-dom/client');
+const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
+const { isSignedInPath } = await import('../src/session/guard');
+const { readRealmById } = await import('../src/community/realm-management/route-read');
+const { RealmManagement } = await import('../src/community/realm-management/workspace');
+const { RealmManagementEntry } = await import('../src/community/realm-management/entry');
+const { bindRealmPageResult, captureRealmPageAdmission, RealmPageLifetimeHost, releaseRealmPageSessionSource } =
+  await import('../src/community/realm-page-lifetime');
+const { m } = await import('../src/paraglide/messages.js');
+
+const app: CommunityVisitApplication = {
+  session,
+  locale: 'en',
+  href: `/en/realms/${realmId}/manage`,
+  operationsIdentity: undefined,
+  Heading: () => null,
+  Follow: () => null,
+  ResourceAccess: () => null,
+  Departure: ({ children }) => children,
+  reading: () => {
+    throw new Error('Management must not open the public shelves');
+  },
+  publicationHref: () => '',
+  coverSrc: () => '',
+};
+const Frame = createContext<ReactNode>(null);
+const host = document.createElement('main');
+document.body.append(host);
+const router = createRouter({
+  routeTree: createRootRoute({ component: () => useContext(Frame) }),
+  history: createMemoryHistory({ initialEntries: [app.href] }),
+});
+await router.load();
+const cache = new QueryClient();
+let root: ReturnType<typeof createRoot> | undefined;
+function read(manage: boolean) {
+  cache.setQueryData(sessionQuery.queryKey, session);
+  const page: RealmPageData = {
+    realm: {
+      id: realmId,
+      title: 'Reading circle',
+      address: 'reading',
+      visibility: 'public',
+      boards: [],
+      published: [],
+      viewer: null,
+      credentialMode: 'session',
+      nativeObservation: {
+        viewer: { state: 'member', membership: 'none' },
+        actions: {
+          manage: manage ? 'admitted' : 'denied',
+          join: 'denied',
+          leave: 'denied',
+          claim: 'denied',
+          participate: 'admitted',
+        },
+      },
+    },
+  };
+  const original = captureRealmPageAdmission(cache, { target, locale: 'en', credentialMode: 'session' });
+  const admission = bindRealmPageResult(page, original, { kind: 'signed-in', subject: session.subject })!;
+  return { page, admission };
+}
+
+async function show(source: ReturnType<typeof read>, section: Section, entry?: ReactNode) {
+  root ??= createRoot(host);
+  await act(async () => {
+    root!.render(
+      <Frame.Provider
+        value={
+          <RealmPageLifetimeHost {...source} target={target} locale="en" credentialMode="session">
+            {entry ?? <RealmManagement application={app} page={source.page} search={{ section }} />}
+          </RealmPageLifetimeHost>
+        }
+      >
+        <QueryClientProvider client={cache}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </Frame.Provider>,
+    );
+  });
+}
+
+afterEach(async () => {
+  await act(async () => root?.unmount());
+  root = undefined;
+  releaseRealmPageSessionSource(cache);
+  cache.clear();
+  namedRealmId = realmId;
+  advice = none;
+  setupReads = appearanceVisits = 0;
+});
+afterAll(async () => {
+  router.history.destroy();
+  mock.restore();
+  await window.happyDOM.close();
+  for (const [name, previous] of original) {
+    if (previous) Object.defineProperty(globalThis, name, previous);
+    else Reflect.deleteProperty(globalThis, name);
+  }
+});
+
+test('an ID workspace resolves a name under a fresh read and declines a reassigned address', async () => {
+  expect(isSignedInPath(`/zh-Hant/realms/${realmId}/manage`)).toBe(true);
+  expect(isSignedInPath(`/zh-Hant/realms/${realmId}`)).toBe(false);
+  cache.setQueryData(sessionQuery.queryKey, session);
+  const visit = () =>
+    readRealmById({ client: cache, credentialMode: 'session', signal: new AbortController().signal }, realmId);
+  const result = await visit();
+  expect(result.admission.target).toEqual({ kind: 'address', address: 'reading' });
+  expect(result.admission.readerOrigin).toEqual(readerOrigin);
+  expect(result.page.realm.id).toBe(realmId);
+  namedRealmId = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
+  await expect(visit()).rejects.toMatchObject({ isNotFound: true });
+});
+
+test('direct member and narrower visits never mount setup or appearance, including after queue revocation', async () => {
+  const source = read(false);
+  await show(source, 'settings');
+  expect(host.textContent).toContain(m.access_denied());
+  expect(host.querySelector('a')?.getAttribute('href')).toBe('/en/realms/by-address/reading');
+  advice = { ...none, targets: [target] };
+  await show(source, 'moderation');
+  expect(host.textContent).toContain('Realm reports');
+  expect(host.querySelector('a[href*="/insights/"]')).toBeNull();
+  advice = { ...none, discussionRealmId: realmId };
+  await show(source, 'moderation');
+  expect(host.querySelector(`a[href*="/insights/realms/${realmId}"]`)).not.toBeNull();
+  expect(host.querySelector('a[href*="/insights/participation/"]')).toBeNull();
+  expect(host.querySelector(`a[href*="place=${realmId}"]`)).not.toBeNull();
+  advice = { ...none, banRealmId: realmId };
+  await show(source, 'bans');
+  expect(host.textContent).toContain('Private bans');
+  expect(host.querySelector('a[href*="/insights/"]')).toBeNull();
+  namedRealmId = realmId;
+  advice = none;
+  await show(source, 'bans');
+  expect(host.textContent).not.toContain('Private bans');
+  expect(host.textContent).toContain(m.access_denied());
+  await show(source, 'appearance');
+  expect(setupReads).toBe(0);
+  expect(appearanceVisits).toBe(0);
+});
+
+test('a manager keeps a draft across sections but loses it on an equal session replacement', async () => {
+  const source = read(true);
+  await show(source, 'overview');
+  expect(host.querySelector(`a[href*="/insights/participation/${realmId}"]`)).not.toBeNull();
+  expect(host.querySelector('a[href*="/insights/realms/"]')).toBeNull();
+  expect(appearanceVisits).toBe(0);
+  await show(source, 'appearance');
+  const input = host.querySelector('input')!;
+  input.value = 'Only the current operator can see this';
+  await show(source, 'overview');
+  expect(input.closest('[inert]')).not.toBeNull();
+  await show(source, 'appearance');
+  expect(host.querySelector('input')).toBe(input);
+  expect(input.value).toContain('Only the current operator');
+  expect(setupReads).toBe(0);
+  await act(async () => {
+    cache.setQueryData(sessionQuery.queryKey, { ...session });
+  });
+  expect(host.querySelector('input')).toBeNull();
+  expect(host.querySelector('[data-shell-context-navigation]')).toBeNull();
+  await show(read(false), 'appearance');
+  expect(host.textContent).toContain(m.access_denied());
+  expect(host.querySelector('input')).toBeNull();
+});
+
+test('removal retires drafts and navigation while retaining the lifecycle receipt', async () => {
+  const source = read(true);
+  await show(source, 'appearance');
+  await show(source, 'lifecycle');
+  const receipt = host.querySelector('button[data-recovery]') as HTMLButtonElement;
+  expect(host.querySelector('input')).not.toBeNull();
+  await act(async () => receipt.click());
+  expect(host.querySelector('button[data-recovery]')).toBe(receipt);
+  expect(host.querySelector('input')).toBeNull();
+  expect(host.querySelector('a')).toBeNull();
+});
+
+test('both public links open one workspace with a scoped return and no setup read', async () => {
+  const source = read(true);
+  for (const path of [`/en/realms/${realmId}`, '/en/realms/by-address/reading']) {
+    const href = `${path}?view=tags`;
+    await show(
+      source,
+      'overview',
+      <RealmManagementEntry
+        realm={source.page.realm}
+        href={href}
+        locale="en"
+        permissions={{ manage: true, bans: false, reports: false, discussions: false }}
+      />,
+    );
+    const link = host.querySelector('a')!;
+    const destination = new URL(link.href);
+    expect(destination.pathname).toBe(`/realms/${realmId}/manage`);
+    expect(destination.searchParams.get('from')).toBe(href);
+    expect(setupReads).toBe(0);
+  }
+});

@@ -1,14 +1,39 @@
 # Knowledge interface
 
-The document workspace composes the existing private editor, native outline reader, revision comparison
-and saved-head publication controls. Browsing is explicit and independent of the writing body. Each explicit outline request
-reads at most twenty native rows; browsing retains only revealed placements and never hydrates sibling bodies or infers a child count. A denied
-outline affects that reading while the editor retains its independently admitted document and local draft.
+## From notebook discovery to writing
 
-Routine identity and revision metadata use labelled details. Reviewed destructive operands and uncertain-command
-warnings remain visible at their action. Shared controls keep keyboard focus, wrapping labels and touch targets
-consistent across the eight launch locales. The private document title and body lead the page; comparison and
-publication keep their saved-source identity distinct from unsaved writing.
+Knowledge, a notebook, a document and new-document creation are distinct destinations. The directory offers creation
+under its existing grants and shows the supplied titles and creation dates in native order. Selecting a Subject uses
+the same authorized notebook query as the Subject page. Each choice starts at the first page, retires the previous
+cursor and clears rows from the previous disclosure scope. More retains the current page while waiting, then replaces
+it. A refusal removes the rows and dates. A denied Subject can be cleared to request the unfiltered directory.
+The Subject page keeps its fixed scope and never offers a second filter.
+
+A notebook starts with its admitted title when available, the collaborator's role when applicable and its outline.
+An acknowledged rename updates that visit's heading. A reader can follow document links and explore children.
+The adjacent add action requires a permitted placement and opens the exact child creation route. Indentation stops
+growing after four levels so both controls fit the phone and the rail. Collaboration has its own owner admission.
+Closing the collaborator list clears its account selection and returns focus to its opener. A review or uncertain
+change must be resolved first. Rename, trash, backup and restore live under Manage notebook. Structure commands and
+history remain a separate disclosure.
+
+An admitted document provides a notebook return link in the main canvas even with navigation collapsed. Only an
+admitted outline takes the shell's workspace rail or phone menu. The document and its departure guard live above
+that host. Opening a branch reads at most twenty placements, with no body prefetch or guessed child count.
+An outline refusal leaves the independently admitted draft intact. Read-only collaborators see the body and role.
+Writers see the editable title, draft status, preview and save. Local preview uses the current draft, keeps the
+editor mounted and makes no revision or publication decision. Pending editor changes and unresolved references
+block entry to preview. Returning to editing, closing the phone menu and retrying a branch preserve the draft.
+The saved history remains independently available. Document actions group saved-source publication, transfer and
+lifecycle controls. A collaborator receives no owner actions. Conflicts and uncertain saves stay by the save control.
+
+The [November 11, 2026 workspace study](../../../../docs/research/knowledge-workspaces-product-astra.md) describes
+Notion's source permissions and Obsidian's explicit publication selection. Keep notebook membership separate from
+access to a specific head, and local draft preview separate from reviewing a saved public revision. The
+[December 12 shell review](../../../../ref/web/rezics-structure.md#page-layout) motivates one responsive outline
+with the editor outside it.
+
+## Public reading and return
 
 Publication reading links retain one ephemeral return coordinate in the current QueryClient lifetime. Ordinary
 clicks use the installed public route; modified clicks carry no private origin. Session or exposure replacement,
@@ -24,7 +49,11 @@ A link callback captured before session/exposure retirement cannot reinstall the
 notebook-frontier return semantics stay separate.
 
 The [workspace stories](../stories/content/knowledge/knowledge-workspace.stories.tsx) mount the editor, shell outline and
-public reader with example notebook data. NestedOutlineDraftAndBranchRecovery follows two placements, retries a failed
+public reader with example notebook data. CollaboratorList checks keyboard return, SharedReadingAndReturn opens a
+long title without editor controls, and PreviewAndResume saves a retained draft. Exercise these at phone and desktop
+widths alongside the [directory retry](../stories/content/knowledge/knowledge-notebook-directory.stories.tsx)
+and [Subject filter](../stories/content/knowledge/knowledge-navigation.stories.tsx).
+NestedOutlineDraftAndBranchRecovery follows two placements, retries a failed
 continuation in its original branch and checks the unsaved title back in the editor. PublicationReturn reviews a saved
 revision, confirms its selection, opens the exact public revision and returns to the originating private document.
 These interactions exercise Web components with in-memory operations. The Kernel owns native publication and admission.

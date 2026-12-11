@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test';
 import { bundledDigest } from '@rezics/definitions/bundled';
+import { jsonParameter } from '../../src/database/json.ts';
+import { routeOf } from '../../src/route/route.ts';
+import readPairs from '../../src/search/book-classification-pairs.sql';
 import { deadlineFor } from '../../src/request/deadline.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { bookClassificationSource, disclosedBookLink } from '../../src/search/book-classification.ts';
@@ -12,6 +15,49 @@ const statement = (id: string, target: string, spoiler = false) => ({
   qualifiers: spoiler ? [snak('rezics:spoilerLevel', { amount: '+1', unit: '1' })] : [],
   references: [{ parts: [snak('schema:url', 'https://www.gutenberg.org/ebooks/135')] }],
 });
+
+function subjectCreator(fixture: Awaited<ReturnType<typeof resourceFixture>>) {
+  return async function create(type: string, label: string, statements: Record<string, unknown[]> = {}) {
+    const result = await fixture.call('owner', 'POST', '/v1/subjects', {
+      type,
+      labels: { en: label, 'zh-Hant': '家庭' },
+      statements,
+    });
+    expect(result.status, JSON.stringify(result.body)).toBe(201);
+    return result.body.subject as { id: string; statements: Record<string, { id: string }[]> };
+  };
+}
+
+test('Reylo binds the exact target seek and the batch limit independently', async () => {
+  const fixture = await resourceFixture();
+  try {
+    await fixture.available();
+    const create = subjectCreator(fixture);
+    const scheme = await create('skos:ConceptScheme', 'Themes');
+    const property = 'skos:inScheme';
+    const concept = await create('skos:Concept', 'Family', {
+      [property]: [statement(property, scheme.id)],
+    });
+    const request = { route: routeOf(concept.id), subject_id: concept.id, property, target: scheme.id };
+    const requests = jsonParameter([request, { ...request, target: concept.id }]);
+    const read = (per_request_limit: number, total_limit: number) =>
+      readPairs.run(fixture.db.pool, { requests, per_request_limit, total_limit });
+    const rows = await read(1, 2);
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row) => row.target === scheme.id)).toMatchObject({
+      subject: concept.id,
+      property,
+      ready: true,
+      candidate: expect.any(String),
+    });
+    expect(rows.find((row) => row.target === concept.id)).toMatchObject({ ready: true, candidate: null });
+    expect(await read(2, 1)).toHaveLength(1);
+    // An exhausted lateral range still returns its readiness row.
+    expect((await read(0, 2)).map((row) => row.candidate)).toEqual([null, null]);
+  } finally {
+    await fixture.close();
+  }
+}, 120_000);
 
 test('only absent or exactly zero spoiler evidence on this assertion can disclose its own target', () => {
   const body = (levels: unknown[]) => ({
@@ -33,15 +79,7 @@ test('the scoped native producer resolves localized classification witnesses and
   try {
     await fixture.available();
     await fixture.access.grant({ route: 0, id: GLOBAL_CONTEXT }, 'owner', 'moderation:hide');
-    async function create(type: string, label: string, statements: Record<string, unknown[]> = {}) {
-      const result = await fixture.call('owner', 'POST', '/v1/subjects', {
-        type,
-        labels: { en: label, 'zh-Hant': '家庭' },
-        statements,
-      });
-      expect(result.status, JSON.stringify(result.body)).toBe(201);
-      return result.body.subject as { id: string; statements: Record<string, { id: string }[]> };
-    }
+    const create = subjectCreator(fixture);
     const tags = await create('skos:ConceptScheme', 'Themes');
     const genres = await create('skos:ConceptScheme', 'Genres');
     const concept = (name: string, scheme: string) =>
@@ -59,7 +97,7 @@ test('the scoped native producer resolves localized classification witnesses and
       [genre]: [statement(genre, history.id)],
     });
     const outside = await concept('Family', genres.id);
-    await create('schema:Book', 'Outside', { [keyword]: [statement(keyword, outside.id)] });
+    const other = await create('schema:Book', 'Outside', { [keyword]: [statement(keyword, outside.id)] });
 
     const access = fixture.access.access({ actions: new Map([['subject:read', { anonymous: true }]]) });
     function source() {
@@ -94,6 +132,24 @@ test('the scoped native producer resolves localized classification witnesses and
     const selection = { property: keyword, concept: family.id, scheme: tags.id } as const;
     expect(await source().validate([selection])).toBe(true);
     expect(await source().validate([{ ...selection, scheme: genres.id }])).toBe(false);
+    const works = [a.id, b.id, other.id];
+    const initial = await source().page(works, {});
+    expect(initial.next?.work).toBeDefined();
+    const resumed = await source().page(works, initial.next!);
+    expect(resumed.next).toBeUndefined();
+    const combined = [...initial.supports, ...resumed.supports];
+    expect(combined).toHaveLength(4);
+    expect(combined).toEqual(
+      expect.arrayContaining([
+        ...supports,
+        expect.objectContaining({
+          work: other.id,
+          property: keyword,
+          concept: outside.id,
+          scheme: genres.id,
+        }),
+      ]),
+    );
     const witness = supports.find((row) => row.work === b.id && row.property === keyword)!;
     const hidden = await fixture.call(
       'owner',

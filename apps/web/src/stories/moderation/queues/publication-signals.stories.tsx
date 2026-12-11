@@ -7,6 +7,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
 import { queueViewports } from './fixtures';
+import { openModerationTasks } from './workspace';
 
 const placeId = '0192f3a0-6c1e-7b2a-9d4e-000000000100';
 const postId = '0192f3a0-6c1e-7b2a-9d4e-000000000101';
@@ -166,6 +167,16 @@ export const ReadOnly: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(await view.findByText(m.moderation_signals_rapid())).toBeVisible();
+    const tasks = await openModerationTasks(canvasElement);
+    await expect(tasks.getByRole('link', { name: m.moderation_signals_title() })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(tasks.getByRole('link', { name: m.moderation_appeals_tab() })).toHaveAttribute(
+      'href',
+      expect.stringContaining(`/moderation/workbench?place=${placeId}&tab=appeals`),
+    );
+    if (window.matchMedia('(max-width: 767px)').matches) await userEvent.keyboard('{Escape}');
     await expect(view.queryByRole('button', { name: m.moderation_signals_mark_exact({ id: signal.id }) })).toBeNull();
   },
 };
@@ -209,6 +220,7 @@ export const Denied: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(await view.findByText(m.moderation_signals_denied())).toBeVisible();
+    await expect(canvasElement.querySelector('[data-shell-context-navigation]')).toBeNull();
     await expect(view.queryByText(m.moderation_signals_rapid())).not.toBeInTheDocument();
     await expect(view.queryByRole('link', { name: m.threads_next_page() })).not.toBeInTheDocument();
   },
