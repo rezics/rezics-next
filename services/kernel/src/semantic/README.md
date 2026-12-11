@@ -1194,8 +1194,11 @@ must be omitted without approximate/as_of, zero or row-length substitutes.
 - Bound: append input is at most 1,000 total affected identities and impacts; each home page examines at most its
   requested 1–1,000 log rows, including gaps as unknown rather than empty.
 - Growth check: `test/semantic/privacy-reduction-log.test.ts` covers monotonic per-home history and all 4,096 native
-  homes. Physical rows/blocks growth has not been measured in this change, and this log does not close population
-  cut or original projection readiness.
+  homes. [Privacy log pagination](../../test/semantic/growth-privacy-reduction-page.test.ts) varies history
+  in one home. Seek the numeric `(partition_no, position)` key before converting position to text. For page
+  size k this takes constant statements, O(k + 1) rows and O(log N + k) index and heap blocks excluding
+  out-of-line payloads. Returned bytes include the affected identities and impacts. A real gap still blocks
+  disclosure. The log does not establish population cut or original projection readiness.
 
 ### Implementation status and retained evidence
 
