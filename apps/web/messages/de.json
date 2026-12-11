@@ -12177,6 +12177,7 @@
   "shell_language_switch_failed": "{language} konnte nicht geöffnet werden. Diese Seite ist weiterhin verfügbar.",
   "shell_language_switching": "Sprache wird zu {language} geändert…",
   "shell_manage_following": "Abonnements verwalten",
+  "rw_shell_discover": "Entdecken",
   "shell_navigation": "Hauptnavigation",
   "shell_new_activity": "Neue Aktivität",
   "shell_open_navigation": "Navigation öffnen",

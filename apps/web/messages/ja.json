@@ -12177,6 +12177,7 @@
   "shell_language_switch_failed": "{language}を開けませんでした。現在のページは引き続き利用できます。",
   "shell_language_switching": "{language}に切り替えています…",
   "shell_manage_following": "フォローを管理",
+  "rw_shell_discover": "見つける",
   "shell_navigation": "メインナビゲーション",
   "shell_new_activity": "新しいアクティビティ",
   "shell_open_navigation": "ナビゲーションを開く",

@@ -11,6 +11,7 @@ const globals = {
   HTMLElement: window.HTMLElement,
   Element: window.Element,
   Node: window.Node,
+  scrollTo: window.scrollTo.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
