@@ -6242,6 +6242,81 @@ seconds of cold SQL analysis. Dependency preparation used
 [C queue observations](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/cc8bdbce28c3b50f85fbe7e22a58a91372e86ba8/queue-summary.md) ·
 [C mixed fixture summary](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/cc8bdbce28c3b50f85fbe7e22a58a91372e86ba8/artifacts/candidate/summary.json)
 
+##### Combined Search FINAL and multi-component Create on C
+
+C `mxj5hc4g-71ca3e82` passed 188 assertions without a rerun on
+`77c88276f826425ce433d8a7f29842ff71251bf7`. This source includes
+`a592871fdaa5f` and `b908b87fa8573`. The unchanged standard
+driver used one listener, 32 Normal permits, 40 database
+connections, a 32-entry queue, all three PostgreSQL durability
+settings and both publishers. Both standard runs loaded and
+verified the same archived case inputs. Each built its own
+database, actor identities and exact response hashes.
+
+| Operation | Offered | Prior C correct RPS | Combined C correct RPS | Late correct | Failed | Unissued | Planned-arrival p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Detail | 15,000 | 157.70 | 157.25 | 57 | 11,798 | 0 | Unavailable |
+| Search | 3,000 | 9.65 | 7.35 | 18 | 2,835 | 0 | Unavailable |
+| Create | 2,000 | 2.00 | 2.60 | 7 | 1,941 | 0 | Unavailable |
+
+All 20,000 originals settled. Each route completed fewer than
+95 percent correctly by its planned-arrival cutoff. The combined
+run returned 16,475 failures with HTTP 503 and 99 with HTTP 409.
+The previous and combined windows show lower Search goodput,
+nearly unchanged Detail goodput and higher Create goodput. The
+two independent windows cannot attribute those changes to an
+individual patch.
+
+The first-page Normal queue refused or displaced 2,488 Search
+requests, up from 2,429. Another 40 returned `index_not_ready`.
+Exact first pages through drain fell from 540 to 472. Exact
+continuations fell from 250 to 198 and exact linked Details
+from 206 to 165. First-page permit residence during the offer
+increased from 68.84 to 77.60 permit-seconds. Dividing by
+exact first pages through drain gives 127.47 and 164.41
+permit-ms respectively, including failed work held under the
+measured permits. The observed first-page population limits
+this offer to 23.60 Search journeys/s even if every downstream
+step completes. Fixing every observed restart would recover at
+most 4.95 journeys/s in this ledger. Reduce common native work
+inside the first-page grant before increasing the queue bound.
+[First-page permit reduction](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/77c88276f826425ce433d8a7f29842ff71251bf7/price.json) ·
+[Continuation origins](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/77c88276f826425ce433d8a7f29842ff71251bf7/continuation-origin.json)
+
+| Publisher | In-offer peak depth | In-offer oldest | Depth at client drain | Oldest at client drain | Verified documents |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Discovery | 59 | 2.040 s | 55 | 2.158 s | 59 of 59 |
+| Subject | 60 | 2.515 s | 66 | 3.029 s | 59 of 59 |
+
+Both queues started empty and were empty at the observation
+6.735 seconds after client drain. The original Create replay
+returned its exact 201 response. The independent canary reached
+Subject in 6.949 seconds and Discovery in 20.261 seconds. The
+59 durable acknowledgements and both indexing checks qualify
+this offered window's observed writes. They leave target-rate
+queue stability, publication latency and single-A capacity open.
+SSH on A and B closed before negotiation on the subsequent
+placement checks. Neither host supplied a current combined grade.
+
+```sh
+bash .temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/run-mix-c.sh \
+  77c88276f826425ce433d8a7f29842ff71251bf7 --run-c
+```
+
+The runner binds the source and runs the existing single-listener
+`final-book-mixed.test.ts` case on C with a durable database,
+both worker families and 1,000 offered originals/s. Dependency
+preparation took 41.10 seconds and the native command took
+606.42 seconds. The command reused all 2,524 SQL analyses.
+The separate [mounted Create and Search regressions](#batch-the-initial-page-for-a-book-with-statements)
+cover current authority, withdrawal, replay and recovery on the
+same product changes.
+[Exact-source receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/77c88276f826425ce433d8a7f29842ff71251bf7/native-c.jsonl) ·
+[Native command output](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/77c88276f826425ce433d8a7f29842ff71251bf7/native-c.log) ·
+[Fixed-arrival grade](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/77c88276f826425ce433d8a7f29842ff71251bf7/grade.json) ·
+[Per-publisher samples](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/77c88276f826425ce433d8a7f29842ff71251bf7/queue-summary.md) ·
+[Final input verification](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix-c/mixed-c/77c88276f826425ce433d8a7f29842ff71251bf7/final-input-match.log)
+
 ### Recheck a settled Book cut within the retained request
 
 A `mxeq4jtr-c9494d33` reran the isolated mixed schedule with a
