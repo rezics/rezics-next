@@ -132,6 +132,48 @@ test('mounted occurrence metadata preserves selection and disclosure without bod
       target.sha256,
     );
     expect(bodyProbes(beforeOpen)).toHaveLength(1);
+    const descriptors = observer.records
+      .slice(beforeOpen)
+      .filter(
+        ({ statement, parameters }) =>
+          statement.includes('content.hosted_structure_revision') &&
+          statement.includes('content.hosted_version_revision') &&
+          parameters.includes(published.revisionId),
+      );
+    expect(descriptors).toHaveLength(1);
+
+    // Remove the parent after the exact public descriptor is chosen, before any body can escape.
+    const held = observer.hold({ statement: descriptors[0]!.statement }, 'after');
+    const pending = f.native.call(
+      'GET',
+      `${path}/occurrences/${ids[0]}/body?kind=publication&revisionId=${published.revisionId}`,
+      undefined,
+      { anonymous: true },
+    );
+    try {
+      await Promise.race([
+        held.entered,
+        pending.then(() => {
+          throw new Error('The exact publication was never selected');
+        }),
+      ]);
+      const removed = await f.native.system.kernel.handle(
+        new Request(`https://content.test/v1/posts/${f.catalogueId}`, {
+          method: 'DELETE',
+          headers: {
+            authorization: `Bearer ${f.native.author.bearer}`,
+            'idempotency-key': JSON.stringify(crypto.randomUUID()),
+          },
+        }),
+      );
+      expect(removed.status).toBe(204);
+    } finally {
+      held.release();
+    }
+    const hidden = await pending;
+    expect(hidden.status).toBe(404);
+    expect(hidden.value).not.toHaveProperty('document');
+    expect((await get(ids[0]!, `?revisionId=${published.revisionId}`)).status).toBe(404);
   } finally {
     await observer.close();
     await f.close();

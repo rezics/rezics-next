@@ -25,7 +25,7 @@ import {
 } from './hosted-book-revision-disclosure.ts';
 import type { RevisionDisclosureMembership } from './revision-disclosure.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
-import { readHostedDraftPointSnapshot } from './hosted-version-draft-write.ts';
+import { readHostedDraftPointSnapshot, snapshotForDescriptor } from './hosted-version-draft-write.ts';
 import type { HostedPointSelectionReads } from './hosted-publication-point-selection.ts';
 import { collectHostedPartPath } from './hosted-part-path.ts';
 import { resolveHostedVersionRevision } from './hosted-version-revision.ts';
@@ -62,12 +62,22 @@ function identity(catalogueId: string, revisionId?: string): number {
 
 type HostedCatalogueReadSelection = HostedReadSelection & Readonly<{ includeTitle?: '1' }>;
 
-export async function selectHostedCatalogue(
+export function selectHostedCatalogue(
   deps: HostedDependencies,
   catalogueId: string,
   selection: HostedReadSelection,
   context: ReadContext,
   requireRevise = false,
+) {
+  return prepareCatalogue(deps, catalogueId, selection, context, requireRevise ? 'revise' : 'read');
+}
+
+async function prepareCatalogue(
+  deps: HostedDependencies,
+  catalogueId: string,
+  selection: HostedReadSelection,
+  context: ReadContext,
+  purpose: 'read' | 'revise' | { occurrenceId: string },
 ) {
   const route = identity(catalogueId, selection.revisionId);
   if (selection.kind !== undefined && selection.kind !== 'structure' && selection.kind !== 'publication')
@@ -79,23 +89,36 @@ export async function selectHostedCatalogue(
   const disclosed = await readPostMetadata(deps, catalogue.thread_id, catalogueId, context, undefined, (current) => {
     observation.current = current;
   });
-  if (!disclosed.value || !observation.current) throw new ContentNotFoundError();
+  if (!disclosed.value || !observation.current || disclosed.anchor.epoch !== initial.anchor.epoch)
+    throw new ContentNotFoundError();
   const revisionId =
     selection.revisionId ?? (selection.kind === 'structure' ? catalogue.head_revision_id : catalogue.publication_id);
   if (!revisionId) throw new ContentNotFoundError();
+  const published = disclosed.value.visibility === 'published';
   const selected = await snapshot(deps, catalogueId, context, async (client) => {
     const revision = await resolveHostedVersionRevision(client, catalogueId, revisionId);
-    if (revision.kind !== 'ordered') return null;
-    return {
-      revision_id: revision.revisionId,
+    if (revision.kind !== 'ordered' || (selection.kind && selection.kind !== revision.revisionKind))
+      throw new ContentNotFoundError();
+    const view: HostedRevisionView = {
+      catalogueId,
+      revisionId,
       kind: revision.revisionKind,
-      source_revision_id: revision.sourceRevisionId,
+      sourceRevisionId: revision.sourceRevisionId,
     };
+    // A published Post is already disclosed. Select its immutable release and exact point together.
+    // Drafts and non-public Posts still require the separate authority round before a placement probe.
+    if (!published || view.kind !== 'publication' || typeof purpose === 'string') return { view };
+    if (routeOf(purpose.occurrenceId) !== route) throw new InvalidHostedStructureError('Invalid occurrence');
+    const { generationId, generationKind, sequence } = revision.snapshot;
+    const versioned = await snapshotForDescriptor(client, catalogueId, generationId, generationKind, sequence);
+    const point = await readVersionedHostedPlacement(client, versioned, purpose.occurrenceId);
+    if (!point) throw new ContentNotFoundError();
+    return { view, point };
   });
-  if (!selected.value || selected.anchor.epoch !== initial.anchor.epoch) throw new ContentNotFoundError();
-  if (selection.kind !== undefined && selected.value.kind !== selection.kind) throw new ContentNotFoundError();
+  if (selected.anchor.epoch !== initial.anchor.epoch) throw new ContentNotFoundError();
+  const { view, point } = selected.value;
   const revise =
-    requireRevise || selected.value.kind === 'structure'
+    purpose === 'revise' || view.kind === 'structure'
       ? await accessCheck(
           deps.access,
           context.actor,
@@ -115,15 +138,28 @@ export async function selectHostedCatalogue(
     if (!result.value || result.anchor.epoch !== initial.anchor.epoch) throw new ContentNotFoundError();
     return { anchor: result.anchor, post: result.value };
   };
-  // A private structure cannot expose placement existence before edit authority is checked.
-  await finish();
-  const view: HostedRevisionView = {
-    catalogueId,
-    revisionId,
-    kind: selected.value.kind,
-    sourceRevisionId: selected.value.source_revision_id,
+  if (!point) await finish();
+  return {
+    route,
+    epoch: initial.anchor.epoch,
+    view,
+    finish,
+    point: point && { value: point, anchor: selected.anchor },
   };
-  return { route, epoch: initial.anchor.epoch, view, finish };
+}
+
+async function selectResolutionPoint(
+  deps: HostedDependencies,
+  catalogueId: string,
+  occurrenceId: string,
+  selection: HostedReadSelection,
+  context: ReadContext,
+) {
+  const selected = await prepareCatalogue(deps, catalogueId, selection, context, { occurrenceId });
+  const found =
+    selected.point ?? (await placementAt(deps, catalogueId, selected.view.revisionId, occurrenceId, context));
+  if (!found.value || found.anchor.epoch !== selected.epoch) throw new ContentNotFoundError();
+  return { selected, placement: found.value, anchor: found.anchor };
 }
 
 function slot(placement: OrderedHostedPlacement) {
@@ -312,11 +348,13 @@ export async function resolveHostedOccurrence(
   selection: HostedReadSelection & HostedBodyLanguageQuery,
   context: ReadContext,
 ) {
-  const selected = await selectHostedCatalogue(deps, catalogueId, selection, context);
-  const found = await placementAt(deps, catalogueId, selected.view.revisionId, occurrenceId, context);
-  if (!found.value || found.anchor.epoch !== selected.epoch) throw new ContentNotFoundError();
-  let placement: OrderedHostedPlacement & { selectedLanguage?: string | null } = found.value;
-  const anchors: AnchoredPosition[] = [found.anchor];
+  const {
+    selected,
+    placement: point,
+    anchor,
+  } = await selectResolutionPoint(deps, catalogueId, occurrenceId, selection, context);
+  let placement: OrderedHostedPlacement & { selectedLanguage?: string | null } = point;
+  const anchors: AnchoredPosition[] = [anchor];
   if (placement.kind === 'chapter') {
     const body = await selectHostedChapterBody(deps, selected.view, placement, selection, context);
     if (!body) {
@@ -394,11 +432,13 @@ export async function resolveHostedOccurrenceMetadata(
   selection: HostedReadSelection & HostedBodyLanguageQuery,
   context: ReadContext,
 ) {
-  const selected = await selectHostedCatalogue(deps, catalogueId, selection, context);
-  const found = await placementAt(deps, catalogueId, selected.view.revisionId, occurrenceId, context);
-  if (!found.value || found.anchor.epoch !== selected.epoch) throw new ContentNotFoundError();
-  let placement: OrderedHostedPlacement & { selectedLanguage?: string | null } = found.value;
-  const anchors: AnchoredPosition[] = [found.anchor];
+  const {
+    selected,
+    placement: point,
+    anchor,
+  } = await selectResolutionPoint(deps, catalogueId, occurrenceId, selection, context);
+  let placement: OrderedHostedPlacement & { selectedLanguage?: string | null } = point;
+  const anchors: AnchoredPosition[] = [anchor];
   if (placement.kind === 'chapter') {
     const body = await selectHostedChapterBody(deps, selected.view, placement, selection, context);
     if (!body) {
