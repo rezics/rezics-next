@@ -1,8 +1,8 @@
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import { newId } from '../../src/route/route.ts';
+import { newId, partitionOf } from '../../src/route/route.ts';
 import { itemFacts } from '../../src/semantic/item.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import type { Population } from '../support/growth.ts';
+import { placement, type SeedRange, type SeedTarget } from '../support/growth.ts';
 
 const at = '2020-01-01T00:00:00.000Z';
 const property = 'schema:character';
@@ -10,7 +10,7 @@ const property = 'schema:character';
 // Preserve the two real leading keys even if the command assigned a derived ID.
 const later = (route: number) => 'ffffffff' + newId(route).slice(8);
 
-export function references(route: number, characterId: string, sourceRoute: number) {
+function references(route: number, characterId: string, sourceRoute: number) {
   const id = later(sourceRoute);
   const transaction = crypto.randomUUID();
   const type = 'schema:Book';
@@ -88,13 +88,57 @@ export function communities(route: number, characterId: string, realmRoute: numb
   };
 }
 
-export function adjustReferenceCount(route: number, characterId: string): NonNullable<Population['finish']> {
-  return async (admin, { from, to }) => {
-    await admin.query(
-      `UPDATE semantic.inbound_link_count SET value=value+$3::int
-              WHERE route=$1 AND subject_id=$2 AND property='schema:character'
-                AND filter_value='00000000-0000-0000-0000-000000000000'`,
-      [route, characterId, to - from],
+// Every referenced work needs a revision, a self mapping and a home gate in
+// its original creation transaction. Use the same initializer as Subject creation.
+export async function seedWorkReferences(
+  { admin }: SeedTarget,
+  route: number,
+  characterId: string,
+  { from, to }: SeedRange,
+) {
+  const population = { name: 'linked Character works', hotPartition: partitionOf(route), hotShare: 1 };
+  for (let offset = from; offset < to; offset += 128) {
+    const rows = Array.from({ length: Math.min(to - offset, 128) }, (_, i) =>
+      references(route, characterId, placement(population, offset + i).route),
     );
-  };
+    const client = await admin.connect();
+    try {
+      await client.query('BEGIN');
+      for (const table of [
+        'semantic.subject',
+        'semantic.revision',
+        'semantic.fact',
+        'semantic.inbound_link',
+      ] as const) {
+        const values = rows.flatMap((batch) => batch[table] as readonly Record<string, unknown>[]);
+        const columns = Object.keys(values[0]!).join(',');
+        await client.query(
+          `INSERT INTO ${table} (${columns}) SELECT ${columns} FROM jsonb_populate_recordset(NULL::${table}, $1::jsonb)`,
+          [JSON.stringify(values)],
+        );
+        if (table === 'semantic.revision') {
+          const initialized = await client.query(
+            `SELECT r.subject_id FROM jsonb_populate_recordset(NULL::semantic.revision,$1::jsonb) r
+              CROSS JOIN LATERAL semantic.initialize_identity_birth(r.route,r.subject_id) birth
+              WHERE birth.status='created' AND birth.source_transaction=r.recorded_transaction_id`,
+            [JSON.stringify(values)],
+          );
+          if (initialized.rowCount !== rows.length) throw new Error('Incomplete work identity creation');
+        }
+      }
+      const counted = await client.query(
+        `UPDATE semantic.inbound_link_count SET value=value+$3::int
+         WHERE route=$1 AND subject_id=$2 AND property='schema:character'
+           AND filter_value='00000000-0000-0000-0000-000000000000'`,
+        [route, characterId, rows.length],
+      );
+      if (counted.rowCount !== 1) throw new Error('Missing credit count for the original work');
+      await client.query('COMMIT');
+    } catch (cause) {
+      await client.query('ROLLBACK');
+      throw cause;
+    } finally {
+      client.release();
+    }
+  }
 }

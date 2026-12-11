@@ -20,7 +20,7 @@ import {
   selectStatement,
 } from './character-journey.ts';
 import { adoptCharacter } from './character-realm.ts';
-import { adjustReferenceCount, communities, references } from './character-populations.ts';
+import { communities, seedWorkReferences } from './character-populations.ts';
 
 afterAll(closeCommunityDrivers);
 
@@ -219,14 +219,11 @@ test('independent editorial submissions race on the observed Global head without
         name: 'linked Character conflict',
         hotPartition: partitionOf(route),
         hotShare: 1,
-        rows: ({ route: r }) => ({
-          ...communities(route, characterId, r, owner.id),
-          ...references(route, characterId, r),
-        }),
-        finish: adjustReferenceCount(route, characterId),
+        rows: ({ route: r }) => communities(route, characterId, r, owner.id),
       },
       { from: 0, to: 4096 },
     );
+    await seedWorkReferences(db, route, characterId, { from: 0, to: 4096 });
   } finally {
     await db.close();
   }

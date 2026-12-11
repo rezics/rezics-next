@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { adjustReferenceCount, communities, references } from './character-populations.ts';
+import { communities, seedWorkReferences } from './character-populations.ts';
 import { bootstrapProfile } from '../../src/presentation/profiles.ts';
 import { platformProfile } from '../../src/presentation/setup.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -141,13 +141,11 @@ test('one Character, one visible Realm and one linked work retain fixed read cos
     const count = async (from: string, id: string) =>
       (await db.admin.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${from}`, [id])).rows[0]!.n;
     const initialRevision = await count('semantic.revision WHERE subject_id=$1', characterId);
-    const series: {
+    const series: ({
       name: string;
       key: string;
       from: string;
-      rows: NonNullable<Population['rows']>;
-      finish?: NonNullable<Population['finish']>;
-    }[] = [
+    } & ({ rows: NonNullable<Population['rows']> } | { works: true }))[] = [
       {
         name: 'adopting Realms',
         key: characterId,
@@ -158,8 +156,7 @@ test('one Character, one visible Realm and one linked work retain fixed read cos
         name: 'incoming work references',
         key: characterId,
         from: 'semantic.inbound_link WHERE subject_id=$1 AND present',
-        rows: ({ route: r }) => references(route, characterId, r),
-        finish: adjustReferenceCount(route, characterId),
+        works: true,
       },
       {
         name: 'revision history',
@@ -210,13 +207,6 @@ test('one Character, one visible Realm and one linked work retain fixed read cos
     const errors: unknown[] = [];
     for (const axis of series) {
       const initial = await count(axis.from, axis.key);
-      const population: Population = {
-        name: `character ${axis.name}`,
-        hotPartition: partitionOf(route),
-        hotShare: 1,
-        rows: axis.rows,
-        ...(axis.finish ? { finish: axis.finish } : {}),
-      };
       try {
         const report = await checkGrowth(db, {
           name: `Character reuse with ${axis.name}`,
@@ -225,7 +215,14 @@ test('one Character, one visible Realm and one linked work retain fixed read cos
           byteBounds: { requestBytes: 'constant', responseBytes: 'constant' },
           includeBackends: true,
           async grow(database, scale, previous) {
-            await seed(database, population, { from: previous, to: scale });
+            const range = { from: previous, to: scale };
+            if ('works' in axis) await seedWorkReferences(database, route, characterId, range);
+            else
+              await seed(
+                database,
+                { name: `character ${axis.name}`, hotPartition: partitionOf(route), hotShare: 1, rows: axis.rows },
+                range,
+              );
             expect(await count(axis.from, axis.key)).toBe(initial + scale);
           },
           operation,
