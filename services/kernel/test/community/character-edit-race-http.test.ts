@@ -1,7 +1,8 @@
 import { afterAll, expect, test } from 'bun:test';
 import { settleJourneyEffects } from '../performance/support/settle-journey-effects.ts';
 import type { Candidate } from '../../../../specs/semantic-driver.ts';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { commandTimingSnapshot, withCommandTiming } from '../../src/command/timing.ts';
+import { PARTITIONS, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { replayJourneys, scoreJourneys } from '../performance/support/scheduled-journeys.ts';
 import { openGrowthDatabase, seed } from '../support/growth.ts';
@@ -26,6 +27,7 @@ import { communities, seedWorkReferences } from './character-populations.ts';
 afterAll(closeCommunityDrivers);
 
 const intensive = process.env.REZICS_CHARACTER_READERSHIP === '1';
+const adjacent = process.env.REZICS_CHARACTER_REALMS === 'adjacent';
 const offers = intensive ? 360 : 24;
 const intervalMs = intensive ? 10 : 25;
 const permits = 12;
@@ -67,30 +69,35 @@ test('independent editorial submissions race on the observed Global head without
     alternatives.push(candidate);
   }
   await settleJourneyEffects();
-  const submit = async (candidate: string, head: number) => {
-    const started = performance.now();
-    const response = await driver.request({
-      actor: subjectOwner,
-      method: 'POST',
-      path: `${path}:adopt`,
-      key: JSON.stringify(crypto.randomUUID()),
-      body: {
-        context: GLOBAL_CONTEXT,
-        property: aliasProperty,
-        mode: 'replace',
-        selection: [{ candidate, rank: 'preferred' }],
-        expected_head: head,
-      },
+  const route = routeOf(characterId)!;
+  const subjectHome = partitionOf(route);
+  const realmHome = adjacent ? (subjectHome + 1) % PARTITIONS : subjectHome;
+  const submit = (candidate: string, head: number) =>
+    withCommandTiming(async () => {
+      const started = performance.now();
+      const response = await driver.request({
+        actor: subjectOwner,
+        method: 'POST',
+        path: `${path}:adopt`,
+        key: JSON.stringify(crypto.randomUUID()),
+        body: {
+          context: GLOBAL_CONTEXT,
+          property: aliasProperty,
+          mode: 'replace',
+          selection: [{ candidate, rank: 'preferred' }],
+          expected_head: head,
+        },
+      });
+      const ack = performance.now();
+      return {
+        candidate,
+        status: response.status,
+        ack,
+        ms: ack - started,
+        timing: commandTimingSnapshot(),
+        code: ((await response.json()) as { code?: string }).code,
+      };
     });
-    const ack = performance.now();
-    return {
-      candidate,
-      status: response.status,
-      ack,
-      ms: ack - started,
-      code: ((await response.json()) as { code?: string }).code,
-    };
-  };
   const snapshot = async () =>
     (
       await queryCommunityDatabase<{
@@ -204,6 +211,8 @@ test('independent editorial submissions race on the observed Global head without
       'character-conflict',
       JSON.stringify({
         extra,
+        subjectHome,
+        realmHome,
         offers,
         intervalMs,
         editAtMs,
@@ -272,6 +281,7 @@ test('independent editorial submissions race on the observed Global head without
         recoveryMs: resolved.ack - recovery,
         adoptionMs: resolved.ms,
         recoverySql,
+        recoveryTiming: resolved.timing,
         winnerWitness,
         recoveryWitness,
         drainMs,
@@ -289,14 +299,13 @@ test('independent editorial submissions race on the observed Global head without
   const head = (await list()).adoption.head;
   expect((await submit(statementId, head)).status).toBe(200);
   await settleJourneyEffects();
-  const route = routeOf(characterId)!;
   const db = await openGrowthDatabase(system.database.pool.options.connectionString!);
   try {
     await seed(
       db,
       {
         name: 'linked Character conflict',
-        hotPartition: partitionOf(route),
+        hotPartition: realmHome,
         hotShare: 1,
         rows: ({ route: r }) => communities(route, characterId, r, owner.id),
       },
@@ -313,7 +322,14 @@ test('independent editorial submissions race on the observed Global head without
   const effects = await settleJourneyEffects();
   console.info(
     'character-seed',
-    JSON.stringify({ before, after: await snapshot(), drainMs: performance.now() - start, effects }),
+    JSON.stringify({
+      subjectHome,
+      realmHome,
+      before,
+      after: await snapshot(),
+      drainMs: performance.now() - start,
+      effects,
+    }),
   );
   await round(4096);
 }, 300_000);
