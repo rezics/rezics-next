@@ -19,6 +19,8 @@ import type { QueryResultRow } from 'pg';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createKernel, type Kernel } from '../../src/http/kernel.ts';
 import { IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
+import { requireFollowCountHealth } from '../../src/library/adapters/follow-count-health.ts';
+import { FollowCountUnavailableError } from '../../src/library/contract/index.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
 import {
@@ -573,6 +575,19 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
           },
         };
         return fixture;
+      }
+      // The worker announces startup before its cold Follow sweep finishes. Require the
+      // same current health and effects watermark that native publication fanout uses.
+      const readyBy = Date.now() + 60_000;
+      for (;;) {
+        if (worker.failure()) throw new Error(`Production community worker failed: ${worker.failure()}`);
+        try {
+          await requireFollowCountHealth(system.database.pool, readyBy);
+          break;
+        } catch (cause) {
+          if (!(cause instanceof FollowCountUnavailableError) || Date.now() >= readyBy) throw cause;
+          await Bun.sleep(100);
+        }
       }
       const owner = accountOf(system.actors.author);
       const member = accountOf(system.actors.other);

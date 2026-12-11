@@ -177,6 +177,7 @@ export function sharedSubjectClient(driver: CommunityDriver, people: Fixture) {
     const editorial = await realm('Reading group');
     await author(`/v1/realms/${discussion}/publications`, { subjectId: primary.characterId });
     await send({ method: 'PUT', path: `/v1/follows/${discussion}`, actor: member });
+    console.info('shared-subject-ready', 'cited entries, Realm association and follow');
     const topics = [primary.workId, primary.characterId];
     const article = await thread(discussion, topics, 'The opening chapter');
     const foreign = await thread(editorial, [people.subject.id], 'The opening chapter');
@@ -185,6 +186,7 @@ export function sharedSubjectClient(driver: CommunityDriver, people: Fixture) {
     const split = await prepareChapter(editorial, subject.id, 'First reading');
     const unrelated = await prepareChapter(editorial, subject.id, 'Second reading');
     await driver.settle();
+    console.info('shared-subject-ready', 'four undisclosed drafts with authorized release targets');
     const first = await chapter.publish();
     await first.read();
     await first.save();

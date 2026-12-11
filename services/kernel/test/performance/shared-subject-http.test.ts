@@ -22,9 +22,11 @@ test('readers follow a discussion, cited Character and exact saved chapter durin
   const driver = await createCommunityDriver({ sharedSubject: true, settleTimeoutMs: 90_000 });
   try {
     const people = await driver.provision();
+    console.info('shared-subject-ready', 'authenticated readers');
     const { member, subjectOwner } = people;
     const { get, prepare, author } = sharedSubjectClient(driver, people);
     const { primary, other, article, foreign, first, separateReading, next, unrelated } = await prepare();
+    console.info('shared-subject-ready', 'saved reading and exact replay');
     const { observer, system } = communityFixtureRuntime();
     const pool = system.database.pool;
     const history: { phase: string; rows: Observation[] }[] = [];
@@ -74,6 +76,7 @@ test('readers follow a discussion, cited Character and exact saved chapter durin
       await wiki(pair);
       await links(pair);
     }
+    console.info('shared-subject-ready', 'eligible feed, posts and linked characters');
     const counters = async () => {
       const result = await pool.query<{ events: string; operations: string }>(`
         SELECT (SELECT sum(position)::text FROM core.partition) AS events,
@@ -173,6 +176,13 @@ test('readers follow a discussion, cited Character and exact saved chapter durin
           name,
           lanes,
           score: scoreJourneys(rows),
+          attempts: rows.map(({ name, dueMs, dispatchedMs, completedMs, error }) => [
+            name,
+            dueMs,
+            dispatchedMs,
+            completedMs,
+            error === undefined,
+          ]),
           lag,
           elapsedMs: finished - start,
           drainMs,
