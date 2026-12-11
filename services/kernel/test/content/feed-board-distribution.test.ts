@@ -129,8 +129,14 @@ test('equal Following pages retain ordered openings from one busy board and twen
       const retained = quiet.filter((_, index) => index !== 7);
       const sparse = verify(await pending, retained);
       expect(sparse.next).toBeString();
-      verify(await read(quietCursor), retained);
-      expect(verify(await read(sparse.next!), [world.mainTarget.threadId]).next).toBeNull();
+      // A revocation during enrichment rewinds the selected interval. Retry
+      // that interval without the vanished reason, then consume its older key.
+      const retried = verify(await read(sparse.next!), retained);
+      expect(retried.next).toBeString();
+      expect(verify(await read(retried.next!), [world.mainTarget.threadId]).next).toBeNull();
+      const reopened = verify(await read(quietCursor), retained);
+      expect(reopened.next).toBeString();
+      expect(verify(await read(reopened.next!), [world.mainTarget.threadId]).next).toBeNull();
     };
     if (!timed) {
       await revokeOne();

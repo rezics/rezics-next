@@ -198,6 +198,16 @@ test('support checks batch only exact Realm reasons and fail closed on missing o
   expect(widths).toEqual([20]);
   expect(supported).toEqual(new Set([...reasons, repeated].filter((_, index) => index !== 3).map(({ id }) => id)));
 
+  const split: number[] = [];
+  await selectFollowedActivities(
+    [...reasons, { id: 'overflow', target: { type: 'realm', id: 'realm-20' } }],
+    async (targets) => {
+      split.push(targets.length);
+      return targets.map((target) => ({ target, status: 'following' as const }));
+    },
+  );
+  expect(split).toEqual([20, 1]);
+
   const mixed = [
     reasons[0]!,
     { id: 'other-type', target: { type: 'subject' as const, id: reasons[0]!.target.id } },
@@ -220,6 +230,8 @@ test('support checks batch only exact Realm reasons and fail closed on missing o
   const result = reasons.map(({ target }) => ({ target, status: 'following' as const }));
   for (const invalid of [
     result.slice(1),
+    [...result, result[0]!],
+    new Array<(typeof result)[number]>(result.length),
     result.toReversed(),
     [...result.slice(1), result[0]!],
     [...result.slice(0, -1), result[0]!],

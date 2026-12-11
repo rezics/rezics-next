@@ -301,8 +301,9 @@ An unavailable or mismatched batch withholds Following at its input frontier. A 
 affected activities. The adapter neither substitutes a redirected ID nor retains an allow across observations.
 
 Each page load checks support before opening candidate sources and again after reading authors.
-A withdrawn reason consumes its original page position without opening its thread or Subject. The selected activities
-get a fresh check after enrichment and current category checks. Reopening selected keys for Home or a Collection
+A reason already withdrawn when the page opens consumes its original position without opening the thread or
+Subject. The selected activities get a fresh check after enrichment and current category checks. Loss of
+support at this later check removes the affected items and rewinds Following to its exact input position. Reopening selected keys for Home or a Collection
 curator repeats the two load observations. The final context check also renews the selected Realm and
 Realm-category reasons. Each observation with R distinct reasons from P candidates runs
 one initial owner snapshot for a nonempty Realm-only page and at most ceil(R / 3) otherwise, with R ≤ P ≤ 20.
@@ -326,8 +327,8 @@ twenty openings from one board with twenty openings from separate boards. Both r
 author, page width and cursor shape. An earlier page and an older item keep both measured intervals in the
 middle of the feed. The repeated reads alternate their order. The pressure run then loads the same followed
 interval and checks every reply of one full discussion page during all three vote patterns. Withdrawing one
-of the twenty subscriptions during enrichment must leave exactly nineteen items. The original continuation
-must still reach the same older item.
+of the twenty subscriptions during enrichment must leave exactly nineteen items. The next request must replay
+those nineteen. Its continuation and the stable original interval must reach the same older item.
 
 ## Retention and recovery
 
