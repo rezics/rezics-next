@@ -211,6 +211,7 @@ test('native privacy reads preserve settled causes through cleanup and continue 
     { error: Object.assign(new Error('Connection lost'), { code: '08006' }), unavailable: false },
     {
       error: Object.assign(new Error('Statement canceled'), { code: '57014', severity: 'ERROR' }),
+      settled: true,
       unavailable: false,
     },
     { error: new TypeError('Native privacy domain failure'), unavailable: false },
@@ -218,7 +219,11 @@ test('native privacy reads preserve settled causes through cleanup and continue 
   for (const method of ['home', 'log'] as const) {
     for (const phase of ['begin', 'read', 'commit'] as const) {
       for (const failure of failures) {
-        const cleanups: Cleanup[] = phase === 'read' ? ['complete', 'reject', 'late'] : ['complete'];
+        // The native wrapper may only send cleanup on a settled connection. This
+        // client reports no ReadyForQuery status, so a rejected COMMIT needs
+        // rollback just like a rejected SELECT. A failed BEGIN opened no cut.
+        const rollback = failure.settled === true && phase !== 'begin';
+        const cleanups: Cleanup[] = rollback ? ['complete', 'reject', 'late'] : ['complete'];
         for (const cleanup of cleanups) {
           const deadline = Date.now() + 100;
           attempt = { method, phase, deadline, error: failure.error, cleanup };
@@ -234,8 +239,12 @@ test('native privacy reads preserve settled causes through cleanup and continue 
           }
           const checkout = checkouts.at(-1)!;
           await checkout.released;
-          assert.equal(checkout.queries.includes('ROLLBACK'), phase === 'read', label);
-          assert.equal(checkout.releaseError instanceof Error, phase !== 'read' || cleanup !== 'complete', label);
+          assert.equal(checkout.queries.includes('ROLLBACK'), rollback, label);
+          assert.equal(
+            checkout.releaseError instanceof Error,
+            failure.settled !== true || cleanup !== 'complete',
+            label,
+          );
           if (cleanup === 'late') {
             assert.ok(Date.now() > deadline, label);
             setSystemTime();
