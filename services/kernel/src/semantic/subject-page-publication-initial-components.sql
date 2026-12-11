@@ -1,5 +1,8 @@
 -- The caller holds the initialized point. Existing Page state uses the ordinary path.
-WITH point AS MATERIALIZED (
+WITH stamp AS NOT MATERIALIZED (
+  SELECT :effective_at::timestamptz AS effective_at
+),
+point AS MATERIALIZED (
   SELECT p.route, p.subject_id
   FROM semantic.subject_page_publication p
   WHERE (p.route, p.subject_id) = (:route::integer, :subject_id::uuid)
@@ -20,8 +23,9 @@ WITH point AS MATERIALIZED (
     )
 ),
 entries AS MATERIALIZED (
-  SELECT point.*, component.*
+  SELECT point.*, component.*, stamp.effective_at
   FROM point
+  CROSS JOIN stamp
   CROSS JOIN jsonb_to_recordset(:components::jsonb) AS component(
     kind text, key text, shown boolean, digest text, "position" bigint, change_id text
   )
@@ -33,7 +37,7 @@ changes AS (
   )
   SELECT route, subject_id, position, change_id, kind, key,
     '{"shown":false,"digest":null}'::jsonb, jsonb_build_object('shown', shown, 'digest', digest),
-    :effective_at::timestamptz, 'known'
+    effective_at, 'known'
   FROM entries WHERE change_id IS NOT NULL
   RETURNING position
 ),
@@ -43,7 +47,7 @@ components AS (
     effective_at, evidence, last_change_position, source_version
   )
   SELECT route, subject_id, kind, key, 1, shown, digest,
-    CASE WHEN change_id IS NOT NULL THEN :effective_at::timestamptz END,
+    CASE WHEN change_id IS NOT NULL THEN effective_at END,
     CASE WHEN change_id IS NOT NULL THEN 'known' ELSE 'missing' END,
     position, 1
   FROM entries
@@ -63,8 +67,8 @@ dependencies AS (
 published AS (
   UPDATE semantic.subject_page_publication p
   SET change_position = tail.position, completed_position = tail.position,
-    public_effective_at = :effective_at::timestamptz, evidence = 'known', witnesses = :witnesses::jsonb
-  FROM point, (SELECT max(position) AS position FROM changes) tail
+    public_effective_at = stamp.effective_at, evidence = 'known', witnesses = :witnesses::jsonb
+  FROM point, stamp, (SELECT max(position) AS position FROM changes) tail
   WHERE (p.route, p.subject_id) = (point.route, point.subject_id) AND tail.position IS NOT NULL
 )
 SELECT EXISTS (SELECT FROM point) AS applied;
