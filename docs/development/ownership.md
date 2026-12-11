@@ -21,10 +21,10 @@ existing safety, tool, release or authority rule.
 2. The owner inspects relevant references and records useful patterns, rejected options and access limits. Before
    implementing a user-facing redesign, share desktop and mobile proposals covering section purpose, data sources
    and empty states. Use real output for native proof. [Reference browser hygiene](#reference-browser-hygiene)
-3. Use a separate Astra session for complex mathematical modeling. Specify workloads, correctness, assumptions,
+3. Use a separate session for complex mathematical modeling. Specify workloads, correctness, assumptions,
    resource bounds and a falsifiable performance budget. If the bound misses the target, revise the model, scope or
    target. If implementation misses a feasible bound, find the engineering cause and preserve correctness.
-4. Use Sol for routine implementation and engineering verification. The owner may delegate bounded slices to native
+4. Choose [effort by task](efficiency.md#operating-discipline). The owner may delegate bounded slices to native
    subagents with disjoint write paths in the unit worktree and remains responsible for integration.
 5. Verify through the actual entry point. Record the tested revision, observed results, remaining checks and next
    owner action. Record the observed integration and publication revisions. [Acceptance phases](delivery.md#implementation-and-acceptance)

@@ -10,6 +10,7 @@ import { useSession } from '../session/query';
 import { navigationPathMatches, type NavigationVisit } from './navigation';
 import { shellNavigationLinkClass } from './navigation-view';
 import { ShellPathLink } from './path-link';
+import { useShellWorkspaceNavigation } from './contextual-navigation';
 import { useLocation } from '@tanstack/react-router';
 import type { ShellCommunities } from './community-navigation';
 
@@ -141,7 +142,10 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
   const { state: session } = useSession();
   const origin = useReaderCurrentOrigin(`shell-communities:${locale}`, operations);
   const current = () => origin.current(0);
-  const showGuestZones = session === 'signed-out' && origin.hydrated;
+  const workspace = useShellWorkspaceNavigation();
+  const showGuestZones = !workspace && session === 'signed-out' && origin.hydrated;
+  const showFollowing =
+    !workspace && session === 'signed-in' && origin.hydrated && !!origin.subject && origin.allowed[0] === true;
   const guest = useQuery(
     {
       queryKey: shellGuestZonesQueryKey(locale),
@@ -159,7 +163,7 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
   const read = useQuery(
     {
       queryKey: [...shellFollowingQueryKey(origin.subject), locale, origin.lifetime(0)],
-      enabled: session === 'signed-in' && origin.hydrated && !!origin.subject && origin.allowed[0] === true,
+      enabled: showFollowing,
       queryFn: async ({ signal }) => {
         const guard = () => {
           if (signal.aborted || !current()) throw new DOMException('Community viewer changed', 'AbortError');
@@ -180,8 +184,7 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
     },
     origin.client,
   );
-  const visible =
-    session === 'signed-in' && origin.hydrated && !!origin.subject && origin.allowed[0] === true && current();
+  const visible = showFollowing && current();
   const data = read.isSuccess && read.data.subject === origin.subject && read.data.locale === locale ? read.data : null;
   const loading = !read.isError && !data;
   const status =

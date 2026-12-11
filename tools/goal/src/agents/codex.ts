@@ -9,6 +9,8 @@ import { codexEvent, codexUsageAccumulator, parseCodexAllowance, parseCodexSessi
 
 export { parseCodexAllowance, parseCodexSessionUsage };
 
+export const DEFAULT_CODEX_MODEL = 'gpt-6.3-astra';
+
 export const codexAdapter: AgentAdapter = {
   environmentKeys: ['CODEX_HOME', 'CODEX_SESSION_ID', 'CODEX_THREAD_ID'],
   cli: 'codex',
@@ -21,7 +23,7 @@ export const codexAdapter: AgentAdapter = {
   },
   pinProfile: pinnedCodexProfile,
   supportsConsultation(profile) {
-    return profile.model.includes('sol') && profile.effort === 'medium';
+    return profile.effort === 'medium' && (profile.model === DEFAULT_CODEX_MODEL || profile.model.includes('sol'));
   },
   signals: textSignals,
   canImport: true,
