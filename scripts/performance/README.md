@@ -1,5 +1,19 @@
 # Capacity workloads
 
+## Mixed record placement
+
+Run `psql -X -v ON_ERROR_STOP=1 -f scripts/performance/mixed-record-placement.sql` on an isolated migrated
+database. The [scenario](mixed-record-placement.sql) reads the installed catalogue. The
+[receipt test](../../services/kernel/test/performance/mixed-record-placement.test.ts) recomputes the basket
+independently at 1B, 3B and 10B logical records. Each output pair gives objects per hundred and counted
+fixed-width bytes for one object, including its listed secondary rows. Each projected Subject enters both
+Subject and Discovery. The table gives documents per projection, with their physical bytes still to be added.
+
+Keep the single-label authored Book inventory case separate from the sensitivity without those rows. The
+latter is a lower bound even if the inventory could be compressed to zero. Both omit field payloads, heap
+and index overhead, extra history, other discovery documents, WAL, scratch and rebuild space. Either bound
+can rule out a placement. Neither can certify one.
+
 ## Observing PostgreSQL pools
 
 A capacity preload can call `observePostgresPools(pg.Pool)` from
