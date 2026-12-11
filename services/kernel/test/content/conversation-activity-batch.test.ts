@@ -8,7 +8,6 @@ import {
 } from '../../src/content/conversation-activity.ts';
 import threadBatch from '../../src/content/conversation-activity-batch.sql';
 import boardBatch from '../../src/content/conversation-activity-boards.sql';
-import anchors from '../../src/partition/read-batch.sql';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 import { observeSql, type SqlExecution } from './support/sql-observer.ts';
@@ -118,7 +117,10 @@ test('conversation selection stays indexed as history grows and reopens after a 
     const policies = requests(boardBatch.sql);
     expect(threads).toHaveLength(2);
     expect(policies).toHaveLength(2);
-    expect(requests(anchors.sql).length).toBeLessThanOrEqual(4);
+    const anchorReads = trace.records.filter(({ statement }) => /FROM\s+core\.partition\b/i.test(statement));
+    expect(anchorReads.length).toBeGreaterThanOrEqual(2);
+    expect(anchorReads.length).toBeLessThanOrEqual(4);
+    expect(trace.records.length).toBeLessThanOrEqual(12);
     for (const row of policies) expect(JSON.parse(String(row.parameters[0]))).toHaveLength(2);
     if (measure)
       console.info(
@@ -127,7 +129,7 @@ test('conversation selection stays indexed as history grows and reopens after a 
           cards: ids.length,
           homes: homes.size,
           statements: trace.records.length,
-          partitions: requests(anchors.sql).length,
+          partitions: anchorReads.length,
         }),
       );
 
