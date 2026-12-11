@@ -7,7 +7,7 @@ import { SettingsPageView } from '../../../settings/settings-page';
 import { settingsContent } from '../../../settings/adapters/presentation';
 import type { ManagedWatch, StopWatch, WatchKind, WatchManagementIO } from '../../../settings/watch-native';
 import { m } from '../../../paraglide/messages.js';
-import { getLocale } from '../../../paraglide/runtime.js';
+import { getLocale, localizeHref } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 
@@ -42,6 +42,11 @@ function previewWatch(
 }
 
 const largeWatchCount = 243;
+const publicationPlace = {
+  placeId: '0192f3a0-6c1e-7b2a-9d4e-000000000100',
+  title: 'The Evening Reading Room',
+};
+const publicationPath = `/realms/${publicationPlace.placeId}`;
 const watchTitles = [
   'Reader notes from the harbour',
   'Collected recommendations for a very long weekend under increasingly difficult weather conditions',
@@ -68,10 +73,10 @@ function Preview({ view, attempts }: { view: View; attempts: StopWatch[] }) {
           locale: getLocale(),
           receipt: {
             locator: {
-              current: { kind: 'board', cursor: 'returned-window' },
-              previous: [{ kind: 'board', cursor: null }],
+              current: { kind: 'publication', cursor: 'returned-window' },
+              previous: [{ kind: 'publication', cursor: null }],
             },
-            identity: { subscriptionId: 'private-board', kind: 'board', revision: 5 },
+            identity: { subscriptionId: 'private-publication', kind: 'publication', revision: 5 },
             focusRequested: view === 'keyboard-returned',
           },
         },
@@ -146,9 +151,13 @@ function Preview({ view, attempts }: { view: View; attempts: StopWatch[] }) {
                 ]
               : [
                   previewWatch(kind, {
-                    subscriptionId: 'private-board',
+                    subscriptionId: 'private-publication',
                     revision: 5,
-                    target: { title: 'Books and reading', href: '/en/audiences/preview' },
+                    target: {
+                      title: 'Books and reading',
+                      href: localizeHref(publicationPath),
+                      place: publicationPlace,
+                    },
                   }),
                 ],
         },
@@ -222,8 +231,11 @@ function story(view: View): Story {
         await expect(attempts[1]).toBe(attempts[0]);
       } else if (view === 'returned' || view === 'keyboard-returned') {
         await canvas.findByText(m.settings_watches_returned());
-        const stop = canvas.getByRole('button', { name: m.settings_watches_stop() });
-        await expect(canvas.getByRole('link', { name: 'Books and reading' })).toBeVisible();
+        const stop = canvas.getByRole('button', { name: new RegExp(`^${m.settings_watches_stop()}`) });
+        await expect(canvas.getByRole('link', { name: /^Books and reading/ })).toHaveAttribute(
+          'href',
+          localizeHref(publicationPath),
+        );
         await expect(canvas.getByRole('button', { name: m.settings_watches_previous() })).toBeEnabled();
         if (view === 'keyboard-returned') await expect(stop).toHaveFocus();
       } else if (view === 'large') {

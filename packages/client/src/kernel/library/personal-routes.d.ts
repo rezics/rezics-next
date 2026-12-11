@@ -6,7 +6,7 @@ import type { Access, AccountActor, Actor } from '../request/access.ts';
 import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { type LoanHttpWorkOwner } from './loan-operation-bounds.ts';
-import type { FollowingSpaceProjection } from './following-space-contract.ts';
+import type { FollowingRealmProjection } from './following-realm-contract.ts';
 import type { ShelfTypeDigest } from './shelf-type-keys.ts';
 import { type ShelfReads } from './shelf-contract.ts';
 export type { PersonalEntry, PersonalEntryAnnotationWrite, PersonalEntryFieldChange, PersonalEntryGuard, PersonalEntryObservation, PersonalEntryPrivacy, PersonalEntryPrivacyValue, PersonalEntrySourceAdmission, PersonalEntrySourceCorrection, PersonalEntryTimestamp, PersonalEntryTimestampInput, PersonalEntryTimestampValue, } from './entry-personal-model.ts';
@@ -22,7 +22,7 @@ type Dependencies = {
     titleSource?: ShelfTitleSource;
     typeSourceObserved?: import('./type-preparation-contract.ts').TypePreparationSourceObserved;
     followTargets?: readonly import('./contract/index.ts').NativeFollowTargetAdapter[];
-    followingSpaceTargets?: (actor: Actor, ids: readonly string[], deadline: number) => Promise<ReadonlyMap<string, FollowingSpaceProjection>>;
+    followingRealmTargets?: (actor: Actor, ids: readonly string[], deadline: number) => Promise<ReadonlyMap<string, FollowingRealmProjection>>;
 };
 /** Private account-owned library transport. Domain commands retain authorization and receipts. */
 export declare function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies): import("elysia/types").AddRoute<"", "local", import("elysia").DefaultSingleton, {
@@ -12465,14 +12465,14 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                     get: {
                         body: unknown;
                         params: {
-                            targetType: "collection" | "space" | "subject";
+                            targetType: "collection" | "realm" | "subject";
                             targetId: string;
                         };
                         query: object;
                         headers: unknown;
                         response: {
                             200: {
-                                targetType: "collection" | "space" | "subject";
+                                targetType: "collection" | "realm" | "subject";
                                 targetId: string;
                                 followerCount: number;
                             };
@@ -12577,7 +12577,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                         200: {
                             follow: {
                                 targetId: string;
-                                targetType: "collection" | "realm_category" | "space" | "subject" | "zone";
+                                targetType: "collection" | "realm" | "realm_category" | "subject" | "zone";
                                 state: "following" | "unfollowed";
                                 reason: "explicit" | "library" | "membership";
                                 updatedAt: string;
@@ -12684,7 +12684,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                         200: {
                             follow: {
                                 targetId: string;
-                                targetType: "collection" | "realm_category" | "space" | "subject" | "zone";
+                                targetType: "collection" | "realm" | "realm_category" | "subject" | "zone";
                                 state: "following" | "unfollowed";
                                 reason: "explicit" | "library" | "membership";
                                 updatedAt: string;
@@ -12837,18 +12837,15 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                     label: string;
                                 } | null;
                                 targetId: string;
-                                targetType: "collection" | "realm_category" | "space" | "subject" | "zone";
+                                targetType: "collection" | "realm" | "realm_category" | "subject" | "zone";
                                 state: "following" | "unfollowed";
                                 reason: "explicit" | "library" | "membership";
                                 updatedAt: string;
                                 ownerId: string;
                                 destination?: {
-                                    kind: "space";
-                                    spaceId: string;
-                                    address: string;
-                                } | {
                                     kind: "realm";
                                     realmId: string;
+                                    address: string | null;
                                 } | {
                                     kind: "zone";
                                     zoneId: string;
@@ -12861,7 +12858,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                 };
                                 actions?: {
                                     status: "available";
-                                    resourceType: "community.realm" | "community.space";
+                                    resourceType: "community.realm";
                                     resourceId: string;
                                     viewerActions: {
                                         action: string;
@@ -12982,7 +12979,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
         view: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"BASIC">, import("typebox").TLiteral<"FULL">]>>;
         cursor: import("typebox").TOptional<import("typebox").TString>;
         limit: import("typebox").TOptional<import("typebox").TInteger>;
-        targetType: import("typebox").TOptional<import("typebox").TEnum<["collection", "realm_category", "space", "subject", "zone"]>>;
+        targetType: import("typebox").TOptional<import("typebox").TEnum<["collection", "realm", "realm_category", "subject", "zone"]>>;
     }>;
     response: {
         400: import("typebox").TObject<{
@@ -13086,7 +13083,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
         200: import("typebox").TObject<{
             follows: import("typebox").TArray<import("typebox").TObject<{
                 targetId: import("typebox").TString;
-                targetType: import("typebox").TUnion<[import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"collection">, import("typebox").TLiteral<"space">, import("typebox").TLiteral<"zone">, import("typebox").TLiteral<"realm_category">]>;
+                targetType: import("typebox").TUnion<[import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"collection">, import("typebox").TLiteral<"realm">, import("typebox").TLiteral<"zone">, import("typebox").TLiteral<"realm_category">]>;
                 state: import("typebox").TUnion<[import("typebox").TLiteral<"following">, import("typebox").TLiteral<"unfollowed">]>;
                 reason: import("typebox").TUnion<[import("typebox").TLiteral<"explicit">, import("typebox").TLiteral<"library">, import("typebox").TLiteral<"membership">]>;
                 updatedAt: import("typebox").TString;
@@ -13133,12 +13130,9 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                     label: import("typebox").TString;
                 }>, import("typebox").TNull]>>;
                 destination: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
-                    kind: import("typebox").TLiteral<"space">;
-                    spaceId: import("typebox").TString;
-                    address: import("typebox").TString;
-                }>, import("typebox").TObject<{
                     kind: import("typebox").TLiteral<"realm">;
                     realmId: import("typebox").TString;
+                    address: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                 }>, import("typebox").TObject<{
                     kind: import("typebox").TLiteral<"zone">;
                     zoneId: import("typebox").TString;
@@ -13151,7 +13145,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                 }>]>>;
                 actions: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
                     status: import("typebox").TLiteral<"available">;
-                    resourceType: import("typebox").TUnion<[import("typebox").TLiteral<"community.space">, import("typebox").TLiteral<"community.realm">]>;
+                    resourceType: import("typebox").TLiteral<"community.realm">;
                     resourceId: import("typebox").TString;
                     viewerActions: import("typebox").TArray<import("typebox").TObject<{
                         action: import("typebox").TString;
@@ -13305,18 +13299,15 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                     label: string;
                 } | null;
                 targetId: string;
-                targetType: "collection" | "realm_category" | "space" | "subject" | "zone";
+                targetType: "collection" | "realm" | "realm_category" | "subject" | "zone";
                 state: "following" | "unfollowed";
                 reason: "explicit" | "library" | "membership";
                 updatedAt: string;
                 ownerId: string;
                 destination?: {
-                    kind: "space";
-                    spaceId: string;
-                    address: string;
-                } | {
                     kind: "realm";
                     realmId: string;
+                    address: string | null;
                 } | {
                     kind: "zone";
                     zoneId: string;
@@ -13329,7 +13320,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                 };
                 actions?: {
                     status: "available";
-                    resourceType: "community.realm" | "community.space";
+                    resourceType: "community.realm";
                     resourceId: string;
                     viewerActions: {
                         action: string;
@@ -13463,18 +13454,15 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                     label: string;
                 } | null;
                 targetId: string;
-                targetType: "collection" | "realm_category" | "space" | "subject" | "zone";
+                targetType: "collection" | "realm" | "realm_category" | "subject" | "zone";
                 state: "following" | "unfollowed";
                 reason: "explicit" | "library" | "membership";
                 updatedAt: string;
                 ownerId: string;
                 destination?: {
-                    kind: "space";
-                    spaceId: string;
-                    address: string;
-                } | {
                     kind: "realm";
                     realmId: string;
+                    address: string | null;
                 } | {
                     kind: "zone";
                     zoneId: string;
@@ -13487,7 +13475,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                 };
                 actions?: {
                     status: "available";
-                    resourceType: "community.realm" | "community.space";
+                    resourceType: "community.realm";
                     resourceId: string;
                     viewerActions: {
                         action: string;
@@ -13505,7 +13493,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
             view: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"BASIC">, import("typebox").TLiteral<"FULL">]>>;
             cursor: import("typebox").TOptional<import("typebox").TString>;
             limit: import("typebox").TOptional<import("typebox").TInteger>;
-            targetType: import("typebox").TOptional<import("typebox").TEnum<["collection", "realm_category", "space", "subject", "zone"]>>;
+            targetType: import("typebox").TOptional<import("typebox").TEnum<["collection", "realm", "realm_category", "subject", "zone"]>>;
         }>;
         response: {
             400: import("typebox").TObject<{
@@ -13609,7 +13597,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
             200: import("typebox").TObject<{
                 follows: import("typebox").TArray<import("typebox").TObject<{
                     targetId: import("typebox").TString;
-                    targetType: import("typebox").TUnion<[import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"collection">, import("typebox").TLiteral<"space">, import("typebox").TLiteral<"zone">, import("typebox").TLiteral<"realm_category">]>;
+                    targetType: import("typebox").TUnion<[import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"collection">, import("typebox").TLiteral<"realm">, import("typebox").TLiteral<"zone">, import("typebox").TLiteral<"realm_category">]>;
                     state: import("typebox").TUnion<[import("typebox").TLiteral<"following">, import("typebox").TLiteral<"unfollowed">]>;
                     reason: import("typebox").TUnion<[import("typebox").TLiteral<"explicit">, import("typebox").TLiteral<"library">, import("typebox").TLiteral<"membership">]>;
                     updatedAt: import("typebox").TString;
@@ -13656,12 +13644,9 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                         label: import("typebox").TString;
                     }>, import("typebox").TNull]>>;
                     destination: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
-                        kind: import("typebox").TLiteral<"space">;
-                        spaceId: import("typebox").TString;
-                        address: import("typebox").TString;
-                    }>, import("typebox").TObject<{
                         kind: import("typebox").TLiteral<"realm">;
                         realmId: import("typebox").TString;
+                        address: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                     }>, import("typebox").TObject<{
                         kind: import("typebox").TLiteral<"zone">;
                         zoneId: import("typebox").TString;
@@ -13674,7 +13659,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                     }>]>>;
                     actions: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
                         status: import("typebox").TLiteral<"available">;
-                        resourceType: import("typebox").TUnion<[import("typebox").TLiteral<"community.space">, import("typebox").TLiteral<"community.realm">]>;
+                        resourceType: import("typebox").TLiteral<"community.realm">;
                         resourceId: import("typebox").TString;
                         viewerActions: import("typebox").TArray<import("typebox").TObject<{
                             action: import("typebox").TString;
@@ -13727,7 +13712,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
         view?: "BASIC" | "FULL";
         cursor?: string;
         limit?: number;
-        targetType?: "collection" | "realm_category" | "space" | "subject" | "zone";
+        targetType?: "collection" | "realm" | "realm_category" | "subject" | "zone";
     };
     params: {};
     headers: Record<string, string | undefined>;
@@ -13759,7 +13744,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
         target?: import("./contract/presentation.ts").LibraryTargetSummary | import("../semantic/summaries.ts").SubjectSummary | null;
     } & {
         destination?: import("./contract/follow-targets.ts").FollowDestination;
-        actions?: import("./following-space-contract.ts").FollowingSpaceActions;
+        actions?: import("./following-realm-contract.ts").FollowingRealmActions;
     })[];
     next: string | null;
 } & object>, {
@@ -13767,7 +13752,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
         view: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"BASIC">, import("typebox").TLiteral<"FULL">]>>;
         cursor: import("typebox").TOptional<import("typebox").TString>;
         limit: import("typebox").TOptional<import("typebox").TInteger>;
-        targetType: import("typebox").TOptional<import("typebox").TEnum<["collection", "realm_category", "space", "subject", "zone"]>>;
+        targetType: import("typebox").TOptional<import("typebox").TEnum<["collection", "realm", "realm_category", "subject", "zone"]>>;
     }>;
     response: {
         400: import("typebox").TObject<{
@@ -13871,7 +13856,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
         200: import("typebox").TObject<{
             follows: import("typebox").TArray<import("typebox").TObject<{
                 targetId: import("typebox").TString;
-                targetType: import("typebox").TUnion<[import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"collection">, import("typebox").TLiteral<"space">, import("typebox").TLiteral<"zone">, import("typebox").TLiteral<"realm_category">]>;
+                targetType: import("typebox").TUnion<[import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"collection">, import("typebox").TLiteral<"realm">, import("typebox").TLiteral<"zone">, import("typebox").TLiteral<"realm_category">]>;
                 state: import("typebox").TUnion<[import("typebox").TLiteral<"following">, import("typebox").TLiteral<"unfollowed">]>;
                 reason: import("typebox").TUnion<[import("typebox").TLiteral<"explicit">, import("typebox").TLiteral<"library">, import("typebox").TLiteral<"membership">]>;
                 updatedAt: import("typebox").TString;
@@ -13918,12 +13903,9 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                     label: import("typebox").TString;
                 }>, import("typebox").TNull]>>;
                 destination: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
-                    kind: import("typebox").TLiteral<"space">;
-                    spaceId: import("typebox").TString;
-                    address: import("typebox").TString;
-                }>, import("typebox").TObject<{
                     kind: import("typebox").TLiteral<"realm">;
                     realmId: import("typebox").TString;
+                    address: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                 }>, import("typebox").TObject<{
                     kind: import("typebox").TLiteral<"zone">;
                     zoneId: import("typebox").TString;
@@ -13936,7 +13918,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                 }>]>>;
                 actions: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
                     status: import("typebox").TLiteral<"available">;
-                    resourceType: import("typebox").TUnion<[import("typebox").TLiteral<"community.space">, import("typebox").TLiteral<"community.realm">]>;
+                    resourceType: import("typebox").TLiteral<"community.realm">;
                     resourceId: import("typebox").TString;
                     viewerActions: import("typebox").TArray<import("typebox").TObject<{
                         action: import("typebox").TString;

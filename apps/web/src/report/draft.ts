@@ -24,8 +24,6 @@ export function validateReport(input: unknown): ReportDraft {
     (target.kind !== 'thread' &&
       target.kind !== 'post' &&
       target.kind !== 'subject' &&
-      target.kind !== 'board' &&
-      target.kind !== 'space' &&
       target.kind !== 'realm' &&
       target.kind !== 'account') ||
     typeof target.id !== 'string' ||

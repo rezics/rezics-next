@@ -4,10 +4,9 @@ import { startNativeWebStack, type NativeWebStack } from './stack.ts';
 
 const globalContext = '00000000-0000-8000-8000-000000000000';
 const realmOwner = 'document-realm-owner';
-const creationActions = ['space:create', 'realm:create'];
+const creationActions = ['realm:create'];
 const realmOwnerScopes = [
   ...creationActions,
-  'space:manage',
   'context:read',
   'realm:read',
   'realm:manage',
@@ -50,7 +49,6 @@ async function write(
 export type NativeDocumentAuthoringFixture = {
   stack: NativeWebStack;
   auth: NativeAuthStack;
-  spaceId: string;
   realmId: string;
   alice: Account;
   aliceHandle: string;
@@ -101,17 +99,10 @@ export async function createNativeDocumentAuthoringFixture(): Promise<NativeDocu
     actions: creationActions,
     valid: '(,)',
   });
-  // The ordinary Space and Realm owner roles authorize the remaining fixture writes.
+  // The ordinary Realm owner role authorizes the remaining fixture writes.
   const creator = await stack.authPersona(realmOwner, realmOwnerScopes);
 
-  const spaceResponse = await write(stack, creator, '/v1/spaces', {
-    title: 'Native document authoring space',
-  });
-  const space = spaceResponse.space as { spaceId: string };
-  if (!space?.spaceId) throw new Error('Native space response did not contain its space id');
-
   const realmResponse = await write(stack, creator, '/v1/realms', {
-    spaceId: space.spaceId,
     title: 'Native document authoring realm',
     visibility: 'public',
     contextId: globalContext,
@@ -141,7 +132,6 @@ export async function createNativeDocumentAuthoringFixture(): Promise<NativeDocu
   return {
     stack,
     auth,
-    spaceId: space.spaceId,
     realmId: realm.realmId,
     alice,
     aliceHandle: aliceAccount.handle,

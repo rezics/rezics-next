@@ -23,7 +23,7 @@ const cursor = 'original signed +/= cursor';
 const secondCursor = 'next signed +/= cursor';
 const card: RealmDiscoveryEntry = {
   realmId: '01a1a000-0000-7000-8000-000000000002',
-  spaceId: '01a1a000-0000-7000-8000-000000000001',
+
   name: 'A public Realm',
   description: 'A native summary',
   avatar: null,

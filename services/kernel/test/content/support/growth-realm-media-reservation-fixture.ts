@@ -20,45 +20,22 @@ function requiredRoute(id: string): number {
 }
 
 function baseRealmRows(route: number, ordinal: number, creatorId: string) {
-  const spaceId = newId(route);
-  const spaceRevisionId = newId(route);
+
   const realmId = newId(route);
   const realmRevisionId = newId(route);
   const transactionId = newId(route);
   return {
-    spaceId,
-    spaceRevisionId,
+
     realmId,
     realmRevisionId,
     transactionId,
     rows: {
-      'community.space': [
-        {
-          route,
-          space_id: spaceId,
-          state: 'active',
-          head_revision_id: spaceRevisionId,
-          created_at: '2025-01-01T00:00:00.000Z',
-          creator: creatorId,
-        },
-      ],
-      'community.space_revision': [
-        {
-          route,
-          space_id: spaceId,
-          revision_id: spaceRevisionId,
-          predecessor: null,
-          title: `Unrelated Realm reservation space ${ordinal}`,
-          summary: 'Realm media reservation growth fixture',
-          created_at: '2025-01-01T00:00:00.000Z',
-          author: creatorId,
-        },
-      ],
+
       'community.realm': [
         {
           route,
           realm_id: realmId,
-          space_id: spaceId,
+
           state: 'active',
           visibility: 'protected',
           context_id: GLOBAL_CONTEXT,

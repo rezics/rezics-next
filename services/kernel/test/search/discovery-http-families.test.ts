@@ -91,8 +91,8 @@ function mixedPage(): DiscoveryPage {
       },
     },
     {
-      key: { owner: 'community', kind: 'space', route, id },
-      summary: { kind: 'space', value: { id, title: 'A place', address: 'place', realm: { id, title: 'Realm' } } },
+      key: { owner: 'community', kind: 'realm', route, id },
+      summary: { kind: 'realm', value: { id, title: 'A place', address: 'place' } },
     },
   ];
   const page = {
@@ -163,7 +163,7 @@ test('all response families detach nested identity and profile values from later
       case 'review':
         if (summary.value.author) Reflect.set(summary.value.author, 'displayName', 'Changed');
         break;
-      case 'space':
+      case 'realm':
         if (summary.value.realm) Reflect.set(summary.value.realm, 'title', 'Changed');
         break;
     }

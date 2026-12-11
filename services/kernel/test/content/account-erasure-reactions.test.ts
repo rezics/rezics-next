@@ -148,14 +148,13 @@ beforeAll(async () => {
       201,
     )
   ).subject.id;
-  const space = (await call('POST', '/v1/spaces', people.staff, { title: 'Erasure space' }, 201)).space;
   const realm = (
     await call(
       'POST',
       '/v1/realms',
       people.staff,
       {
-        spaceId: space.spaceId,
+
         title: 'Erasure realm',
         visibility: 'public',
         contextId: GLOBAL_CONTEXT,

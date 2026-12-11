@@ -9,7 +9,7 @@ import { admitRealmBanCurrent, observeRealmBanCurrent } from '../src/community/r
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://site.test/en/spaces/one' });
+const window = new Window({ url: 'https://site.test/en/realms/by-address/one' });
 const globals = {
   window,
   document: window.document,
@@ -96,7 +96,7 @@ const native = createKernelClient('https://kernel.test', {
       return Response.json({
         items: rows,
         next: 'opaque-next',
-        context: { state: 'available', realmTitle: 'Native Realm', spaceId: id(101), spaceTitle: 'Native Space' },
+        context: { state: 'available', realmTitle: 'Native Realm' },
         viewer: {
           accountId: moderatorId,
           clientId: 'web',

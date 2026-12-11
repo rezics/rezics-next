@@ -1,6 +1,6 @@
 import { accountContext } from './account-context/schema';
 import { resultFreshness } from './search-context/observation';
-import { spaceEntryPage, spaceEntryPresentation } from './space-entry/contract';
+import { realmEntryPage, realmEntryPresentation } from './realm-entry/contract';
 import * as v from 'valibot';
 import {
   collectionCurator,
@@ -245,20 +245,12 @@ const publicReviewSummary = v.strictObject({
   source: v.exactOptional(searchContextSource),
   searchContext: v.exactOptional(searchReviewContext),
 });
-const publicSpaceSummary = v.strictObject({
-  presentation: v.exactOptional(spaceEntryPresentation),
+const publicRealmSummary = v.strictObject({
+  presentation: v.exactOptional(realmEntryPresentation),
   id: resourceId,
   title: v.pipe(v.string(), v.minLength(1)),
-  address: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
+  address: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(64))),
   summary: v.exactOptional(v.string()),
-  realm: v.exactOptional(
-    v.nullable(
-      v.strictObject({
-        id: resourceId,
-        title: v.exactOptional(v.nullable(v.string())),
-      }),
-    ),
-  ),
 });
 // Only credited-name requests carry this: the credited Person and the matched statement's qualifiers.
 // Unknown fields are dropped so an additive kernel field cannot make the whole page unavailable.
@@ -294,8 +286,8 @@ const hit = v.union([
     matchEvidence: v.exactOptional(matchEvidenceSchema),
   }),
   v.strictObject({
-    key: v.strictObject({ owner: v.literal('community'), kind: v.literal('space'), route, id: resourceId }),
-    summary: v.strictObject({ kind: v.literal('space'), value: publicSpaceSummary }),
+    key: v.strictObject({ owner: v.literal('community'), kind: v.literal('realm'), route, id: resourceId }),
+    summary: v.strictObject({ kind: v.literal('realm'), value: publicRealmSummary }),
     matchEvidence: v.exactOptional(matchEvidenceSchema),
   }),
 ]);
@@ -408,7 +400,7 @@ const viewerFacts = v.union([
   }),
 ]);
 const page = v.object({
-  spaceEntries: v.exactOptional(spaceEntryPage),
+  realmEntries: v.exactOptional(realmEntryPage),
   hits: v.pipe(v.array(hit), v.maxLength(100)),
   kinds,
   applicability: v.exactOptional(
@@ -435,8 +427,8 @@ export type DiscoveryCreditMatch = v.InferOutput<typeof creditMatch>;
 export type AccountDiscoverySummary = v.InferOutput<typeof accountSummary>;
 export type PublicCollectionSummary = v.InferOutput<typeof publicCollectionSummary>;
 export type PublicReviewSummary = v.InferOutput<typeof publicReviewSummary>;
-export type PublicSpaceSummary = v.InferOutput<typeof publicSpaceSummary>;
-export type PublicDiscoveryHit = Extract<DiscoveryHit, { summary: { kind: 'collection' | 'review' | 'space' } }>;
+export type PublicRealmSummary = v.InferOutput<typeof publicRealmSummary>;
+export type PublicDiscoveryHit = Extract<DiscoveryHit, { summary: { kind: 'collection' | 'review' | 'realm' } }>;
 export type DiscoveryViewerFact = v.InferOutput<typeof viewerFact>;
 export type DiscoveryViewerQuestion = v.InferOutput<typeof viewerQuestion>;
 export type DiscoveryRequest = Parameters<KernelClient['subjects']['$search']['post']>[0] & {
@@ -565,8 +557,8 @@ export function parseDiscoveryPage(value: unknown): DiscoveryPage | undefined {
           if (reviewBytes > 128 * 1024) return;
         }
         break;
-      case 'space':
-        if (hit.key.owner !== 'community' || hit.key.kind !== 'space' || matchEvidence.state !== 'unsupported') return;
+      case 'realm':
+        if (hit.key.owner !== 'community' || hit.key.kind !== 'realm' || matchEvidence.state !== 'unsupported') return;
         break;
     }
   }
@@ -608,37 +600,35 @@ export function parseDiscoveryPage(value: unknown): DiscoveryPage | undefined {
     )
       return;
   }
-  const spaces = result.hits.filter((hit) => hit.summary.kind === 'space');
-  for (const hit of spaces) {
-    if (hit.summary.kind !== 'space') continue;
+  const realms = result.hits.filter((hit) => hit.summary.kind === 'realm');
+  for (const hit of realms) {
+    if (hit.summary.kind !== 'realm') continue;
     const value = hit.summary.value,
       presentation = value.presentation;
     if (
       presentation &&
-      (presentation.identity.id !== (value.realm?.id ?? value.id) ||
-        presentation.identity.kind !== (value.realm ? 'realm' : 'space') ||
-        (presentation.avatar.state === 'available' && presentation.avatar.realmId !== value.realm?.id))
+      (presentation.identity.id !== value.id ||
+        (presentation.avatar.state === 'available' && presentation.avatar.realmId !== value.id))
     )
       return;
   }
-  if (result.spaceEntries) {
+  if (result.realmEntries) {
     if (
-      result.spaceEntries.rows.length !== spaces.length ||
-      new TextEncoder().encode(JSON.stringify(result.spaceEntries)).byteLength > 65536
+      result.realmEntries.rows.length !== realms.length ||
+      new TextEncoder().encode(JSON.stringify(result.realmEntries)).byteLength > 65536
     )
       return;
-    for (const [index, row] of result.spaceEntries.rows.entries()) {
-      const hit = spaces[index]!;
-      if (hit.summary.kind !== 'space') return;
+    for (const [index, row] of result.realmEntries.rows.entries()) {
+      const hit = realms[index]!;
+      if (hit.summary.kind !== 'realm') return;
       const value = hit.summary.value;
       if (
         !value.presentation ||
         row.id !== hit.key.id ||
-        (row.destination.kind === 'realm' && row.destination.realmId !== value.realm?.id) ||
-        (row.destination.kind === 'space' &&
-          (value.realm || row.destination.spaceId !== value.id || row.destination.address !== value.address)) ||
+        (row.destination.kind === 'realm' &&
+          (row.destination.realmId !== value.id || row.destination.address !== value.address)) ||
         (row.entry === 'allowed' && row.destination.kind === 'unavailable') ||
-        (result.spaceEntries.reader === null
+        (result.realmEntries.reader === null
           ? row.follow.state !== 'sign-in'
           : row.follow.state === 'sign-in' || (row.follow.state === 'current' && row.follow.action === 'sign-in'))
       )
@@ -871,5 +861,5 @@ export function isAccountHit(hit: DiscoveryHit): hit is Extract<DiscoveryHit, { 
 }
 
 export function isPublicDiscoveryHit(hit: DiscoveryHit): hit is PublicDiscoveryHit {
-  return hit.summary.kind === 'collection' || hit.summary.kind === 'review' || hit.summary.kind === 'space';
+  return hit.summary.kind === 'collection' || hit.summary.kind === 'review' || hit.summary.kind === 'realm';
 }

@@ -10,7 +10,7 @@ import {
 type Inventory = ReturnType<KernelClient['accounts']>['watches'];
 expectTypeOf<Awaited<ReturnType<Inventory['get']>>['data']>().toEqualTypeOf<WatchManagementPage | null>();
 expectTypeOf<WatchManagementPage['items'][number]>().toEqualTypeOf<WatchManagementItem>();
-expectTypeOf<WatchManagementKind>().toEqualTypeOf<'thread' | 'board'>();
+expectTypeOf<WatchManagementKind>().toEqualTypeOf<'thread' | 'publication'>();
 expectTypeOf<WatchManagementPage['viewer']['state']>().toEqualTypeOf<'current'>();
 expectTypeOf<WatchManagementPage['actions']['remove']>().toEqualTypeOf<'available' | 'denied'>();
 type AvailableWatch = Extract<WatchManagementItem, { state: 'available' }>;
@@ -22,12 +22,15 @@ expectTypeOf<AvailableWatch['resourceId']>().toEqualTypeOf<string>();
 expectTypeOf<AvailableWatch['title']>().toEqualTypeOf<string | null>();
 expectTypeOf<UnavailableWatch['state']>().toEqualTypeOf<'unavailable'>();
 expectTypeOf<keyof UnavailableWatch>().toEqualTypeOf<'id' | 'kind' | 'revision' | 'createdAt' | 'state' | 'command'>();
-type BoardWatch = ReturnType<KernelClient['audiences']>['watch'];
-expectTypeOf<Awaited<ReturnType<BoardWatch['get']>>['data']>().toEqualTypeOf<{
+type PublicationWatch = ReturnType<KernelClient['publication-places']>['watch'];
+type PublicationWatchPage = NonNullable<Awaited<ReturnType<PublicationWatch['get']>>['data']>;
+expectTypeOf<PublicationWatchPage['placeId']>().toEqualTypeOf<string>();
+expectTypeOf<PublicationWatchPage['viewer']>().toEqualTypeOf<{
+  state: 'current';
   watching: boolean;
   revision: number;
-} | null>();
-expectTypeOf<Parameters<BoardWatch['put']>[0]>().toEqualTypeOf<{
+}>();
+expectTypeOf<Parameters<PublicationWatch['put']>[0]>().toEqualTypeOf<{
   watching: boolean;
   expectedRevision: number;
 }>();
@@ -64,9 +67,9 @@ test('installed watch inventory preserves sparse cursors, unavailable retry and 
   const accountId = '019a1b2c-3d4e-7f00-8a00-000000000001';
   const threadId = '019a1b2c-3d4e-7f00-8a00-000000000002';
   const threadResource = '019a1b2c-3d4e-7f00-8a00-000000000003';
-  const boardId = '019a1b2c-3d4e-7f00-8a00-000000000004';
-  const boardResource = '019a1b2c-3d4e-7f00-8a00-000000000005';
-  const realmId = '019a1b2c-3d4e-7f00-8a00-000000000008';
+  const publicationWatchId = '019a1b2c-3d4e-7f00-8a00-000000000004';
+  const publicationPolicyId = '019a1b2c-3d4e-7f00-8a00-000000000005';
+  const placeId = '019a1b2c-3d4e-7f00-8a00-000000000008';
   const identity = { revision: 2, createdAt: '2026-11-04T00:00:00.000Z' };
   const envelope = {
     viewer: { state: 'current' as const, accountId },
@@ -87,7 +90,7 @@ test('installed watch inventory preserves sparse cursors, unavailable retry and 
         state: 'available',
         resourceId: threadResource,
         title: 'Watched thread',
-        place: { boardId: boardResource, title: 'Watched board' },
+        place: { placeId, title: 'Watched realm' },
         command: command(threadId, 'thread'),
       },
       {
@@ -100,41 +103,48 @@ test('installed watch inventory preserves sparse cursors, unavailable retry and 
     ],
     next: null,
   };
-  const boardPage: WatchManagementPage = {
+  const publicationPage: WatchManagementPage = {
     ...envelope,
     items: [
       {
         ...identity,
-        id: boardId,
-        kind: 'board',
+        id: publicationWatchId,
+        kind: 'publication',
         state: 'available',
-        resourceId: boardResource,
+        resourceId: publicationPolicyId,
         title: null,
-        place: { realmId, title: 'Watched realm' },
-        command: command(boardId, 'board'),
+        place: { placeId, title: 'Watched realm' },
+        command: command(publicationWatchId, 'publication'),
       },
       {
         ...identity,
-        id: `${boardId.slice(0, -1)}7`,
-        kind: 'board',
+        id: `${publicationWatchId.slice(0, -1)}7`,
+        kind: 'publication',
         state: 'unavailable',
-        command: command(`${boardId.slice(0, -1)}7`, 'board'),
+        command: command(`${publicationWatchId.slice(0, -1)}7`, 'publication'),
       },
     ],
     next: null,
   };
   const empty: WatchManagementPage = { ...envelope, items: [], next: 'opaque+/cursor=' };
-  const removedId = boardPage.items[1]!.id;
+  const removedId = publicationPage.items[1]!.id;
   const removeKey = crypto.randomUUID();
-  const boardKey = crypto.randomUUID();
+  const watchKey = crypto.randomUUID();
+  const watchPage: PublicationWatchPage = {
+    placeId,
+    accountId,
+    viewer: { state: 'current', watching: true, revision: 3 },
+    actions: { watch: 'not-applicable', unwatch: 'available' },
+    source: { epoch: 1, position: '7' },
+  };
   const answers = [
     Response.json(empty),
     Response.json({ code: 'dependency_unavailable' }, { status: 503 }),
     Response.json(threadPage),
-    Response.json(boardPage),
+    Response.json(publicationPage),
     Response.json({ removed: true }),
     Response.json({ removed: true }),
-    Response.json({ watching: true, revision: 3 }),
+    Response.json(watchPage),
     Response.json({ watching: false, revision: 4 }),
   ];
   const sent: Request[] = [];
@@ -154,13 +164,11 @@ test('installed watch inventory preserves sparse cursors, unavailable retry and 
   expect(sent[1]!.url).toBe(sent[2]!.url);
   expect(new URL(sent[2]!.url).searchParams.get('cursor')).toBe(first.data!.next);
   expect(threadPage.items.map((item) => item.state)).toEqual(['available', 'unavailable']);
-  expect((await client.accounts({ accountId }).watches.get({ query: { kind: 'board', limit: 2 } })).data).toEqual(
-    boardPage,
-  );
-  expect(boardPage.items.map((item) => item.state)).toEqual(['available', 'unavailable']);
+  expect((await inventory.get({ query: { kind: 'publication', limit: 2 } })).data).toEqual(publicationPage);
+  expect(publicationPage.items.map((item) => item.state)).toEqual(['available', 'unavailable']);
   const remove = client.accounts({ accountId }).watches({ watchId: removedId });
   const removeOptions = {
-    query: { kind: 'board' as const },
+    query: { kind: 'publication' as const },
     headers: { 'idempotency-key': JSON.stringify(removeKey) },
   };
   expect((await remove.delete({ expectedRevision: 2 }, removeOptions)).data).toEqual({ removed: true });
@@ -168,26 +176,32 @@ test('installed watch inventory preserves sparse cursors, unavailable retry and 
   const removed = sent[4]!;
   expect(removed.method).toBe('DELETE');
   expect(new URL(removed.url).pathname).toBe(`/v1/accounts/${accountId}/watches/${removedId}`);
-  expect(new URL(removed.url).searchParams.get('kind')).toBe('board');
+  expect(new URL(removed.url).searchParams.get('kind')).toBe('publication');
   expect(removed.headers.get('idempotency-key')).toBe(JSON.stringify(removeKey));
   expect(await removed.clone().json()).toEqual({ expectedRevision: 2 });
   expect(sent[4]!.url).toBe(sent[5]!.url);
   expect(sent[4]!.headers.get('idempotency-key')).toBe(sent[5]!.headers.get('idempotency-key'));
   expect(await sent[5]!.clone().json()).toEqual({ expectedRevision: 2 });
-  const board = client.audiences({ id: boardResource }).watch;
-  expect((await board.get()).data).toEqual({ watching: true, revision: 3 });
+  const publication = client['publication-places']({ placeId }).watch;
+  const watchQuery = { kind: 'discussion' as const };
+  expect((await publication.get({ query: watchQuery })).data).toEqual(watchPage);
   expect(
     (
-      await board.put(
+      await publication.put(
         { watching: false, expectedRevision: 3 },
-        { headers: { 'idempotency-key': JSON.stringify(boardKey) } },
+        { query: watchQuery, headers: { 'idempotency-key': JSON.stringify(watchKey) } },
       )
     ).data,
   ).toEqual({ watching: false, revision: 4 });
   expect(sent[6]!.method).toBe('GET');
   expect(sent[7]!.method).toBe('PUT');
+  for (const request of sent.slice(6)) {
+    const url = new URL(request.url);
+    expect(url.pathname).toBe(`/v1/publication-places/${placeId}/watch`);
+    expect(url.searchParams.get('kind')).toBe('discussion');
+  }
   expect(await sent[7]!.clone().json()).toEqual({ watching: false, expectedRevision: 3 });
-  expect(sent[7]!.headers.get('idempotency-key')).toBe(JSON.stringify(boardKey));
+  expect(sent[7]!.headers.get('idempotency-key')).toBe(JSON.stringify(watchKey));
 });
 
 test('installed client default authorization remains on the typed watch wire', async () => {

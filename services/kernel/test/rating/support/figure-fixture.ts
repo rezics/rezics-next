@@ -106,16 +106,6 @@ export async function createFigureFixture(
     }
     const globalVoters = voters.slice(5);
     const realmMembers = voters.slice(0, 5);
-    const space = (
-      await (
-        await checked({
-          actor: setup.owner,
-          method: 'POST',
-          path: '/v1/spaces',
-          body: { title: 'Figure fixture Space' },
-        })
-      ).json()
-    ).space;
     const realm = (
       await (
         await checked({
@@ -123,7 +113,6 @@ export async function createFigureFixture(
           method: 'POST',
           path: '/v1/realms',
           body: {
-            spaceId: space.spaceId,
             title: 'Private figure Realm',
             visibility: 'protected',
             contextId: setup.contextId,

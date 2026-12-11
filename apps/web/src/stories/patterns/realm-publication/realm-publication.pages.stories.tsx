@@ -7,7 +7,7 @@ const meta = {
   title: 'Realms/Publication/Publish to a Realm',
   id: 'pages-community-realm-publication',
   parameters: { layout: 'fullscreen' },
-  render: () => <PageStory visitor="Signed In" path={`/spaces/${publicationSpaceAddress}`} />,
+  render: () => <PageStory visitor="Signed In" path={`/realms/by-address/${publicationSpaceAddress}`} />,
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;

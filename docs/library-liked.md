@@ -155,20 +155,18 @@ real revoked suspended bearer. No driver injection, model, permission map, fake 
 skip or caught-as-pass path supplies acceptance.
 
 The committed shared fixture opens Collections through its actual internal governor. It also exports
-`setup.openFeatures(['personal_library','reading_progress'])`, `setup.spaceCreation('alice')`,
+`setup.openFeatures(['personal_library','reading_progress'])`,
 `setup.realmCreation('alice')` and `inspect(sql, values?)`. The cases consume these actual exports on the same
 fixture: open the two required personal families for entry/session/copy controls; use the named Alice account's
-separate Global `space:create` and `realm:create` setup capabilities; and inspect the owned kernel database
+the Global `realm:create` setup capability; and inspect the owned kernel database
 through its native repeatable-read, read-only transaction. For the thread/post control, create its community
-Context through the actual editor HTTP route, then create a Space and Realm through their actual HTTP routes.
-Space creation is separately privileged, not an exposure gate. Realm creation setup supplies only Global
-`realm:create`; Space management and Context readability remain independently enforced by native Access.
+Context through the editor HTTP route, then create the Realm directly. Native Access checks the Global
+`realm:create` grant and the selected Context's readability.
 No consumer grant loop, duplicate community bootstrap or second fixture supplies authority.
 
 Exact setup prerequisites are working native Auth/Access/default kernel, the bundled active definitions
 release, Collections opening and the two requested personal-family openings returning 200 through the actual
-governor, Content's installed Global active-account reaction standing, and the shared named-persona Space and
-Realm setup admitting Alice's ordinary creation requests. The thread/post case creates a real community
+governor, Content's installed Global active-account reaction standing, and the shared named-persona Realm setup admitting Alice's ordinary creation requests. The thread/post case creates a real community
 Context as editor and uses that Context ID in the Realm request; it does not substitute Global Context or widen
 the setup grant. Actual Realm, board-scheme selection, board, thread and first-post commands must succeed for
 the discussion control. SQL inspection must operate read-only on that fixture's owned database. A setup 403,

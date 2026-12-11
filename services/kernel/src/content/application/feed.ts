@@ -15,7 +15,7 @@ import {
   type FeedReadQuery,
   type FeedReads,
   type FeedSourceState,
-  type FeedSpaceSession,
+  type FeedRealmSession,
   type FeedStream,
 } from '../contract/index.ts';
 import {
@@ -117,12 +117,12 @@ export function createFeedApplication(
           : await ports.question.open(actor, query.ratingQuestionId, deadline);
       if (query.cursor !== undefined && question !== undefined && position.ratingQuestionRevision !== question.revision)
         return ports.refuse('invalid_cursor');
-      let space: FeedSpaceSession | undefined;
-      let spacePopulation: FeedSpaceSession | undefined;
-      if (query.spaceId !== undefined) {
-        space = await ports.space.open(actor, query.spaceId, deadline, now.toISOString());
+      let realm: FeedRealmSession | undefined;
+      let realmPopulation: FeedRealmSession | undefined;
+      if (query.realmId !== undefined) {
+        realm = await ports.realm.open(actor, query.realmId, deadline);
         if (stream === 'home')
-          spacePopulation = await ports.space.openPopulation(actor, space, deadline, now.toISOString());
+          realmPopulation = await ports.realm.openPopulation(actor, realm, deadline);
       }
       const sources = mutableSources(initialFeedSources({ stream, personal }));
       const lanes: Record<FeedLane, FeedLaneCandidate[]> = { continue: [], following: [], discovery: [] };
@@ -145,7 +145,7 @@ export function createFeedApplication(
           discovery: widths.discovery,
           following: widths.following,
           continued: widths.continued,
-          spaceSelected: space !== undefined,
+          realmSelected: realm !== undefined,
         });
       } catch (error) {
         if (error instanceof FeedBoundExceededError) throw error;
@@ -175,10 +175,10 @@ export function createFeedApplication(
               ...(stream === 'home' &&
                 actor.kind === 'anonymous' &&
                 query.kind === undefined &&
-                query.spaceId === undefined &&
+                query.realmId === undefined &&
                 query.ratingQuestionId === undefined && { publishedHomeOrder: true as const }),
               ...(query.kind === undefined ? {} : { kind: query.kind }),
-              ...(space ? { spaceId: space.spaceId } : {}),
+              ...(realm ? { realmId: realm.realmId } : {}),
               ...(position.discovery ? { cursor: position.discovery } : {}),
             });
             retainedDiscovery = page.retainedDiscovery;
@@ -194,8 +194,8 @@ export function createFeedApplication(
               {
                 limit: FEED_CONTINUE_WIDTH,
                 view: 'FULL',
-                ...(space ? { spaceId: space.spaceId } : {}),
-                ...(space && query.kind !== undefined ? { kind: query.kind } : {}),
+                ...(realm ? { realmId: realm.realmId } : {}),
+                ...(realm && query.kind !== undefined ? { kind: query.kind } : {}),
                 ...(position.continue ? { cursor: position.continue } : {}),
               },
               deadline,
@@ -231,7 +231,7 @@ export function createFeedApplication(
             boundary: position.boundary,
             ...(query.kind === undefined ? {} : { kind: query.kind }),
             ...(position.following ? { cursor: position.following } : {}),
-            ...(space ? { space } : {}),
+            ...(realm ? { realm } : {}),
           });
           lanes.following = [...page.candidates];
           next.following = page.next;
@@ -315,7 +315,7 @@ export function createFeedApplication(
         // The selected keys are fixed here. Enrichment can withdraw a card, but it cannot select
         // a new key. Keep Search's full FINAL behind enrichment and viewer preparation.
         const selectedDiscovery =
-          viewerRead && retainedDiscovery && !space && discoveryIds.length
+          viewerRead && retainedDiscovery && !realm && discoveryIds.length
             ? Promise.allSettled([retainedDiscovery.current(discoveryIds)] as const).then(([result]) => result)
             : undefined;
 
@@ -335,8 +335,8 @@ export function createFeedApplication(
           feedItems = subject.items;
           if (subject.rewind) rewind(subject.rewind, subject.error ?? new FeedRefusedError('dependency_unavailable'));
 
-          await space?.finish();
-          await spacePopulation?.finish();
+          await realm?.finish();
+          await realmPopulation?.finish();
 
           const follows = await ports.finish.followSupport(feedItems, actor, deadline);
           if (follows.items.length < feedItems.length) next.following = position.following;
@@ -366,9 +366,9 @@ export function createFeedApplication(
           const retained = { ...next };
           const selected = [...new Set(feedItems.map((item) => item.source))];
           let discoveryFailure: PromiseRejectedResult | undefined;
-          await space?.finish();
-          if (query.spaceId !== undefined)
-            space = await ports.space.open(actor, query.spaceId, deadline, now.toISOString());
+          await realm?.finish();
+          if (query.realmId !== undefined)
+            realm = await ports.realm.open(actor, query.realmId, deadline);
           const loadCurrentLanes = async (selectedLanes: readonly FeedLane[]) => {
             // The native Following and Continue reads themselves authorize the
             // selected private activity after the viewer read has settled.
@@ -412,8 +412,8 @@ export function createFeedApplication(
             return false;
           });
           feedItems = await ports.finish.reopenSelected(feedItems, actor, bindingQuery, languages, deadline);
-          await space?.finish();
-          await spacePopulation?.finish();
+          await realm?.finish();
+          await realmPopulation?.finish();
           await publishDiscovery();
         };
 

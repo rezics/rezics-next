@@ -58,7 +58,7 @@ import {
 } from './entry-personal-model.ts';
 import type { Follow, FollowPageCursor } from './follow-model.ts';
 import { createFollowCommands } from './follows.ts';
-import type { FollowingSpaceProjection } from './following-space-contract.ts';
+import type { FollowingRealmProjection } from './following-realm-contract.ts';
 import { admitShelfRead } from './shelf-admission.ts';
 import type { ShelfTypeDigest } from './shelf-type-keys.ts';
 import { ShelfContractNotImplementedError, type ShelfEntry, type ShelfReads } from './shelf-contract.ts';
@@ -118,11 +118,11 @@ type Dependencies = {
   titleSource?: ShelfTitleSource;
   typeSourceObserved?: import('./type-preparation-contract.ts').TypePreparationSourceObserved;
   followTargets?: readonly import('./contract/index.ts').NativeFollowTargetAdapter[];
-  followingSpaceTargets?: (
+  followingRealmTargets?: (
     actor: Actor,
     ids: readonly string[],
     deadline: number,
-  ) => Promise<ReadonlyMap<string, FollowingSpaceProjection>>;
+  ) => Promise<ReadonlyMap<string, FollowingRealmProjection>>;
 };
 const closed = { additionalProperties: false } as const;
 const id = t.String();
@@ -405,7 +405,7 @@ const followSchema = t.Object(
     targetType: t.Union([
       t.Literal('subject'),
       t.Literal('collection'),
-      t.Literal('space'),
+      t.Literal('realm'),
       t.Literal('zone'),
       t.Literal('realm_category'),
     ]),
@@ -752,8 +752,7 @@ const loanExtendBody = t.Object({ revision: loanRevision, dueOn: t.String() }, c
 const loanReturnBody = t.Object({ revision: loanRevision, returnedOn: t.String() }, closed);
 const followResponse = t.Object({ follow: followSchema }, closed);
 const followDestinationSchema = t.Union([
-  t.Object({ kind: t.Literal('space'), spaceId: id, address: t.String() }, closed),
-  t.Object({ kind: t.Literal('realm'), realmId: id }, closed),
+  t.Object({ kind: t.Literal('realm'), realmId: id, address: nullable }, closed),
   t.Object({ kind: t.Literal('zone'), zoneId: id }, closed),
   t.Object({ kind: t.Literal('realm_category'), realmId: id, category: t.Literal('characters') }, closed),
   t.Object({ kind: t.Literal('unavailable') }, closed),
@@ -762,7 +761,7 @@ const followActionsSchema = t.Union([
   t.Object(
     {
       status: t.Literal('available'),
-      resourceType: t.Union([t.Literal('community.space'), t.Literal('community.realm')]),
+      resourceType: t.Literal('community.realm'),
       resourceId: id,
       viewerActions: t.Array(t.Object({ action: t.String(), operations: t.Array(t.String()) }, closed)),
     },
@@ -2324,13 +2323,13 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
       {
         query: t.Object({}, closed),
         params: t.Object(
-          { targetType: t.Union([t.Literal('subject'), t.Literal('collection'), t.Literal('space')]), targetId: id },
+          { targetType: t.Union([t.Literal('subject'), t.Literal('collection'), t.Literal('realm')]), targetId: id },
           closed,
         ),
         response: {
           200: t.Object(
             {
-              targetType: t.Union([t.Literal('subject'), t.Literal('collection'), t.Literal('space')]),
+              targetType: t.Union([t.Literal('subject'), t.Literal('collection'), t.Literal('realm')]),
               targetId: id,
               followerCount: t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }),
             },
@@ -2424,7 +2423,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
               { follow: followView(follow) },
               {
                 deadline: job.deadline,
-                ...(dependencies.followingSpaceTargets ? { followingSpaces: dependencies.followingSpaceTargets } : {}),
+                ...(dependencies.followingRealmTargets ? { followingRealms: dependencies.followingRealmTargets } : {}),
                 follow: true,
                 ...(dependencies.followTargets ? { nativeFollowTargets: dependencies.followTargets } : {}),
               },
@@ -2454,7 +2453,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
               t.Enum({
                 subject: 'subject',
                 collection: 'collection',
-                space: 'space',
+                realm: 'realm',
                 zone: 'zone',
                 realm_category: 'realm_category',
               } as const),
@@ -2545,8 +2544,8 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
                   deadline: job.deadline,
                   follow: true,
                   ...(dependencies.followTargets ? { nativeFollowTargets: dependencies.followTargets } : {}),
-                  ...(dependencies.followingSpaceTargets
-                    ? { followingSpaces: dependencies.followingSpaceTargets }
+                  ...(dependencies.followingRealmTargets
+                    ? { followingRealms: dependencies.followingRealmTargets }
                     : {}),
                 },
               );

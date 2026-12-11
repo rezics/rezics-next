@@ -107,10 +107,8 @@ type BindingRow = Awaited<ReturnType<typeof bindingRead.run>>;
 function containerChain(binding: NonNullable<BindingRow>) {
   return {
     realm_id: binding.realm_id,
-    space_id: binding.space_id,
     context_id: binding.context_id,
     realm_version: binding.realm_version,
-    space_version: binding.space_version,
   };
 }
 
@@ -188,7 +186,6 @@ export const realmViewerActionResource: import('../access/viewer-actions.ts').Vi
            ORDER BY r.route, r.realm_id, r.revision_id LIMIT 1
          ) r
          WHERE h.state = 'active'
-           AND EXISTS (SELECT 1 FROM community.space s WHERE s.route=h.route AND s.space_id=h.space_id AND s.state='active')
            AND h.created_at <= $3::timestamptz AND r.created_at <= $3::timestamptz
        ) row`,
         [ids.map((id) => routeOf(id)!), ids, at],
@@ -196,7 +193,7 @@ export const realmViewerActionResource: import('../access/viewer-actions.ts').Vi
       return Object.fromEntries(result.rows.map((row) => [row.id, row.public]));
     };
     return work
-      ? work.run('community.realm.viewer-resource', viewerActionEligibilityWork('realm', ids, at), dispatch)
+      ? work.run('community.realm.viewer-resource', viewerActionEligibilityWork(ids, at), dispatch)
       : dispatch();
   },
 };

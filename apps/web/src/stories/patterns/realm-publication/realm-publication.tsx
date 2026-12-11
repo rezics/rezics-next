@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { RealmShelf } from '../../../session/community-application';
-import { readSpacePage } from '../../../community/space-actions';
-import type { SpacePageData } from '../../../community/space';
+import { readRealmPage } from '../../../community/realm-actions';
+import type { RealmPageData } from '../../../community/realm-page-model';
 import { publicationSubjectSearch } from '../../../community/publication-subject-picker';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
@@ -10,11 +10,11 @@ import { PatternStory } from '../../page';
 export const publicationSpaceAddress = 'readers-realm';
 
 function Shelf({ unavailable, frozen }: { unavailable: boolean; frozen: boolean }) {
-  const [page, setPage] = useState<SpacePageData | null>(null);
+  const [page, setPage] = useState<RealmPageData | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
-    void readSpacePage({ data: { address: publicationSpaceAddress, credentialMode: 'session' } }).then(
+    void readRealmPage({ data: { address: publicationSpaceAddress, credentialMode: 'session' } }).then(
       (value) => {
         if (active) setPage(value);
       },
@@ -54,7 +54,7 @@ export function RealmPublicationExample({
   frozen?: boolean;
 }) {
   return (
-    <PatternStory visitor="Signed In" path={`/spaces/${publicationSpaceAddress}`}>
+    <PatternStory visitor="Signed In" path={`/realms/by-address/${publicationSpaceAddress}`}>
       <Shelf unavailable={unavailable} frozen={frozen} />
     </PatternStory>
   );

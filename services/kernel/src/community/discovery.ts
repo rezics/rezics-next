@@ -14,7 +14,7 @@ export type DiscoverySort = 'popular' | 'trending';
 export type DiscoveryQuery = { sort: DiscoverySort; limit?: number; cursor?: string };
 export type DiscoveryRealm = {
   realmId: string;
-  spaceId: string;
+  address: string | null;
   name: string;
   description: string;
   avatar: RealmPresentationImage | null;

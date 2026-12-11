@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
-import type { Account, CommunityDriver, Fixture, Method, Realm, Space } from '../../../../specs/community-driver.ts';
+import type { Account, CommunityDriver, Fixture, Method, Realm } from '../../../../specs/community-driver.ts';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { routeOf } from '../../src/route/route.ts';
 import {
@@ -47,15 +47,10 @@ async function grant(account: Account, id: string, actions: string[], enabled = 
 function roleInput(realm: Realm, account: Account, role = 'community.realm.moderator') {
   return { resource: resource(realm.realmId), subject: subject(account), role, valid: '(,)' };
 }
-async function space(actor = fixture.owner) {
-  return (await json<{ space: Space }>(await call('POST', '/v1/spaces', actor, { title: 'Creation host' }), 201)).space;
-}
 async function realm(visibility: 'public' | 'protected', actor = fixture.owner) {
-  const host = await space(actor);
   return (
     await json<{ realm: Realm }>(
       await call('POST', '/v1/realms', actor, {
-        spaceId: host.spaceId,
         title: 'Membership Realm',
         visibility,
         contextId: fixture.contextId,
@@ -66,57 +61,61 @@ async function realm(visibility: 'public' | 'protected', actor = fixture.owner) 
 }
 const membershipPath = (realm: Realm) => `/v1/realms/${realm.realmId}/membership`;
 
-test.serial('a delegated Realm administrator can edit only their Realm and cannot replay after revocation', async () => {
-  const managed = await realm('public');
-  const unrelated = await realm('public');
-  const administrator = fixture.member;
-  const title = 'A clearer welcome for members';
-  const edit = (target: Realm, key = JSON.stringify(crypto.randomUUID())) =>
-    driver.request({
-      method: 'PATCH',
-      path: `/v1/realms/${target.realmId}`,
-      actor: administrator,
-      body: { title },
-      key,
-      ifMatch: JSON.stringify(target.headRevisionId),
-    });
+test.serial(
+  'a delegated Realm administrator can edit only their Realm and cannot replay after revocation',
+  async () => {
+    const managed = await realm('public');
+    const unrelated = await realm('public');
+    const administrator = fixture.member;
+    const title = 'A clearer welcome for members';
+    const edit = (target: Realm, key = JSON.stringify(crypto.randomUUID())) =>
+      driver.request({
+        method: 'PATCH',
+        path: `/v1/realms/${target.realmId}`,
+        actor: administrator,
+        body: { title },
+        key,
+        ifMatch: JSON.stringify(target.headRevisionId),
+      });
 
-  // Given a real membership, joining alone does not authorize Realm settings changes.
-  await json(await call('POST', membershipPath(managed), administrator), 202);
-  // Wait for this member's published state, not for unrelated maintenance queues to empty.
-  const memberPath = `/v1/realms/${managed.realmId}/members/me`;
-  const deadline = Date.now() + 30_000;
-  while (true) {
-    const membership = await json<{ state: string }>(await call('GET', memberPath, administrator));
-    if (membership.state === 'member') break;
-    if (Date.now() >= deadline) throw new Error(`Realm join did not become visible: ${membership.state}`);
-    await Bun.sleep(250);
-  }
-  expect(await currentMember(managed, administrator)).toEqual([{ role: 'member' }]);
-  await worker.stop();
-  try {
-    await refused(() => edit(managed), 403);
-    await grant(administrator, managed.realmId, ['realm:manage'], true, fixture.owner);
+    // Given a real membership, joining alone does not authorize Realm settings changes.
+    await json(await call('POST', membershipPath(managed), administrator), 202);
+    // Wait for this member's published state, not for unrelated maintenance queues to empty.
+    const memberPath = `/v1/realms/${managed.realmId}/members/me`;
+    const deadline = Date.now() + 30_000;
+    while (true) {
+      const membership = await json<{ state: string }>(await call('GET', memberPath, administrator));
+      if (membership.state === 'member') break;
+      if (Date.now() >= deadline) throw new Error(`Realm join did not become visible: ${membership.state}`);
+      await Bun.sleep(250);
+    }
+    expect(await currentMember(managed, administrator)).toEqual([{ role: 'member' }]);
+    await worker.stop();
+    try {
+      await refused(() => edit(managed), 403);
+      await grant(administrator, managed.realmId, ['realm:manage'], true, fixture.owner);
 
-    // When the owner delegates settings authority, the administrator can update only that Realm.
-    await refused(() => edit(unrelated), 403);
-    const accepted = JSON.stringify(crypto.randomUUID());
-    const changed = (await json<{ realm: Realm & { title: string } }>(await edit(managed, accepted))).realm;
-    expect(changed).toMatchObject({ realmId: managed.realmId, title });
-    expect(changed.headRevisionId).not.toBe(managed.headRevisionId);
+      // When the owner delegates settings authority, the administrator can update only that Realm.
+      await refused(() => edit(unrelated), 403);
+      const accepted = JSON.stringify(crypto.randomUUID());
+      const changed = (await json<{ realm: Realm & { title: string } }>(await edit(managed, accepted))).realm;
+      expect(changed).toMatchObject({ realmId: managed.realmId, title });
+      expect(changed.headRevisionId).not.toBe(managed.headRevisionId);
 
-    // Revoking authority stops new changes and exact old-key replay, without undoing the prior valid edit.
-    await grant(administrator, managed.realmId, ['realm:manage'], false, fixture.owner);
-    await refused(() => edit(managed, accepted), 403);
-    await refused(() => edit(changed), 403);
-    const current = await json<{ realm: Realm & { title: string } }>(
-      await call('GET', `/v1/realms/${managed.realmId}`, fixture.owner),
-    );
-    expect(current.realm).toMatchObject({ title, headRevisionId: changed.headRevisionId });
-  } finally {
-    await restartWorker();
-  }
-}, 120_000);
+      // Revoking authority stops new changes and exact old-key replay, without undoing the prior valid edit.
+      await grant(administrator, managed.realmId, ['realm:manage'], false, fixture.owner);
+      await refused(() => edit(managed, accepted), 403);
+      await refused(() => edit(changed), 403);
+      const current = await json<{ realm: Realm & { title: string } }>(
+        await call('GET', `/v1/realms/${managed.realmId}`, fixture.owner),
+      );
+      expect(current.realm).toMatchObject({ title, headRevisionId: changed.headRevisionId });
+    } finally {
+      await restartWorker();
+    }
+  },
+  120_000,
+);
 
 async function add(realm: Realm, account: Account, actor: Account | null = fixture.owner) {
   return call('POST', `/v1/realms/${realm.realmId}/members`, actor, { accountId: account.id });
@@ -204,8 +203,9 @@ async function personas() {
   expect((await call('GET', `/v1/realms/${protectedRealm.realmId}`, fixture.outsider)).status).toBe(404);
   return { protectedRealm, banRealm };
 }
-async function initialized(kind: 'space' | 'realm', value: Space | Realm, actor: Account) {
-  const id = kind === 'space' ? (value as Space).spaceId : (value as Realm).realmId;
+async function initialized(value: Realm, actor: Account) {
+  const id = value.realmId;
+  const kind = 'realm';
   expect(routeOf(id)).not.toBeNull();
   expect(routeOf(value.headRevisionId)).toBe(routeOf(id));
   expect(value.creator).toBe(actor.id);
@@ -237,62 +237,25 @@ async function initialized(kind: 'space' | 'realm', value: Space | Realm, actor:
 }
 
 test.serial(
-  'Space and Realm creation follow the Global grant and Space management independently of Realm roles and bans',
+  'Realm creation and exact-key replay require the current Global grant across all Realm personas',
   async () => {
     await personas();
     await worker.stop();
     try {
+      const body = { title: 'Independently authorized Realm', visibility: 'public', contextId: fixture.contextId };
       for (const actor of [fixture.member, fixture.moderator, fixture.owner, fixture.outsider]) {
-        // All four fixture accounts start with direct creation grants. Remove each operand independently.
-        await grant(actor, PLATFORM_RESOURCE.id, ['space:create', 'realm:create'], false);
-        for (const global of [false, true]) {
-          if (global) await grant(actor, PLATFORM_RESOURCE.id, ['space:create', 'realm:create']);
-          const spaceBody = { title: 'Independent Global creation grant' };
-          const spaceKey = JSON.stringify(crypto.randomUUID());
-          const createSpace = () => call('POST', '/v1/spaces', actor, spaceBody, spaceKey);
-          if (!global) await refused(createSpace, 403);
-          else {
-            const created = (await json<{ space: Space }>(await createSpace(), 201)).space;
-            const before = await snapshot();
-            expect((await json<{ space: Space }>(await createSpace(), 201)).space).toEqual(created);
-            expect(await snapshot()).toEqual(before);
-            await initialized('space', created, actor);
-          }
-          for (const management of [false, true]) {
-            const host = await space(fixture.subjectOwner);
-            if (management) await grant(actor, host.spaceId, ['space:manage']);
-            const body = {
-              spaceId: host.spaceId,
-              title: 'Independent Realm operands',
-              visibility: 'public',
-              contextId: fixture.contextId,
-            };
-            const key = JSON.stringify(crypto.randomUUID());
-            const createRealm = () => call('POST', '/v1/realms', actor, body, key);
-            if (!global || !management) await refused(createRealm, 403);
-            else {
-              const created = (await json<{ realm: Realm }>(await createRealm(), 201)).realm;
-              expect(routeOf(created.realmId)).toBe(routeOf(host.spaceId));
-              const before = await snapshot();
-              expect((await json<{ realm: Realm }>(await createRealm(), 201)).realm).toEqual(created);
-              expect(await snapshot()).toEqual(before);
-              await initialized('realm', created, actor);
-            }
-          }
-        }
+        const key = JSON.stringify(crypto.randomUUID());
+        const create = () => call('POST', '/v1/realms', actor, body, key);
+        await grant(actor, PLATFORM_RESOURCE.id, ['realm:create'], false);
+        await refused(create, 403);
+        await grant(actor, PLATFORM_RESOURCE.id, ['realm:create']);
+        const created = (await json<{ realm: Realm }>(await create(), 201)).realm;
+        const before = await snapshot();
+        expect((await json<{ realm: Realm }>(await create(), 201)).realm).toEqual(created);
+        expect(await snapshot()).toEqual(before);
+        await initialized(created, actor);
       }
-      await refused(() => call('POST', '/v1/spaces', null, { title: 'Anonymous creation' }), 401);
-      const host = await space();
-      await refused(
-        () =>
-          call('POST', '/v1/realms', null, {
-            spaceId: host.spaceId,
-            title: 'Anonymous Realm',
-            visibility: 'public',
-            contextId: fixture.contextId,
-          }),
-        401,
-      );
+      await refused(() => call('POST', '/v1/realms', null, body), 401);
     } finally {
       await restartWorker();
       await driver.settle();
@@ -313,7 +276,7 @@ test.serial(
       expect(
         await sql('SELECT state, reason FROM library.follow WHERE account_id=$1 AND target_id=$2', [
           actor.id,
-          publicRealm.spaceId,
+          publicRealm.realmId,
         ]),
       ).toEqual([{ state: 'following', reason: 'membership' }]);
       await json(await call('DELETE', membershipPath(publicRealm), actor), 202);
@@ -322,11 +285,11 @@ test.serial(
       expect(
         await sql('SELECT state FROM library.follow WHERE account_id=$1 AND target_id=$2', [
           actor.id,
-          publicRealm.spaceId,
+          publicRealm.realmId,
         ]),
       ).toEqual([{ state: 'following' }]);
     }
-    const followPath = `/v1/follows/${publicRealm.spaceId}`;
+    const followPath = `/v1/follows/${publicRealm.realmId}`;
     await json(await call('POST', membershipPath(publicRealm), fixture.member), 202);
     await driver.settle();
     await json(await call('DELETE', followPath, fixture.member));
@@ -442,7 +405,7 @@ test.serial(
     expect(
       await sql('SELECT target_id FROM library.follow WHERE account_id=$1 AND target_id=$2', [
         fixture.outsider.id,
-        protectedRealm.spaceId,
+        protectedRealm.realmId,
       ]),
     ).toEqual([]);
     const unchanged = new Set([

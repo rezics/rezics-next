@@ -9,7 +9,7 @@ import { migrate as migrateAuth } from '../../../auth/scripts/database.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { readAccount } from '../../src/access/account-data.ts';
 import { type AccountActor } from '../../src/request/access.ts';
-import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { trustedAccessPorts } from '../support/trusted-access.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
@@ -39,15 +39,7 @@ async function fixture(pool: Pool, admin: Pool) {
   };
   const ids = [newId(0x1234), newId(0x2345)];
   const approvals = new Set(ids);
-  const actions = [
-    'space:create',
-    'space:manage',
-    'space:read',
-    'realm:create',
-    'realm:manage',
-    'realm:read',
-    'context:read',
-  ];
+  const actions = ['realm:create', 'realm:manage', 'realm:read', 'context:read'];
   const password = 'community test password with enough entropy';
   const auth = await createAuthService({
     database: authPool,
@@ -117,7 +109,7 @@ async function fixture(pool: Pool, admin: Pool) {
     if (actor.kind !== 'account') throw new Error('Auth did not issue an account actor');
     actors.push(actor);
   }
-  async function grant(id: string, target = root, action = 'space:create') {
+  async function grant(id: string, target = root, action = 'realm:create') {
     await admin.query(
       "INSERT INTO access.resource_grant (route,resource_id,subject_id,action,valid,transaction_id) VALUES ($1,$2,$3,$4,'(,)'::tstzrange,$3) ON CONFLICT DO NOTHING",
       [target.route, target.id, id, action],
@@ -137,7 +129,6 @@ async function fixture(pool: Pool, admin: Pool) {
 
 let db: GrowthDatabase;
 let f: Awaited<ReturnType<typeof fixture>>;
-let space: typeof import('../../src/community/space.ts');
 let realm: typeof import('../../src/community/realm.ts');
 const scales: [number, number, number] = [256, 1024, 4096];
 // Keep 2,048 seeded rows per relation at the smallest growth scale.
@@ -148,7 +139,6 @@ beforeAll(async () => {
   db.pool.options.max = 1;
   f = await fixture(db.pool, db.admin);
   await f.grant(f.actor.accountId);
-  space = await import('../../src/community/space.ts');
   realm = await import('../../src/community/realm.ts');
   await f.grant(f.actor.accountId, root, 'realm:create');
 });
@@ -166,13 +156,12 @@ const deps = () => ({
 for (const operation of ['create', 'read', 'public-read', 'update'] as const)
   test(`Realm ${operation} stays bounded across growth scales ${scales.join(', ')}`, async () => {
     await db.admin.query(
-      'TRUNCATE community.realm, community.realm_revision, community.space, community.space_revision, access.resource_initialization, access.resource_role_grant, core.receipt, core.outbox, editorial.write_basis CASCADE',
+      'TRUNCATE community.realm, community.realm_revision, access.resource_initialization, access.resource_role_grant, core.receipt, core.outbox, editorial.write_basis CASCADE',
     );
-    const host = await space.createSpace(deps(), f.actor, { title: 'Host' }, context());
     const probe = await realm.createRealm(
       deps(),
       f.actor,
-      { ...input, spaceId: host.value.spaceId, visibility: operation === 'public-read' ? 'public' : 'protected' },
+      { ...input, visibility: operation === 'public-read' ? 'public' : 'protected' },
       context(),
     );
     const route = routeOf(probe.value.realmId)!;
@@ -187,41 +176,17 @@ for (const operation of ['create', 'read', 'public-read', 'update'] as const)
       hotPartition,
       hotShare: 1,
       rows: ({ route, ordinal }) => {
-        const spaceId = newId(route),
-          realmId = newId(route),
+        const realmId = newId(route),
           revisionId = newId(route);
         const at = '2026-10-25T00:00:00.000Z';
         const transactionId = randomUUID();
         const position = positionBase + ordinal * 100 + 1;
         const value = { realmId, revisionId };
         return {
-          'community.space': [
-            {
-              route,
-              space_id: spaceId,
-              state: 'active',
-              head_revision_id: revisionId,
-              created_at: at,
-              creator: f.actor.accountId,
-            },
-          ],
-          'community.space_revision': [
-            {
-              route,
-              space_id: spaceId,
-              revision_id: revisionId,
-              predecessor: null,
-              title: 'Neighbour',
-              summary: '',
-              created_at: at,
-              author: f.actor.accountId,
-            },
-          ],
           'community.realm': [
             {
               route,
               realm_id: realmId,
-              space_id: spaceId,
               state: 'active',
               visibility: 'protected',
               context_id: GLOBAL_CONTEXT,
@@ -315,7 +280,7 @@ for (const operation of ['create', 'read', 'public-read', 'update'] as const)
         );
       },
     };
-    const slots: string[] = [];
+    const commandKeys: string[] = [];
     const report = await checkGrowth(db, {
       name: `community Realm ${operation}`,
       scales,
@@ -327,35 +292,16 @@ for (const operation of ['create', 'read', 'public-read', 'update'] as const)
           to: scale * populationMultiplier,
         });
         if (operation === 'create') {
-          slots.length = 0;
-          for (let i = 0; i < 6; i++) {
-            const spaceId = newId(route),
-              revisionId = newId(route);
-            await db.admin.query('BEGIN');
-            await db.admin.query("INSERT INTO community.space VALUES($1,$2,'active',$3,now(),$4)", [
-              route,
-              spaceId,
-              revisionId,
-              f.actor.accountId,
-            ]);
-            await db.admin.query("INSERT INTO community.space_revision VALUES($1,$2,$3,NULL,'Slot','',now(),$4)", [
-              route,
-              spaceId,
-              revisionId,
-              f.actor.accountId,
-            ]);
-            await db.admin.query(
-              "INSERT INTO access.resource_role_grant(route,resource_id,subject_kind,subject_id,grant_role,valid,transaction_id) VALUES($1,$2,'identity',$3,'community.space.owner','(,)',$3)",
-              [route, spaceId, f.actor.accountId],
-            );
-            await db.admin.query('COMMIT');
-            slots.push(spaceId);
+          commandKeys.length = 0;
+          while (commandKeys.length < 6) {
+            const key = randomUUID();
+            const candidateRoute = anchorRoute(routeKey, `${f.actor.accountId}\ncommunity.realm.create\n${key}`);
+            if (partitionOf(candidateRoute) === hotPartition) commandKeys.push(key);
           }
         }
       },
       async operation() {
-        if (operation === 'create')
-          return realm.createRealm(deps(), f.actor, { ...input, spaceId: slots.shift()! }, context());
+        if (operation === 'create') return realm.createRealm(deps(), f.actor, input, context(commandKeys.shift()!));
         if (operation === 'read' || operation === 'public-read')
           return realm.readRealm(
             deps(),

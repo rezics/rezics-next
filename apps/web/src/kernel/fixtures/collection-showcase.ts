@@ -32,6 +32,7 @@ export type ReviewItem = {
   words?: number;
   genre?: (typeof reviewGenres)[number];
   art?: number;
+  cover?: NonNullable<SubjectRead['summary']>['cover'];
   color: string;
 };
 const item = (
@@ -255,6 +256,7 @@ const coverThumbhashes: Record<number, string> = {
 };
 
 export function reviewCover(entry: ReviewItem) {
+  if (entry.cover !== undefined) return entry.cover;
   return entry.art === undefined
     ? null
     : {
@@ -349,8 +351,7 @@ function statement(property: string, content: unknown, index: number): Statement
     rezics: { release: definitions.digest, revision: 1 },
   };
 }
-export function reviewSubjectRead(id: string, locale = 'en'): SubjectRead | undefined {
-  const entry = reviewItemMap.get(id);
+export function reviewSubjectRead(id: string, locale = 'en', entry = reviewItemMap.get(id)): SubjectRead | undefined {
   const reference = [...reviewCreators, ...reviewGenres].find((row) => row.id === id);
   if (!entry && !reference) return;
   const type = entry?.type ?? (reviewCreators.some((row) => row.id === id) ? 'schema:Person' : 'skos:Concept');

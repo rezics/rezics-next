@@ -4,7 +4,6 @@ CREATE TABLE content.realm_discovery_contribution (
   thread_id uuid NOT NULL,
   board_id uuid NOT NULL,
   realm_id uuid NOT NULL,
-  space_id uuid NOT NULL,
   realm_epoch bigint NOT NULL CHECK (realm_epoch > 0),
   creation_day date NOT NULL,
   created_at timestamptz NOT NULL,

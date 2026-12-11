@@ -167,9 +167,8 @@ export async function createAuthorErasureFixture(databaseUrl = process.env.DATAB
         'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
       },
     });
-    const { space } = await command('/v1/spaces', { title: 'Native author erasure' });
     const { realm } = await command('/v1/realms', {
-      spaceId: space.spaceId,
+
       title: 'Native author erasure',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,

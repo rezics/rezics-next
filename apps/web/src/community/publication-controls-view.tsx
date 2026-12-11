@@ -32,11 +32,11 @@ import {
   unavailablePublicationPreparation,
   type PublicationPrepare,
 } from './realm-publication-preparation';
-import type { PublishedSubject } from './space';
+import type { PublishedSubject } from './realm-page-model';
 import { sessionQuery, useSession } from '../session/query';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
-import type { ShelfContinuationResult } from './space-queries';
-import { useSpacePageLifetime } from './space-page-lifetime';
+import type { ShelfContinuationResult } from './realm-queries';
+import { useRealmPageLifetime } from './realm-page-lifetime';
 
 export type { PublicationSend, PublicationTarget } from './publication-subject-picker';
 
@@ -133,7 +133,7 @@ export function usePublicationControls(
   fixedWork = false,
 ) {
   const locale = getLocale();
-  const pageLifetime = useSpacePageLifetime();
+  const pageLifetime = useRealmPageLifetime();
   const pageRevision = useSyncExternalStore(
     pageLifetime?.subscribe ?? noSessionSubscribe,
     pageLifetime?.snapshot ?? noSessionRevision,
@@ -510,10 +510,6 @@ function PublicationControlsVisit({ control, refresh, search, onCommand, fixedWo
                     realm:
                       preparation.realm.title.state === 'available'
                         ? preparation.realm.title.value
-                        : m.realm_publication_title_unavailable(),
-                    host:
-                      preparation.realm.hostTitle.state === 'available'
-                        ? preparation.realm.hostTitle.value
                         : m.realm_publication_title_unavailable(),
                   })}
                 </p>

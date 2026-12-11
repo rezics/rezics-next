@@ -13,13 +13,13 @@ export async function readFeedViewerFollows(
   const targets = items.flatMap(({ id, source, key, destination, summary }) => {
     const type = destination.kind;
     const eligible =
-      type === 'space'
+      type === 'realm'
         ? source === 'discovery' && key.owner === 'content'
         : type === 'collection' &&
           ((source === 'discovery' && key.owner === 'commerce') || (source === 'following' && key.owner === 'library'));
     if (
       !eligible ||
-      (type !== 'space' && type !== 'collection') ||
+      (type !== 'realm' && type !== 'collection') ||
       key.kind !== type ||
       destination.id !== key.id ||
       summary.id !== key.id ||

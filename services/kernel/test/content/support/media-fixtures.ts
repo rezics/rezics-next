@@ -100,9 +100,8 @@ export async function provisionMediaContainers(
       throw new Error(`Media fixture ${method} ${path} failed (${response.status}): ${await response.text()}`);
     return response.json();
   }
-  const { space } = await command('/v1/spaces', { title: 'Media fixture space' });
   const { realm } = await command('/v1/realms', {
-    spaceId: space.spaceId,
+
     title: 'Media fixture realm',
     visibility: 'public',
     contextId: GLOBAL_CONTEXT,

@@ -13,7 +13,7 @@ export declare function admitFeedCandidateReservation(input: Readonly<{
     discovery: number;
     following: number;
     continued: boolean;
-    spaceSelected: boolean;
+    realmSelected: boolean;
 }>): number;
 export declare function canonicalFeedObject(item: FeedItem): string;
 export declare function initialFeedPosition(input: Readonly<{

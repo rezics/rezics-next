@@ -104,12 +104,8 @@ beforeAll(async () => {
       },
     }),
   );
-  const space = await value<{ space: { spaceId: string } }>(
-    wire(seller(), '/v1/spaces', 'POST', { title: 'Sale home' }),
-  );
   const realm = await value<{ realm: { realmId: string; headRevisionId: string } }>(
     wire(seller(), '/v1/realms', 'POST', {
-      spaceId: space.space.spaceId,
       title: 'Sale realm',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,

@@ -8,20 +8,20 @@ const { exportSitemapFeed } = await import('../src/sitemap/export.ts');
 const locales = ['en', 'zh-Hans', 'zh-Hant', 'ja', 'ko', 'de', 'fr', 'es'] as const;
 const id = '00000000-0000-4000-8000-000000000001';
 const lastModified = '2026-10-19T00:00:00.000Z';
-type FeedName = 'boards' | 'realms' | 'spaces' | 'threads' | 'collections';
+type FeedName = 'realms' | 'threads' | 'collections';
 type Page = { items: Record<string, unknown>[]; next: string | null };
 
 const pages: Record<FeedName, Page> = {
-  boards: { items: [{ id, lastModified }], next: null },
-  realms: { items: [{ id, lastModified }], next: null },
-  spaces: { items: [{ id, address: 'sample-space', lastModified }], next: null },
+  realms: { items: [{ id, lastModified, canonicalDestination: { realmId: id } }], next: null },
   threads: { items: [{ id, title: 'A discussion?', lastModified }], next: null },
   collections: { items: [{ id, lastModified }], next: null },
 };
 const calls: { feed: FeedName; query: Record<string, unknown> }[] = [];
 const statuses: Partial<Record<FeedName, number>> = {};
 
+const installedClient = { ...(await import('../src/kernel/client.ts')) };
 mock.module('../src/kernel/client.ts', () => ({
+  ...installedClient,
   kernelClient() {
     return {
       sitemap: Object.fromEntries(
@@ -87,25 +87,23 @@ test('collections feed is loaded from its module and fallback list, with existin
     import('../src/threads/thread-href.ts'),
   ]);
   const feeds = endpointModule.sitemapFeeds();
-  expect(feeds.map(({ type }) => type).sort()).toEqual(['boards', 'collections', 'realms', 'spaces', 'threads']);
+  expect(feeds.map(({ type }) => type).sort()).toEqual(['agents', 'collections', 'realms', 'subjects', 'threads']);
   expect(feeds.find(({ type }) => type === collections.type)).toBeDefined();
 
   const paths: Record<Exclude<FeedName, 'collections'>, string> = {
-    boards: `/audiences/${id}`,
     realms: `/realms/${id}`,
-    spaces: '/spaces/sample-space',
     threads: threadHref({ id, title: 'A discussion?' }),
   };
   calls.length = 0;
   for (const feed of feeds) {
-    if (feed.type === 'collections') continue;
+    if (feed.type !== 'realms' && feed.type !== 'threads') continue;
     const type = feed.type as Exclude<FeedName, 'collections'>;
     const page = await feed.read(null);
     const item = page.items[0] as Record<string, unknown>;
-    expect(feed.family(item)).toEqual(expectedFamily(paths[type], lastModified));
+    expect(feed.family(item)).toEqual(expectedFamily(paths[type], type === 'threads' ? lastModified : undefined));
     expect(feed.family({ ...item, lastModified: undefined })).toEqual(expectedFamily(paths[type]));
   }
-  expect(calls.map(({ feed }) => feed)).toEqual(['boards', 'realms', 'spaces', 'threads']);
+  expect(calls.map(({ feed }) => feed)).toEqual(['realms', 'threads']);
 
   const collectionPage = await collections.read(null);
   expect(calls.at(-1)).toEqual({ feed: 'collections', query: { limit: 1_000 } });

@@ -1,5 +1,5 @@
 import { sessionCsrfToken } from '../../session/browser-state';
-import { addRealmMember } from '../space-actions';
+import { addRealmMember } from '../realm-actions';
 import type { MemberAdditionIntent, MemberAdditionResult } from './source';
 
 /** Adapt the existing accepted-202 membership command without sending local interval proof as wire data. */

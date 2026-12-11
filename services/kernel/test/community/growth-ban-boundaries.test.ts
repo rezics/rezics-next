@@ -35,7 +35,7 @@ const bounds = { rows: 'constant', statements: 'constant', blocks: 'logarithmic'
 const created = '2020-01-01 00:00:00+00';
 const historyStart = Date.UTC(2000, 0, 1);
 
-type Realm = { realmId: string; spaceId: string };
+type Realm = { realmId: string };
 type Person = { accountId: string; bearer: string };
 type CallOptions = { bearer?: string; body?: unknown; key?: string };
 type PopulationMode = 'neighbor' | 'cursor' | 'history';
@@ -72,27 +72,16 @@ function idAt(idRoute: number, milliseconds: number, sequence: number): string {
 }
 
 async function prepareRealm(target: Realm, creator: string, revisionId: string): Promise<void> {
-  const spaceRevisionId = newId(route);
   const transactionId = newId(route);
   const client = await db.admin.connect();
   try {
     await client.query('BEGIN');
-    await client.query(
-      `INSERT INTO community.space (route, space_id, state, head_revision_id, created_at, creator)
-       VALUES ($1,$2,'active',$3,$4,$5)`,
-      [route, target.spaceId, spaceRevisionId, created, creator],
-    );
-    await client.query(
-      `INSERT INTO community.space_revision
-         (route, space_id, revision_id, predecessor, title, summary, created_at, author)
-       VALUES ($1,$2,$3,NULL,'Growth host','',$4,$5)`,
-      [route, target.spaceId, spaceRevisionId, created, creator],
-    );
+
     await client.query(
       `INSERT INTO community.realm
-         (route, realm_id, space_id, state, visibility, context_id, head_revision_id, created_at, creator)
-       VALUES ($1,$2,$3,'active','protected',$4,$5,$6,$7)`,
-      [route, target.realmId, target.spaceId, GLOBAL_CONTEXT, revisionId, created, creator],
+         (route, realm_id, state, visibility, context_id, head_revision_id, created_at, creator)
+       VALUES ($1, $2, 'active', 'protected', $3, $4, $5, $6)`,
+      [route, target.realmId, GLOBAL_CONTEXT, revisionId, created, creator],
     );
     await client.query(
       `INSERT INTO community.realm_revision
@@ -103,8 +92,8 @@ async function prepareRealm(target: Realm, creator: string, revisionId: string):
     await client.query(
       `INSERT INTO access.resource_initialization
          (route, resource_id, resource_type, creator_id, initialized_at)
-       VALUES ($1,$2,'community.space',$3,$4),($1,$5,'community.realm',$3,$4)`,
-      [route, target.spaceId, creator, created, target.realmId],
+       VALUES ($1,$2,'community.realm',$3,$4)`,
+      [route, target.realmId, creator, created],
     );
     await client.query(
       `INSERT INTO access.resource_role_grant
@@ -181,9 +170,9 @@ async function verifyFollow(accountId: string): Promise<void> {
   const result = await db.pool.query<{ target_type: string; state: string; reason: string }>(
     `SELECT target_type, state, reason FROM library.follow
      WHERE route=$1 AND account_id=$2 AND target_id=$3`,
-    [routeOf(accountId), accountId, realm.spaceId],
+    [routeOf(accountId), accountId, realm.realmId],
   );
-  expect(result.rows).toEqual([{ target_type: 'space', state: 'following', reason: 'membership' }]);
+  expect(result.rows).toEqual([{ target_type: 'realm', state: 'following', reason: 'membership' }]);
 }
 
 async function addMember(): Promise<Person> {
@@ -396,8 +385,8 @@ beforeAll(async () => {
     [routeOf(ownerId), ownerId],
   );
   owner = { accountId: ownerId, bearer: await production.mint(ownerId, ownerScopes, 'realm-ban-boundary') };
-  realm = { realmId: newId(route), spaceId: newId(route) };
-  neighbor = { realmId: newId(route), spaceId: newId(route) };
+  realm = { realmId: newId(route) };
+  neighbor = { realmId: newId(route) };
   await prepareRealm(realm, ownerId, newId(route));
   await prepareRealm(neighbor, ownerId, newId(route));
 });

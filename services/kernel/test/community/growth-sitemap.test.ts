@@ -29,39 +29,21 @@ afterAll(async () => {
   await db?.close();
 });
 
-function population(name: string, kind: 'realm' | 'space', visibility: 'public' | 'protected'): Population {
+function population(name: string, visibility: 'public' | 'protected'): Population {
   return {
     name,
     hotPartition: 0x4321 >>> 4,
     hotShare: 1,
     rows: ({ route }) => {
-      const spaceId = newId(route);
-      const spaceRevisionId = newId(route);
       const realmId = newId(route);
       const realmRevisionId = newId(route);
-      const address = `sitemap-${spaceId}`;
+      const address = `sitemap-${realmId}`;
       return {
-        'community.space': [
-          { route, space_id: spaceId, state: 'active', head_revision_id: spaceRevisionId, created_at: at, creator },
-        ],
-        'community.space_revision': [
-          {
-            route,
-            space_id: spaceId,
-            revision_id: spaceRevisionId,
-            predecessor: null,
-            address,
-            title: 'Sitemap growth Space',
-            summary: '',
-            created_at: at,
-            author: creator,
-          },
-        ],
-        'community.space_address_claim': [
+        'community.realm_address_claim': [
           {
             route: createHash('sha256').update(address).digest().readUInt16BE(0),
             normalized_address: address,
-            space_id: spaceId,
+            realm_id: realmId,
             state: 'active',
             expires_at: null,
             reserved_until: null,
@@ -69,68 +51,57 @@ function population(name: string, kind: 'realm' | 'space', visibility: 'public' 
             transaction_id: newId(route),
           },
         ],
-        ...(kind === 'realm'
-          ? {
-              'community.realm': [
-                {
-                  route,
-                  realm_id: realmId,
-                  space_id: spaceId,
-                  state: 'active',
-                  visibility,
-                  context_id: GLOBAL_CONTEXT,
-                  head_revision_id: realmRevisionId,
-                  created_at: at,
-                  creator,
-                },
-              ],
-              'community.realm_revision': [
-                {
-                  route,
-                  realm_id: realmId,
-                  revision_id: realmRevisionId,
-                  predecessor: null,
-                  title: 'Sitemap growth Realm',
-                  summary: '',
-                  visibility,
-                  context_id: GLOBAL_CONTEXT,
-                  created_at: at,
-                  author: creator,
-                },
-              ],
-            }
-          : {}),
+        'community.realm': [
+          {
+            route,
+            realm_id: realmId,
+            state: 'active',
+            visibility,
+            context_id: GLOBAL_CONTEXT,
+            head_revision_id: realmRevisionId,
+            created_at: at,
+            creator,
+          },
+        ],
+        'community.realm_revision': [
+          {
+            route,
+            realm_id: realmId,
+            revision_id: realmRevisionId,
+            predecessor: null,
+            address,
+            title: 'Sitemap growth Realm',
+            summary: '',
+            visibility,
+            context_id: GLOBAL_CONTEXT,
+            created_at: at,
+            author: creator,
+          },
+        ],
       };
     },
   };
 }
 
 async function reset(): Promise<void> {
-  await db.admin.query(
-    'TRUNCATE community.realm, community.realm_revision, community.space, community.space_revision, community.space_address_claim CASCADE',
-  );
+  await db.admin.query('TRUNCATE community.realm, community.realm_revision, community.realm_address_claim CASCADE');
 }
 
-async function page(feed: 'realms' | 'spaces', requireItems: boolean) {
-  const response = await kernel.handle(new Request(`http://kernel.test/v1/sitemap/${feed}?limit=${pageLimit}`));
+async function page(requireItems: boolean) {
+  const response = await kernel.handle(new Request(`http://kernel.test/v1/sitemap/realms?limit=${pageLimit}`));
   const body = (await response.json()) as { items: unknown[]; next: string | null };
-  if (response.status !== 200) throw new Error(`${feed} sitemap status ${response.status}`);
-  if (body.items.length > pageLimit) throw new Error(`${feed} sitemap exceeded its fixed page size`);
+  if (response.status !== 200) throw new Error(`Realm sitemap status ${response.status}`);
+  if (body.items.length > pageLimit) throw new Error(`Realm sitemap exceeded its fixed page size`);
   if (requireItems && body.items.length !== pageLimit)
-    throw new Error(`${feed} sitemap did not return a full listed page`);
+    throw new Error(`Realm sitemap did not return a full listed page`);
   if (!requireItems && (body.items.length !== 0 || body.next === null))
-    throw new Error(`${feed} sitemap did not stop within its protected candidate bound`);
+    throw new Error(`Realm sitemap did not stop within its protected candidate bound`);
   return body;
 }
 
-async function check(
-  feed: 'realms' | 'spaces',
-  kind: 'realm' | 'space',
-  visibility: 'public' | 'protected',
-  title: string,
-) {
+async function check(visibility: 'public' | 'protected', title: string) {
   await reset();
-  const rows = population(title, kind, visibility);
+  const rows = population(title, visibility);
   const report = await checkGrowth(db, {
     name: title,
     scales,
@@ -143,24 +114,16 @@ async function check(
         to: scale * rowsPerScale,
       });
     },
-    operation: async () => page(feed, visibility === 'public'),
+    operation: async () => page(visibility === 'public'),
   });
   expect(report.samples.map((sample) => sample.scale)).toEqual([...scales]);
   expect(new Set(report.samples.map((sample) => sample.cost.statements)).size).toBe(1);
 }
 
 test('Realm sitemap page stays within its bound as listed items grow', async () => {
-  await check('realms', 'realm', 'public', 'Realm sitemap page stays within its bound as listed items grow');
-});
-
-test('Space sitemap page stays within its bound as listed items grow', async () => {
-  await check('spaces', 'space', 'public', 'Space sitemap page stays within its bound as listed items grow');
+  await check('public', 'Realm sitemap page stays within its bound as listed items grow');
 });
 
 test('Realm sitemap page stays within its bound as protected Realms grow', async () => {
-  await check('realms', 'realm', 'protected', 'Realm sitemap page stays within its bound as protected Realms grow');
-});
-
-test('Space sitemap page stays within its bound as protected Realms grow', async () => {
-  await check('spaces', 'realm', 'protected', 'Space sitemap page stays within its bound as protected Realms grow');
+  await check('protected', 'Realm sitemap page stays within its bound as protected Realms grow');
 });

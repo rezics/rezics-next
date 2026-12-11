@@ -8,7 +8,8 @@ import { workbenchSearch } from '../../../moderation/workbench-queue/scope';
 import type { Appeal } from '../../../moderation/appeals-read';
 import { WorkbenchPreparing, WorkbenchView, type WorkbenchViewProps } from '../../../moderation/workbench-queue/view';
 
-const search = workbenchSearch({ board: 'community', queue: 'reports' });
+const placeId = '0192f3a0-6c1e-7b2a-9d4e-000000000100';
+const search = workbenchSearch({ place: placeId, queue: 'reports' });
 const emptyPage = {
   state: 'ready' as const,
   search,
@@ -74,7 +75,7 @@ export const Recovery: Story = {
 };
 
 const laterWindowSearch = workbenchSearch({
-  board: 'community',
+  place: placeId,
   queue: 'reports',
   targetKind: 'post',
   order: 'newest',
@@ -86,7 +87,7 @@ export const LaterWindowCaseReturn: Story = {
     page: {
       ...emptyPage,
       search: laterWindowSearch,
-      boards: [{ id: 'community', title: 'Community help and discussion' }],
+      boards: [{ id: placeId, title: 'Community help and discussion' }],
       cases: [
         {
           kind: 'report',
@@ -121,7 +122,7 @@ export const LaterWindowCaseReturn: Story = {
     await expect(link).toHaveTextContent(m.moderation_case_open());
     const destination = new URL(link.getAttribute('href')!, window.location.origin);
     await expect(destination.searchParams.get('cursor')).toBe('native-window-cursor');
-    await expect(destination.searchParams.get('boardId')).toBe('community');
+    await expect(destination.searchParams.get('boardId')).toBe(placeId);
     await expect(destination.searchParams.get('targetKind')).toBe('post');
     link.focus();
     await expect(link).toHaveFocus();
@@ -156,9 +157,9 @@ export const SelectedAppeal: Story = {
   args: {
     page: {
       ...emptyPage,
-      boards: [{ id: 'community', title: 'Community help and discussion' }],
+      boards: [{ id: placeId, title: 'Community help and discussion' }],
       search: workbenchSearch({
-        board: 'community',
+        place: placeId,
         queue: 'appeals',
         case: selectedAppeal.id,
         cursor: 'native-appeal-window',
@@ -192,11 +193,11 @@ export const SelectedAppeal: Story = {
 
 const communityReportId = '0192f3a0-6c1e-7b2a-9d4e-000000000921';
 
-export const SpaceReports: Story = {
+export const RealmReports: Story = {
   args: {
     page: {
       ...emptyPage,
-      search: workbenchSearch({ scope: 'space', container: 'selected-space', cursor: 'space-report-window' }),
+      search: workbenchSearch({ scope: 'realm', container: 'selected-realm', cursor: 'realm-report-window' }),
       cases: [
         {
           kind: 'report',
@@ -204,10 +205,10 @@ export const SpaceReports: Story = {
           createdAt: '2026-11-01T10:00:00.000Z',
           outcome: null,
           reason: 'spam',
-          evidence: 'The Space introduction links to unrelated advertisements.',
+          evidence: 'The Realm introduction links to unrelated advertisements.',
           statement: null,
           decisionId: null,
-          target: { kind: 'space', id: 'selected-space' },
+          target: { kind: 'realm', id: 'selected-realm' },
         },
       ],
     },
@@ -215,14 +216,14 @@ export const SpaceReports: Story = {
   },
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await expect(view.getByText(m.moderation_scope_space_reports())).toBeVisible();
-    await expect(view.getByText('The Space introduction links to unrelated advertisements.')).toBeVisible();
+    await expect(view.getByText(m.moderation_scope_realm_reports())).toBeVisible();
+    await expect(view.getByText('The Realm introduction links to unrelated advertisements.')).toBeVisible();
     await expect(view.queryByRole('button', { name: m.moderation_workbench_queue_appeals() })).not.toBeInTheDocument();
     const link = view.getByRole('link', { name: m.moderation_workbench_open_case({ id: communityReportId }) });
     const href = new URL(link.getAttribute('href')!, window.location.origin);
-    await expect(href.searchParams.get('scope')).toBe('space');
-    await expect(href.searchParams.get('container')).toBe('selected-space');
-    await expect(href.searchParams.get('cursor')).toBe('space-report-window');
+    await expect(href.searchParams.get('scope')).toBe('realm');
+    await expect(href.searchParams.get('container')).toBe('selected-realm');
+    await expect(href.searchParams.get('cursor')).toBe('realm-report-window');
   },
 };
 

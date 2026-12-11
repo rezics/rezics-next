@@ -102,7 +102,7 @@ function Recovery({ initial = 'discovery', long = false }: { initial?: Scenario;
             stream: scenario === 'following' ? 'following' : 'home',
             ...(scenario === 'continuation' ? { cursor: 'prepared-next-page' } : {}),
             ...(filtered && kind ? { kind: 'prepared-kind' } : {}),
-            ...(filtered && other ? { spaceId: 'prepared-space' } : {}),
+            ...(filtered && other ? { realmId: 'prepared-space' } : {}),
           }}
           activeFilters={
             filtered
@@ -147,9 +147,9 @@ function Recovery({ initial = 'discovery', long = false }: { initial?: Scenario;
               Prepared kind control
             </Button>
           }
-          spaceControl={
+          realmControl={
             <Button type="button" variant="outline" size="sm" onClick={() => setOther(false)}>
-              Prepared Space control
+              Prepared Realm control
             </Button>
           }
           onSelect={(stream) => {

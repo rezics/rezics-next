@@ -15,7 +15,7 @@ const bookId = '00000000-0000-4000-8000-000000000981';
 const authorId = '00000000-0000-4000-8000-000000000982';
 const collectionId = '00000000-0000-4000-8000-000000000983';
 const reviewId = '00000000-0000-4000-8000-000000000984';
-const spaceId = '00000000-0000-4000-8000-000000000985';
+const realmExampleId = '00000000-0000-4000-8000-000000000985';
 const releaseId = '00000000-0000-7000-8000-000000000986';
 const bookTitle = 'The Quiet Harbours Atlas';
 const bookCover = {
@@ -100,16 +100,19 @@ const reviewHit = {
     },
   },
 } satisfies PublicDiscoveryHit;
-const spaceHit = {
-  key: { owner: 'community', kind: 'space', route: 0, id: spaceId },
+const realmHit = {
+  key: { owner: 'community', kind: 'realm', route: 0, id: realmExampleId },
   summary: {
-    kind: 'space',
+    kind: 'realm',
     value: {
-      id: spaceId,
+      id: realmExampleId,
       address: 'harbour-readers',
       title: 'Harbour Readers',
       summary: 'A reading group for stories set by the sea.',
-      presentation: { identity: { kind: 'space', id: spaceId, name: 'Harbour Readers' }, avatar: { state: 'none' } },
+      presentation: {
+        identity: { kind: 'realm', id: realmExampleId, name: 'Harbour Readers' },
+        avatar: { state: 'none' },
+      },
     },
   },
 } satisfies PublicDiscoveryHit;
@@ -176,7 +179,7 @@ export const Review: Story = {
   render: () => <DiscoveryPublicRow hit={reviewHit} kind="Review" locale={getLocale()} />,
 };
 export const Space: Story = {
-  render: () => <DiscoveryPublicRow hit={spaceHit} kind="Space" locale={getLocale()} />,
+  render: () => <DiscoveryPublicRow hit={realmHit} kind="Realm" locale={getLocale()} />,
 };
 
 const release: ReleaseSearchCard = {
@@ -209,7 +212,7 @@ export const RealmAuthor: Story = {
       fields={{ realm: 'harbour-readers', author: 'mira', kind: 'review' }}
       result={{
         state: 'ready',
-        realmId: spaceId,
+        realmId: realmExampleId,
         realmTitle: 'Harbour Readers',
         handle: 'mira',
         entries: [

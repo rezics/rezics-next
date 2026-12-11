@@ -89,24 +89,13 @@ export async function nativeContentRequest(
 export async function createRealmAssetHome(system: ContentSystem): Promise<RealmAssetHome> {
   await bootstrapRelease(system.database.pool, bundledRelease);
   const suffix = crypto.randomUUID();
-  const spaceResponse = await nativeContentRequest(
-    system,
-    system.actors.author,
-    'POST',
-    '/v1/spaces',
-    { title: `Realm asset collection ${suffix}` },
-    `realm-asset-space-${suffix}`,
-  );
-  const space = spaceResponse.body?.space as { spaceId?: unknown } | undefined;
-  if (spaceResponse.response.status !== 201 || typeof space?.spaceId !== 'string')
-    throw new Error(`Native Realm collection Space setup failed (${spaceResponse.response.status})`);
   const realmResponse = await nativeContentRequest(
     system,
     system.actors.author,
     'POST',
     '/v1/realms',
     {
-      spaceId: space.spaceId,
+
       title: `Realm asset collection ${suffix}`,
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,
@@ -293,8 +282,6 @@ export async function seedRealmMediaPressure(
 type HistoryRecord = Readonly<{
   route: number;
   realmId: string;
-  spaceId: string;
-  spaceRevisionId: string;
   claimRevisionId: string;
   clearRevisionId: string;
   mediaId: string;
@@ -318,13 +305,9 @@ export async function seedRetainedClaimHistory(
     hotShare: 1,
     rows({ ordinal }: { readonly ordinal: number }) {
       const realmId = newId(options.route);
-      let spaceId = newId(options.route);
-      while (spaceId === realmId) spaceId = newId(options.route);
       const record: HistoryRecord = {
         route: options.route,
         realmId,
-        spaceId,
-        spaceRevisionId: newId(options.route),
         claimRevisionId: newId(options.route),
         clearRevisionId: newId(options.route),
         mediaId: newId(options.route),
@@ -334,34 +317,12 @@ export async function seedRetainedClaimHistory(
       const reservationRequestId = `${options.prefix}:history:${ordinal}:${crypto.randomUUID()}`;
       const digest = createHash('sha256').update(`${reservationRequestId}:source`).digest('hex');
       return {
-        'community.space': [
-          {
-            route: options.route,
-            space_id: record.spaceId,
-            state: 'active',
-            head_revision_id: record.spaceRevisionId,
-            created_at: REALM_COLLECTION_BASE,
-            creator: options.uploaderId,
-          },
-        ],
-        'community.space_revision': [
-          {
-            route: options.route,
-            space_id: record.spaceId,
-            revision_id: record.spaceRevisionId,
-            predecessor: null,
-            address: null,
-            title: 'Retained claim history fixture',
-            summary: '',
-            created_at: REALM_COLLECTION_BASE,
-            author: options.uploaderId,
-          },
-        ],
+
         'community.realm': [
           {
             route: options.route,
             realm_id: record.realmId,
-            space_id: record.spaceId,
+
             state: 'active',
             visibility: 'protected',
             context_id: GLOBAL_CONTEXT,

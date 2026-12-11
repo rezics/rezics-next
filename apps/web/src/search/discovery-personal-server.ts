@@ -48,11 +48,11 @@ export async function readBoundDiscoveryPage(
           ...state.page,
           collectionFollows: { state: 'unavailable', reason: 'native' },
           accountFollows: { state: 'unavailable', reason: 'native' },
-          ...(state.page.spaceEntries
+          ...(state.page.realmEntries
             ? {
-                spaceEntries: {
-                  ...state.page.spaceEntries,
-                  rows: state.page.spaceEntries.rows.map((row) => ({
+                realmEntries: {
+                  ...state.page.realmEntries,
+                  rows: state.page.realmEntries.rows.map((row) => ({
                     ...row,
                     follow: { state: 'unavailable' as const },
                   })),

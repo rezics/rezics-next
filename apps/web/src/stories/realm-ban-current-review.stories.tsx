@@ -42,7 +42,7 @@ const page: BanReadState = {
   page: {
     items: [episode(accountId), episode('01a17a3b-70ea-712a-9ff7-81fc6a9381b9', true)],
     next: null,
-    context: { state: 'available', spaceId: realmId, spaceTitle: 'Quiet Novel Club', realmTitle: 'Reading Realm' },
+    context: { state: 'available', realmTitle: 'Reading Realm' },
     viewer: {
       accountId: moderatorId,
       clientId: 'web',
@@ -82,7 +82,7 @@ type Story = StoryObj<typeof meta>;
 
 export const ErasedModeratorKeepsBanVisible: Story = {
   render: () => (
-    <PatternStory visitor="Signed In" path="/spaces/quiet-novel-club">
+    <PatternStory visitor="Signed In" path="/realms/by-address/quiet-novel-club">
       <AppShell>
         <RealmBansControl
           realmId={realmId}
@@ -120,7 +120,7 @@ export const UnavailableInspection: Story = {
 
 export const DeniedInspection: Story = {
   render: () => (
-    <PatternStory visitor="Signed In" path="/spaces/quiet-novel-club">
+    <PatternStory visitor="Signed In" path="/realms/by-address/quiet-novel-club">
       <AppShell>
         <RealmBansControl
           realmId={realmId}
@@ -149,7 +149,7 @@ export const DeniedInspection: Story = {
 /** Composed observations use the installed client shape; transport verification remains separate. */
 export const CurrentSelectedEpisode: Story = {
   render: () => (
-    <PatternStory visitor="Signed In" path="/spaces/quiet-novel-club">
+    <PatternStory visitor="Signed In" path="/realms/by-address/quiet-novel-club">
       <AppShell>
         <RealmBansControl
           realmId={realmId}
@@ -179,7 +179,7 @@ export const CurrentSelectedEpisode: Story = {
 
 export const SelectedAccountAbsent: Story = {
   render: () => (
-    <PatternStory visitor="Signed In" path="/spaces/quiet-novel-club">
+    <PatternStory visitor="Signed In" path="/realms/by-address/quiet-novel-club">
       <AppShell>
         <RealmBansControl
           realmId={realmId}
@@ -242,7 +242,7 @@ function IndependentUnbanRecovery() {
     };
   }, []);
   return (
-    <PatternStory visitor="Signed In" path="/spaces/quiet-novel-club">
+    <PatternStory visitor="Signed In" path="/realms/by-address/quiet-novel-club">
       <AppShell>
         <RealmBansControl realmId={realmId} initial={page} ready {...boundary} />
       </AppShell>
@@ -267,7 +267,7 @@ export const UncertainUnbanThenUnavailableList: Story = {
 
 export const SparseBanWindow: Story = {
   render: () => (
-    <PatternStory visitor="Signed In" path="/spaces/quiet-novel-club">
+    <PatternStory visitor="Signed In" path="/realms/by-address/quiet-novel-club">
       <AppShell>
         <RealmBansControl
           realmId={realmId}

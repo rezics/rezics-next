@@ -84,10 +84,8 @@ beforeAll(async () => {
     201,
   );
   subject = concept.subject.id;
-  const space = await value<{ space: { spaceId: string } }>(wire('/v1/spaces', 'POST', { title: 'Offer home' }), 201);
   const realm = await value<{ realm: { realmId: string; headRevisionId: string } }>(
     wire('/v1/realms', 'POST', {
-      spaceId: space.space.spaceId,
       title: 'Offer realm',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,

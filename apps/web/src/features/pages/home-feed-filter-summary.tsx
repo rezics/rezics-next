@@ -5,7 +5,7 @@ import type { Locale } from '../../paraglide/runtime.js';
 
 /** Presentation and actions supplied by the selection owner; labels are never parsed as state. */
 export type HomeFeedFilterSummary = {
-  key: 'kind' | 'space' | 'question';
+  key: 'kind' | 'realm' | 'question';
   label: string;
   value: string;
   lang?: string | undefined;

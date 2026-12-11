@@ -36,12 +36,11 @@ const audience = 'https://api.rezics.test';
 const signing = await generateKeyPair('ES256', { extractable: true });
 const publicJwk = { ...(await exportJWK(signing.publicKey)), kid: 'web-recorder', alg: 'ES256', use: 'sig' };
 const privateJwk = { ...(await exportJWK(signing.privateKey)), kid: 'web-recorder', alg: 'ES256' };
-const boardRoute = 0x4321;
+const globalPlaceId = '00000000-0000-8000-8000-000000000000';
 const threadRoute = 0x1234;
 const ownedThreadRoute = 0x2345;
 const threadAt = '2026-10-24T00:00:00.000Z';
 const postTimes = ['2026-10-24T00:00:00.000Z', '2026-10-24T00:01:00.000Z', '2026-10-24T00:02:00.000Z'] as const;
-const boardTitle = 'Stories of the little prince';
 const threadTitle = 'Letters from B-612';
 const ownedThreadTitle = 'Baobab seedlings: a watering schedule';
 const searchPrefix = 'webrec';
@@ -272,6 +271,7 @@ async function seedThread(
     route: number;
     accountId: string;
     boardId: string;
+    placeId: string;
     title: string;
     at: string;
     times: readonly string[];
@@ -282,8 +282,7 @@ async function seedThread(
   const { newId, partitionOf } = await import(`${kernelBase}/src/route/route.ts`);
   const { runCommand } = await import(`${kernelBase}/src/command/command.ts`);
   const { applyBoardCandidate } = await import(`${kernelBase}/src/content/board-projection.ts`);
-  const { GLOBAL_CONTEXT } = await import(`${kernelBase}/src/semantic/definitions.ts`);
-  const { route, boardId, title, at, times, documents } = input;
+  const { route, boardId, placeId, title, at, times, documents } = input;
   const threadId = newId(route);
   const posts = times.map(() => ({ post: newId(route), revision: newId(route) }));
   const opening = posts[0];
@@ -293,10 +292,9 @@ async function seedThread(
     { partition: partitionOf(route) },
     async (tx: { query: (sql: string, values: readonly unknown[]) => Promise<unknown> }) => {
       await tx.query(
-        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at, publication_place_id, publication_audience_id)
-       VALUES ($1,$2,$3,$4,$5,'published',1,$2,$6,$7,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-        [route, threadId, input.accountId, boardId, title, opening.post, at],
+        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at,publication_place_id,published_at)
+         VALUES ($1,$2,$3,$4,$5,'published',1,$2,$6,$7,$8,$7)`,
+        [route, threadId, input.accountId, boardId, title, opening.post, at, placeId],
       );
       for (const [index, post] of posts.entries()) {
         const document = documents[index];
@@ -340,7 +338,7 @@ async function seedThread(
               itemId: opening.post,
               revisionId: opening.revision,
               actorId: input.accountId,
-              placeId: GLOBAL_CONTEXT,
+              placeId,
               kind: 'discussion',
               subjectIds: documents[0]!.subjectIds,
               activityAt: at,
@@ -356,24 +354,24 @@ async function seedThread(
 
 const realmThreadRoute = 0x4567;
 
-/**
- * Seeds a Realm through the kernel's public API, with one board and one thread inserted like the other recorded
- * ones, and records the reads that name the Realm on a thread page and a board page: the board, the Realm, the board's
- * threads, and the thread with its posts. The recording account holds the platform's governance, so it grants itself
- * the actions that create the Realm.
- */
-async function recordBoardRealm(input: {
+async function recordingDiscussionPolicy(database: Pool, placeId: string): Promise<string> {
+  const { readPublicationPolicy } = await import('../../../services/kernel/src/content/publication-policy.ts');
+  const boardId = await readPublicationPolicy(database, { placeId, kind: 'discussion' }, Date.now() + 30_000);
+  if (!boardId) throw new Error(`The recording place ${placeId} has no published discussion policy.`);
+  return boardId;
+}
+
+/** Record one Realm's native discussion and member projections. */
+async function recordRealmDiscussion(input: {
   origin: string;
   pool: Pool;
   accountId: string;
-  conceptId: string;
-  newId: (route: number) => string;
   documents: readonly ValidatedDocument[];
 }): Promise<Map<string, JsonObject>> {
   const { origin, accountId } = input;
   const token = await libraryToken(
     accountId,
-    'access:grant context:create context:read space:create space:manage realm:create realm:read realm:join realm:participate',
+    'access:grant context:create context:read realm:create realm:read realm:join realm:participate',
   );
   const send = async (method: 'GET' | 'POST', path: string, body?: unknown): Promise<JsonObject> => {
     const key = JSON.stringify(Bun.randomUUIDv7());
@@ -395,7 +393,7 @@ async function recordBoardRealm(input: {
   await send('POST', '/v1/grants', {
     resource: { route: 0, id: '00000000-0000-8000-8000-000000000000' },
     subject: { kind: 'account', id: accountId },
-    actions: ['context:create', 'space:create', 'realm:create'],
+    actions: ['context:create', 'realm:create'],
     valid: '(,)',
   });
   const created = async (path: string, body: unknown, field: string, idField: string): Promise<string> => {
@@ -404,15 +402,10 @@ async function recordBoardRealm(input: {
     return value;
   };
   const contextId = await created('/v1/contexts', { labels: { en: 'Reading circles' } }, 'context', 'id');
-  const spaceId = await created(
-    '/v1/spaces',
-    { title: 'Little Prince Readers', summary: 'Readers of one short book.' },
-    'space',
-    'spaceId',
-  );
+
   const realmId = await created(
     '/v1/realms',
-    { spaceId, title: 'Little Prince Readers', summary: 'Readers of one short book.', visibility: 'public', contextId },
+    { title: 'Little Prince Readers', summary: 'Readers of one short book.', visibility: 'public', contextId },
     'realm',
     'realmId',
   );
@@ -454,19 +447,12 @@ async function recordBoardRealm(input: {
   } finally {
     membershipConnection.release();
   }
-  // The board is inserted like the other recorded boards, in the route of its Realm. The route of an id is its
-  // eleventh and twelfth bytes.
-  const route = Number.parseInt(realmId.slice(24, 28), 16);
-  const boardId = input.newId(route);
-  await input.pool.query(
-    `INSERT INTO content.board(route,board_id,realm_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-     VALUES ($1,$2,$3,$4,$5,'published',1,$2)`,
-    [route, boardId, realmId, input.conceptId, 'Reading room'],
-  );
+  const boardId = await recordingDiscussionPolicy(input.pool, realmId);
   const { threadId } = await seedThread(input.pool, {
     route: realmThreadRoute,
     accountId,
     boardId,
+    placeId: realmId,
     title: 'Which edition should I start with?',
     at: threadAt,
     times: postTimes.slice(0, 2),
@@ -474,15 +460,14 @@ async function recordBoardRealm(input: {
   });
   const recorded = new Map<string, JsonObject>();
   for (const [name, path] of [
-    ['board-realm', `/v1/audiences/${boardId}`],
     ['board-realm-realm', `/v1/realms/${realmId}`],
-    ['board-realm-threads', `/v1/audiences/${boardId}/threads`],
+    ['board-realm-threads', `/v1/publication-places/${realmId}/threads?kind=discussion`],
     ['board-realm-thread', `/v1/threads/${threadId}`],
     ['board-realm-thread-posts', `/v1/threads/${threadId}/posts`],
   ] as const)
     recorded.set(name, await send('GET', path));
-  const board = objectBody(recorded.get('board-realm')?.board, 'board-realm board');
-  if (board.realmId !== realmId) throw new Error(`The recorded board names ${String(board.realmId)}, not ${realmId}.`);
+  const thread = objectBody(recorded.get('board-realm-thread')?.thread, 'Realm discussion thread');
+  if (thread.placeId !== realmId) throw new Error('The recorded discussion does not belong to its Realm.');
   const personal = await retryOverloaded(() =>
     fetch(new URL('/v1/me/realms', origin), {
       headers: { authorization: `Bearer ${token}` },
@@ -1292,7 +1277,6 @@ async function main(): Promise<void> {
   );
   if (only.length === 1 && only[0] === 'my-realms') {
     if (!pool) throw new Error('Database pool is not open.');
-    const { newId } = await import(`${kernelBase}/src/route/route.ts`);
     const { validateContentDocument } = await import(`${kernelBase}/src/content/document.ts`);
     const documents = [
       validateContentDocument(
@@ -1304,12 +1288,10 @@ async function main(): Promise<void> {
         blocks([paragraph('edition-answer', [text('Start with the one you can find; they all have the fox.')])]),
       ),
     ];
-    const pages = await recordBoardRealm({
+    const pages = await recordRealmDiscussion({
       origin,
       pool,
       accountId,
-      conceptId: fable,
-      newId,
       documents,
     });
     const response = pages.get('my-realms');
@@ -1382,7 +1364,6 @@ async function main(): Promise<void> {
   ];
   if (!pool) throw new Error('Database pool is not open.');
   const database = pool;
-  const { newId } = await import(`${kernelBase}/src/route/route.ts`);
   const { validateContentDocument } = await import(`${kernelBase}/src/content/document.ts`);
   const documents = [
     blocks([
@@ -1408,16 +1389,12 @@ async function main(): Promise<void> {
     ]),
     blocks([paragraph('rose', [text('The rose was unique', [{ type: 'spoiler' }])])]),
   ].map((input) => validateContentDocument(input));
-  const boardId = newId(boardRoute);
-  await database.query(
-    `INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-     VALUES ($1,$2,$3,$4,'published',1,$2)`,
-    [boardRoute, boardId, subjectId, boardTitle],
-  );
+  const boardId = await recordingDiscussionPolicy(database, globalPlaceId);
   const { threadId, openingPostId } = await seedThread(database, {
     route: threadRoute,
     accountId,
     boardId,
+    placeId: globalPlaceId,
     title: threadTitle,
     at: threadAt,
     times: postTimes,
@@ -1582,8 +1559,7 @@ async function main(): Promise<void> {
     if (recorded.get('missing-subject-page')?.code !== 'not_found')
       throw new Error(`missing-subject-page is not not_found: ${JSON.stringify(recorded.get('missing-subject-page'))}`);
   }
-  await expectStatus('board', `/v1/audiences/${boardId}`, 200);
-  await expectStatus('board-threads', `/v1/audiences/${boardId}/threads`, 200);
+  await expectStatus('board-threads', `/v1/publication-places/${globalPlaceId}/threads?kind=discussion`, 200);
   await expectStatus('thread', `/v1/threads/${threadId}`, 200);
   await expectStatus('thread-posts', `/v1/threads/${threadId}/posts`, 200);
 
@@ -1607,6 +1583,7 @@ async function main(): Promise<void> {
     route: ownedThreadRoute,
     accountId,
     boardId,
+    placeId: globalPlaceId,
     title: ownedThreadTitle,
     at: threadAt,
     times: postTimes.slice(0, 2),
@@ -1625,12 +1602,10 @@ async function main(): Promise<void> {
       ]),
       blocks([paragraph('edition-answer', [text('Start with the one you can find; they all have the fox.')])]),
     ].map((input) => validateContentDocument(input));
-    for (const [name, body] of await recordBoardRealm({
+    for (const [name, body] of await recordRealmDiscussion({
       origin,
       pool: database,
       accountId,
-      conceptId: fable,
-      newId,
       documents: realmDocuments,
     }))
       recorded.set(name, body);
@@ -1641,7 +1616,7 @@ async function main(): Promise<void> {
   const threads = threadPage?.threads;
   const pagePosts = postPage?.posts;
   if (!Array.isArray(threads) || threads.length !== 1 || threadPage?.next !== null)
-    throw new Error(`Board thread page should contain one thread and no cursor: ${JSON.stringify(threadPage)}`);
+    throw new Error(`Global discussion page should contain one thread and no cursor: ${JSON.stringify(threadPage)}`);
   if (!Array.isArray(pagePosts) || pagePosts.length !== 3 || postPage?.next !== null)
     throw new Error(`Thread post page should contain three posts and no cursor: ${JSON.stringify(postPage)}`);
   const serializedPosts = JSON.stringify(pagePosts);

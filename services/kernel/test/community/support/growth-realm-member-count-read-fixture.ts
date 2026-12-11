@@ -40,24 +40,13 @@ export async function openRealmMemberCountReadFixture(): Promise<RealmMemberCoun
     const partition = partitionOf(route);
 
     async function createRealm(title: string, visibility: 'public' | 'protected' = 'public'): Promise<string> {
-      const space = await responseJson<{ space: { spaceId: string } }>(
-        await driver!.request({
-          method: 'POST',
-          path: '/v1/spaces',
-          actor: accounts.owner,
-          key: JSON.stringify(crypto.randomUUID()),
-          body: { title },
-        }),
-        201,
-        'Create Realm home Space',
-      );
       const realm = await responseJson<{ realm: { realmId: string } }>(
         await driver!.request({
           method: 'POST',
           path: '/v1/realms',
           actor: accounts.owner,
           key: JSON.stringify(crypto.randomUUID()),
-          body: { spaceId: space.space.spaceId, title, visibility, contextId: accounts.contextId },
+          body: { title, visibility, contextId: accounts.contextId },
         }),
         201,
         'Create Realm home',

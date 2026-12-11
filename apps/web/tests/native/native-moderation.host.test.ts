@@ -182,8 +182,14 @@ async function visitReportRoute(
   return document;
 }
 
-async function openReportTargetMenu(page: Page, name: string, label: string, ssr: BrowserResponse | null) {
-  const actions = page.getByRole('button', { name, exact: true }).and(page.locator(':enabled'));
+async function openReportTargetMenu(
+  page: Page,
+  name: string,
+  label: string,
+  ssr: BrowserResponse | null,
+  scope: Page | Locator = page,
+) {
+  const actions = scope.getByRole('button', { name, exact: true }).and(page.locator(':enabled'));
   const item = page.getByRole('menuitem', { name: label, exact: true });
   const snapshot = () =>
     page
@@ -348,7 +354,7 @@ nativeTest('a catalogue moderator finds the Global reports queue through the sta
 });
 
 nativeTest(
-  'readable Board, Space and Realm pages submit their exact target and serve scoped reports and receipts',
+  'readable Board and Realm pages submit their exact target and community queues keep Space reports separate',
   240_000,
   async () => {
     const current = fixture!;
@@ -367,14 +373,7 @@ nativeTest(
       },
       {
         path: `/en/realms/${current.realmId}`,
-        name: 'Space actions',
-        label: 'Report this Space',
-        kind: 'space',
-        id: current.spaceId,
-      },
-      {
-        path: `/en/realms/${current.realmId}`,
-        name: 'Realm actions',
+        name: 'More actions',
         label: 'Report this Realm',
         kind: 'realm',
         id: current.realmId,
@@ -382,12 +381,35 @@ nativeTest(
     ] as const;
     const receipts = new Map<'board' | 'space' | 'realm', string>();
     try {
+      const spaceReport = await nativeJson<{ reportId: string }>(
+        await current.stack.kernel(
+          '/v1/reports',
+          {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              'idempotency-key': JSON.stringify(crypto.randomUUID()),
+            },
+            body: JSON.stringify({
+              target: { kind: 'space', id: current.spaceId },
+              reason: 'spam',
+              botToken: nativeReportTurnstileToken,
+            }),
+          },
+          'moderation-alice',
+        ),
+        '/v1/reports',
+      );
+      receipts.set('space', spaceReport.reportId);
       for (const { path, name, label, kind, id } of cases) {
-        const actions = page.getByRole('button', { name, exact: true }).and(page.locator(':enabled'));
+        const header = kind === 'board' ? page : page.locator('[data-slot="community-home-actions"]');
+        const actions = header.getByRole('button', { name, exact: true }).and(page.locator(':enabled'));
         const document = await visitReportRoute(page, current.stack.web + path, actions);
-        const reportAction = await openReportTargetMenu(page, name, label, document);
+        const reportAction = await openReportTargetMenu(page, name, label, document, header);
         if (kind === 'board') {
           bunExpect(await page.getByRole('menuitem', { name: 'Moderator workbench', exact: true }).count()).toBe(0);
+        } else {
+          bunExpect(await page.getByRole('menuitem', { name: 'Report this Space', exact: true }).count()).toBe(0);
         }
         await reportAction.press('Enter');
         const dialog = page.getByRole('dialog', { name: label });

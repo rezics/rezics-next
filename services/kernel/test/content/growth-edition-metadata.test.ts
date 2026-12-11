@@ -64,7 +64,7 @@ function binding(f: EditionMetadataFixture, key: EditionKey, rows: readonly SqlE
     expect(chains.filter((row) => row.parameters.includes(id)).length).toBeGreaterThanOrEqual(2);
   for (const [relation, id] of [
     ['community.realm', f.realmId],
-    ['community.space', f.spaceId],
+
   ] as const) {
     const probes = rows.filter((row) => row.statement.includes(relation) && row.parameters.includes(id));
     expect(probes.length).toBeGreaterThanOrEqual(2);
@@ -84,7 +84,7 @@ function indexed(name: string, samples: readonly ReportSample[]) {
     'content.revision',
     'content.board',
     'community.realm',
-    'community.space',
+
     'semantic.subject',
     'access.resource_grant',
   ];

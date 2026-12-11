@@ -9,8 +9,8 @@ import {
 } from '../search/collection-discovery.ts';
 import { DiscoveryReviewFrontierError, DiscoveryReviewInvalidationPendingError } from '../search/operation-outcomes.ts';
 import { createReviewDiscoveryAdapter } from '../search/review-discovery.ts';
-import type { SpaceDiscoveryAdapter } from '../search/space-discovery.ts';
-import type { IndexedSpace, SpaceDiscoverySummary } from '../community/index.ts';
+import type { RealmDiscoveryAdapter } from '../search/realm-discovery.ts';
+import type { IndexedRealm, RealmDiscoverySummary } from '../community/index.ts';
 import {
   REVIEW_DISCOVERY_PAGE_LIMIT,
   ReviewDiscoverySourceError,
@@ -64,23 +64,23 @@ const DISCOVERY_OWNER_METADATA = {
     },
     icon: 'message-square',
   },
-  space: {
-    id: 'space',
+  realm: {
+    id: 'realm',
     labels: {
-      de: 'Spaces',
-      en: 'Spaces',
-      es: 'Espacios',
-      fr: 'Espaces',
-      ja: 'スペース',
-      ko: '스페이스',
-      'zh-Hans': '空间',
-      'zh-Hant': '空間',
+      de: 'Communitys',
+      en: 'Realms',
+      es: 'Comunidades',
+      fr: 'Communautés',
+      ja: 'コミュニティ',
+      ko: '커뮤니티',
+      'zh-Hans': '社区',
+      'zh-Hant': '社群',
     },
     icon: 'users',
   },
 } as const;
 
-function metadataKey(owner: 'commerce' | 'content', kind: 'collection' | 'review' | 'space', id: string) {
+function metadataKey(owner: 'commerce' | 'content', kind: 'collection' | 'review' | 'realm', id: string) {
   const route = routeOf(id);
   if (route === null) throw new TypeError(`Invalid native ${kind} identity`);
   return { owner, kind, route, id } as SecondScopeDiscoveryKey;
@@ -88,7 +88,7 @@ function metadataKey(owner: 'commerce' | 'content', kind: 'collection' | 'review
 
 function requestedKeys(
   owner: 'commerce' | 'content',
-  kind: 'collection' | 'review' | 'space',
+  kind: 'collection' | 'review' | 'realm',
   partition: number,
   ids: readonly string[],
 ): SecondScopeDiscoveryKey[] {
@@ -142,17 +142,17 @@ function reviewRecords(partition: number, position: bigint, reviews: readonly In
   return records;
 }
 
-function spaceRecords(partition: number, position: bigint, spaces: readonly IndexedSpace[]) {
-  return spaces.map((space): SecondScopeDiscoveryRecord => {
-    const key = metadataKey('content', 'space', space.id);
-    if (partitionOf(key.route) !== partition) throw new TypeError('Space source returned a foreign partition key');
+function realmRecords(partition: number, position: bigint, realms: readonly IndexedRealm[]) {
+  return realms.map((realm): SecondScopeDiscoveryRecord => {
+    const key = metadataKey('content', 'realm', realm.id);
+    if (partitionOf(key.route) !== partition) throw new TypeError('Realm source returned a foreign partition key');
     return {
       key,
       revision: position,
-      sourceVersion: space.revision,
-      names: [space.name],
-      descriptions: [space.description],
-      nameSort: space.name,
+      sourceVersion: realm.revision,
+      names: [realm.name],
+      descriptions: [realm.description],
+      nameSort: realm.name,
     };
   });
 }
@@ -334,11 +334,11 @@ function createReviewPopulationProducer(
   };
 }
 
-function createSpacePopulationProducer(adapter: SpaceDiscoveryAdapter): DiscoveryMetadataProducer {
+function createRealmPopulationProducer(adapter: RealmDiscoveryAdapter): DiscoveryMetadataProducer {
   const readEmptyPositions = adapter.source.readEmptyPositions;
   const readEmptyFirstPages = adapter.source.readEmptyFirstPages;
   return {
-    kind: 'space',
+    kind: 'realm',
     owner: 'content',
     ...(readEmptyPositions && { readEmptyPositions }),
     ...(readEmptyFirstPages && {
@@ -351,23 +351,23 @@ function createSpacePopulationProducer(adapter: SpaceDiscoveryAdapter): Discover
       return adapter.source.dependencies();
     },
     async page(partition, after, continuation, limit) {
-      if (continuation !== null) throw new TypeError('Space discovery does not use an opaque continuation');
+      if (continuation !== null) throw new TypeError('Realm discovery does not use an opaque continuation');
       const page = await adapter.source.page(partition, after, limit);
       return {
         position: page.position,
         next: page.next,
         continuation: null,
-        keys: page.spaces.map((space) => metadataKey('content', 'space', space.id)),
-        records: spaceRecords(partition, page.position, page.spaces),
+        keys: page.realms.map((realm) => metadataKey('content', 'realm', realm.id)),
+        records: realmRecords(partition, page.position, page.realms),
       };
     },
     async read(partition, ids) {
-      const keys = requestedKeys('content', 'space', partition, ids);
+      const keys = requestedKeys('content', 'realm', partition, ids);
       const snapshot = await adapter.source.read(partition, ids);
       return {
         position: snapshot.position,
         keys,
-        records: spaceRecords(partition, snapshot.position, snapshot.spaces),
+        records: realmRecords(partition, snapshot.position, snapshot.realms),
       };
     },
     async position(partition) {
@@ -385,7 +385,7 @@ export type DiscoveryOwnerCompositionInput = Readonly<{
   collectionSource: CollectionDiscoverySource;
   reviewSource?: ReviewDiscoverySource;
   nativeReviewSource?: NativeReviewDiscoverySource;
-  space: SpaceDiscoveryAdapter;
+  realm: RealmDiscoveryAdapter;
 }>;
 
 export function createDiscoveryOwnerAdapters(config: DiscoveryOwnerCompositionInput): DiscoveryOwnerAdapters {
@@ -401,7 +401,7 @@ export function createDiscoveryOwnerAdapters(config: DiscoveryOwnerCompositionIn
   );
   const reviewSource = config.reviewSource ?? config.nativeReviewSource;
   const review = createReviewDiscoveryAdapter(reviewSource);
-  const space = config.space;
+  const realm = config.realm;
   const ownerContext = (context: DiscoveryReadContext) => ({ deadline: context.deadline });
   const reviewSlot = review
     ? {
@@ -414,55 +414,53 @@ export function createDiscoveryOwnerAdapters(config: DiscoveryOwnerCompositionIn
         },
       }
     : { readiness: 'unavailable' as const };
-  const spaceSlot = {
+  const realmSlot = {
     readiness: 'ready' as const,
     adapter: {
       owner: 'content' as const,
-      kind: 'space' as const,
-      metadata: DISCOVERY_OWNER_METADATA.space,
+      kind: 'realm' as const,
+      metadata: DISCOVERY_OWNER_METADATA.realm,
       async readCurrent(
         ids: readonly string[],
         context: DiscoveryReadContext,
-      ): Promise<ReadonlyMap<string, DiscoveryOwnerMetadataSummary<'space'>>> {
-        if (!Array.isArray(ids) || ids.length > 200) throw new RangeError('Space current read exceeds 200 identities');
-        const before = await space.source.dependencies();
+      ): Promise<ReadonlyMap<string, DiscoveryOwnerMetadataSummary<'realm'>>> {
+        if (!Array.isArray(ids) || ids.length > 200) throw new RangeError('Realm current read exceeds 200 identities');
+        const before = await realm.source.dependencies();
         if (before.state !== 'ready')
           throw new DiscoveryProducerCoverageError({
             missingKinds: [],
-            unsupportedKinds: ['space'],
+            unsupportedKinds: ['realm'],
             duplicateKinds: [],
           });
-        const summaries = new Map<string, SpaceDiscoverySummary>();
+        const summaries = new Map<string, RealmDiscoverySummary>();
         for (let offset = 0; offset < ids.length; offset += 100) {
-          const batch = await space.hydrate(ids.slice(offset, offset + 100), ownerContext(context));
+          const batch = await realm.hydrate(ids.slice(offset, offset + 100), ownerContext(context));
           for (const [id, summary] of batch) summaries.set(id, summary);
         }
         const partitions = new Map<number, string[]>();
         for (const id of ids) {
           const route = routeOf(id);
-          if (route === null) throw new TypeError('Invalid Space discovery identity');
+          if (route === null) throw new TypeError('Invalid Realm discovery identity');
           const partition = partitionOf(route);
           const group = partitions.get(partition) ?? [];
           group.push(id);
           partitions.set(partition, group);
         }
-        const current = new Map<string, DiscoveryOwnerMetadataSummary<'space'>>();
+        const current = new Map<string, DiscoveryOwnerMetadataSummary<'realm'>>();
         for (const [partition, group] of partitions) {
           for (let offset = 0; offset < group.length; offset += 100) {
             const batch = group.slice(offset, offset + 100);
-            const snapshot = await space.source.read(partition, batch);
-            for (const native of snapshot.spaces) {
+            const snapshot = await realm.source.read(partition, batch);
+            for (const native of snapshot.realms) {
               const summary = summaries.get(native.id);
               if (
                 !summary ||
                 summary.address !== native.address ||
                 summary.title !== native.title ||
-                summary.realmTitle !== native.realmTitle ||
-                summary.realmId !== native.realmId ||
                 summary.name !== native.name ||
                 summary.description !== native.description
               )
-                throw new TypeError('Current Space discovery presentation changed');
+                throw new TypeError('Current Realm discovery presentation changed');
               current.set(native.id, {
                 id: native.id,
                 title: summary.title,
@@ -470,16 +468,14 @@ export function createDiscoveryOwnerAdapters(config: DiscoveryOwnerCompositionIn
                 revision: native.revision,
                 sourcePosition: snapshot.position.toString(),
                 address: summary.address,
-                realmId: summary.realmId,
-                realmTitle: summary.realmTitle,
               });
             }
           }
         }
-        if (!isDeepStrictEqual(before, await space.source.dependencies()))
+        if (!isDeepStrictEqual(before, await realm.source.dependencies()))
           throw new DiscoveryProducerCoverageError({
             missingKinds: [],
-            unsupportedKinds: ['space'],
+            unsupportedKinds: ['realm'],
             duplicateKinds: [],
           });
         return current;
@@ -492,12 +488,12 @@ export function createDiscoveryOwnerAdapters(config: DiscoveryOwnerCompositionIn
       reviewSource,
       config.reviewSource === undefined && reviewSource !== undefined,
     ),
-    space: createSpacePopulationProducer(space),
+    realm: createRealmPopulationProducer(realm),
   });
   return Object.freeze({
     collection: collection.registration,
     review: reviewSlot,
-    space: spaceSlot,
+    realm: realmSlot,
     metadataProducers,
   });
 }

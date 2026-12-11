@@ -1,3 +1,4 @@
+import { createServerFn } from '@tanstack/react-start';
 import type { VerificationConfig } from './contract/contribution-actions';
 
 export function reportVerificationConfig(config: {
@@ -11,3 +12,9 @@ export function reportVerificationConfig(config: {
       'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
   };
 }
+
+/** Public widget settings shared by a list of reportable resources. */
+export const readReportVerification = createServerFn({ method: 'GET' }).handler(async () => {
+  const { env } = await import('cloudflare:workers');
+  return reportVerificationConfig(env as Parameters<typeof reportVerificationConfig>[0]);
+});

@@ -11,7 +11,7 @@ function isReportLease(lease: OperationLease<ContributionOperation> | undefined)
   return lease?.operation === 'report';
 }
 
-/** Compose report advice with the bound PostActions owner; that owner retains private report text. */
+/** Compose report advice with the bound ResourceMoreActions owner; that owner retains private report text. */
 export function ContributionReport({
   presentation,
   canonicalHref,
@@ -19,7 +19,7 @@ export function ContributionReport({
   refreshAdvice,
 }: {
   presentation: ContributionPresentation;
-  /** The original native destination, used by PostActions for copy and report context. */
+  /** The original native destination, used by ResourceMoreActions for copy and report context. */
   canonicalHref: string;
   verification: VerificationConfig;
   refreshAdvice?: (() => Promise<void>) | undefined;

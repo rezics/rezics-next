@@ -594,7 +594,7 @@ other reporter identity, transaction metadata or moderation action. Open and fol
 exact case GET; follow is advice to revisit its current outcome, never a subscription.
 
 Decision: My reports uses a fixed raw page of 20 and one optional exact own selection alongside it; selection never moves the raw frontier. Installation certifies a sealed migration cut; later creations use the registered native locator effect.
-Decision: Realm and Space target labels follow their current native read titles and link to their existing GET routes.
+Decision: Realm target labels use the current native title and link to the Realm GET route.
 
 The existing reporter-home inventory retains its primary key for account erasure. Its received-time index
 adds chronological traversal with report ID as the raw tie-breaker; report IDs themselves are derived and
@@ -699,8 +699,7 @@ cursor, and an optional permitted exact selection. It must not be presented as a
 The Web Reports route consumes this endpoint through the installed generated client, retains one replacement page,
 confirms an exact selected report and returns through its fixed localized status link. The native page remains
 bearer-authenticated, account-owned and private/no-store; no viewer operation grant is required. Realm summaries use
-current Realm reads and link to `/v1/realms/{id}`; Space summaries use the current Space reader and link to
-`/v1/spaces/{id}`. Post labels use the compact native header disclosure, including every readable reply ancestor,
+current Realm reads and link to `/v1/realms/{id}`. Post labels use the compact native header disclosure, including every readable reply ancestor,
 without loading post bodies solely for a label. Mounted native execution, installation/race/three-scale evidence and
 phone/desktop consumer review remain controller acceptance.
 
@@ -725,16 +724,16 @@ The installed Community target variants use the same closed entry shape as the p
 
 ```json
 {
-  "target": { "kind": "space", "id": "22222222-2222-8222-8222-222222222222" },
+  "target": { "kind": "realm", "id": "22222222-2222-8222-8222-222222222222" },
   "targetSummary": {
     "state": "available",
-    "label": "Public Space",
-    "href": "/v1/spaces/22222222-2222-8222-8222-222222222222"
+    "label": "Public Realm",
+    "href": "/v1/realms/22222222-2222-8222-8222-222222222222"
   },
   "actions": {
     "target": {
       "method": "GET",
-      "href": "/v1/spaces/22222222-2222-8222-8222-222222222222"
+      "href": "/v1/realms/22222222-2222-8222-8222-222222222222"
     }
   }
 }
@@ -774,7 +773,7 @@ The installed Community target variants use the same closed entry shape as the p
 
 - Touches: native `readBoards`, `discloseThreads`, `readCurrentSubjectSummaries` with final verification,
   and exact `readPost` for reported replies. Post locations use represented-home route/ID batches. Shared
-  native producers retain Realm/Space, board, subject, account, grant, ban and ancestry decisions.
+  native producers retain Realm, board, subject, account, grant, ban and ancestry decisions.
 - Bound: T<=21 distinct targets per round; at most T boards, T threads, T posts and T subjects, with
   redirect witnesses bounded by the native subject producer. Each post has the existing maximum 33-node
   ancestor chain. Native first-post/post document bytes and community/subject display dependencies count
@@ -824,7 +823,7 @@ A batch contains 1–8 candidates, copied at entry, under one actual actor, fixe
 work root. Preparation observes current authority; one `finish` repeats it against the same signatures and
 rechecks the exact source. Calling finish again within its deadline returns the same promise; an expired or mutated-principal handle returns unknown without another round. Every home is
 released before another is checked out. There are two disclosure rounds (three thread snapshots and four board snapshots), at most 33 native post ancestors per
-source round, one current revision, one board, one Realm/Space binding, and one original terminal Subject.
+source round, one current revision, one board, one Realm binding, and one original terminal Subject.
 Only metadata is read: no bodies, history ranges, Realm board enumeration, refill, global generation or table
 scan. Native statements, transaction/partition work and existing Access producers debit the supplied root;
 a missing producer refuses the attempt. The deadline is capped at the caller root's existing deadline.
@@ -837,7 +836,7 @@ Decision: install Realm community, exact disclosure and Subject search together 
 currentness without claiming positive default-journey proof or adding stories.
 
 The existing facade entries delegate to this bound application. HTTP `createKernel` and `composition/content.ts`
-bind Community's current Realm/Space evidence, Semantic's independent exact terminal Subject evidence and Search's
+bind Community's current Realm evidence, Semantic's independent exact terminal Subject evidence and Search's
 native work bridge through their public adapter entries. Application code consumes Content-owned ports only.
 Publication advice supplies no global ownership; Realm never becomes Zone. Current carrier disclosure and the
 original/terminal association remain native owner decisions. The original request, Pool and deadline pass unchanged;
@@ -853,7 +852,7 @@ Content owns mixed Home composition through the existing Home port. The [feed co
 owns selection, source limits and sparse cursors; Search owns its public discovery source/result/continuation entry,
 real adapters, query/default-worker assembly and minimal caller migration. There is no second renderer or private
 Library merge.
-Decision: Following and Space snapshots carry one request deadline through checkout, repeatable-read transaction and
+Decision: Following and Realm snapshots carry one request deadline through checkout, repeatable-read transaction and
 cleanup; late checkouts send no SQL, and expiry or unresolved database work discards the connection so the next
 authorized read observes current sources.
 Decision: mixed Home runs independent owner admissions under the same deadline and reports denials in their
@@ -875,10 +874,9 @@ sparse Continue resume, the 20/160/6 bounds, retained real binding/forwarding, n
 and the mounted Continue schema's identity with Library's schema; runtime proof stays with the existing Content walk. No extra
 stories. Destination kinds stay distinct union members; public summary and Continue schemas stay TypeBox objects.
 The mounted Feed page schemas stamp the Content contract page types so GET /v1/feedItems stays a closed route.
-`feed-discovery.ts` maps Search's delivered Subject/Account and public Collection/review/Space summaries with
+`feed-discovery.ts` maps Search's delivered Subject/Account and public Collection, review and Realm summaries with
 exhaustive dispatch and exact route, kind and primary identity checks. It translates only the public
-`library/collection` and `community/space` keys to Content's `commerce/collection` and `content/space` feed
-identities; Review keeps `content/review`. Unsupported or inconsistent variants fail the discovery lane without
+`library/collection` key to `commerce/collection`. Realm and review retain `community/realm` and `content/review`. Unsupported or inconsistent variants fail the discovery lane without
 advancing its retry position. The mapper performs no owner reads or refill. Search's Collection summary supplies its
 closed `card` (curator, cover, presentation and preview completeness), which the feed passes through unchanged. Its
 Review summary supplies no rating; the feed leaves rating absent instead of filling it locally.
@@ -984,68 +982,27 @@ output-only and comes from the board row used for disclosure.
 
 `content.board`, `content.thread`, `content.post` and `content.edition` use their native read actions in
 `POST /v1/viewerActions`. Full-key source batches retain the ordinary live head, reply-ancestry, board,
-Realm and Space lifecycle/read operands. Edition sources additionally retain the pinned revision, original
+Realm lifecycle and readership. Edition sources additionally retain the pinned revision, original
 subject without redirect, creator standing and erasure fence. Every formula runs on the request's client and T;
 no author, moderator or role name supplies permission. A Realm ban conceals its Content references.
 Draft edition metadata remains visible only to its creator under ordinary source authority, allowing the
 existing publish operation to be offered; draft posts and threads remain concealed. Published editions have
 no anonymous floor. Operation declarations retain their own authority anchors, scopes and platform gates.
 
-## Global boards
+## Publication policy disclosure
 
-`GET /v1/audiences` is the public Global board directory. Its closed query accepts optional
-`purpose: discussion | reviews`, `cursor` and integer `limit` (1–100, default 20); its closed response is
-`{ boards: BoardView[], next: string | null }`. It returns actual current BoardViews, including native
-`realmId: null`, route, title, purpose, visibility, security revision, availability and creation time.
-It lists empty boards too and neither probes threads nor adds counts or ranking scores.
+Each Global or Realm place has one internal policy for discussions and one for reviews. The policy identity
+stays internal to pin ordering, posting intervals, opening watches and native source validation.
 
-One native partial-index range selects at most `4 × limit` currently published Global candidates in
-`(route, board_id)` order. The purpose filter has an exact purpose-leading index. Boards have no independent
-availability column: current availability comes from ordinary board disclosure. Index membership grants nothing;
-each selected board passes the current anonymous `board:read`, source visibility and native placement checks,
-then repeats source and Access disclosure at FINAL. A changed security revision is omitted without refill.
-Staff and private grants cannot widen this directory; bearer authentication and suspension middleware still run.
-The sealed list cursor binds the endpoint, normalized purpose and limit, definition epoch and last examined
-source key. A sparse or empty page can have `next`, including a conservative continuation after a full candidate
-range; consumers continue until null. Costs are O(limit × log R), with one range and bounded point disclosures,
-no partition, Concept, grant, history or thread enumeration. Native infrastructure and deadline failures propagate.
-Realm discovery remains `GET /v1/realms/{realmId}/audiences`; a caller cannot supply a Realm to this collection.
+Item reads prepare the containing policy and place before reading a thread and recheck them after the thread
+chain's final check. A changed source or permission withholds the item. A protected Realm also checks the
+current bans of the acting account and any delegating principal during authorization. The same admission
+applies to exact revisions and media.
 
-`POST /v1/audiences` creates a board in Global Context. It requires `Idempotency-Key` and the strict body
-`{ conceptId, title, purpose, visibility }`, with purpose `discussion | reviews` and visibility
-`published | protected`. It returns 201 `{ board }` using the Realm board DTO, with `realmId: null`, and the
-same problem codes as Realm board creation. The actor needs `board:create` on Global Context and `subject:read`
-on the Concept; no Realm role reaches this authority and Global Context has no board scheme. Governance holds
-the creation permission through grants. Creation checks the Concept's type and read authority directly, without
-waiting for subject-link projections. A board is placed at `newId(routeOf(conceptId))` and initialized with the
-same resource grants as a Realm board. Protected Global boards require explicit read and write grants.
-There is no uniqueness by concept or purpose; each new key creates a separate board and a replay returns its board.
-`POST /v1/realms/{realmId}/audiences` retains its Realm scheme and uniqueness rules. Its preparation uses Semantic's
-`readConceptSchemeReference` with the original command T and fixed native permission deadline. It checks Realm
-participation, read and board creation authority separately. The released Realm head and exact `board_scheme_id`
-are rechecked in native parent validation before checkout of the new-board transaction. No subject page or link
-projection readiness is required. Every replay repeats authorization before looking up its receipt.
+### Publication pins
 
-Growth contract: `global-board-create-http.test.ts` scales the total Global population across routes, defined as
-`count(*)` from `content.board WHERE realm_id IS NULL`, at exact pre-command counts 1, 64 and 512. Its one real,
-unmeasured HTTP warmup creates a board, so fixture seeding targets `scale - 1`; the warmup reads back and asserts the
-actual population immediately before the single measured create. Seeding uses unrelated synthetic subject IDs, and
-prior scale writes remain in the database. The selected Concept's actual pre-command population is asserted separately
-as 1, 3 and 5, reflecting warmups and prior measured creates rather than the Global population axis. Fixture seeding
-and population readback stay outside the measured operation; its cost disclosure retains native rows, blocks, statements,
-control statements and request/response bytes.
-
-An item read discloses only if its board passes before the thread chain is prepared and again after the chain's
-final check: the board's first signature, availability and prepared Access check must still pass in its own
-partition. A revocation committed before the board recheck is observed; bytes, digests and keys leave only after
-both board checks and the thread check pass. For a non-public Realm board, each board check also reads the
-account's current Realm ban key at authorization time (and the delegating principal's key for a delegated actor);
-an open ban overrides every independent grant, while public boards and Global boards read no ban key.
-
-### Board pins
-
-`POST /v1/audiences/{id}/threads/{threadId}/pin` accepts `{ pinned: boolean }` with an `Idempotency-Key` and returns
-`{ boardId, threadId, pinned, pinPosition }`. It is a desired-state native command: repeating the same request is
+`PUT /v1/publication-places/{placeId}/pins/{threadId}?kind=discussion|review` accepts `{ pinned: boolean }` with an `Idempotency-Key` and returns
+`{ placeId, threadId, pinned, pinPosition }`. It is a desired-state native command: repeating the same request is
 safe, and requesting the current state does not change ordering. At most five same-board threads are pinned.
 New pins lead the section; existing pins keep their position; unpinning compacts the remaining positions.
 `409 conflict` means the five slots are full. The board row lock serializes competing commands.
@@ -1068,24 +1025,22 @@ disclose each result. Concealed pins are withheld from both sections and never s
 snapshots release before the final board/Realm read and pin-revision comparison; a changed cohort or home epoch
 fails closed with `invalid_cursor`, even on an initial request. That request can be retried without a cursor.
 
-The command checks current `moderation:takedown` authority on the Realm for a Realm board or the board for a Global
-board. Before receipt lookup, it also rechecks current board, Realm (when present), thread and opening-post reads;
+The command checks current `moderation:takedown` authority on the Realm or Global Context. Before receipt lookup, it also rechecks current board, Realm (when present), thread and opening-post reads;
 protected Realm board checks retain current ban and account-standing behavior. A replay repeats these checks. Web
 owns pin controls and restart UI; its existing deduplicating pin-author hydration consumes only disclosed threads.
 
 Decision: selected pin inspection rejects every duplicate reference, including identical repeats, and withholds
 an entire selection with the ordinary exact-read 404 when any selected source is missing, concealed or erased.
 
-`POST /v1/audiences/{id}/pin-advice` is an authenticated, private `no-store` read. Its closed input is
+`POST /v1/publication-places/{placeId}/pin-advice?kind=discussion|review` is an authenticated, private `no-store` read. Its closed input is
 `{ selected: [{ threadId, placeId, sourceRevisionId }], pinRevision? }`: at most twenty-five unique references
-from the displayed ordinary/pinned cohort. Place must equal the route Board; source revision must belong to the
+from the displayed ordinary/pinned cohort. Each reference must name the requested place; source revision must belong to the
 thread's native route, which may differ from the Board home. All shape/size/duplicate checks precede native work.
 No membership or caller-supplied action is accepted. Available output is
-`{ state: "ready", viewer: { kind: "account", id }, boardId, pinRevision, management, threads }`, with only
+`{ state: "ready", viewer: { kind: "account", id }, placeId, pinRevision, management, threads }`, with only
 selected original thread IDs, current `pinned` and closed `actions` per row. Full native capacity removes only
 `pin`; current pins retain `unpin`. A row includes `reportsReadable: true` when both protected snapshots observe
-`moderation:read_reports` on that exact selected Thread. It supplies the ordinary Board link to the moderated
-Thread report queue, which independently checks current authority when opened. Current read access never
+`moderation:read_reports` on that exact selected Thread. The Thread report queue independently checks current authority when opened. Current read access never
 supplies curation authority.
 The route uses the authenticated `board:pin_advice` action, separate from anonymous `board:read`.
 
@@ -1098,19 +1053,10 @@ Board parent, native home epochs and pin generation. A changed observed source o
 the prior cursor. Native dependency failure remains unavailable, separate from denial or unpinned state.
 The existing pin command and its authorize-before-receipt protocol are unchanged.
 
-This additive mounted route and `BoardPinAdviceInputSchema` / `BoardPinAdviceResponseSchema` are OpenAPI inputs
-for the retained complete-input publisher. No new generator or generated declarations are supplied here. The Web
-receiver and native/rendered journey acceptance remain continuation work; this mount does not make its existing
-production `readPage` seam available.
-
-Actual shared callsites: `boards.ts` alone reads the pin projection and uses the created/rank cursor encoders and
-decoders; `board-cursor.test.ts` exercises their format. The mounted `routes.ts` board page and pin command retain
-the existing native bindings. `schemas.ts` bounds both pin responses, and `board-events.ts` registers pin positions
-through five. These schemas change together with the projection; command authority and receipt protocol do not.
-
-Focused outcomes in `test/content/board-pin-http.test.ts` cover capacity races, newest-first ordering, unpin/re-pin,
-initial-only sections, all four ordinary sorts, stale cohorts, sparse continuation and current concealment.
-Decision: the protected-board journey supplies native board ownership and an explicit Realm member role for read access; Realm curation authority remains independently required for pin changes.
+The place routes pass the selected policy to `boards.ts`, `board-pin.ts` and `board-pin-advice.ts`. The created
+and rank cursors bind that policy and its pin generation. The native publication-place journey checks pin
+writes, current thread selection, and advice.
+[`publication-place-controls.test.ts`](../../test/content/publication-place-controls.test.ts)
 
 The `readResource` public-eligibility callbacks declare native work through
 `ResourceEligibilityOptions.work.prepare/verify`. Preparation returns the already captured evidence and performs
@@ -1192,8 +1138,8 @@ revision-only, thread-only and reply decisions supply no opening-post correction
 
 ## Notifications
 
-Content owns minimal in-app notices for `reply`, `mention`, `thread_watch`, `board_activity`, `geo_subscription` and `moderation_decision`, using the names
-in Accounts' notification catalogue (`src/access/notification-kinds.ts`). Accounts owns the preferences and
+Content owns minimal in-app notices for `reply`, `mention`, `thread_watch`, `publication_activity`,
+`geo_subscription` and `moderation_decision`, using the names in Accounts' notification catalogue (`src/access/notification-kinds.ts`). Accounts owns the preferences and
 `notificationAllowed`. There is no email delivery in this scope.
 
 Geographic subscription notices use the existing optional send finalization and Inbox. Geo supplies a routed
@@ -1211,7 +1157,15 @@ use their own optional, default-on `thread_watch` preference, separate from repl
 
 Decision: `thread_watch` has its own default-on preference, and a reader can clear their own watch after access to the thread is lost.
 
-Decision: Notice fixtures create discussion boards through ordinary Space, Realm and board routes; a SQL-inserted Board without Realm, purpose or identity is not a thread parent. Realm creation after Space creation uses Community's landed witness refresh (`20261106082422_space_witness_reference_epoch.sql`), which copies identity-only reference removals with epoch 0 and pending work with its stored epoch. Community producer 989baccc1a's locked-old-witness provenance is not landed; this consumer does not add a second Community migration. Native-system setup, reply-notice, notification-outcome and account-erasure staff each hold `space:create`, `realm:create` and `subject:create` as ordinary `POST /v1/grants` receipts (`grantNativeCreationAuthority`). Identical grant intents reuse one receipt key; a second random-key insert of the same Global creation row is Access-forbidden. Space creators also receive an ordinary `space:manage` receipt on that Space. `createRealm` extras wrap Access `preparePage` because the Global parent uses the typed `semantic.context` page path; wrapping only `prepare` left the evidence deadline unset and denied every authorize. Governance bootstrap does not mint those actions. One operator provisions public and protected boards in sequence so scheme creation does not exhaust the subject partition fence. `thread:read` and `post:read` are not Global-reach, and Content owner roles omit `access:grant`, so notice fixtures install those rows with `seedGovernanceAuthority` while Global creation stays ordinary receipts. The native reply-notice fixture keeps a GrowthDatabase over the cloned app namespace so existing consumer assertions and growth captures stay unchanged. Leftover History consumers after the composition split import `history/contract` and `history/application` public entries; Zone commands already bind History evidence, so kernel-zones depends on those modules. History's lazy Semantic source-set producer loads that public entry from `history/adapters` (`../../semantic/record-source-set.ts`); the stale sibling path treated the owner as unavailable and 500'd scheme creation. Semantic `beginSemanticRecordSourceSet` already declares that set; History consumers must not declare it a second time. The isolated notification effect host is a plain bun process, so it calls `installNativeHistory` and binds `KERNEL_RECEIPT_KEYS` onto its pool from `workerTestEnv` the same way `startWorker` does; bun test History preloads and parent-pool WeakMap bindings do not apply to that child. Account-erasure notice fixtures drive optional effects from `post.published`, not `post.created`; creation events are not notice authority. Existing native notification assertions remain the pin; no extra stories. The frozen notification-outcomes suite uses a 180-second default so native system and sequential board provision can finish. The Content Goal seeded walk receives those published-post effects on the admitted stack through ordinary HTTP and the default worker; it does not bind a second notification driver.
+Native notice fixtures create public and protected Realms through the mounted API, then publish with the
+Realm's place ID. The exact policy ID supports source assertions and grants required by the native reader.
+The governance operator receives Realm creation through ordinary `POST /v1/grants` receipts.
+Identical creation grants keep the original receipt key. Content fixtures install exact Thread and Post
+read grants through the native Access fixture because those actions lack Global reach.
+
+The isolated notification effect host installs native History and binds its own receipt keys from
+`workerTestEnv`, matching `startWorker`. Tests drive optional notice effects with committed
+`post.published` events. The Content Goal's seeded walk runs ordinary HTTP and the default worker.
 
 Decision: Plain Bun notice children compose native Content reading ports before constructing worker Access or effects; the child retains its original pool, receipt ring, effect clock and WorkClient, uses one executor, and closes all started clients and the pool on failure or stop.
 
@@ -1514,17 +1468,13 @@ worker with the checkpointed workflow patches.
 ## Native community reports
 
 `ReportTarget` and the existing `createReport`, `readReport`, `listTargetReports`,
-`listSelectedTargetReports` and `listCatalogueReports` also accept `space` and `realm`.
+`listSelectedTargetReports` and `listCatalogueReports` accept `realm`.
 `POST /v1/reports` retains its existing reason/evidence, proof, rate, receipt and error contracts.
-`GET /v1/spaces/{spaceId}/reports` and `GET /v1/realms/{realmId}/reports` use the current
-workbench report page DTO and selection/cursor contract. Catalogue selection accepts both kinds,
-with a kind-leading index so filtering never walks other resource families. All three catalogue
-kinds share the existing Global queue, projection effect and fixed 50-candidate budget.
+`GET /v1/realms/{realmId}/reports` uses the current
+workbench report page DTO and selection/cursor contract. Catalogue selection uses a kind-leading index. Realm, subject and account targets share the existing Global queue, projection effect and fixed 50-candidate budget.
 
-Decision: a community queue candidate requires both exact current `moderation:read_reports`
-authority and ordinary native target readership; Global queue authority never supplies either.
-Realm disclosure uses the current Realm/Space binding, head, lifecycle and protected-reader ban
-checks. A standalone Space uses its native current head and lifecycle eligibility. Preparation and
+Decision: a community queue candidate requires current `moderation:read_reports` authority and ordinary native
+Realm readership. Access applies its Global reach rule for moderation. Realm readership checks the current Realm head, lifecycle and protected-reader ban. Preparation and
 final disclosure use released snapshots, including a second native read after command authority
 preparation, before receipt lookup. Missing and concealed targets produce the same 404.
 
@@ -1540,8 +1490,7 @@ between the independently committed target and catalogue homes. No new relay or 
 introduced; both existing registered effects accept the new event union.
 
 `dismissReport` uses current exact `moderation:takedown` authority and native readership before
-every receipt lookup. Disposition records review without removing a Space/Realm or granting a
-ban. Resource removal remains the existing Community lifecycle command with its separate role,
+every receipt lookup. Disposition records review. Resource removal remains the existing Community lifecycle command with its separate role,
 head and lifecycle-version contract. Media reporting, native action orchestration, retained case
 decision history and current target labels/viewer actions remain continuation work. Web owns the
 existing workbench/form and reader; Content must still review that consumer on phone/desktop and
@@ -1550,10 +1499,8 @@ that experience gap.
 
 ### Cost: community target witness
 
-- Touches: `communityReportTargetFacts` uses one current-head statement: Space identity and its
-  exact revision (two unique keys), or Realm identity, exact revision, active host and host revision
-  (four unique keys). No metadata body, revisions range, descendant or membership enumeration.
-- Bound: one statement, at most two/four physical table tuples plus the fixed materialized identity
+- Touches: `communityReportTargetFacts` reads the Realm identity and exact head revision in one statement with two unique keys.
+- Bound: one statement, at most two physical table tuples plus the fixed materialized identity
   and projection nodes; each witness is below 1 KiB (UUIDs, enums and 19-digit lifecycle versions).
   Missing heads still pay every attempted point seek; a denial never refunds examined work.
 - Growth check: the focused native outcome suite exercises empty, denied and replay branches;
@@ -1566,10 +1513,8 @@ that experience gap.
   validation in the existing authority callback and anonymous proof callback when invoked.
 - Bound: let F be the witness bound above and A(action) the installed Access preparation/formula
   work for that exact action/actor. Each native read uses A(kind:read), one snapshot (BEGIN,
-  partition point, COMMIT), and F. Its Space eligibility adds one two-key preparation statement
-  and one two-key verification statement (seven finite plan rows each). Realm eligibility adds a
-  two-key binding preparation (seven plan rows), three-key Realm/head/host verification (nine),
-  two-key binding verification (seven) and at most two current-ban keys (six plan rows). These
+  partition point, COMMIT), and F. Realm eligibility adds a binding read during preparation,
+  Realm/head and binding reads during verification, and at most two current-ban keys. These
   terms come from `community/eligibility-access-work.ts`; they are added to, never substituted for,
   Access actor/grant work. Creation has at most three native reads (including anonymous initial
   disclosure), one initial witness snapshot per disclosure and two authority witness probes.
@@ -1641,11 +1586,11 @@ target or an existing takedown returns 412 and requires fresh inspection. Curren
 receipt lookup. A matching committed receipt replays unchanged after authorized access; a fresh attempt locks the
 selected native Post and, for a Thread, the Thread itself before mutation. The same bounded point check runs before
 opening a Realm discovery fence, then again in the applying transaction to catch changes after preparation. No reports,
-replies or historical revision rows are scanned. Board and unconditioned takedown keep their existing contracts.
+replies or historical revision rows are scanned. Thread and Post takedown without an expected revision still checks the current target and authority.
 
-## Board moderation decision history
+## Publication moderation decision history
 
-`GET /v1/audiences/{id}/moderation-history` returns `{ entries, nextCursor, viewer }`, newest first, with `limit` 1–100
+`GET /v1/publication-places/{placeId}/moderation-history?kind=discussion|review` returns `{ entries, nextCursor, viewer }`, newest first, with `limit` 1–100
 (default 20) and optional `targetKind=all|board|thread|post`. Decision: the existing `moderation-routes.ts` mount owns the closed history projection and final original-request admission; the consumer hooks its existing queue read, scope, page and view. The closed viewer has `kind: "board-moderator"`.
 Each entry retains its existing decision fields and adds a closed `history` projection: `reasonState` is
 `retained|retired`, `decider` is `withheld|retired`, `receipt` is `permitted|unavailable`, and `target` is
@@ -1657,11 +1602,8 @@ limit, current account/client authority and board partition epoch.
 Decision: board decisions are inspectable only with current explicit moderation authority; boards have no
 specified affected-party author. Their exact response has `targetKind: "board"`, `appealDeadline: null` and
 `appeal: null`. No board notice, appeal, ownership or enforcement permission is inferred from a role label.
-The existing board `:takeDown` command records its reason in the same transaction as its action and native receipt;
-replay authorizes before reading that receipt. No board lift command currently exists; the trusted `liftTakedown`
-port remains limited to thread/post appeal reversal. Older actions without a retained decision remain unavailable.
-New decisions record the original command transaction id and board scope; existing rows keep nullable provenance,
-without reconstructed reasons or an action-history backfill.
+The exact reader serves retained decision provenance. Current actions target threads and posts; appeal
+reversal lifts a qualifying Thread or Post takedown.
 
 The `content.moderation_decision` effect projects `content.moderation_decision_board` from committed takedown events.
 The board index stores only decision and target references plus decision time; it contains no statement, report
@@ -2049,7 +1991,7 @@ poll for a later authorized restore.
 
 ### Realm poll directory
 
-`GET /v1/realms/{realmId}/polls` lists open or closed polls whose discussion, opening, Board, Realm and Space
+`GET /v1/realms/{realmId}/polls` lists open or closed polls whose discussion, opening, Board, Realm
 are currently public. The caller must also retain Realm read authority and an exact `gate:community_poll_directory`
 platform grant. The response has no tally, choices, voter data or total. A sealed viewer-, Realm-, status- and
 limit-bound cursor resumes the directory when the bounded source window includes another visible result. The
@@ -2145,7 +2087,7 @@ change the version or make readiness incomplete. Current `readSubjectThread`, `a
 cannot restore old content or make a concealed review public.
 
 Each current candidate comes from native thread, board, opening-post and lifecycle rows. Anonymous
-`readSubjectThread` checks the current containing board, Realm/Space placement, source fence, review lifecycle,
+`readSubjectThread` checks the current containing board, Realm placement, source fence, review lifecycle,
 author standing and opening post. The separate Semantic subject read checks the pinned subject and anonymous
 `subject:read`. Protected or stale candidates are omitted; only current hydration determines whether a Search refresh
 adds or removes the document. Count remains unavailable until a bounded native census has examined the complete
@@ -2331,12 +2273,12 @@ in the same transaction and emit the existing original revision event, including
 
 Thread creation, opening title/body revisions, opening publication, soft deletion, restoration, takedown and
 erasure invalidate their retained review identities. Replies have no opening-post dependency and therefore produce
-empty source progress. Native subject lifecycle/identity events, account standing events, Realm/Space lifecycle,
+empty source progress. Native subject lifecycle/identity events, account standing events, Realm lifecycle,
 Realm bans, board schemes, subject publication verdicts, resource grants and source-fence takedowns feed the same pipeline. A gate event never supplies a public
 review document. Native reviews that began protected are present in the identity dependency directory and can become
 public on a later gate refresh. Withdrawn and physically missing reviews retain their directory entries so removal
 is delivered. Originals naming a thread directly invalidate that exact identity even when it disappeared before
-the directory backfill. Board, pinned subject, author, opening post and immutable Realm/Space ancestry supply dependency keys;
+the directory backfill. Board, pinned subject, author, opening post and immutable Realm ancestry supply dependency keys;
 old keys remain useful for removing stale hits after native identity changes. The migration backfills these keys,
 without a second public census or eligibility projection. Source tuples use the existing native
 `semantic.source_candidate` relation and an exact `(route,source,external_id,field_group,subject_id)` index.
@@ -2647,30 +2589,22 @@ continue to make reading-card reactions unavailable rather than certifying an ex
 
 Decision: Subject page identity uses Access `public-identity` `readPublicAccountByAgent`; live identity, unknown absence and evidence-backed deletion stay distinct, and contribution attribution is not command authority.
 
-A supplied `board` ContentId is admitted only when its exact Subject, Global/Realm place, purpose, parent read
-and current `thread:create` advice remain stable through final observation. The ordinary Realm discussion route
-uses the Realm's default discussion destination on omission. Other Subject thread listings return
-`not_selected` on omission.
-
 ### Subject publication by place
 
-A Realm or Global is the publishing authority. `POST /v1/threads` accepts `placeId`, `kind` and an
-optional exact `audienceId`. A discussion about an entity supplies its canonical `subjectId` and can attach
+A Realm or Global is the publishing authority. `POST /v1/threads` accepts `placeId` and the publication `kind`.
+A discussion about an entity supplies its canonical `subjectId` and can attach
 secondary Subjects. General discussions and Studio drafts can open without a primary Subject. A review
 requires one Subject and retains its exact question, units and vote revision. A discussion keeps any
-primary Subject across opening revisions. Place, kind, audience and any primary Subject are checked
-before command effects or replay. Hosted chapter imports inherit the exact place and audience of their
+primary Subject across opening revisions. Place, kind and any primary Subject are checked
+before command effects or replay. Hosted chapter imports inherit the exact publication place of their
 private Book.
 
-Each new thread records its immutable publication place. Existing threads retain the exact audience of
-their original publication. Ordinary place visibility, Realm or Space lifecycle and bans, any inherited
-audience permission, and thread, post and revision disclosure are independently applied. A Realm never
-expands an inherited audience. A suspended audience can withhold its own discussions without hiding an
-ordinary thread that only shares its curation policy. Reviews retain author-home command routing.
+Each new thread records its immutable publication place and its exact discussion or review policy. Current
+place visibility, Realm lifecycle and bans, and Thread, Post and revision disclosure apply independently.
+Reviews retain author-home command routing.
 
 Posting controls use the exact place and purpose. Place-owned policy rows record pin generations, slow
-mode and opening watches. An explicitly inherited audience continues to have its own settings and
-subscription cutoff. A watch for replies still belongs to the exact Thread. A Subject follow observes
+mode and opening watches. A watch for replies belongs to the exact Thread. A Subject follow observes
 current published discussions about that Subject. A category follow observes only current member
 Subjects in its exact Realm and category.
 
@@ -2678,27 +2612,13 @@ The Web composer is addressed by place, Subject and kind. Its loader verifies pr
 against the reader's signed-in session. Realm rules have a separate opening command that checks management authority and the current Realm head. Opening image reservations use the same place, optional primary Subject and
 immutable thread key as publication. Claim also requires the uploader, routed future thread, exact
 transaction-created opening Post and revision, and completed image. A reservation for another Subject,
-place or audience cannot be claimed with a different intended opening. The original Subject window and
+place cannot be claimed with a different intended opening. The original Subject window and
 its cursor remain the reader's return address.
 
 Acceptance covers Realm and Global discussion and review, allowed and refused creation, replay, continued
 Subject and Realm pages, live-review conflict, exact vote citation, opening image claim, and current place
-and audience checks on exact history, media and notifications. Exercise retained private groups and
-revocation, pin ordering, slow mode admission and separate opening and reply Watch behavior.
-
-### Explicit selected Board entry
-
-The existing `/v1/subjects/{subjectId}/threads` read accepts the optional `board` query operand. It is an untrusted exact Board identity from an existing caller; it is never a work relationship, directory lookup, membership grant or command credential. `board` is included in the signed cursor scope only when supplied, preserving the previous cursor binding and expiry for callers that omit it.
-
-The closed `entry` response union reports `not_selected`, `concealed`, `unavailable` or `current`. An unreadable Board, a different explicit Subject, a different Global/Realm place or an incompatible discussion/review purpose is concealed while independently readable thread cards remain available. Missing native advice or a changed final witness is unavailable. A current entry carries the exact request, admitted Board record, current `createThread` advice and the Subject, place, Board and Access observations. `allowed`, `denied`, `sign-in` and `unavailable` remain distinct action advice. The current Board read and `readBoardPageActionEvidence` supply disclosure and `thread:create`; Realm participation is evaluated by the same installed participation callback used by the Board page. Thread commands still reauthorize in their existing writers.
-
-Entry work starts from the original Subject/place context and finishes after cards, citations, media and action work. It repeats exact Board identity/read and action observations, then the existing Subject/place finalizer runs. Any changed Board or authority witness withholds entry advice; no merged Subject, other Board or new cursor frontier is adopted. Global and review pages with no selection do not run Board entry reads.
-
-### Cost: explicit Board entry
-
-- Touches: omission adds no Board work to the existing Subject page. With a selection, the page performs two rounds of exact `readBoard`, one keyed Board-to-Subject identity read, current Board parent/read admission and `readBoardPageActionEvidence`; a Realm selection also evaluates the installed Realm participation check when the viewer is signed in. The second round runs after the existing thread, reaction, card, citation, author, parent, media and Access work. Original Subject and Realm context preparation/finalization, the Subject-thread index selection, and all existing card work remain charged to their existing homes.
-- Bound: each round names one Board UUID and reads at most one matching Board row in that Board partition. Entry adds no catalogue, Board-directory, thread-row or Realm-inventory scan. It retains at most the current Board record and the action factory's exact anchors; the response adds one closed entry record and at most one Board action anchor per round. The query operand is one ContentId. Existing selection remains at most 80 raw Subject-thread keys for 20 returned cards, with the original sparse frontier and no refill after privacy reduction.
-- Growth: unrelated Board rows do not expand the keyed identity query or action target set; no-selection cost is unchanged. The focused growth family continues to measure the complete Subject list call and its raw frontier. A selected-Board run must account for both rounds, Board and Realm/Space parent work, current Access preparation, and the original Subject final observation; a SQL `LIMIT` alone does not certify examined work.
+checks on exact history, media and notifications. Exercise protected Realm revocation, pin ordering, slow mode
+admission and separate opening and reply watches.
 
 `GET /v1/subjects/{subjectId}/threads?place={id}&kind=discussion|review&limit=&cursor=` returns a subject's threads
 for one Global Context or Realm and one kind. `limit` is 1–20, default 20. Results are ordered by last activity,
@@ -2741,7 +2661,7 @@ The response retains `threads` and `next` and adds required `context: {subject, 
 uses Semantic's `readSubjectReference` and Content's installed current label disclosure
 `prepareEditionSubjectIdentities`; a readable Subject without a label carries `label: null`. The Subject's
 `source: {partition, epoch, position}` is the actual Semantic reference component, with its position serialized
-as a decimal string. Realm identity uses the ordinary `readRealm` result: its exact id, current title, Space id
+as a decimal string. Realm identity uses the ordinary `readRealm` result: its exact id, current title
 and head revision. Only the exact Global Context id produces `place.kind: global`. Missing and concealed Realms
 both return 404, including on an empty index; they never produce a Global page.
 
@@ -2807,7 +2727,7 @@ action/recovery after installation; no rendered Web completion is claimed here.
 
 ### Cost: listSubjectThreads context
 
-- Touches: selection performs one released Subject Access snapshot and a bounded `(route,subject_id,place_id,kind,last_activity_at DESC,thread_id ASC)` prefix read. Subject context prepares and finalizes one Semantic reference/current-label observation and, for Realm places, two separate ordinary Realm reads with Realm/Space binding, membership/ban and native Access work. Candidate disclosure reads at most 80 raw keys until it retains 20 through native Board batches. Card composition adds the shared selected-card batch, including one bounded reaction count/viewer-slot projection, plus final source/author/reaction/action/watch observations and fresh Subject-scoped thread batches in preparation and finish; Home's bounded feed-context factory reads the exact opening post, immediate parent, identity summaries and recorded question/revision/scale/units citation, then rechecks selected thread/post/parent and owner observations with a Subject-scoped thread batch. Conversation activity selects and confirms at most 20 keys in one released read-only repeatable-read transaction per represented partition per phase. Media presents only IDs on each available opening post, in chunks of at most 32; each media key performs exact native enumeration and two ordinary source/authority validations, including media Access, container/ancestor/Board, Realm/Space and rights/credit checks. Each phase releases its checkout before opening a foreign home or preparing/evaluating Access; transaction controls, pool releases, nested Access executor/fence work, retries and the actual Subject, Semantic, Realm, Content, account-discovery, activity, reaction and media runner phases remain charged. Empty, denied, withheld and dependency-failure branches pay their reached work and never turn a failed observation into a successful empty result.
+- Touches: selection performs one released Subject Access snapshot and a bounded `(route,subject_id,place_id,kind,last_activity_at DESC,thread_id ASC)` prefix read. Subject context prepares and finalizes one Semantic reference/current-label observation and, for Realm places, two separate ordinary Realm reads with Realm binding, membership/ban and native Access work. Candidate disclosure reads at most 80 raw keys until it retains 20 through native Board batches. Card composition adds the shared selected-card batch, including one bounded reaction count/viewer-slot projection, plus final source/author/reaction/action/watch observations and fresh Subject-scoped thread batches in preparation and finish; Home's bounded feed-context factory reads the exact opening post, immediate parent, identity summaries and recorded question/revision/scale/units citation, then rechecks selected thread/post/parent and owner observations with a Subject-scoped thread batch. Conversation activity selects and confirms at most 20 keys in one released read-only repeatable-read transaction per represented partition per phase. Media presents only IDs on each available opening post, in chunks of at most 32; each media key performs exact native enumeration and two ordinary source/authority validations, including media Access, container/ancestor/Board, Realm and rights/credit checks. Each phase releases its checkout before opening a foreign home or preparing/evaluating Access; transaction controls, pool releases, nested Access executor/fence work, retries and the actual Subject, Semantic, Realm, Content, account-discovery, activity, reaction and media runner phases remain charged. Empty, denied, withheld and dependency-failure branches pay their reached work and never turn a failed observation into a successful empty result.
 - Bound: raw scanning is at most 80 candidates, output and all per-card context batches are at most 20, each thread body is bounded by the native 2 MiB body admission, each opening post has at most 32 unique media IDs and the page therefore presents at most 640 media IDs through at most 20 chunks. Feed context admits at most 20 exact keys, up to three authors per key, one immediate parent preview capped at 640 bytes per key, and one exact review question per key; action references are limited to each selected thread and available opening post, with the mounted operation catalogue's existing 256-operation ceiling. Reaction rows remain at most seven count rows and one viewer slot per target. The activity batch selects no protected cohort and returns only current coverage or typed unavailable state. Retained memory includes initial/final selected entries, parsed documents, parent excerpts, author and citation intermediates, reaction/activity maps, image metadata and final serialized entries; repeated source comparisons retain bounded native bodies and JSON witnesses. Semantic redirect/history/current-term rows, label aggregation, ordinary Realm summaries, nested Access materialization and database examined history inherit their owners' physical behavior and have no claimed output-derived ceiling. No total serialized-byte or examined-work ceiling is inferred from Page20/raw80 or the per-image caps.
 - Growth check: worker tests pin populated, empty, concealed, unavailable and same-cursor retry behavior on the real Kernel path. Independent native 256/1024/4096 growth, strict physical-prefix evidence, fixed selected-key/home/byte caps while each unrelated and retained-history axis grows, all-pool runner accounting, concurrent authority changes and uncertain-write/replay outcomes remain deferred to the controller's independent acceptance. The Web owner must review phone and desktop consumers and one real action/recovery using populated, empty, concealed, unavailable and revoked examples after the generated client is installed. No source review, generated declaration, or test fixture claims native, generated and rendered completion together.
 
@@ -2852,7 +2772,7 @@ bounded author/board/subject probe. Its result is data until a fresh ordinary `r
 actor and fixed deadline independently permits disclosure and matches that original identity. The existing native
 source-subject guard (`prepareEditionSubject`) also checks the pinned subject before and after the thread read.
 Each home is released
-before foreign authority preparation; ordinary scope, subject, board, Realm, Space, ancestor and source fences remain
+before foreign authority preparation; ordinary scope, subject, board, Realm, ancestor and source fences remain
 in force. Hidden, revoked or disappeared destinations omit the extension; typed native unavailability can still fail
 the request. Null means unknown, not absence or authority. Replies never manufacture an opening-review hint.
 The HTTP route supplies its real native Access and token dependencies; consumers need no new route or claims.
@@ -2927,50 +2847,20 @@ keyset and tests at most 80 locators against their current Content heads before 
 
 ## Sitemap feeds
 
-`GET /v1/sitemap/audiences` and `GET /v1/sitemap/threads` are the server-to-server feeds behind the sitemap shards in
-[Search engines and sharing](../../../../docs/seo.md#sitemaps). Both declare `x-exposure: public`, use the public read
-rate limit and return `{ items, next }`, where every item carries `lastModified` (an RFC 3339 instant). A board item is
-`{ id, lastModified }`; a thread item is `{ id, title, lastModified }` with a `null` title when the thread shows none.
-The kernel returns no URL or slug; web builds them. `SitemapQuerySchema` and `sitemapPageSchema` in `schemas.ts` are the
-shared shape that other modules' feeds reuse.
+`GET /v1/sitemap/threads` is the server-to-server thread sitemap feed. It returns
+`{ items, next }`, with `{ id, title, lastModified }` for each thread. A hidden title is null. Web builds the
+canonical URL. [Search engines and sharing](../../../../docs/seo.md#sitemaps)
 
-These feeds return up to 1,000 entries per page (`limit` 1–1000, default 1000), an exception to the shared list
-maximum of 100. `cursor` is an opaque string from a previous `next` and is bound to its feed; any other value is
-`invalid_cursor`. The position uses the shared opaque list cursor contract in
-[`../tokens/list-cursor.ts`](../tokens/list-cursor.ts), bound to the feed route, anonymous viewer and empty query.
-Skipped candidates reveal no identity, route or creation time.
+The limit is 1–1,000, default 1,000. A cursor comes from the previous `next` and binds the feed, anonymous
+viewer and cursor position. The feed always applies anonymous disclosure. Listed threads and their opening
+posts must be published and available, under Global Context or a public Realm. Only disclosed identities
+leave the reader.
 
-A feed evaluates as the anonymous reader even when the request carries a bearer, and lists exactly what an anonymous
-reader can open:
-
-- **Boards:** published and not taken down, with no Realm or a public Realm, and with at least one listed thread. An empty board is a thin page and is not listed.
-- **Threads:** published and available, on a listed board, passing the thread disclosure of the anonymous
-  `listBoardThreads` page (the shared `discloseThreads`), with an available opening post.
-- Nothing under a protected Realm or a removed board, and no draft, protected, taken-down or erased thread, is listed.
-
-Keyset order uses immutable keys: boards by `(route, board_id)`, and threads board by board through
-`board_thread_page_idx` by `(created_at, thread_id)`. A walk lists every item that stays listed for the whole walk
-exactly once. Threads under protected Realms and removed boards are never read. The board feed probes threads
-newest first and resumes an unfinished probe on the next page, so any number of newer hidden candidates cannot
-make a board with a listed thread disappear.
-
-Board items come in strictly increasing `(route, id)` order. Thread items are board-major: boards follow that same
-order, then each board's threads follow `(created_at, thread_id)` order. Thread items do not carry either key, so a
-client cannot verify their order from the response alone.
-
-A page examines at most 4 × `limit` candidate rows. After the first probe, the page starts another only during the
-first half of the Access evidence window, leaving time for the probe to finish. A page that reaches either bound
-returns what it found with a non-null `next`, possibly with no items. The next request resumes after the last
-examined candidate and prepares fresh evidence. Clients follow `next` until it is `null`.
-
-`lastModified` is the last significant change of what the page shows, from columns the write paths already maintain:
-for a thread `board_thread.last_activity_at`; for a board its newest listed thread's `created_at` (or its own
-`created_at` if there is none, though thin boards are omitted). Post edits and
-removals do not advance it, and no feed adds a write-path update, index or migration.
-
-Decision: the growth seeder treats each producer ordinal as an atomic related-row family. A row/byte-limited
-transport split keeps the same transaction open until that ordinal's remaining rows are inserted; batches remain
-bounded and streaming, preserving the deferred Space/Realm head-revision check.
+The scan walks publication policies in `(route, board_id)` order and their thread keys in immutable
+`(created_at, thread_id)` order. The page examines at most four candidates per requested result. It starts
+additional probes only in the first half of the Access evidence window. A page at either bound can be empty
+with a continuation. The next request starts after the last examined key and prepares fresh disclosure.
+`lastModified` comes from the listed thread's activity timestamp.
 
 ## Reactions
 
@@ -3173,7 +3063,7 @@ After a derivative load failure, the document reader offers manual Retry only fo
 
 Enumeration is private storage fact gathering. The selected row then passes the same source/final verifier as
 `downloadMedia` and `decideDownload`: ordinary media Access, available media state, permanent post claim, independent
-declared container/ancestor/board gates, current Realm/Space lifecycle and protected Realm ban checks, or the native
+declared container/ancestor/board gates, current Realm lifecycle and protected Realm ban checks, or the native
 cover subject and source fence or Realm asset gates as appropriate. No document or paid edition grants image access.
 The expected metadata and selected derivative row must match at the native source and final media anchors, including
 credit, dimensions, digest and security revision. A changed or denied selection is omitted without selecting a
@@ -3189,7 +3079,7 @@ derivative rows, and at most one native derivative authorization per image. Thus
 enumerations, examines at most 384 derivative rows there, and makes at most 32 native variant checks (within the
 32*12 ceiling). Its cost is `N * (one indexed media seek + indexed V derivative rows + D(H))`, where `D(H)` is the
 existing bounded native download verification, including its fixed source/final exact-slot and independent parent,
-board, Realm/Space and Access anchors. There is no additional history, body or table scan, HTTP request per image,
+board, Realm and Access anchors. There is no additional history, body or table scan, HTTP request per image,
 unbounded dependency expansion, retry or refill. This read does not change image processing, 40 MP limits, imports,
 collection or erasure. Focused native privacy, current-variant and schema cases live in
 `test/content/media-presentation.test.ts`; existing native download/privacy suites remain applicable.
@@ -3199,7 +3089,7 @@ preparation; their original reads belong to the enclosing Source. Current board,
 their exact primary-key probes, including the post head revision and conditional draft-author probe. Each invocation
 records only its dispatched plans, keeps native row charges on empty seeks, and binds the receipt to its exact
 context and result. Failure retains the complete admitted envelope. These receipts never replace the independent
-current image, container, ancestor, board, Realm, Space or source-fence authority.
+current image, container, ancestor, board, Realm or source-fence authority.
 
 Metered avatar, post-image and Realm-image callbacks use separate `read-download-media-work.sql` and
 `realm-media-read-work.sql` projections. Each download point selects only its exact variant; Realm assets select
@@ -3247,7 +3137,7 @@ existing behavior. This consumer does not establish cover, native or whole-sourc
 
 Content adopts the native Realm asset slice of the [community presentation research](../../../../docs/research/content-community-presentation-contract.md).
 This section owns assets; Realm settings/revisions and presentation enrichment belong to Community and its consumers.
-Space assets, board overrides, rules and member counts are outside this producer.
+Board overrides, rules and member counts are outside this producer.
 
 `realm-icon` and `realm-banner` are native media purposes with the actual Realm as `containerId`.
 `POST /v1/realms/{realmId}/media` accepts only `{ purpose, mediaType, byteCount, sha256? }`, with no undeclared fields.
@@ -3280,7 +3170,7 @@ media/container IDs, largest derivative digest and actual dimensions and at most
 facts. Missing stored placeholder/focal-point metadata is null; uploaded native assets have null credit. No storage
 key, original, account identity or source URL is disclosed.
 
-The helper checks the current Realm, its independently anchored active Space host, native Access and exact media
+The helper checks the current Realm, native Access and exact media
 availability/security fences at fixed source/final anchors. It preserves the Realm's Context binding and has no
 removed-container Global fallback. The existing media-id/variant download transport repeats that native chain for
 every request, including conditional requests. It permits only available derivatives of permanently claimed Realm
@@ -3404,7 +3294,7 @@ for the current Web transport. A rejected image stays rejected and only
 offers `media.create` as its retry action with `choose-new-file` guidance. No rejection reason, reservation request
 identity, storage key, signed credential, guessed URL or private imported provenance is included.
 
-Avatar reads list only actual derivatives. Realm asset actions use the current Realm/Space/media authority and the
+Avatar reads list only actual derivatives. Realm asset actions use the current Realm/media authority and the
 actual stored derivative ladder in batches of at most two. Imported covers stay role-only in uploader history; the
 inventory never exposes their source provenance or browser resume action. This page does not authorize a public
 download and does not replace the document-media presentation or image transport owners. Post-image and avatar
@@ -3443,8 +3333,8 @@ rows with null read advice when current download authority is denied.
 
 ### Cost: uploader inventory page
 
-- Touches: the Kernel pool supplies the initial viewer Access preparation, two native viewer evaluations/account reads, account-home locator/final snapshots and two rounds over H represented object partitions (H <= 20). Each object round reads the partition, exact selected media/reservation episodes, post/head-revision/thread context, at most twelve derivatives per object and native time, plus three media and up to two container Access batches. Two fresh media/container Access preparations surround foreign Realm preparation. Both advice rounds retain the existing current Realm/Space reads and at most twenty two-image `authorizedRealmMedia` batches each. Each post-image/avatar slot also runs the existing `downloadMedia` verifier in both rounds, including media, ancestor, remote board, Realm, Access preparation/evaluation and final snapshots. Every native reader uses the same injected Kernel pool; no foreign checkout remains held by this factory.
-- Bound: the local successful nonempty-page term remains `9 + 10H` SQL statements, including all BEGIN/COMMIT controls, two account reads and two time reads per represented nonempty home; empty object homes use four rather than five local statements per round. Add the full native viewer preparation/two evaluations, both media Access preparations, every media/container evaluation (including delegated authority and eligibility), twice the complete existing Realm/Space/media advice terms and the sum of native download terms over at most 2 × 20 × 13 slot verifications. A post-image slot observes at most 33 posts and one thread per chain pass, its exact board and optional Realm; each native snapshot adds BEGIN, partition observation and COMMIT, with ROLLBACK on failure. Both raw object rounds project at most 40 media, 120 direct context and 480 derivative rows, plus 20 raw locators, two account rows and `2 + 2H` partition rows; these are logical projections, not physical-table/examined-row ceilings. Charge repeated native transport rows and Access eligibility payloads, storage keys/digests internally materialized by transport, raw locator bytes, actual account-read fields (including biography/preferences), episode text, actual derivative JSON, both retained candidate/advice copies, Realm source payloads, token work and final serialization. Each internal transport decision is discarded after its allowed bit; only variant names survive. No output count establishes examined-work or byte bounds. List transfers no object-store bytes and starts no runner; reservation locator repair, processing and collection retain their existing command/effect phases.
+- Touches: the Kernel pool supplies the initial viewer Access preparation, two native viewer evaluations/account reads, account-home locator/final snapshots and two rounds over H represented object partitions (H <= 20). Each object round reads the partition, exact selected media/reservation episodes, post/head-revision/thread context, at most twelve derivatives per object and native time, plus three media and up to two container Access batches. Two fresh media/container Access preparations surround foreign Realm preparation. Both advice rounds retain the existing current Realm reads and at most twenty two-image `authorizedRealmMedia` batches each. Each post-image/avatar slot also runs the existing `downloadMedia` verifier in both rounds, including media, ancestor, remote board, Realm, Access preparation/evaluation and final snapshots. Every native reader uses the same injected Kernel pool; no foreign checkout remains held by this factory.
+- Bound: the local successful nonempty-page term remains `9 + 10H` SQL statements, including all BEGIN/COMMIT controls, two account reads and two time reads per represented nonempty home; empty object homes use four rather than five local statements per round. Add the full native viewer preparation/two evaluations, both media Access preparations, every media/container evaluation (including delegated authority and eligibility), twice the complete existing Realm/media advice terms and the sum of native download terms over at most 2 × 20 × 13 slot verifications. A post-image slot observes at most 33 posts and one thread per chain pass, its exact board and optional Realm; each native snapshot adds BEGIN, partition observation and COMMIT, with ROLLBACK on failure. Both raw object rounds project at most 40 media, 120 direct context and 480 derivative rows, plus 20 raw locators, two account rows and `2 + 2H` partition rows; these are logical projections, not physical-table/examined-row ceilings. Charge repeated native transport rows and Access eligibility payloads, storage keys/digests internally materialized by transport, raw locator bytes, actual account-read fields (including biography/preferences), episode text, actual derivative JSON, both retained candidate/advice copies, Realm source payloads, token work and final serialization. Each internal transport decision is discarded after its allowed bit; only variant names survive. No output count establishes examined-work or byte bounds. List transfers no object-store bytes and starts no runner; reservation locator repair, processing and collection retain their existing command/effect phases.
 - Growth check: `test/content/own-media-http.test.ts` covers lifecycle/select/remove, native cursor binding/expiry/epoch rejection, fabricated actor denial, expiry before collection and collection during hydration with same-frontier retry. `test/content/own-media-read-advice.test.ts` exercises the mounted route and retained-row read advice through native Realm revocation, restoration and a concurrent change between advice rounds. Controller acceptance retains independent 256/1024/4096 unrelated-object/uploader, retired-object and lifecycle-history growth with fixed selected keys, homes and admitted bytes, strict physical-prefix and residual plans, per-pool Access/container/fence/variant work, physical rows, retained/materialized/serialized bytes, actual registered processing/collection phases, and empty/denied/stale branches.
 
 ## Source fences
@@ -3826,7 +3716,7 @@ populations, routes and schema triggers stay in force.
 
 | Operation                                                                     | Touches                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Bound                                                                                                                                                                                                                                                                                                                                                                                       | Growth check                                                                                                                                                                                                                                                                 |
 | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Viewer actions                                                                | One batch read per Content type, at most 100 IDs; source/ancestor rows share the thread partition, containers use separate full keys. At most one source, container and edition-evidence statement per selected type, no bytes or history enumeration.                                                                                                                                                                                                                  | Constant statements: owner preparation ≤6; at most 33 post formula pages + four container/thread pages + 100 subject-type pages, each ≤2 statements: ≤283 additional statements per type. Chain ≤33 posts per reference (3,300 total), ≤100 boards/Realms/Spaces/creators/subjects and two ban identities. Existing shared endpoint bounds and 64-action/256-binding caps remain unchanged. | `test/content/viewer-actions.test.ts`                                                                                                                                                                                                                                        |
+| Viewer actions                                                                | One batch read per Content type, at most 100 IDs; source/ancestor rows share the thread partition, containers use separate full keys. At most one source, container and edition-evidence statement per selected type, no bytes or history enumeration.                                                                                                                                                                                                                  | Constant statements: owner preparation ≤6; at most 33 post formula pages + four container/thread pages + 100 subject-type pages, each ≤2 statements: ≤283 additional statements per type. Chain ≤33 posts per reference (3,300 total), ≤100 boards/Realms/creators/subjects and two ban identities. Existing shared endpoint bounds and 64-action/256-binding caps remain unchanged. | `test/content/viewer-actions.test.ts`                                                                                                                                                                                                                                        |
 | Account authored-items erasure                                                | At most 50 `author_item` keys; one item-partition disposition per key and at most 100 older revisions per step.                                                                                                                                                                                                                                                                                                                                                         | Linear rows/statements in fixed page and revision bounds; O(k log P) blocks.                                                                                                                                                                                                                                                                                                                | `test/content/account-erasure-authored.test.ts`: “an account erasure page stays within its bound as other authors' items grow”                                                                                                                                               |
 | Account upload erasure                                                        | At most 50 `account_upload` keys; media, stored-prefix and authored-field dispositions.                                                                                                                                                                                                                                                                                                                                                                                 | Linear rows/statements in the page; O(k log M) blocks.                                                                                                                                                                                                                                                                                                                                      | `test/content/account-erasure-uploads.test.ts`: “upload erasure stays bounded as other accounts' uploads grow”                                                                                                                                                               |
 | Account reaction and report erasure                                           | At most 50 actor-leading reaction or reporter-locator keys; reaction source-version deletion follows an empty reaction probe.                                                                                                                                                                                                                                                                                                                                           | Linear rows/statements in the page plus constant exact-key cleanup; O(k log N) blocks.                                                                                                                                                                                                                                                                                                      | `test/content/account-erasure.test.ts`: terminal reaction source-version cleanup                                                                                                                                                                                             |
@@ -3847,10 +3737,6 @@ populations, routes and schema triggers stay in force.
 | Board candidate page, descending (`board-projection.ts:readBoardCandidates`)  | Keyset-read at most d created-at candidates; candidate identities carry no disclosure authority.                                                                                                                                                                                                                                                                                                                                                                        | Constant rows/statements and logarithmic blocks at fixed d.                                                                                                                                                                                                                                                                                                                                 | `test/content/board-read-growth.test.ts`: “Board candidate page stays within its bound as d grows”                                                                                                                                                                           |
 | Board candidate page, ascending (`board-projection.ts:pageBoardCandidates`)   | Ascending keyset rewrite plus the oldest `listBoardThreads` route; fixed selected cursor neighbourhood.                                                                                                                                                                                                                                                                                                                                                                 | Constant rows/statements and logarithmic blocks at fixed d and selected page.                                                                                                                                                                                                                                                                                                               | `test/content/board-read-growth.test.ts`: “Ascending board candidates and the oldest listing stay within their bound as candidates grow”                                                                                                                                     |
 | Board ordered thread pages (`boards.ts:listBoardThreads`)                     | Newest/oldest use the created-at keyset; active/hot use the separate rank keyset. Preserve every candidate scanned, selection round, removed row and final disclosure.                                                                                                                                                                                                                                                                                                  | At most 43 data statements per database: 26 + E outside a Realm, 30 + E on a public Realm board, or 32 + E on a non-public Realm board; E <= 6. Raw rows are C_rows + S_rows + F_rows + P_rows + B_rows below; indexed blocks logarithmic.                                                                                                                                                  | `test/content/growth-board-sorts.test.ts`: “board pages under newest, oldest, active and hot, with their disclosure passes, stay within the written bound as threads, boards and hidden candidates grow”                                                                     |
-| Board newest HTTP query and disclosure (`routes.ts:/v1/audiences/:id/threads`)   | HTTP query, fixed candidate window, current thread/post/revision and Access disclosure with same-partition distractors.                                                                                                                                                                                                                                                                                                                                                 | Constant foreground rows/statements and bytes, logarithmic blocks for a fixed selected neighbourhood.                                                                                                                                                                                                                                                                                       | `test/content/boards-http.test.ts`: “checkGrowth proves the declared three-scale machine-independent bound”                                                                                                                                                                  |
-| Board hot HTTP page (`routes.ts:/v1/audiences/:id/threads?sort=hot`)             | Hot-rank candidate traversal and the route disclosure work as boards and threads grow.                                                                                                                                                                                                                                                                                                                                                                                  | Constant foreground rows/statements and bytes, logarithmic blocks for a fixed selected neighbourhood.                                                                                                                                                                                                                                                                                       | `test/content/board-hot-http.test.ts`: “the hot page stays within its bound as boards and threads grow”                                                                                                                                                                      |
-| Board active HTTP page (`routes.ts:/v1/audiences/:id/threads?sort=active`)       | Active-rank candidate traversal and the route disclosure work as boards and threads grow.                                                                                                                                                                                                                                                                                                                                                                               | Constant foreground rows/statements and bytes, logarithmic blocks for a fixed selected neighbourhood.                                                                                                                                                                                                                                                                                       | `test/content/board-ranking.test.ts`: “active board pages keep constant cost as boards and threads grow”                                                                                                                                                                     |
-| Deep Board pages (empty, withheld, selected)                                  | Fixed 201-candidate selected-board neighbourhood; raw skipped candidates, empty pages/cursors, a withheld query match, continuation and final disclosure remain charged.                                                                                                                                                                                                                                                                                                | Constant foreground rows/statements and request/response bytes for the fixed candidate window; logarithmic blocks as unrelated histories grow.                                                                                                                                                                                                                                              | `test/content/board-read-growth.test.ts`: “Deep Board pages keep empty, withheld, and selected results bounded as unrelated history grows”                                                                                                                                   |
 | Board rank refresh (`board-ranking.ts`)                                       | Lock <= 500 candidates; per-partition totals/Realm weights, then batch update.                                                                                                                                                                                                                                                                                                                                                                                          | Linear B rows with logarithmic blocks in R, <= 2B + 2 statements (B <= 500); independent of reactions/thread.                                                                                                                                                                                                                                                                               | `test/content/board-hot-refresh.test.ts`: “one refresh batch stays within its bound as candidates and reactions grow”                                                                                                                                                        |
 | Collection selection                                                          | Select eligible media through bounded indexed page, limit 100.                                                                                                                                                                                                                                                                                                                                                                                                          | Constant rows/statements for fixed page; logarithmic blocks in media history.                                                                                                                                                                                                                                                                                                               | `test/content/growth-media.test.ts`: “Collection selection stays within its bound as P grows”                                                                                                                                                                                |
 | Collection per object                                                         | Read and update one selected object and bounded state.                                                                                                                                                                                                                                                                                                                                                                                                                  | Constant rows/statements; logarithmic blocks in uploader history.                                                                                                                                                                                                                                                                                                                           | `test/content/growth-media.test.ts`: “Collection per object stays within its bound as u grows”                                                                                                                                                                               |
@@ -3886,11 +3772,6 @@ populations, routes and schema triggers stay in force.
 | Liked version write                                                           | Reaction statement: at most two actor primary-key upserts of `content.reaction_liked_version` for eligible changes; otherwise only the trigger predicate.                                                                                                                                                                                                                                                                                                               | Constant rows; statements unchanged (trigger work is inside the write); logarithmic blocks in versions per partition.                                                                                                                                                                                                                                                                       | `test/content/growth-reactions.test.ts`: “Subject reaction slot”, at 64, 512 and 4096, unchanged.                                                                                                                                                                            |
 | Liked version read                                                            | One primary-key read in the actor's partition, joined in page and membership statements.                                                                                                                                                                                                                                                                                                                                                                                | Constant rows and one statement; logarithmic blocks.                                                                                                                                                                                                                                                                                                                                        | `test/content/liked-read.test.ts`: raw primitive check at 0, 1,000 and 10,000 other reactions.                                                                                                                                                                               |
 | Subject reaction merge                                                        | Process one page of source slots and update target slots/count events.                                                                                                                                                                                                                                                                                                                                                                                                  | Constant rows/statements per fixed page; linear in changed slots across pages.                                                                                                                                                                                                                                                                                                              | `test/content/subject-reaction-merge.test.ts`: “one merge page”                                                                                                                                                                                                              |
-| Realm board listing (`boards.ts:listRealmBoards`)                             | Keyset-read boards and native Realm/member/grant disclosure; retain current board and Realm presentation work.                                                                                                                                                                                                                                                                                                                                                          | Linear rows in fixed limit; constant statements and logarithmic blocks.                                                                                                                                                                                                                                                                                                                     | `test/content/realm-boards.test.ts`: “Realm board keyset listing stays bounded as other Realms add boards”                                                                                                                                                                   |
-| Protected Realm thread page (`routes.ts:/v1/audiences/:id/threads`)              | Fixed selected member thread plus current Board/Realm eligibility, bans, thread/post/revision and native Access disclosure.                                                                                                                                                                                                                                                                                                                                             | Constant rows/statements at fixed ancestry; logarithmic blocks in grant/member/board history; response bytes remain measured.                                                                                                                                                                                                                                                               | `test/content/realm-boards.test.ts`: “a settled protected Realm member reads its boards, threads and posts”                                                                                                                                                                  |
-| Global board creation (`board-create.ts:createBoard`, Global branch)          | Read Concept type/identity and Global Context authority, then create the board, grants and command state in the Concept partition.                                                                                                                                                                                                                                                                                                                                      | Constant rows/statements for a fixed Concept and authorization neighbourhood; logarithmic indexed blocks; constant request/response bytes.                                                                                                                                                                                                                                                  | `test/content/global-board-create-http.test.ts`: “a governance account creates published and protected Global boards over HTTP and authors post reviews and discussions on them”                                                                                             |
-| Realm board creation (`board-create.ts:createBoard`, Realm branch)            | Check participation/read/board:create, current scheme and Semantic Concept scheme reference, then native parent authorization, board/grants/command and result disclosure.                                                                                                                                                                                                                                                                                              | Constant rows/statements for a fixed membership slot and creation neighbourhood; logarithmic indexed blocks; request/response bytes measured.                                                                                                                                                                                                                                               | `test/content/board-read-growth.test.ts`: “Concept board creation stays within its bound as boards grow”                                                                                                                                                                     |
-| Realm board point read (`boards.ts:readRealmBoard`)                           | Resolve the Realm/concept-addressed Board, native Access/ban eligibility, and current Realm Community presentation through Semantic.                                                                                                                                                                                                                                                                                                                                    | Constant rows/statements for the fixed Board/Realm; logarithmic blocks as unrelated board, thread and Realm history grows; request/response bytes measured.                                                                                                                                                                                                                                 | `test/content/board-read-growth.test.ts`: “Realm board read by concept stays within its bound as boards grow”                                                                                                                                                                |
 | Media reserve                                                                 | Validate bounded ancestry; read/write reservation/object keys, Access and command.                                                                                                                                                                                                                                                                                                                                                                                      | Constant rows/statements; logarithmic blocks in uploader history.                                                                                                                                                                                                                                                                                                                           | `test/content/growth-media.test.ts`: “Media reserve stays within its bound as u grows”                                                                                                                                                                                       |
 | Media complete                                                                | Read reservation and write completion state for one upload.                                                                                                                                                                                                                                                                                                                                                                                                             | Constant rows/statements; logarithmic blocks in uploader history.                                                                                                                                                                                                                                                                                                                           | `test/content/growth-media.test.ts`: “Media complete stays within its bound as u grows”                                                                                                                                                                                      |
 | Media reservation/state reads                                                 | Exact reservation/state/fence key probes.                                                                                                                                                                                                                                                                                                                                                                                                                               | Constant rows/statements; logarithmic blocks in uploader history.                                                                                                                                                                                                                                                                                                                           | `test/content/growth-media.test.ts`: “Media reservation and state reads stays within its bound as u grows”                                                                                                                                                                   |
@@ -3904,16 +3785,15 @@ populations, routes and schema triggers stay in force.
 | Standalone media erasure                                                      | Tombstone selected media and emit media-erased event.                                                                                                                                                                                                                                                                                                                                                                                                                   | Constant rows/statements; logarithmic blocks.                                                                                                                                                                                                                                                                                                                                               | `test/content/growth-media-erase.test.ts`: “Erase media stays within its bound as M grows”                                                                                                                                                                                   |
 | Media download decision                                                       | Validate exact original/variant and recheck current post/container chain and board. A Realm board adds three `realm-read.sql` probes: initial eligibility, final native eligibility and final signature check. Each seeks at most one Realm identity and its exact head revision. Protected Realms add two `ban-current.sql` seeks, each matching at most one current ban row; the last Realm snapshot also adds one authoritative-time and one partition-anchor query. | Constant extra statements/rows for H<=34 and two fixed native Access preparations/formulas; O(H log R) blocks over Realm, grant and ban indexes, using the request's fixed deadline.                                                                                                                                                                                                        | `test/content/media-http.test.ts`: “checkGrowth proves the declared three-scale machine-independent bound”; `test/content/growth-media-realm-download.test.ts`: “Native Realm media download cost stays bounded with unrelated Realm, ban, grant, media and receipt history” |
 | Committed media purge                                                         | Read partition/media keys, delete only committed erased prefix; R2 listing/key quotas apply.                                                                                                                                                                                                                                                                                                                                                                            | Constant SQL rows/statements; logarithmic blocks; R2 <= 10,000 pages and 100,000 keys.                                                                                                                                                                                                                                                                                                      | `test/content/growth-lifecycle.test.ts`: “Committed media purge stays within its bound as T grows”                                                                                                                                                                           |
-| Sitemap board/thread feeds                                                    | One E preparation per HTTP page; keyset boards and bounded newest-first thread probes, with each probe's board and Realm candidate snapshot plus set-based final disclosure; L <= 1000 and 200 thread candidates/probe.                                                                                                                                                                                                                                                 | Per probe: 14 + E statements outside a Realm, 18 + E on a public Realm board, or 20 + E on a non-public Realm board for the opening board seek and final disclosure; later probes reuse the page's E preparation. E <= 6 per [Accounts read-decision bound](../access/README.md#read-decisions). Rows O(L log N); blocks logarithmic in indexed relations.                                  | `test/content/growth-sitemap.test.ts`: “${feed} sitemap page stays within its bound as listed items grow”                                                                                                                                                                    |
 | Durable content work                                                          | Enqueue/status and registered steps; collection check includes actual Delta linearity.                                                                                                                                                                                                                                                                                                                                                                                  | Constant rows/statements for fixed payload/page; linear only in changed collection objects.                                                                                                                                                                                                                                                                                                 | `test/content/work.test.ts`: “checkGrowth proves bounded real collection SQL with same-partition distractors at three scales”                                                                                                                                                |
 | Source fence HTTP routes                                                      | Validate two independent roots, tuple-home snapshot and final authentication.                                                                                                                                                                                                                                                                                                                                                                                           | Constant rows/statements for fixed ancestry; logarithmic blocks in same-source partition rows.                                                                                                                                                                                                                                                                                              | `test/content/source-fence-http.test.ts`: “checkGrowth keeps actual HTTP authorization and exact tuple cost bounded amid same-source partition rows”                                                                                                                         |
 | Deleted post purge                                                            | One deletion-time index range selects <=100 unfinished expired posts, then existing revision-index pages of <=100 with exact post fences. Completion excludes the post from the selection index.                                                                                                                                                                                                                                                                        | Constant statements/rows per selection and revision page; total work linear in deleted posts and their revisions.                                                                                                                                                                                                                                                                           | `test/content/post-soft-deletion.test.ts`: `deleted post purge selection stays bounded`, scales 64, 256, 1024.                                                                                                                                                               |
 
 Decision: Board point and Realm-board directory snapshots carry the visit deadline through checkout, BEGIN, read, COMMIT and cleanup; expired or uncertain native work discards the checkout without queueing rollback. Board projection reads accept a caller deadline, while effects retain their existing invocation contract. Deadline transitions are pinned by `test/content/board-read-connection.test.ts`.
 
-### Board page raw-work units
+### Publication thread page raw-work units
 
-For `GET /v1/audiences/{id}/threads`, let `Q` be the maximum candidate identity window (200 on continuation; the
+For `GET /v1/publication-places/{placeId}/threads?kind=discussion|review`, let `Q` be the maximum candidate identity window (200 on continuation; the
 opening request has 21 ordinary candidates), `s` the requested page limit (at most 100), and `P` the initial pin
 cohort (at most 5, and zero on continuation). Candidate selection may use two snapshots, but they partition the
 window: one identity is selected at most once. The final disclosure rechecks at most `s + 1` ordinary entries;
@@ -3930,49 +3810,13 @@ catalog statements and any independent background statements/rows/blocks/bytes r
 Hidden, query-mismatched, erased, withheld, pinned and discarded candidates already examined remain charged.
 Output length or terminal deduplication never reduces these raw units.
 
-Newest/oldest traverse the created-at keyset in opposite directions; active/hot use their distinct rank
-keyset. The sort and HTTP checks keep the selected neighbourhood fixed while unrelated same-board, other
-board and Access histories grow at three scales. The deep-page check also fixes 201 selected-board candidates,
-exercises empty/withheld/selected continuation, and grows unrelated thread, Realm, Access and other-board
-history by 500 rows per scale. Each folded capture includes request/response bytes and all native work.
-The ordinary thread-page producer uses Content thread/post/revision reads and Access decisions; it does not
-hydrate Community/Semantic presentation. Realm board point reads and Realm board listings do reach the
-current Community presentation through Semantic, so their separate cases retain that nested work. Board
-creation has distinct Realm and Global branches: Realm creation reaches Semantic scheme resolution plus
-Realm/Access authorization; Global creation reaches Concept identity/type and Global Context Access.
-
-Decision: protected Realm member thread-read growth uses the series rule at 8/32/128 with 500× unrelated
-populations and 64 index descents. Aggregate-only Realm/board journeys retain full nested native costs through
-cost-folded capture; raw plans are scoped to the board point read that asserts index names. Closed membership and current bans
-conceal board, thread and post reads; ban concealment precedes asynchronous membership cleanup settlement.
-
-### Realm Concept board creation
-
-- Touches: native participation, Realm read and `board:create` proofs; current Realm scheme/head; Semantic's
-  current Global Concept scheme reference; then the native parent authorization, board insert, resource-role
-  initialization, command receipt/basis/outbox and existing result disclosure. Preparation releases each source
-  home before the next owner and before the new-board transaction. Parent validation reuses the native Realm
-  participation eligibility and repeats Realm read/participation formulas on its own checkout.
-- Bound: constant rows and statements for the admitted 32-entry membership slot, logarithmic index blocks in
-  unrelated catalogue/history/relations, plus existing Access bounds. The fixed ceiling is the minimum of the
-  request and already prepared creation/source/target/Realm/participation evidence, without TTL renewal. It is
-  checked again on transaction authorization and finalization. Mapping and type proof grant no permission;
-  refusal produces no new board, grants, receipt, write basis or outbox event.
-- Growth check: `test/content/board-read-growth.test.ts`: “Concept board creation stays within its bound as boards grow” measures the route wrapper with native Access. Semantic's current-term subject read is a keyed `current_term_fact` lateral, so unrelated board, Realm and grant history cannot expand that probe. `test/semantic/growth-concept-scheme-reference.test.ts` captures the real native caller at
-  `[64,512,4096]`, including native Access and result bytes with a one-connection pool. Compact, expanded imported
-  and absent membership retain fixed output while unrelated catalogue and known Concept histories/relations grow.
-  `test/content/realm-board-create-native.test.ts` covers real Auth/Realm grants, retained projection lag,
-  replay/conflict, selected membership, concealment, fence/retraction, redirect, source/Realm revocation,
-  changed parent scheme and fixed evidence expiry. Global's independent bounded branch remains covered by
-  `test/content/global-board-create-http.test.ts`.
+Newest and oldest traverse the created-at keyset in opposite directions. Active and hot use their distinct rank
+keysets. The producer checks the current publication policy and Realm, and applies current Thread, Post and
+revision disclosure. The HTTP wrapper resolves one exact place and purpose before using that producer. Protected
+Realm membership and ban checks apply before serialization.
 
 Content setup writes one installation marker and one Global `reaction:set` grant once. The Global grant growth
 check uses scales [256, 1024, 4096] with the series rule.
-
-### Hot board page
-
-- **Touches:** One board point read, at most 200 candidates and bounded thread/board/Realm disclosure; at most 100 results.
-- **Growth check:** `test/content/board-hot-http.test.ts`: “the hot page stays within its bound as boards and threads grow”.
 
 ### Board pins
 
@@ -4013,84 +3857,6 @@ check uses scales [256, 1024, 4096] with the series rule.
   pinned-content cache, unlimited refill or other index. Cursors carry one encrypted key and authenticate one counter.
 - **Growth check:** Structural fixed-window bound; focused sparse continuation beyond 200 raw rows and four-sort
   traversal in `test/content/board-pin-http.test.ts`. Broader growth verification is deferred.
-
-Decision: Mount the combined reader at `GET /v1/audiences/{id}/page`; accept `new`, `active` and `hot` while binding continuation to the existing native sort, viewer and pin revision.
-
-Decision: Initial and continued Board openings expose the native candidate snapshot's observed `pinRevision`; final page admission compares that generation after foreign hydration, including changes with identical visible rows.
-
-The generation is the existing Board-home counter already read and confirmed by `listBoardOpeningThreads`.
-A change between the opening's page observations returns the existing retryable source-change response; a cursor
-bound to an older generation remains `invalid_cursor`. No additional source read, pin enumeration or body copy is
-needed. The response adds one decimal string of at most 19 bytes to the mounted opening's existing cost bound.
-
-Decision: Board comments are current only from a request-bound cohort witness; expose its exact or lower-bound count, last contribution time and source, and keep unsupported cohorts unavailable. Candidate episodes, empty prefixes and loaded page length never establish a count.
-
-Decision: Board binds the installed producer's public-cohort `select` before hydration and `confirm` afterward; it returns the producer source head and partition anchor, while withheld cohorts remain unavailable.
-
-Decision: Board and Realm share `community-projection/index.ts` for selected activity, cohort matching, zero/null consistency and detached count/source snapshots; Feed and Subject reuse only the equal public count/time rule, keeping their native disclosure and Subject partition-anchor semantics.
-
-The public pure entry owns the selected-value contracts and accepts explicit actor identity, cohort and source values.
-It has no runtime or database imports. `conversation-activity.ts` binds its generic anchor types to native partitions
-and remains the only activity producer. Board owns its request-bound select/confirm reader and final hydration
-comparison. Realm owns its bounded recent-thread observations and confirms the same projected comments before
-returning the page; it never calls the full Board opening for each row. Duplicate selected evidence is unavailable
-on both surfaces. The registered Realm Board adapter entry remains `realm-board-home.ts`.
-
-The native factory remains `createBoardPageReader(dependencies)`, returning
-`readBoardOpeningPage(boardId, { actor, deadline }, { cursor?, sort?: 'new' | 'active' | 'hot' })`.
-Its producer seam is `readConversationActivityBatch(threadIds, { actor, deadline })`, returning
-`{ items: CommunityActivityWitness[], anchors: AnchoredPosition[] }`. Each current witness binds one thread to
-`cohort: {kind:'public'}` or `cohort: {kind:'viewer', accountId}`, a `{kind:'exact'|'lower-bound', value}` count,
-`lastActivityAt`, and `{epoch, position}` source; withheld witnesses return only `{state:'unavailable', threadId}`.
-The HTTP response head is `board`, `pinRevision`, `pinnedThreads`, `threads`, `next`, `rankRefreshedAt`, `reactionsAsOf`, `viewer`,
-`actions`. A populated public card can carry
-`comments: {state:'current', cohort:'public', count:{kind:'exact', value:4}, lastActivityAt:'2026-11-04T00:00:00.000Z', source:{epoch:2, position:'10'}}`;
-a withheld or unsupported cohort carries `comments: {state:'unavailable'}`. A changed final witness returns retryable
-`503 dependency_unavailable` with no partial page. A failed producer read follows the shared Kernel unavailable
-response and also returns no partial page; retry the same Board, sort and cursor when that response is retryable. A
-missing or concealed Board remains the same `404 not_found` response, and a rejected cursor remains `400 invalid_cursor`.
-The existing Web Board reader owns binding this response and review.
-
-Selected count and source values are copied at the producer boundary. A producer refreshing a retained summary
-object cannot change the initial observation used to detect a hydration race.
-
-### Cost: mounted Board opening envelope
-
-- **Cardinality.** Let `P <= 5` be the initial pin cohort, `S <= 20` the selected ordinary page, `Q <= 21` the raw
-  ordinary lookahead per page pass, `C = P + S <= 25` the selected cards, `M <= 32C <= 800` their media slots,
-  `A <= 50` their distinct authors, `H <= C` the initially represented Content partitions for activity, and
-  `H' <= H` the partitions still current at confirmation. A continuation has `P = 0`. The two observations therefore
-  read at most 42 ordinary candidates and hydrate at most 40 ordinary candidates plus 10 initial pins; sparse pages
-  are not refilled.
-- **Response bytes and retained memory.** Each selected body is capped at `MAX_DOCUMENT_BYTES = 2 MiB`; JSON string
-  escaping expands a body by at most 6 bytes per source byte. Thus the body contribution is at most
-  `6 * C * 2 MiB <= 300 MiB`. The remaining response is bounded by the mounted response and nested schemas: one Board,
-  at most 25 cards, 800 media slots, 50 author projections, 25 comment witnesses, activity, viewer and action fields,
-  plus a cursor of at most 4096 bytes. There is no smaller aggregate response-byte cap. Initial and final page
-  projections coexist for equality checks, so the reader can retain up to 2C body snapshots, 2A author projections,
-  and 2M media-slot projections, as well as the two bounded reaction, viewer and activity maps. The 2 MiB input cap
-  bounds encoded source bodies, not parsed-object heap size; the heap term is the sum of the parsed representations
-  of those at most 2C bodies plus response serialization and the bounded projections above.
-- **Statements, controls and pools.** The reader performs two Board point observations and two
-  `listBoardOpeningThreads` calls. For each page call, the existing listing derivation gives at most `26 + E` data
-  statements outside a Realm, `30 + E` in a public Realm, or `32 + E` in a non-public Realm (`E <= 6` Access
-  preparation terms); use the coarser 43-statement page envelope. Across the pair, at most 25 target-home reaction
-  statements and 175 aggregate rows per pass, one actor-home viewer statement and 25 rows per signed-in pass, and
-  50 author statements per pass are added. Media runs twice: for at most 800 keys per pass, each key has one media
-  parent snapshot, then each selected image has its initial and final derivative authorization; batches contain at
-  most 32 keys. The action reader runs once for one Board and at most 25 threads, and Realm participation runs once.
-  Their statement, control and pool terms are the bounded terms of those callees, with each individual Access read
-  charged its own admitted retry attempts (at most `E <= 6` per decision), including the page, action, participation,
-  author and media reads. For activity, each represented partition uses one checkout and a read-only transaction with
-  two data statements (anchor and batch) and two control statements (BEGIN and COMMIT). Initial selection plus
-  confirmation therefore adds `2(H + H') <= 100` Content data statements, `2(H + H') <= 100` transaction controls,
-  and `H + H' <= 50` Content pool checkouts. A started transaction that fails adds one ROLLBACK control. The producer
-  performs no Access reads. The GET has one request deadline and no command-runner phase; its checks are awaited by
-  the request, with per-pool checkout and retry totals taken from the callees above.
-- **Growth check.** Deferred to controller acceptance. Exercise initial and continuation pages at 256/1024/4096
-  unrelated Board, pin/history, thread/review, Realm/Space, account/authority, reaction and target/reference rows;
-  separately grow unrelated author/media and membership/ban history. Capture each participating pool and runner
-  phase for populated, empty, withheld, stale and retry paths and preserve strict physical-plan refusal.
 
 ### Mention notices
 
@@ -4146,7 +3912,7 @@ Limits: board candidates <= 200, collection <= 100, public pages <= 100 results 
 
 #### Cost
 
-- Touches: The queue prepares Access `moderation:read_reports` once and evaluates it in initial/final Content snapshots. Its routed index seeks L + 1 raw candidates without refill. Each of at most L candidates gets an exact appeal/decision/target read; admitted rows get a second exact read and a fresh Access `moderation:takedown` preparation/evaluation on the actual target. Two Accounts public-identity batches and two Content target-location/disclosure rounds share the queue and optional selected keys. The final target round follows final identity, case and action observations. Ordinary board/thread disclosure includes Content source, Access account/grant/session/eligibility and Realm/Space authority dependencies; every participating pool remains charged, including Auth for request admission. No foreign checkout spans these rounds. Reads dispatch no effect runner; registered appeal creation, resolution/notification and exact workflow replay have separate captures.
+- Touches: The queue prepares Access `moderation:read_reports` once and evaluates it in initial/final Content snapshots. Its routed index seeks L + 1 raw candidates without refill. Each of at most L candidates gets an exact appeal/decision/target read; admitted rows get a second exact read and a fresh Access `moderation:takedown` preparation/evaluation on the actual target. Two Accounts public-identity batches and two Content target-location/disclosure rounds share the queue and optional selected keys. The final target round follows final identity, case and action observations. Ordinary board/thread disclosure includes Content source, Access account/grant/session/eligibility and Realm authority dependencies; every participating pool remains charged, including Auth for request admission. No foreign checkout spans these rounds. Reads dispatch no effect runner; registered appeal creation, resolution/notification and exact workflow replay have separate captures.
 - Bound: L <= 100; I <= 1 exact selection; N <= L + I original keys, deduplicated per round. Excluding nested Access/ordinary reads, successful Content snapshots number at most `3 + 2L + 2I + P + 2Hidentity + 2Htarget`, where the three are initial scope, raw page and final scope, and P <= L + I is the number of pending action checks. Each snapshot adds BEGIN, partition point, work and COMMIT (ROLLBACK on failure); Hidentity counts participating identity partitions and Htarget target routes. The raw query materializes at most L + 1 keys. Identity/target batches return at most N keys each per round, using exact routed keys, never a retained-history scan. Physical appeal/decision/target/parent join rows, missing probes and filtered candidates count in strict plans. Ordinary readers can materialize a 2 MiB opening body, 32 media references, 1,024-character title and 64 KiB rules per destination per round; dropped bodies and profile fields still count as raw/materialized bytes. Retained maps and serialized allowlisted identity, 2,000-character statements, commands, anchors and cursor remain O(N); escaping and overlapping reader copies are charged separately. No output cap proves the physical-work or byte bound. Nested authority preparation/evaluation, transaction controls, every pool and actual runner phases remain part of the owner Cost, with logarithmic indexed-history blocks rather than fitted ceilings.
 - Growth check: `test/content/growth-appeal-boundaries.test.ts` independently grows pending/retained target and decision rows, routed identities and expired same-principal queue grants at 256/1024/4096 with fixed two-row budget, selected keys/homes and byte caps. All-pool request and registered creation/resolution/replay phase capture and strict physical-prefix plans remain controller acceptance. `test/content/appeal-review-page-currentness.test.ts` changes native disclosure after preparation and pins concealed/unavailable context without losing operational review or restoring earlier identity labels.
 
@@ -4155,15 +3921,14 @@ Limits: board candidates <= 200, collection <= 100, public pages <= 100 results 
 #### Cost
 
 - Touches: The selected key adds two exact native appeal/decision/target reads and source anchors to the same queue operation. Its identity and target join the shared two-round batches above. Pending selections prepare/evaluate actual-target `moderation:takedown`; terminal selections retain the real resolution and perform no action check or terminal scan. Final ordinary target disclosure follows all final case/action preparation; owning the retained case never grants target disclosure. Queue scope is still required at initial/final evaluation.
-- Bound: I = 1 in the pending-review formula, adding at most two source snapshots (BEGIN/partition/work/COMMIT each), one identity key and one target key per round, plus one pending action preparation/evaluation and its evaluation snapshot. The same selected key appearing on the page shares identity/destination reads but retains its own exact source observations. All Content/Access/Accounts/Realm/Space/Auth pools, physical join rows and nested reader bytes are charged as above; no effect runner is added by inspection. Only one retained outcome/statement/time is serialized, independent of terminal history. Unknown and concealed cases share 404; optional failure yields explicit unavailable context while required source/queue failure withholds the response. These observations do not promise a distributed atomic snapshot across owners.
+- Bound: I = 1 in the pending-review formula, adding at most two source snapshots (BEGIN/partition/work/COMMIT each), one identity key and one target key per round, plus one pending action preparation/evaluation and its evaluation snapshot. The same selected key appearing on the page shares identity/destination reads but retains its own exact source observations. All Content/Access/Accounts/Realm/Auth pools, physical join rows and nested reader bytes are charged as above; no effect runner is added by inspection. Only one retained outcome/statement/time is serialized, independent of terminal history. Unknown and concealed cases share 404; optional failure yields explicit unavailable context while required source/queue failure withholds the response. These observations do not promise a distributed atomic snapshot across owners.
 - Growth check: `test/content/growth-appeal-boundaries.test.ts`, one exact terminal key at 256, 1024 and 4096 independently growing unrelated pending and retained target/decision rows. The same fixed key is retained across independent identity and authority growth. Registered creation, resolution/notification and workflow replay are captured separately; native state-change coverage includes late queue revocation, target revocation, changed client sessions, concurrent resolution, transport retry and account deletion.
 
 ## Realm discovery source
 
 `createThread` records original public discussion starts in the thread home. Qualification belongs to that
 command's authoritative T: published discussion/thread/opening, published Realm board, active explicitly public
-Realm epoch and independently anonymous-readable active host Space. Board, Realm and Space checks release their
-connections before the next home. Drafts, reviews, replies, edits, publication, membership and Global or protected
+Realm epoch and anonymous Realm readership. Each check releases its checkout before the next home. Drafts, reviews, replies, edits, publication, membership and Global or protected
 boards supply no contribution. Existing threads are never backfilled. Canonical documents, references, grants and
 parent creation retain their native command behavior.
 
@@ -4196,7 +3961,7 @@ Appeal reviewer independence runs in both preparation and effect; `liftTakedown`
 and refuses counted targets without that outer lock. Author pages restore their existing initiator in both commands,
 retain the exact page/step receipt identity and the maximum of 100 posts. Physical cleanup is unchanged.
 
-Restoration checks the independently anonymous-readable active Space, explicit-public active Realm and original
+Restoration checks the anonymously readable, explicitly public active Realm and original
 epoch again at the actual command T, plus the published board and current available/published thread/opening.
 Only originally qualified contributions can regain a positive state. Epochs never change on the contribution itself.
 Protected creation, a protected interval, removed containers and delayed positive deltas cannot upgrade old input.
@@ -4215,7 +3980,7 @@ Later aggregate disclosure must match that generation after bounded bucket appli
 Realm/host eligibility and final disclosure again. `realm_discovery_source` and `realm_discovery_board` contain
 versioned native facts, not public counts. No aggregate or endpoint is exposed by this source delivery.
 
-Cost: qualifying creation retains one exact board/Realm/Space neighborhood and one source INSERT/outbox delta.
+Cost: qualifying creation retains one exact board/Realm neighborhood and one source INSERT/outbox delta.
 A source change adds one source preparation, one exact Realm fence, one source acknowledgement, the original source
 effect and terminal projection/acknowledgement, each a separate bounded native command. Source/receipt/fence reads
 are exact indexed keys. A board change touches one board fact; the later bucket consumer must use at most 31 day
@@ -4237,9 +4002,9 @@ are unchanged.
 
 `community-presentation-model.ts` exports `CommunityPresentation` and its closed runtime schema, composed into
 `BoardView.community`. Only a genuinely Global board whose native `realmId` is null has null community.
-Realm/Space dependency failure fails disclosure, rather than manufacturing a Global board or another container.
+Realm dependency failure fails disclosure, rather than manufacturing a Global board or another container.
 Board title/purpose remain separate from current Realm title/summary; `description` preserves even an empty summary.
-The current native Realm and Space heads, lifecycle versions, active state, read authority and placement epochs are checked before
+The current native Realm heads, lifecycle versions, active state, read authority and placement epochs are checked before
 and at final disclosure. The native `contextId` remains independent of Global identity and editorial grants.
 
 `readCommunityPresentations({pool, access, clock?}, realmIds, {actor, deadline})` accepts at most 100 distinct
@@ -4267,7 +4032,7 @@ read authority; the historical body is never returned for erased or concealed so
 `RealmPresentationOptional<T>` and `RealmPresentationImage` belong to `realm-media.ts`. Unset images are `none`.
 The installed `readRealmPresentationImages` reads at most two exact media keys per distinct Realm after releasing
 other source snapshots; repeated boards share that result within the existing limit of 100 Realms. It owns current
-media authorization and source/final checks; the outer final round still verifies Realm/Space binding and lifecycle.
+media authorization and source/final checks; the outer final round still verifies Realm binding and lifecycle.
 Concealed or erased images are `none`, and native dependency failures are `unavailable` without cached facts. Available
 images may contain only actual derivative facts (at most twelve variants), actual largest derivative dimensions,
 and stored optional placeholder/focal-point/credit, with absent metadata null. They never carry original URLs,
@@ -4292,7 +4057,7 @@ native interval settles. All membership, permission and source evidence is refre
 
 ### Cost: community presentation read
 
-- Touches: distinct full Realm/Space keys, current self memberships and protected bans; fixed source/final
+- Touches: distinct full Realm keys, current self memberships and protected bans; fixed source/final
   placement/head anchors and native Access batches; one native member-count point helper and at most one exact
   rules pin per distinct Realm per round; at most two selected media keys per distinct Realm.
 - Bound: O(changes log R), at most 100 returned boards and their deduplicated containers/rules, two fixed
@@ -4376,7 +4141,7 @@ entry retains its actual actor's subject and parent checks. Every sale/fulfilmen
 publisher for `edition:sell` and `post:revise`
 at the same live native read T, before target checkout. Each action uses its own restored identity and current
 formula; neither identity grants anything to the request's buyer. The publisher also independently restores each
-subject, board, Realm, Space, thread and source/ancestor post read at that same T and fixed deadline. Each exact
+subject, board, Realm, thread and source/ancestor post read at that same T and fixed deadline. Each exact
 authority anchor validates its own native row before checkout of the edition home. Action evidence is never reused
 for another action; the real buyer still passes its own independent read checks. Kernel supplies
 `editionPublisherAccess` as the same mounted native evaluator before the request Realm adapter. A restored
@@ -4388,7 +4153,7 @@ native author/source/licence/binding and original receipt are checked again befo
 One fixed deadline bounds all restorations and final evidence to at most 1,000 ms. Reads mint T on a released
 bounded connection and release it in finally; commands use only the executor's T.
 
-The buyer independently passes the ordinary board, thread, every ancestor post, Realm and Space reads and native
+The buyer independently passes the ordinary board, thread, every ancestor post, Realm reads and native
 lifecycle checks. Only the explicitly enrolled protected source post's own read grant can be supplied by the edition.
 Draft, takedown, erased/removed source or ancestry, pending account-erasure fence and missing source bytes refuse
 delivery before preparation and at final disclosure. Source erasure immediately disables edition reads. The existing
@@ -4402,25 +4167,25 @@ grants still use the ordinary formula. No Content permission evaluator is added.
 
 | Operation                                     | Touches                                                                                                                                                                                                                                  | Bound                                                                                                                                                                                                                   | Growth check                                                                                                                                                                 |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Edition draft creation                        | Exact post/revision/write basis and selected subject association, released native subject and board/Realm/Space/account homes, ordinary ancestry, one edition INSERT and native owner grant initialization                               | One fixed source and subject; at most 33 posts; body at most 2 MiB; O(H log N) plus existing Access bounds                                                                                                              | None: focused native outcomes in `test/content/edition.test.ts`; no growth claim in this delivery                                                                            |
+| Edition draft creation                        | Exact post/revision/write basis and selected subject association, released native subject and board/Realm/account homes, ordinary ancestry, one edition INSERT and native owner grant initialization                               | One fixed source and subject; at most 33 posts; body at most 2 MiB; O(H log N) plus existing Access bounds                                                                                                              | None: focused native outcomes in `test/content/edition.test.ts`; no growth claim in this delivery                                                                            |
 | Edition publish/unpublish                     | Exact edition/source/subject, ordinary source/ancestry Access, one CAS; publication adds one immutable operation and receipt commitment                                                                                                  | One source, subject and operation; at most 512 recorded scopes; no history scan                                                                                                                                         | None: focused native outcomes in `test/content/edition.test.ts`; fixed indexed keys                                                                                          |
-| Edition metadata                              | Exact edition/source and released subject existence/read checks before and final, ordinary current parent guards and edition Access                                                                                                      | One pinned subject; at most 33 posts and one board/Realm/Space; no bytes or source URLs                                                                                                                                 | None: focused native outcomes in `test/content/edition.test.ts`; no growth run requested                                                                                     |
+| Edition metadata                              | Exact edition/source and released subject existence/read checks before and final, ordinary current parent guards and edition Access                                                                                                      | One pinned subject; at most 33 posts and one board/Realm; no bytes or source URLs                                                                                                                                 | None: focused native outcomes in `test/content/edition.test.ts`; no growth run requested                                                                                     |
 | Creator edition candidate projection          | One native outbox envelope (at most 1,000 slots), immutable edition and original write basis in one released source snapshot; one creator-home fence and idempotent candidate insert                                                     | Constant bounded envelope and indexed point keys; one candidate per creation event; O(log N) per home; no cross-home write inside creation                                                                              | Focused native outcomes in `test/content/edition-index.test.ts`; no growth claim                                                                                             |
 | Creator edition inventory                     | One creator-home primary-key range; at most two owning metadata reads per examined candidate, each releasing all checkouts                                                                                                               | At most min(limit,20) examined keys, no refill; O(log N + L × H log N) plus native Access bounds, L ≤ 20 and H ≤ 33 posts per metadata read; no body DTO, count or history scan                                         | Focused native denial, continuation, race and unavailability outcomes in `test/content/edition-index.test.ts`; no growth run requested                                       |
-| Edition sale/mechanical eligibility/byte read | Independent native publisher restorations per action and resource, exact receipt/operation/source, current subject and parent guards, final native checks; authenticated delivery separately checks the buyer edition grant and ancestry | At most 40 restorations for two sale actions, subject, board, Realm, Space, thread and at most 33 posts; shared 1,000 ms deadline; one exact revision at most 2 MiB; no history/entitlement enumeration or copied bytes | None: focused native outcomes in `test/content/edition.test.ts` and `test/content/edition-mechanical.test.ts`; producer integration and runtime verification remain separate |
+| Edition sale/mechanical eligibility/byte read | Independent native publisher restorations per action and resource, exact receipt/operation/source, current subject and parent guards, final native checks; authenticated delivery separately checks the buyer edition grant and ancestry | At most 40 restorations for two sale actions, subject, board, Realm, thread and at most 33 posts; shared 1,000 ms deadline; one exact revision at most 2 MiB; no history/entitlement enumeration or copied bytes | None: focused native outcomes in `test/content/edition.test.ts` and `test/content/edition-mechanical.test.ts`; producer integration and runtime verification remain separate |
 
-## Board slow mode
+## Publication slow mode
 
 Decision: all opening/reply creation (including drafts) and revisions count; only a current explicit
 `moderation:takedown` capability on that board exempts the actual actor, never a role label or authorship.
 Decision: existing board-scoped actor HMAC rows transfer their latest timestamp on first use; untouched legacy hashes expire under the seven-day retention sweep.
 
-`PUT /v1/audiences/{id}/slowMode` requires that moderator capability, bearer and idempotency key, and the closed
+`PUT /v1/publication-places/{placeId}/slow-mode?kind=discussion|review` requires that moderator capability, bearer and idempotency key, and the closed
 body `{ intervalSeconds }` (integer 0–86400; zero disables). It returns the committed setting and the additive
 Web policy fields with `canChange` and `exempt` true for its authorized moderator. Replaying the
 same key returns its original result without resetting any author's timer. Current account, scope and board
 state pass the existing command pipeline on every attempt, including receipt replay.
-`GET /v1/audiences/{id}/slowMode` requires ordinary current board/Realm disclosure before and after reading.
+`GET /v1/publication-places/{placeId}/slow-mode?kind=discussion|review` requires ordinary current board/Realm disclosure before and after reading.
 It returns `{ intervalSeconds, retryAt, nextEligibleAt, canChange, exempt, admissionState, retryAfterSeconds }`.
 `nextEligibleAt` and `canChange` preserve the delivered Web policy names; the other fields are additive. The retry
 timestamp describes only the actual actor. A pending reservation returns a one-second retry hint until recovery
@@ -4628,13 +4393,11 @@ generation, keyset and ordinal survive retries. Identity changes enqueue one dur
 32-candidate pages. A page that has not finished, has an unavailable mapping, or loses its native home leaves
 maintenance unavailable. A scope event is only an invalidation wake and never advances census coverage.
 
-`realm-subject-scope.ts` observes the exact current Realm and Space rows plus monotone invalidation generations. Realm
-revision/lifecycle and Space revision/lifecycle are re-read on every observation. Board creation or board takedown
+`realm-subject-scope.ts` observes the current Realm head and lifecycle together with monotone invalidation generations. Board creation or board takedown
 advances the owning Realm's board-set generation, invalidating observations that include either discussion or review
-threads without descendant candidate fanout. Realm and Space lifecycle or revision events advance their own
-generations. Reader bans and grants remain current disclosure checks and cause no population-wide fanout.
+threads without descendant candidate fanout. Realm lifecycle or revision events advance the Realm generation. Reader bans and grants remain current disclosure checks and cause no population-wide fanout.
 
-Decision: ancestor scope changes advance a monotone Realm/Space/board-set generation; they do not fan out through descendant candidate rows.
+Decision: ancestor scope changes advance a monotone Realm or board-set generation; they do not fan out through descendant candidate rows.
 
 Production worker composition is live: `registerContent` mounts the effect, and Content work registers the identity
 continuation workflow and bounded census schedule. `createRealmSubjectLifecycle` exposes the maintenance and scope
@@ -4674,33 +4437,25 @@ remain the sole owners of their writer and reader contracts.
 
 #### Ancestor scope observation
 
-- **Touches:** one Realm point, one Space point, two indexed generation reads; invalidation performs one exact event
+- **Touches:** one Realm point and one indexed generation read; invalidation performs one exact event
   insert and one generation upsert.
 - **Bound:** constant point/page work per observation or invalidation, independent of descendant thread count. Each
   generation changes only once for a repeated event key.
 - **Growth check:** `test/content/realm-subject-lifecycle.test.ts` observes a board-set reduction invalidate the same
   Realm cut containing discussion and review witnesses.
 
-## Native board watches and private management
+## Publication watches and private management
 
-Decision: Board-page watch state uses the private no-store `GET /v1/audiences/{id}/watch/page` companion;
-public Board HTML and cache transfers keep their existing boundary. Failed authentication, disclosure,
-dependency work or changed observations never become an unwatched revision-zero value.
+`GET /v1/publication-places/{placeId}/watch?kind=discussion|review` is a private `no-store` read. It returns
+`placeId`, `accountId`, the current `viewer` state (`watching`, `revision`), current `actions.watch` and
+`actions.unwatch` advice, and a native source position. It checks actual account ownership, account read and
+update authority and the selected policy's current disclosure twice. A changed observation returns 409.
+Concealed or unknown sources return 404. An admitted missing watch state returns revision zero.
 
-`board.watch_page` returns exact `boardId`, `accountId`, closed current `viewer` (`watching`, `revision`),
-`actions.watch` and `actions.unwatch` (`available`, `denied`, `not-applicable`), and the final native
-`source` (`epoch`, `position`). It checks actual account ownership, account read and update authority,
-and original Board/Realm disclosure twice. Revision or readable source changes return 409; concealed or
-unknown Boards return 404. Authentication and dependency errors retain their native status. Only an
-admitted missing exact key returns false/0. A current read never acknowledges an earlier PUT.
-This mounted producer is consumed by the Board page through a small local adapter while the shared publication
-owner's installed declarations are pending. The adapter uses this DTO and OpenAPI operation directly; it does not
-generate a second client. The existing watch GET/PUT and management commands are unchanged.
-
-### Cost: private Board watch companion
+### Cost: private publication watch
 
 - **Touches:** three current account read admissions, two account update preparations/evaluations,
-  two exact account-home watch key reads and two original Board reads, including each reader's nested
+  two exact account-home watch key reads, two point policy resolutions and two original policy reads, including each reader's nested
   Board/Realm/Access/Accounts work and internal disclosure rechecks. Charge every pool, runner,
   preparation, indexed prefix, retained body, copy and serialization separately from command work.
 - **Bound:** two selected watch rows at most, no inventory or publication scan, two bounded native
@@ -4711,8 +4466,8 @@ generate a second client. The existing watch GET/PUT and management commands are
   initial/final Board and selected-watch reads, nested Access preparations/evaluations, retained DTO, copy and
   serialized bytes, and indexed physical work. Its measured result is deferred to integrated acceptance.
 
-Decision: board watch PUT sets an explicit `watching` boolean with `expectedRevision`; management requires
-`kind=thread|board`, and an unavailable row retains only its personal removal identity and subscription metadata.
+Publication watch PUT sets an explicit `watching` boolean with `expectedRevision`. Management requires
+`kind=thread|publication`, and an unavailable row retains only its personal removal identity and subscription metadata.
 Private watch methods refuse an operator acting as a different account, even with a cursor from that account.
 Decision: inventory retains each original active watch episode and native target observation through final disclosure; a missing or concealed target remains privately removable, while a changed live episode or still-disclosed target requires a safe retry.
 Native watch receipts and private change events enroll their account owner in shared history erasure; the permanent
@@ -4721,21 +4476,19 @@ Decision: shared History registers only these two receipts and their two v1 priv
 no-projection dispositions; source, owner association, account barrier, effects settlement and open-consumer proofs
 still gate payload minimization, while applied receipt replay metadata and current watch commands remain unchanged.
 The one-time registry digest change reopens pending History work at its existing bounded cadence.
-`board_activity` is independent of `thread_watch`, optional, default-on, in-app only, without historical backfill.
+`publication_activity` is independent of `thread_watch`, optional, default-on, in-app only, without historical backfill.
 Decision: opening fanout uses 20 recipients per durable page, matching the native Inbox's default presentation page.
 
-| Consumer             | Native method and mounted operation                                                                                       | Result                                                                                              |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Web board control    | `readBoardWatchState`; `GET /v1/audiences/{id}/watch`                                                                        | `{watching,revision}`, with current board disclosure                                                |
-| Web board control    | `setBoardWatch`; `PUT /v1/audiences/{id}/watch`, `{watching,expectedRevision}`, `Idempotency-Key`                            | Confirmed state/revision; 409 for stale revision; exact retry reauthorizes before its receipt       |
-| Performance Settings | `listWatches`; `GET /v1/accounts/{accountId}/watches?kind=thread\|board&limit=&cursor=`                                   | `{viewer,actions,items,next}`, limit 1–20/default 20, oldest first in one selected actor-home range |
-| Performance Settings | `removeWatch`; `DELETE /v1/accounts/{accountId}/watches/{id}?kind=thread\|board`, `{expectedRevision}`, `Idempotency-Key` | `{removed:true}`, including an already absent own identity, without resource read access            |
-| Performance Inbox    | Existing `notifications.list` with `board_activity`                                                                       | Existing post/thread target identifiers and current native post disclosure                          |
+| Consumer | Mounted operation | Result |
+| --- | --- | --- |
+| Publication watch | `GET /v1/publication-places/{placeId}/watch?kind=discussion\|review` | Current personal watch state and advice |
+| Publication watch | `PUT /v1/publication-places/{placeId}/watch?kind=discussion\|review`, `{watching,expectedRevision}` and `Idempotency-Key` | Confirmed state and revision, or 409 for a stale revision. Retry reauthorizes before receipt lookup. |
+| Watch settings | `GET /v1/accounts/{accountId}/watches?kind=thread\|publication&limit=&cursor=` | `{viewer,actions,items,next}`, limit 1–20, default 20, oldest first in the selected owner's range |
+| Watch settings | `DELETE /v1/accounts/{accountId}/watches/{watchId}?kind=thread\|publication`, `{expectedRevision}` and `Idempotency-Key` | `{removed:true}`, including an already absent own identity |
+| Inbox | `notifications.list` with `publication_activity` | Exact thread and post with current native disclosure |
 
-Performance Settings consumes this management page; thread watch GET/PUT/DELETE and reply delivery keep their
-existing shapes and storage. A thread management row has revision 1 for its unique edge. Board state retains a CAS
-tombstone; rewatch rotates its identity and creation cutoff. Neither kind uses common Following. Listing/removal
-sends no notice.
+A thread watch management row has revision 1 for its unique edge. Publication watch state retains a CAS
+tombstone. Rewatching rotates its identity and creation cutoff. Listing and removal send no notice.
 
 Decision: each management page names the current owner as `viewer`, supplies page-level `actions.remove` from one
 account:update observation taken at admission and again before the final owner fence, and repeats the command
@@ -4744,7 +4497,7 @@ command authorization; `removeWatch` still reauthorizes. Changed advice during t
 
 The native reader is
 `listWatches(deps: WatchDependencies, actor: Actor, accountId: string, input: {kind: WatchManagementKind; limit?: number; cursor?: string}, deadline: number): Promise<WatchManagementPage>`;
-`WatchManagementItem` is the closed union of available thread items, available Board items and unavailable items,
+`WatchManagementItem` is the closed union of available thread items, available publication items and unavailable items,
 each with `command`; `WatchManagementPage` is `{viewer,actions,items,next}`.
 Web imports `createKernelClient(origin: string, options?: KernelClientOptions): KernelClient` from `@rezics/client`;
 options are `{fetch?, headers?, session?, onSession?}`. The generated inventory contract uses
@@ -4953,7 +4706,7 @@ failures leave the same frontier retryable; account retirement uses the existing
 Repair reads native source primary keys and opens each source/author home separately. It does not retain bodies.
 
 `GET /v1/accounts/:accountId/drafts/:id?threadId=...` returns `{post}` and an ETag containing its revision.
-It checks private account, native ancestry/board/Realm/Space and original Subject authority before the ordinary
+It checks private account, native ancestry/board/Realm and original Subject authority before the ordinary
 native body read, and repeats account and exact Subject identity observations before returning bytes. Retained
 native disclosure callbacks then qualify the original metadata and body against their original source rows,
 revision, board title/security episode and freshly evaluated Realm authority. A newer revision cannot become
@@ -4993,7 +4746,7 @@ Web retains the page/composer consumer and its phone/desktop recovery review; th
   prepared command Access checks, original-Subject Access preparation and three identity observations, then
   one retained source snapshot and one board recheck. Command checks evaluate in that final source snapshot,
   without preparing authority there. The application pool serves these homes; native Access also participates
-  through its account/session/consent authority and Realm/Space/membership/ban producers, including Auth's
+  through its account/session/consent authority and Realm/membership/ban producers, including Auth's
   independently owned authority where invoked. Every source snapshot includes transaction begin, partition
   point, commit or rollback; each Subject transaction includes partition admission and commit or rollback.
   Checkout release precedes foreign preparation. Runner phases are private admission, raw selection, bounded
@@ -5001,7 +4754,7 @@ Web retains the page/composer consumer and its phone/desktop recovery review; th
 - Bound: L <= 20, native ancestry H <= 33, Subjects S <= 128 and media IDs <= 32 per item. A metadata source
   chain is one thread, H post/head/decision probes and one revision probe; three chains are observed per candidate,
   and each prepared thread/post eligibility rechecks its own exact row. Include the existing Access producers'
-  permission, account, membership, Realm/Space and ban bounds for each invocation; these are not zero-cost
+  permission, account, membership, Realm and ban bounds for each invocation; these are not zero-cost
   callbacks. Each Subject observation uses its original partition and label/reference points and current Access,
   with no redirect substitution. Materialized Subject label maps participate in exact initial/final comparison;
   their producer's full label/reference rows and nested authority bytes count even though no labels serialize.
@@ -5019,7 +4772,7 @@ Web retains the page/composer consumer and its phone/desktop recovery review; th
 - Touches: initial/final account snapshots, one metadata and one native post disclosure (each two source and
   three board snapshots), original-Subject Access preparation and three identity observations, then retained
   metadata and post observations (each one source snapshot and one board recheck). The same application and
-  nested account/Auth/Realm/Space/membership/ban authority pools participate as in list; each native snapshot
+  nested account/Auth/Realm/membership/ban authority pools participate as in list; each native snapshot
   includes begin, partition admission, commit or rollback. The post reader can additionally consult the native
   rating-question authority for a citation, initially and finally. Runner phases are private admission, metadata,
   Subject preparation, body hydration, final account/Subject comparison, retained metadata, retained exact body,
@@ -5230,47 +4983,6 @@ activity retries the same page frontier, while incomplete activity stays withhel
   work, retained/materialized/serialized UTF-8 bytes and all owner phases. Keep producer repair measurements with
   its original owner; this journey measures how page consumers call it.
 
-## Review destinations
-
-Exact inherited review-audience pages re-inspect their selected Realm, audience and Subject under current native read and thread-create policy. Ordinary Subject reviews use the place's default review policy.
-
-`GET /v1/realms/{realmId}/review-destinations?subjectId=...` composes one page for the deliberately selected Realm
-and exact reviewed Subject. It selects at most twenty raw Realm Board keys plus one lookahead through the native
-Realm keyset, then uses current Board/Realm disclosure and `readBoardPageActionEvidence` for each disclosed
-reviews Board. Only current `thread:create` advice and current Realm participation produce an item. The endpoint
-does not infer admission from membership, purpose, public readability or a visible create control. Empty pages
-with `next` are `sparse`; terminal empty pages distinguish `no-destinations` from a later `exhausted` page, while
-current denial and expired cursors have their own states. The raw frontier advances even when all selected keys
-are withheld. Exact `boardId` inspection repeats the Subject, Realm, Board and current action observations before
-returning the original native review operands; `createThread` remains the final authority check.
-
-The opaque outer cursor binds the account, client, delegator, sorted scopes, authentication epoch, exact Realm and
-head, Subject and Semantic source component, filter, order, page bound and destination policy version. Its inner
-Realm keyset cursor retains the Realm source epoch and raw Board frontier. Both cursors expire after fifteen minutes;
-an expired inner Realm generation is returned as a closed expired page for explicit restart. No Board advice is cached across pages.
-Decision: The Web consumer calls the installed public `@rezics/client` method
-`realms({ realmId })['review-destinations'].get` and derives page and destination-item types from its response. Keep
-runtime validation of HTTP responses, native bindings and every page state at the receiver; do not add a route, DTO,
-declaration, cast or generator.
-
-### Cost: Review destination page and exact inspection
-
-- **Touches:** prepare and finally reread the exact Subject/Realm context, check Realm participation before and
-  after the destination work, select one Realm Board keyset page, disclose its Boards and evaluate current
-  `board:read`/`thread:create` evidence. Charge authentication, nested Access and Accounts, Realm/Subject source,
-  membership and permission histories, both disclosure observations, pools, controls and actual runners. Charge
-  indexed prefixes/rows/blocks, complete retained bodies, copies and serialized output; the output cap is not an
-  upstream work bound.
-- **Bound:** one Subject plus one Realm per observation; twenty raw Board keys and one lookahead; at most twenty
-  disclosed Board checks; two participation checks; at most twenty allowed item projections; 96 KiB serialized
-  output. Exact inspection performs one selected Board disclosure and one current action evaluation. No refill,
-  whole-membership traversal, cross-Realm union or per-choice Subject hydration occurs.
-- **Growth check:** independently grow Realm memberships, Realm Boards, review history, Subject history and
-  Access/Accounts authority history at 256/1024/4096 while page, selection, nested call and byte budgets stay fixed.
-  Measure the complete operation including every native producer/consumer phase, indexed prefix, row/block,
-  materialized byte, retained raw body, copy and serialization. A final LIMIT or response-byte rejection does not
-  establish a bound on work already materialized upstream.
-
 ## Current Home personal Library composition
 
 Decision: Content composition installs existing Semantic summary/observation readers, visible Rating questions, the standard vote ID and the required Semantic-backed Realm identity reader; Content's pure feed contract depends only on Library and Semantic contract entries, carries the exact Library card and viewer-action value types, and keeps Search's closed Collection summary as the runtime source. Client FeedPage/FeedItem aliases prefer concrete mounted fields and use Library fallbacks only for unknown fields across all Home ServerFns.
@@ -5281,7 +4993,7 @@ Decision: the mounted Feed viewer-actions schema imports Library's public schema
 response and full per-page cost. `feed-viewer.ts` calls the installed native personal-actions
 reader once per authenticated Home page and retains raw duplicate occurrence keys. Final
 Home source loads use the original cursor operands and repeat actual content/Subject and
-Space/Realm/publication disclosure; no private overlay can admit its own source. Required
+Realm/publication disclosure; no private overlay can admit its own source. Required
 Content-owned enrichment ports keep Semantic summary observation, visible Rating questions and
 the standard vote question installed once. Realm lifecycle receives the Semantic identity
 mapping through its composition adapter, retaining the original pool and lifecycle deadlines.

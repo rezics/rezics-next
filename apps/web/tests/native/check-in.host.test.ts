@@ -176,7 +176,7 @@ nativeTest(
       .filter(
         (request) => request.method === 'POST' && request.url.startsWith('/v1/checkIn') && !request.fixtureRequest,
       );
-    const firstSpaceCheckIn = `/v1/checkIn/spaces/${first.id}`;
+    const firstSpaceCheckIn = `/v1/checkIn/realms/by-address/${first.id}`;
     expect(writes.map((request) => [request.url, request.responseStatus])).toEqual([
       [globalCheckIn, 200],
       [`${globalCheckIn}/xp`, 200],
@@ -251,12 +251,12 @@ nativeTest(
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(await xpHistoryRequests(historyRequests)).toEqual([
       [`${globalCheckIn}/xp/history`, 200, accountId],
-      [`/v1/checkIn/spaces/${first.id}/xp/history`, 200, accountId],
-      [`/v1/checkIn/spaces/${second.id}/xp/history`, 200, accountId],
+      [`/v1/checkIn/realms/by-address/${first.id}/xp/history`, 200, accountId],
+      [`/v1/checkIn/realms/by-address/${second.id}/xp/history`, 200, accountId],
     ]);
 
     await stack.syncKernelRequests();
-    const path = `/v1/checkIn/spaces/${first.id}/xp`;
+    const path = `/v1/checkIn/realms/by-address/${first.id}/xp`;
     const writes = (await stack.sampleKernelRequests())
       .slice(claims)
       .filter((request) => request.method === 'POST' && request.url === path && !request.fixtureRequest);
@@ -309,7 +309,7 @@ nativeTest(
     expect(exposure.status).toBe(200);
     expect(exposure.data.admitted).toContain('checkin_global_xp');
     expect(exposure.data.admitted).not.toContain('checkin_space_xp');
-    const scopedPath = `/v1/checkIn/spaces/${target.id}`;
+    const scopedPath = `/v1/checkIn/realms/by-address/${target.id}`;
     // Direct Kernel probes establish the denial independently of the browser's request trace.
     for (const suffix of ['/xp', '/xp/history']) {
       const denied = await requestNativeCommunity(stack, reader, 'GET', scopedPath + suffix);
@@ -322,7 +322,10 @@ nativeTest(
     await page.setViewportSize({ width: 1280, height: 860 });
     await stack.syncKernelRequests();
     const mark = (await stack.sampleKernelRequests()).length;
-    const home = await page.goto(`${stack.web}/en/spaces/${address}`, { waitUntil: 'commit', timeout: 120_000 });
+    const home = await page.goto(`${stack.web}/en/realms/by-address/${address}`, {
+      waitUntil: 'commit',
+      timeout: 120_000,
+    });
     expect(home?.status()).toBe(200);
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
     await page.getByRole('main').getByRole('button', { name: 'Space actions', exact: true }).click();

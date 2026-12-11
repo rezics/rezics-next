@@ -102,7 +102,6 @@ function realmSignature(value: RealmView | RealmHeadRow): string {
     'realm_id' in value
       ? {
           realmId: value.realm_id,
-          spaceId: value.space_id,
           state: value.state,
           visibility: value.visibility,
           contextId: value.context_id,
@@ -119,7 +118,6 @@ function realmSignature(value: RealmView | RealmHeadRow): string {
       : value;
   return JSON.stringify([
     realm.realmId,
-    realm.spaceId,
     realm.state,
     realm.visibility,
     realm.contextId,

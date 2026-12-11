@@ -51,18 +51,14 @@ async function request(
 }
 
 async function createRealm() {
-  const host = await request('POST', '/v1/spaces', owner().bearer, { title: 'Claim status host' });
-  expect(host.status).toBe(201);
-  const { space } = await host.json();
   const response = await request('POST', '/v1/realms', owner().bearer, {
-    spaceId: space.spaceId,
     title: 'Claim status community',
     visibility: 'public',
     contextId: GLOBAL_CONTEXT,
   });
   expect(response.status).toBe(201);
   const { realm } = await response.json();
-  return realm as { realmId: string; spaceId: string; headRevisionId: string };
+  return realm as { realmId: string; headRevisionId: string };
 }
 
 /** Fixture the existing source decision, retaining microseconds. These cases
@@ -117,7 +113,7 @@ beforeAll(async () => {
     PLATFORM_RESOURCE.route,
     PLATFORM_RESOURCE.id,
     owner().actor.accountId,
-    ['space:create', 'realm:create'],
+    ['realm:create'],
   );
   at = new Date().toISOString();
   await system.clock.setCommandTime(at);
@@ -178,7 +174,7 @@ test('own status conceals unrelated, denied and removed native points while know
   const readOnly = await system.auth.issue({
     accountId: claimant().actor.accountId,
     clientId: system.auth.ordinaryClient.id,
-    scopes: ['realm:read', 'space:read'],
+    scopes: ['realm:read'],
   });
   for (const path of [exact, mine]) expect((await request('GET', path, readOnly.bearer)).status).toBe(404);
   await system.database.pool.query(`UPDATE community.realm SET visibility='protected' WHERE route=$1 AND realm_id=$2`, [
@@ -195,10 +191,10 @@ test('own status conceals unrelated, denied and removed native points while know
     routeOf(realm.realmId),
     realm.realmId,
   ]);
-  await system.database.pool.query(`UPDATE community.space SET state='removed' WHERE route=$1 AND space_id=$2`, [
-    routeOf(realm.spaceId),
-    realm.spaceId,
-  ]);
+  await system.database.pool.query(
+    `UPDATE community.realm SET state='removed', removed_at=now(), remover_role='owner' WHERE route=$1 AND realm_id=$2`,
+    [routeOf(realm.realmId), realm.realmId],
+  );
   for (const path of [exact, mine]) expect((await request('GET', path)).status).toBe(404);
 });
 
@@ -381,9 +377,10 @@ test('simultaneous approval and withdrawal cannot both end the same exact claim'
     request('POST', `${exact}:withdraw`),
     request('POST', `${exact}:approve`, approver.bearer),
   ]);
-  expect([withdraw.status, approve.status].sort(), await Promise.all([withdraw.text(), approve.text()])).toEqual([
-    200, 409,
-  ]);
+  expect(
+    [withdraw.status, approve.status].sort(),
+    (await Promise.all([withdraw.text(), approve.text()])).join(' | '),
+  ).toEqual([200, 409]);
   expect((await status(exact))?.state).toBe(withdraw.status === 200 ? 'withdrawn' : 'approved');
 });
 
@@ -398,8 +395,8 @@ test('fresh final authority and source failures never turn into a receipt or emp
         if (action === 'realm:read' && ++preparations === 2) {
           if (mode === 'unavailable') throw new AccessUnavailableError('overloaded');
           await system.database.pool.query(
-            `UPDATE community.space SET state='removed' WHERE route=$1 AND space_id=$2`,
-            [routeOf(realm.spaceId), realm.spaceId],
+            `UPDATE community.realm SET state='removed', removed_at=now(), remover_role='owner' WHERE route=$1 AND realm_id=$2`,
+            [routeOf(realm.realmId), realm.realmId],
           );
         }
         return system.access.prepare!(actor, action, resource, preparation);

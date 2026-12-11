@@ -65,18 +65,25 @@ test('Connections returns to the current Realm overlay and keeps the two indepen
   expect(subjectVisitReturn(via, 'en')).toBe(expected);
   expect(realmCatalogueReturnHref(searchOverlayHref('/en', filters), 'en')).toBe(searchOverlayHref('/en', filters));
   expect(realmCatalogueReturnHref(searchOverlayHref(`/en/realms/${otherRealm}`, filters), 'en')).toBeUndefined();
-  expect(realmCatalogueReturnHref(searchOverlayHref(`/en/spaces/anime?token=private`, filters), 'en')).toBeUndefined();
   expect(
-    realmCatalogueReturnHref(searchOverlayHref(`/en/spaces/anime?node=boards&node=publications`, filters), 'en'),
+    realmCatalogueReturnHref(searchOverlayHref(`/en/realms/by-address/anime?token=private`, filters), 'en'),
   ).toBeUndefined();
-  expect(realmCatalogueReturnHref(searchOverlayHref('/ja/spaces/anime', filters), 'en')).toBeUndefined();
+  expect(
+    realmCatalogueReturnHref(
+      searchOverlayHref(`/en/realms/by-address/anime?node=boards&node=publications`, filters),
+      'en',
+    ),
+  ).toBeUndefined();
+  expect(realmCatalogueReturnHref(searchOverlayHref('/ja/realms/by-address/anime', filters), 'en')).toBeUndefined();
   expect(realmCatalogueReturnHref(`${expected}&node=boards`, 'en')).toBeUndefined();
-  const catalogue = searchOverlayHref('/en/spaces/reading?view=catalogue', filters);
+  const catalogue = searchOverlayHref('/en/realms/by-address/reading?view=catalogue', filters);
   expect(realmCatalogueReturnHref(catalogue, 'en')).toBe(catalogue);
   expect(
-    realmCatalogueReturnHref(searchOverlayHref('/en/spaces/reading?view=settings', filters), 'en'),
+    realmCatalogueReturnHref(searchOverlayHref('/en/realms/by-address/reading?view=settings', filters), 'en'),
   ).toBeUndefined();
-  expect(realmCatalogueReturnHref(searchOverlayHref('/en/spaces/reading?view=polls', filters), 'en')).toBeUndefined();
+  expect(
+    realmCatalogueReturnHref(searchOverlayHref('/en/realms/by-address/reading?view=polls', filters), 'en'),
+  ).toBeUndefined();
 });
 
 test('Realm route preserves Search query state beside its independent shelf cursor', () => {
@@ -186,8 +193,8 @@ test('sort submission stays on the Realm visit and keeps the independent shelf c
 });
 
 test('canonical Space returns retain the Realm predicate and independent shelf/works cursors', () => {
-  const visit = `/en/spaces/anime?filter=${encodeURIComponent(JSON.stringify({ realm: { id: realm } }))}&node=boards&cursor=shelf&searchCursor=works&kinds=schema%3AVisualNovel`;
+  const visit = `/en/realms/by-address/anime?filter=${encodeURIComponent(JSON.stringify({ realm: { id: realm } }))}&node=boards&cursor=shelf&searchCursor=works&kinds=schema%3AVisualNovel`;
   expect(realmCatalogueReturnHref(visit, 'en')).toBe(`${visit}#search-results`);
-  expect(realmCatalogueReturnHref('/en/spaces/anime?searchCursor=works', 'en')).toBeUndefined();
+  expect(realmCatalogueReturnHref('/en/realms/by-address/anime?searchCursor=works', 'en')).toBeUndefined();
   expect(realmCatalogueReturnHref(visit.replace('/en/', '/ja/'), 'en')).toBeUndefined();
 });

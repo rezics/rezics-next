@@ -25,7 +25,7 @@ const searchPath = new RegExp(`^/(${locales.join('|')})/search$`);
 const realmPath = new RegExp(
   `^/(${locales.join('|')})/realms/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$`,
 );
-const spacePath = new RegExp(`^/(${locales.join('|')})/spaces/[A-Za-z0-9_-]{1,128}$`);
+const addressPath = new RegExp(`^/(${locales.join('|')})/realms/by-address/[A-Za-z0-9_-]{1,64}$`);
 const searchIntentKeys = new Set([
   'q',
   'syntax',
@@ -63,8 +63,8 @@ export function realmCatalogueReturnHref(value: unknown, locale?: string): strin
     const url = new URL(value, origin);
     const search = searchPath.exec(url.pathname);
     const realm = realmPath.exec(url.pathname);
-    const space = spacePath.exec(url.pathname);
-    const community = realm ?? space;
+    const address = addressPath.exec(url.pathname);
+    const community = realm ?? address;
     const overlay = readSearchOverlay(url.hash);
     const path = overlay ? (community ?? homePath.exec(url.pathname)) : (search ?? community);
     if (

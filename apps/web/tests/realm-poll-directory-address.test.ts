@@ -40,7 +40,7 @@ test('the canonical Thread and renamed slug preserve the exact directory filter 
 });
 
 test('poll navigation drops the old frontier on filtering and keeps the mounted Space path', () => {
-  const path = '/en/spaces/readers';
+  const path = '/en/realms/by-address/readers';
   expect(pollDirectoryHref(path, { status: 'open' })).toBe(`${path}?view=polls&pollStatus=open`);
   expect(pollDirectorySearch({ node: 'boards', cursor: 'realm-shelf' })).toEqual({ status: 'open' });
 });

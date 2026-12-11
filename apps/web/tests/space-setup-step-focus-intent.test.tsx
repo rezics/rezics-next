@@ -1,8 +1,8 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
-import type { SetupResult, SetupSnapshot } from '../src/community/space-setup';
-import type { SetupTransport } from '../src/community/space-setup-form';
+import type { SetupResult, SetupSnapshot } from '../src/community/realm-setup';
+import type { SetupTransport } from '../src/community/realm-setup-form';
 
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -38,9 +38,9 @@ mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
-const { SpaceSetupForm } = await import('../src/community/space-setup-form');
-const { SpaceSetupCallerLifetimeContext, standaloneSpaceSetupLifetime } =
-  await import('../src/community/space-setup-lifetime');
+const { RealmSetupForm } = await import('../src/community/realm-setup-form');
+const { RealmSetupCallerLifetimeContext, standaloneRealmSetupLifetime } =
+  await import('../src/community/realm-setup-lifetime');
 const { m } = await import('../src/paraglide/messages.js');
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const initial: SetupSnapshot = {
@@ -67,13 +67,13 @@ async function unmount() {
   root = undefined;
   host.replaceChildren();
 }
-async function mount(transport: SetupTransport, caller = standaloneSpaceSetupLifetime()) {
+async function mount(transport: SetupTransport, caller = standaloneRealmSetupLifetime()) {
   await unmount();
   const route = createRootRoute({
     component: () => (
-      <SpaceSetupCallerLifetimeContext.Provider value={caller}>
-        <SpaceSetupForm initial={initial} transport={transport} />
-      </SpaceSetupCallerLifetimeContext.Provider>
+      <RealmSetupCallerLifetimeContext.Provider value={caller}>
+        <RealmSetupForm initial={initial} transport={transport} />
+      </RealmSetupCallerLifetimeContext.Provider>
     ),
   });
   const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/realms/new'] }) });
@@ -111,13 +111,13 @@ test('keyboard handoffs focus committed headings; pointer navigation keeps focus
   realm.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   realm.dispatchEvent(new window.MouseEvent('click', { bubbles: true, detail: 0 }));
   await tick();
-  expect(host.querySelector('h2')?.textContent).toBe(m.space_setup_realm());
+  expect(host.querySelector('h2')?.textContent).toBe(m.realm_setup_realm());
   expect(window.document.activeElement).toBe(host.querySelector('h2'));
   stepButton(0).dispatchEvent(new window.PointerEvent('pointerdown', { bubbles: true }));
   stepButton(0).focus();
   stepButton(0).dispatchEvent(new window.MouseEvent('click', { bubbles: true, detail: 1 }));
   await tick();
-  expect(host.querySelector('h2')?.textContent).toBe(m.space_setup_identity());
+  expect(host.querySelector('h2')?.textContent).toBe(m.realm_setup_identity());
   expect(window.document.activeElement).not.toBe(host.querySelector('h2'));
 });
 
@@ -142,7 +142,7 @@ test('read completion advances without stealing focus after focus, pointer, or c
     await tick();
     if (retired === 'caller') expect(host.querySelector('h2')).toBeNull();
     else {
-      expect(host.querySelector('h2')?.textContent).toBe(m.space_setup_realm());
+      expect(host.querySelector('h2')?.textContent).toBe(m.realm_setup_realm());
       expect(window.document.activeElement).not.toBe(host.querySelector('h2'));
     }
     outside.remove();
@@ -152,7 +152,7 @@ test('read completion advances without stealing focus after focus, pointer, or c
 test('keyboard command success focuses the heading after refreshed content commits', async () => {
   await mount(transport(async () => saved));
   await keyboardSubmit();
-  expect(host.querySelector('h2')?.textContent).toBe(m.space_setup_realm());
+  expect(host.querySelector('h2')?.textContent).toBe(m.realm_setup_realm());
   expect(window.document.activeElement).toBe(host.querySelector('h2'));
 });
 

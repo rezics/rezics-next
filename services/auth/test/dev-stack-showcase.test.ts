@@ -18,7 +18,8 @@ test('local showcase uses a separate first-party client while the importer stays
   expect(importerScopes).not.toContain('thread:create');
   expect(importerScopes).not.toContain('edition:sell');
   expect(importerScopes).not.toContain('offer:create');
-  expect(DEVELOPMENT_SHOWCASE_SCOPES).toContain('board:create');
+  expect(DEVELOPMENT_SHOWCASE_SCOPES).toContain('thread:create');
+  expect(DEVELOPMENT_SHOWCASE_SCOPES).not.toContain('board:create');
   expect(DEVELOPMENT_SHOWCASE_SCOPES).toContain('edition:sell');
   expect(DEVELOPMENT_SHOWCASE_SCOPES).toContain('offer:create');
   expect(DEVELOPMENT_SHOWCASE_SCOPES).toContain('offer:list');

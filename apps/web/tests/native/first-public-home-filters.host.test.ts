@@ -300,7 +300,9 @@ nativeTest(
       const spaceFilter = filters.getByRole('region', { name: 'Space address or URL', exact: true });
       await spaceFilter.getByRole('textbox', { name: 'Space address or URL', exact: true }).fill(address);
       await spaceFilter.getByRole('button', { name: 'Look up Space', exact: true }).click();
-      await spaceFilter.getByText(`${spaceTitle} /spaces/${address}`, { exact: true }).waitFor({ state: 'visible' });
+      await spaceFilter
+        .getByText(`${spaceTitle} /realms/by-address/${address}`, { exact: true })
+        .waitFor({ state: 'visible' });
       await spaceFilter.getByRole('button', { name: 'Use this Space', exact: true }).click();
       try {
         await positiveCard.waitFor({ state: 'visible' });

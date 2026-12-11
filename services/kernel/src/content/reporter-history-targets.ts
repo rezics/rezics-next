@@ -2,7 +2,6 @@ import type { Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { communityReportTargetFacts, communityReportReadCheck } from '../community/report-targets.ts';
 import { readRealm } from '../community/realm.ts';
-import { readSpaceForViewer } from '../community/space.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
 import { discloseThreads, readNoticePostContexts, snapshot } from './reads.ts';
 import { readPublicAccountReportSource } from './access-port.ts';
@@ -19,7 +18,7 @@ type TargetRead = Readonly<{
   summaries: ReadonlyMap<string, ReporterTargetSummary>;
   verify(): Promise<boolean>;
 }>;
-type CommunityTarget = Extract<ReportTarget, { kind: 'realm' | 'space' }>;
+type CommunityTarget = Extract<ReportTarget, { kind: 'realm' }>;
 type CommunityCheck = Awaited<ReturnType<typeof communityReportReadCheck>>;
 type CommunitySource = Readonly<{ epoch: number; allowed: boolean; fingerprint: string | null }>;
 
@@ -33,7 +32,7 @@ export async function readReporterHistoryTargets(
   if (targets.length > 21) throw new RangeError('At most 21 report targets');
   const unique = [...new Map(targets.map((target) => [key(target), target])).values()];
   const communityTargets = unique.filter(
-    (target): target is CommunityTarget => target.kind === 'realm' || target.kind === 'space',
+    (target): target is CommunityTarget => target.kind === 'realm',
   );
   const communityChecks = new Map<string, CommunityCheck>();
   for (const target of communityTargets)
@@ -160,19 +159,10 @@ async function observeTargets(
       });
     }
   }
-  const at = dependencies.clock().toISOString();
   for (const target of communityTargets) {
-    if (target.kind === 'realm') {
-      const realm = await readRealm(dependencies, context.actor, target.id, context);
-      if (realm?.state === 'active')
-        output.set(key(target), { state: 'available', label: realm.title, href: `/v1/realms/${target.id}` });
-    } else {
-      const check = communityChecks.get(key(target));
-      if (!check) continue;
-      const space = await readSpaceForViewer(dependencies, context.actor, target.id, at, context, check);
-      if (space?.state === 'active')
-        output.set(key(target), { state: 'available', label: space.title, href: `/v1/spaces/${target.id}` });
-    }
+    const realm = await readRealm(dependencies, context.actor, target.id, context);
+    if (realm?.state === 'active')
+      output.set(key(target), { state: 'available', label: realm.title, href: `/v1/realms/${target.id}` });
   }
   const communitySources = await readCommunitySources(dependencies, communityTargets, communityChecks, context);
   return { summaries: output, communitySources };

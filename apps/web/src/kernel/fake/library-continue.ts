@@ -133,7 +133,7 @@ function continueResponse(request: Request): KernelRecording {
   const problem = (status: number, code: string): KernelRecording => ({ status, code, headers });
   const query = new URL(request.url).searchParams;
   for (const key of query.keys())
-    if (!['limit', 'cursor', 'view', 'spaceId'].includes(key) || query.getAll(key).length !== 1)
+    if (!['limit', 'cursor', 'view', 'realmId'].includes(key) || query.getAll(key).length !== 1)
       return problem(400, 'invalid_request');
   const view = query.get('view') ?? 'BASIC';
   const rawLimit = query.get('limit');
@@ -146,14 +146,14 @@ function continueResponse(request: Request): KernelRecording {
     limit > 100
   )
     return problem(400, 'invalid_request');
-  const spaceId = query.get('spaceId');
-  if (spaceId !== null && !/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(spaceId))
+  const realmId = query.get('realmId');
+  if (realmId !== null && !/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(realmId))
     return problem(400, 'invalid_request');
-  // No native Space population or signed continuation recording is supplied by this fixture.
+  // No native Realm population or signed continuation recording is supplied by this fixture.
   if (query.has('cursor')) return problem(400, 'invalid_cursor');
   if (unavailable(request)) return problem(503, 'service_unavailable');
   const rows = subjects();
-  if (spaceId !== null || rows.length > limit) return problem(503, 'dependency_unavailable');
+  if (realmId !== null || rows.length > limit) return problem(503, 'dependency_unavailable');
   return {
     status: 200,
     subjects:

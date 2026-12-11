@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useState } from 'react';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { setStoryRequestContext } from '../../../../.storybook/react-start';
-import { PostActions } from '../../../report/content-actions';
+import { ResourceMoreActions } from '../../../report/content-actions';
 import { sessionQuery } from '../../../session/query';
 import { m } from '../../../paraglide/messages.js';
 
@@ -66,7 +66,7 @@ function ConnectedReportEntry() {
             <h1 className="font-heading text-xl">A shared reading</h1>
             <p className="text-muted-foreground text-sm">Post revision 3 · {revisionId}</p>
           </div>
-          <PostActions
+          <ResourceMoreActions
             target={{ kind: 'post', id: targetId }}
             revisionId={revisionId}
             verification={{ sitekey: 'story-report-key', scriptUrl: transport.scriptUrl }}

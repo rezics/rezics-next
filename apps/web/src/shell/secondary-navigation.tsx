@@ -8,7 +8,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
-import { useShellZoneHeader, ZoneHeaderArtwork, ZoneHeaderTitle, type ZoneHeaderHome } from './zone-header';
+import { useShellZoneHeader, ZoneHeaderBrand, ZoneHeaderTitle, type ZoneHeaderHome } from './zone-header';
+import type { LucideIcon } from 'lucide-react';
 
 export type SecondaryCrumb = Omit<ZoneHeaderHome, 'current'>;
 export type SecondaryLink = SecondaryCrumb & { href: string; current?: boolean };
@@ -22,7 +23,7 @@ export type SecondaryMenu = {
   searchLinks?: readonly SecondaryLink[];
 };
 
-export type ZoneBranding = { avatar?: string; artwork?: string };
+export type ZoneBranding = { avatar?: string; artwork?: string; mark?: LucideIcon };
 
 function branchDestinations({ children, landing }: SecondaryBranch): readonly SecondaryDestination[] {
   return landing ? [landing, ...children] : children;
@@ -267,6 +268,7 @@ export function SecondaryNavigation({
   showBreadcrumbs = false,
   branding,
   headerMode = DEFAULT_ZONE_HEADER_MODE,
+  actions,
   children,
 }: {
   menu: SecondaryMenu;
@@ -275,6 +277,7 @@ export function SecondaryNavigation({
   showBreadcrumbs?: boolean;
   branding?: ZoneBranding;
   headerMode?: ZoneHeaderMode;
+  actions?: ReactNode;
   children?: ReactNode;
 }) {
   const shell = useShellZoneHeader();
@@ -286,8 +289,7 @@ export function SecondaryNavigation({
   const autoHide = active && headerMode === 'auto-hide';
   const hidden = autoHide && shell.state === 'hidden';
   const { label, href, lang, current } = menu.home;
-  const artwork = branding?.artwork;
-  const icon = branding?.avatar;
+  const { artwork, avatar, mark } = branding ?? {};
   useLayoutEffect(() => {
     const element = masthead.current;
     if (path === undefined || !element) return;
@@ -297,12 +299,21 @@ export function SecondaryNavigation({
       mode: headerMode,
       home: { label, ...(href ? { href } : {}), ...(lang ? { lang } : {}), ...(current ? { current } : {}) },
       artwork,
-      icon,
+      avatar,
+      mark,
       masthead: element,
     });
-  }, [register, id, path, headerMode, label, href, lang, current, artwork, icon]);
+  }, [register, id, path, headerMode, label, href, lang, current, artwork, avatar, mark]);
 
   const navigation = <MenuBar key={path} {...menu} />;
+  const navigationRow = actions ? (
+    <div className="flex w-full min-w-0 items-start gap-2">
+      {navigation}
+      <div className="max-w-full shrink-0">{actions}</div>
+    </div>
+  ) : (
+    navigation
+  );
   return (
     <>
       <div
@@ -317,14 +328,14 @@ export function SecondaryNavigation({
           hidden && '-translate-y-[calc(100%+var(--shell-header-height))]',
         )}
       >
-        <ZoneHeaderArtwork src={artwork} />
+        <ZoneHeaderBrand artwork={artwork} avatar={avatar} mark={mark} />
         <div className="min-w-0 flex-1">
           <ZoneHeaderTitle home={menu.home} />
           {/* Keep the masthead's edge stable when its menu moves to the toolbar. */}
-          {replaced ? <div className="min-h-10" /> : navigation}
+          {replaced ? <div className="min-h-10" /> : navigationRow}
         </div>
       </div>
-      {replaced && createPortal(navigation, slot)}
+      {replaced && createPortal(navigationRow, slot)}
       {showBreadcrumbs && <Breadcrumbs label={trailLabel ?? m.zone_breadcrumbs()} trail={trail} />}
       {children}
     </>

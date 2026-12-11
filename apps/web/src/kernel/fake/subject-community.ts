@@ -187,7 +187,6 @@ export function communityThreadPage(
             kind: 'realm' as const,
             id: place,
             title: 'Selected Realm',
-            spaceId: id('96'),
             headRevisionId: id('97'),
           },
     kind,

@@ -69,9 +69,9 @@ export function createFollowCountReadApplication<Time, Admission>(
     }
     await management(owner, 'collection:update', requested.targetId, time, deadline);
   }
-  async function spaceAuthority(owner: LibraryAccountActor, id: string, time: Time, deadline: number) {
-    if (!(await ports.spaceExists(id, time, deadline))) throw new FollowCountTargetAbsentError();
-    await management(owner, 'space:manage', id, time, deadline);
+  async function realmAuthority(owner: LibraryAccountActor, id: string, time: Time, deadline: number) {
+    if (!(await ports.realmExists(id, time, deadline))) throw new FollowCountTargetAbsentError();
+    await management(owner, 'realm:manage', id, time, deadline);
   }
   return {
     target(actor, requested, deadline) {
@@ -87,7 +87,7 @@ export function createFollowCountReadApplication<Time, Admission>(
         } else if (requested.targetType === 'collection') {
           await collectionAuthority(owner, requested, destination, time, deadline);
         } else {
-          await spaceAuthority(owner, requested.targetId, time, deadline);
+          await realmAuthority(owner, requested.targetId, time, deadline);
         }
         const followerCount = followCountScalar(await ports.total(destination, requested.targetType, deadline));
         return {
@@ -108,7 +108,7 @@ export function createFollowCountReadApplication<Time, Admission>(
             } else if (requested.targetType === 'collection') {
               await collectionAuthority(owner, requested, destination, at, deadline);
             } else {
-              await spaceAuthority(owner, requested.targetId, at, deadline);
+              await realmAuthority(owner, requested.targetId, at, deadline);
             }
           },
         };

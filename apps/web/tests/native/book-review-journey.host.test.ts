@@ -147,7 +147,6 @@ nativeTest(
       stage: string;
       bookId?: string;
       realmId?: string;
-      boardId?: string;
       threadId?: string;
       postId?: string;
       revisionId?: string;
@@ -175,7 +174,7 @@ nativeTest(
 
       await grantOrdinaryOwnerActions({
         accountId: editor.accountId,
-        actions: ['space:create', 'realm:create'],
+        actions: ['realm:create'],
         async post({ path, body, idempotencyKey }) {
           const response = await stack.kernel(
             path,
@@ -198,7 +197,7 @@ nativeTest(
       const bearer = creator.authorization.replace(/^Bearer /, '');
       const book = await createAndReadNativeBook(call, bearer, 'The Lantern Index');
       const realm = await seedBookReviewRealm(call, bearer);
-      Object.assign(evidence, { bookId: book.id, realmId: realm.realmId, boardId: realm.boardId });
+      Object.assign(evidence, { bookId: book.id, realmId: realm.realmId });
       evidence.stage = 'adopt the native Book in the review Realm';
       const adopted = await call('POST', `/v1/realms/${realm.realmId}/publications`, {
         bearer,

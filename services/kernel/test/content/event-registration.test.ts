@@ -230,7 +230,6 @@ const fixtures = {
   'com.rezics.content.realm-discovery.changed.v1': {
     realmId: newId(4321),
     realmEpoch: '1',
-    spaceId: newId(4321),
     boardId: newId(4321),
     threadId: newId(1234),
     sourceRoute: 1234,

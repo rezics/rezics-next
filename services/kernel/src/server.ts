@@ -487,7 +487,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
           discovery = createDefaultDiscoverySearch(
             {
               disclosure: defaults.searchDisclosure(openSearch),
-              spaceEntryActions: viewerActions,
+              realmEntryActions: viewerActions,
               bookCardPublications: config.bookCardPublications ?? readPublishedBookCards,
               ...(searchConfig.homeOrderedView && { homeOrderedView: true }),
               ...(bookRankWindowReader && { readBookRankWindow: bookRankWindowReader }),

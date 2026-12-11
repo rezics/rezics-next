@@ -4,12 +4,12 @@ import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { KernelClient } from '@rezics/client';
 import { ContentItem } from '@rezics/ui/content-item';
-import type { HomeSpaceResult } from '../src/features/pages/home-feed-spaces';
+import type { HomeRealmResult } from '../src/features/pages/home-feed-realms';
 import type { FeedInput, FeedItem, FeedPage, HomeFeedResult } from '../src/features/pages/home-feed-read';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { HomeFeed, HomeFeedConsumer } = await import('../src/features/pages/home-feed');
 const { homeFeedItemPresentation } = await import('../src/features/feed/home-feed-item');
-const { createHomeSpaceSelection } = await import('../src/features/pages/home-feed-spaces');
+const { createHomeRealmSelection } = await import('../src/features/pages/home-feed-realms');
 const { discoveryCollectionCard } = await import('../src/kernel/fake/discovery-collection-card');
 const {
   createHomeFeedWindow,
@@ -139,7 +139,7 @@ test('native Collection, review and Space cards keep their supplied context and 
   expect(space).toContain('Quiet room');
   expect(space).toContain('A quiet reading room.');
   expect(space).toContain('Atlas Realm');
-  expect(space).toContain('/en/spaces/quiet-room');
+  expect(space).toContain('/en/realms/by-address/quiet-room');
   expect(space).toContain('/en/realms/01a1a000-0000-7000-8000-000000000826');
   const result = renderToStaticMarkup(
     <HomeFeed
@@ -165,7 +165,7 @@ test('native Collection, review and Space cards keep their supplied context and 
     const spaceLocale = renderToStaticMarkup(<ContentItem {...homeFeedItemPresentation(rows[4]!, locale)} />);
     expect(collectionLocale).toContain(m.library_following_kind_collection({}, { locale }));
     expect(reviewLocale).toContain(m.home_feed_kind_review({}, { locale }));
-    expect(spaceLocale).toContain(m.library_following_kind_space({}, { locale }));
+    expect(spaceLocale).toContain(m.library_following_kind_realm({}, { locale }));
   }
 });
 
@@ -383,11 +383,11 @@ test('return revalidates Space access and shows restart for an expired native fr
     realmId: '01a1a000-0000-7000-8000-000000000828',
   };
   let reads = 0;
-  const outcomes: HomeSpaceResult[] = [
+  const outcomes: HomeRealmResult[] = [
     { status: 'ready', space: returnedSpace },
     { status: 'denied', spaceId },
   ];
-  const spaces = createHomeSpaceSelection(
+  const spaces = createHomeRealmSelection(
     async () => {
       reads++;
       return outcomes.shift()!;

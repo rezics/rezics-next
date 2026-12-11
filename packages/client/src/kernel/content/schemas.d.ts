@@ -155,7 +155,7 @@ export declare const ReportInputSchema: import("typebox").TObject<{
     botToken: import("typebox").TOptional<import("typebox").TString>;
     target: import("typebox").TObject<{
         id: import("typebox").TString;
-        kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"space">, import("typebox").TLiteral<"realm">, import("typebox").TLiteral<"account">]>;
+        kind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"realm">, import("typebox").TLiteral<"account">]>;
     }>;
     reason: import("typebox").TUnion<[import("typebox").TLiteral<"off_topic">, import("typebox").TLiteral<"inappropriate">, import("typebox").TLiteral<"spam">, import("typebox").TLiteral<"illegal">, import("typebox").TLiteral<"other">]>;
     evidence: import("typebox").TOptional<import("typebox").TString>;
@@ -394,7 +394,6 @@ export declare const ReviewDestinationPageSchema: import("typebox").TObject<{
         realm: import("typebox").TObject<{
             id: import("typebox").TString;
             title: import("typebox").TString;
-            spaceId: import("typebox").TString;
             headRevisionId: import("typebox").TString;
         }>;
     }>, import("typebox").TNull]>;
@@ -2805,7 +2804,6 @@ export declare function SubjectThreadsResponseSchema(): import("typebox").TObjec
             kind: import("typebox").TLiteral<"realm">;
             id: import("typebox").TString;
             title: import("typebox").TString;
-            spaceId: import("typebox").TString;
             headRevisionId: import("typebox").TString;
         }>]>;
         kind: import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>;
@@ -2840,7 +2838,6 @@ export declare function SubjectCommunityResponseSchema(): import("typebox").TObj
                 kind: import("typebox").TLiteral<"realm">;
                 id: import("typebox").TString;
                 title: import("typebox").TString;
-                spaceId: import("typebox").TString;
                 headRevisionId: import("typebox").TString;
             }>]>;
             kind: import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>;
@@ -3141,7 +3138,7 @@ export declare const ReportPageQuerySchema: import("typebox").TObject<{
     cursor: import("typebox").TOptional<import("typebox").TString>;
     limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
     status: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"all">, import("typebox").TLiteral<"pending">, import("typebox").TLiteral<"resolved">]>>;
-    targetKind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"all">, import("typebox").TLiteral<"board">, import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"space">, import("typebox").TLiteral<"realm">]>>;
+    targetKind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"all">, import("typebox").TLiteral<"board">, import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"realm">]>>;
     order: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
 }>;
 export declare const ReportPageResponseSchema: import("typebox").TObject<{
@@ -3164,7 +3161,7 @@ export declare const CatalogueReportPageQuerySchema: import("typebox").TObject<{
     cursor: import("typebox").TOptional<import("typebox").TString>;
     status: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"all">, import("typebox").TLiteral<"pending">, import("typebox").TLiteral<"resolved">]>>;
     order: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
-    targetKind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"all">, import("typebox").TLiteral<"board">, import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"space">, import("typebox").TLiteral<"realm">, import("typebox").TLiteral<"account">]>>;
+    targetKind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"all">, import("typebox").TLiteral<"board">, import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"realm">, import("typebox").TLiteral<"account">]>>;
     limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
 }>;
 export declare const CatalogueReportPageResponseSchema: import("typebox").TObject<{

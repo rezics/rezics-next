@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import boardRecording from '../../../kernel/recorded/board.json';
 import searchRecording from '../../../kernel/recorded/search.json';
 import subjectRecording from '../../../kernel/recorded/subject.json';
 import { m } from '../../../paraglide/messages.js';
@@ -47,7 +47,7 @@ function ReviewVisit({
   noVote,
 }: ExampleProps & { index: number; admission: ThreadCreationReaderAdmission; disabled: boolean }) {
   const visit = useThreadCreationLifetime(
-    { boardId: boardRecording.board.id, purpose: 'reviews', initialKey: `illustrative-review-${index}` },
+    { boardId: PAGE_GLOBAL_CONTEXT, purpose: 'reviews', initialKey: `illustrative-review-${index}` },
     admission,
   );
   const [, setSubject] = useState<string | null>(null);

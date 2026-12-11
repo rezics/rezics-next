@@ -9,7 +9,7 @@ import {
 } from './question-thread-tap-observation.ts';
 
 const maxContinuations = 6;
-const boardWindowTimeout = 15_000;
+const questionWindowTimeout = 15_000;
 
 export function canonicalQuestionUrl(href: string) {
   const url = new URL(href);
@@ -19,7 +19,8 @@ export function canonicalQuestionUrl(href: string) {
 
 function withoutCursor(url: URL) {
   const window = new URL(url);
-  window.searchParams.delete('cursor');
+  window.searchParams.delete('communityCursor');
+  window.hash = '';
   return canonicalQuestionUrl(window.href);
 }
 
@@ -29,7 +30,6 @@ export type AnsweredWindowGap = {
   cursorPresent: boolean;
   urlCurrent: boolean;
   hydrated: boolean;
-  filterCurrent: boolean;
   memberReady: boolean | null;
   rows: number;
   exactRows: number;
@@ -39,8 +39,8 @@ export type AnsweredWindowGap = {
   restart: boolean;
 };
 
-/** Follow the mounted Next controls used by the routed Answered story, including sparse pages. */
-export async function findAnsweredThread(
+/** Follow the mounted Subject Questions window, including sparse continuations. */
+export async function findQuestionThread(
   page: Page,
   thread: { id: string; title: string },
   activate: (locator: Locator) => Promise<void>,
@@ -48,45 +48,27 @@ export async function findAnsweredThread(
   options: { member?: boolean; recordGap?: (gap: AnsweredWindowGap) => void } = {},
 ) {
   const questions = page.getByRole('region', { name: 'Questions', exact: true });
-  const answered = questions.getByRole('link', { name: 'Answered', exact: true });
-  const row = questions.locator(`[data-thread-id="${thread.id}"]`);
-  const result = row.getByRole('link', { name: thread.title, exact: true });
-  const next = questions.getByRole('link', { name: 'Next page', exact: true });
+  const result = questions
+    .getByRole('link', { name: thread.title, exact: true })
+    .and(questions.locator(`a[href*="/threads/${thread.id}/"]`));
+  const row = result.locator('xpath=ancestor::li[1]');
+  const next = questions.getByRole('link', { name: 'More questions', exact: true });
   const hydrated = page.locator('html[data-hydrated]');
-  const currentFilter = answered.and(page.locator('[aria-current="page"]')).filter({ visible: true });
   const memberStart = options.member
-    ? page
-        .locator('[data-slot="create-thread"]')
-        .and(page.getByRole('link', { name: 'Start a new thread', exact: true }))
-        .filter({ visible: true })
+    ? page.getByRole('link', { name: /^Ask a question in /u }).and(page.locator('a[href*="/publish/"]'))
     : undefined;
   const visibleResult = result.filter({ visible: true });
   const visibleNext = next.filter({ visible: true });
-  const expectAnswered = () =>
-    expect(answered).toHaveAttribute('aria-current', 'page', { timeout: boardWindowTimeout });
+  const firstWindow = canonicalQuestionUrl(page.url());
+  const subjectWindow = withoutCursor(new URL(firstWindow));
 
-  stage('answered-filter-admission');
-  const original = new URL(page.url());
-  const firstWindow = new URL(original);
-  firstWindow.searchParams.delete('cursor');
-  firstWindow.searchParams.set('questionStatus', 'answered');
-  firstWindow.hash = '';
-  const firstHref = await answered.getAttribute('href');
-  const filterWindow = canonicalQuestionUrl(firstWindow.href);
-  if (!firstHref || canonicalQuestionUrl(new URL(firstHref, original).href) !== filterWindow)
-    throw new Error('The Answered filter did not retain the original Board address');
-  await activate(answered);
-  await page.waitForURL((url) => canonicalQuestionUrl(url.href) === filterWindow);
-  await expectAnswered();
-
-  const visited = new Set([filterWindow]);
-  let expectedWindow = filterWindow;
+  const visited = new Set([firstWindow]);
+  let expectedWindow = firstWindow;
   for (;;) {
     stage('answered-window-ready');
     const readWindow = async () => ({
       urlCurrent: canonicalQuestionUrl(page.url()) === expectedWindow,
       hydrated: (await hydrated.count()) === 1,
-      filterCurrent: (await currentFilter.count()) === 1,
       memberReady: memberStart ? (await memberStart.count()) === 1 : null,
       exactRows: await row.count(),
       visibleTitleLinks: await visibleResult.count(),
@@ -96,7 +78,6 @@ export async function findAnsweredThread(
     const canAct = (state: Window) =>
       state.urlCurrent &&
       state.hydrated &&
-      state.filterCurrent &&
       state.memberReady !== false &&
       ((state.exactRows === 1 && state.visibleTitleLinks === 1) ||
         (state.exactRows === 0 && state.visibleNextLinks === 1));
@@ -108,10 +89,14 @@ export async function findAnsweredThread(
         ...state,
         phase,
         window: visited.size,
-        cursorPresent: new URL(expectedWindow).searchParams.has('cursor'),
-        rows: await questions.locator('[data-thread-id]').count(),
-        empty: (await questions.locator('[data-slot="board-feed-empty"]').filter({ visible: true }).count()) > 0,
-        restart: (await questions.locator('[data-slot="board-reading-restart"]').filter({ visible: true }).count()) > 0,
+        cursorPresent: new URL(expectedWindow).searchParams.has('communityCursor'),
+        rows: await questions.locator('[data-feed-kind="question"]').count(),
+        empty: (await questions.getByText('No questions yet', { exact: false }).filter({ visible: true }).count()) > 0,
+        restart:
+          (await questions
+            .getByRole('link', { name: /Restart/u })
+            .filter({ visible: true })
+            .count()) > 0,
       });
     };
     if (!canAct(state)) {
@@ -124,7 +109,7 @@ export async function findAnsweredThread(
               state = await readWindow();
               return canAct(state);
             },
-            { timeout: boardWindowTimeout },
+            { timeout: questionWindowTimeout },
           )
           .toBe(true);
       } catch (cause) {
@@ -134,8 +119,7 @@ export async function findAnsweredThread(
     }
 
     stage('answered-exact-row');
-    if (state.visibleTitleLinks === 1)
-      return { answered, row, result, boardWindow: page.url(), pagesVisited: visited.size };
+    if (state.visibleTitleLinks === 1) return { row, result, questionsWindow: page.url(), pagesVisited: visited.size };
     if (visited.size > maxContinuations) {
       stage('answered-continuation-limit');
       throw new Error('The Answered list exceeded the test continuation limit');
@@ -146,13 +130,13 @@ export async function findAnsweredThread(
     if (!href) throw new Error('The exposed Next link had no destination');
     const target = new URL(href, page.url());
     if (
-      withoutCursor(target) !== filterWindow ||
-      target.searchParams.getAll('cursor').length !== 1 ||
-      !target.searchParams.get('cursor')
+      withoutCursor(target) !== subjectWindow ||
+      target.searchParams.getAll('communityCursor').length !== 1 ||
+      !target.searchParams.get('communityCursor')
     )
-      throw new Error('The Next link did not advance the same filtered Board window');
+      throw new Error('The Next link did not advance the same Subject Questions window');
     const destination = canonicalQuestionUrl(target.href);
-    if (visited.has(destination)) throw new Error('The Next link repeated an Answered Board window');
+    if (visited.has(destination)) throw new Error('The Next link repeated a Subject Questions window');
     visited.add(destination);
     expectedWindow = destination;
 
@@ -161,8 +145,7 @@ export async function findAnsweredThread(
     await page.waitForURL((url) => canonicalQuestionUrl(url.href) === destination);
     // The address can change ahead of the routed content. Do not scan the previous sparse page again.
     const previousNext = next.and(page.locator(`a[href=${JSON.stringify(href)}]`));
-    await previousNext.waitFor({ state: 'hidden', timeout: boardWindowTimeout });
-    await expectAnswered();
+    await previousNext.waitFor({ state: 'hidden', timeout: questionWindowTimeout });
   }
 }
 
@@ -188,7 +171,7 @@ export type AnsweredThreadEntry = {
   landmark: 'not-checked' | 'exact-heading' | 'other-thread-heading' | 'route-state' | 'alert' | 'missing';
 };
 
-/** A completed tap and a Board card heading are insufficient to admit the destination Thread. */
+/** A completed tap and a question card heading are insufficient to admit the destination Thread. */
 export async function openAnsweredThread({
   result,
   target,

@@ -214,7 +214,7 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
             'content.thread',
             'content.post',
             'semantic.subject',
-            'community.space',
+
             'community.realm',
           ],
           'x-exposure': 'public',
@@ -466,32 +466,7 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
       );
     },
   );
-  const space = subject.get(
-    '/v1/spaces/:spaceId/reports',
-    {
-      ...listOptions,
-      params: t.Object({ spaceId: t.String() }, { additionalProperties: false }),
-      detail: {
-        operationId: 'space.reports',
-        'x-resource-types': ['community.space'],
-        'x-exposure': 'public',
-        'x-action': 'moderation:read_reports',
-        security: [{ bearerAuth: [] }],
-      },
-    },
-    ({ params: { spaceId }, query, request, actor, admission, job, session, set }) => {
-      set.headers['cache-control'] = 'private, no-store';
-      return list(
-        { kind: 'space', id: spaceId },
-        { actor, deadline: job.deadline },
-        query,
-        request,
-        (operation) => admission.run('normal', job, operation),
-        session,
-      );
-    },
-  );
-  const realm = space.get(
+  const realm = subject.get(
     '/v1/realms/:realmId/reports',
     {
       ...listOptions,
@@ -558,7 +533,7 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
     const nativeKind =
       context.publicationPlaceId && context.publicationPlaceId !== GLOBAL_CONTEXT
         ? 'realm'
-        : target.kind === 'space' || target.kind === 'realm'
+        : target.kind === 'realm'
         ? target.kind
         : target.kind === 'catalogue' && query.targetKind === 'account'
           ? 'account'

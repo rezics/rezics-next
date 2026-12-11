@@ -1,8 +1,8 @@
-# Realm and Space catalogue entry
+# Realm catalogue entry
 
 The [Search owner](../search/README.md) retains authority over Search controls. This guide owns the community handoff implemented by
 `RealmCatalogueCurrent`, `RealmCatalogueNavigation` and `realm-catalogue-entry` in the default
-`SpacePage` composition used for both Realm and Space routes.
+`RealmPage` composition used for both named and UUID Realm routes.
 
 ## A community visit
 
@@ -16,7 +16,7 @@ establish membership of the complete catalogue; its ordering and continuation ar
 Search ordering. Membership of a Realm does not grant management or catalogue authority. The page also mounts
 the shared Search section with its actual Realm identity, released facets and a single 20-row replace window.
 
-Browse and rating discovery open Search on the current Realm or Space page with the current Realm resource
+Browse and rating discovery open Search on the current Realm page with the current Realm resource
 filter. The admitted home may supply the [standard search preset](../search/README.md#page-presets) alongside
 that scope. Search owns the draft, submitted fragment, conditions, facets, rating controls and recovery.
 Opening Search from a shared Catalogue fragment writes the resolved Catalogue view to the outer query before
@@ -36,7 +36,7 @@ Invalid, non-Realm, cross-locale, private or oversized Search URLs do not become
 ## Realm poll discovery
 
 Polls appears with current `thread.list_polls` admission and uses the same Realm view on the Realm and canonical
-Space routes. The status and continuation use `pollStatus` and `pollCursor`. Opening a result lands at the existing
+Realm routes. The status and continuation use `pollStatus` and `pollCursor`. Opening a result lands at the existing
 Thread poll. The Thread offers a return only when its current Board belongs to the directory Realm and the reader
 retains the platform grant. That return restores the exact status and cursor. Catalogue Search uses its own return
 allowlist and cursor.
@@ -68,13 +68,13 @@ native ranking path is added to simulate this missing observation.
 
 A null Realm means absent or unreadable, without choosing between them. The region explains that
 no current readable Realm is available and supplies no link or form. A malformed Realm identity,
-hidden presentation, removed Space/Realm, orphan state or refused current presentation also leaves
-no destination. A Space ID or address is never substituted for a Realm ID. A protected read without
+hidden presentation, removed Realm, orphan state or refused current presentation also leaves
+no destination. A protected read without
 a ready signed-in reader cannot render a catalogue destination, including during server rendering.
 
 ## Currentness and cost
 
-The [Space page lifetime](space-page-lifetime.md) owns current-source admission, actual reader
+The [Realm page lifetime](realm-page-lifetime.md) owns current-source admission, actual reader
 origin, route aborts and query/session observations. Its private first-render and unobserved
 credential-generation limitations remain unchanged. This navigation adds no authority token or
 serialized private state and does not attempt to replace that host.
@@ -105,8 +105,8 @@ The Search handoff performs no reads. Its source URL is at most 2,048 characters
 against the installed Search schema and Realm scope before it is carried into a Subject link. Link
 construction is bounded by the current URL length; returning reuses the existing `via` sanitizer
 and restores the overlay or the embedded results anchor without changing the preserved query bytes.
-Canonical Realm-to-Space redirects carry the query and raw fragment. The overlay preserves the separate shelf
-cursor on the host page. Subject returns accept canonical Space addresses with a Realm predicate.
+Canonical Realm address redirects carry the query and raw fragment. The overlay preserves the separate shelf
+cursor on the host page. Subject returns accept canonical Realm addresses with a Realm predicate.
 
 The focused entry and navigation tests cover parser admission, the shared header and browse links, browser return,
 replacement fencing, limits and supplied 1/6/12 publication windows. Focused Realm, scoped-reader and

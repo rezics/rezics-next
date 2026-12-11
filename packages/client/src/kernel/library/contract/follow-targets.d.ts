@@ -1,8 +1,8 @@
 import type { LibraryActor } from './actors.ts';
-import type { CurrentObservation, FollowingSpaceDestination, LibraryTargetSummary } from './presentation.ts';
+import type { CurrentObservation, FollowingRealmDestination, LibraryTargetSummary } from './presentation.ts';
 /** Original identities stay native; destinations are disclosed only by their current owner. */
-export type FollowTargetType = 'subject' | 'collection' | 'space' | 'zone' | 'realm_category';
-export type FollowDestination = FollowingSpaceDestination | Readonly<{
+export type FollowTargetType = 'subject' | 'collection' | 'realm' | 'zone' | 'realm_category';
+export type FollowDestination = FollowingRealmDestination | Readonly<{
     kind: 'zone';
     zoneId: string;
 }> | Readonly<{

@@ -5,7 +5,7 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { m } from '../src/paraglide/messages.js';
 import { deLocalizeUrl, localizeUrl, setLocale } from '../src/paraglide/runtime.js';
 import { MyRealmsPageView } from '../src/community/my-realms-page';
-import type { MyRealmsPage } from '../src/community/space';
+import type { MyRealmsPage } from '../src/community/realm-page-model';
 import type { MyRealmsNativeItem } from '../src/community/my-realms-current/contract';
 import { formatMyRealmsCurrent } from '../src/community/my-realms-native';
 import recording from '../src/kernel/recorded/my-realms.json';

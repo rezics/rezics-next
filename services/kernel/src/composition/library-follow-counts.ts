@@ -1,4 +1,4 @@
-/** Default Follow composition: owners supply account, Space and identity behavior. */
+/** Default Follow composition: owners supply account, Realm and identity behavior. */
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
 import { readAccount } from '../access/account-data.ts';
@@ -7,7 +7,7 @@ import { within } from '../access/authenticate.ts';
 import { ACCESS_EVENTS } from '../access/events.ts';
 import { readPublicAccountByAgent } from '../access/public-identity.ts';
 import type { AccessFollowCountProducer } from '../access/contract/index.ts';
-import { readSpace } from '../community/adapters/index.ts';
+import { readRealmSettingsHead } from '../community/adapters/index.ts';
 import type { CommunityFollowCountProducer } from '../community/contract/index.ts';
 import type { Access, AccessClient } from '../request/access.ts';
 import type { CommandTransaction } from '../command/command.ts';
@@ -29,9 +29,9 @@ export function nativeFollowCountRuntime(): FollowCountRuntime {
       return (await readPublicAccountByAgent(pool, id))[0]?.id ?? null;
     },
   };
-  const spaces: CommunityFollowCountProducer<AccessClient> = {
+  const realms: CommunityFollowCountProducer<AccessClient> = {
     async exists(client, id, at) {
-      return (await readSpace(client, id, at)) !== null;
+      return (await readRealmSettingsHead(client, id, at)) !== null;
     },
   };
   async function destination(
@@ -56,7 +56,7 @@ export function nativeFollowCountRuntime(): FollowCountRuntime {
       return createNativeFollowCountReads(pool as Pool, access as Access, {
         account: accounts.account,
         accountForAgent: accounts.accountForAgent,
-        spaceExists: spaces.exists,
+        realmExists: realms.exists,
         within,
         destination,
         isUnavailable: (error) => !!classifyUnavailability(error),

@@ -52,7 +52,7 @@ let scopes: string[] = [];
 let classificationContext: { id: string };
 
 type Person = { accountId: string; bearer: string };
-type Realm = { realmId: string; spaceId: string };
+type Realm = { realmId: string };
 type Call = { bearer?: string; body?: unknown; key?: string };
 type Footprint = { members: number; terminals: number; follows: number; workflows: number };
 
@@ -179,25 +179,15 @@ async function grant(accountId: string, actions: string[]) {
   expect(result.value).toEqual({ grant: body });
 }
 
-async function createSpace(title: string) {
-  const result = await call('POST', '/v1/spaces', {
-    bearer: owner.bearer,
-    key: crypto.randomUUID(),
-    body: { title, summary: `${title} summary` },
-  });
-  expect(result.response.status).toBe(201);
-  return result.value.space as { spaceId: string };
-}
-
-async function createRealm(spaceId: string, visibility: 'public' | 'protected', title: string): Promise<Realm> {
+async function createRealm(visibility: 'public' | 'protected', title: string): Promise<Realm> {
   const result = await call('POST', '/v1/realms', {
     bearer: owner.bearer,
     key: crypto.randomUUID(),
-    body: { spaceId, title, summary: `${title} summary`, visibility, contextId: classificationContext.id },
+    body: { title, summary: `${title} summary`, visibility, contextId: classificationContext.id },
   });
   expect(result.response.status).toBe(201);
   const realm = result.value.realm as { realmId: string };
-  return { realmId: realm.realmId, spaceId };
+  return { realmId: realm.realmId };
 }
 
 // Counts the membership workflows only: the worker's own background refreshes enqueue workflows at any moment.
@@ -215,10 +205,10 @@ async function settle(workflowId: string) {
   expect(await work.retrieveWorkflow(workflowId).getResult()).toBeUndefined();
 }
 
-async function followRow(accountId: string, spaceId: string) {
+async function followRow(accountId: string, realmId: string) {
   const result = await admin.query<{ target_type: string; state: string; reason: string }>(
     `SELECT target_type, state, reason FROM library.follow WHERE account_id = $1 AND target_id = $2`,
-    [accountId, spaceId],
+    [accountId, realmId],
   );
   return result.rows;
 }
@@ -321,7 +311,7 @@ beforeAll(async () => {
   owner = await person('realm_join_owner');
   await bootstrapGovernance(pool, governance.accountId);
   await bootstrapRelease(pool, bundledRelease);
-  await grant(owner.accountId, ['context:create', 'realm:create', 'space:create']);
+  await grant(owner.accountId, ['context:create', 'realm:create']);
   const context = await call('POST', '/v1/contexts', {
     bearer: owner.bearer,
     key: crypto.randomUUID(),
@@ -346,8 +336,7 @@ async function captureFailure(
   failure: Error,
   options: { deadlineMs?: number; retry?: boolean; persistent?: boolean } = {},
 ) {
-  const space = await createSpace('Capture failure host');
-  const realm = await createRealm(space.spaceId, 'public', 'Capture failure Realm');
+  const realm = await createRealm('public', 'Capture failure Realm');
   const deadline = Date.now() + (options.deadlineMs ?? 10_000);
   const actor = await access.authenticate(owner.bearer, { pool, deadline });
   const idempotencyKey = crypto.randomUUID();
@@ -436,12 +425,11 @@ test.serial('every other Realm join capture error still denies', async () => {
 });
 
 test.serial(
-  'an active account joins a public Realm and follows its Space, and the owner adds a member to a protected Realm',
+  'an active account joins a public Realm and follows it, and the owner adds a member to a protected Realm',
   async () => {
     const member = await person('realm_join_member');
     const added = await person('realm_join_added');
-    const publicSpace = await createSpace('Public join host');
-    const publicRealm = await createRealm(publicSpace.spaceId, 'public', 'Public join Realm');
+    const publicRealm = await createRealm('public', 'Public join Realm');
     const joined = await call('POST', `/v1/realms/${publicRealm.realmId}/membership`, {
       bearer: member.bearer,
       key: crypto.randomUUID(),
@@ -454,8 +442,8 @@ test.serial(
     expect(joinSteps.indexOf('community.join.membership')).toBeGreaterThanOrEqual(0);
     expect(joinSteps.indexOf('community.join.follow')).toBeGreaterThan(joinSteps.indexOf('community.join.membership'));
     expect(await openMemberships(publicRealm.realmId, member.accountId)).toEqual([{ role: 'member' }]);
-    expect(await followRow(member.accountId, publicRealm.spaceId)).toEqual([
-      { target_type: 'space', state: 'following', reason: 'membership' },
+    expect(await followRow(member.accountId, publicRealm.realmId)).toEqual([
+      { target_type: 'realm', state: 'following', reason: 'membership' },
     ]);
     const own = await call('GET', `/v1/realms/${publicRealm.realmId}/members/me`, { bearer: member.bearer });
     expect(own.response.status).toBe(200);
@@ -463,8 +451,7 @@ test.serial(
     expect(typeof own.value.since).toBe('string');
     expect(Number.isFinite(Date.parse(own.value.since as string))).toBe(true);
 
-    const protectedSpace = await createSpace('Protected add host');
-    const protectedRealm = await createRealm(protectedSpace.spaceId, 'protected', 'Protected add Realm');
+    const protectedRealm = await createRealm('protected', 'Protected add Realm');
     const addedJoin = await call('POST', `/v1/realms/${protectedRealm.realmId}/members`, {
       bearer: owner.bearer,
       key: crypto.randomUUID(),
@@ -474,8 +461,8 @@ test.serial(
     expect(addedJoin.value.workflowId).toMatch(/^community\.join:[0-9a-f]{32}$/);
     await settle(addedJoin.value.workflowId as string);
     expect(await openMemberships(protectedRealm.realmId, added.accountId)).toEqual([{ role: 'member' }]);
-    expect(await followRow(added.accountId, protectedRealm.spaceId)).toEqual([
-      { target_type: 'space', state: 'following', reason: 'membership' },
+    expect(await followRow(added.accountId, protectedRealm.realmId)).toEqual([
+      { target_type: 'realm', state: 'following', reason: 'membership' },
     ]);
     const readable = await call('GET', `/v1/realms/${protectedRealm.realmId}`, { bearer: added.bearer });
     expect(readable.response.status).toBe(200);
@@ -492,8 +479,7 @@ test.serial(
   async () => {
     const member = await person('realm_join_replayer');
     const stranger = await person('realm_join_stranger');
-    const publicSpace = await createSpace('Replay host');
-    const publicRealm = await createRealm(publicSpace.spaceId, 'public', 'Replay Realm');
+    const publicRealm = await createRealm('public', 'Replay Realm');
     const key = crypto.randomUUID();
     const joined = await call('POST', `/v1/realms/${publicRealm.realmId}/membership`, { bearer: member.bearer, key });
     expect(joined.response.status).toBe(202);
@@ -505,12 +491,11 @@ test.serial(
     expect(replay.value).toEqual({ workflowId });
     expect(await footprint()).toEqual(beforeReplay);
     expect(await openMemberships(publicRealm.realmId, member.accountId)).toEqual([{ role: 'member' }]);
-    expect(await followRow(member.accountId, publicRealm.spaceId)).toEqual([
-      { target_type: 'space', state: 'following', reason: 'membership' },
+    expect(await followRow(member.accountId, publicRealm.realmId)).toEqual([
+      { target_type: 'realm', state: 'following', reason: 'membership' },
     ]);
 
-    const protectedSpace = await createSpace('Leave host');
-    const protectedRealm = await createRealm(protectedSpace.spaceId, 'protected', 'Leave Realm');
+    const protectedRealm = await createRealm('protected', 'Leave Realm');
     const added = await call('POST', `/v1/realms/${protectedRealm.realmId}/members`, {
       bearer: owner.bearer,
       key: crypto.randomUUID(),
@@ -535,11 +520,11 @@ test.serial(
     expect(publishedAt).toBeGreaterThanOrEqual(0);
     expect(releasedAt).toBeGreaterThan(publishedAt);
     expect(await openMemberships(protectedRealm.realmId, member.accountId)).toEqual([]);
-    expect(await followRow(member.accountId, protectedRealm.spaceId)).toEqual([
-      { target_type: 'space', state: 'following', reason: 'membership' },
+    expect(await followRow(member.accountId, protectedRealm.realmId)).toEqual([
+      { target_type: 'realm', state: 'following', reason: 'membership' },
     ]);
-    expect(await followRow(member.accountId, publicRealm.spaceId)).toEqual([
-      { target_type: 'space', state: 'following', reason: 'membership' },
+    expect(await followRow(member.accountId, publicRealm.realmId)).toEqual([
+      { target_type: 'realm', state: 'following', reason: 'membership' },
     ]);
     const hidden = await call('GET', `/v1/realms/${protectedRealm.realmId}`, { bearer: member.bearer });
     expect(hidden.response.status).toBe(404);
@@ -565,8 +550,8 @@ test.serial(
     expect(await footprint()).toEqual(deniedBefore);
     expect(await openMemberships(protectedRealm.realmId, stranger.accountId)).toEqual([]);
     expect(await openMemberships(protectedRealm.realmId, owner.accountId)).toEqual([]);
-    expect(await followRow(stranger.accountId, protectedRealm.spaceId)).toEqual([]);
-    expect(await followRow(owner.accountId, protectedRealm.spaceId)).toEqual([]);
+    expect(await followRow(stranger.accountId, protectedRealm.realmId)).toEqual([]);
+    expect(await followRow(owner.accountId, protectedRealm.realmId)).toEqual([]);
   },
   60_000,
 );
@@ -577,8 +562,7 @@ test.serial(
     const outsider = await person('realm_join_outsider');
     const suspended = await person('realm_join_suspended');
     const candidate = await person('realm_join_candidate');
-    const space = await createSpace('Denial host');
-    const realm = await createRealm(space.spaceId, 'public', 'Denial Realm');
+    const realm = await createRealm('public', 'Denial Realm');
     const before = await footprint();
     const anonymous = await call('POST', `/v1/realms/${realm.realmId}/membership`, { key: crypto.randomUUID() });
     expect(anonymous.response.status).toBe(401);
@@ -609,8 +593,8 @@ test.serial(
     expect(await footprint()).toEqual(addedBefore);
     expect(await openMemberships(realm.realmId, candidate.accountId)).toEqual([]);
     expect(await openMemberships(realm.realmId, suspended.accountId)).toEqual([]);
-    expect(await followRow(candidate.accountId, realm.spaceId)).toEqual([]);
-    expect(await followRow(suspended.accountId, realm.spaceId)).toEqual([]);
+    expect(await followRow(candidate.accountId, realm.realmId)).toEqual([]);
+    expect(await followRow(suspended.accountId, realm.realmId)).toEqual([]);
   },
   60_000,
 );

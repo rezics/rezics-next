@@ -93,75 +93,32 @@ The author's existing Edit action includes the title on a published discussion o
 title with the exact opening revision. A stale write keeps the local edit until the author deliberately replaces
 it with the current version. Acknowledged title changes reread the Thread through the existing reader, then
 replace the current address using the admitted title and the same Thread ID. Old slugs continue through that
-identity, and canonical navigation keeps the cursor, linked post, history and Board return. Draft titles use
+identity, and canonical navigation keeps the cursor, linked post, history and publication return. Draft titles use
 the existing Studio save. [Browser coverage](../../tests/post-editing.test.ts) ·
 [Studio coverage](../../tests/studio-native-source.test.ts)
 
-## Board pins
+## Publication pins
 
-The pin and unpin consumer contract, native-order presentation and pending Content binding are documented in
-[Board pins](board-pins.md).
+Pin advice and writes use the current publication place. The [publication controls](../community/realm-community/publication-controls.tsx) bind the selected thread and admitted pin generation to the exact Realm visit.
 
 ## Accepted answers
 
-Set `CONTENT_ACCEPTED_ANSWER_PLACE_ID` in the Kernel environment to the routed UUID of Global or an authorized Realm, then start or restart Kernel with that setting. Use an isolated Board and distinct author, moderator and
-ordinary member accounts for qualification. The moderator needs current takedown authority at the Board's Realm
-or at the Global Board. The author needs current revise authority on their opening post. The website uses its
-usual Kernel connection and Auth registration from the mounted action catalogue. When changing an explicit
-website registration, regenerate `WEBSITE_CONFIGURATION_FILE` and sign in again to obtain current consent.
-[Kernel contract](../../../../services/kernel/src/content/README.md#accepted-answers-on-the-configured-board) ·
-[Website registration](../../README.md) · [Local stack](../../../../docs/development/local-stack.md)
+`CONTENT_ACCEPTED_ANSWER_PLACE_ID` selects the routed UUID of Global or an authorized Realm. The opening author
+can select, replace or clear an answer when the current Thread supplies that action. The command uses the exact
+reply revision and current selection. Conflicts and permission changes require a fresh Thread read. The confirmed
+selection links to the exact revision. The [Content owner](../../../../services/kernel/src/content/README.md)
+defines admission and moderation.
 
-In the signed-in thread reader, choose an available reply on the configured Board, replace a selection from
-another reply, or clear the displayed accepted answer. Web uses the native selection ID and the rendered
-reply's exact revision. A selection or reply conflict asks for a fresh thread read before another choice.
-Permission and transport failures also require a fresh read. The reader announces a successful choice,
-replacement, or withdrawal when the native readback confirms the new selection. The card links to the selected
-revision. If the reader entered through a Board window, returning from the exact revision keeps that Board's
-sort, question filter, cursor, and row. Omit the Kernel setting to keep accepted-answer management disabled.
-[Mounted Web journey](../../tests/thread-accepted-answer.test.tsx) ·
-[Isolated Kernel HTTP check](../../../../services/kernel/test/content/accepted-answer-http.test.ts)
+## Publication reading and return
 
-When an exact answer becomes unavailable during an in-app visit, a same-entry receipt and a fresh Board point
-read under the current reader are required for the return link. The link rereads the original Board window.
-If the question has left the filter, focus moves to the results heading.
-
-When a selection is hidden, the reader offers Clear only with the native writer capability and current selection
-ID. It uses the same conditional command and only confirms the withdrawal after reading the new selection.
-
-The [Question Board journeys](../stories/community/threads/question-board-journey.stories.tsx) mount the ordinary
-Board, Thread and exact revision routes against a single designated fixture Board. They cover the anonymous
-keyboard round trip from a filtered continuation and the opening author's keyboard choice and replacement.
-
-## Native Board opening
-
-The generated `BoardPageResponse` and `audiences({ id }).page.get` supply each explicit opening and continuation in one
-request. The receiver, scoped author/media projections, action advice and retry/restart contract are documented in
-[Native Board opening receiver](board-opening.md). Native and rendered acceptance remain separate from prepared examples.
-
-## Find discussions on a public Board
-
-The ordinary Board offers a form to find matches in opening posts. A submitted query uses the anonymous native
-Board and Board threads reads. Results show current public threads, including admitted matching pins, in bounded
-windows. Continuing preserves the query and opaque cursor, including when a window has no matches. Restarting
-an invalid cursor keeps the query and the originating page. A result opens the ordinary Thread and carries the
-exact search window and row in its existing Board return address. Search result pages use no-store and noindex.
-
-The mounted Board and Thread return witness covers an older result reached through a sparse first window and
-cursor restart. The native Board query and disclosure contract owns text matching and cursor validity.
-[Mounted witness](../../tests/board-thread-return.test.tsx) · [Native Board HTTP](../../../../services/kernel/test/content/boards-http.test.ts)
-
-## Board row sharing
-
-Clipboard failures reveal an inline read-only URL field, focus/select it after menu dismissal, and return focus to
-the row menu on Close. The URL is the row's already-admitted localized canonical thread destination, without a post
-position or additional read; unavailable rows use the untitled destination. Only a successful clipboard write reports
-success. Board, row availability, destination replacement and unmount retire prior copy results and manual recovery.
+Global discussions open at `/discussions`. Realm discussions open from Realm Home. Both enter the ordinary
+Thread route. An admitted publication or Subject return restores the originating reading window. The current
+page renders supplied counts, excerpts and pin order. A row copy uses the exact canonical discussion address.
 
 ## Authoring departure and caller lifetime
 
 Decision: stale-edit recovery reads the current post with the same author credential as the rejected revision;
-the new-thread Back to board link preserves the admitted original Subject/work return, as successful creation does.
+the composer return preserves the admitted publication or Subject address, as successful creation does.
 
 The default new-thread, reply and inline-edit composers compare their current local work with the mounted editor's
 baseline. Changed titles, structured bodies, review or discussion selections, uploads, active submissions and
@@ -385,19 +342,11 @@ automatic refresh. Explicit manual recovery remains available for a nonterminal 
 cannot update a replacement visit or replenish its budget. A caller read failure stays unavailable rather than
 claiming completion.
 
-## Board directory continuation recovery
+## Publication slow mode
 
-Unavailable continuation pages offer a localized “Start from the first page” link that drops the cursor while
-retaining purpose and contribution Subject context through ordinary route navigation. First-page failures keep retry,
-and the recovery action does not imply why a read was unavailable.
-
-## Board slow mode
-
-New-thread and reply composers show the native posting interval and the caller's next permitted attempt. An admitted
-moderator inspects and changes that interval on the board. Waiting keeps the draft; countdown text is display
-guidance and never auto-submits. Decision: Send and Retry stay explicitly usable so the browser clock does not gate
-native permission. The [slow-mode contract](slow-mode.md) records units, eligibility display, private caller
-retirement, native refusal recovery and the remaining `boards({ id }).slowMode` producer binding.
+New-thread and reply composers show the native posting interval and the reader's next permitted attempt. An
+admitted moderator can change the place's interval. The [slow-mode contract](slow-mode.md) records eligibility,
+private caller retirement and refusal recovery. The publication place owns the read and command.
 
 ## Private discussion position
 
@@ -478,16 +427,13 @@ negative and unsafe counts remain unavailable, and prepared fixtures do not esta
 
 ## Post reading rhythm
 
-Decision: Board and mounted thread reading share compact supplied-author bylines, explicit discussion/review labels,
+Decision: Feed and mounted thread reading share compact supplied-author bylines, explicit discussion/review labels,
 readable titles and body-first post actions. The opening is identified independently of the supplied page position;
 replies keep native order and bounded indentation. Ancestry and exact citation identifiers use labelled inspection,
 while the reviewed Subject and cited value stay visible. Closing inspection retains mounted drafts and commands.
 Post details and watch guidance use the same secondary disclosure, while deliberate actions and recovery remain visible.
-Main routed review stories are manual and stable: `board.stories.tsx` and `thread-conversation.stories.tsx` use
-`PageStory` and the generated route tree for populated discussions, exact review citations, long writing, sparse
-continuation and independent attachment/watch/activity failure. `thread-conversation-walks.stories.tsx` separately
-pins branch/reply/Board return, an unchanged local draft, exact Retry and citation inspection. Regional previews
-remain existing regression sources and do not replace these routed entries.
+The routed Thread stories use `PageStory` and the generated route tree for populated discussions, exact review
+citations, long writing, sparse continuation and independent attachment, watch and activity failures.
 Source-only delivery does not establish compiler, test, runtime, native, browser or visual acceptance. The dev
 verifier owns deferred execution; keep unexecuted checks unverified and existing regression assertions authoritative.
 

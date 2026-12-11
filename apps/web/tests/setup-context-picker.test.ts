@@ -9,7 +9,7 @@ import {
   retainSetupAttempt,
   applySetupResult,
   type SetupSnapshot,
-} from '../src/community/space-setup';
+} from '../src/community/realm-setup';
 import {
   ContextChoiceError,
   createSetupContextPicker,
@@ -17,7 +17,7 @@ import {
   type ContextChoiceSource,
 } from '../src/community/setup-context-picker';
 import realmRecording from '../src/kernel/recorded/realm.json';
-import spaceRecording from '../src/kernel/recorded/space.json';
+import spaceRecording from '../src/kernel/recorded/realm.json';
 import {
   nativeContextChoiceSource,
   readSetupContextDirectory,
@@ -96,7 +96,7 @@ test('Guided Realm setup chooses an actually readable current Context', async ()
     await Promise.all([recheck, picker.current(contextId, 'refreshed-head')]);
     expect(picker.getSnapshot().current).toEqual({ id: contextId, phase: 'denied', choice: null });
     expect(picker.getSnapshot().selected?.phase).toBe('denied');
-    expect(await readSetup(client, 'Bearer creator', spaceRecording.space.spaceId)).toEqual({
+    expect(await readSetup(client, 'Bearer creator', spaceRecording.realm.realmId)).toEqual({
       kind: 'failure',
       reason: 'denied',
       status: 404,
@@ -370,8 +370,8 @@ test('new selections and current pointer validity stay independent through denia
     const saved: SetupSnapshot = {
       kind: 'ready',
       space: {
-        id: spaceRecording.space.spaceId,
-        head: spaceRecording.space.headRevisionId,
+        id: spaceRecording.realm.realmId,
+        head: spaceRecording.realm.headRevisionId,
         title: 'Saved Space',
         summary: '',
         address: 'saved-space',
@@ -650,12 +650,12 @@ test('The existing setup Context picker reads the actual installed native direct
   });
   let picker: ReturnType<typeof createSetupContextPicker> | undefined;
   try {
-    const { searchSpaceSetupContexts, resolveSpaceSetupChoice } = await import('../src/community/space-actions');
+    const { searchRealmSetupContexts, resolveRealmSetupChoice } = await import('../src/community/realm-actions');
     picker = createSetupContextPicker(
       nativeContextChoiceSource(
         ({ query, cursor }) =>
-          searchSpaceSetupContexts({ data: { query, ...(cursor === undefined ? {} : { cursor }) } }),
-        (id) => resolveSpaceSetupChoice({ data: { kind: 'context', id } }),
+          searchRealmSetupContexts({ data: { query, ...(cursor === undefined ? {} : { cursor }) } }),
+        (id) => resolveRealmSetupChoice({ data: { kind: 'context', id } }),
         'en',
       ),
     );
@@ -708,12 +708,12 @@ test('The existing setup Context picker reads the actual installed native direct
     expect(picker.getSnapshot().page).toMatchObject({ phase: 'unavailable', contexts: [], next: null });
     directoryStatus = 200;
     directoryBody = { contexts: [], next: null, preparing: true };
-    expect(await searchSpaceSetupContexts({ data: { query: '' } })).toEqual({ kind: 'unavailable', reader });
+    expect(await searchRealmSetupContexts({ data: { query: '' } })).toEqual({ kind: 'unavailable', reader });
     expect(new URL(requests.at(-1)!.url).searchParams.has('query')).toBe(false);
 
     const cancellation = new AbortController();
     request = new Request(request.url, { headers: sessionHeaders, signal: cancellation.signal });
-    const pending = searchSpaceSetupContexts({ data: { query: 'cancelled' } });
+    const pending = searchRealmSetupContexts({ data: { query: 'cancelled' } });
     const nativeSignal = await entered.promise;
     cancellation.abort();
     expect(nativeSignal.aborted).toBe(true);
@@ -722,7 +722,7 @@ test('The existing setup Context picker reads the actual installed native direct
 
     const count = requests.length;
     request = new Request(request.url);
-    expect(await searchSpaceSetupContexts({ data: { query: '' } })).toEqual({
+    expect(await searchRealmSetupContexts({ data: { query: '' } })).toEqual({
       kind: 'denied',
       reader: { kind: 'unbound' },
     });

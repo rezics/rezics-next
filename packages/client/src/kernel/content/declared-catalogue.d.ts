@@ -28,7 +28,6 @@ export declare function contentDeclaredEvents(): Readonly<{
     "com.rezics.content.realm-discovery.changed.v1": Type.TObject<{
         realmId: Type.TString;
         realmEpoch: Type.TString;
-        spaceId: Type.TString;
         boardId: Type.TString;
         threadId: Type.TString;
         sourceRoute: Type.TInteger;
@@ -168,13 +167,13 @@ export declare function contentDeclaredEvents(): Readonly<{
     }>;
     'com.rezics.content.report.created.v1': Type.TObject<{
         reportId: Type.TString;
-        targetKind: Type.TUnion<[Type.TLiteral<"board">, Type.TLiteral<"thread">, Type.TLiteral<"post">, Type.TLiteral<"subject">, Type.TLiteral<"space">, Type.TLiteral<"realm">, Type.TLiteral<"account">]>;
+        targetKind: Type.TUnion<[Type.TLiteral<"board">, Type.TLiteral<"thread">, Type.TLiteral<"post">, Type.TLiteral<"subject">, Type.TLiteral<"realm">, Type.TLiteral<"account">]>;
         targetId: Type.TString;
         revisionId: Type.TOptional<Type.TString>;
     }>;
     'com.rezics.content.report-target.projected.v1': Type.TObject<{
         reportId: Type.TString;
-        targetKind: Type.TUnion<[Type.TLiteral<"board">, Type.TLiteral<"thread">, Type.TLiteral<"post">, Type.TLiteral<"subject">, Type.TLiteral<"space">, Type.TLiteral<"realm">, Type.TLiteral<"account">]>;
+        targetKind: Type.TUnion<[Type.TLiteral<"board">, Type.TLiteral<"thread">, Type.TLiteral<"post">, Type.TLiteral<"subject">, Type.TLiteral<"realm">, Type.TLiteral<"account">]>;
         targetId: Type.TString;
     }>;
     'com.rezics.content.source_fence.taken_down.v1': Type.TObject<{

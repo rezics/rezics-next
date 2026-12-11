@@ -27,13 +27,13 @@ export type TargetCountDTO = CountTarget & { followerCount: number };
 export type OutgoingCountDTO = { followingCount: number };
 export type Credential = string; // actual bearer credential, not an asserted actor
 export type Principal = { accountId: string; credential: Credential };
-export type FixtureKind = 'collection' | 'space' | 'person' | 'automated' | 'organization' | 'ordinary';
+export type FixtureKind = 'collection' | 'realm' | 'person' | 'automated' | 'organization' | 'ordinary';
 export interface CountFixture {
   target: CountTarget;
   /** Resolved account id for account agents; intentionally different from targetId. */
   targetAccountId: string | null;
   manager: Principal;
-  /** Native collection:update, installed Space manager role, or account:manage grant. */
+  /** Native collection:update, installed Realm manager role, or account:manage grant. */
   granted: Principal;
   follower: Principal;
   other: Principal;

@@ -65,38 +65,14 @@ function unrelatedRealmControls(partition: number): Population {
     hotPartition: partition,
     hotShare: 1,
     rows({ route }) {
-      const spaceId = newId(route);
-      const spaceRevisionId = newId(route);
       const realmId = newId(route);
       const realmRevisionId = newId(route);
       return {
-        'community.space': [
-          {
-            route,
-            space_id: spaceId,
-            state: 'active',
-            head_revision_id: spaceRevisionId,
-            created_at: currentTime,
-            creator: fixture.accounts.owner.id,
-          },
-        ],
-        'community.space_revision': [
-          {
-            route,
-            space_id: spaceId,
-            revision_id: spaceRevisionId,
-            predecessor: null,
-            title: 'Unrelated growth host',
-            summary: '',
-            created_at: currentTime,
-            author: fixture.accounts.owner.id,
-          },
-        ],
         'community.realm': [
           {
             route,
             realm_id: realmId,
-            space_id: spaceId,
+
             state: 'active',
             visibility: 'protected',
             context_id: GLOBAL_CONTEXT,

@@ -58,7 +58,6 @@ function assertGuards(f: Fixture, selected: Selection, records: readonly SqlExec
     ['subject:read', f.subjectId],
     ['board:read', f.boardId],
     ['realm:read', f.realmId],
-    ['space:read', f.spaceId],
     ['thread:read', selected.threadId],
     ...selected.ancestors.map((id) => ['post:read', id]),
   ] as const;
@@ -306,7 +305,6 @@ test('Edition byte disclosure repeats native seller authority and every reachabl
     }
     for (const [kind, id, action] of [
       ['realms', f.realmId, 'realm:read'],
-      ['spaces', f.spaceId, 'space:read'],
     ] as const) {
       const current = await f.containerState(kind, id);
       let removed = current;

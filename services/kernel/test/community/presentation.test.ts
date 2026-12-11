@@ -87,7 +87,7 @@ test.serial(
     const preserved = await patch(target.realmId, head, { title: 'Current Realm presentation' });
     expect(preserved.response.status, preserved.text).toBe(200);
     expect(preserved.value!.realm.presentation).toEqual(presentation);
-    const home = await world.call('GET', `/v1/spaces/${initial.spaceId}`);
+    const home = await world.call('GET', `/v1/realms/${initial.realmId}/presentation`);
     expect(home.response.status, home.text).toBe(200);
     expect(home.value!.community).toMatchObject({
       realmId: target.realmId,

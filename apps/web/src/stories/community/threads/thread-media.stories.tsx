@@ -89,7 +89,6 @@ async function examplePage(state: State): Promise<ThreadReadingPage> {
           const thread = {
             ...recordedThread.thread,
             placeId: PAGE_GLOBAL_CONTEXT,
-            audienceId: recordedThread.thread.boardId,
             firstPost: post,
           } as ReadingPage['thread'];
           const authors = accounts.accounts
@@ -111,7 +110,7 @@ async function examplePage(state: State): Promise<ThreadReadingPage> {
               : [];
           return Response.json({ ...page, documentMedia: { state, documents } });
         }
-        if (path.includes('/audiences/') || path.includes('/subjects/')) return new Response(null, { status: 404 });
+        if (path.includes('/subjects/')) return new Response(null, { status: 404 });
         throw new Error(`Unexpected thread media example read: ${path}`);
       },
       { preconnect() {} },

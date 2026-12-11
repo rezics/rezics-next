@@ -558,7 +558,7 @@ account homes.
 **Adopted activation currentness:** capture the installed 4,096-home generation/epoch vector before fresh source
 observations. A replayable pass requires ordinary anonymous public eligibility for the catalogue opening. At most
 20 distinct staged chapter targets per page use current public eligibility or exact Book-scoped consent. Both checks
-include current Board/Realm/Space ancestry, source incarnation, author/licence, erasure, Access state and the keyed
+include current Board/Realm ancestry, source incarnation, author/licence, erasure, Access state and the keyed
 sparse Post revision restriction. An admitted author receives 412 with `catalogue_not_public` or
 `chapter_not_eligible` as the reason for an ineligible source. The candidate stays sealed and the publication pointer
 stays fixed for a fresh review. Restriction transitions must advance the same source-home epoch in their native
@@ -598,7 +598,7 @@ replacing it requires a new activation intent and key.
 
 Decision: the focused currentness fixture uses 21 distinct private draft revisions with exact catalogue consent,
 revokes one cross-home consent after candidate seal, preserves A and the same candidate, then renews consent and
-retries only authority pages. It also pins source and container takedown, Realm/Space lifecycle, earliest erasure,
+retries only authority pages. It also pins source and container takedown, Realm lifecycle, earliest erasure,
 stale CAS, successful replay and current reader denial.
 
 Decision: the Post restriction owner’s sparse exact-revision state is another source-home invalidator. Its keyed

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import spaceRecording from '../kernel/recorded/space.json';
+import realmRecording from '../kernel/recorded/realm.json';
 import {
   followingStoryCollectionId,
   followingStoryCursor,
@@ -80,7 +80,7 @@ export const SignedIn: Story = {
     await libraryFollowingReady(context);
     const rows = context.canvasElement.querySelectorAll('[data-follow-target-type]');
     await expect([...rows].map((row) => row.getAttribute('data-follow-target-type'))).toEqual([
-      'space',
+      'realm',
       'collection',
       'subject',
       'subject',
@@ -91,7 +91,7 @@ export const SignedIn: Story = {
     await expect(canvas.getByRole('link', { name: m.following_reading_open({ title: 'Kokoro' }) })).toBeVisible();
     await expect(
       canvas.getByRole('link', { name: m.following_reading_open({ title: 'A quiet space' }) }),
-    ).toHaveAttribute('href', `/${getLocale()}/spaces/quiet-novel-club`);
+    ).toHaveAttribute('href', `/${getLocale()}/realms/by-address/quiet-novel-club`);
   },
   render: () => FollowingStory(),
 };
@@ -314,7 +314,7 @@ export const InspectionReady: Story = {
     await expect(within(panel).getByText(/A reading circle for long evenings/)).toBeVisible();
     await expect(within(panel).getByRole('link', { name: m.realm_membership_label() })).toHaveAttribute(
       'href',
-      `/${getLocale()}/realms/${spaceRecording.space.realmId}`,
+      `/${getLocale()}/realms/${realmRecording.realm.realmId}`,
     );
     const details = panel.querySelector('details')!;
     await expect(details.open).toBe(false);
@@ -437,7 +437,7 @@ export const ReturnReadmission: Story = {
       within(currentRow).getByRole('link', {
         name: m.following_reading_open({ title: 'A quiet space, open again' }),
       }),
-    ).toHaveAttribute('href', `/${getLocale()}/spaces/quiet-novel-club`);
+    ).toHaveAttribute('href', `/${getLocale()}/realms/by-address/quiet-novel-club`);
     await expect(within(canvasElement).queryByRole('dialog')).toBeNull();
     const reads = libraryFollowingStoryReads();
     await expect(reads.length).toBeGreaterThan(beforeReadmission);

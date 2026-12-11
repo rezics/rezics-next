@@ -4,6 +4,7 @@ import { createReplyNoticeEffect } from '../../src/content/reply-notices.ts';
 import { contentNoticeEffects } from '../../src/content/relays.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { replyNoticeFixture } from './support/reply-notice-fixture.ts';
+import { installRealmMember } from './support/native-board-host.ts';
 
 let f: Awaited<ReturnType<typeof replyNoticeFixture>>;
 beforeAll(async () => {
@@ -36,27 +37,16 @@ test('the registered worker Access sends public replies without recipient creden
 test('the real standing port observes a containing Realm read revocation at send time', async () => {
   const route = routeOf(f.boardId)!;
   const board = newId(route);
-  const space = newId(route),
-    realm = newId(route),
-    spaceRevision = newId(route),
+  const realm = newId(route),
+
     realmRevision = newId(route);
   const client = await f.db.admin.connect();
   try {
     await client.query('BEGIN');
     await client.query(
-      `INSERT INTO community.space(route,space_id,state,head_revision_id,created_at,creator)
-      VALUES ($1,$2,'active',$3,clock_timestamp(),$4)`,
-      [route, space, spaceRevision, f.accounts.recipient],
-    );
-    await client.query(
-      `INSERT INTO community.space_revision(route,space_id,revision_id,title,summary,created_at,author)
-      VALUES ($1,$2,$3,'Reply space','',clock_timestamp(),$4)`,
-      [route, space, spaceRevision, f.accounts.recipient],
-    );
-    await client.query(
-      `INSERT INTO community.realm(route,realm_id,space_id,state,visibility,context_id,head_revision_id,created_at,creator)
-      VALUES ($1,$2,$3,'active','public',$4,$5,clock_timestamp(),$6)`,
-      [route, realm, space, newId(route), realmRevision, f.accounts.recipient],
+      `INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
+      VALUES ($1,$2,'active','public',$3,$4,clock_timestamp(),$5)`,
+      [route, realm,  newId(route), realmRevision, f.accounts.recipient],
     );
     await client.query(
       `INSERT INTO community.realm_revision(route,realm_id,revision_id,title,summary,visibility,context_id,created_at,author)
@@ -65,9 +55,9 @@ test('the real standing port observes a containing Realm read revocation at send
       [route, realm],
     );
     await client.query(
-      `INSERT INTO content.board(route,board_id,subject_id,title,realm_id,visibility,security_revision,recorded_transaction_id)
-      VALUES ($1,$2,$3,'Realm reply board',$4,'published',1,$5)`,
-      [route, board, newId(route), realm, crypto.randomUUID()],
+      `INSERT INTO content.publication_policy(route,board_id,title,realm_id,visibility,security_revision,recorded_transaction_id)
+      VALUES ($1,$2,'Realm reply policy',$3,'published',1,$4)`,
+      [route, board, realm, crypto.randomUUID()],
     );
     await client.query('COMMIT');
   } catch (error) {
@@ -81,9 +71,10 @@ test('the real standing port observes a containing Realm read revocation at send
       await f.accounts.grant(account, 'realm:read', { route, id: realm });
       await f.accounts.grant(account, 'realm:participate', { route, id: realm });
       await f.accounts.grant(account, 'board:read', { route, id: board });
-      await f.accounts.grant(account, 'thread:create', { route, id: board });
+      await f.accounts.grant(account, 'thread:create', { route, id: realm });
+      await installRealmMember(f.db.pool, realm, account);
     }
-    const thread = await f.thread(f.accounts.recipient, 'published', board);
+    const thread = await f.thread(f.accounts.recipient, 'published', realm);
     const control = await f.post(thread.id);
     await createReplyNoticeEffect(f.db.pool, f.accounts.access).run(
       (await f.envelope(control.id)).events.find(Boolean)!,

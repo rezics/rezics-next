@@ -1,10 +1,10 @@
 # Mixed Home consumer
 
-Home is one bounded mixed stream of public discovery, Following and Continue with one renderer. Exact kind, Space
+Home is one bounded mixed stream of public discovery, Following and Continue with one renderer. Exact kind, Realm
 and rating-question Context select candidates conjunctively on the same primary item; they do not create separate
 sections. [Home and Following feeds](../../../../../docs/feeds.md) owns the wire, producer semantics, disclosure,
 lifecycle, candidate/frontier bounds and native membership witnesses. The existing Web Home consumer owns its
-launch-locale, phone and keyboard states. Search owns retained Source coverage, scoped Search and the Space journey;
+launch-locale, phone and keyboard states. Search owns retained Source coverage, scoped Search and the Realm journey;
 Content owns feed admission, current review witnesses and question-choice admission. Home does not duplicate the
 Source, producer, directory or renderer, or derive another membership rule from choice metadata.
 
@@ -12,8 +12,8 @@ Source, producer, directory or renderer, or derive another membership rule from 
 
 Signed-in Home acceptance follows a real seeded card to its Subject's Entry and vote controls, reads back each
 write, and returns through credential renewal, member A → B → A replacement and sign-out. Focused Home composition,
-Space and Auth configuration checks supplement that journey; they do not establish its completion. Preserve kind
-and actual Space delivery independently of question Context delivery.
+Realm and Auth configuration checks supplement that journey; they do not establish its completion. Preserve kind
+and actual Realm delivery independently of question Context delivery.
 
 Before a dependent consumer promises completion, preflight the complete positive DEFAULT call graph:
 
@@ -44,9 +44,9 @@ supports the adopted requirements without establishing native, rendered, accessi
 
 ## Selection and request lifetime
 
-The consumer sends optional singular `spaceId` and `ratingQuestionId` beside kind through the existing public and
+The consumer sends optional singular `realmId` and `ratingQuestionId` beside kind through the existing public and
 prepared private server functions, preserving each through continuation, retry and restart. It sends no Realm or
-carrier-authority object. A new selection, observed metadata revision, kind, Space or stream retires the previous
+address lookup receipt. A new selection, observed metadata revision, kind, Realm or stream retires the previous
 rows and feed cursor. Selection changes synchronously abort and fence old work; late responses cannot restore a
 previous selection or viewer's content. Locale and viewer/session/CSRF replacement remount the route consumer.
 Selected metadata and private rows stay outside shared caches, SSR hydration, URLs and persistent storage. The
@@ -67,7 +67,7 @@ Back/Forward and owner-destination return use the bounded same-origin descriptor
 [feed return contract](../../../../../docs/feeds.md#selection-and-native-summaries). It retains exact selector IDs and
 the opaque request frontier, never selected metadata, private rows or credentials. The router history allocates
 each entry's navigation index and key. Saving a reading entry leaves the current route mounted. An untouched
-entry already represents default Home, and filters stay out of the URL. The 32,768-character frontier cap, explicit restart on an oversized or expired frontier, and current Space and
+entry already represents default Home, and filters stay out of the URL. The 32,768-character frontier cap, explicit restart on an oversized or expired frontier, and current Realm and
 question point revalidation remain unchanged. Returning to a frozen Following document revalidates the exact selection
 before displaying private rows again. The ordinary same-page navigation shortcut still applies to an unchanged public
 Home selection.
@@ -80,53 +80,22 @@ launch-locale messages, refusal, continuation/retry/restart and request retireme
 [evidence boundary](../pages/home-question-lifetime.md#evidence-boundary) retains the authored composition cases and
 illustrative PageStory qualifications. A choice directory alone cannot establish native selected-feed membership.
 
-## Exact Space choice
+## Exact Realm choice
 
-Home owns a labelled exact-address lookup, one reviewed result, explicit selection, current-identity refresh, Clear
-and Retry. An explicit lookup calls `spaceAddresses({address}).get` once, then `spaces({spaceId}).get` once; refresh
-calls only the latter. Supported same-origin `/spaces/<address>` URLs are admitted before network work. External
-origins, unrelated paths and extra segments are rejected. Address normalization stays native; former reserved claims
-are not forwarding results. No Space page loader, directory, follows enumeration or per-option read supplies choice.
+Home accepts a Realm address or a same-origin `/realms/by-address/{address}` link. The browser validates the path
+before sending work. Lookup resolves the address once and reads the matched Realm once. Refresh reads the selected
+Realm by ID. Confirmed metadata binds the Realm ID, title, head and current address.
 
-A definitive 404 from exact address resolution or the point read is `not_found` ("This Space was not found"); other
-failures keep retryable `unavailable`.
-
-The selection retains the actual Space ID, title/current address, head revision and independently viewer-derived
-Realm ID. A Realm-backed Space is a genuine scope. Null or unreadable Realm makes the selection unavailable rather
-than Global, unselected success or known empty. The schema has no Zone ID; the browser never maps Space or Realm to
-Zone. Choice metadata supplies no membership or authority. Content owns the native association tuple,
-attach/replace/remove authority, versioned read and lifecycle; Semantic owns independent Zone meaning and ports;
-Search owns server continuity and current-primary eligibility. Current Space lifecycle is remove/restore. Account
-remover-attribution cleanup is neither terminal Space erasure nor an association ACK prerequisite. The
-[native feed owner](../../../../../docs/feeds.md#home-dimensions) retains currentness, original/terminal binding and
-authority/witness/cost requirements.
-
-The exact selected ID travels through the same mixed request as kind and question, including Next/Retry/Restart;
-Clear omits it. Head and Realm observations are compared independently of ETag. Selection or currentness changes
-synchronously retire displayed rows and cursor and abort/fence earlier feed and point work. Sparse empty pages with
-a next frontier remain continuable.
-
-The authored composition regression covers exact bounded lookup, carrier refusal, conjunctive selectors, generation
-changes and late private responses at the actual consumer/read/server seams. It was unexecuted source at consumer
-delivery. The retained `pages-discovery-home--space-selection`, `pages-discovery-home--space-unavailable` and
-`pages-discovery-home--space-identity-changed` stories mount the actual default Home through PageStory with explicitly
-illustrative native-format data. They establish neither native recording nor visual review. Local typing establishes
-source consistency only; receiving the consumer or directory declaration does not complete native scoped Space,
-question predicates, default producer delivery, original acceptance, visual review or public delivery.
-
-### Cost: exact lookup and selected refresh
-
-- Touches: the exact native address key and one Space point; refresh touches the selected Space key only.
-- Bound: at most one address resolution plus one point per explicit lookup, one point per refresh, one selection and
-  one reviewed result. No hidden fanout, enumeration, all-download or per-option calls.
-- Growth check: authored regression asserts request counts, zero network for invalid URLs and replacement/fencing of
-  old lookup generations. Execution and native indexed-cost proof remain with the owning integration.
+A resolved Realm becomes the feed scope after explicit selection. The same `realmId` travels with kind,
+rating question and the opaque frontier. Clear omits the selection. Identity and head changes retire the previous
+display, cursor and pending work. A 404 reports a missing Realm. Other failures preserve the current retry path.
+The [native feed contract](../../../../../docs/feeds.md#home-dimensions) owns authorization and cursor validation.
 
 ### Cost: selected mixed-feed page
 
 - Touches: one existing feed request per explicit page, Retry or Restart with the complete exact selection.
 - Bound: one displayed page, at most twenty rows, existing native candidate bound at most 160, fixed
-  lanes/deduplication/consumed frontier and no refill. Space adds no browser population scan.
+  lanes/deduplication/consumed frontier and no refill. Realm adds no browser population scan.
 - Growth check: authored regression asserts exact selectors, page bounds and cursor retirement/retention, preserving
   existing privacy assertions. Native examined-work/growth and positive default-path proof remain separate.
 
@@ -139,26 +108,26 @@ adapter; `homeFeedTitle`, `homeFeedDestination` and `homeFeedResume` remain its 
 authorities. It adds no Home DTO or per-row hydration. Continue retains its human progress label and separate action;
 the title remains a real level-two heading. Missing author, excerpt, image, rating, membership or rule facts are not
 manufactured. A Collection remains a Collection; a review keeps its native thread identity and disclosed Subject
-context; a Space keeps its exact admitted address and readable Realm carrier rather than becoming another Realm hit.
+context; a Realm keeps its exact admitted Realm identity and current address.
 
-Home and Following share one compact toolbar with the board directory and Filters. Kind, exact-address Space and
+Home and Following share one compact toolbar with the board directory and Filters. Kind, exact-address Realm and
 question Context share the existing
 [selection surface](README.md#home-selection-context), whose owner retains keyboard/phone behavior and one mounted
 selector tree. Active human labels remain visible when it is closed. Opening exposes bounded choices and their
-selected-value, Clear, Refresh and Retry controls. Space guidance explains what to enter without address-parsing or
+selected-value, Clear, Refresh and Retry controls. Realm guidance explains what to enter without address-parsing or
 review-witness implementation detail. The reading column remains approximately 720–800 px and uses the same phone
 composition. Titles, covers and excerpts carry the reading hierarchy. Attribution and controls stay compact.
 The [card-reading owner](README.md#reading-a-mixed-home-card) retains actual visual proportions, human
 context labels, the title's primary-link behavior and independent native actions without fabricated imagery.
 
 Remove the permanent feed-horizon explanation and successful Ready source ledger. Incomplete sources keep usable
-rows and one concise notice with a real Retry. A selected Space/question refusal is explained and recovered by its
+rows and one concise notice with a real Retry. A selected Realm/question refusal is explained and recovered by its
 own control without a duplicate generic error. The authored composed regression covers row order and identity,
 primary/Continue links, absence of technical scaffolding, accessible filters and question information, selected-label
 visibility, partial-result retry, refusal recovery and expired-page restart. Updated stories and regression source
 remain authored evidence until the permitted integration checks run.
 
-Public Collection, review and Space registration, default discovery and the closed transport/client variants must
+Public Collection, review and Realm registration, default discovery and the closed transport/client variants must
 be received together from Content, Search and Library. Following Collections remain independently useful. A local
 adapter type does not establish a real returned variant or successful discovery page. The
 [current native handoffs](README.md#native-handoffs) record installed receiving and missing optional projections;

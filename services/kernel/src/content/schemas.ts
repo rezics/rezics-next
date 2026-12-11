@@ -126,7 +126,7 @@ const reportTarget = t.Object(
       t.Literal('thread'),
       t.Literal('post'),
       t.Literal('subject'),
-      t.Literal('space'),
+
       t.Literal('realm'),
       t.Literal('account'),
     ]),
@@ -142,7 +142,7 @@ const reportReason = t.Union([
   t.Literal('other'),
 ]);
 const reportCreationTarget = t.Object(
-    { ...reportTarget.properties, kind: t.Union([t.Literal('thread'), t.Literal('post'), t.Literal('subject'), t.Literal('space'), t.Literal('realm'), t.Literal('account')]) },
+    { ...reportTarget.properties, kind: t.Union([t.Literal('thread'), t.Literal('post'), t.Literal('subject'), t.Literal('realm'), t.Literal('account')]) },
     closed,
   );
 const reportInput = {
@@ -642,7 +642,6 @@ export const ReviewDestinationPageSchema = t.Object(
             {
               id: ContentIdSchema,
               title: t.String({ maxLength: 4096 }),
-              spaceId: ContentIdSchema,
               headRevisionId: ContentIdSchema,
             },
             closed,
@@ -1583,7 +1582,6 @@ function subjectThreadPublicationEntrySchema() {
             kind: t.Literal('realm'),
             id: ContentIdSchema,
             title: t.String(),
-            spaceId: ContentIdSchema,
             headRevisionId: ContentIdSchema,
           },
           closed,
@@ -1674,7 +1672,6 @@ export function SubjectThreadsResponseSchema() {
                   kind: t.Literal('realm'),
                   id: ContentIdSchema,
                   title: t.String(),
-                  spaceId: ContentIdSchema,
                   headRevisionId: ContentIdSchema,
                 },
                 closed,
@@ -2163,7 +2160,7 @@ export const ReportPageQuerySchema = t.Object(
         t.Literal('thread'),
         t.Literal('post'),
         t.Literal('subject'),
-        t.Literal('space'),
+
         t.Literal('realm'),
       ]),
     ),

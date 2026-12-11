@@ -2,7 +2,7 @@ import type { SearchNativePorts } from './native-ports.ts';
 export declare let PublicFilterSourceDefinitionError: SearchNativePorts['PublicFilterSourceDefinitionError'];
 export declare let REVIEW_DISCOVERY_PAGE_LIMIT: SearchNativePorts['REVIEW_DISCOVERY_PAGE_LIMIT'];
 export declare let REVIEW_DISCOVERY_READ_LIMIT: SearchNativePorts['REVIEW_DISCOVERY_READ_LIMIT'];
-export declare let SPACE_DISCOVERY_NATIVE_EVENTS: SearchNativePorts['SPACE_DISCOVERY_NATIVE_EVENTS'];
+export declare let REALM_DISCOVERY_NATIVE_EVENTS: SearchNativePorts['REALM_DISCOVERY_NATIVE_EVENTS'];
 export declare let accountDiscoverySource: SearchNativePorts['accountDiscoverySource'];
 export declare let activeRelease: SearchNativePorts['activeRelease'];
 export declare let boundedActiveRelease: SearchNativePorts['boundedActiveRelease'];
@@ -70,7 +70,7 @@ export declare let recordLateErasureItem: SearchNativePorts['recordLateErasureIt
 export declare let refreshReviewDiscoveryChanges: SearchNativePorts['refreshReviewDiscoveryChanges'];
 export declare let relationSource: SearchNativePorts['relationSource'];
 export declare let resolveLateErasureItem: SearchNativePorts['resolveLateErasureItem'];
-export declare let spaceDiscoveryInvalidation: SearchNativePorts['spaceDiscoveryInvalidation'];
+export declare let realmDiscoveryInvalidation: SearchNativePorts['realmDiscoveryInvalidation'];
 export declare let subjectSource: SearchNativePorts['subjectSource'];
 export declare let verifySubjectErasureSourceProof: SearchNativePorts['verifySubjectErasureSourceProof'];
 export declare let withOwnerFilterNativeRead: SearchNativePorts['withOwnerFilterNativeRead'];

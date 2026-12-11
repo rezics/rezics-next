@@ -8,18 +8,18 @@ The exported closed `FeedItemSchema` and `FeedPageSchema` define the client-infe
 ## Public discovery variants
 
 The [adopted second scope](research/content-second-scope-plan.md#adopted-decisions) includes public
-Collection, review and Space cards in this same discovery lane. Search owns the mixed key/summary union,
+Collection, review and Realm cards in this same discovery lane. Search owns the mixed key/summary union,
 population, ranking, current owner hydration and final eligibility; Commerce owns selected-public-output
-Collection eligibility, and Content owns review and Space populations. Feed composition consumes those native
+Collection eligibility, Content owns review populations, and Community owns Realm populations. Feed composition consumes those native
 summaries without point-read enrichment, private membership or Collection query contents as fallback data.
 Following Collection activity retains its existing meaning and does not establish discovery eligibility.
 
-The installed `FeedItemSchema` admits public discovery Subject, Account, Collection, review and Space rows,
+The installed `FeedItemSchema` admits public discovery Subject, Account, Collection, review and Realm rows,
 plus Following thread, post and Collection rows. Web consumes the generated union through its existing
 ContentItem adapter and canonical locale-aware owner destinations. Public owner cards show supplied description
 text, explicit empty descriptions and unavailable descriptions. A Collection card shows its installed curator, owner
-presentation and preview states; a Space shows its disclosed carrier or an unavailable carrier. A Space's disclosed
-Realm title remains carrier context; following is neither Realm membership nor an access grant.
+presentation and preview states. A Realm card shows the current Realm title, summary and optional address.
+Realm participation still requires its own native membership and grants.
 
 Home public-owner cards keep exact owner navigation usable. Discovery Collection curator, presentation,
 cover and preview come from the installed Library card. Following Collection activity carries the admitted
@@ -27,11 +27,8 @@ Library cover and presentation fields, plus a public curator observation for tha
 
 The native Discovery Collection summary carries `id`, `title`, nullable `description` and Search's complete closed `card`,
 including admitted curator, cover, presentation and preview completeness; Home shares its schema through Search's
-public schema-only entry. Web receives it from the installed client. Space adds
-`address`, optional `summary` and optional nullable `realm: {id,title}`. These fields do not distinguish withheld
-context from dependency failure. Web does not label either an empty value or an absent field as withheld.
-Collection card context retains its native available/unavailable curator and available/empty/withheld/unavailable
-preview states. Space context requires explicit native states before additional distinctions can render.
+public schema-only entry. Web receives it from the installed client. The Realm summary carries its own `id`,
+`title`, nullable `address` and optional `summary`. Collection card context retains its native curator and preview states.
 
 Following prepares at most one public Accounts batch for the selected Collection occurrences (at most 20 rows).
 The feed keeps the Library owner operand private and reopens the selected activity, follow support and public
@@ -39,7 +36,7 @@ Collection after that batch. An owner or cover change blocks the old row and rew
 An absent, hidden or unavailable curator observation preserves the admitted Collection and carries the
 appropriate deidentified, withheld or unavailable state. Preview enumeration belongs to Discovery.
 
-Authenticated pages with eligible Collection or Space cards carry `viewerFollows` for at most the 20 returned
+Authenticated pages with eligible Collection or Realm cards carry `viewerFollows` for at most the 20 returned
 targets. Library checks current account and directional create/remove admission and reads only the viewer's edges
 in two bounded account-home snapshots. The page carries either the complete batch or unavailable. Public pages
 omit it. A failed batch leaves card navigation and the feed frontier usable.
@@ -57,8 +54,8 @@ removed or unauthorized candidates retain Search's native examined frontier, inc
 Web continues to receive, for example, `{source:'discovery', key:{owner:'semantic',kind:'schema:Book',route:0,id},
 summary:subjectSummary, destination:{kind:'subject',id,title:null}, occurredAt:null,
 id:'discovery:semantic:'+id}` or the corresponding `accounts/account` key, Account summary and
-`{kind:'account',id,title}` destination. Collection destinations carry their exact ID; Space destinations
-carry the exact ID and admitted canonical address. Their installed mappings retain exact kind/selection
+`{kind:'account',id,title}` destination. Collection destinations carry their exact ID; Realm destinations
+carry the exact ID and an admitted canonical address when assigned. Their installed mappings retain exact kind/selection
 cursor binding, `6D+3` discovery work, B=160 and one bounded mixed round.
 
 ## Selection and native summaries
@@ -69,7 +66,7 @@ Continue retain all their eligible kinds.
 The native `kind.in` literal grammar permits a nonempty string of at most 256 UTF-8
 bytes without control characters; IDs are neither trimmed nor case folded. Empty,
 malformed, oversized or repeated `kind` parameters return RFC 9457 validation problems.
-No arbitrary JSON filter is accepted. Exact Space and Context parameters follow the
+No arbitrary JSON filter is accepted. Exact Realm and Context parameters follow the
 Home dimension contract below.
 
 Selection applies to the freshly disclosed primary `FeedItem.key.kind` across all
@@ -103,8 +100,8 @@ and cut before a grapheme would cross the cap. Empty or withheld bodies omit the
 the author, with no identifier fallback. No row ratings are added. Collection summaries contain its current ID, title and description.
 
 The mounted page cap is 20 rows, and the existing rating-question directory returns at most 20 choices.
-Space restoration uses one current Space point read. The wire has no aggregate disclosed-summary byte cap,
-and its Following Collection description has no `maxLength`. Public Collection/review/Space summary
+Realm restoration uses one current Realm point read. The wire has no aggregate disclosed-summary byte cap,
+and its Following Collection description has no `maxLength`. Public Collection, review and Realm summary
 bounds remain producer-owned and Web does not enrich the supplied rows.
 Response row counts do not establish native indexed scan work.
 
@@ -113,7 +110,7 @@ history entry. It contains only the stream, exact selector IDs and current opaqu
 rows, private summaries or credentials, and selection is never added to the URL. The Web reader validates the
 descriptor's version, origin, localized Home path, selector grammar and 32,768-character cursor bound before
 restoring it. A frontier above that bound is omitted and returns as explicit restart with the same selectors.
-Space and rating-question identities are revalidated through their existing point readers. A changed or expired
+Realm and rating-question identities are revalidated through their existing point readers. A changed or expired
 native frontier shows explicit restart, which keeps the same selectors and removes the cursor. Selection
 replacement retires the current page and pending request before reading; session/viewer remounts cannot reuse the
 previous private page body. Following is restored only while the current viewer is signed in.
@@ -163,11 +160,11 @@ continuation rounds and stricter native operation budgets. Owner point probes an
 batched semantic summary/reference reads are bounded by these candidates; merge work
 is O(B log B), and native indexed owner probes are O(B log R).
 
-Space-selected Following adds initial/final native Space and Realm reads (four keys)
+Realm-selected Following adds initial and final current Realm reads
 and at most F distinct current board reads, cached only for this request. It adds no
-feed candidates or refill. The conservative candidate/author/Space key reservation is
+feed candidates or refill. The conservative candidate/author/Realm key reservation is
 123 for mixed Home and 104 for Following at P=20, below B=160. The native board and
-Space readers retain their own container, presentation and final disclosure work.
+Realm readers retain their own container, presentation and final disclosure work.
 
 Discovery/inbox pages wider than one fit completely in the response budget. Small pages
 may partially consume Continue's native six: the cursor retains the original owner
@@ -191,7 +188,7 @@ the private page boundary or anonymous discovery's native freshness timestamp.
 
 ### Published order for anonymous default Home
 
-With `KERNEL_SEARCH_HOME_ORDERED_VIEW=1`, the Search worker can publish one fixed Discovery order for anonymous Home without kind, Space, or rating-question
+With `KERNEL_SEARCH_HOME_ORDERED_VIEW=1`, the Search worker can publish one fixed Discovery order for anonymous Home without kind, Realm, or rating-question
 selectors. The view covers the ordinary Book, Series and Edition population in native name order. It uses the same
 physical generation, Source registration, and PIT retirement as other Discovery observations. The short-lived Search
 frontier binds the exact publication and last consumed native sort tuple. A missing publication leaves the ordinary
@@ -229,7 +226,7 @@ The default Content registration adds committed thread/review/reply creation, di
 Realm subject adoption, and currently public Collection listing/member/update effects to the same shared effects
 runtime. Subject and Realm category reasons for a discussion come from the opening's first published revision. A catalogue-valid event must match its exact outbox event,
 partition, epoch, position and actual event index. Subject references retain the native
-maximum of 128. Realm content additionally carries its actual Space. Activities contain
+maximum of 128. Realm content carries its native Realm as a follow target. Activities contain
 only source/target/object locators and time, never bodies, titles, grants or permission
 flags. Semantic publication locators retain Realm and publication IDs so a withdrawal
 or replacement cannot revive an old event. Following Collection events remain activity only; the adopted
@@ -247,7 +244,7 @@ still rechecked. The HTTP composite cursor supplies the viewer/session lifetime.
 `pageRecipients(target,{cursor?,limit?},deadline)` returning `{recipients:[{accountId}],next}`,
 and `checkCurrentFollowSupport(actor,{targets},deadline)` returning
 `[{target,status:'following'|'not_following'|'unavailable'}]`, with at most three targets.
-Subject, Collection, Space and Realm category are supported. A Characters category matches exact opening
+Subject, Collection, Realm and Realm category are supported. A Characters category matches exact opening
 references to readable Characters currently adopted by the same Realm. Following stores one category
 subscription and rechecks membership, opening and Realm authority at disclosure. Recipient keysets advance on examined
 inverse candidates, including stale/ineligible accounts. The indexed positive inverse
@@ -276,7 +273,7 @@ current follow support, calls the original native current owner read, checks cur
 references/container chain, and checks follow support again. Thread keys are grouped
 by the existing native disclosure executor's backend/container
 snapshots rather than individually probing every thread. Reply reads retain their exact
-native thread/post anchor. Thread/opening post/reply, board/Realm/Space, publication head,
+native thread/post anchor. Thread/opening post/reply, board/Realm, publication head,
 Collection visibility, and owner body/reference
 authorization remain with their original readers. Removed, erased, hidden or revoked
 objects are omitted according to that current authority. No projection supplies an allow.
@@ -306,51 +303,41 @@ Module schema dumps are derived by the controller through the normal supported p
 
 ## Home dimensions
 
-Native kind and Space selection are delivered across Discovery, Continue and the existing Following inbox.
-Following threads/replies use their currently disclosed board's native Space; adopted
-Subjects use the current publication and that Space's current Realm slot. A stale follow
-reason cannot establish membership. Collections have no native Space membership; contained
-Subjects do not change their primary identity. Initial and final selected Space authority,
-head and Realm slot must agree, including on empty pages. Kind, Space and available question
-selections apply as a literal conjunction to the same primary candidate in the mixed stream.
-Discovery retains the original public catalogue journey and intersects each bounded native
-candidate window with current Space membership before choosing the page, preserving the
-catalogue's name order and its existing `6D+3` work ceiling. Continue applies the owner
-eligible-progress population, then the same current Space membership and exact kind before
-choosing its six rows; its existing 39-key work ceiling and examined-key cursor remain in force.
-Accounts and Collections are outside Space membership. Both lane cursors bind the selected
-Space observation and kind so a continuation cannot broaden or silently change its selection.
+The exact Realm and kind selections apply to Discovery, Continue and the Following inbox. Following threads and replies
+use their disclosed native Realm placement. Adopted Subjects use the current publication in that same Realm.
+The selected Realm's authority and head are checked before and after enumeration, including empty pages. Kind, Realm
+and rating question apply to the same candidate.
 
-The native structural input is now `openSpaceSubjectPopulation` in
-`content/feed-subject-scope.ts`: the complete current adopted publication-head population
-of the selected Space's current Realm, with indexed Subject keysets and an unconsumed
-lookahead. Its retained observation binds the Space head, Realm head, partition epoch,
-Realm disclosure epoch and native publication generation. Publication-head writes advance
-that generation in their own transaction. Prefix and terminal reads revalidate the
-observation and current Space authority, including empty and Realm-less populations.
-Unrelated Realm growth neither advances that observation nor enters its prefix.
+Discovery intersects each bounded public catalogue window with the selected Realm's current publication population.
+It preserves the catalogue's name order and its existing `6D+3` work ceiling. Continue applies the same Realm membership
+and exact kind to the owner's eligible-progress population. Its 39-key ceiling and examined-key cursor remain in force.
+Both cursors bind the selected Realm observation and kind.
+
+`openRealmSubjectPopulation` in `content/feed-subject-scope.ts` supplies adopted publication heads for the selected Realm.
+The native Subject keyset retains unconsumed lookahead. Every read binds the Realm head, partition and discovery epochs,
+and publication generation. Publication-head writes advance that generation in the same transaction. Prefix and terminal
+reads recheck the retained observation and current Realm authority. Unrelated Realm changes leave the observation current.
 Decision: retain structural membership separately from public catalogue and eligible-progress
 coverage. Discovery intersects its retained public catalogue and Continue intersects its eligible
 owner progress population with this scope before selecting a page. This input alone does not
 establish Subject disclosure, public Search freshness or owner progress readiness.
 
-Home accepts exact `spaceId` and `ratingQuestionId` request selections. Space selection
+Home accepts exact `realmId` and `ratingQuestionId` request selections. Realm selection
 uses the existing Following order and examined positions, including sparse continuation;
 Discovery and Continue intersect their original complete populations before page selection.
-An unknown or unreadable selected Space returns `not_found`. Question selection still
+An unknown or unreadable selected Realm returns `not_found`. Question selection still
 resolves the current native question before enumeration, then qualifies each candidate in
 the existing bounded Discovery, Following and Continue windows with an immutable readable
-review witness for that exact Subject, review, thread or post. Kind, Space and question
+review witness for that exact Subject, review, thread or post. Kind, Realm and question
 membership are conjunctive on the same primary candidate. The encrypted cursor binds the
 question's current revision, the complete selection and current viewer authority; a revised
 or unreadable selection cannot resume the old page. Qualification consumes no votes or
 aggregates and never widens a lane's candidate or frontier budget. Failed source lanes
 remain omitted; only a ready lane with a native frontier enables Next, while Retry may
 retry a failed lane. The available default sources are bibliographic discovery, recent Following and Continue.
-Adopted public Collection/review/Space discovery awaits the native producers
-above. Public Board/Realm/discussion discovery and Context membership remain outside those delivered sources.
+Public Collection, review and Realm discovery use the native producers above.
 
-Home Space choice reads retain the resolved Space identity on point-read failure so a failed
+Home Realm choice reads retain the resolved Realm identity on point-read failure so a failed
 revalidation disables that selection; platform closure remains distinct from access denial.
 
 Home Next retains the current page while one same-selection request is pending; concurrent callers share
@@ -434,8 +421,8 @@ source positions cannot skip a content card or expose partial viewer state.
 ### Cost: Content reaction summaries
 
 Let `P` be emitted rows (at most 20), `T` the distinct eligible Content target IDs among those rows, `B` the existing raw candidate reservation (160), and `K=7` the installed `REACTION_KINDS` count.
-The merge and existing selection keep their original `B` meaning and candidate/author/Space reservation (123 for mixed
-Home and 104 for Following at `P=20`); reaction projection adds no candidate, refill, identity, Space or authority read.
+The merge and existing selection keep their original `B` meaning and candidate/author/Realm reservation (123 for mixed
+Home and 104 for Following at `P=20`); reaction projection adds no candidate, refill, identity, Realm or authority read.
 `T≤P≤20`; the existing helper cap remains 100 and targets are deduplicated before calling it.
 
 `withReactionCounts` runs one `reaction-count-page.sql` statement for a nonempty page. Each requested `(route,target_id)` performs an
@@ -452,7 +439,7 @@ statements, and linear map/serialization work bounded by `T×K`; no SQL, checkou
 reaction rows. A dependency failure discards the page's Content summaries as described above.
 
 The added call chain is the feed-local projector, `withReactionCounts` → one connection/query for the selected targets, then (for an account) `withViewerReactions` → one connection/query on the current actor home. It performs no
-new Access preparation or final authority check; existing Following support, Content disclosure and selected Space
+new Access preparation or final authority check; existing Following support, Content disclosure and selected Realm
 revalidation still run for the entire output before return. The native reaction command, relay and source watermark
 remain their existing authorities.
 
@@ -462,7 +449,7 @@ remain their existing authorities.
 deadline: number): Promise<FeedSubjectReactionComposition>` prepares at most 20 displayed rows. Its `finish()`
 returns `Promise<readonly FeedItem[]>` after rechecking exact native Subject identity and the prepared Access/account
 observations. The bounded mixed Home composer installs it after foreign hydration for selected discovery, Following
-and Continue rows, repeats source and selected Space witnesses, and rewinds every represented lane to its exact input
+and Continue rows, repeats source and selected Realm witnesses, and rewinds every represented lane to its exact input
 frontier on dependency failure. It does not replace `projectFeedReactions` or its thread/post/review fields.
 
 Only the three feed-local Semantic summary variants admit optional `subjectReactions: FeedSubjectReactions`.
@@ -527,8 +514,8 @@ the selected question. A review thread requires its own current opening citation
 readable reviewed Subject; a reply/post requires that qualifying review thread and its
 own current disclosure. Catalogue Agents follow Subject membership. Native Accounts,
 Collections and ordinary discussions have no membership in this version. A Subject's
-Space witness and question-review witness may be different threads; membership does not
-claim that the cited review was posted in the selected Space.
+Realm witness and question-review witness may be different threads; membership does not
+claim that the cited review was posted in the selected Realm.
 
 Private votes, aggregates, question applicability/grain, editorial Contexts and Realm
 populations are not membership witnesses. The separate future request-only `ratingQuestion.id`
@@ -592,7 +579,7 @@ reviewed work and citation; absent, concealed or unavailable context never falls
 
 Decision: Home composes the typed native review renderer once in metadata and the immediate-parent renderer once
 in preview; attribution owns author, account, times and image credit. Shared `PublicReviewDetails` and
-`PublicReplyParent` keep their other callers. Space carrier context comes only from the public-owner preview.
+`PublicReplyParent` keep their other callers.
 Native absent citation copy describes an uncited post, independently of private rating storage; concealed citations
 keep their own status. Available citations retain supplied units, question/vote revisions and the recorded scale,
 even when the reviewed Subject is absent or concealed. Parent spoiler reveal and hide use the current origin;
@@ -650,7 +637,7 @@ Each authenticated Home request calls the installed `viewerPersonalActions` read
 including empty pages. Its native 100 raw-row, 16384 input-byte and 65536 response-byte bounds
 are independent; rows are not deduplicated before that reader. Three loaded pages prepare,
 read and finalize independently. Home then repeats selected source queries with the original
-cursor operands, original content contexts and selected Space/population admission. Changed
+cursor operands, original content contexts and selected Realm/population admission. Changed
 or missing occurrences are withheld; changed Semantic observations make private facts unavailable.
 Neither successful facts nor mounted advice prove continued source disclosure.
 
@@ -668,7 +655,7 @@ Every page charges full native facts preparation/read/currentness, mounted actio
 preparation and evaluation, Auth and every represented pool, even on empty, denied and failed
 branches. Content adds one bounded Semantic summary observation/currentness cohort (at most
 20 occurrence references), a second exact selected-lane load at the original native widths,
-and a second selected content-context batch plus Space/population final admission. These
+and a second selected content-context batch plus Realm/population final admission. These
 loads include all native candidate, disclosure, account, Realm, Access, checkout and transaction
 costs of their owners, not merely successful facts reads. No refill or pooled multi-page batch
 is introduced. All work remains bounded by each page's existing lane widths and deadline;

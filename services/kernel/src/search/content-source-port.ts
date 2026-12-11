@@ -1,4 +1,4 @@
-/** Search-owned Content and Community capabilities used by Realm scope, review discovery and Space indexing. */
+/** Search-owned Content and Community capabilities used by Realm scope, review discovery and Realm indexing. */
 
 type ContentKnowledgeApi = Pick<typeof import('../content/index.ts'), 'createKnowledgeDiscoverySource'>;
 
@@ -11,11 +11,11 @@ type ContentReviewChangeApi = Pick<
   typeof import('../content/review-discovery-changes.ts'),
   'readReviewDiscoveryChanges' | 'readReviewDiscoveryJournalHeads' | 'refreshReviewDiscoveryChanges'
 >;
-type CommunitySpaceApi = Pick<
-  typeof import('../community/space-discovery.ts'),
-  'spaceDiscoveryInvalidation' | 'SPACE_DISCOVERY_NATIVE_EVENTS'
+type CommunityRealmApi = Pick<
+  typeof import('../community/realm-discovery.ts'),
+  'realmDiscoveryInvalidation' | 'REALM_DISCOVERY_NATIVE_EVENTS'
 >;
 
 export type SearchContentSourcePort = Readonly<
-  ContentKnowledgeApi & ContentRealmApi & ContentReviewApi & ContentReviewChangeApi & CommunitySpaceApi
+  ContentKnowledgeApi & ContentRealmApi & ContentReviewApi & ContentReviewChangeApi & CommunityRealmApi
 >;

@@ -8,7 +8,7 @@ import { coverSrc } from '../media/cover-src';
 import { CommunityFollow } from '../library/adapters/community-follow';
 import { communityPublicationVisitHref } from '../features/pages/subject-visit-navigation';
 import {
-  SpacePage as CommunitySpacePage,
+  RealmPage as CommunityRealmPage,
   RealmShelf as CommunityRealmShelf,
   createCommunityReading,
   CommunityResourceAccess,
@@ -41,14 +41,14 @@ export function useCommunityApplication(operations?: NativeRealmHomeOperations):
   };
 }
 
-export type SpacePageProps = Omit<ComponentProps<typeof CommunitySpacePage>, 'application'> & {
+export type RealmPageProps = Omit<ComponentProps<typeof CommunityRealmPage>, 'application'> & {
   nativeOperations?: NativeRealmHomeOperations;
 };
 
 /** Both ordinary routes and standalone mounts use this same composition. Route admission remains external. */
-export function SpacePage({ nativeOperations, ...props }: SpacePageProps) {
+export function RealmPage({ nativeOperations, ...props }: RealmPageProps) {
   const application = useCommunityApplication(nativeOperations);
-  return <CommunitySpacePage {...props} application={application} />;
+  return <CommunityRealmPage {...props} application={application} />;
 }
 
 export function RealmShelf(props: Omit<ComponentProps<typeof CommunityRealmShelf>, 'application'>) {

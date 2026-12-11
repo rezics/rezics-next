@@ -12,7 +12,7 @@ import {
 
 const scales = [256, 1024, 4096] as const;
 const relations = [
-  'community.space',
+
   'community.realm',
   'community.realm_revision',
   'community.realm_ban',
@@ -74,39 +74,17 @@ function realmMediaPopulation(fixture: GrowthRealmImageDownloadFixture): Populat
     hotPartition,
     hotShare: 1,
     rows({ ordinal, route }) {
-      const spaceId = newId(route);
-      const spaceRevisionId = newId(route);
+
       const realmId = newId(route);
       const realmRevisionId = newId(route);
       const media = mediaRow(route, realmId, fixture.alice.accountId);
       return {
-        'community.space': [
-          {
-            route,
-            space_id: spaceId,
-            state: 'active',
-            head_revision_id: spaceRevisionId,
-            created_at: '2025-01-01T00:00:00.000Z',
-            creator: fixture.governor.accountId,
-          },
-        ],
-        'community.space_revision': [
-          {
-            route,
-            space_id: spaceId,
-            revision_id: spaceRevisionId,
-            predecessor: null,
-            title: `Unrelated image growth Space ${ordinal}`,
-            summary: 'Isolated Realm image download growth fixture',
-            created_at: '2025-01-01T00:00:00.000Z',
-            author: fixture.governor.accountId,
-          },
-        ],
+
         'community.realm': [
           {
             route,
             realm_id: realmId,
-            space_id: spaceId,
+
             state: 'active',
             visibility: 'protected',
             context_id: GLOBAL_CONTEXT,
@@ -149,8 +127,7 @@ function retainedHistoryPopulation(fixture: GrowthRealmImageDownloadFixture): Po
   const hotPartition = partitionOf(fixture.route);
   const lane = ((fixture.route & 0x0f) + 1) & 0x0f;
   const route = (hotPartition << 4) | lane;
-  const spaceId = newId(route);
-  const spaceRevisionId = newId(route);
+
   const realmId = newId(route);
   const realmRevisionId = newId(route);
 
@@ -179,33 +156,12 @@ function retainedHistoryPopulation(fixture: GrowthRealmImageDownloadFixture): Po
       return {
         ...(ordinal === 0
           ? {
-              'community.space': [
-                {
-                  route,
-                  space_id: spaceId,
-                  state: 'active',
-                  head_revision_id: spaceRevisionId,
-                  created_at: '2025-01-01T00:00:00.000Z',
-                  creator: fixture.governor.accountId,
-                },
-              ],
-              'community.space_revision': [
-                {
-                  route,
-                  space_id: spaceId,
-                  revision_id: spaceRevisionId,
-                  predecessor: null,
-                  title: 'Unrelated retained-history Space',
-                  summary: 'Isolated Realm image download growth fixture',
-                  created_at: '2025-01-01T00:00:00.000Z',
-                  author: fixture.governor.accountId,
-                },
-              ],
+
               'community.realm': [
                 {
                   route,
                   realm_id: realmId,
-                  space_id: spaceId,
+
                   state: 'active',
                   visibility: 'protected',
                   context_id: GLOBAL_CONTEXT,
@@ -292,7 +248,7 @@ function assertGrowthReport(
 
   const physicalRelations = growsHistory
     ? ['community.realm', 'community.realm_revision', 'community.realm_ban', 'access.resource_grant', 'content.media']
-    : ['community.space', 'community.realm', 'community.realm_revision', 'content.media'];
+    : ['community.realm', 'community.realm_revision', 'content.media'];
   for (const relation of physicalRelations) {
     const pages = report.samples.at(-1)?.relationSizes[relation]?.relpages;
     if (typeof pages !== 'number') throw new Error(`${name}: missing post-grow page count for ${relation}`);
@@ -339,29 +295,25 @@ async function summary() {
 
 async function assertSelectedAnchor() {
   const selected = await fixture.db.admin.query<{
-    space_id: string;
     realm_route: number;
-    space_route: number;
     uploader_id: string;
     state: string;
     purpose: string;
     claimed_realm_id: string | null;
     claimed_at: string | null;
   }>(
-    `SELECT r.space_id::text AS space_id, r.route AS realm_route, s.route AS space_route,
+    `SELECT r.route AS realm_route,
             m.uploader_id::text AS uploader_id, m.state, m.purpose,
             m.claimed_realm_id::text AS claimed_realm_id, m.claimed_at::text AS claimed_at
      FROM community.realm r
-     JOIN community.space s ON s.route=r.route AND s.space_id=r.space_id
      JOIN content.media m ON m.route=r.route AND m.media_id=$3
-     WHERE r.route=$1 AND r.realm_id=$2 AND r.state='active' AND s.state='active'`,
+     WHERE r.route=$1 AND r.realm_id=$2 AND r.state='active'`,
     [fixture.route, fixture.realmId, fixture.image.id],
   );
   expect(selected.rows).toHaveLength(1);
   expect(selected.rows[0]).toMatchObject({
-    space_id: fixture.spaceId,
+
     realm_route: fixture.route,
-    space_route: fixture.route,
     uploader_id: fixture.alice.accountId,
     state: 'available',
     purpose: 'realm-icon',

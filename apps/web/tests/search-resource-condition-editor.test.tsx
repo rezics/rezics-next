@@ -117,11 +117,11 @@ test('the Search editor adds and edits canonical IDs in place and submits the au
   const click = (name: string) => act(async () => user.click(canvas.getByRole('button', { name })));
   const type = (input: HTMLInputElement, value: string) => act(async () => user.type(input, value));
   const resourceName = (kind: 'realm' | 'collection') =>
-    `${kind === 'realm' ? m.space_realm_heading({}, labelOptions) : m.library_following_kind_collection({}, labelOptions)} · ${m.access_identity_resource_id({}, labelOptions)}`;
+    `${kind === 'realm' ? m.realm_resource_label({}, labelOptions) : m.library_following_kind_collection({}, labelOptions)} · ${m.access_identity_resource_id({}, labelOptions)}`;
 
   try {
     await act(async () => root.render(createElement(Harness)));
-    await click(`${m.condition_add({}, labelOptions)}: ${m.space_realm_heading({}, labelOptions)}`);
+    await click(`${m.condition_add({}, labelOptions)}: ${m.realm_resource_label({}, labelOptions)}`);
     const realmInput = canvas.getByRole('textbox', { name: resourceName('realm') }) as HTMLInputElement;
     expect(window.document.activeElement).toBe(realmInput);
     await type(realmInput, realmId);
@@ -168,6 +168,6 @@ test('native denial under NOT or true OR stays on the resource input and does no
   expect(html).toContain(`name="condition" value="${JSON.stringify(tree)}"`);
 
   function resourceName(kind: 'realm' | 'collection') {
-    return `${kind === 'realm' ? m.space_realm_heading({}, options) : m.library_following_kind_collection({}, options)} · ${m.access_identity_resource_id({}, options)}`;
+    return `${kind === 'realm' ? m.realm_resource_label({}, options) : m.library_following_kind_collection({}, options)} · ${m.access_identity_resource_id({}, options)}`;
   }
 });

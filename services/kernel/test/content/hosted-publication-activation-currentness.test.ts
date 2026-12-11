@@ -957,7 +957,6 @@ test('source, container, earliest erasure, and community lifecycle invalidators 
   });
 
   const realmId = f.native.realm.realmId as string;
-  const spaceId = f.native.realm.spaceId as string;
   const communityHome = partitionOf(routeOf(realmId)!);
   await expectAuthorityBump(communityHome, async (client) => {
     await client.query(
@@ -971,20 +970,6 @@ test('source, container, earliest erasure, and community lifecycle invalidators 
          removal_reason=NULL,lifecycle_version=lifecycle_version+1
        WHERE route=$1 AND realm_id=$2`,
       [routeOf(realmId), realmId],
-    );
-  });
-  await expectAuthorityBump(communityHome, async (client) => {
-    await client.query(
-      `UPDATE community.space SET state='removed',removed_at=transaction_timestamp(),removed_by=$3,
-         remover_role='owner',removal_reason='Authority fixture',lifecycle_version=lifecycle_version+1
-       WHERE route=$1 AND space_id=$2`,
-      [routeOf(spaceId), spaceId, f.native.author.actor.accountId],
-    );
-    await client.query(
-      `UPDATE community.space SET state='active',removed_at=NULL,removed_by=NULL,remover_role=NULL,
-         removal_reason=NULL,lifecycle_version=lifecycle_version+1
-       WHERE route=$1 AND space_id=$2`,
-      [routeOf(spaceId), spaceId],
     );
   });
 

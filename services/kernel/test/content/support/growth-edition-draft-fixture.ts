@@ -99,10 +99,9 @@ export async function editionDraftFixture() {
     const target = await subject('skos:Concept', 'Pinned draft subject', {
       'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme } }],
     });
-    const space = (await accepted<{ space: { spaceId: string } }>('/v1/spaces', { title: 'Draft home' })).space;
     const realm = (
       await accepted<{ realm: { realmId: string; headRevisionId: string } }>('/v1/realms', {
-        spaceId: space.spaceId,
+
         title: 'Draft realm',
         visibility: 'public',
         contextId: GLOBAL_CONTEXT,
@@ -372,7 +371,7 @@ export async function editionDraftFixture() {
       scheme,
       board,
       realm,
-      space,
+
       route,
       partition,
       body,

@@ -2,6 +2,7 @@ import type { ZoneDirectoryEntry } from '@rezics/client';
 import { pickText, pickZoneName } from '@rezics/composition';
 import { Link, useRouter } from '@tanstack/react-router';
 import { DiscoveryCard } from '../../discovery/discovery-card';
+import { ResourceMoreActions } from '../../report/content-actions';
 import { m } from '../../paraglide/messages.js';
 import type { getLocale } from '../../paraglide/runtime.js';
 import { zoneRouteHref } from '../visit';
@@ -44,6 +45,9 @@ export function ZoneDirectoryCard({
           />
         ),
       }}
+      actions={
+        <ResourceMoreActions target={{ kind: 'zone', id: zone.id }} canonicalHref={zoneRouteHref(locale, zone.id)} />
+      }
       sections={{ label: m.zone_directory_sections({}, messages), links: sections }}
     />
   );

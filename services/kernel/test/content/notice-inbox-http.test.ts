@@ -312,11 +312,11 @@ test('native inbox keeps readable public notices, hides a revoked protected noti
   try {
     const people = await driver.provision();
     let serial = 0;
-    const makeThread = async (boardId: string, label: string) => {
+    const makeThread = async (placeId: string, label: string) => {
       for (let attempt = 0; attempt < 8; attempt++) {
         const created = await driver.createThread(
           {
-            boardId,
+            placeId,
             visibility: 'published',
             body: {
               version: 'rezics-document-v1',
@@ -327,7 +327,7 @@ test('native inbox keeps readable public notices, hides a revoked protected noti
           { actor: people.author, key: JSON.stringify(`inbox-${label}-${serial++}`) },
         );
         expect(created.response.status).toBe(201);
-        if (routeOf(created.value!.id) !== routeOf(boardId)) return created.value!;
+        if (routeOf(created.value!.id) !== routeOf(placeId)) return created.value!;
       }
       throw new Error(`Could not obtain an independently routed ${label} thread`);
     };
@@ -349,13 +349,13 @@ test('native inbox keeps readable public notices, hides a revoked protected noti
       return created.value!;
     };
 
-    const publicThread = await makeThread(people.publicBoardId, 'public');
+    const publicThread = await makeThread(people.publicPlaceId, 'public');
     const publicReply = await reply(publicThread.id, publicThread.firstPost.id, 'public reply');
-    const writtenThread = await makeThread(people.protectedBoardId, 'written-before-revocation');
+    const writtenThread = await makeThread(people.protectedPlaceId, 'written-before-revocation');
     const writtenReply = await reply(writtenThread.id, writtenThread.firstPost.id, 'protected reply');
     await driver.effects('drain');
 
-    const deniedThread = await makeThread(people.protectedBoardId, 'revoked-before-send');
+    const deniedThread = await makeThread(people.protectedPlaceId, 'revoked-before-send');
     const deniedReply = await reply(deniedThread.id, deniedThread.firstPost.id, 'refused reply');
     await driver.fixtures.realmMember(people.author, false);
     await driver.effects('drain');
@@ -403,7 +403,7 @@ test('native inbox keeps readable public notices, hides a revoked protected noti
       state: 'available',
       threadId: publicThread.id,
       postId: publicReply.id,
-      boardId: people.publicBoardId,
+      boardId: people.publicPolicyId,
       threadTitle: 'Notification test thread',
     });
     expect(publicNotice.currentTarget.boardTitle).toEqual(expect.any(String));
@@ -450,7 +450,7 @@ test('a reporter keeps the current outcome action when the reported target is wi
     const people = await driver.provision();
     const thread = await driver.createThread(
       {
-        boardId: people.publicBoardId,
+        placeId: people.publicPlaceId,
         visibility: 'published',
         body: {
           version: 'rezics-document-v1',
@@ -515,7 +515,7 @@ test('the final Inbox pass omits a revoked ordinary target but retains the repor
   try {
     const people = await driver.provision();
     const thread = await driver.createThread(
-      { boardId: people.protectedBoardId, visibility: 'published', body: mentionBody(people.reporter.id) },
+      { placeId: people.protectedPlaceId, visibility: 'published', body: mentionBody(people.reporter.id) },
       { actor: people.author, key: JSON.stringify('hydration-report-mention') },
     );
     expect(thread.response.status).toBe(201);
@@ -563,7 +563,7 @@ test('actor erasure and a changed author decision are finished after actor hydra
   try {
     const people = await driver.provision();
     const publicThread = await driver.createThread(
-      { boardId: people.publicBoardId, visibility: 'published', body: textBody('Readable reply source') },
+      { placeId: people.publicPlaceId, visibility: 'published', body: textBody('Readable reply source') },
       { actor: people.author, key: JSON.stringify('hydration-public-source') },
     );
     expect(publicThread.response.status).toBe(201);
@@ -578,7 +578,7 @@ test('actor erasure and a changed author decision are finished after actor hydra
     );
     expect(reply.response.status).toBe(201);
     const affected = await driver.createThread(
-      { boardId: people.publicBoardId, visibility: 'published', body: textBody('Decision source') },
+      { placeId: people.publicPlaceId, visibility: 'published', body: textBody('Decision source') },
       { actor: people.author, key: JSON.stringify('hydration-decision-source') },
     );
     expect(affected.response.status).toBe(201);

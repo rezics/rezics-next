@@ -39,7 +39,7 @@ Decision: My Realms capture, admission, query ownership and navigation state liv
 
 ## Current-entry envelope boundary
 
-`GET /v1/me/realms` and the installed `KernelClient.me.realms.get` response now include the bounded `current` projection: description, optional avatar/banner states, canonical Realm destination, carrying Space identity, Account membership episode, participation and independent `enter`, `manage` and `leave` advice. `my-realms-native.ts` formats only those supplied fields, in supplied order, and keeps the supplied opaque continuation. It does not hydrate rows or infer authority from `role: 'member'`.
+`GET /v1/me/realms` and the installed `KernelClient.me.realms.get` response now include the bounded `current` projection: description, optional avatar/banner states, canonical Realm destination, Account membership episode, participation and independent `enter`, `manage` and `leave` advice. `my-realms-native.ts` formats only those supplied fields, in supplied order, and keeps the supplied opaque continuation. It does not hydrate rows or infer authority from `role: 'member'`.
 
 Decision: Keep `/realms` on its existing bounded page and caller; project the installed current data directly, route admitted entry and management to the existing Realm and member-management pages, and bind leave review and original replay to the exact Account, episode, advice and credential while current membership reads reconcile accepted operations.
 

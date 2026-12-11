@@ -41,7 +41,7 @@ export declare const FollowDiscoverySchema: import("typebox").TUnion<[import("ty
     partition: import("typebox").TInteger;
     rows: import("typebox").TArray<import("typebox").TObject<{
         targetId: import("typebox").TString;
-        targetType: import("typebox").TUnion<[import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"collection">, import("typebox").TLiteral<"space">]>;
+        targetType: import("typebox").TUnion<[import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"collection">, import("typebox").TLiteral<"realm">]>;
         source: import("typebox").TString;
         following: import("typebox").TBoolean;
         actions: import("typebox").TObject<{

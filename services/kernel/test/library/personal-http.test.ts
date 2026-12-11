@@ -42,8 +42,8 @@ const scopes = [
   'follow:list',
   'subject:read',
   'collection:read',
-  'space:read',
-  'space:create',
+  'realm:read',
+  'realm:create',
 ];
 const owner: AccountActor = {
   kind: 'account',
@@ -238,7 +238,7 @@ test('personal routes mount once and declare their gate in OpenAPI', () => {
     expect.objectContaining({
       name: 'targetType',
       in: 'query',
-      schema: expect.objectContaining({ enum: ['subject', 'collection', 'space'] }),
+      schema: expect.objectContaining({ enum: ['subject', 'collection', 'realm'] }),
     }),
   );
 });
@@ -834,24 +834,24 @@ test('HTTP entry puts and follows pages use equal statements at three scales', a
   expect(counts[2]).toEqual(counts[0]);
 }, 120_000);
 
-test('Space inference uses community reads and conceals a denied target like an unknown one', async () => {
+test('Realm inference uses community reads and conceals a denied target like an unknown one', async () => {
   await db.admin.query(
     `INSERT INTO access.resource_grant(route, resource_id, subject_id, action, valid, transaction_id)
-    VALUES (0, $1, $2, 'space:create', '(,)', $3)`,
+    VALUES (0, $1, $2, 'realm:create', '(,)', $3)`,
     [GLOBAL_CONTEXT, accounts.owner, randomUUID()],
   );
-  const space = (await json(await request('POST', '/v1/spaces', { title: 'Followable Space' }), 201)).space;
-  const followed = await json(await request('PUT', `/v1/follows/${space.spaceId}`));
-  expect(followed.follow).toMatchObject({ targetId: space.spaceId, targetType: 'space', state: 'following' });
-  await json(await request('DELETE', `/v1/follows/${space.spaceId}`));
+  const realm = (await json(await request('POST', '/v1/realms', { title: 'Followable Realm', visibility: 'public', contextId: GLOBAL_CONTEXT }), 201)).realm;
+  const followed = await json(await request('PUT', `/v1/follows/${realm.realmId}`));
+  expect(followed.follow).toMatchObject({ targetId: realm.realmId, targetType: 'realm', state: 'following' });
+  await json(await request('DELETE', `/v1/follows/${realm.realmId}`));
   await db.admin.query(
     `INSERT INTO access.resource_denial(route, resource_id, subject_id, subject_role, action, reason, valid, transaction_id)
-    VALUES ($1, $2, $3, '', 'space:read', 'resource', '(,)', $4)`,
-    [routeOf(space.spaceId), space.spaceId, accounts.owner, randomUUID()],
+    VALUES ($1, $2, $3, '', 'realm:read', 'resource', '(,)', $4)`,
+    [routeOf(realm.realmId), realm.realmId, accounts.owner, randomUUID()],
   );
   const before = await snapshot();
   for (const method of ['PUT', 'DELETE']) {
-    const denied = await problem(await request(method, `/v1/follows/${space.spaceId}`), 404, 'not_found');
+    const denied = await problem(await request(method, `/v1/follows/${realm.realmId}`), 404, 'not_found');
     expect(await problem(await request(method, `/v1/follows/${newId(0x2200)}`), 404, 'not_found')).toEqual(denied);
   }
   expect(await snapshot()).toEqual(before);
@@ -955,11 +955,11 @@ test('following kind pages seek the selected population and bind cursors to kind
 
   await db.admin.query(
     `INSERT INTO access.resource_grant(route, resource_id, subject_id, action, valid, transaction_id)
-     VALUES (0, $1, $2, 'space:create', '(,)', $3)`,
+     VALUES (0, $1, $2, 'realm:create', '(,)', $3)`,
     [GLOBAL_CONTEXT, accounts.owner, randomUUID()],
   );
-  const space = (await json(await request('POST', '/v1/spaces', { title: 'Following kind space' }), 201)).space;
-  await json(await request('PUT', `/v1/follows/${space.spaceId}`));
+  const realm = (await json(await request('POST', '/v1/realms', { title: 'Following kind realm', visibility: 'public', contextId: GLOBAL_CONTEXT }), 201)).realm;
+  await json(await request('PUT', `/v1/follows/${realm.realmId}`));
   for (let index = 0; index < 25; index++) await json(await request('PUT', `/v1/follows/${await subject()}`));
 
   await db.admin.query(
@@ -971,7 +971,7 @@ test('following kind pages seek the selected population and bind cursors to kind
   expect(all.follows).toHaveLength(20);
   expect(all.follows.every((follow: { targetType: string }) => follow.targetType === 'subject')).toBe(true);
   expect(all.follows.some((follow: { targetId: string }) => collectionIds.includes(follow.targetId))).toBe(false);
-  expect(all.follows.some((follow: { targetId: string }) => follow.targetId === space.spaceId)).toBe(false);
+  expect(all.follows.some((follow: { targetId: string }) => follow.targetId === realm.realmId)).toBe(false);
 
   const expectedCollectionIds = [...collectionIds].sort();
   const first = await json(await request('GET', '/v1/follows?targetType=collection&limit=1'));
@@ -1013,10 +1013,10 @@ test('following kind pages seek the selected population and bind cursors to kind
   );
   expect(afterRefollow).toEqual({ follows: [], next: null });
 
-  const spacePage = await json(await request('GET', '/v1/follows?targetType=space'));
-  expect(spacePage.follows).toContainEqual(expect.objectContaining({ targetId: space.spaceId, targetType: 'space' }));
-  await json(await request('DELETE', `/v1/follows/${space.spaceId}`));
-  expect(await json(await request('GET', '/v1/follows?targetType=space'))).toEqual({ follows: [], next: null });
+  const realmPage = await json(await request('GET', '/v1/follows?targetType=realm'));
+  expect(realmPage.follows).toContainEqual(expect.objectContaining({ targetId: realm.realmId, targetType: 'realm' }));
+  await json(await request('DELETE', `/v1/follows/${realm.realmId}`));
+  expect(await json(await request('GET', '/v1/follows?targetType=realm'))).toEqual({ follows: [], next: null });
 });
 
 test('a kind page of 100 probes one more row from that kind', async () => {

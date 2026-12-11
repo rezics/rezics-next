@@ -30,13 +30,19 @@ import {
   type SampleVisit,
   type SampleWork,
 } from './sample-page';
+import { DiscoveryGrid } from './discovery-grid';
 import './discovery-home.css';
 
 type Feature = { work: SampleWork; destination: SampleDestination };
 export type DiscoveryShelf = { destination: SampleDestination; works: readonly SampleWork[]; catalogue?: string };
 type DiscoveryTab = DiscoveryShelf & { id: string; label: string };
 type DiscoveryTabs = readonly [DiscoveryTab, ...DiscoveryTab[]];
-type RenderTabWorks = (works: readonly SampleWork[], label: string, hrefFor: (work: SampleWork) => string) => ReactNode;
+type RenderFeatureCover = (work: SampleWork, priority: boolean) => ReactNode;
+type RenderTabWorks = (
+  works: readonly SampleWork[],
+  tab: DiscoveryTab,
+  hrefFor: (work: SampleWork) => string,
+) => ReactNode;
 type Banner = { title: string; description: string; action: SampleLink; icon: LucideIcon };
 type FeatureHeading = { title: string; description?: string; marks: readonly LucideIcon[] };
 
@@ -118,8 +124,10 @@ function FeatureCarousel({
   featured,
   categories,
   visit,
+  renderCover,
 }: {
   featured: DiscoveryHomeData['featured'];
+  renderCover?: RenderFeatureCover | undefined;
   categories: DiscoveryHomeData['categories'];
   visit: SampleVisit;
 }) {
@@ -157,6 +165,7 @@ function FeatureCarousel({
     <Carousel
       aria-label="Featured"
       className="zone-discovery-carousel"
+      data-feature-layout={renderCover ? 'cover' : undefined}
       setApi={setApi}
       opts={{ loop: true, startIndex: start }}
       onMouseEnter={() => setHovered(true)}
@@ -187,12 +196,19 @@ function FeatureCarousel({
                 href={sampleDestinationHref(visit, destination)}
                 onClick={anchor ? rememberSectionHeading : undefined}
               >
+                {renderCover && <div className="zone-discovery-slide-cover">{renderCover(work, index === start)}</div>}
                 <div className="zone-discovery-slide-info">
-                  <SampleArt work={work} eager={index === start} />
+                  {!renderCover && <SampleArt work={work} eager={index === start} />}
                   <h2>{work.title}</h2>
+                  {renderCover && <p className="zone-discovery-slide-byline">{work.creator}</p>}
                   <p>{work.summary}</p>
+                  {renderCover && (
+                    <span className="zone-discovery-slide-action">
+                      {destination.label} <ArrowRight aria-hidden="true" />
+                    </span>
+                  )}
                 </div>
-                {preview && (
+                {!renderCover && preview && (
                   <div className="zone-discovery-slide-preview">
                     <img
                       src={preview.src}
@@ -203,7 +219,7 @@ function FeatureCarousel({
                     />
                   </div>
                 )}
-                <span className="sr-only">Explore {destination.label}</span>
+                {!renderCover && <span className="sr-only">Explore {destination.label}</span>}
               </a>
             </CarouselItem>
           );
@@ -354,48 +370,80 @@ function ShelfLink({
   );
 }
 
-function BrowseTabs({
+export function BrowseTabs({
   tabs,
   visit,
   catalogue,
   param = 'tab',
   label = 'Discover',
   renderWorks,
+  paged = false,
+  showMore = true,
+  id,
 }: Pick<DiscoveryHomeData, 'tabs' | 'catalogue'> & {
   visit: SampleVisit;
-  param?: 'tab' | 'collection';
+  param?: 'tab' | 'collection' | 'completed';
   label?: string;
   renderWorks?: RenderTabWorks | undefined;
+  paged?: boolean | undefined;
+  showMore?: boolean | undefined;
+  id?: string | undefined;
 }) {
   const router = useRouter();
+  const pageParam = `${param}Page`;
+  const rawPage = visit.query.get(pageParam) ?? '';
+  const page = /^[1-9][0-9]{0,4}$/.test(rawPage) ? Number(rawPage) : 1;
+  function goToPage(next: number) {
+    const query = new URLSearchParams(visit.query);
+    if (next === 1) query.delete(pageParam);
+    else query.set(pageParam, String(next));
+    void router.navigate({ href: visit.href('', query), resetScroll: false, hashScrollIntoView: false });
+  }
   const value = tabs.find((tab) => tab.id === visit.query.get(param))?.id ?? tabs[0].id;
   return (
     <Tabs
       value={value}
       className="zone-discovery-tabs"
+      id={id}
+      tabIndex={id ? -1 : undefined}
       onValueChange={(id) => {
         if (typeof id !== 'string' || id === value) return;
         const query = new URLSearchParams(visit.query);
+        query.delete(pageParam);
         if (id === tabs[0].id) query.delete(param);
         else query.set(param, id);
         void router.navigate({ href: visit.href('', query), resetScroll: false, hashScrollIntoView: false });
       }}
     >
-      <TabsList aria-label={label}>
+      <TabsList aria-label={label} variant={showMore ? 'default' : 'line'}>
         {tabs.map((tab) => (
           <TabsTrigger key={tab.id} value={tab.id}>
-            {tab.label}
+            <span className="line-clamp-2 wrap-anywhere">{tab.label}</span>
           </TabsTrigger>
         ))}
       </TabsList>
       {tabs.map((tab) => (
         <TabsContent key={tab.id} value={tab.id}>
-          {renderWorks ? (
-            renderWorks(tab.works.slice(0, 12), tab.label, (work) => workHref(visit, tab, catalogue, work))
+          {paged || renderWorks ? (
+            <DiscoveryGrid
+              kind={renderWorks ? 'covers' : 'cards'}
+              label={tab.label}
+              works={tab.works}
+              requestedPage={page}
+              onPageChange={paged ? goToPage : undefined}
+            >
+              {(works) =>
+                renderWorks ? (
+                  renderWorks(works, tab, (work) => workHref(visit, tab, catalogue, work))
+                ) : (
+                  <Cards shelf={{ ...tab, works }} visit={visit} catalogue={catalogue} limit={works.length} />
+                )
+              }
+            </DiscoveryGrid>
           ) : (
             <Cards shelf={tab} visit={visit} catalogue={catalogue} limit={12} />
           )}
-          <ShelfLink destination={tab.destination} visit={visit} />
+          {showMore && <ShelfLink destination={tab.destination} visit={visit} />}
         </TabsContent>
       ))}
     </Tabs>
@@ -452,10 +500,12 @@ function CollectionFeature({
   feature,
   visit,
   catalogue,
+  paged,
 }: {
   feature: NonNullable<DiscoveryHomeData['collection']>;
   visit: SampleVisit;
   catalogue: string;
+  paged?: boolean | undefined;
 }) {
   const headingId = useId();
   return (
@@ -463,7 +513,14 @@ function CollectionFeature({
       <div className="zone-discovery-collection-heading">
         <FeatureTitle heading={feature} headingId={headingId} />
       </div>
-      <BrowseTabs tabs={feature.tabs} visit={visit} catalogue={catalogue} param="collection" label={feature.title} />
+      <BrowseTabs
+        tabs={feature.tabs}
+        visit={visit}
+        catalogue={catalogue}
+        param="collection"
+        label={feature.title}
+        paged={paged}
+      />
     </section>
   );
 }
@@ -471,12 +528,20 @@ function CollectionFeature({
 export function DiscoveryHome({
   data,
   visit,
+  renderFeatureCover,
   renderTabWorks,
+  pagedTabs,
+  showMore,
+  discoveryId,
   children,
 }: {
   data: DiscoveryHomeData;
   visit: SampleVisit;
+  renderFeatureCover?: RenderFeatureCover;
   renderTabWorks?: RenderTabWorks;
+  pagedTabs?: boolean;
+  showMore?: boolean;
+  discoveryId?: string;
   children?: ReactNode;
 }) {
   const { title, catalogue, featured, daily, overview, categories, spotlight, collection, tabs } = data;
@@ -486,15 +551,25 @@ export function DiscoveryHome({
   return (
     <div className="zone-discovery-home">
       <h1 className="sr-only">{title}</h1>
-      <FeatureCarousel featured={featured} categories={categories} visit={visit} />
+      <FeatureCarousel featured={featured} categories={categories} visit={visit} renderCover={renderFeatureCover} />
       <DailyAndPromo daily={daily} overview={overview} visit={visit} />
-      <BrowseTabs tabs={tabs} visit={visit} catalogue={catalogue} renderWorks={renderTabWorks} />
+      <BrowseTabs
+        tabs={tabs}
+        visit={visit}
+        catalogue={catalogue}
+        renderWorks={renderTabWorks}
+        paged={pagedTabs}
+        showMore={showMore}
+        id={discoveryId}
+      />
       {children ?? (
         <>
           {categories.slice(0, 2).map(shelf)}
           {spotlight && <Spotlight feature={spotlight} visit={visit} catalogue={catalogue} />}
           {categories.slice(2).map(shelf)}
-          {collection && <CollectionFeature feature={collection} visit={visit} catalogue={catalogue} />}
+          {collection && (
+            <CollectionFeature feature={collection} visit={visit} catalogue={catalogue} paged={pagedTabs} />
+          )}
         </>
       )}
     </div>

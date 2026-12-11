@@ -51,7 +51,6 @@ async function observeRealmSource(deps: PublicationDependencies, context: Public
          AND e.payload_state='present' AND e.data=jsonb_build_object('intentId', i.intent_id)
        JOIN community.realm r ON (r.route,r.realm_id)=(i.route,i.realm_id)
          AND r.head_revision_id=i.realm_revision_id AND r.state='active' AND r.ownership_state='owned'
-       JOIN community.space s ON (s.route,s.space_id)=(r.route,r.space_id) AND s.state='active'
        LEFT JOIN community.publication_head h ON (h.route,h.realm_id,h.subject_id)=(i.route,i.realm_id,i.subject_id)
        WHERE (i.route,i.intent_id)=($1,$2) AND i.realm_id=$3 AND i.realm_revision_id=$4 AND i.subject_id=$5
          AND i.expected_head IS NOT DISTINCT FROM $6::uuid AND h.publication_id IS NOT DISTINCT FROM $6::uuid

@@ -137,13 +137,13 @@ async function eventActivities(context: WorkContext, event: CloudEvent): Promise
         deadline,
         async (client) =>
           (
-            await client.query<{ space_id: string }>(
-              "SELECT space_id FROM community.realm WHERE route=$1 AND realm_id=$2 AND state='active'",
+            await client.query<{ realm_id: string }>(
+              "SELECT realm_id FROM community.realm WHERE route=$1 AND realm_id=$2 AND state='active'",
               [realmRoute, realmId],
             )
           ).rows[0],
       );
-      if (realm) targets.push({ type: 'space', id: realm.space_id });
+      if (realm) targets.push({ type: 'realm', id: realm.realm_id });
     }
     object = {
       owner: 'content',
@@ -161,14 +161,14 @@ async function eventActivities(context: WorkContext, event: CloudEvent): Promise
       deadline,
       async (client) =>
         (
-          await client.query<{ space_id: string }>(
-            "SELECT space_id FROM community.realm WHERE route=$1 AND realm_id=$2 AND state='active'",
+          await client.query<{ realm_id: string }>(
+            "SELECT realm_id FROM community.realm WHERE route=$1 AND realm_id=$2 AND state='active'",
             [feedRoute(realmId), realmId],
           )
         ).rows[0],
     );
     if (!realm) return [];
-    targets.push({ type: 'space', id: realm.space_id });
+    targets.push({ type: 'realm', id: realm.realm_id });
     const id = data.subjectId as string;
     object = {
       owner: 'semantic',

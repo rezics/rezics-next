@@ -7339,7 +7339,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
         limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
         cursor: import("typebox").TOptional<import("typebox").TString>;
         view: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"BASIC">, import("typebox").TLiteral<"FULL">]>>;
-        spaceId: import("typebox").TOptional<import("typebox").TString>;
+        realmId: import("typebox").TOptional<import("typebox").TString>;
     }>;
     response: {
         readonly 200: import("typebox").TUnsafe<Readonly<{
@@ -7569,7 +7569,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
             limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
             cursor: import("typebox").TOptional<import("typebox").TString>;
             view: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"BASIC">, import("typebox").TLiteral<"FULL">]>>;
-            spaceId: import("typebox").TOptional<import("typebox").TString>;
+            realmId: import("typebox").TOptional<import("typebox").TString>;
         }>;
         response: {
             readonly 200: import("typebox").TUnsafe<Readonly<{
@@ -7692,7 +7692,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
         limit?: number;
         cursor?: string;
         view?: "BASIC" | "FULL";
-        spaceId?: string;
+        realmId?: string;
     };
     params: {};
     headers: Record<string, string | undefined>;
@@ -7720,7 +7720,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
         limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
         cursor: import("typebox").TOptional<import("typebox").TString>;
         view: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"BASIC">, import("typebox").TLiteral<"FULL">]>>;
-        spaceId: import("typebox").TOptional<import("typebox").TString>;
+        realmId: import("typebox").TOptional<import("typebox").TString>;
     }>;
     response: {
         readonly 200: import("typebox").TUnsafe<Readonly<{
@@ -7950,7 +7950,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
                 limit?: string;
                 cursor?: string;
                 view?: string;
-                spaceId?: string;
+                realmId?: string;
             } & {
                 [key: string]: unknown;
             };
@@ -8031,7 +8031,7 @@ export declare function continueRoutes(app: ReturnType<typeof definitionRoutes>,
             limit?: string;
             cursor?: string;
             view?: string;
-            spaceId?: string;
+            realmId?: string;
         };
         params: {};
         headers: Record<string, string | undefined>;

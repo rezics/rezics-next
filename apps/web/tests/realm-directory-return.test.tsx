@@ -43,7 +43,7 @@ afterAll(async () => {
 });
 
 function realm(realmId: string, name: string) {
-  return { realmId, spaceId: '01a1a000-0000-7000-8000-000000000010', name, description: '', avatar: null };
+  return { realmId, name, description: '', avatar: null };
 }
 
 function button(label: string) {
@@ -121,12 +121,12 @@ async function openSecondPage(beforeMount?: 'header' | 'withdrawn Zone') {
     path: '/en/realms/$id',
     loader: ({ params }) => {
       aliasReads.push(params.id);
-      throw redirect({ href: '/en/spaces/reading-room', replace: true, statusCode: 307 });
+      throw redirect({ href: '/en/realms/by-address/reading-room', replace: true, statusCode: 307 });
     },
   });
   const detail = createRoute({
     getParentRoute: () => parent,
-    path: '/en/spaces/$address',
+    path: '/en/realms/by-address/$address',
     component: () => <h1>{detail.useParams().address}</h1>,
   });
   const router = createRouter({
@@ -155,7 +155,7 @@ async function openSecondPage(beforeMount?: 'header' | 'withdrawn Zone') {
   expect(document.activeElement).toBe(anchor);
   await act(async () => user.keyboard('{Enter}'));
   expect(aliasReads).toEqual([selectedRealm]);
-  expect(router.state.location.publicHref).toBe('/en/spaces/reading-room');
+  expect(router.state.location.publicHref).toBe('/en/realms/by-address/reading-room');
   expect(host.querySelector('h1')?.textContent).toBe('reading-room');
   onReturn = true;
   await act(async () => router.history.back());

@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef } from 'react';
 
-export type CommunityManagementOperation = 'appearance' | 'bans' | 'space-lifecycle' | 'realm-lifecycle';
+export type CommunityManagementOperation = 'appearance' | 'bans' | 'realm-lifecycle';
 
 /** Panels report their own native result; this region supplies no operation authority. */
 export const CommunityManagementContext = createContext<{

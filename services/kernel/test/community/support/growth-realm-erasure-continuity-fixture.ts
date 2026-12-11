@@ -46,7 +46,6 @@ export async function createRealmErasureContinuityFixture(): Promise<RealmErasur
     const runtime = accountDeletionRuntime(system);
     const person = await runtime.person();
     await seedGovernanceAuthority(db.admin, PLATFORM_RESOURCE.route, PLATFORM_RESOURCE.id, person.accountId, [
-      'space:create',
       'realm:create',
     ]);
     const at = new Date().toISOString();
@@ -67,14 +66,9 @@ export async function createRealmErasureContinuityFixture(): Promise<RealmErasur
       );
     }
 
-    const { space } = await responseValue<{ space: { spaceId: string } }>(
-      await call('POST', '/v1/spaces', { title: 'Realm erasure growth host' }),
-      201,
-    );
     async function createRealm(title: string): Promise<RealmProbe> {
       const { realm } = await responseValue<{ realm: { realmId: string; headRevisionId: string } }>(
         await call('POST', '/v1/realms', {
-          spaceId: space.spaceId,
           title,
           visibility: 'public',
           contextId: GLOBAL_CONTEXT,

@@ -110,7 +110,7 @@ export declare function createMembershipInverseCommands(config: {
         sourceTransactionId?: string;
     }>>;
     release(input: MembershipRelease, cleanup?: {
-        spaceId: string;
+        realmId: string;
         publicationTransactionId: string;
         removeFollow(tx: CommandTransaction): Promise<CommandEvent | null>;
     }): Promise<import("../command/command.ts").CommandOutcome<{

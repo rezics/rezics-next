@@ -21,7 +21,7 @@ function Resolution({ value, saved = false }: { value: ContextResolution; saved?
       {value.phase !== 'ready' ? (
         <p role={saved || value.phase === 'loading' ? 'status' : 'alert'} className="text-sm text-muted-foreground">
           {value.phase === 'loading'
-            ? m.space_setup_loading()
+            ? m.realm_setup_loading()
             : value.phase === 'denied'
               ? m.setup_context_denied()
               : m.setup_context_unavailable()}
@@ -224,7 +224,7 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
     <Field className="min-w-0 max-w-full [overflow-wrap:anywhere]">
       <div className="flex min-w-0 flex-col gap-1">
         <FieldLabel className="min-w-0 max-w-full" htmlFor={`${id}-query`}>
-          {m.space_setup_context_label()}
+          {m.realm_setup_context_label()}
         </FieldLabel>
       </div>
       {current ? (
@@ -296,7 +296,7 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
                   )
                 }
               >
-                {m.space_setup_retry()}
+                {m.realm_setup_retry()}
               </Button>
             ) : null}
             <Button
@@ -438,7 +438,7 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
                     )
                   }
                 >
-                  {m.space_setup_retry()}
+                  {m.realm_setup_retry()}
                 </Button>
                 {page.phase === 'unavailable' && page.cursor !== undefined ? (
                   <Button
@@ -469,7 +469,7 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
           className="flex min-w-0 flex-col gap-1"
         >
           <p id={`${id}-reference-draft-label`} className="text-xs font-medium text-muted-foreground">
-            {m.space_setup_reference()}
+            {m.realm_setup_reference()}
           </p>
           <p className="break-all font-mono text-xs leading-relaxed text-muted-foreground">
             <bdi dir="ltr">{reference}</bdi>
@@ -482,14 +482,14 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
         onToggle={(event) => setReferenceOpen(event.currentTarget.open)}
       >
         <NativeDisclosureSummary className="max-w-full cursor-pointer content-center text-start text-sm font-medium whitespace-normal">
-          {m.space_setup_load_existing()}
+          {m.realm_setup_load_existing()}
         </NativeDisclosureSummary>
         <div className="mt-3 flex min-w-0 flex-col gap-3">
           <FieldDescription className="text-start" id={`${id}-reference-hint`}>
-            {m.space_setup_reference_hint()}
+            {m.realm_setup_reference_hint()}
           </FieldDescription>
           <label htmlFor={`${id}-reference`} className="text-sm">
-            {m.space_setup_reference()}
+            {m.realm_setup_reference()}
           </label>
           <div className="flex min-w-0 flex-wrap gap-2">
             <Input
@@ -518,7 +518,7 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
                 )
               }
             >
-              {selected?.phase === 'loading' ? m.space_setup_loading() : m.space_setup_resolve()}
+              {selected?.phase === 'loading' ? m.realm_setup_loading() : m.realm_setup_resolve()}
             </Button>
           </div>
         </div>

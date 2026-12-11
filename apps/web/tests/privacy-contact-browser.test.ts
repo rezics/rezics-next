@@ -9,7 +9,7 @@ const authRoot = resolve(import.meta.dir, '../../auth');
 const configuredContact = 'https://example.test/privacy';
 
 nativeTest(
-  'CI-ACCOUNT-01 follows the public Website footer to the same anonymous Auth privacy contact',
+  'CI-ACCOUNT-01 follows the public Website information rail to the same anonymous Auth privacy contact',
   480_000,
   async (signal) => {
     const lifecycle = currentNativeLifecycle()!;
@@ -56,13 +56,32 @@ nativeTest(
           const page = await context.newPage();
           const home = await page.goto(web.origin + '/en', { waitUntil: 'domcontentloaded', timeout: 60_000 });
           expect(home?.status()).toBe(200);
-          const footer = page.locator('footer').getByRole('link', { name: 'Privacy contact', exact: true });
-          expect(await footer.getAttribute('href')).toBe('/auth/privacy-contact');
+          const sidebar = page.locator('[data-slot="feed-information-sidebar"]');
+          const privacy = sidebar.getByRole('link', { name: 'Privacy contact', exact: true });
+          expect(await privacy.getAttribute('href')).toBe('/auth/privacy-contact');
+          expect(await sidebar.getByRole('link').last().textContent()).toBe('Privacy contact');
+          const feed = await page.locator('[data-home-feed-mounted]').boundingBox();
+          const info = await sidebar.boundingBox();
+          expect(feed).not.toBeNull();
+          expect(info).not.toBeNull();
+          expect(info!.x).toBeGreaterThan(feed!.x + feed!.width);
+          expect(
+            await page
+              .getByRole('navigation', { name: 'Main navigation', exact: true })
+              .getByRole('link', {
+                name: 'Privacy contact',
+                exact: true,
+              })
+              .count(),
+          ).toBe(0);
+          await page.setViewportSize({ width: 390, height: 844 });
+          await privacy.waitFor();
+          await page.setViewportSize({ width: 1280, height: 800 });
 
           const [redirect, destination] = await Promise.all([
             page.waitForResponse((response) => response.url() === websiteEntry),
             page.waitForResponse((response) => response.url() === authPage, { timeout: 60_000 }),
-            footer.click(),
+            privacy.click(),
           ]);
           expect(redirect.status()).toBe(303);
           expect(await redirect.headerValue('location')).toBe(authPage);

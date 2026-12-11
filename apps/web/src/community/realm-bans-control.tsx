@@ -1019,7 +1019,7 @@ function RealmBansVisit({
           </h2>
           {view.state === 'ready' && view.page.context?.state === 'available' ? (
             <p className="text-sm text-muted-foreground">
-              <bdi>{view.page.context.realmTitle}</bdi> · <bdi>{view.page.context.spaceTitle}</bdi>
+              <bdi>{view.page.context.realmTitle}</bdi>
             </p>
           ) : null}
         </div>

@@ -13,7 +13,7 @@ import type { ProfileReading } from './reader-presentation/adapter';
 import { PublicAccountLinks } from './view';
 import { ContributionWindowRouteScope, type ContributionWindowRoute } from './contribution-windows/route';
 import { AccountStaffLinks } from '../staff-navigation/links';
-import { PostActions } from '../../report/content-actions';
+import { ResourceMoreActions } from '../../report/content-actions';
 import { accountHref } from '../../subject/subject-href';
 import { m } from '../../paraglide/messages.js';
 
@@ -45,7 +45,7 @@ export function PublicProfilePage({
     publicProfile.reportProfileVersion &&
     !publicProfile.movedTo &&
     props.verification ? (
-      <PostActions
+      <ResourceMoreActions
         target={{ kind: 'account', id: publicProfile.id }}
         profileVersion={publicProfile.reportProfileVersion}
         canonicalHref={accountHref(props.locale, handle)}

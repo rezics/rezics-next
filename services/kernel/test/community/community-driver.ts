@@ -252,12 +252,11 @@ async function buildShared(
     ...new Set([
       'access:grant',
       'gate:any',
-      'space:create',
       'realm:create',
       'subject:create',
       'account:suspend',
       ...[...productionActions().keys()].filter((action) =>
-        /^(account|access|space|realm|board|thread|post|subject|context|definitions|statement|document|copy|moderation|exposure|report|rating|follow|reaction|openapi):/.test(
+        /^(account|access|realm|board|thread|post|subject|context|definitions|statement|document|copy|moderation|exposure|report|rating|follow|reaction|openapi):/.test(
           action,
         ),
       ),
@@ -485,7 +484,7 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
     return ((await response.clone().json()) as { subject: Subject }).subject;
   }
 
-  /** Removes every Space, Realm, board and thread, and the grants on them. The Context and the platform stay. */
+  /** Removes every Realm, board and thread, and the grants on them. The Context and the platform stay. */
   async function wipeCommunity(pool: { query: (text: string, values?: unknown[]) => Promise<unknown> }) {
     await pool.query(`
           TRUNCATE
@@ -494,8 +493,6 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
             community.realm_member,
             community.realm_revision,
             community.realm,
-            community.space_revision,
-            community.space,
             content.reaction_total,
             content.board_thread,
             content.revision,
@@ -751,21 +748,12 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
       await wipeCommunity(system.database.pool);
       const owner = fixture.owner;
       const member = fixture.member;
-      const spaceResponse = await checked('Growth Space creation', {
-        actor: owner,
-        method: 'POST',
-        path: '/v1/spaces',
-        key: nextKey(),
-        body: { title: 'Growth probe host' },
-      });
-      const space = ((await spaceResponse.clone().json()) as { space: { spaceId: string } }).space;
       const realmResponse = await checked('Growth Realm creation', {
         actor: owner,
         method: 'POST',
         path: '/v1/realms',
         key: nextKey(),
         body: {
-          spaceId: space.spaceId,
           title: 'Growth probe Realm',
           visibility: 'public',
           contextId: fixture.contextId,
@@ -883,8 +871,6 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
           const accountId = newId(route);
           const terminalAccountId = newId(route);
           const secondTerminalAccountId = newId(route);
-          const spaceId = newId(route);
-          const spaceRevisionId = newId(route);
           const realmId = newId(route);
           const realmRevisionId = newId(route);
           const boardId = newId(route);
@@ -899,33 +885,10 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
             ordinal === 0
               ? {}
               : {
-                  'community.space': [
-                    {
-                      route,
-                      space_id: spaceId,
-                      state: 'active',
-                      head_revision_id: spaceRevisionId,
-                      created_at: at,
-                      creator: accountId,
-                    },
-                  ],
-                  'community.space_revision': [
-                    {
-                      route,
-                      space_id: spaceId,
-                      revision_id: spaceRevisionId,
-                      predecessor: null,
-                      title: 'Unrelated growth host',
-                      summary: '',
-                      created_at: at,
-                      author: accountId,
-                    },
-                  ],
                   'community.realm': [
                     {
                       route,
                       realm_id: realmId,
-                      space_id: spaceId,
                       state: 'active',
                       visibility: 'public',
                       context_id: fixture!.contextId,

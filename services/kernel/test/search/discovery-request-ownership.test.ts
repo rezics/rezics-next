@@ -126,7 +126,7 @@ function registry(ownerAdapters?: DiscoveryOwnerAdapterSlots): DiscoveryRegistry
         },
       },
       review: { readiness: 'unavailable' },
-      space: { readiness: 'unavailable' },
+      realm: { readiness: 'unavailable' },
     },
   });
 }
@@ -454,7 +454,7 @@ test('capture-time mutation cannot change continuation selection or authenticate
     {
       operation: 'subjects.search.discovery-v1',
       principal: 'anonymous',
-      request: { ...admitted.bindingRequest, spaceObservation: null },
+      request: { ...admitted.bindingRequest, realmObservation: null },
     },
     {
       release: bundledDigest,
@@ -813,7 +813,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
       kinds: {
         omitted: [
           { id: 'collection', state: 'unavailable' },
-          { id: 'space', state: 'unavailable' },
+          { id: 'realm', state: 'unavailable' },
           { id: 'review', state: 'preparing' },
         ],
       },
@@ -832,7 +832,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
     const binding = {
       operation: 'subjects.search.discovery-v1',
       principal: 'anonymous' as const,
-      request: { ...admitted.bindingRequest, spaceObservation: null },
+      request: { ...admitted.bindingRequest, realmObservation: null },
     };
     const digest = registryFingerprint(directory);
     const kindBinding = { ...binding, operation: binding.operation + '.kinds' };
@@ -1160,7 +1160,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
     );
     const publishedCursor = await encodeDiscoveryCursor(
       keys,
-      { ...binding, request: { ...publishedRequest.bindingRequest, spaceObservation: null } },
+      { ...binding, request: { ...publishedRequest.bindingRequest, realmObservation: null } },
       { ...retained, registry: registryFingerprint(publishedRegistry) },
       now,
     );

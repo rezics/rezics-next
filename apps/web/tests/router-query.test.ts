@@ -3,7 +3,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { chromium, type Browser } from 'playwright';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
-import spaceAddressRecording from '../src/kernel/recorded/space-address.json';
+import realmAddressRecording from '../src/kernel/recorded/realm-address.json';
 
 const app = join(import.meta.dir, '..');
 const fake = createStoryRecordedKernelFetch();
@@ -55,25 +55,25 @@ test('router creates an isolated query client, integrates SSR and sets navigatio
 });
 
 test('reference routes use the same query for loading and rendering', async () => {
-  const queries = await Bun.file(join(app, 'src/community/space-queries.ts')).text();
+  const queries = await Bun.file(join(app, 'src/community/realm-queries.ts')).text();
   expect(queries).toContain("['space', address, locale]");
   expect(queries).toContain("['realm-page', id, locale]");
-  for (const path of ['spaces/$address.tsx', 'realms/$id.tsx']) {
+  for (const path of ['realms/by-address/$address.tsx', 'realms/$id.tsx']) {
     const source = await Bun.file(join(app, 'src/routes', path)).text();
     expect(source).toContain('ensureQueryData');
     expect(source).toContain('useSuspenseQuery');
   }
 });
 
-test('server Space read is not repeated during hydration', async () => {
+test('server Realm read is not repeated during hydration', async () => {
   const origin = await site();
   browser ??= await chromium.launch();
   const page = await browser.newPage();
   calls.length = 0;
-  const response = await page.goto(`${origin}/en/spaces/${spaceAddressRecording.address}`);
+  const response = await page.goto(`${origin}/en/realms/by-address/${realmAddressRecording.address}`);
   expect(response?.status()).toBe(200);
   await page.locator('html[data-hydrated]').waitFor();
   await page.waitForTimeout(500);
-  expect(calls.filter((path) => path === `/v1/spaceAddresses/${spaceAddressRecording.address}`)).toHaveLength(1);
+  expect(calls.filter((path) => path === `/v1/realmAddresses/${realmAddressRecording.address}`)).toHaveLength(1);
   await page.close();
 }, 300_000);

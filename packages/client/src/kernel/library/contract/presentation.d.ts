@@ -70,19 +70,16 @@ export interface CurrentAccountEligibilityCapability<Client> {
 }
 export type BuiltinReadScope = 'collection:read' | 'collection:update' | 'collection:delete';
 export type BuiltinOwnerAdmission<Client> = (client: Client, actor: LibraryActor, scope?: BuiltinReadScope) => Promise<LibraryAccountActor | null>;
-export type FollowingSpaceDestination = Readonly<{
-    kind: 'space';
-    spaceId: string;
-    address: string;
-}> | Readonly<{
+export type FollowingRealmDestination = Readonly<{
     kind: 'realm';
     realmId: string;
+    address: string | null;
 }> | Readonly<{
     kind: 'unavailable';
 }>;
-export type FollowingSpaceActions = Readonly<{
+export type FollowingRealmActions = Readonly<{
     status: 'available';
-    resourceType: 'community.space' | 'community.realm';
+    resourceType: 'community.realm';
     resourceId: string;
     viewerActions: Readonly<{
         action: string;
@@ -91,14 +88,14 @@ export type FollowingSpaceActions = Readonly<{
 }> | Readonly<{
     status: 'unavailable';
 }>;
-export type FollowingSpaceProjection = Readonly<{
+export type FollowingRealmProjection = Readonly<{
     target: Readonly<{
         id: string;
-        type: 'space';
+        type: 'realm';
         label: string;
     }> | null;
-    destination: FollowingSpaceDestination;
-    actions: FollowingSpaceActions;
+    destination: FollowingRealmDestination;
+    actions: FollowingRealmActions;
 }>;
 export type LibraryEmbedding<T, Summary, Attribution> = T extends readonly (infer R)[] ? LibraryEmbedding<R, Summary, Attribution>[] : T extends object ? {
     [K in keyof T]: LibraryEmbedding<T[K], Summary, Attribution>;
@@ -128,5 +125,5 @@ export type LibraryEmbedding<T, Summary, Attribution> = T extends readonly (infe
     targetType: string;
 } ? {
     destination?: FollowDestination;
-    actions?: FollowingSpaceActions;
+    actions?: FollowingRealmActions;
 } : object) : T;

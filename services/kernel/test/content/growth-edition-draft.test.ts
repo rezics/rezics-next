@@ -29,7 +29,7 @@ function assertNativeBoundary(f: EditionDraftFixture, records: readonly SqlExecu
     'semantic.subject',
     'content.board',
     'community.realm',
-    'community.space',
+
     'access.account',
     'content.erasure_fence',
     'content.post',
@@ -173,7 +173,7 @@ for (const axis of axes) {
         'semantic.subject',
         'content.board',
         'community.realm',
-        'community.space',
+
         'access.account',
         'access.resource_grant',
         'access.resource_initialization',

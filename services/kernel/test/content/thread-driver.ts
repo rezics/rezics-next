@@ -300,17 +300,13 @@ async function provisionBoard(
   visibility: 'published' | 'protected',
   label: string,
 ): Promise<{ id: string; route: number }> {
-  const { space } = await boardCommand<{ space: { spaceId: string } }>(kernel, creator, 'POST', '/v1/spaces', {
-    title: `${label} space`,
-    summary: `${label} board fixture`,
-  });
   const { realm } = await boardCommand<{ realm: { realmId: string; headRevisionId: string } }>(
     kernel,
     creator,
     'POST',
     '/v1/realms',
     {
-      spaceId: space.spaceId,
+
       title: `${label} realm`,
       summary: `${label} board fixture`,
       visibility: 'public',
@@ -515,7 +511,7 @@ export async function openMeasuredThreadCreate(database: { url: string; pool: Pg
         body: JSON.stringify({
           resource: PLATFORM_RESOURCE,
           subject: { kind: 'account', id: author.actor.accountId },
-          actions: ['space:create', 'realm:create'],
+          actions: [ 'realm:create'],
           valid: '(,)',
         }),
       }),

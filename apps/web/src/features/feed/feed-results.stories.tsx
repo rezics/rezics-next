@@ -15,7 +15,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
 import { Button } from '@rezics/ui/shadcn/button';
-import type { MyRealmsPage } from '../../community/space';
+import type { MyRealmsPage } from '../../community/realm-page-model';
 import type { MyRealmsCurrentRow, MyRealmsNativePage } from '../../community/my-realms-current/contract';
 import { formatMyRealmsCurrent } from '../../community/my-realms-native';
 import recording from '../../kernel/recorded/my-realms.json';

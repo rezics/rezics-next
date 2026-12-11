@@ -121,13 +121,10 @@ beforeAll(async () => {
     PLATFORM_RESOURCE.route,
     PLATFORM_RESOURCE.id,
     owner().accountId,
-    ['space:create', 'realm:create'],
+    ['realm:create'],
   );
-  const { space } = await request<{ space: { spaceId: string } }>(owner(), 'POST', '/v1/spaces', {
-    title: 'Community locator fence space',
-  });
+
   const { realm } = await request<{ realm: { realmId: string } }>(owner(), 'POST', '/v1/realms', {
-    spaceId: space.spaceId,
     title: 'Community locator fence realm',
     visibility: 'public',
     contextId: GLOBAL_CONTEXT,
@@ -140,11 +137,7 @@ beforeAll(async () => {
     role: 'community.realm.moderator',
     valid: '(,)',
   });
-  const { space: inFlightSpace } = await request<{ space: { spaceId: string } }>(owner(), 'POST', '/v1/spaces', {
-    title: 'Community in-flight locator space',
-  });
   const { realm: inFlightRealm } = await request<{ realm: { realmId: string } }>(owner(), 'POST', '/v1/realms', {
-    spaceId: inFlightSpace.spaceId,
     title: 'Community in-flight locator realm',
     visibility: 'public',
     contextId: GLOBAL_CONTEXT,

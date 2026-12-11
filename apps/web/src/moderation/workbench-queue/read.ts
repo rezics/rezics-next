@@ -360,10 +360,7 @@ function nativeSource(
           ...(cursor ? { cursor } : {}),
         },
       };
-      const result =
-        target.kind === 'space'
-          ? await client.spaces({ spaceId: target.id }).reports.get(options)
-          : await client.realms({ realmId: target.id }).reports.get(options);
+      const result = await client.realms({ realmId: target.id }).reports.get(options);
       if (result.error) throw new WorkbenchReadFailure(listFailure(result.status, result.error.value));
       if (!result.data) throw new WorkbenchReadFailure('unavailable');
       return {

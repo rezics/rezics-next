@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import type { Access, AccessClient } from '../../request/access.ts';
 import { type CountDestination, type FollowCountReads, type FollowCountTarget } from '../contract/index.ts';
-/** Only composition supplies foreign behavior. Account and Space observations
+/** Only composition supplies foreign behavior. Account and Realm observations
  * retain the exact borrowed client and native instant used before the migration. */
 export interface NativeFollowCountReadPorts {
     account(client: AccessClient, route: number, id: string): Promise<Readonly<{
@@ -10,7 +10,7 @@ export interface NativeFollowCountReadPorts {
         minimumAuthnEpoch: bigint;
     }> | null>;
     accountForAgent(pool: Pool, id: string): Promise<string | null>;
-    spaceExists(client: AccessClient, id: string, at: string): Promise<boolean>;
+    realmExists(client: AccessClient, id: string, at: string): Promise<boolean>;
     within<T>(deadline: number, work: () => Promise<T>): Promise<T>;
     destination(pool: Pool, target: FollowCountTarget): Promise<CountDestination>;
     isUnavailable(error: unknown): boolean;

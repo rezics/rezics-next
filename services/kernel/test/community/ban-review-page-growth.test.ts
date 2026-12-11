@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import type { Account, Realm, Space } from '../../../../specs/community-driver.ts';
+import type { Account, Realm } from '../../../../specs/community-driver.ts';
 import type { BanReviewPage } from '../../src/community/ban-review-page-schemas.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import {
@@ -65,9 +65,8 @@ test('mounted current bans keep exact current-key and Accounts paths as independ
       expect([200, 201]).toContain(response.status);
       return response.json() as Promise<T>;
     }
-    const { space } = await command<{ space: Space }>('POST', '/v1/spaces', { title: 'Growth ban host' });
+
     const { realm } = await command<{ realm: Realm }>('POST', '/v1/realms', {
-      spaceId: space.spaceId,
       title: 'Growth operational bans',
       visibility: 'protected',
       contextId: f.contextId,

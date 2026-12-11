@@ -500,7 +500,7 @@ public discussion Board. BrowserOS completed the public keyboard story to the ex
 A separate 390-pixel Chromium replay recorded trusted touch on Categories and the same Board link. The Board
 showed the normal signed-out guidance to start a thread. The reviews-only control had no contextual discussion
 link and exposed the review Board through Categories. Both checks used the committed public
-Storybook fixtures. [Discussion destination](https://storybook.rezics.com/?path=/story/community-realms-realm-directory--quiet-realm-discussion)
+Storybook fixtures at the pinned revisions. The current empty Realm story opens Categories. [Quiet Realm categories](https://storybook.rezics.com/?path=/story/community-realms-realm-directory--quiet-realm-categories)
 
 ### W36 · Find a Book and resume its exact saved block · verified
 

@@ -4,7 +4,7 @@ import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import * as start from '../.storybook/react-start';
-import type { MembershipResult } from '../src/community/space';
+import type { MembershipResult } from '../src/community/realm-page-model';
 import type { RealmViewer } from '../src/community/realm-membership-queries';
 
 mock.module('@tanstack/react-start', () => start);
@@ -21,11 +21,11 @@ mock.module('../src/community/realm-membership-actions', () => ({
   },
 }));
 // Keep this mock closed: loading the actual space-actions module empties public Space hydrate and exhausts the check host.
-mock.module('../src/community/space-actions', () => ({ changeRealmMembership: () => send() }));
+mock.module('../src/community/realm-actions', () => ({ changeRealmMembership: () => send() }));
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://site.test/en/spaces/atlas' });
+const window = new Window({ url: 'https://site.test/en/realms/by-address/atlas' });
 const globals = {
   window,
   document: window.document,
@@ -72,7 +72,7 @@ test.each(['join', 'leave', 'recovery', 'survive', 'pointer', 'move', 'renew', '
       component: () => (
         <RealmMembership
           realm={realm}
-          returnTo="/spaces/atlas"
+          returnTo="/realms/by-address/atlas"
           onCompleted={(receipt) => {
             completions.push(receipt);
             expect(receipt.current()).toBe(true);
@@ -178,7 +178,7 @@ test('signed-out visitors get the Join action, and no control appears before the
     await act(async () =>
       root.render(
         <QueryClientProvider client={client}>
-          <RealmMembership realm={realm} returnTo="/en/spaces/atlas" />
+          <RealmMembership realm={realm} returnTo="/en/realms/by-address/atlas" />
         </QueryClientProvider>,
       ),
     );

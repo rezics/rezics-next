@@ -60,7 +60,7 @@ export declare function admitDiscoveryRequest(request: MixedDiscoveryRequest, re
         properties: string[];
         kindLimit: number;
         kindCountLeaf: number | null;
-        spaceId: string | null;
+        realmId: string | null;
         collectionDirectory?: Readonly<{
             presentationKind?: string;
             curator?: string;

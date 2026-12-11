@@ -79,27 +79,16 @@ function instant(): string {
 
 async function realm(visibility: 'public' | 'protected'): Promise<string> {
   const createdAt = '2026-10-01T00:00:00.000Z';
-  const spaceId = newId(boardRoute);
-  const spaceRevisionId = newId(boardRoute);
+
   const realmId = newId(boardRoute);
   const realmRevisionId = newId(boardRoute);
   const client = await db.admin.connect();
   try {
     await client.query('BEGIN');
     await client.query(
-      `INSERT INTO community.space(route,space_id,state,head_revision_id,created_at,creator)
-     VALUES ($1,$2,'active',$3,$4,$5)`,
-      [boardRoute, spaceId, spaceRevisionId, createdAt, accountId],
-    );
-    await client.query(
-      `INSERT INTO community.space_revision(route,space_id,revision_id,predecessor,title,summary,created_at,author)
-     VALUES ($1,$2,$3,NULL,'Sitemap host','',$4,$5)`,
-      [boardRoute, spaceId, spaceRevisionId, createdAt, accountId],
-    );
-    await client.query(
-      `INSERT INTO community.realm(route,realm_id,space_id,state,visibility,context_id,head_revision_id,created_at,creator)
-     VALUES ($1,$2,$3,'active',$4,$5,$6,$7,$8)`,
-      [boardRoute, realmId, spaceId, visibility, GLOBAL_CONTEXT, realmRevisionId, createdAt, accountId],
+      `INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
+     VALUES ($1,$2,'active',$3,$4,$5,$6,$7)`,
+      [boardRoute, realmId,  visibility, GLOBAL_CONTEXT, realmRevisionId, createdAt, accountId],
     );
     await client.query(
       `INSERT INTO community.realm_revision(route,realm_id,revision_id,predecessor,title,summary,visibility,context_id,created_at,author)

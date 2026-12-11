@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
-import type { Account, Method, Realm, Space, Subject } from '../../../../specs/community-driver.ts';
+import type { Account, Method, Realm, Subject } from '../../../../specs/community-driver.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { closeCommunityDrivers, createCommunityDriver } from './community-driver.ts';
@@ -23,13 +23,8 @@ test('a deleted Realm Context never falls back to Global and restoration retains
     return response.json() as Promise<T>;
   }
   for (const visibility of ['public', 'protected'] as const) {
-    const { space } = await json<{ space: Space }>(
-      await call('POST', '/v1/spaces', fixture.owner, { title: 'Context lifecycle host' }),
-      201,
-    );
     const { realm } = await json<{ realm: Realm }>(
       await call('POST', '/v1/realms', fixture.owner, {
-        spaceId: space.spaceId,
         title: 'Context lifecycle Realm',
         visibility,
         contextId: fixture.contextId,

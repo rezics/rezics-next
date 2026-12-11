@@ -9,14 +9,14 @@ import { subjectCanonicalPage } from '../src/sitemap/subject-canonical.ts';
 
 type SubjectPage = Kernel['~Routes']['v1']['subject-pages']['get']['response'][200];
 type RealmPage = Kernel['~Routes']['v1']['sitemap']['realms']['get']['response'][200];
-type SpacePage = Kernel['~Routes']['v1']['sitemap']['spaces']['get']['response'][200];
+type RealmPage = Kernel['~Routes']['v1']['sitemap']['spaces']['get']['response'][200];
 const id = '01a1740d-7480-71e4-841f-66c04022d7d0';
 const lastModified = '2026-10-29T00:00:00.000Z';
 const calls: { name: string; query: { cursor?: string; limit: number } }[] = [];
 let status = 200;
 let subjects: SubjectPage = { subjectPages: [], next: null };
 let realms: RealmPage = { items: [], next: null };
-let spaces: SpacePage = { items: [], next: null };
+let spaces: RealmPage = { items: [], next: null };
 let failure: Error | undefined;
 
 function endpoint<T>(name: string, data: () => T) {
@@ -136,7 +136,7 @@ test('ready adapters retain source identity and cursors and map only owner suppl
   };
   const carried = createRealmFeed(() => ({ kind: 'space', spaceId: id, address: 'current-space' }));
   expect(await carried.read(null)).toBe(realms);
-  expect(carried.family(realms.items[0]!)?.paths.en).toBe('/en/spaces/current-space');
+  expect(carried.family(realms.items[0]!)?.paths.en).toBe('/en/realms/by-address/current-space');
   expect(carried.family(realms.items[0]!)?.lastmod).toBeUndefined();
   expect(createRealmFeed().family(realms.items[0]!)).toEqual(carried.family(realms.items[0]!));
   const standaloneRealm = createRealmFeed(() => ({ kind: 'realm', realmId: id }));
@@ -145,7 +145,7 @@ test('ready adapters retain source identity and cursors and map only owner suppl
   spaces = { items: [{ id, address: 'standalone-space', lastModified }], next: 'space-cursor' };
   const standalone = createSpaceFeed((page) => page);
   expect(await standalone.read(null)).toBe(spaces);
-  expect(standalone.family(spaces.items[0]!)?.paths.en).toBe('/en/spaces/standalone-space');
+  expect(standalone.family(spaces.items[0]!)?.paths.en).toBe('/en/realms/by-address/standalone-space');
   expect(standalone.family(spaces.items[0]!)?.lastmod).toBeUndefined();
   expect(createSpaceFeed().family(spaces.items[0]!)).toEqual(standalone.family(spaces.items[0]!));
 });

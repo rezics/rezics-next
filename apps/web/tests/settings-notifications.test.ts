@@ -370,12 +370,12 @@ test(
       expect(await switches.nth(0).getAttribute('aria-label')).toBe('Replies to your posts');
       expect(await switches.nth(1).getAttribute('aria-label')).toBe('Mentions of you');
       expect(await switches.nth(2).getAttribute('aria-label')).toBe('Activity in threads you watch');
-      expect(await switches.nth(3).getAttribute('aria-label')).toBe('New threads on boards you watch');
+      expect(await switches.nth(3).getAttribute('aria-label')).toBe('New threads in places you watch');
       expect(await group.getByRole('switch', { name: 'Weekly Digest' }).count()).toBe(0);
       expect(first.html).not.toContain('Weekly Digest');
       await group.getByRole('heading', { name: 'Always sent' }).waitFor();
       await group.getByText('Moderation, report and appeal outcomes', { exact: true }).waitFor();
-      await group.getByRole('link', { name: 'Manage thread and board watches' }).waitFor();
+      await group.getByRole('link', { name: 'Manage discussion and thread watches' }).waitFor();
       expect(await group.getByText('Default: on').count()).toBe(4);
       const mandatory = group.getByText(
         'Moderation decisions about your content, report outcomes and appeal outcomes are always sent.',

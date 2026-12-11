@@ -33,7 +33,6 @@ async function controls() {
     accounts: (await fixture.inspect('SELECT * FROM access.account ORDER BY account_id')).rows,
     openings: (await fixture.inspect('SELECT * FROM access.exposure_opening ORDER BY "group"')).rows,
     roles: (await fixture.inspect('SELECT * FROM access.resource_role_grant g ORDER BY to_jsonb(g)::text')).rows,
-    spaces: (await fixture.inspect('SELECT * FROM community.space ORDER BY space_id')).rows,
     realms: (await fixture.inspect('SELECT * FROM community.realm ORDER BY realm_id')).rows,
   };
 }
@@ -42,14 +41,8 @@ function scopes(persona: DiscoveryAccountName) {
   const payload = JSON.parse(Buffer.from(fixture.personas[persona].bearer.split('.')[1]!, 'base64url').toString());
   return payload.scope === '' ? [] : (payload.scope as string).split(' ');
 }
-async function space(persona: 'alice' | 'bob', title: string) {
-  return status(
-    await fixture.request(persona, 'POST', '/v1/spaces', { title, summary: 'Native Realm host' }, discoveryKey()),
-    201,
-  ).space as { spaceId: string; creator: string };
-}
 
-test('explicit named Realm setup grants only native Global realm create and preserves independent native Space and Context checks', async () => {
+test('explicit named Realm setup grants only native Global realm create and preserves current native Context checks', async () => {
   const context = status(
     await fixture.request(
       'editor',
@@ -62,13 +55,7 @@ test('explicit named Realm setup grants only native Global realm create and pres
   ).context as { id: string; kind: string };
   expect(context).toMatchObject({ kind: 'community', settings: null, defaults: {} });
   expect(status(await fixture.request('alice', 'GET', `/v1/contexts/${context.id}`), 200).context).toEqual(context);
-  await fixture.setup.spaceCreation('alice');
-  await fixture.setup.spaceCreation('bob');
-  const aliceSpace = await space('alice', 'Alice Realm host');
-  const bobSpace = await space('bob', 'Bob independent host');
-  expect(aliceSpace.creator).toBe(fixture.personas.alice.accountId);
   const body = {
-    spaceId: aliceSpace.spaceId,
     title: 'Discovery native Realm',
     summary: 'Explicit Realm capability control',
     visibility: 'protected',
@@ -78,9 +65,7 @@ test('explicit named Realm setup grants only native Global realm create and pres
   const beforeGrants = await grants();
   const original = structuredClone(fixture.personas);
   const originalScopes = scopes('alice');
-  expect(originalScopes).toEqual(
-    expect.arrayContaining(['realm:create', 'space:manage', 'context:read', 'realm:read']),
-  );
+  expect(originalScopes).toEqual(expect.arrayContaining(['realm:create', 'context:read', 'realm:read']));
   denied(await fixture.request('alice', 'POST', '/v1/realms', body, discoveryKey()));
   expect(await controls()).toEqual(before);
   for (const invalid of ['invented', 'editor', 'anonymous', 'toString', '__proto__'])
@@ -109,28 +94,15 @@ test('explicit named Realm setup grants only native Global realm create and pres
   expect(fixture.personas).toEqual(original);
   expect(scopes('alice')).toEqual(originalScopes);
 
-  // Global creation does not replace the separate Space owner and Context checks.
-  for (const spaceId of [bobSpace.spaceId, context.id, newId(routeOf(aliceSpace.spaceId)!)])
-    denied(await fixture.request('alice', 'POST', '/v1/realms', { ...body, spaceId }, discoveryKey()));
   const unknownContext = newId(routeOf(context.id)!);
   status(await fixture.request('alice', 'GET', `/v1/contexts/${unknownContext}`), 404);
   denied(await fixture.request('alice', 'POST', '/v1/realms', { ...body, contextId: unknownContext }, discoveryKey()));
-  // A real Space is not a readable Context. Current community Contexts have a public read floor;
-  // omitting context:read from a bearer does not manufacture a private Context.
-  const publicContextReader = await fixture.scoped('alice', ['realm:create', 'realm:read', 'space:manage']);
-  expect(status(await publicContextReader.request('GET', `/v1/contexts/${context.id}`), 200).context).toEqual(context);
-  status(await publicContextReader.request('GET', `/v1/contexts/${aliceSpace.spaceId}`), 404);
-  denied(
-    await publicContextReader.request('POST', '/v1/realms', { ...body, contextId: aliceSpace.spaceId }, discoveryKey()),
-  );
-  const unmanagedSpace = await fixture.scoped('alice', ['realm:create', 'realm:read', 'context:read']);
-  status(await unmanagedSpace.request('GET', `/v1/contexts/${context.id}`), 200);
-  denied(await unmanagedSpace.request('POST', '/v1/realms', body, discoveryKey()));
-  denied(await fixture.request('bob', 'POST', '/v1/realms', { ...body, spaceId: bobSpace.spaceId }, discoveryKey()));
+  denied(await fixture.request('bob', 'POST', '/v1/realms', body, discoveryKey()));
   expect(await grants()).toEqual(afterGrants);
   expect(await controls()).toEqual(before);
 
-  const created = await fixture.request('alice', 'POST', '/v1/realms', body, discoveryKey());
+  const key = discoveryKey();
+  const created = await fixture.request('alice', 'POST', '/v1/realms', body, key);
   const realm = status(created, 201).realm as { realmId: string; headRevisionId: string };
   expect(realm).toMatchObject({
     ...body,
@@ -144,11 +116,11 @@ test('explicit named Realm setup grants only native Global realm create and pres
   expect(created.headers.get('etag')).toBe(JSON.stringify(realm.headRevisionId));
   expect(status(await fixture.request('alice', 'GET', `/v1/realms/${realm.realmId}`), 200).realm).toEqual(realm);
   const afterRealm = await controls();
-  denied(await fixture.request('alice', 'POST', '/v1/realms', body, discoveryKey()));
+  expect(status(await fixture.request('alice', 'POST', '/v1/realms', body, key), 201).realm).toEqual(realm);
   expect(await controls()).toEqual(afterRealm);
 }, 120_000);
 
-test('Realm setup leaves scopes defaults existing Space setup and unscoped denial unchanged', async () => {
+test('Realm setup preserves issued scopes and denies an unscoped credential with a direct create grant', async () => {
   const original = structuredClone(fixture.personas);
   const originalScopes = {
     alice: scopes('alice'),
@@ -160,22 +132,6 @@ test('Realm setup leaves scopes defaults existing Space setup and unscoped denia
   expect((await fixture.inspect('SELECT "group" FROM access.exposure_opening ORDER BY "group"')).rows).toEqual([
     { group: 'collections' },
   ]);
-  const beforeSpace = await grants();
-  await fixture.setup.spaceCreation('outsider');
-  const afterSpace = await grants();
-  const spaceAdded = afterSpace.filter(
-    (row) => !beforeSpace.some((prior) => JSON.stringify(prior) === JSON.stringify(row)),
-  );
-  expect(spaceAdded).toHaveLength(1);
-  expect(spaceAdded).toMatchObject([
-    {
-      route: 0,
-      resource_id: '00000000-0000-8000-8000-000000000000',
-      subject_id: original.outsider.accountId,
-      action: 'space:create',
-    },
-  ]);
-  expect(afterSpace.filter((row) => row !== spaceAdded[0])).toEqual(beforeSpace);
   const before = await controls();
   // All and only the four existing account names are admitted; no bearer is reissued.
   for (const persona of ['bob', 'outsider', 'unscoped'] as const) {
@@ -200,7 +156,6 @@ test('Realm setup leaves scopes defaults existing Space setup and unscoped denia
     await fixture.request('editor', 'POST', '/v1/contexts', { labels: { en: 'Unscoped control' } }, discoveryKey()),
     201,
   ).context as { id: string };
-  const host = await space('alice', 'Unscoped denial host');
   const unchanged = await controls();
   const unchangedGrants = await grants();
   denied(
@@ -208,7 +163,7 @@ test('Realm setup leaves scopes defaults existing Space setup and unscoped denia
       'unscoped',
       'POST',
       '/v1/realms',
-      { spaceId: host.spaceId, title: 'Denied', visibility: 'public', contextId: context.id },
+      { title: 'Denied', visibility: 'public', contextId: context.id },
       discoveryKey(),
     ),
   );

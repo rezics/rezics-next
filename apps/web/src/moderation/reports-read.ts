@@ -34,7 +34,7 @@ export function reportSelection(input: Record<string, unknown>): ReportSelection
     order: input.order === 'oldest' ? 'oldest' : 'newest',
   };
 }
-export type CommunityReportTarget = { kind: 'space' | 'realm'; id: string };
+export type CommunityReportTarget = { kind: 'realm'; id: string };
 export type BoardReportReadInput = Partial<ReportSelection> & {
   boardId: string;
   container?: never;
@@ -55,7 +55,7 @@ export type ReportReadInput = BoardReportReadInput | CommunityReportReadInput;
 export function communityReportTarget(value: unknown): CommunityReportTarget | null {
   const target = record(value);
   return target &&
-    (target.kind === 'space' || target.kind === 'realm') &&
+    target.kind === 'realm' &&
     typeof target.id === 'string' &&
     target.id.length > 0 &&
     target.id.length <= 128
@@ -124,7 +124,7 @@ function reportResult(result: {
 }
 export type Report = {
   id: string;
-  target: { kind: 'board' | 'thread' | 'post' | 'space' | 'realm'; id: string };
+  target: { kind: 'board' | 'thread' | 'post' | 'realm'; id: string };
   revisionId: string | null;
   reason: string;
   evidence: string | null;
@@ -134,7 +134,9 @@ export type Report = {
 };
 type ReportRecord = Omit<Report, 'target'> & { target: { kind: string; id: string } };
 export type ReportPage = { reports: Report[]; next: string | null };
-type NativeReportList = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['publication-places']>['reports']['get']>>['data']>;
+type NativeReportList = NonNullable<
+  Awaited<ReturnType<ReturnType<KernelClient['publication-places']>['reports']['get']>>['data']
+>;
 type ReportSourcePage = { reports: readonly ReportRecord[]; next: string | null };
 export type ReportReadSource = {
   boardReports: (id: string, cursor?: string, selection?: ReportSelection) => Promise<ReportSourcePage>;
@@ -200,10 +202,7 @@ export async function resolveReportTargets(
     [...unique].map(async ([key, target]) => ({
       key,
       kind: target.kind,
-      value:
-        target.kind === 'space' || target.kind === 'realm'
-          ? null
-          : await reads[target.kind](target.id).catch(() => null),
+      value: target.kind === 'realm' ? null : await reads[target.kind](target.id).catch(() => null),
     })),
   );
 }
@@ -314,17 +313,15 @@ export async function readModerationReportPage(
   try {
     const headers = auth(authorization);
     if (data.reportId) {
-      const result = await client
-        .reports({ id: data.reportId })
-        .get(
-          options
-            ? {
-                ...headers,
-                query: { includeRelatedCases: 'true' },
-                fetch: { ...headers.fetch, signal: options.signal },
-              }
-            : headers,
-        );
+      const result = await client.reports({ id: data.reportId }).get(
+        options
+          ? {
+              ...headers,
+              query: { includeRelatedCases: 'true' },
+              fetch: { ...headers.fetch, signal: options.signal },
+            }
+          : headers,
+      );
       if (result.error) {
         return {
           reports: [],
@@ -346,7 +343,7 @@ export async function readModerationReportPage(
         !inspected ||
         (data.container
           ? !reportTargetsContainer(inspected.report, data.container)
-          : inspected.report.target.kind === 'space' || inspected.report.target.kind === 'realm' ||
+          : inspected.report.target.kind === 'realm' ||
             (inspected.inspection.destination !== null && inspected.inspection.destination.placeId !== data.boardId))
       ) {
         return {
@@ -376,7 +373,12 @@ export async function readModerationReportPage(
         boardReports: async (id, cursor, selection) => {
           const result = await client['publication-places']({ placeId: id }).reports.get({
             ...headers,
-            query: { ...selection, kind: 'discussion', limit: MODERATION_REPORTS_PAGE_SIZE, ...(cursor ? { cursor } : {}) },
+            query: {
+              ...selection,
+              kind: 'discussion',
+              limit: MODERATION_REPORTS_PAGE_SIZE,
+              ...(cursor ? { cursor } : {}),
+            },
           });
           return reportResult(result);
         },
@@ -467,7 +469,6 @@ function reportInspectionEnvelope(
     (rawTarget.kind !== 'board' &&
       rawTarget.kind !== 'thread' &&
       rawTarget.kind !== 'post' &&
-      rawTarget.kind !== 'space' &&
       rawTarget.kind !== 'realm') ||
     typeof rawReport.reason !== 'string' ||
     !['actioned', 'dismissed', 'withdrawn', null].includes(rawReport.outcome as string | null) ||
@@ -488,7 +489,7 @@ function reportInspectionEnvelope(
     outcome: rawReport.outcome as Report['outcome'],
     resolvedAt: typeof rawReport.resolvedAt === 'string' ? rawReport.resolvedAt : null,
   };
-  const isContainer = report.target.kind === 'space' || report.target.kind === 'realm';
+  const isContainer = report.target.kind === 'realm';
   if (isContainer && report.revisionId) return null;
   const currentState = current.state as ReportInspectionRead['currentState'];
   if (!['available', 'taken-down', 'erased', 'withheld', 'unavailable'].includes(currentState)) return null;

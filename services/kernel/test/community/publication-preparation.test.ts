@@ -37,11 +37,7 @@ async function post<T>(actor: Account, path: string, body: unknown, status = 201
   return value as T;
 }
 async function realm(visibility: 'public' | 'protected' = 'public') {
-  const { space } = await post<{ space: { spaceId: string } }>(people.owner, '/v1/spaces', {
-    title: 'Inspection host',
-  });
   const { realm } = await post<{ realm: { realmId: string } }>(people.owner, '/v1/realms', {
-    spaceId: space.spaceId,
     contextId: people.contextId,
     title: 'Inspection Realm',
     visibility,

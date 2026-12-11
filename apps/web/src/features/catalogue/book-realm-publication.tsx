@@ -7,8 +7,8 @@ import type { PublicationPrepare } from '../../community/realm-publication-prepa
 import {
   changeRealmPublication,
   readRealmPublicationPreparation,
-  resolveBookPublicationSpace,
-} from '../../community/space-actions';
+  resolveBookPublicationRealmAddress,
+} from '../../community/realm-actions';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
@@ -18,21 +18,23 @@ const uuid = /^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12
 const address = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 const prepareNative: PublicationPrepare = (input) => readRealmPublicationPreparation({ data: input });
 
-type BookPublicationDestination = { kind: 'realm'; realm: string } | { kind: 'space'; address: string };
+type BookPublicationDestination = { kind: 'realm'; realm: string } | { kind: 'address'; address: string };
 
 /** Match only a local destination; never resolve or fetch a user-supplied URL. */
 export function bookPublicationDestination(value: string, siteOrigin: string): BookPublicationDestination | null {
   const text = value.trim();
   if (uuid.test(text)) return { kind: 'realm', realm: text.toLowerCase() };
-  if (address.test(text)) return { kind: 'space', address: text.toLowerCase() };
+  if (address.test(text)) return { kind: 'address', address: text.toLowerCase() };
   if (text.length > 2048 || !/^(?:\/|https?:\/\/)/i.test(text)) return null;
   try {
     const url = new URL(text, siteOrigin);
     if (url.origin !== siteOrigin || url.username || url.password) return null;
-    const route = /^\/(?:(?<locale>[a-zA-Z-]+)\/)?(?<kind>realms|spaces)\/(?<id>[^/]+)\/?$/.exec(url.pathname)?.groups;
+    const route = /^\/(?:(?<locale>[a-zA-Z-]+)\/)?realms(?<address>\/by-address)?\/(?<id>[^/]+)\/?$/.exec(
+      url.pathname,
+    )?.groups;
     if (!route?.id || (route.locale && !locales.some((locale) => locale === route.locale))) return null;
-    if (route.kind === 'realms' && uuid.test(route.id)) return { kind: 'realm', realm: route.id.toLowerCase() };
-    if (route.kind === 'spaces' && address.test(route.id)) return { kind: 'space', address: route.id.toLowerCase() };
+    if (!route.address && uuid.test(route.id)) return { kind: 'realm', realm: route.id.toLowerCase() };
+    if (route.address && address.test(route.id)) return { kind: 'address', address: route.id.toLowerCase() };
     return null;
   } catch {
     return null;
@@ -112,11 +114,11 @@ function BookRealmPublicationVisit({
       return;
     }
     const abort = new AbortController();
-    void resolveBookPublicationSpace({ data: { address: lookup.address }, signal: abort.signal })
+    void resolveBookPublicationRealmAddress({ data: { address: lookup.address }, signal: abort.signal })
       .then((result) => {
         if (abort.signal.aborted) return;
         if (result.kind === 'ready' && result.reader === lookup.reader)
-          setIntent({ realm: result.realmId, address: `/spaces/${lookup.address}` });
+          setIntent({ realm: result.realmId, address: `/realms/by-address/${lookup.address}` });
         else setLookupFailure(result.kind === 'unavailable' ? 'unavailable' : 'denied');
       })
       .catch(() => {
@@ -183,7 +185,7 @@ function BookRealmPublicationVisit({
           <Input
             id={formId}
             className="min-h-11"
-            placeholder="/spaces/…"
+            placeholder="/realms/by-address/…"
             value={text}
             maxLength={2048}
             disabled={uncertain}

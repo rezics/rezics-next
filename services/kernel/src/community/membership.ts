@@ -97,7 +97,6 @@ export const MEMBERSHIP_OPERATION_COMMANDS = {
 /** The request's facts, committed with the operation. They carry no authority. */
 export type MembershipOperationFacts = Readonly<{
   realmId: string;
-  spaceId: string;
   memberAccountId: string;
   reservationId: string | null;
   banId: string | null;
@@ -264,7 +263,6 @@ async function loadOperation(
     return null;
   const facts: MembershipOperationFacts = {
     realmId: row.realm_id,
-    spaceId: row.space_id,
     memberAccountId: row.member_account_id,
     reservationId: row.reservation_id,
     banId: row.ban_id,
@@ -582,7 +580,7 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
     )
       throw new GrantDeniedError();
     const realmRouteId = routeOf(seal.realmId);
-    if (realmRouteId === null || routeOf(seal.spaceId) === null) throw new GrantDeniedError();
+    if (realmRouteId === null) throw new GrantDeniedError();
     const anchor: DurableOperationAnchor = {
       route: realmRouteId,
       id: seal.operationId,
@@ -594,7 +592,6 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
       !loaded ||
       loaded.kind !== seal.kind ||
       loaded.facts.realmId !== seal.realmId ||
-      loaded.facts.spaceId !== seal.spaceId ||
       loaded.facts.memberAccountId !== seal.memberAccountId ||
       loaded.facts.reservationId !== (seal.reservationId ?? null) ||
       loaded.facts.banId !== (seal.removal ?? null)
@@ -606,8 +603,7 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
       readOne(readRealmHead.run(client, { route: realmRouteId, id: seal.realmId, at })),
     );
     const visibility = text(realm, 'visibility');
-    if (text(realm, 'space_id') !== seal.spaceId || (visibility !== 'public' && visibility !== 'protected'))
-      throw new GrantDeniedError();
+    if (visibility !== 'public' && visibility !== 'protected') throw new GrantDeniedError();
     if (seal.kind === 'join' && initiator === seal.memberAccountId && visibility !== 'public')
       throw new GrantDeniedError();
     if (seal.kind === 'leave' && initiator !== seal.memberAccountId) throw new GrantDeniedError();
@@ -920,7 +916,6 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
     return {
       ...publication,
       banFollowRemoval: {
-        spaceId: operation.facts.spaceId,
         publicationTransactionId: publication.value.transactionId,
       },
     };
@@ -1181,7 +1176,6 @@ type MembershipSeal = {
   operationId: string;
   kind: MembershipOperationKind;
   realmId: string;
-  spaceId: string;
   memberAccountId: string;
   role: 'member' | null;
   reservationId: string | undefined;
@@ -1191,26 +1185,15 @@ type MembershipSeal = {
 function membershipSeal(value: unknown): MembershipSeal | null {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
   const row = value as Record<string, unknown>;
-  const allowed = new Set([
-    'operationId',
-    'kind',
-    'realmId',
-    'spaceId',
-    'memberAccountId',
-    'role',
-    'reservationId',
-    'removal',
-  ]);
+  const allowed = new Set(['operationId', 'kind', 'realmId', 'memberAccountId', 'role', 'reservationId', 'removal']);
   if (Object.keys(row).some((key) => !allowed.has(key))) return null;
-  const { operationId, kind, realmId, spaceId, memberAccountId, reservationId, removal } = row;
+  const { operationId, kind, realmId, memberAccountId, reservationId, removal } = row;
   if (
     typeof operationId !== 'string' ||
     routeOf(operationId) === null ||
     (kind !== 'join' && kind !== 'leave' && kind !== 'removal' && kind !== 'manager_removal') ||
     typeof realmId !== 'string' ||
     routeOf(realmId) === null ||
-    typeof spaceId !== 'string' ||
-    routeOf(spaceId) === null ||
     typeof memberAccountId !== 'string' ||
     routeOf(memberAccountId) === null ||
     (row.role !== 'member' && row.role !== null)
@@ -1223,7 +1206,6 @@ function membershipSeal(value: unknown): MembershipSeal | null {
     operationId,
     kind,
     realmId,
-    spaceId,
     memberAccountId,
     role: row.role,
     reservationId,

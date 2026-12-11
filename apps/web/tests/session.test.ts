@@ -329,7 +329,7 @@ test(
 test(
   'account creation starts the same authorization exchange and returns to the initiating page',
   async () => {
-    const returnTo = '/ja/spaces/reading?view=about';
+    const returnTo = '/ja/realms/by-address/reading?view=about';
     const { location, answer, session: value } = await signIn(returnTo, {}, undefined, 'signup');
     expect(location.origin).toBe(fake.url.origin);
     expect(location.pathname).toBe('/signup');

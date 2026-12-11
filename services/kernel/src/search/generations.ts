@@ -787,18 +787,18 @@ export async function assertDiscoveryCapabilityBinding(
   producers: DiscoveryMetadataProducers,
 ): Promise<void> {
   // Native status-only producers fence their own rows. Only a witness-producing
-  // adapter can change this binding; always recheck Space and every bound kind.
+  // adapter can change this binding; always recheck Realm and every bound kind.
   const bound = target.capability?.witnesses ?? {};
   const witnessed = Object.fromEntries(
     Object.entries(producers).filter(
       ([kind, producer]) =>
-        kind === 'space' || producer?.pageCapabilityWitness !== 'none' || Object.hasOwn(bound, kind),
+        kind === 'realm' || producer?.pageCapabilityWitness !== 'none' || Object.hasOwn(bound, kind),
     ),
   );
   const witnesses = await discoveryCapabilityWitnesses(searchTurnMetadataProducers(witnessed));
   const currentKinds = Object.keys(witnesses);
   const boundKinds = Object.keys(target.capability?.witnesses ?? {});
-  if (currentKinds.length === 0 && boundKinds.length === 0 && !producers.space) return;
+  if (currentKinds.length === 0 && boundKinds.length === 0 && !producers.realm) return;
   const row = await withSearchConnection(
     pool,
     async (client) =>
@@ -851,7 +851,7 @@ export function assertDiscoveryProducerCoverage(
     subject: 'semantic',
     collection: 'commerce',
     review: 'content',
-    space: 'content',
+    realm: 'content',
   };
   const available = new Set(producerKinds);
   const unsupportedKinds = [
@@ -1323,7 +1323,7 @@ async function reconcileDiscoveryPage(
 ): Promise<boolean> {
   const { registry, target } = projection,
     partition = row.partition;
-  if (row.owner === 'collection' || row.owner === 'review' || row.owner === 'space') {
+  if (row.owner === 'collection' || row.owner === 'review' || row.owner === 'realm') {
     return reconcileMetadataDiscoveryPage(
       pool,
       search,
@@ -1680,7 +1680,7 @@ async function reconcileMetadataDiscoveryPage(
 
 function emptyIndexedMetadataCandidate(row: Population) {
   return (
-    (row.owner === 'collection' || row.owner === 'review' || row.owner === 'space') &&
+    (row.owner === 'collection' || row.owner === 'review' || row.owner === 'realm') &&
     row.native_complete &&
     row.after_id === null &&
     row.reconcile_position !== null
@@ -2349,7 +2349,7 @@ export type DiscoveryCut = {
   collection_position: string | null;
   collection_epoch: number | null;
   review_position: string | null;
-  space_position: string | null;
+  realm_position: string | null;
 };
 
 export function readDiscoveryCuts(pool: Pool, prefix: string, generation: number, limit?: number) {
@@ -2362,20 +2362,20 @@ export function readDiscoveryCuts(pool: Pool, prefix: string, generation: number
           c.position::text AS head,s.reconcile_position::text AS semantic_position,
           s.revision::text AS semantic_revision,s.claim_revision::text AS semantic_claim_revision,
           collection.reconcile_position::text AS collection_position,collection.native_epoch AS collection_epoch,review.reconcile_position::text AS review_position,
-          space.reconcile_position::text AS space_position
+          realm.reconcile_position::text AS realm_position
      FROM search.discovery_population p JOIN core.partition c ON c.partition_no=p.partition_no
      JOIN search.discovery_population s ON s.partition_no=p.partition_no AND s.prefix=p.prefix AND s.generation=p.generation AND s.owner='semantic'
      LEFT JOIN search.discovery_population collection ON collection.partition_no=p.partition_no AND collection.prefix=p.prefix AND collection.generation=p.generation AND collection.owner='collection'
      LEFT JOIN search.discovery_population review ON review.partition_no=p.partition_no AND review.prefix=p.prefix AND review.generation=p.generation AND review.owner='review'
-     LEFT JOIN search.discovery_population space ON space.partition_no=p.partition_no AND space.prefix=p.prefix AND space.generation=p.generation AND space.owner='space'
+     LEFT JOIN search.discovery_population realm ON realm.partition_no=p.partition_no AND realm.prefix=p.prefix AND realm.generation=p.generation AND realm.owner='realm'
      WHERE p.prefix=$1 AND p.generation=$2 AND p.owner='accounts'
        AND p.complete AND p.certified AND s.complete AND s.certified
        AND (collection.owner IS NULL OR (collection.complete AND collection.certified))
        AND (review.owner IS NULL OR (review.complete AND review.certified))
-       AND (space.owner IS NULL OR (space.complete AND space.certified))
+       AND (realm.owner IS NULL OR (realm.complete AND realm.certified))
      ORDER BY (p.reconcile_position IS DISTINCT FROM c.position OR s.reconcile_position IS DISTINCT FROM c.position
        OR coalesce(collection.reconcile_position<>c.position,false) OR coalesce(review.reconcile_position<>c.position,false)
-       OR coalesce(space.reconcile_position<>c.position,false)) DESC,
+       OR coalesce(realm.reconcile_position<>c.position,false)) DESC,
               p.partition_no LIMIT $3`,
           [prefix, generation, limit ?? null],
         )
@@ -2400,12 +2400,12 @@ async function checkMetadataCuts(
   const collection = metadataProducers.collection;
   const readStamps = requiredKinds.includes('collection') ? collection?.readEmptyStamps?.bind(collection) : undefined;
   const review = metadataProducers.review;
-  const space = metadataProducers.space;
+  const realm = metadataProducers.realm;
   let wide:
     | {
         collection: Awaited<ReturnType<NonNullable<DiscoveryMetadataProducer['readEmptyStamps']>>>;
         review: ReadonlyMap<number, bigint>;
-        space: ReadonlyMap<number, bigint>;
+        realm: ReadonlyMap<number, bigint>;
       }
     | undefined;
   if (
@@ -2413,26 +2413,26 @@ async function checkMetadataCuts(
     chunk.length <= DISCOVERY_CUT_BATCH_SIZE &&
     readStamps &&
     review?.readEmptyPositions &&
-    space?.readEmptyPositions &&
+    realm?.readEmptyPositions &&
     requiredKinds.includes('review') &&
-    requiredKinds.includes('space')
+    requiredKinds.includes('realm')
   ) {
     const homes = chunk.map(({ partition }) => partition);
     const first = homes[0]!;
     const observe = <T>(kind: string, read: () => Promise<T>) =>
       searchTurnCall(() => (trace ? trace.read(kind, first, homes.length, read) : read()));
-    const [collections, reviews, spaces] = await Promise.allSettled([
+    const [collections, reviews, realms] = await Promise.allSettled([
       observe('collection-batch', () => readStamps(homes)),
       observe('review-batch', () => review.readEmptyPositions!(homes)),
-      observe('space-batch', () => space.readEmptyPositions!(homes)),
+      observe('realm-batch', () => realm.readEmptyPositions!(homes)),
     ]);
     if (
       collections.status === 'fulfilled' &&
       collections.value.size === homes.length &&
       reviews.status === 'fulfilled' &&
-      spaces.status === 'fulfilled'
+      realms.status === 'fulfilled'
     )
-      wide = { collection: collections.value, review: reviews.value, space: spaces.value };
+      wide = { collection: collections.value, review: reviews.value, realm: realms.value };
     else searchTurns.getStore()?.check();
   }
   return mapBounded(
@@ -2440,7 +2440,7 @@ async function checkMetadataCuts(
     Math.min(DISCOVERY_CERTIFICATION_CONCURRENCY, Math.max(1, (pool.options.max ?? 10) - 1)),
     (batch) => {
       const positions = new Map(
-        (['review', 'space'] as const).flatMap((kind) => {
+        (['review', 'realm'] as const).flatMap((kind) => {
           const read = metadataProducers[kind]?.readEmptyPositions;
           if (wide || !requiredKinds.includes(kind) || !read) return [];
           const observe = (homes: readonly number[]) =>
@@ -2473,7 +2473,7 @@ async function checkMetadataCuts(
           const metadataPositions = {
             collection: row.collection_position,
             review: row.review_position,
-            space: row.space_position,
+            realm: row.realm_position,
           };
           const candidate = maintenance?.get(row);
           const head = BigInt(row.head);
@@ -2572,7 +2572,7 @@ function staleFrontier(row: DiscoveryCut, owner: Population['owner']) {
     semantic: row.semantic_position,
     collection: row.collection_position,
     review: row.review_position,
-    space: row.space_position,
+    realm: row.realm_position,
   };
   return {
     partition: row.partition,
@@ -3216,7 +3216,7 @@ async function advanceDiscoveryTurn(
   const drift = observations
     .slice(0, DISCOVERY_CUT_BATCH_SIZE)
     .filter((row) =>
-      [row.position, row.semantic_position, row.collection_position, row.review_position, row.space_position].some(
+      [row.position, row.semantic_position, row.collection_position, row.review_position, row.realm_position].some(
         (cut) => cut !== null && cut !== row.head,
       ),
     );

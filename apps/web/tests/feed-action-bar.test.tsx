@@ -533,3 +533,67 @@ test('Home uses actual FeedResults action slots, retains Continue and never inve
   expect(copied[0]).toContain('/en/threads/thread/');
   expect(copied[0]).not.toBe('https://site.test/en/');
 });
+
+test.each([true, false])(
+  'an anonymous Subject feed row uses its own menu with report verification %s',
+  async (reporting) => {
+    const subject: FeedItem = {
+      id: 'continue',
+      occurredAt: null,
+      source: 'continue',
+      key: { owner: 'semantic', kind: 'book', route: 1, id: 'work' },
+      summary: {
+        id: 'work',
+        type: 'book',
+        types: ['book'],
+        creativeWork: true,
+        label: { value: 'A book', language: 'en' },
+        cover: null,
+      },
+      destination: { kind: 'subject', id: 'work', title: 'A book' },
+      continue: { subjectId: 'work', state: null, lastActivityAt: '2026-11-03T00:00:00Z', activeProgressSession: null },
+    };
+    client.setQueryData(['session'], { state: 'signed-out', subject: null, csrfToken: null });
+    const copied: string[] = [];
+    Object.defineProperty(browser.navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (url: string) => {
+          copied.push(url);
+        },
+      },
+    });
+    await paint(
+      <HomeFeed
+        locale="en"
+        verification={reporting ? { sitekey: 'prepared-key', scriptUrl: 'https://verify.example/script' } : undefined}
+        result={{
+          state: 'ready',
+          page: {
+            feedItems: [subject],
+            next: null,
+            asOf: '2026-11-03T00:00:00Z',
+            sources: { discovery: 'ready', following: 'not_requested', continue: 'not_requested' },
+          },
+        }}
+      />,
+    );
+    const trigger = button(m.report_more());
+    await click(trigger);
+    const items = () => [...browser.document.querySelectorAll('[role="menuitem"]')];
+    for (let attempt = 0; attempt < 100 && !items().length; attempt++) await act(() => Bun.sleep(10));
+    const entries = items();
+    expect(entries[0]?.textContent).toBe(m.report_copy());
+    expect(entries[0]?.querySelector('[data-slot="menu-entry-icon"]')).not.toBeNull();
+    if (reporting) {
+      expect(entries.at(-1)?.textContent).toBe(m.report_action());
+      expect(entries.at(-1)?.hasAttribute('href')).toBe(false);
+    } else {
+      expect(entries.some((item) => item.textContent === m.report_action())).toBe(false);
+    }
+    await click(entries[0] as unknown as Element);
+    expect(copied).toEqual(['https://site.test/en/subjects/work/a-book']);
+    expect(reads).toHaveLength(0);
+    expect(writes).toHaveLength(0);
+  },
+);

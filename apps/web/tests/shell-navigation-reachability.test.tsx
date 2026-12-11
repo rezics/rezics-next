@@ -30,9 +30,9 @@ const owners = {
   myLogsNavigation,
 };
 const contributions = Object.values(owners).flat();
-const context = { locale: 'en' as const, pathname: '/en/audiences/discussion' };
+const context = { locale: 'en' as const, pathname: '/en/discussions/new' };
 const targets = [
-  '/audiences',
+  '/discussions',
   '/my/contexts',
   '/imports/review',
   '/my/zones',
@@ -60,11 +60,11 @@ test('root composes every journey owner once, with unique ids and destinations',
   expect(root).toContain('<AppShell navigation={commerceNavigation}');
   const resolved = resolveNavigation(createNavigation([...defaultNavigation, ...contributions]), context);
   expect(resolved.filter(({ path }) => targets.includes(path)).map(({ path }) => path)).toEqual(targets);
-  expect(resolved.find(({ path }) => path === '/audiences')?.current).toBe(true);
-  expect(resolveNavigation(contributions, { ...context, pathname: '/en/boards-other' })[0]?.current).toBe(false);
+  expect(resolved.find(({ path }) => path === '/discussions')?.current).toBe(true);
+  expect(resolveNavigation(contributions, { ...context, pathname: '/en/discussions-other' })[0]?.current).toBe(false);
 });
 
-test('desktop and phone offer the same admitted creation journeys; public boards render without JavaScript', () => {
+test('desktop and phone offer the same admitted creation journeys; Global discussions render without JavaScript', () => {
   let hydrated = false;
   let admitted: string[] | undefined;
   const hydration = spyOn(React, 'useSyncExternalStore').mockImplementation((_, client, server) =>
@@ -91,20 +91,20 @@ test('desktop and phone offer the same admitted creation journeys; public boards
     expect(paths(session, true)).toEqual(expected.filter((path) => creationPaths.includes(path)));
   };
   try {
-    for (const session of ['unknown', 'signed-out', 'signed-in'] as const) assert(session, ['/audiences']);
-    expect(renderToString(ui('unknown'))).toContain('href="/en/audiences" aria-current="page"');
+    for (const session of ['unknown', 'signed-out', 'signed-in'] as const) assert(session, ['/discussions']);
+    expect(renderToString(ui('unknown'))).toContain('href="/en/discussions" aria-current="page"');
     hydrated = true;
     admitted = ['provider_review.list', 'subject.create', 'realm.create', 'collections'];
-    for (const session of ['unknown', 'signed-out', 'unavailable'] as const) assert(session, ['/audiences']);
+    for (const session of ['unknown', 'signed-out', 'unavailable'] as const) assert(session, ['/discussions']);
     admitted = undefined;
-    assert('signed-in', ['/audiences', ...privatePaths]);
+    assert('signed-in', ['/discussions', ...privatePaths]);
     admitted = [];
-    assert('signed-in', ['/audiences', ...privatePaths]);
+    assert('signed-in', ['/discussions', ...privatePaths]);
     for (const [id, destination] of Object.entries(gates)) {
       admitted = [id];
       assert(
         'signed-in',
-        targets.filter((path) => path === '/audiences' || privatePaths.includes(path) || path === destination),
+        targets.filter((path) => path === '/discussions' || privatePaths.includes(path) || path === destination),
       );
     }
     admitted = Object.keys(gates);

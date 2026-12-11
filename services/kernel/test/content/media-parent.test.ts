@@ -72,8 +72,7 @@ async function fixture(visibility = 'published', threadBoardId?: string, realmId
 
 async function realm(visibility: 'public' | 'protected') {
   const realmId = newId(boardRoute);
-  const spaceId = newId(boardRoute);
-  const spaceRevisionId = newId(boardRoute);
+
   const realmRevisionId = newId(boardRoute);
   const time = (await db.admin.query<{ at: string }>('SELECT clock_timestamp()::text AS at')).rows[0];
   if (!time) throw new Error('Could not read fixture database time');
@@ -82,19 +81,9 @@ async function realm(visibility: 'public' | 'protected') {
   try {
     await client.query('BEGIN');
     await client.query(
-      `INSERT INTO community.space(route,space_id,state,head_revision_id,created_at,creator)
-       VALUES ($1,$2,'active',$3,$4,$5)`,
-      [boardRoute, spaceId, spaceRevisionId, at, actor.accountId],
-    );
-    await client.query(
-      `INSERT INTO community.space_revision(route,space_id,revision_id,predecessor,address,title,summary,created_at,author)
-       VALUES ($1,$2,$3,NULL,NULL,'Media parent host','Media parent host',$4,$5)`,
-      [boardRoute, spaceId, spaceRevisionId, at, actor.accountId],
-    );
-    await client.query(
-      `INSERT INTO community.realm(route,realm_id,space_id,state,visibility,context_id,head_revision_id,created_at,creator,votes)
-       VALUES ($1,$2,$3,'active',$4,$5,$6,$7,$8,'{"upvote":1,"downvote":-1}'::jsonb)`,
-      [boardRoute, realmId, spaceId, visibility, GLOBAL_CONTEXT, realmRevisionId, at, actor.accountId],
+      `INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator,votes)
+       VALUES ($1,$2,'active',$3,$4,$5,$6,$7,'{"upvote":1,"downvote":-1}'::jsonb)`,
+      [boardRoute, realmId,  visibility, GLOBAL_CONTEXT, realmRevisionId, at, actor.accountId],
     );
     await client.query(
       `INSERT INTO community.realm_revision(route,realm_id,revision_id,predecessor,title,summary,visibility,context_id,created_at,author,votes)

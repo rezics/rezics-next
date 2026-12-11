@@ -7,59 +7,10 @@ import type { Locale } from '../../../paraglide/runtime.js';
 import { homeCollectionMemberHref } from './member-destination';
 import { accountHref } from '../../../subject/subject-href';
 import type { FeedItem } from '../../pages/home-feed-read';
-import {
-  homeFeedDestination,
-  homeFeedRealmDestination,
-  homeFeedTitle,
-  isHomeFollowingCollection,
-} from '../../pages/home-feed-destination';
+import { homeFeedDestination, homeFeedTitle, isHomeFollowingCollection } from '../../pages/home-feed-destination';
 import { HomeOwnerFollowsContext } from './follows';
 
-type SpaceSummary = Extract<FeedItem['summary'], { address: string }>;
 type CollectionCard = Extract<FeedItem['summary'], { card: unknown }>['card'];
-
-function HomeSpaceCarrierContext({ item, summary, locale }: { item: FeedItem; summary: SpaceSummary; locale: string }) {
-  const options = { locale: locale as Locale };
-  if (!('realm' in summary) || summary.realm === undefined)
-    return (
-      <p className="text-muted-foreground" data-home-carrier-state="unavailable">
-        {m.home_owner_carrier_unavailable({}, options)}
-      </p>
-    );
-  if (summary.realm === null)
-    return (
-      <p className="text-muted-foreground" data-home-carrier-state="none">
-        {m.home_owner_carrier_none({}, options)}
-      </p>
-    );
-
-  const realm = summary.realm;
-  const state = realm.title === null ? 'title-unavailable' : realm.title === '' ? 'title-empty' : 'current';
-  const title =
-    realm.title === null
-      ? m.home_owner_carrier_title_unavailable({}, options)
-      : realm.title === ''
-        ? m.home_owner_carrier_title_empty({}, options)
-        : realm.title;
-  const href = homeFeedRealmDestination(item, locale);
-  return (
-    <p className="text-muted-foreground" data-home-carrier-state={state} data-home-carrier-id={realm.id}>
-      <bdi>{m.space_realm_heading({}, options)}:</bdi>{' '}
-      {href ? (
-        <a
-          data-home-carrier-link
-          data-realm-id={realm.id}
-          href={href}
-          className="text-primary underline underline-offset-4"
-        >
-          <bdi>{title}</bdi>
-        </a>
-      ) : (
-        <bdi>{title}</bdi>
-      )}
-    </p>
-  );
-}
 
 /** Only a same-application `/@handle` curator destination becomes a link; anything else stays text. */
 function curatorHref(locale: string, destination: string | null): string | undefined {
@@ -195,7 +146,7 @@ function HomeCollectionContext({ card, locale, href }: { card: CollectionCard; l
 /** Only native page summaries: no target hydration, membership inference or private cache. */
 export function HomePublicOwnerContext({ item, locale }: { item: FeedItem; locale: string }) {
   const kind = item.destination.kind;
-  if (kind !== 'collection' && kind !== 'space') return null;
+  if (kind !== 'collection' && kind !== 'realm') return null;
   const options = { locale: locale as Locale };
   const href = homeFeedDestination(item, locale);
   if (!href) return <p role="status">{m.home_owner_context_unavailable({}, options)}</p>;
@@ -203,7 +154,7 @@ export function HomePublicOwnerContext({ item, locale }: { item: FeedItem; local
   const description =
     kind === 'collection' && 'description' in summary
       ? summary.description
-      : kind === 'space' && 'address' in summary
+      : kind === 'realm' && 'address' in summary
         ? summary.summary
         : undefined;
   return (
@@ -219,9 +170,9 @@ export function HomePublicOwnerContext({ item, locale }: { item: FeedItem; local
             : m.home_owner_description_unavailable({}, options)}
         </p>
       )}
-      {kind === 'space' && 'address' in summary ? (
-        <p className="text-muted-foreground" data-home-space-address={summary.address}>
-          <bdi>{m.space_setup_address({}, options)}:</bdi> <bdi>{summary.address}</bdi>
+      {kind === 'realm' && 'address' in summary && summary.address ? (
+        <p className="text-muted-foreground" data-home-realm-address={summary.address}>
+          <bdi>{m.realm_setup_address({}, options)}:</bdi> <bdi>{summary.address}</bdi>
         </p>
       ) : null}
       {kind === 'collection' ? (
@@ -232,8 +183,6 @@ export function HomePublicOwnerContext({ item, locale }: { item: FeedItem; local
         ) : (
           <p className="text-muted-foreground">{m.home_owner_curator_unavailable({}, options)}</p>
         )
-      ) : 'address' in summary ? (
-        <HomeSpaceCarrierContext item={item} summary={summary} locale={locale} />
       ) : null}
       <p className="text-muted-foreground">{m.home_owner_follow_context({}, options)}</p>
     </div>

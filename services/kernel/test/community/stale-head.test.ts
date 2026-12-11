@@ -31,7 +31,6 @@ let host: Awaited<ReturnType<typeof createAuthHost>>;
 let service: AuthService;
 let kernel: ReturnType<typeof createKernel>;
 let governance: Person;
-let spaceOwner: Person;
 let realmOwner: Person;
 let publicationOwner: Person;
 let publisher: Person;
@@ -40,7 +39,6 @@ let hiddenReader: Person;
 let classificationContext: { id: string; kind: string; labels: Record<string, string> };
 
 type Person = { accountId: string; bearer: string };
-type Space = { spaceId: string; headRevisionId: string; title: string; summary: string };
 type Realm = { realmId: string; headRevisionId: string; title: string };
 type Publication = { realmId: string; subjectId: string; publicationId: string };
 type Call = { bearer?: string; body?: unknown; key?: string; headers?: Record<string, string> };
@@ -106,22 +104,11 @@ async function grant(accountId: string, actions: string[]) {
   expect(result.value).toEqual({ grant: body });
 }
 
-async function createSpace(actor: Person, title: string): Promise<Space> {
-  const result = await call('POST', '/v1/spaces', {
-    bearer: actor.bearer,
-    key: crypto.randomUUID(),
-    body: { title, summary: `${title} summary` },
-  });
-  expect(result.response.status).toBe(201);
-  return result.value.space as Space;
-}
-
-async function createRealm(actor: Person, spaceId: string, visibility: 'public' | 'protected', title: string) {
+async function createRealm(actor: Person, visibility: 'public' | 'protected', title: string) {
   const result = await call('POST', '/v1/realms', {
     bearer: actor.bearer,
     key: crypto.randomUUID(),
     body: {
-      spaceId,
       title,
       summary: `${title} summary`,
       visibility,
@@ -160,8 +147,6 @@ async function grantModerator(realm: Realm, actor: Person) {
 
 async function snapshot() {
   const result = await admin.query(`SELECT
-    (SELECT count(*)::integer FROM community.space) AS spaces,
-    (SELECT count(*)::integer FROM community.space_revision) AS space_revisions,
     (SELECT count(*)::integer FROM community.realm) AS realms,
     (SELECT count(*)::integer FROM community.realm_revision) AS realm_revisions,
     (SELECT count(*)::integer FROM community.publication) AS publications,
@@ -248,7 +233,6 @@ beforeAll(async () => {
   await service.internal.registerClient({ clientId: 'stale-head-client', firstParty: true, scopes });
   await host.start();
   governance = await person('stale_governance', scopes);
-  spaceOwner = await person('stale_space_owner', scopes);
   realmOwner = await person('stale_realm_owner', scopes);
   publicationOwner = await person('stale_publication_owner', scopes);
   publisher = await person('stale_publisher', scopes);
@@ -256,10 +240,9 @@ beforeAll(async () => {
   hiddenReader = await person('stale_hidden_reader', scopes);
   await bootstrapGovernance(pool, governance.accountId);
   await bootstrapRelease(pool, bundledRelease);
-  await grant(spaceOwner.accountId, ['space:create']);
-  await grant(realmOwner.accountId, ['space:create', 'realm:create']);
-  await grant(publicationOwner.accountId, ['context:create', 'realm:create', 'space:create', 'subject:create']);
-  await grant(hiddenOwner.accountId, ['realm:create', 'space:create']);
+  await grant(realmOwner.accountId, ['realm:create']);
+  await grant(publicationOwner.accountId, ['context:create', 'realm:create', 'subject:create']);
+  await grant(hiddenOwner.accountId, ['realm:create']);
   const context = await call('POST', '/v1/contexts', {
     bearer: publicationOwner.bearer,
     key: crypto.randomUUID(),
@@ -276,32 +259,8 @@ afterAll(async () => {
   await admin?.end();
 });
 
-test.serial('authorized Space, Realm and publication commands reject only a stale head with 412', async () => {
-  const space = await createSpace(spaceOwner, 'Stale Space');
-  const movedSpace = await call('PATCH', `/v1/spaces/${space.spaceId}`, {
-    bearer: spaceOwner.bearer,
-    key: crypto.randomUUID(),
-    headers: { 'if-match': JSON.stringify(space.headRevisionId) },
-    body: { title: 'Current Space title' },
-  });
-  expect(movedSpace.response.status).toBe(200);
-  const currentSpace = movedSpace.value.space as Space;
-  const beforeStaleSpace = await snapshot();
-  const staleSpace = await call('PATCH', `/v1/spaces/${space.spaceId}`, {
-    bearer: spaceOwner.bearer,
-    key: crypto.randomUUID(),
-    headers: { 'if-match': JSON.stringify(space.headRevisionId) },
-    body: { title: 'Stale Space title' },
-  });
-  expect(staleSpace.response.status).toBe(412);
-  expect(staleSpace.value).toMatchObject({ code: 'precondition_failed', status: 412, effect_status: 'not_applied' });
-  expect(staleSpace.value).not.toHaveProperty('space');
-  expect(JSON.stringify(staleSpace.value)).not.toContain('Stale Space title');
-  expect(JSON.stringify(staleSpace.value)).not.toContain(currentSpace.headRevisionId);
-  expect(await snapshot()).toEqual(beforeStaleSpace);
-
-  const realmSpace = await createSpace(realmOwner, 'Stale Realm host');
-  const realm = await createRealm(realmOwner, realmSpace.spaceId, 'public', 'Stale Realm');
+test.serial('authorized Realm and publication commands reject only a stale head with 412', async () => {
+  const realm = await createRealm(realmOwner, 'public', 'Stale Realm');
   const movedRealm = await call('PATCH', `/v1/realms/${realm.realmId}`, {
     bearer: realmOwner.bearer,
     key: crypto.randomUUID(),
@@ -324,13 +283,7 @@ test.serial('authorized Space, Realm and publication commands reject only a stal
   expect(JSON.stringify(staleRealm.value)).not.toContain(currentRealm.headRevisionId);
   expect(await snapshot()).toEqual(beforeStaleRealm);
 
-  const publicationSpace = await createSpace(publicationOwner, 'Stale Publication host');
-  const publicationRealm = await createRealm(
-    publicationOwner,
-    publicationSpace.spaceId,
-    'public',
-    'Stale Publication Realm',
-  );
+  const publicationRealm = await createRealm(publicationOwner, 'public', 'Stale Publication Realm');
   await grantModerator(publicationRealm, publisher);
   const subjectId = await subject(publicationOwner);
   const path = `/v1/realms/${publicationRealm.realmId}/publications`;
@@ -364,8 +317,7 @@ test.serial('authorized Space, Realm and publication commands reject only a stal
   expect(JSON.stringify(stalePublication.value)).not.toContain(currentPublication.publicationId);
   expect(await snapshot()).toEqual(beforeStalePublication);
 
-  const hiddenSpace = await createSpace(hiddenOwner, 'Hidden Realm host');
-  const hiddenRealm = await createRealm(hiddenOwner, hiddenSpace.spaceId, 'protected', 'Hidden Realm');
+  const hiddenRealm = await createRealm(hiddenOwner, 'protected', 'Hidden Realm');
   const hidden = await call('GET', `/v1/realms/${hiddenRealm.realmId}`, { bearer: hiddenReader.bearer });
   const unknown = await call('GET', `/v1/realms/${newId(31)}`, { bearer: hiddenReader.bearer });
   expect(hidden.response.status).toBe(404);

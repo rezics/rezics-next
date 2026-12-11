@@ -626,11 +626,9 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
       const label = `${BOARD_TITLE} ${serial}`;
       const owner = system.actors.other.bearer;
       const author = system.actors.author.bearer;
-      const space = asRecord(await setup('POST', '/v1/spaces', owner, { title: label, summary: '' }), 'space').space;
-      const spaceId = text(asRecord(space, 'space'), 'spaceId');
       const realmBody = asRecord(
         await setup('POST', '/v1/realms', owner, {
-          spaceId,
+
           title: label,
           summary: '',
           visibility: 'public',

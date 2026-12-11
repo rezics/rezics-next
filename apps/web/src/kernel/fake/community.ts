@@ -4,13 +4,11 @@ import type { KernelClient } from '@rezics/client';
 import type { RealmAppearanceSnapshot, RealmPresentationImage } from '../../community/realm-presentation';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import realm from '../recorded/realm.json';
-import space from '../recorded/space.json';
 
 // Keep the appearance fixture separate from the other community page scenarios.
 export const appearanceRealmId = '01a1a100-0000-7000-8000-000000000002';
-export const appearanceSpaceId = '01a1a100-0000-7000-8000-000000000001';
 export const appearanceAddress = 'quiet-novel-club-appearance';
-export const appearancePath = `/spaces/${appearanceAddress}`;
+export const appearancePath = `/realms/by-address/${appearanceAddress}`;
 // This session credential represents the fixture's recorded Realm owner.
 const ownerCredential = 'Bearer recorded-story-token';
 type NativeRealm = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['realms']>['get']>>['data']>['realm'];
@@ -80,8 +78,7 @@ export async function appearanceRecording(
     };
   }
   if (request.method !== 'GET') return;
-  if (path === `/v1/spaceAddresses/${appearanceAddress}`)
-    return { status: 200, address: appearanceAddress, spaceId: appearanceSpaceId };
+  if (path === `/v1/realmAddresses/${appearanceAddress}`) return { status: 200, realmId: snapshot.realmId };
   if (path === `/v1/realms/${snapshot.realmId}`)
     return {
       status: 200,
@@ -90,7 +87,7 @@ export async function appearanceRecording(
         state: 'active',
         visibility: 'public',
         realmId: snapshot.realmId,
-        spaceId: appearanceSpaceId,
+        address: appearanceAddress,
         title: snapshot.title,
         contextId: snapshot.contextId,
         presentation: snapshot.presentation,
@@ -105,10 +102,10 @@ export async function appearanceRecording(
     return request.headers.get('authorization') === ownerCredential
       ? { status: 204 }
       : { status: 403, code: 'forbidden' };
-  if (path === `/v1/realms/${snapshot.realmId}/audiences` || path === `/v1/realms/${snapshot.realmId}/publications`)
-    return { status: 200, items: [], next: null };
+  if (path === `/v1/realms/${snapshot.realmId}/publicationShelf`) return { status: 200, items: [], next: null };
   const presentation = path === `/v1/realms/${snapshot.realmId}/presentation`;
-  if (!presentation && path !== `/v1/spaces/${appearanceSpaceId}`) return;
+  const page = path === `/v1/realms/${snapshot.realmId}/home`;
+  if (!presentation && !page) return;
   const body = fromPlainText(
     snapshot.rules.state === 'available' ? `${snapshot.rules.value.title}\n${snapshot.rules.value.summary}` : '',
   );
@@ -118,10 +115,8 @@ export async function appearanceRecording(
   ).join('');
   const home = {
     status: 200,
-    space: { ...space.space, spaceId: appearanceSpaceId, realmId: snapshot.realmId, address: appearanceAddress },
     community: {
       realmId: snapshot.realmId,
-      spaceId: appearanceSpaceId,
       contextId: snapshot.contextId,
       name: snapshot.title,
       description: realm.realm.summary,
@@ -138,13 +133,24 @@ export async function appearanceRecording(
       join: { membership: 'unknown', action: null },
     },
   };
-  return presentation ? { status: 200, community: home.community } : home;
+  if (presentation) return { status: 200, community: home.community };
+  const { join: _, ...bodyPresentation } = home.community;
+  const head = await appearanceRecording(new Request(new URL(`/v1/realms/${snapshot.realmId}`, request.url)), snapshot);
+  return {
+    status: 200,
+    realm: head?.realm,
+    presentation: bodyPresentation,
+    discussions: { state: 'current', complete: true, pinRevision: '0', threads: [] },
+    publications: { items: [], next: null },
+    viewer: { state: 'anonymous' },
+    actions: { state: 'sign-in' },
+  };
 }
 
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
-    path: /^\/v1\/(spaceAddresses|spaces|realms)\//,
+    path: /^\/v1\/(realmAddresses|realms)\//,
     story: ({ request }) => appearanceRecording(request),
   },
   { method: 'POST', path: '/v1/viewerActions', story: ({ request }) => appearanceRecording(request) },

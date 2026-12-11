@@ -8,10 +8,10 @@ import { createKernelClient } from '@rezics/client';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import * as start from '../.storybook/react-start';
 import realmRecording from '../src/kernel/recorded/realm.json';
-import spaceRecording from '../src/kernel/recorded/space.json';
+import spaceRecording from '../src/kernel/recorded/realm.json';
 import { available, appearanceSpaceId } from '../src/kernel/fake/community';
 import type { CommunityPresentation } from '../src/threads/board-community-source';
-import type { SpacePageData } from '../src/community/space';
+import type { RealmPageData } from '../src/community/realm-page-model';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -26,8 +26,8 @@ mock.module('../src/session/query', () => ({
     subject: signedIn ? 'reader' : null,
   }),
 }));
-const { SpacePage } = await import('../src/session/community-application');
-const { loadSpacePage } = await import('../src/community/space');
+const { RealmPage } = await import('../src/session/community-application');
+const { loadRealmPage } = await import('../src/community/realm-page-model');
 const { realmMembershipQuery } = await import('../src/community/realm-membership-queries');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
@@ -35,7 +35,7 @@ const { setLocale } = await import('../src/paraglide/runtime.js');
 const realm = {
   ...realmRecording.realm,
   realmId: available.realmId,
-  spaceId: appearanceSpaceId,
+
   presentation: available.presentation,
   ownershipState: 'owned',
   orphanedAt: null,
@@ -43,7 +43,7 @@ const realm = {
   governanceReadOnly: false,
 };
 const space = {
-  ...spaceRecording.space,
+  ...spaceRecording.realm,
   spaceId: appearanceSpaceId,
   realmId: realm.realmId,
   title: 'A separate Space identity',
@@ -52,7 +52,7 @@ const body = fromPlainText('Discuss the work, respect other readers, and mark sp
 // Explicit boundary responses exercise the consumer; these are not native count or media evidence.
 const community: CommunityPresentation = {
   realmId: realm.realmId,
-  spaceId: space.spaceId,
+
   contextId: realm.contextId,
   name: realm.title,
   description: realm.summary,
@@ -103,9 +103,9 @@ async function load(
       throw new Error(`Unexpected enrichment request: ${request.method} ${path}`);
     },
   });
-  const page = await loadSpacePage(
+  const page = await loadRealmPage(
     client,
-    new Request('https://site.test/en/spaces/quiet-novel-club'),
+    new Request('https://site.test/en/realms/by-address/quiet-novel-club'),
     {},
     { address: 'quiet-novel-club' },
     'anonymous',
@@ -113,7 +113,7 @@ async function load(
   return { page, calls };
 }
 
-async function render(page: SpacePageData, member: 'member' | 'banned' | null = null) {
+async function render(page: RealmPageData, member: 'member' | 'banned' | null = null) {
   signedIn = member !== null;
   const queries = new QueryClient();
   if (page.realm && member)
@@ -121,7 +121,7 @@ async function render(page: SpacePageData, member: 'member' | 'banned' | null = 
       state: member,
       idempotencyKey: crypto.randomUUID(),
     });
-  const root = createRootRoute({ component: () => createElement(SpacePage, { page }) });
+  const root = createRootRoute({ component: () => createElement(RealmPage, { page }) });
   const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
   await router.load();
   try {
@@ -284,9 +284,9 @@ async function loadOrphaned(
       throw new Error(`Unexpected orphan enrichment request: ${request.method} ${path}`);
     },
   });
-  const page = await loadSpacePage(
+  const page = await loadRealmPage(
     client,
-    new Request('https://site.test/en/spaces/quiet-novel-club'),
+    new Request('https://site.test/en/realms/by-address/quiet-novel-club'),
     {},
     { address: 'quiet-novel-club' },
     'anonymous',
@@ -312,7 +312,7 @@ test('Keep genuinely readable orphaned Realm presentation separate from governan
     expect(html).not.toContain('data-member-state=');
     expect(html).not.toContain(`>${m.realm_join()}<`);
     expect(html).not.toContain(`>${m.realm_leave()}<`);
-    expect(html).not.toContain(m.space_setup_entry());
+    expect(html).not.toContain(m.realm_setup_entry());
     expect(html).not.toContain(m.realm_publication_curate());
     expect(html).not.toContain(m.realm_appearance_heading());
     expect(html).not.toContain('/access/');

@@ -35,7 +35,6 @@ export function reporterStatusResponse(input: unknown): ReporterStatus {
       record.target.kind !== 'thread' &&
       record.target.kind !== 'post' &&
       record.target.kind !== 'subject' &&
-      record.target.kind !== 'space' &&
       record.target.kind !== 'realm' &&
       record.target.kind !== 'account') ||
     !('id' in record.target) ||

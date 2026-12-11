@@ -32,7 +32,7 @@ Includes the public index tier, admitted catalogue plans and bounded preparation
 compositions and page-read aggregation. [Public scope](../scope.md) owns discovery boundaries; private Library
 facts stay in their owner's partition. The index is never an authorization authority.
 
-Second-scope discovery includes public Collections from Commerce and reviews/Spaces from Content through their
+Second-scope discovery includes public Collections from Commerce and reviews/Realms from Content through their
 complete native projection and current disclosure contracts. Search owns query compilation, ordered consumption,
 continuation and response execution; owners retain eligibility and hydration. Missing evidence remains readiness.
 The query contract is [discovery-query](../../services/kernel/src/search/discovery-query.md), under

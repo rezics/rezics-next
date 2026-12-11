@@ -11,6 +11,7 @@ export {
 } from './realm-read.ts';
 import { bindRealmDiscoveryCommand } from './discovery-source.ts';
 import { createHash } from 'node:crypto';
+import type { Pool } from 'pg';
 import canonicalize from 'canonicalize';
 import {
   createResourceCreationManifest,
@@ -40,12 +41,11 @@ import {
 } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
 import { type Access, type Actor, type Resource } from '../request/access.ts';
-import { newId, partitionOf, routeOf } from '../route/route.ts';
+import { anchorRoute, newId, partitionOf, routeOf } from '../route/route.ts';
 import { publicContextEligibility } from '../semantic/context.ts';
 import { ensureRealmMemberGrant } from './participation.ts';
 import { realmGovernanceAuthorization, type RealmContinuity } from './realm-governance.ts';
 import type { RealmVotes } from './realm-votes.ts';
-import type { SpaceDependencies, SpaceContext } from './space.ts';
 import { type CommunityAmbient } from './ambient.ts';
 import { emptyRealmPresentation, realmPresentation, type RealmPresentation } from './presentation.ts';
 import {
@@ -57,12 +57,10 @@ import read from './realm-read.sql';
 import insert from './realm-insert.sql';
 import append from './realm-revision.sql';
 import moveHead from './realm-head.sql';
-import host from './realm-space.sql';
 
-export type RealmDependencies = SpaceDependencies;
-export type RealmContext = SpaceContext;
+export type RealmDependencies = Readonly<{ pool: Pool; access: Access; routeKey: Uint8Array; clock: () => Date }>;
+export type RealmContext = Readonly<{ idempotencyKey: string; deadline: number }>;
 export type RealmInput = Readonly<{
-  spaceId: string;
   title: string;
   summary?: string;
   visibility: 'public' | 'protected';
@@ -82,7 +80,7 @@ export type RealmUpdate = Readonly<{
 }>;
 export type Realm = Readonly<{
   realmId: string;
-  spaceId: string;
+  address: string | null;
   state: string;
   visibility: string;
   contextId: string;
@@ -154,15 +152,10 @@ function options(
 type Requirement = { action: string; resource: Resource };
 /** Add independently anchored checks to the parent's exact trusted context.
  * Production Access caches its single admission observation by actor/live T.
- * Typed Global parent creation uses `preparePage`; extra host/context checks
+ * Typed Global parent creation uses `preparePage`; extra Context checks
  * wrap that port too, or permission evidence has no deadline.
  */
-function requirements(
-  access: Access,
-  extra: readonly Requirement[],
-  deadlineNow: () => number,
-  validate?: (client: Parameters<Access['authorize']>[0], time: AuthoritativeTime) => Promise<boolean>,
-) {
+function requirements(access: Access, extra: readonly Requirement[], deadlineNow: () => number) {
   const preparedAttempts = new WeakMap<CommandAttempt, number>();
   async function prepareAnchors(
     actor: Parameters<NonNullable<Access['prepare']>>[0],
@@ -183,7 +176,6 @@ function requirements(
     await within(deadline, () =>
       withConnection(context.pool, async (client) => {
         const bounded = deadlineClient(client, deadline);
-        if (validate && !(await validate(bounded, attempt.time))) throw new GrantDeniedError();
         for (const check of checks)
           if (!(await access.authorize(bounded, actor, check.action, check.resource, check.evidence, attempt.time)))
             throw new GrantDeniedError();
@@ -242,40 +234,23 @@ export async function createRealm(
   const creator = account(actor).accountId;
   const votes = input.votes === undefined ? undefined : voteMap(input.votes, RealmInputError);
   const body = {
-    spaceId: input.spaceId,
     title: input.title,
     summary: input.summary === undefined ? '' : input.summary,
     visibility: input.visibility,
     contextId: input.contextId,
     ...(votes === undefined ? {} : { votes }),
   };
-  const route = routeOf(body.spaceId);
-  if (route === null) throw new RealmInputError();
+  const kind = 'community.realm.create';
+  const route = anchorRoute(deps.routeKey, `${creator}\n${kind}\n${context.idempotencyKey}`);
   const resource = { route, id: newId(route) },
     revision = newId(route);
-  const available = new WeakMap<AuthoritativeTime, boolean>();
   const inserted = new WeakSet<CommandTransaction>();
-  const combined = requirements(
-    deps.access,
-    [{ action: 'space:manage', resource: { route, id: body.spaceId } }, contextRequirement(body.contextId)],
-    deps.deadlineNow,
-    async (client, time) => {
-      const row = await host.run(client, { route, space: body.spaceId, at: authoritativeTimeValue(time) });
-      const free = !!row && row.realm_id === null;
-      available.set(time, free);
-      return !!row;
-    },
-  );
+  const combined = requirements(deps.access, [contextRequirement(body.contextId)], deps.deadlineNow);
   const creation = {
     async validate(tx: CommandTransaction, target: Readonly<Resource>, time: AuthoritativeTime) {
       if (!inserted.has(tx)) return false;
       const row = await read.run(tx, { route: target.route, id: target.id, at: authoritativeTimeValue(time) });
-      return (
-        row?.inserted_here === true &&
-        row.creator === creator &&
-        row.space_id === body.spaceId &&
-        row.head_revision_id === revision
-      );
+      return row?.inserted_here === true && row.creator === creator && row.head_revision_id === revision;
     },
   };
   const authorization = parentCreationAuthorization({
@@ -294,21 +269,17 @@ export async function createRealm(
   return runCommand(
     deps.pool,
     {
-      ...options(deps, actor, route, 'community.realm.create', body, context),
+      ...options(deps, actor, route, kind, body, context),
       authorization: combined.bound(authorization),
     },
     async (tx, command) => {
       bindRealmDiscoveryCommand(tx);
-      // An authorized receipt replay returns before this slot gate. New attempts
-      // must have observed a free slot at T; the unique key arbitrates contenders.
-      if (!available.get(command.time)) throw new GrantDeniedError();
       metadata(body.title, body.summary, body.visibility, body.contextId);
       const at = authoritativeTimeValue(command.time);
       const storedVotes = votes ?? inheritedVotes;
       await insert.run(tx, {
         route,
         id: resource.id,
-        space: body.spaceId,
         revision,
         at,
         creator,
@@ -321,6 +292,7 @@ export async function createRealm(
         id: resource.id,
         revision,
         predecessor: null,
+        address: null,
         title: body.title,
         summary: body.summary,
         visibility: body.visibility,
@@ -440,6 +412,7 @@ export async function updateRealm(
         id: body.realmId,
         revision,
         predecessor: body.expectedHead,
+        address: previous.address,
         title,
         summary,
         visibility,

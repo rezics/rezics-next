@@ -145,7 +145,7 @@ test('Realm claim keeps current gates, full dates, and independently reachable s
     realmId: orphan.realmId,
     initial: eligible,
     adapter,
-    returnTo: '/spaces/quiet-novel-club',
+    returnTo: '/realms/by-address/quiet-novel-club',
   };
   const view = await mount(createElement(RealmClaimControls, { ...props, ready: false }), 390);
   const requestButton = button(m.realm_claim_request());
@@ -222,7 +222,7 @@ test('Realm claim keeps current gates, full dates, and independently reachable s
       realmId: orphan.realmId,
       initial: missingAdmission,
       adapter: unavailableAdapter,
-      returnTo: '/spaces/quiet-novel-club',
+      returnTo: '/realms/by-address/quiet-novel-club',
     }),
     1280,
   );

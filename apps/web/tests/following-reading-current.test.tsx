@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { deferred, follow, mountFollowing, page, realmId, spaceId } from './helpers/following-reading';
 import type { MineFollow } from '../src/library/mine-following';
-import type { SpaceRead } from '../src/library/following-reading/space-reader';
+import type { SpaceRead } from '../src/library/following-reading/realm-reader';
 
 const ready = (address: string | null, admittedRealm: string | null = realmId): SpaceRead => ({
   subject: 'owner',
@@ -21,13 +21,13 @@ const realmActions = {
 };
 
 function projectedSpace(destination: NonNullable<MineFollow['destination']>): MineFollow {
-  return { ...follow('space'), destination, actions: realmActions };
+  return { ...follow('realm'), destination, actions: realmActions };
 }
 
 test('denied, preparing, unavailable, retired and ready without a destination retain the follow and retry focus', async () => {
   let reads = 0;
   const pending = deferred<SpaceRead>();
-  const h = await mountFollowing(page(follow('space')), async (input) => {
+  const h = await mountFollowing(page(follow('realm')), async (input) => {
     reads++;
     if (reads === 2) return pending.promise;
     return reads === 4 ? ready(null, null) : { ...input, result: { state: reads === 1 ? 'denied' : 'retired' } };
@@ -74,8 +74,8 @@ test('a mixed twenty-row page opens its supplied subject, collection, and space 
   const subject = follow('subject', 'subject-target');
   const collection = follow('collection', 'collection-target');
   const space = {
-    ...follow('space'),
-    destination: { kind: 'space' as const, spaceId, address: 'quiet / reading' },
+    ...follow('realm'),
+    destination: { kind: 'realm' as const, realmId: spaceId, address: 'quiet / reading' },
     actions: {
       status: 'available' as const,
       resourceType: 'community.realm' as const,
@@ -108,7 +108,7 @@ test('a mixed twenty-row page opens its supplied subject, collection, and space 
     const spaceHref = rowFor('space title').querySelector<HTMLAnchorElement>('a')?.getAttribute('href');
     expect(subjectHref).toContain('/subjects/');
     expect(collectionHref).toBe('/en/collections/collection-target');
-    expect(spaceHref).toBe('/en/spaces/quiet%20%2F%20reading');
+    expect(spaceHref).toBe('/en/realms/by-address/quiet%20%2F%20reading');
     expect(spaceHref).not.toContain(spaceId);
     expect(spaceHref).not.toContain(realmId);
     expect(reads).toBe(0);
@@ -121,9 +121,9 @@ test('at 1/10/20 follows initial reads stay zero and only the deliberately inspe
   for (const n of [1, 10, 20]) {
     const pending = deferred<SpaceRead>();
     let reads = 0;
-    const first = projectedSpace({ kind: 'space', spaceId, address: 'current-address' });
+    const first = projectedSpace({ kind: 'realm', realmId: spaceId, address: 'current-address' });
     const h = await mountFollowing(
-      page(...Array.from({ length: n }, (_, i) => (i ? follow('space', `space-${i}`) : first))),
+      page(...Array.from({ length: n }, (_, i) => (i ? follow('realm', `space-${i}`) : first))),
       () => {
         reads++;
         return pending.promise;
@@ -138,7 +138,7 @@ test('at 1/10/20 follows initial reads stay zero and only the deliberately inspe
       const hrefs = [...h.host.querySelectorAll<HTMLAnchorElement>('[role="dialog"] a')].map((link) =>
         link.getAttribute('href'),
       );
-      expect(hrefs).toContain('/en/spaces/current-address');
+      expect(hrefs).toContain('/en/realms/by-address/current-address');
       expect(hrefs).toContain(`/en/realms/${realmId}`);
       expect(h.host.textContent).toContain('Native summary');
       expect(reads).toBe(1);
@@ -152,28 +152,30 @@ test('same-ID fresh observations discard old address/admission; replacement, exp
   const pending = deferred<SpaceRead>();
   let reads = 0;
   const accountPending = deferred<SpaceRead>();
-  const h = await mountFollowing(page(projectedSpace({ kind: 'space', spaceId, address: 'old-address' })), async () =>
-    ++reads === 1
-      ? ready('old-address')
-      : reads === 2
-        ? ready(null, null)
-        : reads === 3
-          ? pending.promise
-          : reads === 4
-            ? ready(null)
-            : accountPending.promise,
+  const h = await mountFollowing(
+    page(projectedSpace({ kind: 'realm', realmId: spaceId, address: 'old-address' })),
+    async () =>
+      ++reads === 1
+        ? ready('old-address')
+        : reads === 2
+          ? ready(null, null)
+          : reads === 3
+            ? pending.promise
+            : reads === 4
+              ? ready(null)
+              : accountPending.promise,
   );
   try {
     await h.inspect(spaceId);
     expect(h.host.querySelector('[role="dialog"] a')?.getAttribute('href')).toContain('old-address');
-    await h.replace(page(projectedSpace({ kind: 'space', spaceId, address: 'new-address' })));
+    await h.replace(page(projectedSpace({ kind: 'realm', realmId: spaceId, address: 'new-address' })));
     expect(h.host.querySelector('[role="dialog"]')).toBeNull();
     await h.inspect(spaceId);
     expect(h.host.querySelector('[role="dialog"] a')).toBeNull();
     expect(h.host.textContent).toContain('No currently readable destination');
     expect(h.host.textContent).not.toContain('old-address');
     await h.inspect(spaceId);
-    await h.replace(page(projectedSpace({ kind: 'space', spaceId, address: 'new-address' })));
+    await h.replace(page(projectedSpace({ kind: 'realm', realmId: spaceId, address: 'new-address' })));
     await h.settle(() => pending.resolve(ready('late-address')));
     expect(h.host.textContent).not.toContain('late-address');
     await h.replace(page(projectedSpace({ kind: 'realm', realmId })));

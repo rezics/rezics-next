@@ -92,13 +92,9 @@ async function fixture() {
     }),
     201,
   );
-  const space = await value<{ space: { spaceId: string } }>(
-    wire(token, '/v1/spaces', 'POST', { title: 'Edition home' }),
-    201,
-  );
   const realm = await value<{ realm: { realmId: string; headRevisionId: string } }>(
     wire(token, '/v1/realms', 'POST', {
-      spaceId: space.space.spaceId,
+
       title: 'Edition realm',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,

@@ -15,7 +15,7 @@ import { readOwnerOriginalActivityPrefix, type OwnerActivitySeek } from './owner
 import { evaluateContinueGroup, readContinueOriginalFacts } from './continue-source.ts';
 import type { ContinuePage, ContinueSubject } from './continue-reads.ts';
 import { readSubjectSummaries, type SubjectSummary } from '../semantic/summaries.ts';
-import type { SpaceSubjectPopulation } from '../content/feed-subject-scope.ts';
+import type { RealmSubjectPopulation } from '../content/feed-subject-scope.ts';
 
 type Snapshot = <T>(read: (client: Pick<PoolClient, 'query'>) => Promise<T>) => Promise<T>;
 const unavailable = () => new ProblemError('dependency_unavailable');
@@ -41,7 +41,7 @@ export async function readContinueOwnerPage(
     cursor?: string;
     view?: 'BASIC' | 'FULL';
     languages?: readonly string[];
-    spacePopulation?: SpaceSubjectPopulation;
+    realmPopulation?: RealmSubjectPopulation;
     kind?: string;
     deadline: number;
     snapshot: Snapshot;
@@ -55,10 +55,10 @@ export async function readContinueOwnerPage(
     query: {
       limit: input.limit,
       source: 'owner-active-state-session',
-      ...(input.spacePopulation
+      ...(input.realmPopulation
         ? {
-            spaceId: input.spacePopulation.observation.spaceId,
-            spaceObservation: JSON.stringify(input.spacePopulation.observation),
+            realmId: input.realmPopulation.observation.realmId,
+            realmObservation: JSON.stringify(input.realmPopulation.observation),
           }
         : {}),
       ...(input.kind === undefined ? {} : { kind: input.kind }),
@@ -112,8 +112,8 @@ export async function readContinueOwnerPage(
     let completed: ContinueSubject[] = [];
     async function selectPopulation(values: readonly ContinueSubject[]) {
       let selected = [...values];
-      if (input.spacePopulation && selected.length) {
-        const members = await input.spacePopulation.contains(selected.map((row) => row.subjectId));
+      if (input.realmPopulation && selected.length) {
+        const members = await input.realmPopulation.contains(selected.map((row) => row.subjectId));
         selected = selected.filter((_row, index) => members[index]);
       }
       if (input.kind !== undefined && selected.length) {
@@ -294,7 +294,7 @@ export async function readContinueOwnerPage(
           throw new ProblemError('semantic_not_ready');
       if (input.view === 'FULL') summaries = finalSummaries;
     }
-    await input.spacePopulation?.finish();
+    await input.realmPopulation?.finish();
     return {
       subjects:
         summaries === null ? shown : shown.map((row) => ({ ...row, subject: summaries.get(row.subjectId) ?? null })),

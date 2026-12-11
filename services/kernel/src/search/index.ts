@@ -47,7 +47,7 @@ export type {
   MixedDiscoveryRequest,
   PublicCollectionDiscoverySummary,
   PublicReviewDiscoverySummary,
-  PublicSpaceDiscoverySummary,
+  PublicRealmDiscoverySummary,
 } from './discovery-api.ts';
 export type { DiscoveryFilterDocument } from '@rezics/filter';
 export type { SerializableContinuation, Source, SourcePage } from './discovery-source-contract.ts';

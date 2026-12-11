@@ -68,7 +68,7 @@ mock.module('@tanstack/react-start/server', () => ({ ...start, getRequest: serve
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const kernel = await import('../src/kernel/client');
 mock.module('../src/kernel/client', () => ({ ...kernel, kernelClient: () => ({}) }));
-mock.module('../src/report/content-actions', () => ({ PostActions: () => null }));
+mock.module('../src/report/content-actions', () => ({ ResourceMoreActions: () => null }));
 mock.module('../src/library/follow-target-control', () => ({ FollowTargetControl: () => null }));
 mock.module('../src/features/pages/subject-reactions', () => ({
   readReactionCounts: async (_client: unknown, id: string) => {

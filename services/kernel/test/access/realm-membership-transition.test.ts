@@ -24,16 +24,6 @@ async function member() {
   const deletion = accountDeletionRuntime(system);
   const persona = await deletion.person();
   const actor = { id: persona.accountId, bearer: persona.bearer };
-  const { space } = await body<{ space: { spaceId: string } }>(
-    await driver.request({
-      actor: fixture.owner,
-      method: 'POST',
-      path: '/v1/spaces',
-      key: JSON.stringify(crypto.randomUUID()),
-      body: { title: 'Membership deletion host' },
-    }),
-    201,
-  );
   const { realm } = await body<{ realm: Realm }>(
     await driver.request({
       actor: fixture.owner,
@@ -41,7 +31,6 @@ async function member() {
       path: '/v1/realms',
       key: JSON.stringify(crypto.randomUUID()),
       body: {
-        spaceId: space.spaceId,
         title: 'Membership deletion Realm',
         visibility: 'public',
         contextId: fixture.contextId,

@@ -17,8 +17,8 @@ import {
   type ReadingScheduleEntry,
   type ReadingScheduleSave,
 } from './reading-schedule';
-import { useSpacePageLifetime } from './space-page-lifetime';
-import { realmPageQuery, spaceQuery } from './space-queries';
+import { useRealmPageLifetime } from './realm-page-lifetime';
+import { realmPageQuery, addressedRealmQuery } from './realm-queries';
 
 export function ReadingScheduleView({
   schedule,
@@ -127,7 +127,7 @@ export function ReadingScheduleEditor({
   schedule: ReadingScheduleEntry[];
 }) {
   const heading = useId();
-  const lifetime = useSpacePageLifetime();
+  const lifetime = useRealmPageLifetime();
   const queryClient = useQueryClient();
   const router = useRouter();
   const { subject, csrfToken } = application.session;
@@ -175,8 +175,8 @@ export function ReadingScheduleEditor({
   async function refresh() {
     const target = lifetime?.admission.target;
     const query =
-      target?.kind === 'space'
-        ? spaceQuery(target.address, locale, 'session')
+      target?.kind === 'address'
+        ? addressedRealmQuery(target.address, locale, 'session')
         : realmPageQuery(realmId, locale, 'session');
     await queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true });
     await router.invalidate();

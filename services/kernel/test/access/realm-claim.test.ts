@@ -10,7 +10,6 @@ import governance from '../../src/access/platform-governance.json';
 import { NATIVE_CONTAINER_ACTIONS } from '../../src/community/actions.ts';
 import { requestRealmClaim } from '../../src/community/realm-continuity.ts';
 import { createRealm } from '../../src/community/realm.ts';
-import { createSpace } from '../../src/community/space.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import {
@@ -42,11 +41,10 @@ async function clock(at: Date) {
 /** Only native fixture state is seeded. Requests and approvals use their owning commands. */
 async function orphan(early = false) {
   await clock(new Date());
-  const space = await createSpace(deps(), competingClaimant(), { title: 'Claim host' }, context());
   const realm = await createRealm(
     deps(),
     competingClaimant(),
-    { spaceId: space.value.spaceId, title: 'Claim community', visibility: 'public', contextId: GLOBAL_CONTEXT },
+    { title: 'Claim community', visibility: 'public', contextId: GLOBAL_CONTEXT },
     context(),
   );
   const realmId = realm.value.realmId;

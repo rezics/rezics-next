@@ -102,7 +102,7 @@ export const FIRST_PUBLIC_SCOPE_PATHS = [
   },
   {
     id: 'W29',
-    job: 'Board → thread → post or reply → current native conversation and history',
+    job: 'Global discussions → thread → post or reply → current native conversation and history',
     auth: 'mixed',
   },
   {

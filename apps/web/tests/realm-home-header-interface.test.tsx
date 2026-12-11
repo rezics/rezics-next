@@ -23,7 +23,7 @@ import { getLocale, setLocale } from '../src/paraglide/runtime.js';
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { loadSpacePage } = await import('../src/community/space');
+const { loadRealmPage } = await import('../src/community/realm-page-model');
 const require = createRequire(import.meta.url);
 const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
 
@@ -122,7 +122,7 @@ async function load(state: State = 'available', suppliedDescription = descriptio
       { preconnect: fetch.preconnect },
     ),
   });
-  const page = await loadSpacePage(
+  const page = await loadRealmPage(
     client,
     new Request(`https://site.test/en${appearancePath}`),
     {},
@@ -232,7 +232,7 @@ test('same-Realm headers have independent associations and supplied children', a
       m.realm_join(),
       m.realm_leave(),
       m.community_manage(),
-      m.space_setup_entry(),
+      m.realm_setup_entry(),
       m.realm_appearance_heading(),
     ])
       expect(view.html).not.toContain(label);
@@ -328,7 +328,7 @@ test('a readable orphan retains public content and no inferred join, management 
       m.realm_join(),
       m.realm_leave(),
       m.community_manage(),
-      m.space_setup_entry(),
+      m.realm_setup_entry(),
       m.realm_appearance_heading(),
     ])
       expect(view.html).not.toContain(label);

@@ -287,8 +287,15 @@ describe('Storybook catalogue', () => {
     ] as const) {
       expect(entries[`zones-${family}--catalogue`]).toMatchObject({ title: `Zones/${title}`, name: 'Catalogue' });
     }
-    for (const id of ['realms-readers-across-languages--boards', 'realms-readers-across-languages--catalogue']) {
+    for (const id of ['realms-readers-across-languages--categories', 'realms-readers-across-languages--catalogue']) {
       expect(entries[id], id).toMatchObject({ title: 'Realms/Realm - Readers Across Languages' });
+    }
+    for (const id of [
+      'realms-readers-across-languages--boards',
+      'pages-community-realm-board--board-signed-out',
+      'pages-community-realm-board--board-signed-in',
+    ]) {
+      expect(entries[id], id).toBeUndefined();
     }
 
     const cardDocs = 'discovery-directories-discovery-card--docs';

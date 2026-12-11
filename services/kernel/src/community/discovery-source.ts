@@ -13,17 +13,15 @@ import { readPartition } from '../partition/partition.ts';
 import type { Access, AccessClient } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { realmReadEligibility } from './realm-read.ts';
-import { spaceReadEligibility } from './space-read.ts';
 import read from './discovery-source-read.sql';
 
 /** Original qualification evidence only. This is not a current disclosure/fence decision. */
 export type RealmDiscoveryBinding = Readonly<{
   realmId: string;
-  spaceId: string;
   realmEpoch: string;
 }>;
 
-/** Released exact Realm and host reads at the originating command's T. Anonymous
+/** Released exact Realm reads at the originating command's T. Anonymous
  * Access checks are independent of the initiating account's grants/membership.
  * Never call while holding a source command transaction or another home.
  */
@@ -56,28 +54,7 @@ export async function prepareRealmDiscoverySource(
     },
     discoveryReadLifetimeOptions(realmPartition),
   );
-  if (!current) return null;
-  const spaceRoute = routeOf(current.space_id);
-  if (spaceRoute === null) return null;
-  const space = { route: spaceRoute, id: current.space_id };
-  const spaceCheck = await accessCheck(
-    deps.access,
-    { kind: 'anonymous' },
-    'space:read',
-    { ...space, eligibility: spaceReadEligibility(space) },
-    context,
-  );
-  const spacePartition = partitionOf(spaceRoute);
-  const readable = await withBoundedReadConnection(
-    deps.pool,
-    deadline,
-    async (client) => {
-      const partition = await readPartition(client, spacePartition);
-      return !!partition && partition.writeState !== 'moved' && (await spaceCheck(client, time));
-    },
-    discoveryReadLifetimeOptions(spacePartition),
-  );
-  return readable ? Object.freeze({ realmId, spaceId: current.space_id, realmEpoch: current.realm_epoch }) : null;
+  return current ? Object.freeze({ realmId, realmEpoch: current.realm_epoch }) : null;
 }
 
 // These operations consume committed Content evidence. They never authorize a
@@ -116,7 +93,7 @@ function discoveryReadLifetimeOptions(partitionNo: number) {
 }
 
 /** Same-home container writers can read this exact binding in their own command.
- * Space/Realm lifecycle owners must advance the epoch/generation atomically with
+ * The Realm lifecycle owner must advance the epoch/generation atomically with
  * removal/restoration, retaining Context. This API never opens another home.
  */
 export async function readRealmDiscoveryEpoch(tx: CommandTransaction, realmId: string) {
@@ -128,7 +105,7 @@ export async function readRealmDiscoveryEpoch(tx: CommandTransaction, realmId: s
 
 export type RealmDiscoveryGate = Readonly<{ realm_epoch: string; generation: string; settled: boolean }>;
 /** Later disclosure also requires matching aggregate generation, original epoch,
- * active explicit-public Realm and independent anonymous-readable active Space.
+ * active explicit-public Realm with current anonymous read authority.
  */
 export async function readRealmDiscoveryGate(
   client: AccessClient,
@@ -290,7 +267,6 @@ export async function projectDiscoveryOutcome(
           thread_id: contribution.threadId,
           board_id: contribution.boardId,
           creation_day: contribution.creationDay,
-          space_id: contribution.spaceId,
           source_version: contribution.sourceVersion,
           contributing: contribution.contributing,
         }));
@@ -348,7 +324,6 @@ export async function projectDiscoveryStart(pool: Pool, delta: DiscoveryDelta, d
       thread_id: source.threadId,
       board_id: source.boardId,
       creation_day: source.creationDay,
-      space_id: source.spaceId,
       source_version: source.sourceVersion,
       contributing: source.contributing,
     });

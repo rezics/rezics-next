@@ -2,12 +2,17 @@
 
 Software, Games, Zones and Realms share one discovery home. The Zone definition supplies the featured
 carousel, daily pick, catalogue link, ranked lists, topic shelves and both feature sections. The first
-tab group defaults to Trending and also includes Popular, New and Updated. Each tab shows twelve
-items in its own authored fixture order and opens that list's full sample route. The tab selection and
-the collection selection are independent URL parameters.
+tab group defaults to Trending and also includes Popular, New and Updated. Each tab keeps its authored order
+and links to the full sample route. Software uses a paged grid with two columns in narrow containers, three in
+wide containers, and at most three rows. Its ranked and collection tabs keep their selection and page in
+independent URL parameters.
 
-Books shares the lead and tab structure. Its catalogue shortcut leads to All Books, and the four tabs use
-the shared fixed-length `CoverRow` for portrait cards. Below the tabs, compact topic links open scoped catalogues, a themed selection pairs three covers with its
+Books uses the shared carousel with a standalone portrait cover beside the title, author and synopsis at phone
+and desktop widths. Its catalogue shortcut leads to All Books. The tabs use the same paged grid as Software,
+with two rows on phones and up to three on wide screens. The grid shows one batch at a time and its Previous
+and Next buttons sit above the cards. The document owns vertical scrolling. Titles show up to two lines and
+retain their full accessible names. Covers remain up to 7 rem wide.
+Below the tabs, compact topic links open scoped catalogues, a themed selection pairs six covers with its
 editorial rationale, and the reading sections distinguish chapter entry notes from the classics guide. The reusable
 [`BookCard`](../../books/book-card.tsx) keeps a 5:7 cover frame in both tiles and compact reading rows. Scoped work visits
 return to the issuing list or home section. The preview catalogue uses the shared filter form, numbered navigation
@@ -24,9 +29,17 @@ Each sample sets light and dark palettes for the whole shell content pane, inclu
 the centred grid. Cards have their own surface fill and use focus outlines for keyboard navigation.
 The shell header and left rail use the existing site palette. [Reddit community](https://www.reddit.com/r/SoraNoOtoshimono/)
 
-The Books preview uses sourced classic works. The other discovery homes use fictional fixtures. All run inside the Web
-application shell on development-only preview routes. The Zone Directory and Realm Directory stories also exercise
-the installed directory reads in their Public Home and Catalogue cases.
+The Books preview combines four sourced classics, 240 fictional subjects from the shared collection showcase,
+and 264 generated Book Zone titles. The homepage follows the featured carousel and daily pick with a two-row
+discovery grid, topic carousel, serial activity, two-row completed grid, thematic lists, reading guides and
+reader reviews. Discovery tabs sort by seven-day reading growth, seven-day readers, catalogue entry date or
+latest chapter publication. Completed tabs filter by serial completion before sorting by completion date,
+rating or seven-day readers. Chapter events can be read in place, and the catalogue and full shelves page their
+results. The generated fixtures include 112 original typographic covers and provide dated chapters, ratings,
+readership, long titles and sparse cover and author data. Every title opens its own Book overview. The other
+discovery homes use fictional fixtures. All run inside the Web application shell on development-only preview
+routes. The Zone Directory and Realm Directory stories also exercise the installed directory reads in their
+Public Home and Catalogue cases.
 
 ## Navigation
 
@@ -64,9 +77,9 @@ desktop scope in Software until a verified REZICS Desktop destination is availab
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Browse related pages in a Zone                                   | The real `/zones/:id` and `/zones/:id/*` routes use `ZoneShell`. Anime, Manga, Books and Games candidate stories exercise those routes with development fixtures. All five editorial previews and the contribution provenance story now use the same secondary navigation renderer. | Landed in this batch. The shell module owns presentation modes and the responsive menu. Module 03 supplies destinations, grouping and return context.                                                                                                                   |
 | Browse and open a recommended entry                              | Editorial Games, Software, Zones and Realms use the row from `DiscoveryCard`. The native Zone directory and admitted Zone directory role use the tile. The native Realm directory and Search use the same row through `RealmDiscoverySection`.                                      | Landed in this batch. Home shelves keep their authored order and scoped sample links. The public directories keep their own filters, destinations, empty responses and continuation. The featured gallery and daily pick have separate media and description contracts. |
-| Explore a themed Book selection                                  | `SampleBookCard` adapts the sample work to `BookCard` on ranked tabs, topic results, the themed home selection and compact reading notes. The public `/books` mounts `BookCataloguePage`. The Books candidate Zone uses the configured renderer and its admitted catalogue.         | The ranked tabs and native publication shelf use the shared `CoverRow` (module 01). Books supplies its finite order, previous and next labels, and exact Zone return links.                                                                                             |
+| Explore a themed Book selection                                  | `SampleBookCard` adapts the sample work to `BookCard` on ranked tabs, topic results, the themed home selection and compact reading notes. The public `/books` mounts `BookCataloguePage`. The Books candidate Zone uses the configured renderer and its admitted catalogue.         | The editorial tabs use `DiscoveryGrid`. The native publication shelf uses the shared `CoverRow` (module 01). Books supplies the ordered records and scoped destinations.                                                                                                |
 | Refine or continue a catalogue                                   | Configured Anime and Manga homes author several scoped `TypeList` sections. Configured Games uses `TypeList` on its home; add-ons and releases are authored guides. The editorial `SampleCataloguePage` and `SampleEntries` filter bounded fixture arrays in development.           | Module 04 owns the shared filter form, result window and numbered navigation used by previews. Configured Zone and directory routes keep their authorized result windows, retry and opaque continuation. Module 03 owns the preview selection and return fragments.     |
-| Move from a Realm or Space home to works, boards or publications | Both `/realms/:id` and `/spaces/:address` use `SpacePage`, with a shared Realm header, linked page views, scoped Catalogue and native shelves. A Realm with a canonical Space address may redirect to that route.                                                                   | The Home feed links to admitted discussions. Categories and Publications retain their own native cursor and focus return, and the Catalogue view opens the scoped works. Search (module 04) owns the scoped results overlay.                                            |
+| Move from a Realm or Space home to works, boards or publications | Both `/realms/:id` and `/spaces/:address` use `RealmPage`, with a shared Realm header, linked page views, scoped Catalogue and native shelves. A Realm with a canonical Space address may redirect to that route.                                                                   | The Home feed links to admitted discussions. Categories and Publications retain their own native cursor and focus return, and the Catalogue view opens the scoped works. Search (module 04) owns the scoped results overlay.                                            |
 
 ## Editorial settings stories
 

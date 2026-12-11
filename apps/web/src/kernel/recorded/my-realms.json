@@ -9,7 +9,6 @@
         "avatar": { "state": "none", "value": null },
         "banner": { "state": "none", "value": null },
         "destination": { "kind": "realm", "realmId": "01a1b8b8-36d8-763b-897a-3304344f480d" },
-        "spaceId": "01a1b8b8-36ba-72b4-a3ce-330402b84a66",
         "viewer": {
           "readability": "allowed",
           "membership": {

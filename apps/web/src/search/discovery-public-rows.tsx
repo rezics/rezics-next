@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ReviewContextDetails } from './review-context-details';
 import { localizedLabel, SubjectMeta } from './results';
-import { SpaceEntryAvatar } from './space-entry/presentation';
+import { RealmEntryAvatar } from './realm-entry/presentation';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Cover } from '@rezics/ui/cover';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -9,8 +9,8 @@ import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { coverSrc } from '../media/cover-src';
 import { subjectHref, type SubjectHrefInput } from '../subject/subject-href';
-import { discoveryCollectionHref, discoveryReviewHref, discoverySpaceHref } from './discovery-public-links';
-import type { PublicCollectionSummary, PublicDiscoveryHit, PublicReviewSummary, PublicSpaceSummary } from './discovery';
+import { discoveryCollectionHref, discoveryReviewHref, discoveryRealmHref } from './discovery-public-links';
+import type { PublicCollectionSummary, PublicDiscoveryHit, PublicReviewSummary, PublicRealmSummary } from './discovery';
 
 function options(locale: string) {
   return { locale: locale as Locale };
@@ -255,7 +255,7 @@ function ReviewRow({
   );
 }
 
-function SpaceRow({
+function RealmRow({
   id,
   summary,
   kind,
@@ -263,21 +263,20 @@ function SpaceRow({
   actions,
 }: {
   id: string;
-  summary: PublicSpaceSummary;
+  summary: PublicRealmSummary;
   actions?: ReactNode;
   kind: string;
   locale: string;
 }) {
-  const realmTitle = summary.realm?.title;
   return (
     <ContentItem
       as="div"
-      data-discovery-space={id}
-      data-discovery-personal-row={JSON.stringify(['community', 'space', id])}
+      data-discovery-realm={id}
+      data-discovery-personal-row={JSON.stringify(['community', 'realm', id])}
       title={summary.presentation?.identity.name ?? summary.title}
       visual={
         summary.presentation ? (
-          <SpaceEntryAvatar
+          <RealmEntryAvatar
             key={JSON.stringify(summary.presentation)}
             presentation={summary.presentation}
             locale={locale}
@@ -285,21 +284,9 @@ function SpaceRow({
         ) : undefined
       }
       actions={actions}
-      href={discoverySpaceHref(summary.address, locale)}
-      context={
-        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-          <span>{kind}</span>
-          {summary.realm ? (
-            <span>{realmTitle ?? m.space_realm_heading({}, options(locale))}</span>
-          ) : (
-            <span>{m.search_space_standalone({}, options(locale))}</span>
-          )}
-          {summary.presentation?.identity.kind === 'realm' && summary.presentation.identity.name !== summary.title ? (
-            <span>{summary.title}</span>
-          ) : null}
-        </span>
-      }
-      metadata={<span className="break-all">{summary.address}</span>}
+      href={discoveryRealmHref(id, summary.address, locale)}
+      context={<span>{kind}</span>}
+      metadata={summary.address ? <span className="break-all">{summary.address}</span> : undefined}
       preview={summary.summary ? <p className="line-clamp-2 break-words">{summary.summary}</p> : undefined}
     />
   );
@@ -349,7 +336,7 @@ export function DiscoveryPublicRow({
           targetTypes={targetTypes}
         />
       );
-    case 'space':
-      return <SpaceRow id={id} summary={summary.value} kind={kind} locale={locale} actions={actions} />;
+    case 'realm':
+      return <RealmRow id={id} summary={summary.value} kind={kind} locale={locale} actions={actions} />;
   }
 }

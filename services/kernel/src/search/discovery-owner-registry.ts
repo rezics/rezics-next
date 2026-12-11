@@ -45,10 +45,10 @@ const DISCOVERY_OWNER_METADATA = {
       'zh-Hant': '評論',
     },
   },
-  space: {
+  realm: {
     labels: {
-      de: 'Spaces',
-      en: 'Spaces',
+      de: 'Realms',
+      en: 'Realms',
       es: 'Espacios',
       fr: 'Espaces',
       ja: 'スペース',
@@ -93,7 +93,7 @@ const scopeRows = (
        ${includeRankHint ? bookRankHintColumn : ''}
        ARRAY(SELECT p.owner FROM search.discovery_population p
              WHERE (p.partition_no,p.prefix,p.generation)=(g.partition_no,g.prefix,g.generation)
-               AND p.owner IN ('collection','review','space') ORDER BY p.owner) AS "metadataKinds"
+               AND p.owner IN ('collection','review','realm') ORDER BY p.owner) AS "metadataKinds"
 FROM search.discovery_generation g
 WHERE g.partition_no=0 AND g.prefix=$1 AND ${selection}
 ORDER BY (g.state='active') DESC,g.generation DESC LIMIT 2`;
@@ -219,7 +219,7 @@ function bindDiscoveryOwnerAdapters(
   const ownerAdapters: DiscoveryOwnerAdapterSlots = Object.freeze({
     collection: available.has('collection') ? producers.ownerAdapters.collection : unavailable,
     review: available.has('review') ? producers.ownerAdapters.review : unavailable,
-    space: available.has('space') ? producers.ownerAdapters.space : unavailable,
+    realm: available.has('realm') ? producers.ownerAdapters.realm : unavailable,
   });
   return { ownerAdapters, metadataProducers, capabilityWitnesses };
 }

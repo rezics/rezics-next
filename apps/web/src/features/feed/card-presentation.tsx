@@ -23,15 +23,15 @@ import { threadLocation } from '../../threads/thread-href';
 import { LanguageTag } from '../pages/values';
 import { TextContentPreview } from './content-preview';
 
-export type FeedCardKind = 'work' | 'subject' | 'discussion' | 'reply' | 'review' | 'collection' | 'account' | 'space';
+export type FeedCardKind = 'work' | 'subject' | 'discussion' | 'reply' | 'review' | 'collection' | 'account' | 'realm';
 
 /** Classify admitted fields only. A catalogue Subject is not necessarily a creative work. */
 export function feedCardKind(item: FeedItem): FeedCardKind {
   switch (item.destination.kind) {
     case 'collection':
       return 'collection';
-    case 'space':
-      return 'space';
+    case 'realm':
+      return 'realm';
     case 'account':
       return 'account';
     case 'post':
@@ -51,7 +51,7 @@ const kindIcons = {
   review: MessageSquareQuoteIcon,
   collection: LibraryBigIcon,
   account: CircleUserRoundIcon,
-  space: BoxesIcon,
+  realm: BoxesIcon,
 };
 
 export function feedCardKindLabel(kind: FeedCardKind, locale: string): string {
@@ -71,8 +71,8 @@ export function feedCardKindLabel(kind: FeedCardKind, locale: string): string {
       return m.library_following_kind_collection({}, options);
     case 'account':
       return m.home_card_kind_account({}, options);
-    case 'space':
-      return m.library_following_kind_space({}, options);
+    case 'realm':
+      return m.library_following_kind_realm({}, options);
   }
 }
 

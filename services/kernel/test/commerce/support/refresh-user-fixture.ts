@@ -245,9 +245,7 @@ export async function refreshUserFixture(provider?: ReturnType<typeof startFakeS
     if (response.status !== 201) throw new Error(`Create ${path}: ${response.status} ${await response.text()}`);
     return response.json();
   }
-  const { space } = await create<{ space: { spaceId: string } }>('/v1/spaces', { title: 'Refresh fixture space' });
   const { realm } = await create<{ realm: { realmId: string } }>('/v1/realms', {
-    spaceId: space.spaceId,
     title: 'Refresh fixture Realm',
     contextId: GLOBAL_CONTEXT,
     visibility: 'public',

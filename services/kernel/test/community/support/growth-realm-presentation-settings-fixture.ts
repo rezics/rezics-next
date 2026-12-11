@@ -95,7 +95,6 @@ export async function presentationSettingsFixture(options?: Parameters<typeof cr
       post,
       postHead: later.value.post.revisionId as string,
       head: realm.value.realm.headRevisionId as string,
-      spaceId: realm.value.realm.spaceId as string,
       presentation: { ...empty, rules: pin } as Presentation,
     };
   }
@@ -138,9 +137,7 @@ export async function presentationSettingsFixture(options?: Parameters<typeof cr
     const postRoute = routeOf(s.postId)!;
     const row = async (table: string, idColumn: string, id: string, atRoute: number) =>
       (await db.admin.query(`SELECT * FROM ${table} WHERE route=$1 AND ${idColumn}=$2`, [atRoute, id])).rows[0]!;
-    const space = await row('community.space', 'space_id', s.spaceId, route);
-    const [spaceRevision, realm, realmRevision, revision] = await Promise.all([
-      row('community.space_revision', 'revision_id', space.head_revision_id, route),
+    const [realm, realmRevision, revision] = await Promise.all([
       row('community.realm', 'realm_id', s.realmId, route),
       row('community.realm_revision', 'revision_id', s.head, route),
       row('content.revision', 'revision_id', s.postHead, postRoute),
@@ -164,16 +161,10 @@ export async function presentationSettingsFixture(options?: Parameters<typeof cr
           seededIds.push(revisionId);
           return { 'community.realm_revision': [{ ...realmRevision, revision_id: revisionId, predecessor: previous }] };
         }
-        const spaceId = newId(route),
-          realmId = newId(route),
-          spaceHead = newId(route);
+        const realmId = newId(route);
         seededIds.push(realmId);
         return {
-          'community.space': [{ ...space, space_id: spaceId, head_revision_id: spaceHead }],
-          'community.space_revision': [
-            { ...spaceRevision, space_id: spaceId, revision_id: spaceHead, predecessor: null },
-          ],
-          'community.realm': [{ ...realm, realm_id: realmId, space_id: spaceId, head_revision_id: revisionId }],
+          'community.realm': [{ ...realm, realm_id: realmId, head_revision_id: revisionId }],
           'community.realm_revision': [
             { ...realmRevision, realm_id: realmId, revision_id: revisionId, predecessor: null, presentation: empty },
           ],

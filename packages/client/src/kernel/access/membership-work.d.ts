@@ -37,7 +37,7 @@ type Options = {
     authorize?: MembershipAuthorization;
     access?: Access;
     realm?: RealmMembershipCommands;
-    removeMembershipFollow?: (tx: CommandTransaction, accountId: string, spaceId: string) => Promise<CommandEvent | null>;
+    removeMembershipFollow?: (tx: CommandTransaction, accountId: string, realmId: string) => Promise<CommandEvent | null>;
     sessionRevocation?: CommittedSessionRevocationWorkflow;
 };
 /** Native Access-only ports. Direct component construction defers approval

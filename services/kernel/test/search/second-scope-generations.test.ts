@@ -67,7 +67,7 @@ test('a registered kind from an owner without a generation producer remains expl
         { kind: 'subject', owner: 'semantic' },
         { kind: 'collection', owner: 'commerce' },
         { kind: 'review', owner: 'content' },
-        { kind: 'space', owner: 'content' },
+        { kind: 'realm', owner: 'content' },
       ],
       SECOND_SCOPE_PUBLIC_METADATA_KINDS,
     );
@@ -76,11 +76,11 @@ test('a registered kind from an owner without a generation producer remains expl
   }
 
   expect(error).toBeInstanceOf(DiscoveryProducerCoverageError);
-  expect(error).toMatchObject({ missingKinds: [], unsupportedKinds: ['collection', 'review', 'space'] });
+  expect(error).toMatchObject({ missingKinds: [], unsupportedKinds: ['collection', 'review', 'realm'] });
 });
 
 test('metadata producer absence and readiness omit only that kind from generation requirements', async () => {
-  const producer = (kind: 'collection' | 'review' | 'space', readiness: unknown) =>
+  const producer = (kind: 'collection' | 'review' | 'realm', readiness: unknown) =>
     ({
       kind,
       owner: kind === 'collection' ? 'commerce' : 'content',
@@ -96,7 +96,7 @@ test('metadata producer absence and readiness omit only that kind from generatio
     availableKinds: ['collection'],
     omittedKinds: [
       { kind: 'review', state: 'preparing' },
-      { kind: 'space', state: 'unavailable' },
+      { kind: 'realm', state: 'unavailable' },
     ],
     witnesses: {},
   });
@@ -114,7 +114,7 @@ test('metadata producer absence and readiness omit only that kind from generatio
 });
 
 test('query registration omits unavailable kinds and waits for the published generation', async () => {
-  const producer = (kind: 'collection' | 'review' | 'space', readiness: unknown) =>
+  const producer = (kind: 'collection' | 'review' | 'realm', readiness: unknown) =>
     ({
       kind,
       owner: kind === 'collection' ? 'commerce' : 'content',
@@ -124,15 +124,15 @@ test('query registration omits unavailable kinds and waits for the published gen
     ownerAdapters: {
       collection: { readiness: 'ready', adapter: {} },
       review: { readiness: 'ready', adapter: {} },
-      space: { readiness: 'ready', adapter: {} },
+      realm: { readiness: 'ready', adapter: {} },
     },
     metadataProducers: {
       collection: producer('collection', 'ready'),
       review: producer('review', 'unavailable'),
-      space: producer('space', {
+      realm: producer('realm', {
         state: 'ready',
-        generation: 'space-A',
-        cut: 'space-cut-A',
+        generation: 'realm-A',
+        cut: 'realm-cut-A',
         capabilities: { context: 'connected', media: 'connected', exposure: 'connected', 'source-fence': 'connected' },
       }),
     },
@@ -142,9 +142,9 @@ test('query registration omits unavailable kinds and waits for the published gen
   expect(Object.keys(resolved.metadataProducers)).toEqual(['collection']);
   expect(resolved.omittedKinds).toMatchObject([
     { id: 'review', state: 'unavailable' },
-    { id: 'space', state: 'preparing' },
+    { id: 'realm', state: 'preparing' },
   ]);
-  expect(resolved.ownerAdapters.space).toEqual({ readiness: 'unavailable' });
+  expect(resolved.ownerAdapters.realm).toEqual({ readiness: 'unavailable' });
 });
 
 test('Book registration overlaps native observations and keeps the published directory order', async () => {
@@ -154,15 +154,15 @@ test('Book registration overlaps native observations and keeps the published dir
   const releaseSpace = Promise.withResolvers<void>();
   const witness = {
     state: 'ready',
-    generation: 'space-A',
-    cut: 'space-cut-A',
+    generation: 'realm-A',
+    cut: 'realm-cut-A',
     capabilities: { context: 'connected', media: 'connected', exposure: 'connected', 'source-fence': 'connected' },
   } as const;
   const producers = {
     ownerAdapters: {
       collection: { readiness: 'ready', adapter: {} },
       review: { readiness: 'ready', adapter: {} },
-      space: { readiness: 'ready', adapter: {} },
+      realm: { readiness: 'ready', adapter: {} },
     },
     metadataProducers: {
       collection: {
@@ -182,8 +182,8 @@ test('Book registration overlaps native observations and keeps the published dir
           return 'preparing';
         },
       },
-      space: {
-        kind: 'space',
+      realm: {
+        kind: 'realm',
         owner: 'content',
         async readiness(purpose: unknown) {
           expect(purpose).toBe('population');
@@ -196,7 +196,7 @@ test('Book registration overlaps native observations and keeps the published dir
   } as unknown as DiscoveryProducerEntry;
 
   let published = false;
-  const read = resolveDiscoveryOwnerAdapters(producers, ['space'], 'population', 'overlap').then((resolution) => {
+  const read = resolveDiscoveryOwnerAdapters(producers, ['realm'], 'population', 'overlap').then((resolution) => {
     published = true;
     return resolution;
   });
@@ -216,9 +216,9 @@ test('Book registration overlaps native observations and keeps the published dir
     await read;
   }
   const resolved = await read;
-  expect(Object.keys(resolved.metadataProducers)).toEqual(['space']);
-  expect(resolved.capabilityWitnesses).toEqual({ space: witness });
-  expect(resolved.capabilityWitnesses.space).not.toBe(witness);
+  expect(Object.keys(resolved.metadataProducers)).toEqual(['realm']);
+  expect(resolved.capabilityWitnesses).toEqual({ realm: witness });
+  expect(resolved.capabilityWitnesses.realm).not.toBe(witness);
   expect(resolved.omittedKinds).toMatchObject([
     { id: 'review', state: 'preparing' },
     { id: 'collection', state: 'preparing' },
@@ -249,7 +249,7 @@ test('default native owner readers register through the canonical slots without 
 
   expect(registry.getOwnerAdapter('collection').owner).toBe('commerce');
   expect(registry.getOwnerAdapter('review').owner).toBe('content');
-  expect(registry.getOwnerAdapter('space').owner).toBe('content');
+  expect(registry.getOwnerAdapter('realm').owner).toBe('content');
   await expect(allocateDiscovery(pool, 'search', registry, SECOND_SCOPE_PUBLIC_METADATA_KINDS)).rejects.toBeInstanceOf(
     DiscoveryProducerCoverageError,
   );
@@ -272,7 +272,7 @@ test('default review population stays unready when the source has only the legac
   expect(await producers.metadataProducers.review?.readiness()).toBe('unavailable');
 });
 
-test('the installed Space capability survives JSON and cannot bind another physical target or producer epoch', async () => {
+test('the installed Realm capability survives JSON and cannot bind another physical target or producer epoch', async () => {
   let producerGeneration = 'native-A';
   let producerComplete = true;
   let binding: DiscoveryCapabilityBinding;
@@ -310,9 +310,9 @@ test('the installed Space capability survives JSON and cannot bind another physi
     access: {} as never,
     reviewSource: {} as never,
   });
-  const producers = { space: entry.metadataProducers.space! };
+  const producers = { realm: entry.metadataProducers.realm! };
   const witnesses = await discoveryCapabilityWitnesses(producers);
-  expect(witnesses.space).toMatchObject({ state: 'ready', capabilities: { 'source-fence': 'connected' } });
+  expect(witnesses.realm).toMatchObject({ state: 'ready', capabilities: { 'source-fence': 'connected' } });
   const target = { prefix: 'search', generation: 1, uuid: 'physical-A', incarnation: 'allocation-A' };
   binding = JSON.parse(
     JSON.stringify({
@@ -330,14 +330,14 @@ test('the installed Space capability survives JSON and cannot bind another physi
   const replacement = await discoveryCapabilityWitnesses(producers);
   expect(discoveryCapabilityMatches(target, binding, replacement)).toBe(false);
   // Numeric positions can return to the old value; the replaced epoch still differs.
-  expect(replacement.space?.cut).toBe(witnesses.space?.cut);
-  expect(replacement.space?.generation).not.toBe(witnesses.space?.generation);
+  expect(replacement.realm?.cut).toBe(witnesses.realm?.cut);
+  expect(replacement.realm?.generation).not.toBe(witnesses.realm?.generation);
 
   producerGeneration = 'native-A';
-  const retained = { ...target, state: 'populating', kinds: ['space'], capability: binding };
+  const retained = { ...target, state: 'populating', kinds: ['realm'], capability: binding };
   await assertDiscoveryCapabilityBinding(pool, retained, producers);
   producerComplete = false;
-  const omitted = { unsupportedKinds: ['space'] };
+  const omitted = { unsupportedKinds: ['realm'] };
   await expect(assertDiscoveryCapabilityBinding(pool, retained, producers)).rejects.toMatchObject(omitted);
   await expect(assertDiscoveryCapabilityBinding(pool, target, producers)).rejects.toMatchObject(omitted);
   await expect(assertDiscoveryCapabilityBinding(pool, retained, {})).rejects.toMatchObject(omitted);

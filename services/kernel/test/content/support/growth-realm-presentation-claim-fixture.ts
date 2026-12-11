@@ -65,12 +65,8 @@ export async function growthRealmPresentationClaimFixture() {
   const sha256 = createHash('sha256').update(bytes).digest('hex');
 
   async function createRealm(label: string, visibility: 'public' | 'protected' = 'public'): Promise<GrowthRealm> {
-    const host = await base.checked('POST', '/v1/spaces', {
-      title: `${label} host`,
-      summary: `${label} host`,
-    });
     const created = await base.checked('POST', '/v1/realms', {
-      spaceId: host.space.spaceId,
+
       title: label,
       summary: `${label} settings`,
       visibility,
@@ -218,9 +214,9 @@ export async function growthRealmPresentationClaimFixture() {
       hotPartition,
       hotShare: 1,
       rows({ route: placementRoute, ordinal }) {
-        const spaceId = newId(placementRoute);
+
         const realmId = newId(placementRoute);
-        const spaceRevisionId = newId(placementRoute);
+
         const realmRevisionId = newId(placementRoute);
         const mediaId = newId(placementRoute);
         const transactionId = randomUUID();
@@ -228,33 +224,12 @@ export async function growthRealmPresentationClaimFixture() {
         const position = positionBase + ordinal + 1;
         const response = { realmId, revisionId: realmRevisionId };
         return {
-          'community.space': [
-            {
-              route: placementRoute,
-              space_id: spaceId,
-              state: 'active',
-              head_revision_id: spaceRevisionId,
-              created_at: at,
-              creator: actor.accountId,
-            },
-          ],
-          'community.space_revision': [
-            {
-              route: placementRoute,
-              space_id: spaceId,
-              revision_id: spaceRevisionId,
-              predecessor: null,
-              title: name,
-              summary: '',
-              created_at: at,
-              author: actor.accountId,
-            },
-          ],
+
           'community.realm': [
             {
               route: placementRoute,
               realm_id: realmId,
-              space_id: spaceId,
+
               state: 'active',
               visibility: 'public',
               context_id: GLOBAL_CONTEXT,

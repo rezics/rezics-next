@@ -4,7 +4,7 @@ import { REVIEW_CONTEXT_LIMITS } from '../../review-context.ts';
 import { workContextBytes, WORK_CONTEXT_LIMITS } from '../../work-context.ts';
 import { FollowDiscoverySchema } from '../../collection-context-http.ts';
 import { SearchFreshnessSchema } from '../../search-context.ts';
-import { SpaceEntryPageSchema } from '../../../community/space-discovery-entry-contract.ts';
+import { RealmEntryPageSchema } from '../../../community/realm-discovery-entry-contract.ts';
 import type { Static } from 'typebox';
 import type { DiscoveryPage, DiscoveryUnionHit } from '../../discovery.ts';
 import { EmptyRecoverySchema } from '../empty-recovery-schemas.ts';
@@ -21,7 +21,7 @@ import { SubjectHitSchema, admitSubjectHit } from './subject.ts';
 import { AccountHitSchema, admitAccountHit } from './account.ts';
 import { CollectionHitSchema, admitCollectionHit } from './collection.ts';
 import { ReviewHitSchema, admitReviewHit } from './review.ts';
-import { SpaceHitSchema, admitSpaceHit, admitSpaceEntries } from './space.ts';
+import { RealmHitSchema, admitRealmHit, admitRealmEntries } from './realm.ts';
 function count() {
   return memoizedValue(count, () =>
     t.Union([
@@ -38,9 +38,9 @@ export function DiscoveryPageSchema() {
   return memoizedValue(DiscoveryPageSchema, () =>
     t.Object(
       {
-        spaceEntries: t.Optional(SpaceEntryPageSchema),
+        realmEntries: t.Optional(RealmEntryPageSchema),
         hits: t.Array(
-          t.Union([SubjectHitSchema(), AccountHitSchema(), CollectionHitSchema(), ReviewHitSchema(), SpaceHitSchema()]),
+          t.Union([SubjectHitSchema(), AccountHitSchema(), CollectionHitSchema(), ReviewHitSchema(), RealmHitSchema()]),
           {
             maxItems: PAGE_HITS_LIMIT,
           },
@@ -126,8 +126,8 @@ export function admitDiscoveryHit(value: unknown): asserts value is DiscoveryUni
       return admitCollectionHit(value);
     case 'review':
       return admitReviewHit(value);
-    case 'space':
-      return admitSpaceHit(value);
+    case 'realm':
+      return admitRealmHit(value);
     default:
       return unavailable();
   }
@@ -154,7 +154,7 @@ export function admitDiscoveryPage(value: unknown): asserts value is DiscoveryPa
   }
   admitCollectionFollows(page);
   admitAccountFollows(page);
-  admitSpaceEntries(page);
+  admitRealmEntries(page);
   admitSubjectViewerFacts(page);
   const kinds = new Set<string>();
   for (const kind of page.kinds.values) {

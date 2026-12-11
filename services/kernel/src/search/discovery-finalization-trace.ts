@@ -101,7 +101,7 @@ export function discoveryFinalizationTrace(prefix: string, deadline: number) {
           !sampled.has(cut.partition) &&
           cut.collection_position !== null &&
           cut.review_position !== null &&
-          cut.space_position !== null,
+          cut.realm_position !== null,
       )
       .slice(0, 2 - sampled.size);
     if (!homes.length) return;
@@ -116,7 +116,7 @@ export function discoveryFinalizationTrace(prefix: string, deadline: number) {
           semantic: cut.semantic_position,
           collection: cut.collection_position,
           review: cut.review_position,
-          space: cut.space_position,
+          realm: cut.realm_position,
         },
         storedCollectionEpoch: cut.collection_epoch,
         storedAccountWitness: { revision: cut.revision, claimRevision: cut.claim_revision },
@@ -148,7 +148,7 @@ export function discoveryFinalizationTrace(prefix: string, deadline: number) {
                 if (value !== null && BigInt(value) < from) from = BigInt(value);
               }
               let through = BigInt(native.head);
-              for (const value of [native.collection, native.review, native.space]) {
+              for (const value of [native.collection, native.review, native.realm]) {
                 if (value !== undefined && BigInt(value) > through) through = BigInt(value);
               }
               const result = await client.query(

@@ -6,7 +6,7 @@ import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { accountDeletionRuntime, deletePersona, readLiveAccountHandle } from '../support/account-deletion.ts';
 import { HIGH_RATE_OVERRIDES, seedGovernanceAuthority, seedResourceDenial } from './support/disclosure-fixtures.ts';
-import { provisionNativeDiscussionBoard } from './support/native-board-host.ts';
+import { provisionNativeDiscussionPlace } from './support/native-board-host.ts';
 import {
   createNativeContentSystemWithWriteRateOverrides,
   nativeGrantor,
@@ -141,17 +141,14 @@ test('current public Account reports keep exact private receipts and use indepen
     'moderation:read_reports',
   ]);
   const boardOwner = nativeOperator(system);
-  const board = await provisionNativeDiscussionBoard(system.kernel, boardOwner, {
-    label: 'Board-only moderation scope',
-    creatorAccountId: boardOwner.actor.accountId,
-    grantor: nativeGrantor(system),
+  const board = await provisionNativeDiscussionPlace(system.kernel, pool, boardOwner, {
+    label: 'Realm-only moderation scope',
   });
-  await seedGovernanceAuthority(pool, routeOf(board.id)!, board.id, moderator.actor.accountId, [
-    'board:read',
+  await seedGovernanceAuthority(pool, routeOf(board.realmId)!, board.realmId, moderator.actor.accountId, [
     'moderation:read_reports',
     'moderation:takedown',
   ]);
-  expect((await call('GET', `/v1/audiences/${board.id}/reports`, moderatorReader)).status).toBe(200);
+  expect((await call('GET', `/v1/publication-places/${board.realmId}/reports?kind=discussion`, moderatorReader)).status).toBe(200);
   expect(
     (await call('PATCH', profilePath, { ...accountReader, body: { displayName: 'Original public profile' } })).status,
   ).toBe(200);

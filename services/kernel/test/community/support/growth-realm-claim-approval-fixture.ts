@@ -21,7 +21,6 @@ const requestTime = '2026-02-01T00:00:00.000Z';
 type SelectedOrphan = {
   readonly realmId: string;
   readonly route: number;
-  readonly spaceId: string;
   readonly ownerId: string;
   readonly claimantId: string;
   readonly erasedAt: string;
@@ -34,33 +33,20 @@ async function insertPressureRealm(
   realmId: string,
   ownership: 'owned' | 'orphaned',
 ): Promise<void> {
-  const spaceId = newId(selected.route);
-  const spaceRevisionId = newId(selected.route);
   const revisionId = newId(selected.route);
   const creator = selected.claimantId;
   const client = await growth.admin.connect();
   try {
     await client.query('BEGIN');
     await client.query('SET CONSTRAINTS ALL DEFERRED');
-    await client.query(
-      `INSERT INTO community.space (route,space_id,state,head_revision_id,created_at,creator)
-       VALUES ($1,$2,'active',$3,$4,$5)`,
-      [selected.route, spaceId, spaceRevisionId, orphanRoot, creator],
-    );
-    await client.query(
-      `INSERT INTO community.space_revision (route,space_id,revision_id,predecessor,title,summary,created_at,author)
-       VALUES ($1,$2,$3,NULL,'Claim pressure Space','',$4,$5)`,
-      [selected.route, spaceId, spaceRevisionId, orphanRoot, creator],
-    );
+
     await client.query(
       `INSERT INTO community.realm
-         (route,realm_id,space_id,state,visibility,context_id,head_revision_id,created_at,creator,
-          ownership_state,orphaned_at,claim_eligible_at)
-       VALUES ($1,$2,$3,'active','public',$4,$5,$6,$7,$8,$9::timestamptz,$10::timestamptz)`,
+         (route, realm_id, state, visibility, context_id, head_revision_id, created_at, creator, ownership_state, orphaned_at, claim_eligible_at)
+       VALUES ($1, $2, 'active', 'public', $3, $4, $5, $6, $7, $8::timestamptz, $9::timestamptz)`,
       [
         selected.route,
         realmId,
-        spaceId,
         GLOBAL_CONTEXT,
         revisionId,
         orphanRoot,
@@ -91,39 +77,15 @@ function realmPopulation(selected: SelectedOrphan, ids: string[]): Population {
     hotPartition: partitionOf(selected.route),
     hotShare: 1,
     rows: ({ ordinal }) => {
-      const spaceId = newId(selected.route);
-      const spaceRevisionId = newId(selected.route);
       const realmId = newId(selected.route);
       const revisionId = newId(selected.route);
       ids[ordinal] = realmId;
       return {
-        'community.space': [
-          {
-            route: selected.route,
-            space_id: spaceId,
-            state: 'active',
-            head_revision_id: spaceRevisionId,
-            created_at: orphanRoot,
-            creator: selected.claimantId,
-          },
-        ],
-        'community.space_revision': [
-          {
-            route: selected.route,
-            space_id: spaceId,
-            revision_id: spaceRevisionId,
-            predecessor: null,
-            title: 'Unrelated claim growth Space',
-            summary: '',
-            created_at: orphanRoot,
-            author: selected.claimantId,
-          },
-        ],
         'community.realm': [
           {
             route: selected.route,
             realm_id: realmId,
-            space_id: spaceId,
+
             state: 'active',
             visibility: 'public',
             context_id: GLOBAL_CONTEXT,
@@ -301,12 +263,9 @@ export async function createClaimApprovalFixture() {
   async function orphanThroughNativeErasure() {
     const person = await deletion.person();
     const owner = { id: person.accountId, bearer: person.bearer };
-    await grant(owner.id, ['space:create', 'realm:create']);
-    const { space } = await call<{ space: { spaceId: string } }>(owner, '/v1/spaces', {
-      title: 'Claim growth host',
-    });
+    await grant(owner.id, ['realm:create']);
+
     const { realm } = await call<{ realm: { realmId: string; headRevisionId: string } }>(owner, '/v1/realms', {
-      spaceId: space.spaceId,
       contextId: GLOBAL_CONTEXT,
       title: 'Claim growth selected Realm',
       visibility: 'public',
@@ -354,7 +313,7 @@ export async function createClaimApprovalFixture() {
     if (!episode?.claim_eligible_at) throw new Error('Native Realm orphan episode has no claim deadline');
     return {
       ...realm,
-      spaceId: space.spaceId,
+
       route,
       ownerId: owner.id,
       claimantId: system.actors.other.actor.accountId,

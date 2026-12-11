@@ -50,7 +50,7 @@ let scopes: string[] = [];
 let classificationContext: { id: string };
 
 type Person = { accountId: string; bearer: string };
-type Realm = { realmId: string; spaceId: string; headRevisionId: string };
+type Realm = { realmId: string; headRevisionId: string };
 type Call = { bearer?: string | undefined; body?: unknown; key?: string; headers?: Record<string, string> };
 type Footprint = { members: number; terminals: number; follows: number; workflows: number };
 
@@ -177,25 +177,15 @@ async function grant(accountId: string, actions: string[]) {
   expect(result.value).toEqual({ grant: body });
 }
 
-async function createSpace(title: string) {
-  const result = await call('POST', '/v1/spaces', {
-    bearer: owner.bearer,
-    key: crypto.randomUUID(),
-    body: { title, summary: `${title} summary` },
-  });
-  expect(result.response.status).toBe(201);
-  return result.value.space as { spaceId: string };
-}
-
-async function createRealm(spaceId: string, visibility: 'public' | 'protected', title: string): Promise<Realm> {
+async function createRealm(visibility: 'public' | 'protected', title: string): Promise<Realm> {
   const result = await call('POST', '/v1/realms', {
     bearer: owner.bearer,
     key: crypto.randomUUID(),
-    body: { spaceId, title, summary: `${title} summary`, visibility, contextId: classificationContext.id },
+    body: { title, summary: `${title} summary`, visibility, contextId: classificationContext.id },
   });
   expect(result.response.status).toBe(201);
   const realm = result.value.realm as { realmId: string };
-  return { ...realm, spaceId } as Realm;
+  return realm as Realm;
 }
 
 async function footprint(): Promise<Footprint> {
@@ -214,10 +204,10 @@ async function settle(workflowId: string) {
   else expect(result).toBeUndefined();
 }
 
-async function followRow(accountId: string, spaceId: string) {
+async function followRow(accountId: string, realmId: string) {
   const result = await admin.query<{ target_type: string; state: string; reason: string }>(
     `SELECT target_type, state, reason FROM library.follow WHERE account_id = $1 AND target_id = $2`,
-    [accountId, spaceId],
+    [accountId, realmId],
   );
   return result.rows;
 }
@@ -321,7 +311,7 @@ beforeAll(async () => {
   owner = await person('realm_ban_owner');
   await bootstrapGovernance(pool, governance.accountId);
   await bootstrapRelease(pool, bundledRelease);
-  await grant(owner.accountId, ['context:create', 'realm:create', 'space:create', 'subject:create']);
+  await grant(owner.accountId, ['context:create', 'realm:create', 'subject:create']);
   const context = await call('POST', '/v1/contexts', {
     bearer: owner.bearer,
     key: crypto.randomUUID(),
@@ -357,8 +347,7 @@ async function moderator(realm: Realm, name: string) {
   return actor;
 }
 async function fixture(title: string) {
-  const space = await createSpace(title);
-  const realm = await createRealm(space.spaceId, 'public', title);
+  const realm = await createRealm('public', title);
   return { realm, path: `/v1/realms/${realm.realmId}/bans` };
 }
 async function ban(path: string, actor: Person, account: Person, key = crypto.randomUUID()) {
@@ -493,8 +482,8 @@ test.serial(
     expect(
       (await call('GET', `/v1/realms/${realm.realmId}/participation`, { bearer: member.bearer })).response.status,
     ).toBe(403);
-    expect(await followRow(member.accountId, realm.spaceId)).toEqual([
-      { target_type: 'space', state: 'following', reason: 'membership' },
+    expect(await followRow(member.accountId, realm.realmId)).toEqual([
+      { target_type: 'realm', state: 'following', reason: 'membership' },
     ]);
     const beforeReplay = await footprint();
     expect((await ban(path, mod, member, key)).value).toEqual(banned.value);

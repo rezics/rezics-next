@@ -1,10 +1,10 @@
 import type { FakeRoute } from '../fake-modules';
-import boardRecording from '../recorded/board.json';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import threadRecording from '../recorded/thread.json';
 
 export const watchSettingsAccount = '00000000-0000-7000-8000-000000008201';
 const threadWatchId = '00000000-0000-7000-8000-000000008202';
-const boardWatchId = '00000000-0000-7000-8000-000000008203';
+const publicationWatchId = '00000000-0000-7000-8000-000000008203';
 const createdAt = '2026-11-22T10:00:00.000Z';
 const inventory = `/v1/accounts/${watchSettingsAccount}/watches`;
 
@@ -16,20 +16,20 @@ export const watchedThread = {
   state: 'available',
   resourceId: threadRecording.thread.id,
   title: threadRecording.thread.title,
-  place: { boardId: boardRecording.board.id, title: boardRecording.board.title },
+  place: { placeId: PAGE_GLOBAL_CONTEXT, title: null },
   command: { watchId: threadWatchId, kind: 'thread', expectedRevision: 1 },
 } as const;
 
-export const watchedBoard = {
-  id: boardWatchId,
-  kind: 'board',
+export const watchedPublication = {
+  id: publicationWatchId,
+  kind: 'publication',
   revision: 2,
   createdAt,
   state: 'available',
-  resourceId: boardRecording.board.id,
-  title: boardRecording.board.title,
-  place: null,
-  command: { watchId: boardWatchId, kind: 'board', expectedRevision: 2 },
+  resourceId: PAGE_GLOBAL_CONTEXT,
+  title: 'Global discussions',
+  place: { placeId: PAGE_GLOBAL_CONTEXT, title: null },
+  command: { watchId: publicationWatchId, kind: 'publication', expectedRevision: 2 },
 } as const;
 
 const denied = { status: 403, code: 'forbidden' };
@@ -39,7 +39,7 @@ type WatchFixture = {
   loseRemovalResponse: boolean;
   removals: Map<string, string>;
   attempts: Attempt[];
-  reads: ('thread' | 'board')[];
+  reads: ('thread' | 'publication')[];
 };
 let active: WatchFixture | undefined;
 
@@ -71,10 +71,10 @@ export const routes: FakeRoute[] = [
       if (!active || !ownRequest(request)) return denied;
       const query = new URL(request.url).searchParams;
       const kind = query.get('kind');
-      if ((kind !== 'thread' && kind !== 'board') || query.get('limit') !== '20' || query.has('cursor'))
+      if ((kind !== 'thread' && kind !== 'publication') || query.get('limit') !== '20' || query.has('cursor'))
         return invalid;
       active.reads.push(kind);
-      const row = kind === 'thread' ? watchedThread : watchedBoard;
+      const row = kind === 'thread' ? watchedThread : watchedPublication;
       return {
         status: 200,
         viewer: { state: 'current', accountId: watchSettingsAccount },
@@ -91,7 +91,7 @@ export const routes: FakeRoute[] = [
       const fixture = active;
       if (!fixture || !ownRequest(request)) return denied;
       const id = match?.[1];
-      const row = id === watchedThread.id ? watchedThread : id === watchedBoard.id ? watchedBoard : null;
+      const row = id === watchedThread.id ? watchedThread : id === watchedPublication.id ? watchedPublication : null;
       const url = new URL(request.url);
       const kind = url.searchParams.get('kind');
       const key = request.headers.get('idempotency-key');

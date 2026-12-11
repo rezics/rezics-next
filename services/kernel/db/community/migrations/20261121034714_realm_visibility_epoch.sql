@@ -14,17 +14,11 @@ $$;
 
 -- A newly visible or concealed parent can change a previously skipped directory position.
 CREATE TRIGGER realm_visibility_epoch_realm
-AFTER INSERT OR DELETE OR UPDATE OF route,realm_id,space_id,context_id,state,visibility,head_revision_id,lifecycle_version
+AFTER INSERT OR DELETE OR UPDATE OF route,realm_id,context_id,state,visibility,head_revision_id,lifecycle_version
 OR TRUNCATE ON community.realm
 FOR EACH STATEMENT EXECUTE FUNCTION community.rotate_realm_visibility_epoch();
 
-CREATE TRIGGER realm_visibility_epoch_space
-AFTER INSERT OR DELETE OR UPDATE OF route,space_id,state,head_revision_id,lifecycle_version
-OR TRUNCATE ON community.space
-FOR EACH STATEMENT EXECUTE FUNCTION community.rotate_realm_visibility_epoch();
-
 -- migrate:down
-DROP TRIGGER realm_visibility_epoch_space ON community.space;
 DROP TRIGGER realm_visibility_epoch_realm ON community.realm;
 DROP FUNCTION community.rotate_realm_visibility_epoch();
 DROP TABLE community.realm_visibility_epoch;

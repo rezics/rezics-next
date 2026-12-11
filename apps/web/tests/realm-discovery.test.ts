@@ -15,7 +15,7 @@ import { m } from '../src/paraglide/messages.js';
 
 const card: RealmDiscoveryEntry = {
   realmId: realm.realm.realmId,
-  spaceId: realm.realm.spaceId,
+
   name: realm.realm.title,
   description: realm.realm.summary,
   avatar: null,
@@ -71,7 +71,7 @@ test('the assigned real current-authorized journey binds its native source while
     expect(markup).toContain(card.name);
     expect(markup).toContain(card.description);
     expect(markup).toContain('data-slot="realm-discovery-initials"');
-    expect(markup).not.toContain(`/spaces/${card.spaceId}`);
+    expect(markup).not.toContain(`/realms/by-address/${card.spaceId}`);
     expect(calls).toHaveLength(2);
     const unavailable = await loadRealmDiscovery(client, { sort, limit: 2 });
     expect(unavailable).toEqual({ kind: 'unavailable' });

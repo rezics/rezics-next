@@ -5,11 +5,11 @@ import type {
   CheckInAction,
   CheckInRead,
   CheckInScope,
-  CheckInSpaceRead,
+  CheckInRealmRead,
   CheckInXpHistory,
 } from '../src/features/check-in/server';
 
-test('the mounted Check-in keeps attendance independent and rechecks exact Space selection for the current viewer', async () => {
+test('the mounted Check-in keeps attendance independent and rechecks exact Realm selection for the current viewer', async () => {
   const window = new Window({ url: 'https://site.test/en/check-in' });
   const globals = {
     window,
@@ -30,18 +30,18 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Space
 
   const account = 'check-in-recipient';
   const otherAccount = 'another-recipient';
-  const linkedAccount = 'linked-space-recipient';
+  const linkedAccount = 'linked-realm-recipient';
   const unadmittedAccount = 'unadmitted-recipient';
   const token = 'check-in-csrf';
   const day = '2026-11-30';
-  const space = '12800000-0000-7000-8000-000000000001';
+  const realm = '12800000-0000-7000-8000-000000000001';
   const lateSpace = '12800000-0000-7000-8000-000000000002';
   const lateSpaceName = 'Beyond the first page';
   const pending = Promise.withResolvers<CheckInRead>();
   const pendingHistory = Promise.withResolvers<CheckInXpHistory>();
-  const pendingOtherSpace = Promise.withResolvers<CheckInSpaceRead>();
-  let linkedSpaceResult: CheckInSpaceRead = { kind: 'ready', space: { id: lateSpace, name: lateSpaceName } };
-  const spaceReads: { spaceId: string; subject: string }[] = [];
+  const pendingOtherSpace = Promise.withResolvers<CheckInRealmRead>();
+  let linkedSpaceResult: CheckInRealmRead = { kind: 'ready', realm: { id: lateSpace, name: lateSpaceName } };
+  const spaceReads: { realmId: string; subject: string }[] = [];
   const pickerReads: { subject: string; cursor?: string }[] = [];
   const scopeReads: { scope: CheckInScope; subject: string }[] = [];
   const historyReads: { scope: CheckInScope; subject: string }[] = [];
@@ -51,7 +51,7 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Space
   };
   const attended = new Set<string>();
   const attendanceKey = ({ scope, subject }: { scope: CheckInScope; subject: string }) =>
-    `${subject}:${scope.kind === 'space' ? scope.spaceId : 'global'}`;
+    `${subject}:${scope.kind === 'realm' ? scope.realmId : 'global'}`;
   const writes: { scope: CheckInScope; action: CheckInAction; subject: string; token: string | null }[] = [];
   const server = { ...(await import('../src/features/check-in/server')) };
   const query = { ...(await import('../src/kernel/query')) };
@@ -59,7 +59,7 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Space
   mock.module('../src/features/check-in/server', () => ({
     readCheckIn({ data }: { data: { scope: CheckInScope; subject: string } }): Promise<CheckInRead> {
       scopeReads.push(data);
-      if (data.scope.kind === 'space' && data.scope.spaceId === space) return pending.promise;
+      if (data.scope.kind === 'realm' && data.scope.realmId === realm) return pending.promise;
       return Promise.resolve({
         kind: 'ready',
         day,
@@ -78,19 +78,19 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Space
       historyReads.push(data);
       return historyReads.length === 2 ? pendingHistory.promise : Promise.resolve(history);
     },
-    readCheckInSpace({ data }: { data: { spaceId: string; subject: string } }): Promise<CheckInSpaceRead> {
+    readCheckInRealm({ data }: { data: { realmId: string; subject: string } }): Promise<CheckInRealmRead> {
       spaceReads.push(data);
       if (data.subject === unadmittedAccount) return pendingOtherSpace.promise;
       return Promise.resolve(data.subject === linkedAccount ? linkedSpaceResult : { kind: 'denied' });
     },
-    readCheckInSpaces({ data }: { data: { subject: string; cursor?: string } }) {
+    readCheckInRealms({ data }: { data: { subject: string; cursor?: string } }) {
       pickerReads.push(data);
       if (data.subject === linkedAccount && data.cursor === 'second-page') {
-        return Promise.resolve({ kind: 'ready', spaces: [{ id: lateSpace, name: lateSpaceName }], next: null });
+        return Promise.resolve({ kind: 'ready', realms: [{ id: lateSpace, name: lateSpaceName }], next: null });
       }
       return Promise.resolve({
         kind: 'ready',
-        spaces: data.subject === account || data.subject === linkedAccount ? [{ id: space, name: 'Reading club' }] : [],
+        realms: data.subject === account || data.subject === linkedAccount ? [{ id: realm, name: 'Reading club' }] : [],
         next: data.subject === linkedAccount ? 'second-page' : null,
       });
     },
@@ -126,11 +126,11 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Space
     [...ancestor.querySelectorAll('button')].find((item) => item.textContent === label);
   const panel = (title: string) =>
     [...host.querySelectorAll('section')].find((section) => section.querySelector('h2')?.textContent === title);
-  const open = (preselectedSpaceId?: string) =>
+  const open = (preselectedRealmId?: string) =>
     act(async () => {
       root.render(
         <QueryClientProvider client={client}>
-          <CheckInCurrent {...(preselectedSpaceId ? { preselectedSpaceId } : {})} />
+          <CheckInCurrent {...(preselectedRealmId ? { preselectedRealmId } : {})} />
         </QueryClientProvider>,
       );
     });
@@ -146,12 +146,12 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Space
 
     await act(async () => {
       const picker = host.querySelector('select')!;
-      picker.value = space;
+      picker.value = realm;
       picker.dispatchEvent(new window.Event('change', { bubbles: true }));
     });
     await until(() => host.querySelectorAll('h2')[2]?.textContent === 'Reading club');
     await act(async () => setViewer(otherAccount));
-    await until(() => host.textContent.includes('You have no Spaces available'));
+    await until(() => host.textContent.includes('You have no Realms available'));
     await act(async () => {
       pending.resolve({
         kind: 'ready',
@@ -159,7 +159,7 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Space
         checkedIn: true,
         xp: {
           progress: { version: 1, totalXp: 75, level: 1, nextLevelXp: 100 },
-          task: { id: 'space_publication', completed: true },
+          task: { id: 'realm_publication', completed: true },
         },
         xpUnavailable: false,
       });
@@ -169,7 +169,7 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Space
     expect(button('Check in')?.disabled).toBe(false);
     expect(historyReads).toEqual([]);
 
-    // A signed-in viewer can open authorized Global activity without an available Space.
+    // A signed-in viewer can open authorized Global activity without an available Realm.
     await until(() => !!button('Recent XP activity'));
     await act(async () => button('Recent XP activity')!.click());
     await until(() => host.textContent.includes('Source withdrawn'));
@@ -197,10 +197,10 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Space
       () =>
         !!panel(lateSpaceName) &&
         !!button('Check in', panel(lateSpaceName)) &&
-        !!host.querySelector('select')?.querySelector(`option[value="${space}"]`),
+        !!host.querySelector('select')?.querySelector(`option[value="${realm}"]`),
     );
     expect(host.querySelector('select')?.value).toBe(lateSpace);
-    expect(spaceReads).toEqual([{ spaceId: lateSpace, subject: linkedAccount }]);
+    expect(spaceReads).toEqual([{ realmId: lateSpace, subject: linkedAccount }]);
     expect(pickerReads.filter(({ subject }) => subject === linkedAccount).map(({ cursor }) => cursor)).toEqual([
       undefined,
     ]);
@@ -217,36 +217,36 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Space
     await until(() => !!button('Checked in', panel(lateSpaceName))?.disabled);
     expect(button('Check in', globalPanel)?.disabled).toBe(false);
     expect(writes.slice(writeCount)).toEqual([
-      { scope: { kind: 'space', spaceId: lateSpace }, action: { kind: 'check-in' }, subject: linkedAccount, token },
+      { scope: { kind: 'realm', realmId: lateSpace }, action: { kind: 'check-in' }, subject: linkedAccount, token },
     ]);
 
     // A replacement viewer cannot use the old hint, label or history while its own admission is unresolved.
     await act(async () => setViewer(unadmittedAccount));
     await until(() =>
-      spaceReads.some(({ spaceId, subject }) => spaceId === lateSpace && subject === unadmittedAccount),
+      spaceReads.some(({ realmId, subject }) => realmId === lateSpace && subject === unadmittedAccount),
     );
     expect(host.textContent).not.toContain(lateSpaceName);
     expect(host.textContent).not.toContain('Source withdrawn');
     await act(async () => pendingOtherSpace.resolve({ kind: 'denied' }));
-    expect(scopeReads).not.toContainEqual({ scope: { kind: 'space', spaceId: lateSpace }, subject: unadmittedAccount });
+    expect(scopeReads).not.toContainEqual({ scope: { kind: 'realm', realmId: lateSpace }, subject: unadmittedAccount });
 
     // Reopening the same address after membership loss must confirm the hint again.
     await act(async () => root.render(null));
     linkedSpaceResult = { kind: 'denied' };
     const lastLinkedReadCount = spaceReads.filter(({ subject }) => subject === linkedAccount).length;
     const lastLinkedSpaceReadCount = scopeReads.filter(
-      ({ scope, subject }) => subject === linkedAccount && scope.kind === 'space',
+      ({ scope, subject }) => subject === linkedAccount && scope.kind === 'realm',
     ).length;
     setViewer(linkedAccount);
     await open(lateSpace);
     await until(
       () =>
         spaceReads.filter(({ subject }) => subject === linkedAccount).length > lastLinkedReadCount &&
-        !!host.querySelector('select')?.querySelector(`option[value="${space}"]`),
+        !!host.querySelector('select')?.querySelector(`option[value="${realm}"]`),
     );
     expect(host.querySelector('select')?.value).toBe('');
     expect(host.textContent).not.toContain(lateSpaceName);
-    expect(scopeReads.filter(({ scope, subject }) => subject === linkedAccount && scope.kind === 'space')).toHaveLength(
+    expect(scopeReads.filter(({ scope, subject }) => subject === linkedAccount && scope.kind === 'realm')).toHaveLength(
       lastLinkedSpaceReadCount,
     );
     expect(writes).toHaveLength(writeCount + 1);

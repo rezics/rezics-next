@@ -1,6 +1,6 @@
 import { ContentItem, type ContentItemHeadingLevel } from '@rezics/ui/content-item';
 import { Cover, type CoverSummary } from '@rezics/ui/cover';
-import { CoverCard } from '@rezics/ui/cover-card';
+import { CoverCard, type CoverDensity } from '@rezics/ui/cover-card';
 import { coverSrc } from '../media/cover-src';
 
 export type BookCardWork = {
@@ -10,26 +10,32 @@ export type BookCardWork = {
   cover: CoverSummary | null;
 };
 
+export function bookCoverProps(book: BookCardWork) {
+  return {
+    subject: { id: book.id, title: book.title, byline: book.author, types: ['schema:Book'] },
+    cover: book.cover,
+    src: coverSrc,
+    ratio: '5:7',
+  } as const;
+}
+
 export function BookCard({
   book,
   href,
   layout = 'cover',
+  density,
   headingLevel = 3,
   note,
 }: {
   book: BookCardWork;
   href?: string | undefined;
   layout?: 'cover' | 'compact' | undefined;
+  density?: CoverDensity | undefined;
   headingLevel?: ContentItemHeadingLevel | undefined;
   note?: string | undefined;
 }) {
   const link = href === undefined ? {} : { href };
-  const cover = {
-    subject: { id: book.id, title: book.title, byline: book.author, types: ['schema:Book'] },
-    cover: book.cover,
-    src: coverSrc,
-    ratio: '5:7',
-  } as const;
+  const cover = bookCoverProps(book);
   if (layout === 'compact') {
     return (
       <ContentItem
@@ -47,10 +53,17 @@ export function BookCard({
     <CoverCard
       {...link}
       cover={cover}
-      density="large"
+      {...(density ? { density } : {})}
       title={book.title}
+      compactTitle
       headingLevel={headingLevel}
-      secondary={book.author}
+      secondary={
+        book.author ? (
+          <span className="line-clamp-1" title={book.author}>
+            {book.author}
+          </span>
+        ) : null
+      }
     />
   );
 }

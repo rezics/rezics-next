@@ -4,9 +4,9 @@ import { act, createContext, useContext, useSyncExternalStore, type ReactNode } 
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import type { NativeRealmHomeOperations, NativeRealmHomePage } from '../src/community/realm-home-native';
 import type { RealmJoinAdvice } from '../src/community/native-operations';
-import type { SpacePageData } from '../src/community/space';
+import type { RealmPageData } from '../src/community/realm-page-model';
 import { createKernelClient, type KernelClient } from '@rezics/client';
-import type { SpacePageAdmission } from '../src/community/space-page-lifetime';
+import type { RealmPageAdmission } from '../src/community/realm-page-lifetime';
 import * as start from '../.storybook/react-start';
 import { available, image } from '../src/kernel/fake/community';
 import { realmMembershipTestReaders } from './realm-membership-test-fixture';
@@ -17,7 +17,7 @@ import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://site.test/en/spaces/realm' });
+const window = new Window({ url: 'https://site.test/en/realms/by-address/realm' });
 const globals = {
   window,
   ...Object.fromEntries(
@@ -85,7 +85,7 @@ mock.module('../src/session/query', () => ({
     );
   },
 }));
-const spaceActions = await import('../src/community/space-actions');
+const spaceActions = await import('../src/community/realm-actions');
 let readRealmBans = spaceActions.readRealmBans;
 let joinAdvice: RealmJoinAdvice = { state: 'current', allowed: true };
 const joinAdviceReads: string[] = [];
@@ -99,7 +99,7 @@ mock.module('../src/community/realm-membership-actions', () => ({
     return realmMembershipTestReaders.readJoinAdvice(data.realmId);
   },
 }));
-mock.module('../src/community/space-actions', () => ({
+mock.module('../src/community/realm-actions', () => ({
   ...spaceActions,
   readRealmBans: (...args: Parameters<typeof readRealmBans>) => readRealmBans(...args),
   changeRealmMembership: (input: { data: { realmId: string; action: string } }) => {
@@ -115,9 +115,9 @@ mock.module('../src/library/follow-target-control', () => ({
   },
 }));
 mock.module('../src/accounts/resource-access/link', () => ({ ResourceAccessLink: () => null }));
-mock.module('../src/community/space-setup-page', () => ({
-  SpaceSetupEntry: () => null,
-  useSpaceSetupRead: () => null,
+mock.module('../src/community/realm-setup-page', () => ({
+  RealmSetupEntry: () => null,
+  useRealmSetupRead: () => null,
 }));
 mock.module('../src/community/container-lifecycle-controls', () => ({
   ContainerLifecyclePanel: () => null,
@@ -154,10 +154,10 @@ const { privateReaderFingerprint } = await import('../src/moderation/private-rea
 const { bindNativeRealmHomeOperations, readNativeRealmHome, nativeRealmHomeShelves } =
   await import('../src/community/realm-home-native');
 const { readRealmJoinAdvice: readInstalledRealmJoinAdvice } = await import('../src/community/native-operations');
-const { loadSpacePageWithOrigin } = await import('../src/community/space');
-const { SpacePage, RealmShelf } = await import('../src/session/community-application');
-const { bindSpacePageResult, captureSpacePageAdmission, SpacePageLifetimeHost, releaseSpacePageSessionSource } =
-  await import('../src/community/space-page-lifetime');
+const { loadRealmPageWithOrigin } = await import('../src/community/realm-page-model');
+const { RealmPage, RealmShelf } = await import('../src/session/community-application');
+const { bindRealmPageResult, captureRealmPageAdmission, RealmPageLifetimeHost, releaseRealmPageSessionSource } =
+  await import('../src/community/realm-page-lifetime');
 const { releaseRealmMembershipLifetime } = await import('../src/community/realm-membership-lifetime');
 const { releasePublicationSessionSource } = await import('../src/community/publication-controls-view');
 const { createRoot } = await import('react-dom/client');
@@ -193,7 +193,7 @@ function fixture(
   const realm: NativeRealmHomePage['realm'] = {
     ...metadata,
     realmId: id(1),
-    spaceId: id(2),
+
     contextId: id(3),
     boardSchemeId: null,
     visibility: options.visibility ?? 'public',
@@ -253,10 +253,10 @@ function fixture(
         };
   return {
     realm,
-    space: { ...metadata, spaceId: id(2), realmId: id(1), address: 'realm', title: 'Carrying Space', summary: '' },
+
     presentation: {
       realmId: id(1),
-      spaceId: id(2),
+
       contextId: id(3),
       name: 'Native Realm',
       description: '',
@@ -344,8 +344,8 @@ test('public Space reading remains available when the mounted Realm Home endpoin
       },
     }),
   } as unknown as KernelClient;
-  const request = new Request('https://site.test/en/spaces/realm');
-  const loaded = await loadSpacePageWithOrigin(
+  const request = new Request('https://site.test/en/realms/by-address/realm');
+  const loaded = await loadRealmPageWithOrigin(
     client,
     request,
     {},
@@ -473,7 +473,7 @@ let root = createRoot(host);
 function makeRouter() {
   return createRouter({
     routeTree: createRootRoute({ component: () => useContext(Frame) }),
-    history: createMemoryHistory({ initialEntries: ['/en/spaces/realm'] }),
+    history: createMemoryHistory({ initialEntries: ['/en/realms/by-address/realm'] }),
   });
 }
 let router = makeRouter();
@@ -487,9 +487,9 @@ async function settle(action: () => void) {
 function controls() {
   return [...host.querySelectorAll('button, a')].map((control) => control.textContent);
 }
-const target = { kind: 'space' as const, address: 'realm' };
+const target = { kind: 'address' as const, address: 'realm' };
 function capture() {
-  return captureSpacePageAdmission(client, { target, locale: 'en', credentialMode: 'session' });
+  return captureRealmPageAdmission(client, { target, locale: 'en', credentialMode: 'session' });
 }
 function keepSessionInCache() {
   const queryKey = sessionModule.sessionQuery.queryKey;
@@ -498,15 +498,15 @@ function keepSessionInCache() {
   client.setQueryData(queryKey, session);
   return queryKey;
 }
-async function paint(page: SpacePageData, source = operations, admission?: SpacePageAdmission, realmTabs = false) {
-  const content = <SpacePage page={page} nativeOperations={source} realmTabs={realmTabs} />;
+async function paint(page: RealmPageData, source = operations, admission?: RealmPageAdmission, realmTabs = false) {
+  const content = <RealmPage page={page} nativeOperations={source} realmTabs={realmTabs} />;
   await settle(() => {
     if (!admission) client.setQueryData(sessionModule.sessionQuery.queryKey, session);
     root.render(
       <Frame.Provider
         value={
           admission ? (
-            <SpacePageLifetimeHost
+            <RealmPageLifetimeHost
               page={page}
               admission={admission}
               target={target}
@@ -514,7 +514,7 @@ async function paint(page: SpacePageData, source = operations, admission?: Space
               credentialMode={admission.credentialMode}
             >
               {content}
-            </SpacePageLifetimeHost>
+            </RealmPageLifetimeHost>
           ) : (
             content
           )
@@ -548,7 +548,7 @@ afterEach(async () => {
   root = createRoot(host);
   client.cancelQueries();
   client.clear();
-  releaseSpacePageSessionSource(client);
+  releaseRealmPageSessionSource(client);
   releaseRealmMembershipLifetime(client);
   releasePublicationSessionSource(client);
   session = { state: 'signed-in', subject: 'reader', csrfToken: 'one' };
@@ -567,7 +567,7 @@ afterAll(async () => {
   await settle(() => root.unmount());
   client.cancelQueries();
   client.clear();
-  releaseSpacePageSessionSource(client);
+  releaseRealmPageSessionSource(client);
   releaseRealmMembershipLifetime(client);
   releasePublicationSessionSource(client);
   host.remove();
@@ -613,14 +613,14 @@ test('Realm Home offers only the report scope admitted for its promoted signed-i
   try {
     native = fixture(0, 'anonymous');
     const anonymousPage = await readNativeRealmHome(operations, { ...input, credentialMode: 'anonymous' });
-    const anonymous = captureSpacePageAdmission(client, { target, locale: 'en', credentialMode: 'anonymous' });
-    await paint(anonymousPage, operations, bindSpacePageResult(anonymousPage, anonymous, { kind: 'anonymous' })!);
+    const anonymous = captureRealmPageAdmission(client, { target, locale: 'en', credentialMode: 'anonymous' });
+    await paint(anonymousPage, operations, bindRealmPageResult(anonymousPage, anonymous, { kind: 'anonymous' })!);
     expect(controls()).not.toContain(m.community_manage());
     expect(advice).not.toHaveBeenCalled();
 
     native = fixture(0, 'none');
     const signedInPage = await readNativeRealmHome(operations, input);
-    const signedIn = bindSpacePageResult(signedInPage, capture(), { kind: 'signed-in', subject: session.subject })!;
+    const signedIn = bindRealmPageResult(signedInPage, capture(), { kind: 'signed-in', subject: session.subject })!;
     await paint(signedInPage, operations, signedIn);
     expect(advice).toHaveBeenCalledTimes(1);
     expect(advice.mock.calls[0]?.[0].data).toEqual([
@@ -699,7 +699,7 @@ test('a Realm moderator without manage or report advice can open current ban rev
     loadRealmBans(moderatorClient, new Request('https://site.test/action', { headers: { authorization } }), {}, data);
   mountRealmBans = true;
   try {
-    const admission = bindSpacePageResult(page, capture(), { kind: 'signed-in', subject: session.subject })!;
+    const admission = bindRealmPageResult(page, capture(), { kind: 'signed-in', subject: session.subject })!;
     await paint(page, operations, admission);
     expect(adviceRequests).toHaveLength(1);
     expect(await adviceRequests[0]!.json()).toEqual({
@@ -753,7 +753,7 @@ test('Realm ban advice for a different reader cannot reveal a management entry',
   }));
   loadQueueTargets = advice;
   try {
-    const admission = bindSpacePageResult(page, capture(), { kind: 'signed-in', subject: session.subject })!;
+    const admission = bindRealmPageResult(page, capture(), { kind: 'signed-in', subject: session.subject })!;
     await paint(page, operations, admission);
     expect(advice).toHaveBeenCalledTimes(1);
     expect(controls()).not.toContain(m.community_manage());
@@ -837,7 +837,7 @@ test('Characters continue through a sparse category page and open Discussion wit
       };
     },
   };
-  router.history.push('/en/spaces/realm?view=categories');
+  router.history.push('/en/realms/by-address/realm?view=categories');
   await router.load();
   await paint(page, source, undefined, true);
   const category = host.querySelector('[data-slot="realm-community-characters"]')!;
@@ -859,7 +859,7 @@ test('Characters continue through a sparse category page and open Discussion wit
   expect(destination.searchParams.get('realm')).toBe(id(1));
   const back = destination.searchParams.get('via')!;
   expect(back).toBe(
-    `/en/spaces/realm?node=characters&cursor=continue-characters#realm-character-${character.summary.id}`,
+    `/en/realms/by-address/realm?node=characters&cursor=continue-characters#realm-character-${character.summary.id}`,
   );
   await act(async () => {
     router.history.push(back);
@@ -978,11 +978,14 @@ test.each([true, false])(
       native = fixture(0, viewer);
       const page = await readNativeRealmHome(operations, input);
       if (reports) page.reportVerification = { sitekey: 'fixture', scriptUrl: 'https://turnstile.test/fixture.js' };
-      const admission = bindSpacePageResult(page, capture(), { kind: 'signed-in', subject: session.subject })!;
+      const admission = bindRealmPageResult(page, capture(), { kind: 'signed-in', subject: session.subject })!;
       await paint(page, operations, admission, true);
     }
     const checkIn = () => document.querySelector<HTMLAnchorElement>('a[href*="/check-in?space="]');
-    const trigger = () => host.querySelector<HTMLButtonElement>(`button[aria-label="${m.report_space_actions()}"]`);
+    const trigger = () =>
+      host.querySelector<HTMLButtonElement>(
+        `[data-slot="community-home-actions"] button[aria-label="${m.report_more()}"]`,
+      );
 
     await paintHome('member');
     expect(host.textContent).toContain('Carrying Space');
@@ -995,27 +998,29 @@ test.each([true, false])(
         trigger()!.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
       });
       const openedMenu = menuOpenings.at(-1);
-      expect(openedMenu?.title).toBe(m.report_space_actions());
+      expect(openedMenu?.title).toBe(m.report_more());
       return openedMenu?.entries;
     }
     const entries = await openSpaceActions();
-    expect(entries).toContainEqual({
-      type: 'link',
-      label: m.checkin_title(),
-      href: `/en/check-in?space=${input.spaceId}`,
-    });
-    if (reports)
-      expect(entries?.map((entry) => ('label' in entry ? entry.label : null))).toEqual(
-        expect.arrayContaining([m.report_copy(), m.report_space_title()]),
-      );
+    expect(entries).toContainEqual(
+      expect.objectContaining({
+        type: 'link',
+        label: m.checkin_title(),
+        href: `/en/check-in?space=${input.spaceId}`,
+      }),
+    );
+    const labels = entries?.flatMap((entry) => ('label' in entry ? [entry.label] : []));
+    expect(labels?.[0]).toBe(m.report_copy());
+    if (reports) {
+      expect(labels).not.toContain(m.report_space_title());
+      expect(labels?.at(-1)).toBe(m.report_realm_title());
+    }
 
     await settle(() => document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     await paintHome('none');
     expect(checkIn()).toBeNull();
-    if (reports) {
-      expect(trigger()).not.toBeNull();
-      expect(await openSpaceActions()).not.toContainEqual(expect.objectContaining({ label: m.checkin_title() }));
-    } else expect(trigger()).toBeNull();
+    expect(trigger()).not.toBeNull();
+    expect(await openSpaceActions()).not.toContainEqual(expect.objectContaining({ label: m.checkin_title() }));
   },
 );
 
@@ -1040,7 +1045,7 @@ test('route admission retires native media and pending shelves on nested source 
     };
     native.realm.presentation!.bannerMediaId = id(90);
     const page = await readNativeRealmHome(operations, input);
-    const admission = bindSpacePageResult(page, original, { kind: 'signed-in', subject: session.subject })!;
+    const admission = bindRealmPageResult(page, original, { kind: 'signed-in', subject: session.subject })!;
     const late = Promise.withResolvers<Awaited<ReturnType<NativeRealmHomeOperations['boardShelf']>>>();
     boardRead = () => late.promise;
     await paint(page, operations, admission);
@@ -1109,7 +1114,7 @@ test('late initial native home cannot bind to a retired route observation', asyn
   client.setQueryData(sessionModule.sessionQuery.queryKey, { ...session, csrfToken: 'replacement' });
   late.resolve({ status: 200, data: fixture() });
   const page = await pending;
-  expect(bindSpacePageResult(page, original, { kind: 'signed-in', subject: session.subject })).toBeNull();
+  expect(bindRealmPageResult(page, original, { kind: 'signed-in', subject: session.subject })).toBeNull();
   expect(host.textContent).toBe('');
 });
 
@@ -1122,7 +1127,7 @@ test.each(['en', 'zh-Hant', 'ja'] as const)(
     const page = await readNativeRealmHome(operations, input);
     const realm = page.realm!;
     const restored: (string | undefined)[] = [];
-    const returnTo = `/${locale}/spaces/realm?node=boards&cursor=selected-window`;
+    const returnTo = `/${locale}/realms/by-address/realm?node=boards&cursor=selected-window`;
     await settle(() =>
       root.render(
         <Frame.Provider
@@ -1252,7 +1257,7 @@ test.each(['en', 'zh-Hant', 'ja'] as const)(
 
 test('acknowledged native membership refresh keeps the selected Board visit current through thread return', async () => {
   visitLocale = 'en';
-  router.history.push('/en/spaces/realm?node=boards&cursor=selected-window');
+  router.history.push('/en/realms/by-address/realm?node=boards&cursor=selected-window');
   await router.load();
   native = fixture(0, 'none');
   native.presentation.members = { state: 'current', count: 7, version: 'members-7' };
@@ -1299,7 +1304,7 @@ test('acknowledged native membership refresh keeps the selected Board visit curr
   client.setQueryData(sessionModule.sessionQuery.queryKey, session);
   const initialRead = capture();
   const initialPage = await readNativeRealmHome(operations, input);
-  const initialAdmission = bindSpacePageResult(initialPage, initialRead, {
+  const initialAdmission = bindRealmPageResult(initialPage, initialRead, {
     kind: 'signed-in',
     subject: session.subject,
   })!;
@@ -1339,7 +1344,7 @@ test('acknowledged native membership refresh keeps the selected Board visit curr
   const section = host.querySelector('[data-slot="realm-community-boards"]')!;
   const boardLink = section.querySelector<HTMLAnchorElement>('[data-slot="realm-board-link"]')!;
   const realmReturn = new URL(boardLink.href, 'https://site.test').searchParams.get('returnTo');
-  expect(realmReturn).toBe(`/en/spaces/realm?node=boards&cursor=selected-window#realm-board-${id(80)}`);
+  expect(realmReturn).toBe(`/en/realms/by-address/realm?node=boards&cursor=selected-window#realm-board-${id(80)}`);
   const threadLink = section.querySelector<HTMLAnchorElement>('[data-content-item-link="realm-board-recent-link"]')!;
   const thread = new URL(threadLink.href, 'https://site.test');
   const boardReturn = admittedBoardReturn(thread.searchParams.get('boardReturn'))!;
@@ -1474,7 +1479,7 @@ test('Realm Home receives the native pin generation and keeps older pins above n
     },
   } as NonNullable<typeof native.boards.defaultDiscussion>;
   session = { state: 'signed-out', subject: '', csrfToken: '' };
-  router.history.push('/en/spaces/realm?view=home');
+  router.history.push('/en/realms/by-address/realm?view=home');
   await router.load();
   const page = await readNativeRealmHome(operations, input);
   expect(page.realm?.boards.find((row) => row.defaultDiscussion)?.recent).toMatchObject({
@@ -1520,7 +1525,7 @@ test('the initial public native Board link is canonical and recent discussion re
   const recent = host.querySelector<HTMLAnchorElement>('[data-content-item-link="realm-board-recent-link"]')!;
   const boardReturn = new URL(recent.href).searchParams.get('boardReturn')!;
   expect(new URL(boardReturn, recent.origin).searchParams.get('returnTo')).toBe(
-    `/en/spaces/realm?node=boards#realm-board-${id(80)}`,
+    `/en/realms/by-address/realm?node=boards#realm-board-${id(80)}`,
   );
   const navigate = spyOn(window.location, 'assign').mockImplementation(() => {});
   try {
@@ -1538,8 +1543,8 @@ test('an admitted anonymous native Board stays mounted when the initial browser 
   native = fixture(0, 'anonymous');
   const page = await readNativeRealmHome(operations, { ...input, credentialMode: 'anonymous' });
   page.realm!.boards.push({ id: id(80), title: 'Published Board', purpose: 'discussion', visibility: 'published' });
-  const original = captureSpacePageAdmission(client, { target, locale: 'en', credentialMode: 'anonymous' });
-  const admission = bindSpacePageResult(page, original, { kind: 'anonymous' })!;
+  const original = captureRealmPageAdmission(client, { target, locale: 'en', credentialMode: 'anonymous' });
+  const admission = bindRealmPageResult(page, original, { kind: 'anonymous' })!;
   await paint(page, operations, admission);
   const boardLink = () => host.querySelector('[data-slot="realm-board-link"]');
   expect(boardLink()?.textContent).toBe('Published Board');
@@ -1581,7 +1586,7 @@ test('unrelated query chatter does not remount membership or repeat native advic
   native = fixture(0, 'none');
   native.boards.next = native.publications.next = null;
   client.setQueryData(sessionModule.sessionQuery.queryKey, session);
-  const admission = bindSpacePageResult(await readNativeRealmHome(operations, input), capture(), {
+  const admission = bindRealmPageResult(await readNativeRealmHome(operations, input), capture(), {
     kind: 'signed-in',
     subject: session.subject,
   })!;

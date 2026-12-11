@@ -6,14 +6,14 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { Root } from 'react-dom/client';
 import * as start from '../.storybook/react-start';
 import type { PublicationChange, PublicationOutcome } from '../src/community/publication-controls';
-import type { PublishedSubject, RealmHome } from '../src/community/space';
+import type { PublishedSubject, RealmHome } from '../src/community/realm-page-model';
 import type { PublicationTarget } from '../src/community/publication-subject-picker';
 import type { SuggestionResult } from '../src/search/suggestions';
 
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://site.test/en/spaces/atlas-member' });
+const window = new Window({ url: 'https://site.test/en/realms/by-address/atlas-member' });
 const globals = {
   window,
   document: window.document,
@@ -121,9 +121,9 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const spaceActions = await import('../src/community/space-actions');
+const spaceActions = await import('../src/community/realm-actions');
 const originalHostWrites: { input: PublicationChange; credential: string }[] = [];
-mock.module('../src/community/space-actions', () => ({
+mock.module('../src/community/realm-actions', () => ({
   ...spaceActions,
   changeRealmPublication: async ({
     data,
@@ -155,7 +155,7 @@ mock.module('../src/community/publication-controls-view', () => ({
 }));
 const { usePublicationControls, releasePublicationSessionSource } =
   await import('../src/community/publication-controls-view');
-const { releaseSpacePageSessionSource } = await import('../src/community/space-page-lifetime');
+const { releaseRealmPageSessionSource } = await import('../src/community/realm-page-lifetime');
 const { publicationSubjectSearch } = await import('../src/community/publication-subject-picker');
 const { RealmShelf } = await import('../src/session/community-application');
 const { m } = await import('../src/paraglide/messages.js');
@@ -204,7 +204,7 @@ async function close() {
     client.cancelQueries();
     client.clear();
     releasePublicationSessionSource(client);
-    releaseSpacePageSessionSource(client);
+    releaseRealmPageSessionSource(client);
   }
   host.textContent = '';
 }
@@ -516,7 +516,7 @@ describe('Complete Realm publication original caller lifetime', () => {
   let onCompleted: ((receipt: Completion) => boolean) | undefined;
   let useOriginalHost = false;
   let completionRead:
-    | ReturnType<typeof deferred<import('../src/community/space').ShelfPage<PublishedSubject>>>
+    | ReturnType<typeof deferred<import('../src/community/realm-page-model').ShelfPage<PublishedSubject>>>
     | undefined;
   const hostTransport = {
     boards: async () => ({ kind: 'page' as const, items: [], next: null, unavailable: 0 }),

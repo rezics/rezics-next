@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
 import { useRealmClaimCaller } from './realm-claim-caller-lifetime';
-import { readOwnRealmClaimStatus } from './space-actions';
+import { readOwnRealmClaimStatus } from './realm-actions';
 import { submitRealmClaimWithdrawal } from './realm-claim-status-actions';
 import { RealmClaimStatusView } from './realm-claim-status-page';
 import type { RealmClaimStatusAdapter, RealmClaimStatusRead } from './realm-claim-status';

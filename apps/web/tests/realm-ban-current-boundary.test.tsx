@@ -7,7 +7,7 @@ import { loadRealmBans, type RealmBanPage } from '../src/community/realm-bans';
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://site.test/en/spaces/one' });
+const window = new Window({ url: 'https://site.test/en/realms/by-address/one' });
 const globals = {
   window,
   document: window.document,
@@ -55,7 +55,7 @@ const read = (cursor?: string) =>
     {},
     { realmId, ...(cursor ? { cursor } : {}) },
   );
-mock.module('../src/community/space-actions', () => ({
+mock.module('../src/community/realm-actions', () => ({
   readRealmBans: ({ data }: { data: { cursor?: string } }) => read(data.cursor),
   resolveRealmBanTarget: () => {
     throw new Error('Unexpected identity lookup');

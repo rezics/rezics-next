@@ -11,7 +11,7 @@ import { routeOf } from '../../services/kernel/src/route/route.ts';
 
 const accountId = '20000000-0000-7000-8000-000000000001';
 const subjectId = '10000000-0000-7000-8000-000000000001';
-const boardId = '30000000-0000-7000-8000-000000000001';
+const placeId = '00000000-0000-8000-8000-000000000000';
 const threadId = '40000000-0000-7000-8000-000000000001';
 const postId = '50000000-0000-7000-8000-000000000001';
 const revisionId = '60000000-0000-7000-8000-000000000001';
@@ -22,8 +22,8 @@ const sha256 = 'b'.repeat(64);
 const community: DevelopmentCommunityOutcome = {
   state: 'published',
   source: { provider: 'vndb', externalId: 'v2002', subjectId },
-  board: { id: boardId, realmId: null, purpose: 'discussion', visibility: 'published', availability: 'available' },
-  thread: { id: threadId, postId, revisionId, sha256 },
+  placeId,
+  thread: { threadId, postId, revisionId, sha256 },
 };
 
 const sourceRead = {

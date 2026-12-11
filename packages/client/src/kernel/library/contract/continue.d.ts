@@ -67,7 +67,7 @@ export type ContinueListQuery = Readonly<{
     limit?: number;
     cursor?: string;
     view?: 'BASIC' | 'FULL';
-    spaceId?: string;
+    realmId?: string;
     kind?: string;
 }>;
 export type ContinueActor = Readonly<{

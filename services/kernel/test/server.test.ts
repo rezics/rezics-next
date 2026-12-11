@@ -270,7 +270,7 @@ test('a server with a missing Turnstile secret serves public reads while reports
         'idempotency-key': JSON.stringify(crypto.randomUUID()),
       },
       body: JSON.stringify({
-        target: { kind: 'board', id: newId(0x0042) },
+        target: { kind: 'thread', id: newId(0x0042) },
         reason: 'spam',
         botToken: 'cannot-pass-without-a-provider-secret',
       }),
@@ -411,12 +411,7 @@ test('the production API admits trusted content and leaves effects to the native
     api = await startServer(readConfig(runtimeEnv));
     expect(DBOS.isInitialized()).toBe(dbosBeforeApi);
 
-    const spaceResponse = await prepare('/v1/spaces', 'POST', {
-      title: 'Production API space',
-      summary: 'Content composition fixture',
-    });
     const realmResponse = await prepare('/v1/realms', 'POST', {
-      spaceId: spaceResponse.value.space.spaceId,
       title: 'Production API realm',
       summary: 'Content composition fixture',
       visibility: 'public',
@@ -435,25 +430,14 @@ test('the production API admits trusted content and leaves effects to the native
         ],
       },
     });
-    const schemeRevision = realmResponse.value.realm.headRevisionId;
-    await prepare(
-      `/v1/realms/${realmResponse.value.realm.realmId}/boardScheme`,
-      'PUT',
-      { schemeId: schemeResponse.value.subject.id },
-      { 'if-match': JSON.stringify(schemeRevision) },
-    );
-    const boardResponse = await prepare(`/v1/realms/${realmResponse.value.realm.realmId}/audiences`, 'POST', {
-      conceptId: conceptResponse.value.subject.id,
-      title: 'Production API board',
-      visibility: 'published',
-    });
-    const board = boardResponse.value.board as { id: string };
+    const placeId = realmResponse.value.realm.realmId as string;
     const threadResponse = await call('/v1/threads', {
       method: 'POST',
       bearer: caller.bearer,
       body: {
-        boardId: board.id,
-        subjectIds: [conceptResponse.value.subject.id],
+        placeId,
+        kind: 'discussion',
+        subjectId: conceptResponse.value.subject.id,
         title: 'Production API thread',
         licence: 'CC-BY-SA-4.0',
         visibility: 'published',
@@ -551,9 +535,9 @@ test('the production API admits trusted content and leaves effects to the native
       );
       return link.rows.length === 1;
     });
-    const boardThreads = await call(`/v1/audiences/${board.id}/threads`);
-    expect(boardThreads.response.status).toBe(200);
-    expect((boardThreads.value.threads as Array<{ id: string }>).some((item) => item.id === thread.id)).toBe(true);
+    const placeThreads = await call(`/v1/publication-places/${placeId}/threads?kind=discussion`);
+    expect(placeThreads.response.status).toBe(200);
+    expect(placeThreads.value).toMatchObject({ placeId, threads: [{ id: thread.id }] });
 
     const digest = 'a'.repeat(64);
     const reservation = await call('/v1/media', {

@@ -40,18 +40,6 @@ async function seedRealms(database: GrowthDatabase, facts: ReturnType<typeof rea
     await admin.query('BEGIN');
     await admin.query('SET CONSTRAINTS ALL DEFERRED');
     await admin.query(
-      `INSERT INTO community.space(route, space_id, state, head_revision_id, created_at, creator)
-       SELECT $1, space_id, 'active', revision_id, $2, $3
-       FROM unnest($4::uuid[], $5::uuid[]) AS rows(space_id, revision_id)`,
-      [realmRoute, createdAt, target, facts.map(({ space }) => space), facts.map(({ spaceRevision }) => spaceRevision)],
-    );
-    await admin.query(
-      `INSERT INTO community.space_revision(route, space_id, revision_id, predecessor, title, summary, created_at, author)
-       SELECT $1, space_id, revision_id, NULL, 'Growth Account Realms Space', '', $2, $3
-       FROM unnest($4::uuid[], $5::uuid[]) AS rows(space_id, revision_id)`,
-      [realmRoute, createdAt, target, facts.map(({ space }) => space), facts.map(({ spaceRevision }) => spaceRevision)],
-    );
-    await admin.query(
       `INSERT INTO community.realm(route, realm_id, space_id, state, visibility, context_id, head_revision_id, created_at, creator)
        SELECT $1, realm_id, space_id, 'active', 'protected', context_id, revision_id, $2, $3
        FROM unnest($4::uuid[], $5::uuid[], $6::uuid[], $7::uuid[]) AS rows(realm_id, space_id, context_id, revision_id)`,

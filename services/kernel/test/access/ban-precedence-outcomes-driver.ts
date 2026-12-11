@@ -260,13 +260,8 @@ export async function createBanPrecedenceDriver(): Promise<BanPrecedenceDriver> 
           await command(owner, 'POST', '/v1/contexts', { labels: { en: 'Ban precedence Context' } }),
           'Create Context',
         );
-        const { space } = await json<{ space: { spaceId: string } }>(
-          await command(owner, 'POST', '/v1/spaces', { title: 'Ban precedence host' }),
-          'Create Space',
-        );
         const { realm } = await json<{ realm: { realmId: string; headRevisionId: string } }>(
           await command(owner, 'POST', '/v1/realms', {
-            spaceId: space.spaceId,
             title: 'Ban precedence Realm',
             visibility: 'public',
             contextId: context.id,

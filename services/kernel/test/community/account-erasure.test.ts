@@ -55,22 +55,12 @@ async function native<T>(
 }
 
 async function createRealm(driver: CommunityDriver, actor: Account, contextId: string, title: string) {
-  const { value: spaceBody } = await native<{ space: { spaceId: string } }>(
-    driver,
-    actor,
-    'POST',
-    '/v1/spaces',
-    { title: `${title} host`, summary: 'Erasure test host' },
-    undefined,
-    [201],
-  );
-  const spaceId = spaceBody!.space.spaceId;
   const { value } = await native<{ realm: { realmId: string; headRevisionId: string; creator: string } }>(
     driver,
     actor,
     'POST',
     '/v1/realms',
-    { spaceId, title, summary: `${title} summary`, visibility: 'public', contextId },
+    { title, summary: `${title} summary`, visibility: 'public', contextId },
     undefined,
     [201],
   );
@@ -168,7 +158,7 @@ test.serial(
       {
         resource: PLATFORM_RESOURCE,
         subject: { kind: 'account', id: account.id },
-        actions: ['space:create', 'realm:create'],
+        actions: ['realm:create'],
         valid: '(,)',
       },
       undefined,

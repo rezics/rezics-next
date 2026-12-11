@@ -31,26 +31,6 @@ const boardOperationChecks = [
     'board pages under newest, oldest, active and hot, with their disclosure passes, stay within the written bound as threads, boards and hidden candidates grow',
   ],
   [
-    'Board newest HTTP query and disclosure (`routes.ts:/v1/audiences/:id/threads`)',
-    'test/content/boards-http.test.ts',
-    'checkGrowth proves the declared three-scale machine-independent bound',
-  ],
-  [
-    'Board hot HTTP page (`routes.ts:/v1/audiences/:id/threads?sort=hot`)',
-    'test/content/board-hot-http.test.ts',
-    'the hot page stays within its bound as boards and threads grow',
-  ],
-  [
-    'Board active HTTP page (`routes.ts:/v1/audiences/:id/threads?sort=active`)',
-    'test/content/board-ranking.test.ts',
-    'active board pages keep constant cost as boards and threads grow',
-  ],
-  [
-    'Deep Board pages (empty, withheld, selected)',
-    'test/content/board-read-growth.test.ts',
-    'Deep Board pages keep empty, withheld, and selected results bounded as unrelated history grows',
-  ],
-  [
     'Board rank refresh (`board-ranking.ts`)',
     'test/content/board-hot-refresh.test.ts',
     'one refresh batch stays within its bound as candidates and reactions grow',
@@ -59,36 +39,6 @@ const boardOperationChecks = [
     'Public board point read (`reads.ts:readBoard`)',
     'test/content/growth-threads.test.ts',
     'Public board read stays within its bound as T grows',
-  ],
-  [
-    'Realm board listing (`boards.ts:listRealmBoards`)',
-    'test/content/realm-boards.test.ts',
-    'Realm board keyset listing stays bounded as other Realms add boards',
-  ],
-  [
-    'Protected Realm thread page (`routes.ts:/v1/audiences/:id/threads`)',
-    'test/content/realm-boards.test.ts',
-    'a settled protected Realm member reads its boards, threads and posts',
-  ],
-  [
-    'Global board creation (`board-create.ts:createBoard`, Global branch)',
-    'test/content/global-board-create-http.test.ts',
-    'a governance account creates published and protected Global boards over HTTP and authors post reviews and discussions on them',
-  ],
-  [
-    'Realm board creation (`board-create.ts:createBoard`, Realm branch)',
-    'test/content/board-read-growth.test.ts',
-    'Concept board creation stays within its bound as boards grow',
-  ],
-  [
-    'Realm board point read (`boards.ts:readRealmBoard`)',
-    'test/content/board-read-growth.test.ts',
-    'Realm board read by concept stays within its bound as boards grow',
-  ],
-  [
-    'Sitemap board/thread feeds',
-    'test/content/growth-sitemap.test.ts',
-    '${feed} sitemap page stays within its bound as listed items grow',
   ],
 ] as const;
 

@@ -14,7 +14,7 @@ import {
   useBoardPinVisit,
 } from '../../threads/board-pins/controller';
 import { threadCommentsHref, threadLocation } from '../../threads/thread-href';
-import type { RealmHome } from '../space';
+import type { RealmHome } from '../realm-page-model';
 import type { RealmBoardRecentThread } from './recent';
 import { realmViewHref } from './views';
 import { realmDiscussionPinProducer } from './publication-controls';

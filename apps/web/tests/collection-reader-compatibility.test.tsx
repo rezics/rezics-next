@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { createElement, StrictMode, act } from 'react';
 import type { QueryClient as QueryClientType } from '@tanstack/react-query';
 import type { BoardPageLoadResult, BoardPageCallerInput } from '../src/threads/board-page-caller';
-import type { MyRealmsPage } from '../src/community/space';
+import type { MyRealmsPage } from '../src/community/realm-page-model';
 import type { MyRealmsVisit } from '../src/community/my-realms-caller';
 import boardRecording from '../src/kernel/recorded/board.json';
 import threadsRecording from '../src/kernel/recorded/board-threads.json';
@@ -440,7 +440,7 @@ test('Board and MyRealms preserve same-prepared reader provenance across indepen
     nativeCalls.filter((call) => call.path === `/v1/audiences/${boardRecording.board.id}`).at(-1)?.authorization,
   ).toBeNull();
   requestFor('realms', { anonymous: true });
-  const { readMyRealmsPage } = await import('../src/community/space-actions');
+  const { readMyRealmsPage } = await import('../src/community/realm-actions');
   const realmCallsBeforeAnonymousAction = nativeCalls.filter((call) => call.path === '/v1/me/realms').length;
   const anonymousRealms = await readMyRealmsPage({ data: {} });
   expect(anonymousRealms).toMatchObject({
@@ -770,7 +770,11 @@ test('Board and MyRealms preserve same-prepared reader provenance across indepen
   // rejected loader, and confirm that its stale result never appears in a query cache.
   const pendingClient = clientFor();
   requestFor('boards/board-a');
-  const pause = { path: `/v1/audiences/${boardRecording.board.id}`, entered: deferred<void>(), release: deferred<void>() };
+  const pause = {
+    path: `/v1/audiences/${boardRecording.board.id}`,
+    entered: deferred<void>(),
+    release: deferred<void>(),
+  };
   nativePause = pause;
   const pendingRead = loadBoard(pendingClient, 'session');
   await pause.entered.promise;

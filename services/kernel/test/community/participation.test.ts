@@ -164,7 +164,6 @@ function observeNativeGrowthPlans(database: GrowthDatabase): {
 type Person = { accountId: string; bearer: string };
 type Realm = {
   realmId: string;
-  spaceId: string;
   state: string;
   visibility: string;
   contextId: string;
@@ -304,21 +303,11 @@ async function banRealm(owner: Person, realmId: string, target: Person) {
   expect(result.response.status).toBe(200);
 }
 
-async function createSpace(actor: Person, title: string) {
-  const result = await call('POST', '/v1/spaces', {
-    bearer: actor.bearer,
-    key: crypto.randomUUID(),
-    body: { title, summary: `${title} summary` },
-  });
-  expect(result.response.status).toBe(201);
-  return result.value.space as { spaceId: string; headRevisionId: string };
-}
-
-async function createRealm(actor: Person, spaceId: string, visibility: 'public' | 'protected', title: string) {
+async function createRealm(actor: Person, visibility: 'public' | 'protected', title: string) {
   const result = await call('POST', '/v1/realms', {
     bearer: actor.bearer,
     key: crypto.randomUUID(),
-    body: { spaceId, title, summary: `${title} summary`, visibility, contextId: GLOBAL_CONTEXT },
+    body: { title, summary: `${title} summary`, visibility, contextId: GLOBAL_CONTEXT },
   });
   expect(result.response.status).toBe(201);
   return (result.value as { realm: Realm }).realm;
@@ -574,24 +563,12 @@ test.serial(
     const owner = await personWithToken(`participation_owner_${crypto.randomUUID()}`, scopes);
     const member = await personWithToken(`participation_member_${crypto.randomUUID()}`, scopes);
     const unrelated = await personWithToken(`participation_unrelated_${crypto.randomUUID()}`, scopes);
-    await grant(owner.accountId, ['realm:create', 'space:create']);
-    const protectedSpace = await createSpace(owner, `Protected participation host ${crypto.randomUUID()}`);
+    await grant(owner.accountId, ['realm:create']);
     const protectedRealm = await protectRealm(
       owner,
-      await createRealm(
-        owner,
-        protectedSpace.spaceId,
-        'public',
-        `Protected participation Realm ${crypto.randomUUID()}`,
-      ),
+      await createRealm(owner, 'public', `Protected participation Realm ${crypto.randomUUID()}`),
     );
-    const publicSpace = await createSpace(owner, `Public participation host ${crypto.randomUUID()}`);
-    const publicRealm = await createRealm(
-      owner,
-      publicSpace.spaceId,
-      'public',
-      `Public participation Realm ${crypto.randomUUID()}`,
-    );
+    const publicRealm = await createRealm(owner, 'public', `Public participation Realm ${crypto.randomUUID()}`);
     const missing = await call('GET', `/v1/realms/${newId(29)}/participation`);
     const anonymous = await call('GET', `/v1/realms/${protectedRealm.realmId}/participation`);
     const nonMember = await call('GET', `/v1/realms/${protectedRealm.realmId}/participation`, {
@@ -629,14 +606,8 @@ test.serial(
 test.serial('a Realm ban denial overrides public participation', async () => {
   const owner = await personWithToken(`participation_ban_owner_${crypto.randomUUID()}`, scopes);
   const participant = await personWithToken(`participation_ban_account_${crypto.randomUUID()}`, scopes);
-  await grant(owner.accountId, ['realm:create', 'space:create']);
-  const space = await createSpace(owner, `Public ban participation host ${crypto.randomUUID()}`);
-  const publicRealm = await createRealm(
-    owner,
-    space.spaceId,
-    'public',
-    `Public ban participation Realm ${crypto.randomUUID()}`,
-  );
+  await grant(owner.accountId, ['realm:create']);
+  const publicRealm = await createRealm(owner, 'public', `Public ban participation Realm ${crypto.randomUUID()}`);
   const allowed = await call('GET', `/v1/realms/${publicRealm.realmId}/participation`, {
     bearer: participant.bearer,
   });
@@ -656,24 +627,12 @@ test.serial('native participation preparation uses one bounded connection and th
   const nonMember = await personWithToken(`participation_single_nonmember_${crypto.randomUUID()}`, scopes);
   const readDenied = await personWithToken(`participation_single_read_denied_${crypto.randomUUID()}`, scopes);
   const bannedMember = await personWithToken(`participation_single_banned_${crypto.randomUUID()}`, scopes);
-  await grant(owner.accountId, ['realm:create', 'space:create']);
+  await grant(owner.accountId, ['realm:create']);
 
-  const publicSpace = await createSpace(owner, `Single connection public host ${crypto.randomUUID()}`);
-  const publicRealm = await createRealm(
-    owner,
-    publicSpace.spaceId,
-    'public',
-    `Single connection public Realm ${crypto.randomUUID()}`,
-  );
-  const protectedSpace = await createSpace(owner, `Single connection protected host ${crypto.randomUUID()}`);
+  const publicRealm = await createRealm(owner, 'public', `Single connection public Realm ${crypto.randomUUID()}`);
   const protectedRealm = await protectRealm(
     owner,
-    await createRealm(
-      owner,
-      protectedSpace.spaceId,
-      'public',
-      `Single connection protected Realm ${crypto.randomUUID()}`,
-    ),
+    await createRealm(owner, 'public', `Single connection protected Realm ${crypto.randomUUID()}`),
   );
   for (const participant of [member, bannedMember]) {
     const joined = await joinMember(protectedRealm.realmId, participant, owner);
@@ -870,11 +829,10 @@ test.serial(
   async () => {
     const owner = await personWithToken(`participation_time_owner_${crypto.randomUUID()}`, scopes);
     const member = await personWithToken(`participation_time_member_${crypto.randomUUID()}`, scopes);
-    await grant(owner.accountId, ['realm:create', 'space:create']);
-    const space = await createSpace(owner, `Timed participation host ${crypto.randomUUID()}`);
+    await grant(owner.accountId, ['realm:create']);
     const realm = await protectRealm(
       owner,
-      await createRealm(owner, space.spaceId, 'public', `Timed participation Realm ${crypto.randomUUID()}`),
+      await createRealm(owner, 'public', `Timed participation Realm ${crypto.randomUUID()}`),
     );
     const joined = await joinMember(realm.realmId, member, owner);
     expect(joined).toMatchObject({ status: 'completed', accountId: member.accountId });
@@ -901,11 +859,10 @@ test.serial(
 test.serial("inside a command both checks use the command's time", async () => {
   const owner = await personWithToken(`participation_command_owner_${crypto.randomUUID()}`, scopes);
   const member = await personWithToken(`participation_command_member_${crypto.randomUUID()}`, scopes);
-  await grant(owner.accountId, ['realm:create', 'space:create']);
-  const space = await createSpace(owner, `Command participation host ${crypto.randomUUID()}`);
+  await grant(owner.accountId, ['realm:create']);
   const realm = await protectRealm(
     owner,
-    await createRealm(owner, space.spaceId, 'public', `Command participation Realm ${crypto.randomUUID()}`),
+    await createRealm(owner, 'public', `Command participation Realm ${crypto.randomUUID()}`),
   );
   const joined = await joinMember(realm.realmId, member, owner);
   expect(joined).toMatchObject({ status: 'completed', accountId: member.accountId });
@@ -968,14 +925,8 @@ test.serial("inside a command both checks use the command's time", async () => {
 
 test.serial('a mutation refuses a read time', async () => {
   const owner = await personWithToken(`participation_read_time_owner_${crypto.randomUUID()}`, scopes);
-  await grant(owner.accountId, ['realm:create', 'space:create']);
-  const space = await createSpace(owner, `Read time participation host ${crypto.randomUUID()}`);
-  const realm = await createRealm(
-    owner,
-    space.spaceId,
-    'public',
-    `Read time participation Realm ${crypto.randomUUID()}`,
-  );
+  await grant(owner.accountId, ['realm:create']);
+  const realm = await createRealm(owner, 'public', `Read time participation Realm ${crypto.randomUUID()}`);
   const actor = await access.authenticate(owner.bearer, { pool, deadline: Date.now() + 30_000 });
   if (actor.kind !== 'account') throw new Error('Owner authentication did not yield an account');
   const resource = { route: routeOf(realm.realmId)!, id: realm.realmId };
@@ -1038,11 +989,10 @@ test.serial('a mutation refuses a read time', async () => {
 test.serial('Realm participation stays bounded as Realms, members and grants grow', async () => {
   const owner = await personWithToken(`participation_growth_owner_${crypto.randomUUID()}`, scopes);
   const member = await personWithToken(`participation_growth_member_${crypto.randomUUID()}`, scopes);
-  await grant(owner.accountId, ['realm:create', 'space:create']);
-  const space = await createSpace(owner, `Growth participation host ${crypto.randomUUID()}`);
+  await grant(owner.accountId, ['realm:create']);
   const protectedRealm = await protectRealm(
     owner,
-    await createRealm(owner, space.spaceId, 'public', `Growth participation Realm ${crypto.randomUUID()}`),
+    await createRealm(owner, 'public', `Growth participation Realm ${crypto.randomUUID()}`),
   );
   const joined = await joinMember(protectedRealm.realmId, member, owner);
   expect(joined).toMatchObject({ status: 'completed', accountId: member.accountId });
@@ -1057,8 +1007,6 @@ test.serial('Realm participation stays bounded as Realms, members and grants gro
     hotPartition: partitionOf(route),
     hotShare: 1,
     rows: ({ ordinal }) => {
-      const spaceId = newId(route);
-      const spaceRevisionId = newId(route);
       const realmId = newId(route);
       const realmRevisionId = newId(route);
       const accountId = member.accountId;
@@ -1066,33 +1014,11 @@ test.serial('Realm participation stays bounded as Realms, members and grants gro
       const transactionId = newId(route);
       const at = '2020-01-01T00:00:00.000Z';
       return {
-        'community.space': [
-          {
-            route,
-            space_id: spaceId,
-            state: 'active',
-            head_revision_id: spaceRevisionId,
-            created_at: at,
-            creator: owner.accountId,
-          },
-        ],
-        'community.space_revision': [
-          {
-            route,
-            space_id: spaceId,
-            revision_id: spaceRevisionId,
-            predecessor: null,
-            title: `Growth host ${ordinal}`,
-            summary: '',
-            created_at: at,
-            author: owner.accountId,
-          },
-        ],
         'community.realm': [
           {
             route,
             realm_id: realmId,
-            space_id: spaceId,
+
             state: 'active',
             visibility: 'protected',
             context_id: GLOBAL_CONTEXT,

@@ -1,6 +1,6 @@
-import type { ReactNode, Ref } from 'react';
+import type { ComponentProps, ReactNode, Ref } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { EllipsisIcon, LoaderCircleIcon } from 'lucide-react';
+import { EllipsisIcon, FlagIcon, LinkIcon, LoaderCircleIcon } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,6 +38,7 @@ interface ContentActionsCommonProps {
   labels?: Partial<ContentActionsLabels>;
   triggerRef?: Ref<HTMLButtonElement>;
   outlinedTrigger?: boolean;
+  closeOnNavigation?: boolean;
   extraEntries?: MenuEntry[];
 }
 
@@ -53,6 +54,7 @@ export interface OtherContentActionsProps extends ContentActionsCommonProps {
   onEdit?: never;
   onDelete?: never;
   onReport: (report: ReportSubmission) => Promise<void>;
+  showReport?: boolean;
   verified: boolean;
   verification?: ReactNode;
   maxDetails?: number;
@@ -65,6 +67,58 @@ export interface OtherContentActionsProps extends ContentActionsCommonProps {
 
 export type ContentActionsProps = OwnerContentActionsProps | OtherContentActionsProps;
 
+export function ContentActionTrigger({
+  outlined = false,
+  ...props
+}: Omit<ComponentProps<typeof Button>, 'children' | 'variant'> & { outlined?: boolean }) {
+  return (
+    <Button
+      type="button"
+      size={outlined ? 'icon' : 'icon-sm'}
+      variant={outlined ? 'outline' : 'ghost'}
+      className={outlined ? 'min-h-9 pointer-coarse:min-h-11 pointer-coarse:size-11' : undefined}
+      {...props}
+    >
+      <EllipsisIcon aria-hidden="true" />
+    </Button>
+  );
+}
+
+export function ContentActionMenu({
+  title,
+  entries,
+  outlinedTrigger = false,
+  triggerRef,
+  triggerSize,
+  closeOnNavigation = false,
+  backLabel,
+}: {
+  title: string;
+  entries: MenuEntry[];
+  outlinedTrigger?: boolean;
+  triggerRef?: Ref<HTMLButtonElement>;
+  triggerSize?: ComponentProps<typeof Button>['size'];
+  closeOnNavigation?: boolean;
+  backLabel?: string;
+}) {
+  return (
+    <Menu
+      title={title}
+      entries={entries}
+      closeOnNavigation={closeOnNavigation}
+      {...(backLabel ? { backLabel } : {})}
+      trigger={
+        <ContentActionTrigger
+          aria-label={title}
+          outlined={outlinedTrigger}
+          ref={triggerRef}
+          {...(triggerSize ? { size: triggerSize } : {})}
+        />
+      }
+    />
+  );
+}
+
 /**
  * The overflow menu of a piece of content. It composes the shared `Menu`, `alert-dialog` for confirming deletion,
  * and the report dialog. The owner sees editing and deletion actions;
@@ -76,7 +130,8 @@ export function ContentActions(props: ContentActionsProps) {
   const [deletePending, setDeletePending] = useState(false);
   const [deleteFailure, setDeleteFailure] = useState('');
   const labels = { ...contentActionsLabels, ...props.labels };
-  const reportOpen = props.ownsContent === false ? (props.reportOpen ?? internalReportOpen) : false;
+  const showReport = props.ownsContent === false && props.showReport !== false;
+  const reportOpen = showReport && (props.reportOpen ?? internalReportOpen);
   const deleteAvailable = props.ownsContent === true && Boolean(props.onDelete);
   const deleteIncarnation = useRef(0);
   const deleteMounted = useRef(false);
@@ -132,7 +187,7 @@ export function ContentActions(props: ContentActionsProps) {
   }, [deleteAvailable, deleteOpen]);
 
   const changeReportOpen = (open: boolean) => {
-    if (props.ownsContent !== false) return;
+    if (props.ownsContent !== false || !showReport) return;
     if (props.reportOpen === undefined) setInternalReportOpen(open);
     props.onReportOpenChange?.(open);
   };
@@ -181,28 +236,30 @@ export function ContentActions(props: ContentActionsProps) {
 
   return (
     <>
-      <Menu
+      <ContentActionMenu
         title={labels.moreActions}
         backLabel={labels.cancel}
-        trigger={
-          <Button
-            aria-label={labels.moreActions}
-            ref={triggerRef}
-            size={props.outlinedTrigger ? 'icon' : 'icon-sm'}
-            variant={props.outlinedTrigger ? 'outline' : 'ghost'}
-            className={props.outlinedTrigger ? 'pointer-coarse:size-11' : undefined}
-          >
-            <EllipsisIcon aria-hidden="true" />
-          </Button>
-        }
+        outlinedTrigger={props.outlinedTrigger ?? false}
+        triggerRef={triggerRef}
+        closeOnNavigation={props.closeOnNavigation ?? false}
         entries={[
           ...(props.showCopyLink === false
             ? []
-            : [{ type: 'item' as const, label: labels.copyLink, onSelect: props.onCopyLink }]),
-          ...(props.extraEntries?.length ? [...props.extraEntries, { type: 'separator' as const }] : []),
+            : [{ type: 'item' as const, label: labels.copyLink, icon: <LinkIcon />, onSelect: props.onCopyLink }]),
+          ...(props.extraEntries ?? []),
+          ...(props.extraEntries?.length && (props.ownsContent || showReport) ? [{ type: 'separator' as const }] : []),
           ...(props.ownsContent
             ? [{ type: 'item' as const, label: labels.edit, onSelect: props.onEdit }]
-            : [{ type: 'item' as const, label: labels.report, onSelect: () => changeReportOpen(true) }]),
+            : showReport
+              ? [
+                  {
+                    type: 'item' as const,
+                    label: labels.report,
+                    icon: <FlagIcon />,
+                    onSelect: () => changeReportOpen(true),
+                  },
+                ]
+              : []),
           ...(props.ownsContent && props.onDelete
             ? [
                 { type: 'separator' as const },
@@ -258,7 +315,7 @@ export function ContentActions(props: ContentActionsProps) {
             </AlertDialogContent>
           </AlertDialog>
         ) : null
-      ) : (
+      ) : showReport ? (
         <ReportDialog
           {...(props.maxDetails === undefined ? {} : { maxDetails: props.maxDetails })}
           {...(props.reportReason === undefined ? {} : { fixedReason: props.reportReason })}
@@ -270,7 +327,7 @@ export function ContentActions(props: ContentActionsProps) {
           {...(props.verification === undefined ? {} : { verification: props.verification })}
           {...(props.reportLabels === undefined ? {} : { labels: props.reportLabels })}
         />
-      )}
+      ) : null}
     </>
   );
 }

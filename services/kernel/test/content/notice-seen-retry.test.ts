@@ -9,7 +9,7 @@ test('retrying an owned seen point cannot acknowledge a notice delivered after t
     const people = await driver.provision();
     const options = (actor = people.author) => ({ actor, key: JSON.stringify(randomUUID()) });
     const created = await driver.createThread(
-      { boardId: people.publicBoardId, body: fromPlainText('Opening'), visibility: 'published' },
+      { placeId: people.publicPlaceId, body: fromPlainText('Opening'), visibility: 'published' },
       options(),
     );
     expect(created.response.status).toBe(201);

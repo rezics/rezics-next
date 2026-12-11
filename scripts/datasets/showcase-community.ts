@@ -1,14 +1,11 @@
 import type { CrossMediaSeedResult } from '../../services/importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { GLOBAL_CONTEXT } from '../../services/importer/src/dev-fixtures/seed/ordinary-owner-grants.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const RESPONSE_LIMIT = 1_048_576;
-const DIRECTORY_PAGE_LIMIT = 100;
-const DIRECTORY_PAGE_CAP = 1_000;
 
 /** OAuth scopes requested only by the local showcase client, never its importer client. */
 export const DEVELOPMENT_SHOWCASE_SCOPES = [
-  'board:create',
-  'board:read',
   'subject:read',
   'thread:create',
   'post:read',
@@ -238,38 +235,9 @@ function selectedWorkSubject(result: Pick<CrossMediaSeedResult, 'readings' | 'wo
   return readingSubject;
 }
 
-function boardFromResponse(value: unknown, expectedTitle: string): { boardId: string } {
-  const board = record(record(value)?.board);
-  if (
-    !board ||
-    typeof board.id !== 'string' ||
-    !UUID.test(board.id) ||
-    board.realmId !== null ||
-    board.title !== expectedTitle ||
-    board.purpose !== 'discussion' ||
-    board.visibility !== 'published' ||
-    board.availability !== 'available'
-  )
-    throw new TypeError('Native Board create response did not acknowledge a published Global discussion Board');
-  return { boardId: board.id };
-}
-
-function directoryPage(value: unknown): { boards: Record<string, unknown>[]; next: string | null } {
-  const page = record(value);
-  if (!page || !Array.isArray(page.boards) || !(typeof page.next === 'string' || page.next === null))
-    throw new TypeError('Native Board directory response is invalid');
-  const boards = page.boards.map((item) => {
-    const board = record(item);
-    if (!board || typeof board.id !== 'string' || !UUID.test(board.id))
-      throw new TypeError('Native Board directory identity is invalid');
-    return board;
-  });
-  return { boards, next: page.next };
-}
-
 function threadFromResponse(
   value: unknown,
-  expected: { boardId: string; subjectId: string; accountId: string },
+  expected: { subjectId: string; accountId: string },
 ): {
   threadId: string;
   postId: string;
@@ -282,7 +250,9 @@ function threadFromResponse(
     !thread ||
     typeof thread.id !== 'string' ||
     !UUID.test(thread.id) ||
-    thread.boardId !== expected.boardId ||
+    thread.placeId !== GLOBAL_CONTEXT ||
+    thread.visibility !== 'published' ||
+    thread.availability !== 'available' ||
     thread.kind !== 'discussion' ||
     !post ||
     typeof post.id !== 'string' ||
@@ -306,18 +276,12 @@ export type DevelopmentCommunityOutcome = Readonly<
   | {
       state: 'published';
       source: { provider: 'vndb'; externalId: 'v2002'; subjectId: string };
-      board: {
-        id: string;
-        realmId: null;
-        purpose: 'discussion';
-        visibility: 'published';
-        availability: 'available';
-      };
+      placeId: string;
       thread: { threadId: string; postId: string; revisionId: string; sha256: string };
     }
 >;
 
-/** Bind one finite, importer-read work to its published Global discussion Board and authored source post. */
+/** Bind one finite, importer-read work to its published Global discussion and authored source post. */
 export async function seedDevelopmentCommunity(input: {
   result: Pick<CrossMediaSeedResult, 'readings' | 'workLinks'>;
   actor: DevelopmentSeedActor;
@@ -326,62 +290,9 @@ export async function seedDevelopmentCommunity(input: {
   const subjectId = selectedWorkSubject(input.result);
   if (!subjectId) return { state: 'missing_source', operation: 'vndb:v2002' };
 
-  const boardTitle = 'Development showcase discussion';
-  const boardIntent: DevelopmentCommandIntent = {
-    actionKey: `local-community-board:${subjectId}`,
-    idempotencyKey: `local-showcase-board:${subjectId}`,
-    method: 'POST',
-    path: '/v1/boards',
-    body: { conceptId: subjectId, title: boardTitle, purpose: 'discussion', visibility: 'published' },
-  };
-  const createdBoard = await input.client.command(boardIntent, (value) => boardFromResponse(value, boardTitle));
-  if (createdBoard.state !== 'acknowledged') return { ...createdBoard, operation: 'board.create_global' };
-
-  let cursor: string | undefined;
-  const seen = new Set<string>();
-  let admitted = false;
-  let reachedEnd = false;
-  for (let pageNumber = 0; pageNumber < DIRECTORY_PAGE_CAP; pageNumber++) {
-    const query = new URLSearchParams({ purpose: 'discussion', limit: String(DIRECTORY_PAGE_LIMIT) });
-    if (cursor) query.set('cursor', cursor);
-    const pageResult = await input.client.read(`/v1/boards?${query}`, { anonymous: true });
-    if (pageResult.state !== 'acknowledged') return { ...pageResult, operation: 'board.directory' };
-    let page: ReturnType<typeof directoryPage>;
-    try {
-      page = directoryPage(pageResult.value);
-    } catch {
-      return { state: 'unavailable', operation: 'board.directory', code: 'response-unavailable' };
-    }
-    if (
-      page.boards.some(
-        (board) =>
-          board.id === createdBoard.value.boardId &&
-          board.realmId === null &&
-          board.purpose === 'discussion' &&
-          board.visibility === 'published' &&
-          board.availability === 'available',
-      )
-    ) {
-      admitted = true;
-      break;
-    }
-    if (page.next === null) {
-      reachedEnd = true;
-      break;
-    }
-    if (page.next.length > 4096 || seen.has(page.next))
-      return { state: 'unavailable', operation: 'board.directory', code: 'cursor-unavailable' };
-    seen.add(page.next);
-    cursor = page.next;
-  }
-  if (!admitted)
-    return reachedEnd
-      ? { state: 'refused', operation: 'board.directory', code: 'board-not-currently-admitted' }
-      : { state: 'unavailable', operation: 'board.directory', code: 'directory-page-cap' };
-
   const sourceBody = {
-    boardId: createdBoard.value.boardId,
-    kind: 'discussion',
+    placeId: GLOBAL_CONTEXT,
+    subjectId,
     title: 'A note for the local showcase',
     body: {
       version: 'rezics-document-v1',
@@ -398,30 +309,37 @@ export async function seedDevelopmentCommunity(input: {
       },
     },
     licence: 'CC-BY-4.0',
-    subjectIds: [subjectId],
     visibility: 'published',
   };
   const threadIntent: DevelopmentCommandIntent = {
-    actionKey: `local-community-thread:${subjectId}`,
-    idempotencyKey: `local-showcase-thread:${subjectId}`,
+    actionKey: `local-community-subject-discussion:${subjectId}`,
+    idempotencyKey: `local-showcase-subject-discussion:${subjectId}`,
     method: 'POST',
     path: '/v1/threads',
     body: sourceBody,
   };
   const createdThread = await input.client.command(threadIntent, (value) =>
-    threadFromResponse(value, { boardId: createdBoard.value.boardId, subjectId, accountId: input.actor.accountId }),
+    threadFromResponse(value, { subjectId, accountId: input.actor.accountId }),
   );
   if (createdThread.state !== 'acknowledged') return { ...createdThread, operation: 'thread.create' };
+  const exact = await input.client.read(`/v1/threads/${createdThread.value.threadId}`, { anonymous: true });
+  if (exact.state !== 'acknowledged') return { ...exact, operation: 'thread.read_public' };
+  try {
+    const current = threadFromResponse(exact.value, { subjectId, accountId: input.actor.accountId });
+    if (
+      current.threadId !== createdThread.value.threadId ||
+      current.postId !== createdThread.value.postId ||
+      current.revisionId !== createdThread.value.revisionId ||
+      current.sha256 !== createdThread.value.sha256
+    )
+      throw new TypeError('The current public opening did not match the published revision');
+  } catch {
+    return { state: 'unavailable', operation: 'thread.read_public', code: 'response-unavailable' };
+  }
   return {
     state: 'published',
     source: { provider: 'vndb', externalId: 'v2002', subjectId },
-    board: {
-      id: createdBoard.value.boardId,
-      realmId: null,
-      purpose: 'discussion',
-      visibility: 'published',
-      availability: 'available',
-    },
+    placeId: GLOBAL_CONTEXT,
     thread: createdThread.value,
   };
 }

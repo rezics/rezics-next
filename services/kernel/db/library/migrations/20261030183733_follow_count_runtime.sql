@@ -14,7 +14,7 @@ CREATE INDEX follow_count_partition_pending ON library.follow_count_source(parti
 
 CREATE TABLE library.follow_count_total (
   route integer NOT NULL,
-  target_type text NOT NULL CHECK(target_type IN ('subject','collection','space')),
+  target_type text NOT NULL CHECK(target_type IN ('subject','collection','realm')),
   target_id uuid NOT NULL,
   total bigint NOT NULL DEFAULT 0 CHECK(total >= 0),
   PRIMARY KEY(route,target_type,target_id)
@@ -147,7 +147,7 @@ CREATE FUNCTION library.initialize_follow_count_total() RETURNS trigger LANGUAGE
 DECLARE kind text; identity uuid;
 BEGIN
   IF TG_TABLE_SCHEMA = 'semantic' THEN kind := 'subject'; identity := NEW.subject_id;
-  ELSIF TG_TABLE_SCHEMA = 'community' THEN kind := 'space'; identity := NEW.space_id;
+  ELSIF TG_TABLE_SCHEMA = 'community' THEN kind := 'realm'; identity := NEW.realm_id;
   ELSE kind := 'collection'; identity := NEW.collection_id;
   END IF;
   INSERT INTO library.follow_count_total(route,target_type,target_id) VALUES(NEW.route,kind,identity)
@@ -156,7 +156,7 @@ BEGIN
 END $$;
 CREATE TRIGGER follow_count_new_subject AFTER INSERT ON semantic.subject
   FOR EACH ROW EXECUTE FUNCTION library.initialize_follow_count_total();
-CREATE TRIGGER follow_count_new_space AFTER INSERT ON community.space
+CREATE TRIGGER follow_count_new_realm AFTER INSERT ON community.realm
   FOR EACH ROW EXECUTE FUNCTION library.initialize_follow_count_total();
 CREATE TRIGGER follow_count_new_collection AFTER INSERT ON library.collection
   FOR EACH ROW EXECUTE FUNCTION library.initialize_follow_count_total();

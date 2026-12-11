@@ -29,15 +29,9 @@ export interface Command {
   /** Exact HTTP ETag, forwarded as If-Match, including quotes. */
   ifMatch?: string;
 }
-export interface Space {
-  spaceId: string;
-  headRevisionId: string;
-  creator: string;
-  title: string;
-}
 export interface Realm {
   realmId: string;
-  spaceId: string;
+  address: string | null;
   contextId: string;
   headRevisionId: string;
   creator: string;
@@ -84,7 +78,7 @@ export interface Fixture {
   outsider: Account;
   /** Can edit and take down its own fixture subject through production API grants. */
   subjectOwner: Account;
-  /** Owner owns this Context and can create Space/Realm/subjects on Global,
+  /** Owner owns this Context and can create Realms and Subjects on Global,
    * but has no edit or moderation grant on the fixture global subject. */
   contextId: string;
   /** Owned by subjectOwner, globally adopted author candidate and fallback language. */

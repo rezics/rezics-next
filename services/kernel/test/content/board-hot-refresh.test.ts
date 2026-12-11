@@ -9,7 +9,6 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { createRealm, updateRealm } from '../../src/community/realm.ts';
 import { readRealmVotes } from '../../src/community/realm-votes.ts';
 import { withConnection } from '../../src/database/pool.ts';
-import { createSpace } from '../../src/community/space.ts';
 import type { Access, AccountActor } from '../../src/request/access.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { createBoardEffect } from '../../src/content/board-projection.ts';
@@ -261,9 +260,7 @@ const roleActions = [
   'realm:publish',
   'board:create',
   'access:grant',
-  'space:read',
-  'space:manage',
-  'space:create',
+
   'realm:create',
   'context:read',
 ];
@@ -308,20 +305,11 @@ async function createTestRealm() {
     deadlineNow: () => Date.now(),
   };
   await bootstrapRelease(db.pool, bundledRelease);
-  const space = await createSpace(
-    dependencies,
-    actor,
-    {
-      title: 'Board rank test space',
-      summary: 'A fixture for Realm weighted scores.',
-    },
-    { idempotencyKey: randomUUID(), deadline: Date.now() + 20_000 },
-  );
   const realm = await createRealm(
     dependencies,
     actor,
     {
-      spaceId: space.value.spaceId,
+
       title: 'Board rank test Realm',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,

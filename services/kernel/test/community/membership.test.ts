@@ -54,7 +54,6 @@ let production: ProductionAccess;
 
 type Installed = {
   realmId: string;
-  spaceId: string;
   route: number;
   managerId: string;
   memberId: string;
@@ -89,8 +88,6 @@ async function account(id: string) {
 async function install(memberRoute = 0x2140, visibility: 'public' | 'protected' = 'protected'): Promise<Installed> {
   const route = 0x2130;
   const realmId = newId(route);
-  const spaceId = newId(route);
-  const spaceRevision = newId(route);
   const realmRevision = newId(route);
   const managerId = newId(route);
   const memberId = newId(memberRoute);
@@ -100,21 +97,12 @@ async function install(memberRoute = 0x2140, visibility: 'public' | 'protected' 
   const connection = await admin.connect();
   try {
     await connection.query('BEGIN');
-    await connection.query(
-      `INSERT INTO community.space (route, space_id, state, head_revision_id, created_at, creator)
-       VALUES ($1,$2,'active',$3,$4,$5)`,
-      [route, spaceId, spaceRevision, at, managerId],
-    );
-    await connection.query(
-      `INSERT INTO community.space_revision (route, space_id, revision_id, predecessor, title, summary, created_at, author)
-       VALUES ($1,$2,$3,NULL,'Host','', $4,$5)`,
-      [route, spaceId, spaceRevision, at, managerId],
-    );
+
     await connection.query(
       `INSERT INTO community.realm
-         (route, realm_id, space_id, state, visibility, context_id, head_revision_id, created_at, creator)
-       VALUES ($1,$2,$3,'active',$8,$4,$5,$6,$7)`,
-      [route, realmId, spaceId, GLOBAL_CONTEXT, realmRevision, at, managerId, visibility],
+         (route, realm_id, state, visibility, context_id, head_revision_id, created_at, creator)
+       VALUES ($1, $2, 'active', $7, $3, $4, $5, $6)`,
+      [route, realmId, GLOBAL_CONTEXT, realmRevision, at, managerId, visibility],
     );
     await connection.query(
       `INSERT INTO community.realm_revision
@@ -134,7 +122,7 @@ async function install(memberRoute = 0x2140, visibility: 'public' | 'protected' 
      VALUES ($1,$2,$3,'realm:manage','(,)',$3), ($1,$2,$4,'realm:join','(,)',$4)`,
     [route, realmId, managerId, memberId],
   );
-  return { realmId, spaceId, route, managerId, memberId, strangerId };
+  return { realmId, route, managerId, memberId, strangerId };
 }
 
 async function reference(accountId: string) {
@@ -781,7 +769,7 @@ async function accept(installed: Installed, accountId: string, memberId = accoun
   const result = await enqueueRealmJoin(acceptanceDependencies(held), {
     actor: await production.authenticate(pool, accountId, scopes),
     realmId: installed.realmId,
-    spaceId: installed.spaceId,
+
     memberAccountId: memberId,
     idempotencyKey: crypto.randomUUID(),
     deadline: Date.now() + 30_000,
@@ -814,7 +802,7 @@ test('the sealed workflow path authorizes with the actor restoreInitiator return
   const left = await enqueueRealmLeave(acceptanceDependencies(leaving), {
     actor: await production.authenticate(pool, installed.memberId, scopes),
     realmId: installed.realmId,
-    spaceId: installed.spaceId,
+
     reservationId: (joined as { reservationId: string }).reservationId,
     deadline: Date.now() + 30_000,
   });
@@ -950,7 +938,7 @@ test('a ban removal restores the moderator and needs their own realm:ban at the 
     const result = await enqueueRealmRemoval(acceptanceDependencies(held), {
       actor: await production.authenticate(pool, moderatorId, scopes),
       realmId: installed.realmId,
-      spaceId: installed.spaceId,
+
       memberAccountId: installed.memberId,
       reservationId: joined.reservationId,
       banId: newId(installed.route),

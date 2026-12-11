@@ -18,7 +18,7 @@ import {
   type NativeContentSystem,
 } from './support/native-system.ts';
 import { HIGH_RATE_OVERRIDES, seedGovernanceAuthority, seedResourceDenial } from './support/disclosure-fixtures.ts';
-import { installRealmMember, provisionNativeDiscussionBoard } from './support/native-board-host.ts';
+import { installRealmMember, provisionNativeDiscussionPlace } from './support/native-board-host.ts';
 import { observeSql } from './support/sql-observer.ts';
 import type { ContentCredential } from './support/system.ts';
 
@@ -58,10 +58,8 @@ async function call(
 
 async function realm(): Promise<string> {
   const owner = system.actors.other;
-  const space = await call(owner, 'POST', '/v1/spaces', { title: 'Inspection Realm' });
-  expect(space.status).toBe(201);
   const result = await call(owner, 'POST', '/v1/realms', {
-    spaceId: space.body.space.spaceId,
+
     title: 'Inspection Realm',
     visibility: 'public',
     contextId: GLOBAL_CONTEXT,
@@ -185,20 +183,20 @@ async function reportDiscussion(label: string) {
   const owner = nativeOperator(system);
   const reporter = system.actors.author;
   const moderator = system.actors.moderator;
-  const board = await provisionNativeDiscussionBoard(system.kernel, owner, {
+  const board = await provisionNativeDiscussionPlace(system.kernel, system.database.pool, owner, {
     label,
-    creatorAccountId: owner.actor.accountId,
-    grantor: nativeGrantor(system),
+
   });
   const grant = (target: string, actor: ContentCredential, actions: string[]) =>
     seedGovernanceAuthority(system.database.pool, routeOf(target)!, target, actor.actor.accountId, actions);
   for (const person of [owner, reporter, moderator]) {
     await installRealmMember(system.database.pool, board.realmId, person.actor.accountId);
-    await grant(board.id, person, ['board:read']);
+    await grant(board.policyId, person, ['board:read']);
   }
-  await grant(board.id, owner, ['thread:create']);
+  await grant(board.realmId, owner, ['thread:create']);
   const created = await call(owner, 'POST', '/v1/threads', {
-    boardId: board.id,
+    placeId: board.realmId,
+    kind: 'discussion',
     title: label,
     body: fromPlainText('Original opening stays public'),
     licence: 'MIT',
@@ -319,18 +317,11 @@ test('reviewed takedown fences the exact current Post or Thread opening revision
   }
 }, 60_000);
 
-test('a board-scoped moderator cannot inspect a catalogue report without current Global authority', async () => {
+test('a Realm moderator cannot inspect a catalogue report without current Global authority', async () => {
   const targetId = await catalogueSubject();
   const reporter = system.actors.author;
   const moderator = system.actors.moderator;
   const realmId = await realm();
-  const board = await call(system.actors.other, 'POST', `/v1/realms/${realmId}/audiences`, {
-    conceptId: targetId,
-    title: 'Catalogue authorization boundary',
-    visibility: 'published',
-  });
-  expect(board.status).toBe(201);
-
   await seedGovernanceAuthority(
     system.database.pool,
     globalContextAnchor.resource.route,
@@ -343,8 +334,8 @@ test('a board-scoped moderator cannot inspect a catalogue report without current
   ]);
   await seedGovernanceAuthority(
     system.database.pool,
-    routeOf(board.body.board.id)!,
-    board.body.board.id,
+    routeOf(realmId)!,
+    realmId,
     moderator.actor.accountId,
     ['moderation:read_reports'],
   );
@@ -395,21 +386,21 @@ test('related moderation cases cross the queue window under exact current target
     scopes: system.auth.ordinaryScopes,
   });
   const owner = nativeOperator(system);
-  const board = await provisionNativeDiscussionBoard(system.kernel, owner, {
+  const board = await provisionNativeDiscussionPlace(system.kernel, system.database.pool, owner, {
     label: 'Related reports',
-    creatorAccountId: owner.actor.accountId,
-    grantor: nativeGrantor(system),
+
   });
   const grant = (target: string, actor: ContentCredential, actions: string[]) =>
     seedGovernanceAuthority(system.database.pool, routeOf(target)!, target, actor.actor.accountId, actions);
   for (const actor of [owner, reporter, moderator]) {
     await installRealmMember(system.database.pool, board.realmId, actor.actor.accountId);
-    await grant(board.id, actor, ['board:read']);
+    await grant(board.policyId, actor, ['board:read']);
   }
-  await grant(board.id, owner, ['thread:create']);
+  await grant(board.realmId, owner, ['thread:create']);
   async function thread(title: string) {
     const created = await call(owner, 'POST', '/v1/threads', {
-      boardId: board.id,
+      placeId: board.realmId,
+      kind: 'discussion',
       title,
       body: fromPlainText(title),
       licence: 'MIT',
@@ -424,7 +415,7 @@ test('related moderation cases cross the queue window under exact current target
     return target.id;
   }
   const targetId = await thread('Selected report discussion');
-  const unrelatedId = await thread('Unrelated discussion on the same Board');
+  const unrelatedId = await thread('Unrelated discussion in the same Realm');
   async function report(threadId: string) {
     const created = await call(reporter, 'POST', '/v1/reports', {
       target: { kind: 'thread', id: threadId },

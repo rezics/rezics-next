@@ -4,22 +4,22 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { SubjectCover } from '../subject-row';
 import type { FollowingSelection } from './current-selection';
-import { currentSpaceDestination, suppliedRealmMembershipHref, type FollowingDestination } from './destinations';
+import { currentRealmDestination, suppliedRealmMembershipHref, type FollowingDestination } from './destinations';
 import { FollowingReference } from './reference';
-import { readFollowingSpace } from './space-actions';
-import type { SpaceReading, SpaceReadInput, SpaceRead } from './space-reader';
+import { readFollowingRealm } from './realm-actions';
+import type { RealmReading, RealmReadInput, RealmRead } from './realm-reader';
 import { followingDestinationClick, type FollowingReturnFrontier } from './return-context';
 
-export type FollowingSpaceReader = (input: SpaceReadInput) => Promise<SpaceRead>;
-const nativeRead: FollowingSpaceReader = (data) => readFollowingSpace({ data });
-type Reading = SpaceReading | { state: 'preparing' };
+export type FollowingRealmReader = (input: RealmReadInput) => Promise<RealmRead>;
+const nativeRead: FollowingRealmReader = (data) => readFollowingRealm({ data });
+type Reading = RealmReading | { state: 'preparing' };
 
 /** One request identity, retired synchronously on close, replacement and retry. No private cache. */
-export function useSelectedSpace(
+export function useSelectedRealm(
   selection: FollowingSelection,
   subject: string | null,
   locale: string,
-  read: FollowingSpaceReader = nativeRead,
+  read: FollowingRealmReader = nativeRead,
 ) {
   const [attempt, setAttempt] = useState(0);
   const [, render] = useState(0);
@@ -37,18 +37,18 @@ export function useSelectedSpace(
   const { follow } = selection.row;
   useEffect(() => {
     observation.mounted = true;
-    if (follow.targetType !== 'space' || !follow.target || !subject || !current()) return;
+    if (follow.targetType !== 'realm' || !follow.target || !subject || !current()) return;
     if (observation.started)
       return () => {
         observation.mounted = false;
       };
     observation.started = true;
-    const input = { subject, locale, spaceId: follow.targetId };
+    const input = { subject, locale, realmId: follow.targetId };
     void read(input).then(
       (response) => {
         if (!current()) return;
         observation.result =
-          response.subject === subject && response.locale === locale && response.spaceId === follow.targetId
+          response.subject === subject && response.locale === locale && response.realmId === follow.targetId
             ? response.result
             : { state: 'unavailable' };
         render((n) => n + 1);
@@ -81,7 +81,7 @@ export function FollowingInspection({
   locale,
   canReadCollection,
   close,
-  readSpace,
+  readRealm,
   returnFrontier = null,
 }: {
   selection: FollowingSelection;
@@ -89,21 +89,21 @@ export function FollowingInspection({
   locale: string;
   canReadCollection: boolean;
   close: () => void;
-  readSpace?: FollowingSpaceReader | undefined;
+  readRealm?: FollowingRealmReader | undefined;
   returnFrontier?: FollowingReturnFrontier | null;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const { follow, title, targetKind, kind, reason, destination: supplied } = selection.row;
-  const space = useSelectedSpace(selection, subject, locale, readSpace);
+  const realm = useSelectedRealm(selection, subject, locale, readRealm);
   useLayoutEffect(() => {
     if (selection.current()) heading.current?.focus();
   }, [selection]);
   if (!selection.current()) return null;
-  const isSpace = follow.targetType === 'space' && !!follow.target;
-  const ready = isSpace && space.result.state === 'ready' ? space.result.space : null;
-  const destination: FollowingDestination | null = isSpace
+  const isRealm = follow.targetType === 'realm' && !!follow.target;
+  const ready = isRealm && realm.result.state === 'ready' ? realm.result.realm : null;
+  const destination: FollowingDestination | null = isRealm
     ? ready
-      ? currentSpaceDestination(follow, ready, locale)
+      ? currentRealmDestination(follow, ready, locale)
       : null
     : supplied?.kind === 'collection' && !canReadCollection
       ? null
@@ -111,15 +111,15 @@ export function FollowingInspection({
   const actionHref = ready ? suppliedRealmMembershipHref(follow, ready, locale) : null;
   const stateText = !follow.target
     ? m.following_reading_identity_unavailable()
-    : !isSpace
+    : !isRealm
       ? null
-      : space.result.state === 'preparing'
+      : realm.result.state === 'preparing'
         ? m.following_reading_preparing()
-        : space.result.state === 'denied'
+        : realm.result.state === 'denied'
           ? m.following_reading_denied()
-          : space.result.state === 'retired'
+          : realm.result.state === 'retired'
             ? m.following_reading_retired()
-            : space.result.state === 'unavailable'
+            : realm.result.state === 'unavailable'
               ? m.following_reading_unavailable()
               : null;
   const collectionWithdrawn = supplied?.kind === 'collection' && !canReadCollection;
@@ -183,14 +183,14 @@ export function FollowingInspection({
           {m.following_reading_collection_withdrawn()}
         </p>
       ) : null}
-      {isSpace &&
-      (space.result.state === 'unavailable' || space.result.state === 'denied' || space.result.state === 'retired') ? (
+      {isRealm &&
+      (realm.result.state === 'unavailable' || realm.result.state === 'denied' || realm.result.state === 'retired') ? (
         <Button
           variant="outline"
           onClick={() => {
-            if (!space.current()) return;
+            if (!realm.current()) return;
             heading.current?.focus();
-            space.retry();
+            realm.retry();
           }}
         >
           {m.library_follow_retry()}
@@ -207,7 +207,7 @@ export function FollowingInspection({
             onClick={(event) => {
               followingDestinationClick(
                 event,
-                () => selection.current() && (!isSpace || space.current()),
+                () => selection.current() && (!isRealm || realm.current()),
                 returnFrontier,
               );
             }}
@@ -216,7 +216,7 @@ export function FollowingInspection({
               ? m.following_reading_open_realm()
               : m.following_reading_open({ title: ready?.title ?? title.text })}
           </a>
-        ) : (!isSpace || ready) && !collectionWithdrawn ? (
+        ) : (!isRealm || ready) && !collectionWithdrawn ? (
           <p role="status" className="text-sm leading-relaxed">
             {m.following_reading_no_destination()}
           </p>
@@ -232,7 +232,7 @@ export function FollowingInspection({
             })}
             href={actionHref}
             onClick={(event) => {
-              followingDestinationClick(event, () => selection.current() && space.current(), returnFrontier);
+              followingDestinationClick(event, () => selection.current() && realm.current(), returnFrontier);
             }}
           >
             {m.realm_membership_label()}
@@ -253,8 +253,8 @@ export function FollowingInspection({
           <dl className="min-w-0 space-y-4">
             <FollowingReference
               label={
-                follow.targetType === 'space'
-                  ? m.following_reading_space_id()
+                follow.targetType === 'realm'
+                  ? m.following_reading_realm_id()
                   : follow.targetType === 'collection'
                     ? m.following_reading_collection_id()
                     : follow.targetType === 'zone'
@@ -268,16 +268,9 @@ export function FollowingInspection({
             />
             {ready?.address ? (
               <FollowingReference
-                label={m.following_reading_space_address()}
+                label={m.following_reading_realm_address()}
                 value={ready.address}
-                current={space.current}
-              />
-            ) : null}
-            {ready?.realmId ? (
-              <FollowingReference
-                label={m.following_reading_realm_id()}
-                value={ready.realmId}
-                current={space.current}
+                current={realm.current}
               />
             ) : null}
           </dl>

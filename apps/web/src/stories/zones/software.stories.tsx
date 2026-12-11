@@ -46,7 +46,7 @@ export const DocumentToolsOnWindows: Story = {
 export const MissingTask: Story = { ...zonePreviewState('tasks/missing', 'Page not found') };
 export const HomeBrowsingInteraction: Story = {
   tags: ['!dev', 'interaction'],
-  play: discoveryHomePlay('Software', 'On the go', 'We ♥ Games'),
+  play: discoveryHomePlay('Software', 'On the go', 'We ♥ Games', true),
 };
 
 export const Settings: Story = {

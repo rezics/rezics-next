@@ -601,7 +601,6 @@ describe('native document authoring', () => {
       await observe(`/v1/threads/${threadId}`);
       await observe(`/v1/publication-places/${fixture.realmId}/threads?kind=discussion`);
       await observe(`/v1/realms/${fixture.realmId}`);
-      await observe(`/v1/spaces/${fixture.spaceId}`);
       throw new Error(
         `GET ${postPath}/revisions?limit=20 returned ${historyResponse.status}: ${problem}\nSubsequent Alice reads: ${JSON.stringify(reads)}`,
       );

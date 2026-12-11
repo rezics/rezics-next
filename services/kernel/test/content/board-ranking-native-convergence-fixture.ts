@@ -158,12 +158,8 @@ export class RankingWorld {
   }
   async board(visibility: 'published' | 'protected' = 'published'): Promise<string> {
     if (!this.realmId) {
-      const space = await this.command('POST', '/v1/spaces', {
-        title: `Ranking space ${randomUUID()}`,
-        summary: 'Native ranking space',
-      });
       const realm = await this.command('POST', '/v1/realms', {
-        spaceId: space.space.spaceId,
+
         title: `Ranking realm ${randomUUID()}`,
         summary: 'Public container for independent board privacy',
         visibility: 'public',

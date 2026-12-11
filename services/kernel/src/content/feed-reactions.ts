@@ -5,9 +5,9 @@ import { withReactionCounts, withViewerReactions } from './reads.ts';
 import type { ContentReadDependencies, ReactionCountFreshness } from './reads.ts';
 
 type ContentFeedShape = Readonly<{
-  key: Readonly<{ owner: 'content'; kind: 'thread' | 'post' | 'review' | 'space'; id: string; route: number }>;
+  key: Readonly<{ owner: 'content'; kind: 'thread' | 'post' | 'review'; id: string; route: number }>;
   summary: Readonly<{ id: string; threadId?: string; kind?: string }> & Record<string, unknown>;
-  destination: Readonly<{ kind: 'thread' | 'post' | 'space'; id: string; threadId?: string; postId?: string }>;
+  destination: Readonly<{ kind: 'thread' | 'post'; id: string; threadId?: string; postId?: string }>;
 }>;
 
 export type FeedReactionProjection = Readonly<{
@@ -21,10 +21,6 @@ export function feedReactionTargetFor(item: FeedItem): FeedReactionTarget | null
   const { key, summary, destination } = content;
   if (feedRoute(key.id) !== key.route || summary.id !== key.id || destination.id !== key.id)
     throw new TypeError('Ambiguous feed reaction target');
-  if (key.kind === 'space') {
-    if (destination.kind !== 'space') throw new TypeError('Ambiguous feed reaction target');
-    return null;
-  }
   if (key.kind === 'review') {
     if (destination.kind !== 'thread' || summary.kind !== 'review')
       throw new TypeError('Ambiguous feed reaction target');

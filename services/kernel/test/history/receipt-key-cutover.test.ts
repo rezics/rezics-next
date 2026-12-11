@@ -536,25 +536,14 @@ test('membership continuation restores the original native command through its t
   const actor = (await fixture.context()).actor;
   const route = 0xeff0;
   const realmId = newId(route),
-    spaceId = newId(route),
     revision = newId(route);
   await withConnection(db.admin, async (tx) => {
     await tx.query('BEGIN');
     try {
       await tx.query(
-        `INSERT INTO community.space(route,space_id,state,head_revision_id,creator,created_at)
-        VALUES($1,$2,'active',$3,$4,'2026-01-01T00:00:00Z')`,
-        [route, spaceId, revision, actor.accountId],
-      );
-      await tx.query(
-        `INSERT INTO community.realm(route,realm_id,space_id,state,visibility,context_id,head_revision_id,creator,created_at)
-        VALUES($1,$2,$3,'active','public',$4,$5,$6,'2026-01-01T00:00:00Z')`,
-        [route, realmId, spaceId, GLOBAL_CONTEXT, revision, actor.accountId],
-      );
-      await tx.query(
-        `INSERT INTO community.space_revision(route,space_id,revision_id,predecessor,title,summary,author,created_at)
-        VALUES($1,$2,$3,NULL,'Receipt host','',$4,'2026-01-01T00:00:00Z')`,
-        [route, spaceId, revision, actor.accountId],
+        `INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,creator,created_at)
+        VALUES($1,$2,'active','public',$3,$4,$5,'2026-01-01T00:00:00Z')`,
+        [route, realmId, GLOBAL_CONTEXT, revision, actor.accountId],
       );
       await tx.query(
         `INSERT INTO community.realm_revision(route,realm_id,revision_id,predecessor,title,summary,visibility,context_id,author,created_at)
@@ -572,7 +561,6 @@ test('membership continuation restores the original native command through its t
   const input = {
     actor,
     realmId,
-    spaceId,
     memberAccountId: actor.accountId,
     idempotencyKey: privateKey('membership'),
     deadline: deadline(),

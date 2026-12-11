@@ -26,7 +26,7 @@ test('the Realm presentation describes the carrying Space follow and its filtere
 test('signed-out readers sign in with the actual return destination, not the Space id', () => {
   const html = renderToStaticMarkup(<SpaceFollowSection {...common} session="signed-out" />);
   expect(html).toContain('/auth/sign-in?return_to=%2Fen%2Frealms%2Fnative-realm-id');
-  expect(html).toContain(m.search_space_sign_in());
+  expect(html).toContain(m.search_realm_sign_in());
   expect(html).not.toContain('data-follow-target');
   expect(html).not.toContain('/library/following');
 });

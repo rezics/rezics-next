@@ -56,7 +56,7 @@ export interface FollowCountReadPorts<Time, Admission> {
         curatorAccountId: string | null;
     }> | null>;
     accountState(id: string, deadline: number): Promise<string | null>;
-    spaceExists(id: string, time: Time, deadline: number): Promise<boolean>;
+    realmExists(id: string, time: Time, deadline: number): Promise<boolean>;
     management(owner: LibraryAccountActor, action: string, id: string, time: Time, deadline: number): Promise<boolean>;
     total(destination: CountDestination, type: FollowTargetType, deadline: number): Promise<string | undefined>;
     outgoing(owner: LibraryAccountActor, deadline: number): Promise<string | undefined>;

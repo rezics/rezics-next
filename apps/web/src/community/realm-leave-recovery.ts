@@ -1,4 +1,4 @@
-import type { MemberState, MembershipResult } from './space';
+import type { MemberState, MembershipResult } from './realm-page-model';
 
 export type RealmLeaveRecoveryState =
   | { kind: 'refused'; ownerReason: 'last-owner' | 'unavailable' }

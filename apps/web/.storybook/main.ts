@@ -13,6 +13,7 @@ import { webViteWalkClientOptimizeDeps } from '../tests/support/vite-dep-cache.t
 import { browserRoutes } from './browser-routes.ts';
 import { staticDocgen } from './static-docgen.ts';
 import { storyKernelOrigin } from './kernel-origin.ts';
+import { privacyContactPreview } from './privacy-contact-preview.ts';
 
 const app = fileURLToPath(new URL('..', import.meta.url));
 const auth = resolve(app, '../auth');
@@ -79,7 +80,7 @@ const config: StorybookConfig = {
           'Components',
         ],
         'Feeds',
-        ['Home', ['Home Feed'], 'Boards', 'Items'],
+        ['Home', ['Home Feed'], 'Items'],
         'Lists',
         ['Type Lists', 'Member Lists'],
         'Discover',
@@ -107,6 +108,7 @@ const config: StorybookConfig = {
   // Generated cover images for the recorded summaries, served where the site's media route would be.
   staticDirs: [
     { from: '../public', to: '/' },
+    { from: './public', to: '/' },
     {
       from: '../node_modules/@fontsource-variable/manrope/files',
       to: '/node_modules/@fontsource-variable/manrope/files',
@@ -138,6 +140,7 @@ const config: StorybookConfig = {
     if (staticOutput && !testBuild && !scopedReview) config.plugins.unshift(staticDocgen(staticOutput));
     // Run before React transforms; this allocates no Start/Cloudflare runtime or route watcher.
     config.plugins.unshift(await browserRoutes(app));
+    if (!scopedReview) config.plugins.push(privacyContactPreview());
     config.server ??= {};
     config.server.allowedHosts = ['127.0.0.1', 'localhost'];
     if (scopedReview && development && config.server.watch !== null) {
@@ -171,7 +174,7 @@ const config: StorybookConfig = {
           outdir: resolve(root, options.outdir),
         }),
       );
-      if (development) config.plugins.push(messageImports(root));
+      config.plugins.push(messageImports(root, development ? 'serve' : 'build'));
     }
     config.plugins.push(tailwindcss());
     config.optimizeDeps ??= {};

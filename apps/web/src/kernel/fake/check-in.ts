@@ -1,14 +1,14 @@
 import type { CheckInXpActivity } from '../../features/check-in/server';
 import type { FakeRoute } from '../fake-modules';
 import { storySubjects } from '../story-subjects';
-import { interfaceCursors, interfaceInventory, interfaceSpaceId } from './realm-home-interface';
+import { interfaceCursors, interfaceInventory, interfaceRealmId } from './realm-home-interface';
 
-type CheckInStory = 'eligible' | 'checked-in' | 'history' | 'site-and-space' | 'denied' | 'attendance-only' | 'retry';
+type CheckInStory = 'eligible' | 'checked-in' | 'history' | 'site-and-realm' | 'denied' | 'attendance-only' | 'retry';
 type ScopeState = { checkedIn: boolean; claimed: boolean; rows: CheckInXpActivity[] };
 type Fixture = {
   scenario: CheckInStory;
   global: ScopeState;
-  space: ScopeState;
+  realm: ScopeState;
   attendanceReadFailed: boolean;
   attendanceWriteFailed: boolean;
 };
@@ -39,7 +39,7 @@ export function prepareCheckInFixture(scenario: CheckInStory) {
               ? [{ day, kind: 'award', xpDelta: 25 }]
               : [],
       },
-      space: { checkedIn: false, claimed: false, rows: [] },
+      realm: { checkedIn: false, claimed: false, rows: [] },
       attendanceReadFailed: false,
       attendanceWriteFailed: false,
     };
@@ -62,16 +62,16 @@ function readAttendance(scope: ScopeState) {
   return { status: 200, day, checkedIn: scope.checkedIn };
 }
 
-function readXp(scope: ScopeState, isSpace: boolean) {
+function readXp(scope: ScopeState, isRealm: boolean) {
   const totalXp = scope.rows.reduce((total, row) => total + row.xpDelta, 0);
   return {
     status: 200,
     progress: { version: 1, totalXp, level: 1, nextLevelXp: 100 },
-    task: { id: isSpace ? 'space_publication' : 'catalogue_adoption', completed: scope.claimed },
+    task: { id: isRealm ? 'realm_publication' : 'catalogue_adoption', completed: scope.claimed },
   };
 }
 
-const scopePath = /^\/v1\/checkIn\/(global|spaces\/[^/]+)(\/xp(?:\/history)?)?$/;
+const scopePath = /^\/v1\/checkIn\/(global|realms\/[^/]+)(\/xp(?:\/history)?)?$/;
 
 export const routes: FakeRoute[] = [
   {
@@ -92,16 +92,16 @@ export const routes: FakeRoute[] = [
     story: async ({ request, match }) => {
       const fixture = fixtureFor(request);
       if (!fixture || !match) return;
-      const isSpace = match[1] !== 'global';
-      if ((isSpace && match[1] !== `spaces/${interfaceSpaceId}`) || fixture.scenario === 'denied') return denied;
-      const scope = isSpace ? fixture.space : fixture.global;
+      const isRealm = match[1] !== 'global';
+      if ((isRealm && match[1] !== `realms/${interfaceRealmId}`) || fixture.scenario === 'denied') return denied;
+      const scope = isRealm ? fixture.realm : fixture.global;
       const endpoint = match[2];
-      if (endpoint && isSpace && fixture.scenario === 'attendance-only') return closed;
+      if (endpoint && isRealm && fixture.scenario === 'attendance-only') return closed;
 
       if (method === 'GET') {
         if (endpoint === '/xp/history') return { status: 200, rows: scope.rows };
-        if (endpoint === '/xp') return readXp(scope, isSpace);
-        if (!isSpace && fixture.scenario === 'retry' && !fixture.attendanceReadFailed) {
+        if (endpoint === '/xp') return readXp(scope, isRealm);
+        if (!isRealm && fixture.scenario === 'retry' && !fixture.attendanceReadFailed) {
           fixture.attendanceReadFailed = true;
           return unavailable;
         }
@@ -110,7 +110,7 @@ export const routes: FakeRoute[] = [
 
       const body = (await request.json()) as { kind?: string; subjectId?: string };
       if (!endpoint && body.kind === 'check-in') {
-        if (!isSpace && fixture.scenario === 'retry' && !fixture.attendanceWriteFailed) {
+        if (!isRealm && fixture.scenario === 'retry' && !fixture.attendanceWriteFailed) {
           fixture.attendanceWriteFailed = true;
           return unavailable;
         }
@@ -123,7 +123,7 @@ export const routes: FakeRoute[] = [
           scope.claimed = true;
           scope.rows.unshift({ day, kind: 'award', xpDelta: 25 });
         }
-        return readXp(scope, isSpace);
+        return readXp(scope, isRealm);
       }
       return { status: 400, code: 'invalid_request' };
     },

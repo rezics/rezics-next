@@ -797,7 +797,6 @@ aborted handler drops the Request's body reference and releases the reservation.
 | ----------------------------------------------- | -------------------------------- | ------------ |
 | All body routes without `x-body-limit`          | 1 MiB                            | shared JSON  |
 | `POST /v1/definitions/releases`                 | canonical release limit + 64 KiB | shared JSON  |
-| `POST /v1/boards`, `/v1/realms/:realmId/boards` | existing bounded content parser  | route parser |
 | `POST /v1/threads`, `/v1/threads/:id/posts`     | existing bounded content parser  | route parser |
 | `POST /v1/posts/:id/revisions`                  | existing bounded content parser  | route parser |
 | `POST /v1/reports`                              | existing bounded report parser   | route parser |

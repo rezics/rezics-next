@@ -3,10 +3,8 @@ import { createKernelClient } from '@rezics/client';
 import type { ContainerTarget, LifecycleIntent } from '../src/community/container-lifecycle';
 import { nativeContainerRecoveryAdapter } from '../src/community/container-lifecycle-native';
 import recordedRealm from '../src/kernel/recorded/realm.json';
-import recordedSpace from '../src/kernel/recorded/space.json';
 
 const realm: ContainerTarget = { kind: 'realm', id: recordedRealm.realm.realmId };
-const space: ContainerTarget = { kind: 'space', id: recordedSpace.space.spaceId };
 const removedVersion = '9007199254740993';
 const restoredVersion = '9007199254740994';
 const key = '018e8b20-1000-7000-8000-000000000001';
@@ -153,48 +151,4 @@ test('native read-only advice and a current restore refusal never grant the acti
     `POST /v1/realms/${realm.id}/restoration`,
     `GET /v1/realms/${realm.id}/lifecycle`,
   ]);
-});
-
-test('a restored standalone Space opens only at its current address and exact restoration generation', async () => {
-  const { address, headRevisionId: head } = recordedSpace.space;
-  const activeSpace = { ...recordedSpace.space, realmId: null };
-  const path = `/v1/spaces/${space.id}`;
-  const addressPath = `/v1/spaceAddresses/${address}`;
-  let version = restoredVersion;
-  let resolvedSpaceId = space.id;
-  const { recovery, calls } = adapter('Bearer current-restorer', (request, requestedPath) => {
-    if (requestedPath === path) return Response.json({ space: activeSpace, community: null });
-    if (requestedPath === addressPath) return Response.json({ spaceId: resolvedSpaceId });
-    if (requestedPath === `${path}/lifecycle`)
-      return Response.json({
-        container: {
-          ...space,
-          state: 'active',
-          headRevisionId: head,
-          version,
-          removedAt: null,
-          reason: null,
-          removerRole: null,
-          mayRemove: true,
-          mayRestore: false,
-        },
-      });
-    throw new Error(`Unexpected recovery request: ${request.method} ${requestedPath}`);
-  });
-  const restored = { head, version: restoredVersion };
-
-  expect(await recovery.destination(space, null, restored)).toEqual({
-    kind: 'available',
-    target: space,
-    contextId: null,
-    href: `/en/spaces/${address}`,
-  });
-  expect(calls[0]).toBe(`GET ${path}`);
-  expect(calls.slice(1)).toEqual([`GET ${addressPath}`, `GET ${path}/lifecycle`, `GET ${path}`]);
-
-  version = '9007199254740996';
-  expect(await recovery.destination(space, null, restored)).toEqual({ kind: 'unavailable' });
-  version = restoredVersion;
-  resolvedSpaceId = '01a1a000-0000-7000-8000-000000000007';
-  expect(await recovery.destination(space, null, restored)).toEqual({ kind: 'unavailable' });
 });

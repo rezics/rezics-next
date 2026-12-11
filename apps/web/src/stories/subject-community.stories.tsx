@@ -134,8 +134,7 @@ export const Empty: Story = {
   parameters: {
     docs: {
       description: {
-        story:
-          'Illustrative terminal Global empty region. No Board is supplied, so the native entry is not_selected and offers no creation affordance.',
+        story: 'An empty Global review page without publication advice in the fixture.',
       },
     },
   },
@@ -143,7 +142,7 @@ export const Empty: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.subject_reviews_empty())).toBeVisible();
     await expect(canvas.queryByText(m.subject_community_board_unavailable())).toBeNull();
-    await expect(canvas.queryByRole('link', { name: m.subject_choose_review_board() })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: m.subject_community_review() })).toBeNull();
   },
 };
 export const Loading: Story = { args: { state: 'loading' } };

@@ -299,17 +299,10 @@ export async function createContentUserCasesDriver(): Promise<ContentUserCasesDr
         const belowThresholdSubjectId = await subject(data.subjects.belowThresholdSubject);
         const priorSubjectIds: string[] = [];
         for (const label of data.subjects.priorSubjects) priorSubjectIds.push(await subject(label));
-        const { space } = await setup<{ space: { spaceId: string } }>(
-          'POST',
-          '/v1/spaces',
-          { title: 'Controlled private Realm host' },
-          reader,
-        );
         const { realm } = await setup<{ realm: { realmId: string; headRevisionId: string } }>(
           'POST',
           '/v1/realms',
           {
-            spaceId: space.spaceId,
             title: data.rating.privateRealm,
             visibility: 'protected',
             contextId: GLOBAL_CONTEXT,

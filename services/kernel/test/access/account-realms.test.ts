@@ -37,8 +37,6 @@ type RealmFixture = { id: string; route: number };
 async function realm(creator: string, visibility: 'public' | 'protected' = 'public'): Promise<RealmFixture> {
   const route = 0x6201;
   const id = newId(route);
-  const spaceId = newId(route);
-  const spaceRevision = newId(route);
   const revision = newId(route);
   const contextId = newId(0x6202);
   const createdAt = new Date(Date.now() - 2_000);
@@ -47,19 +45,9 @@ async function realm(creator: string, visibility: 'public' | 'protected' = 'publ
     await client.query('BEGIN');
     await client.query('SET CONSTRAINTS ALL DEFERRED');
     await client.query(
-      `INSERT INTO community.space(route, space_id, state, head_revision_id, created_at, creator)
-       VALUES ($1, $2, 'active', $3, $4, $5)`,
-      [route, spaceId, spaceRevision, createdAt, creator],
-    );
-    await client.query(
-      `INSERT INTO community.space_revision(route, space_id, revision_id, predecessor, title, summary, created_at, author)
-       VALUES ($1, $2, $3, NULL, 'Account Realms test Space', '', $4, $5)`,
-      [route, spaceId, spaceRevision, createdAt, creator],
-    );
-    await client.query(
-      `INSERT INTO community.realm(route, realm_id, space_id, state, visibility, context_id, head_revision_id, created_at, creator)
-       VALUES ($1, $2, $3, 'active', $4, $5, $6, $7, $8)`,
-      [route, id, spaceId, visibility, contextId, revision, createdAt, creator],
+      `INSERT INTO community.realm(route, realm_id, state, visibility, context_id, head_revision_id, created_at, creator)
+       VALUES ($1, $2, 'active', $3, $4, $5, $6, $7)`,
+      [route, id, visibility, contextId, revision, createdAt, creator],
     );
     await client.query(
       `INSERT INTO community.realm_revision(route, realm_id, revision_id, predecessor, title, summary, visibility,

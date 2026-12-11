@@ -226,7 +226,7 @@ const chamberQuestionTemplate = communityThread('discussion', false, chamberSubj
 const chamberQuestion = {
   ...chamberQuestionTemplate,
   id: chamberQuestionId,
-  question: true,
+  question: true as const,
   title: 'Which chapter introduces the Grand View Garden?',
   createdAt: '2026-10-26T00:00:00.000Z',
   firstPost: {

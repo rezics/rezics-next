@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { checkInSpaceId } from '../features/check-in/address';
+import { checkInRealmId } from '../features/check-in/address';
 import { CheckInCurrent } from '../features/check-in/current';
 import { preparePrivatePage } from '../kernel/client';
 import { m } from '../paraglide/messages.js';
@@ -8,9 +8,9 @@ import { pageHead } from '../shell/head';
 import { pageHeadContext } from '../shell/head-context';
 
 export const Route = createFileRoute('/check-in')({
-  validateSearch: (search: Record<string, unknown>): { space?: string } => {
-    const space = checkInSpaceId(search.space);
-    return space ? { space } : {};
+  validateSearch: (search: Record<string, unknown>): { realm?: string } => {
+    const realm = checkInRealmId(search.realm);
+    return realm ? { realm } : {};
   },
   beforeLoad: async (context) => {
     preparePrivatePage();
@@ -22,5 +22,5 @@ export const Route = createFileRoute('/check-in')({
 });
 
 function CheckInRoute() {
-  return <CheckInCurrent preselectedSpaceId={Route.useSearch().space} />;
+  return <CheckInCurrent preselectedRealmId={Route.useSearch().realm} />;
 }

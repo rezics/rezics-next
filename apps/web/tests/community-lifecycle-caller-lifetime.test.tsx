@@ -56,7 +56,7 @@ mock.module('@tanstack/react-router', () => ({
   },
   useRouter: () => ({}),
 }));
-mock.module('../src/community/space-actions', () => ({
+mock.module('../src/community/realm-actions', () => ({
   readContainerLifecycle: ({ data }: { data: { target: ContainerTarget; contextId?: string | null } }) => {
     const call = deferred<LifecycleRead>();
     reads.push({ ...call, data });
@@ -319,7 +319,7 @@ test('target, locale and readiness changes fence retained old callbacks before r
   target = spaceTarget;
   title = 'Quiet space';
   restrictionCallback = (state) => replacementRestrictions.push(state);
-  testWindow.history.replaceState({}, '', `/fr/spaces/${spaceTarget.id}`);
+  testWindow.history.replaceState({}, '', `/fr/realms/by-address/${spaceTarget.id}`);
   await paint();
   expect(reads).toHaveLength(3);
   expect(reads[2]!.data.target).toEqual(spaceTarget);

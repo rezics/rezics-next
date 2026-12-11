@@ -1,8 +1,9 @@
+import { realmHomePath } from '../community/realm-destination';
 import type { KernelClient } from '@rezics/client';
 import { followListQuery, getFollowList, type FollowEdge } from '../library/follow-transport';
 
 type NativeDestination = Extract<NonNullable<FollowEdge['destination']>, { kind: 'realm' | 'zone' }>;
-type ShellFollowType = 'space' | 'zone';
+type ShellFollowType = 'realm' | 'zone';
 export type ShellCommunity = {
   id: string;
   kind: NativeDestination['kind'];
@@ -31,8 +32,8 @@ export function shellFollowDestination(follow: FollowEdge): ShellCommunity | nul
     target.id !== follow.targetId ||
     !destination ||
     (destination.kind !== 'realm' && destination.kind !== 'zone') ||
-    (destination.kind === 'zone' && destination.zoneId !== follow.targetId) ||
-    follow.targetType !== (destination.kind === 'zone' ? 'zone' : 'space')
+    (destination.kind === 'zone' ? destination.zoneId : destination.realmId) !== follow.targetId ||
+    follow.targetType !== destination.kind
   )
     return null;
   const title = typeof target.label === 'string' ? target.label : target.label.value;
@@ -54,7 +55,7 @@ export function shellZonePath(id: string): `/zones/${string}` {
 function shellDestinationPath(destination: NativeDestination): `/${string}` {
   return destination.kind === 'zone'
     ? shellZonePath(destination.zoneId)
-    : `/realms/${encodeURIComponent(destination.realmId)}`;
+    : realmHomePath(destination.realmId, destination.address);
 }
 
 /** Each destination family gets its own bounded first page. */
@@ -62,7 +63,7 @@ export async function loadShellCommunities(
   client: KernelClient,
   authorization: string,
 ): Promise<Omit<ShellCommunities, 'subject' | 'locale'>> {
-  const types = ['space', 'zone'] as const;
+  const types = ['realm', 'zone'] as const;
   const pages = await Promise.allSettled(
     types.map(async (targetType) => {
       const result = await getFollowList(

@@ -158,7 +158,7 @@ export const CurrentSlice: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.thread_history_show() }));
-    await expect(await canvas.findByText('Admitted Board')).toBeVisible();
+    await expect(await canvas.findByText(m.prq_global())).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.revision_history_inspect({ number: '1' }) })).toBeVisible();
   },
 };

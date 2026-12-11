@@ -1,5 +1,5 @@
-import { createSpaceEntryCommands, type SpaceEntryCommands } from './space-entry/commands';
-import { SpaceEntryControls } from './space-entry/controls';
+import { createRealmEntryCommands, type RealmEntryCommands } from './realm-entry/commands';
+import { RealmEntryControls } from './realm-entry/controls';
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useQuery, QueryClient, QueryClientContext } from '@tanstack/react-query';
 import { AnonymousSessionContext, sessionQuery } from '../session/query';
@@ -54,7 +54,7 @@ type Mounted = DiscoveryBoundPage & {
   page: DiscoveryPersonalPage;
   observation: DiscoveryPersonalObservation;
   suppressed: boolean;
-  spaceCommands: SpaceEntryCommands;
+  realmCommands: RealmEntryCommands;
   reviewedRow?: string;
   refresh: (suppress?: boolean, rowKey?: string) => Promise<void>;
 };
@@ -73,7 +73,7 @@ export function useDiscoveryPersonalResults(input: {
     headers: Record<string, string>;
   }) => Promise<FollowWriteResult>;
   writeEntry?: (command: SubjectLibraryMutation & ExpectedReader) => Promise<SubjectLibraryMutationResponse>;
-  writeSpaceFollow?: (command: FollowWriteInput & ExpectedReader) => Promise<FollowWriteResult>;
+  writeRealmFollow?: (command: FollowWriteInput & ExpectedReader) => Promise<FollowWriteResult>;
   writeVote?: (command: QuestionBoundRatingInput) => Promise<'successful' | 'rejected' | 'uncertain'>;
 }) {
   const connected = useContext(QueryClientContext);
@@ -286,7 +286,7 @@ export function useDiscoveryPersonalResults(input: {
     const install = (result: DiscoveryBoundPage, reviewedRow?: string) => {
       if (!owns()) return;
       current?.page.dispose();
-      current?.spaceCommands.dispose();
+      current?.realmCommands.dispose();
       // Exposure observations are independent of the native entry facts and must agree before mounting writes.
       const accepted = result.capabilities?.exposure === discoveryExposureKey(admitted!.admitted);
       const state = structuredClone<DiscoveryState>(
@@ -302,7 +302,7 @@ export function useDiscoveryPersonalResults(input: {
             }
           : result.state,
       );
-      if (!accepted && state.status === 'ready') delete state.page.spaceEntries;
+      if (!accepted && state.status === 'ready') delete state.page.realmEntries;
       const viewer =
         state.status === 'ready' && state.page.viewerFacts?.state === 'current' ? state.page.viewerFacts : null;
       const observation: DiscoveryPersonalObservation = {
@@ -399,7 +399,7 @@ export function useDiscoveryPersonalResults(input: {
           // Failed deliberate review keeps the native conflict locked and permits another review.
           if (rowKey && !suppress && fresh.state.status === 'unavailable') return;
           if (fresh.state.status === 'unavailable' && installed.state.status === 'ready') {
-            const { spaceEntries: _, ...publicPage } = installed.state.page;
+            const { realmEntries: _, ...publicPage } = installed.state.page;
             fresh = { state: { status: 'ready', page: { ...publicPage, viewerFacts: null } }, capabilities: null };
           }
           const focused = document.activeElement;
@@ -407,16 +407,16 @@ export function useDiscoveryPersonalResults(input: {
             pendingFocus.current = null;
           install(fresh, !suppress ? rowKey : undefined);
         },
-        spaceCommands: createSpaceEntryCommands({
+        realmCommands: createRealmEntryCommands({
           reader: binding,
           current: () => owns() && current === installed,
           registry: nativeRegistry.commands,
           write: async (command) => {
             if (!owns() || current !== installed) return { ok: false, reason: 'unavailable' };
-            if (input.writeSpaceFollow) return input.writeSpaceFollow(command);
-            const { writeSearchSpaceFollow } = await import('./space-entry/server');
+            if (input.writeRealmFollow) return input.writeRealmFollow(command);
+            const { writeSearchRealmFollow } = await import('./realm-entry/server');
             if (!owns() || current !== installed) return { ok: false, reason: 'unavailable' };
-            return writeSearchSpaceFollow({ data: command, headers: { 'X-CSRF-Token': command.expectedCredential } });
+            return writeSearchRealmFollow({ data: command, headers: { 'X-CSRF-Token': command.expectedCredential } });
           },
           suppress: () => {
             if (!owns() || current !== installed) return;
@@ -438,7 +438,7 @@ export function useDiscoveryPersonalResults(input: {
         episode.active = false;
         episode.abort.abort();
         current?.page.dispose();
-        current?.spaceCommands.dispose();
+        current?.realmCommands.dispose();
         setMounted(null);
       }
     });
@@ -456,7 +456,7 @@ export function useDiscoveryPersonalResults(input: {
       episode.active = false;
       lifetime.abort();
       current?.page.dispose();
-      current?.spaceCommands.dispose();
+      current?.realmCommands.dispose();
       unsubscribe();
     };
   }, [episode]);
@@ -466,10 +466,10 @@ export function useDiscoveryPersonalResults(input: {
   const publicDisplayPage =
     source?.status === 'ready'
       ? (() => {
-          const { spaceEntries, ...page } = source.page;
+          const { realmEntries, ...page } = source.page;
           return {
             ...page,
-            ...(spaceEntries?.reader === null ? { spaceEntries } : {}),
+            ...(realmEntries?.reader === null ? { realmEntries } : {}),
             viewerFacts: null,
             collectionFollows: { state: 'unavailable' as const, reason: 'identity' as const },
             accountFollows: { state: 'unavailable' as const, reason: 'identity' as const },
@@ -480,25 +480,25 @@ export function useDiscoveryPersonalResults(input: {
     source?.status === 'ready' && (!value || value.suppressed) ? { ...source, page: publicDisplayPage! } : source;
   const renderPersonal = (hit: DiscoveryHit, title: string) => {
     if (value?.suppressed) return null;
-    if (hit.summary.kind === 'space') {
+    if (hit.summary.kind === 'realm') {
       const privatePage =
-        value?.state.status === 'ready' && !value.suppressed ? value.state.page.spaceEntries : undefined;
+        value?.state.status === 'ready' && !value.suppressed ? value.state.page.realmEntries : undefined;
       const publicPage =
-        input.source?.status === 'ready' && input.source.page.spaceEntries?.reader === null
-          ? input.source.page.spaceEntries
+        input.source?.status === 'ready' && input.source.page.realmEntries?.reader === null
+          ? input.source.page.realmEntries
           : undefined;
       const row = (
         session.state === 'signed-out' ? publicPage : privatePage?.reader === session.subject ? privatePage : undefined
       )?.rows.find((row) => row.id === hit.key.id);
       return (
-        <SpaceEntryControls
+        <RealmEntryControls
           key={`${value?.observation.scope.page ?? episode.id}:${hit.key.id}`}
           id={hit.key.id}
           row={row}
           locale={input.locale}
           returnTo={input.returnTo}
           signedOut={session.state === 'signed-out'}
-          commands={value && !value.suppressed ? value.spaceCommands : undefined}
+          commands={value && !value.suppressed ? value.realmCommands : undefined}
         />
       );
     }

@@ -4,7 +4,7 @@ import { dirname } from 'node:path';
 import { act } from 'react';
 import type { PublicationChange, PublicationOutcome } from '../src/community/publication-controls';
 import type { PublicationTarget } from '../src/community/publication-subject-picker';
-import type { PublishedSubject } from '../src/community/space';
+import type { PublishedSubject } from '../src/community/realm-page-model';
 import subjectsRecording from '../src/kernel/recorded/realm-subjects.json';
 import publicationsRecording from '../src/kernel/recorded/realm-publications.json';
 import * as start from '../.storybook/react-start';
@@ -14,7 +14,7 @@ test('Realm publication selection and outcomes use installed shared family with 
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
-  const window = new Window({ url: 'https://site.test/en/spaces/atlas-member' });
+  const window = new Window({ url: 'https://site.test/en/realms/by-address/atlas-member' });
   const globals = {
     window,
     document: window.document,

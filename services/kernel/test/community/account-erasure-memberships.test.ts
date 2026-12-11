@@ -80,9 +80,7 @@ beforeAll(async () => {
   };
   realms = [];
   for (let index = 0; index < 4; index++) {
-    const { space } = await call('POST', '/v1/spaces', { title: `Erasure host ${index}` });
     const { realm } = await call('POST', '/v1/realms', {
-      spaceId: space.spaceId,
       title: `Erasure Realm ${index}`,
       visibility: 'public',
       contextId: fixture.contextId,

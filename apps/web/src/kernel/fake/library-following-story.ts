@@ -1,6 +1,6 @@
 import type { FakeRoute } from '../fake-modules.ts';
 import type { FollowEdge } from '../../library/follow-transport';
-import spaceRecording from '../recorded/space.json';
+import realmRecording from '../recorded/realm.json';
 import followsRecording from '../recorded/library-follows.json';
 import subjectRecording from '../recorded/subject.json';
 
@@ -124,16 +124,16 @@ function nativeRows(): FollowEdge[] {
 }
 
 function fullFollowingProjection(follow: FollowEdge): FollowEdge {
-  if (follow.targetType !== 'space') return follow;
+  if (follow.targetType !== 'realm') return follow;
   if (mode === 'reading-no-destination')
     return { ...follow, destination: { kind: 'unavailable' }, actions: { status: 'unavailable' } };
   return {
     ...follow,
-    destination: { kind: 'space', spaceId: follow.targetId, address: spaceRecording.space.address },
+    destination: { kind: 'realm', realmId: follow.targetId, address: realmRecording.realm.address },
     actions: {
       status: 'available',
       resourceType: 'community.realm',
-      resourceId: spaceRecording.space.realmId,
+      resourceId: follow.targetId,
       viewerActions: [{ action: 'realm:join', operations: ['realm.join', 'realm.leave'] }],
     },
   };
@@ -168,8 +168,8 @@ function list(request: Request) {
           : `Current community observation ${observation}`;
     return page(
       base.map((follow) =>
-        follow.targetType === 'space'
-          ? { ...follow, target: { id: follow.targetId, type: 'space', label: selectedTitle } }
+        follow.targetType === 'realm'
+          ? { ...follow, target: { id: follow.targetId, type: 'realm', label: selectedTitle } }
           : follow,
       ),
       null,
@@ -228,7 +228,7 @@ function list(request: Request) {
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
-    path: `/v1/spaces/${followingStorySpaceId}`,
+    path: `/v1/realms/${followingStorySpaceId}`,
     story: () => {
       if (mode === 'reading-preparing') return new Promise(() => {});
       if (mode === 'reading-unavailable') return { status: 503, code: 'unavailable' };
@@ -236,11 +236,11 @@ export const routes: FakeRoute[] = [
       if (mode === 'reading-retired') return { status: 410, code: 'gone' };
       return {
         status: 200,
-        space: {
-          ...spaceRecording.space,
-          spaceId: followingStorySpaceId,
+        realm: {
+          ...realmRecording.realm,
+          realmId: followingStorySpaceId,
           title: selectedTitle,
-          ...(mode === 'reading-no-destination' ? { address: null, realmId: null } : {}),
+          ...(mode === 'reading-no-destination' ? { address: null } : {}),
         },
       };
     },

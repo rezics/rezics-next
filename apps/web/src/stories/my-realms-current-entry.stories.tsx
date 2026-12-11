@@ -6,7 +6,7 @@ import {
   interfaceCursors,
   interfaceRealmId,
   interfaceRealmTitle,
-  interfaceSpaceAddress,
+  interfaceRealmAddress,
 } from '../kernel/fake/realm-home-interface';
 import { MyRealmsPageView } from '../community/my-realms-page';
 import type {
@@ -249,7 +249,7 @@ export const RoutedMemberEntry: Story = {
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByRole('heading', { level: 1, name: interfaceRealmTitle })).toBeVisible();
     await expect(canvas.getByRole('heading', { level: 2, name: interfaceRealmTitle })).toBeVisible();
-    await expect(router.state.location.publicHref).toBe(`/${getLocale()}/spaces/${interfaceSpaceAddress}`);
+    await expect(router.state.location.publicHref).toBe(`/${getLocale()}/realms/by-address/${interfaceRealmAddress}`);
 
     router.history.back();
     await waitFor(() => expect(router.state.location.publicHref).toBe(`/${getLocale()}${routedMemberPath}`));

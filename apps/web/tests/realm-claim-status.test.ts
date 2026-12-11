@@ -32,7 +32,7 @@ const requestId = '01a1a000-0000-7000-8000-000000000099';
 const key = '01a1a000-0000-7000-8000-000000000090';
 const source: RealmClaimSnapshot = {
   realmId,
-  spaceId: recording.realm.spaceId,
+
   contextId: recording.realm.contextId,
   headRevisionId: recording.realm.headRevisionId,
   ownershipState: 'orphaned',

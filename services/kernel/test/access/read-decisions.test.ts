@@ -388,26 +388,14 @@ test('the native Realm adapter batches current and negative proofs across routes
   const pairs = [];
   for (const route of [0x2130, 0xa140]) {
     const realmId = newId(route);
-    const spaceId = newId(route);
-    const spaceRevision = newId(route);
     const realmRevision = newId(route);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
       await client.query(
-        `INSERT INTO community.space(route,space_id,state,head_revision_id,created_at,creator)
-        VALUES($1,$2,'active',$3,'2020-01-01',$4)`,
-        [route, spaceId, spaceRevision, people.alice.accountId],
-      );
-      await client.query(
-        `INSERT INTO community.space_revision(route,space_id,revision_id,predecessor,title,summary,created_at,author)
-        VALUES($1,$2,$3,NULL,'Host','','2020-01-01',$4)`,
-        [route, spaceId, spaceRevision, people.alice.accountId],
-      );
-      await client.query(
-        `INSERT INTO community.realm(route,realm_id,space_id,state,visibility,context_id,head_revision_id,created_at,creator)
-        VALUES($1,$2,$3,'active','protected',$4,$5,'2020-01-01',$6)`,
-        [route, realmId, spaceId, GLOBAL_CONTEXT, realmRevision, people.alice.accountId],
+        `INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
+        VALUES($1,$2,'active','protected',$3,$4,'2020-01-01',$5)`,
+        [route, realmId, GLOBAL_CONTEXT, realmRevision, people.alice.accountId],
       );
       await client.query(
         `INSERT INTO community.realm_revision(route,realm_id,revision_id,predecessor,title,summary,visibility,context_id,created_at,author)

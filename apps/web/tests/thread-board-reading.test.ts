@@ -9,12 +9,10 @@ import { ThreadPageError } from '../src/threads/thread-page-error';
 import { threadLocation } from '../src/threads/thread-href';
 
 const threadId = '11111111-1111-4111-8111-111111111111';
-const boardId = '22222222-2222-4222-8222-222222222222';
 const launchLocales = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] as const;
 const touchedLabels = [
   'account_sign_in',
   'board_context_label',
-  'subject_community_board',
   'thread_page_invalid_cursor',
   'thread_page_restart',
   'thread_posts_heading',
@@ -29,15 +27,15 @@ test('the worker graph loads website scopes without a TypeScript URL suffix', as
 });
 
 test('reply continuation keeps the exact supplied cursor and one first-page restart', () => {
-  const boardReturn = `/en/audiences/${boardId}?sort=new`;
+  const placeReturn = '/en/discussions?sort=new';
   const next = threadLocation('en', { id: threadId, title: 'A note for the local showcase' }, 'opaque+/cursor==');
   expect(next).toBe(
     `/en/threads/${threadId}/a-note-for-the-local-showcase?cursor=${encodeURIComponent('opaque+/cursor==')}`,
   );
-  const restart = threadLocation('en', { id: threadId }, undefined, undefined, undefined, boardReturn);
-  expect(restart).toBe(`/en/threads/${threadId}?boardReturn=${encodeURIComponent(boardReturn)}`);
+  const restart = threadLocation('en', { id: threadId }, undefined, undefined, undefined, placeReturn);
+  expect(restart).toBe(`/en/threads/${threadId}?placeReturn=${encodeURIComponent(placeReturn)}`);
   expect(restart).not.toContain('cursor=');
-  const markup = renderToStaticMarkup(createElement(ThreadPageError, { threadId, boardReturn }));
+  const markup = renderToStaticMarkup(createElement(ThreadPageError, { threadId, placeReturn }));
   expect(markup).toContain('This page link is invalid or out of date');
   expect(markup).toContain(`href="${restart.replace(/&/g, '&amp;')}"`);
   expect(markup).not.toContain('cursor=');
@@ -51,7 +49,7 @@ test('current document images expose their native media identity', () => {
   expect(markup).toContain(`data-media-id="${threadId}"`);
 });
 
-test('touched Board thread labels exist in every launch locale', async () => {
+test('thread reader labels exist in every launch locale', async () => {
   expect(locales).toEqual([...launchLocales]);
   for (const locale of launchLocales) {
     const messages = JSON.parse(

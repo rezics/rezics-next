@@ -11,7 +11,7 @@ export const communityNavigation: readonly NavigationContribution[] = [
     href: '/realms/new',
     signedIn: true,
     operation: 'realm.create',
-    label: ({ locale }) => m.space_setup_heading({}, { locale }),
+    label: ({ locale }) => m.realm_setup_heading({}, { locale }),
     icon: Globe,
   },
 ];

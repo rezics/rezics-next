@@ -28,7 +28,7 @@ const operationScopes = [
   'subject:read',
 ];
 // Native setup grants these actions to its personas; exercised actors receive only operationScopes.
-const nativeFixtureScopes = [...operationScopes, 'account:suspend', 'space:create', 'realm:create', 'subject:merge'];
+const nativeFixtureScopes = [...operationScopes, 'account:suspend', 'realm:create', 'subject:merge'];
 
 export type IsolationActor = ContentCredential;
 export type IsolationRequestOptions = {

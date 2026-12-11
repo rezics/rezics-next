@@ -19,9 +19,6 @@ export type ReportTarget = Readonly<{
     kind: 'account';
     id: string;
 }> | Readonly<{
-    kind: 'space';
-    id: string;
-}> | Readonly<{
     kind: 'realm';
     id: string;
 }>;
@@ -139,7 +136,7 @@ export declare function readReporterNoticeOutcome(dependencies: ReportDependenci
     value: {
         id: string;
         target: {
-            kind: "account" | "board" | "post" | "realm" | "space" | "subject" | "thread";
+            kind: "account" | "board" | "post" | "realm" | "subject" | "thread";
             id: string;
         };
         threadId: string | null;

@@ -121,8 +121,8 @@ export function PrivateFollowCountsPageView({
             <p className="text-sm text-muted-foreground">
               {context.targetType === 'collection'
                 ? m.library_following_kind_collection()
-                : context.targetType === 'space'
-                  ? m.library_following_kind_space()
+                : context.targetType === 'realm'
+                  ? m.library_following_kind_realm()
                   : m.library_following_subjects()}
             </p>
             <CountOutcome

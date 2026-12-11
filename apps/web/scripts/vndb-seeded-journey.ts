@@ -1,4 +1,4 @@
-/** Actual Subject → supplied Board → thread → author contribution walk, inside dev-stack.ts walk. */
+/** Actual Subject → Global discussion → thread → author contribution walk, inside dev-stack.ts walk. */
 import { walkAcceptanceId } from '../../../scripts/stack-run.ts';
 import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -12,7 +12,6 @@ import { websiteAccessToken } from './semantic-first-public-native.ts';
 
 const root = resolve(import.meta.dir, '../../..');
 const evidence = resolve(root, '.temp/vndb-journey');
-const globalContext = '00000000-0000-8000-8000-000000000000';
 const locales = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'fr', 'de', 'es'] as const;
 const stack = {
   web: requiredOrigin('REZICS_LOCAL_STACK_WEB_ORIGIN'),
@@ -28,7 +27,7 @@ const report: {
   browser: string;
   phases: string[];
   visits: { url: string; locale: string; width: number; theme: string }[];
-  identities?: { subjectId: string; boardId: string; threadId: string; postId: string };
+  identities?: { subjectId: string; placeId: string; threadId: string; postId: string };
   profileReturn?: string;
   error?: string;
 } = {
@@ -233,30 +232,24 @@ try {
   assert.equal(community.state, 'published');
   if (community.state !== 'published') throw new Error('Seed community was not published');
   const { subjectId } = community.source;
-  const boardId = community.board.id;
+  const { placeId } = community;
   const selected = seed.readings.find((row) => row.selection === 'selected' && row.subject.subject.id === subjectId);
   assert(selected, 'Publication source must be one of the actual native readings');
-  const workPath = `/en${selected.route}?${new URLSearchParams({ board: boardId })}`;
+  const workPath = `/en${selected.route}`;
+  const composePath = `/en/subjects/${subjectId}/publish/${placeId}/discussion`;
   const { createKernelClient } = await import('@rezics/client');
   const client = createKernelClient(stack.kernel);
   const anonymous = data(
     await client.subjects({ id: subjectId }).threads.get({
-      query: { place: globalContext, kind: 'discussion', board: boardId, limit: '20' },
+      query: { place: placeId, kind: 'discussion', limit: '20' },
     }),
     'selected Subject entry',
   );
   assert.equal(anonymous.entry.state, 'current');
-  if (anonymous.entry.state === 'current') {
-    assert.equal(anonymous.entry.board.id, boardId);
-    assert.equal(anonymous.entry.actions.createThread, 'sign-in');
-  }
-  const unselected = data(
-    await client.subjects({ id: subjectId }).threads.get({
-      query: { place: globalContext, kind: 'discussion', limit: '20' },
-    }),
-    'unselected Subject entry',
-  );
-  assert.equal(unselected.entry.state, 'not_selected');
+  if (anonymous.entry.state !== 'current') throw new Error('Anonymous Subject discussion entry is unavailable');
+  assert.deepEqual(anonymous.entry.request, { subjectId, placeId, kind: 'discussion' });
+  assert.equal(anonymous.entry.actions.createThread, 'sign-in');
+  assert(anonymous.threads.some((thread) => thread.id === community.thread.threadId));
   report.phases.push('actual-publication-and-native-entry');
   releaseWalkFileCache();
 
@@ -293,14 +286,12 @@ try {
         const signinHref = await signin.getAttribute('href');
         assert(signinHref, 'Subject entry must sign in to the supplied composer');
         const compose = new URL(new URL(signinHref, stack.web).searchParams.get('return_to') ?? '', stack.web);
-        assert.equal(compose.pathname, `/en/audiences/${boardId}/new`);
-        assert.equal(compose.searchParams.get('subject'), subjectId);
+        assert.equal(compose.pathname, composePath);
         const regionReturn = compose.searchParams.get('returnTo');
         assert(regionReturn, 'Exact regional return required');
-        assert(
-          regionReturn.includes(`board=${boardId}`) && regionReturn.includes('#'),
-          'Exact regional return required',
-        );
+        const region = new URL(regionReturn, stack.web);
+        assert.equal(region.pathname, workPath);
+        assert.match(region.hash, /^#subject-community-/u);
         const keys = JSON.parse(await readFile(resolve(root, '.temp/local-stack/keys.json'), 'utf8')) as {
           password: string;
         };
@@ -314,9 +305,8 @@ try {
           () => approve.click(),
           () => undefined,
         );
-        await page.waitForURL((url) => url.origin === stack.web && url.pathname.endsWith(`/audiences/${boardId}/new`));
+        await page.waitForURL((url) => url.origin === stack.web && url.pathname === composePath);
         assert.equal(new URL(page.url()).searchParams.get('returnTo'), regionReturn);
-        assert.equal(new URL(page.url()).searchParams.get('subject'), subjectId);
         const title = `A discussion from the supplied Subject ${Date.now()}`;
         await page.locator('#thread-title').fill(title);
         await page
@@ -328,10 +318,11 @@ try {
         const bearer = await websiteBearer(keys.password);
         const headers = { authorization: `Bearer ${bearer}` };
         const created = data(await client.threads({ id: threadId }).get({ headers }), 'independent created thread');
-        assert.equal(created.thread.boardId, boardId);
+        assert.equal(created.thread.placeId, placeId);
+        assert(created.thread.firstPost.subjectIds.includes(subjectId));
         assert.equal(created.thread.title, title);
         const postId = created.thread.firstPost.id;
-        report.identities = { subjectId, boardId, threadId, postId };
+        report.identities = { subjectId, placeId, threadId, postId };
         await expect(page.locator('[data-slot="thread-subject-return"]')).toHaveAttribute('href', regionReturn);
         await capture(page, 'acknowledged-thread');
         await page.locator('[data-slot="thread-subject-return"]').click();

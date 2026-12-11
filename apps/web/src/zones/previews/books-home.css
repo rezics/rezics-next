@@ -1,39 +1,190 @@
-.zone-sample[data-sample-zone='books'] .zone-discovery-slide-info .zone-sample-art,
 .zone-sample[data-sample-zone='books'] .zone-discovery-daily .zone-sample-art {
   aspect-ratio: 5 / 7;
   border-radius: 0.375rem;
 }
 
-.zone-sample[data-sample-zone='books'] .zone-discovery-slide-info .zone-sample-art {
-  width: clamp(3.75rem, 6.5cqi, 6rem);
+.zone-sample[data-sample-zone='books'] .zone-discovery-slide {
+  --feature-light: color-mix(in oklab, var(--background) 84%, #ac8153);
+  --feature-dark: color-mix(in oklab, var(--background) 87%, #ac8153);
 }
 
-.books-home-topics,
+.zone-sample[data-sample-zone='books'] {
+  --book-home-cover-width: 7rem;
+}
+
+.zone-sample[data-sample-zone='books'] [data-discovery-paged='covers'] {
+  --discovery-grid-rows: 2;
+}
+
+.books-discovery-grid {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(var(--discovery-grid-columns), minmax(0, 1fr));
+  gap: clamp(0.5rem, 1.45cqi, 1rem);
+}
+
+.books-discovery-grid > li {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-self: center;
+  inline-size: min(100%, 6.5rem);
+}
+
+.books-grid-note {
+  margin: auto 0 0;
+  padding-block-start: 0.25rem;
+  overflow: hidden;
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zone-sample[data-sample-zone='books'] .zone-discovery-tabs [data-variant='line'] {
+  justify-content: start;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  padding: 0;
+  border-block-end: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+
+.zone-sample[data-sample-zone='books'] .zone-discovery-tabs [data-variant='line'] [data-slot='tabs-trigger'] {
+  background: transparent;
+}
+
+.zone-sample[data-sample-zone='books'] [data-variant='line'] [data-slot='tabs-trigger']::after {
+  bottom: 0;
+}
+
+.zone-sample[data-sample-zone='books'] [data-slot='list-row'] [data-content-item-slot='title'] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .books-home-selection,
-.books-home-reading {
+.books-home-reading,
+.books-home-collections,
+.books-home-reviews {
   display: grid;
   min-width: 0;
   gap: clamp(0.85rem, 2.4cqi, 1.65rem);
 }
 
 .books-home-topics {
-  padding-block: 0.9rem;
-  border-block: 1px solid var(--border);
+  display: block;
+  min-width: 0;
+  padding-block: 0.65rem;
+}
+
+.books-home-topics > [data-slot='carousel'] {
+  min-width: 0;
+}
+
+.books-topics-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block-end: 0.75rem;
+}
+
+.books-topic-arrows {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.books-topic-arrows button {
+  position: static;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.books-home-topics .books-topic-slide {
+  flex-basis: clamp(10.5rem, 25cqi, 15rem);
+}
+
+.books-topic-link {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  min-height: 5.5rem;
+  padding: 0.65rem;
+  border-radius: 0.7rem;
+  background: color-mix(in oklab, var(--muted) 80%, var(--background));
+}
+
+.books-topic-link:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.books-topic-count {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
 }
 
 .books-home-topics h2,
-.books-home-reading h2 {
+.books-home-reading h2,
+.books-home-reviews h2 {
   font-size: clamp(1.15rem, 2.4cqi, 1.65rem);
   font-weight: 725;
   letter-spacing: -0.025em;
 }
 
-.books-home-topics a {
-  padding-inline: 0.8rem;
-  border: 1px solid var(--border);
-  border-radius: 99rem;
-  font-size: 0.9rem;
-  font-weight: 550;
+.books-serial-rows {
+  min-width: 0;
+  border-block-end: 1px solid var(--border);
+}
+
+.books-serial-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 3.6rem;
+  padding: 0.55rem 0.3rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.books-row-title {
+  color: var(--foreground);
+  font-weight: 650;
+  text-underline-offset: 0.2em;
+}
+
+.books-row-title:hover {
+  text-decoration: underline;
+}
+
+.books-row-meta {
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+}
+
+.books-serial-date {
+  display: grid;
+  column-gap: 0.8rem;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.books-serial-row .books-chapter-trigger {
+  display: block;
+  height: auto;
+  padding: 0;
+  max-width: 100%;
+  color: var(--foreground);
+  text-align: start;
+  white-space: normal;
+  line-height: 1.35;
 }
 
 .books-home-selection {
@@ -47,6 +198,13 @@
   background: color-mix(in oklab, var(--background) 87%, #ac8153);
 }
 
+.books-home-selection-covers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, var(--book-home-cover-width)));
+  gap: clamp(0.5rem, 1.6cqi, 1rem);
+  min-width: 0;
+}
+
 .books-home-selection h2 {
   max-width: 18ch;
   font-family: var(--font-serif);
@@ -57,7 +215,7 @@
 }
 
 .books-home-selection p,
-.books-home-guide p {
+.books-home-guide > p {
   max-width: 45ch;
   color: var(--muted-foreground);
   text-wrap: pretty;
@@ -70,18 +228,68 @@
   background: var(--muted);
 }
 
+.books-home-guide li {
+  margin-block-start: 0.6rem;
+}
+
+.books-home-reviews ul {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.books-home-reviews li {
+  min-width: 0;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--border);
+}
+
+.books-home-reviews article {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.books-home-reviews h3 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.books-review-excerpt {
+  margin-block: 0.25rem;
+  font-family: var(--font-serif);
+}
+
+@container (width < 38rem) {
+  .books-discovery-grid > li {
+    inline-size: min(100%, 6rem);
+  }
+}
+
 @container (min-width: 42rem) {
-  .books-home-topics {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
+  .zone-sample[data-sample-zone='books'] .zone-discovery-tabs [data-variant='line'] {
+    grid-auto-columns: max-content;
+  }
+
+  .books-serial-date {
+    grid-auto-flow: column;
   }
 
   .books-home-selection {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
   }
 
   .books-home-reading {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     align-items: start;
+  }
+
+  .books-home-reviews ul {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.35rem;
+  }
+}
+
+@container (min-width: 72rem) {
+  .zone-sample[data-sample-zone='books'] [data-discovery-paged='covers'] {
+    --discovery-grid-columns: 8;
   }
 }

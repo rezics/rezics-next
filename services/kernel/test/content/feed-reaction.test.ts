@@ -18,7 +18,7 @@ test('Following feed projects native counts and only the current viewer slot for
       });
     const realm = await world.call('GET', `/v1/realms/${world.mainTarget.realmId}`);
     expect(realm.response.status, realm.text).toBe(200);
-    const spaceId = realm.value!.realm.spaceId as string;
+    const followRealmId = realm.value!.realm.realmId as string;
     const store = createFeedActivityStore({
       clock: () => new Date(),
       pool: world.system.database.pool,
@@ -49,7 +49,7 @@ test('Following feed projects native counts and only the current viewer slot for
       ]);
       if (!source) throw new Error(`Native ${kind} creation event missing`);
       events.push({
-        id: `${source.partition_no}.${source.epoch}.${source.position}.${source.event_seq}:space:${spaceId}`,
+        id: `${source.partition_no}.${source.epoch}.${source.position}.${source.event_seq}:realm:${followRealmId}`,
         source: {
           partition: source.partition_no,
           epoch: source.epoch,
@@ -57,7 +57,7 @@ test('Following feed projects native counts and only the current viewer slot for
           eventIndex: source.event_seq,
         },
         occurredAt: source.data.activityAt,
-        target: { type: 'space' as const, id: spaceId },
+        target: { type: 'realm' as const, id: followRealmId },
         object: {
           owner: 'content' as const,
           kind,
@@ -68,7 +68,7 @@ test('Following feed projects native counts and only the current viewer slot for
       });
     }
     for (const person of [world.other, world.author]) {
-      await world.command('PUT', `/v1/follows/${spaceId}`, undefined, { bearer: person.bearer });
+      await world.command('PUT', `/v1/follows/${followRealmId}`, undefined, { bearer: person.bearer });
       for (const activity of events)
         await store.applyFollowingActivity(
           { accountId: person.accountId, reasonTarget: activity.target, activity },

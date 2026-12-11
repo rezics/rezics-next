@@ -433,47 +433,47 @@ test('a collection follow is limited to an active public, unlisted, or curated s
   });
 });
 
-test('a membership step follows a space and never overrides an explicit unfollow', async () => {
-  const spaceId = newId(collectionRoute);
+test('a membership step follows a realm and never overrides an explicit unfollow', async () => {
+  const realmId = newId(collectionRoute);
   const stepKey = `community-join:${newId(ownerRoute)}:follow`;
   tick();
-  const joined = await followCommands.followForMembership({ accountId: owner.accountId, spaceId, stepKey });
+  const joined = await followCommands.followForMembership({ accountId: owner.accountId, realmId, stepKey });
   expect(joined.changed).toBe(true);
   expect(joined.follow).toMatchObject({
     accountId: owner.accountId,
-    targetId: spaceId,
-    targetType: 'space',
+    targetId: realmId,
+    targetType: 'realm',
     state: 'following',
     reason: 'membership',
   });
   expect(joined.command).toMatchObject({ replayed: false, partition: partitionOf(ownerRoute) });
-  expect(await followEventRows(spaceId)).toEqual([
-    { partition_no: partitionOf(ownerRoute), subject: owner.accountId, data: { targetId: spaceId } },
+  expect(await followEventRows(realmId)).toEqual([
+    { partition_no: partitionOf(ownerRoute), subject: owner.accountId, data: { targetId: realmId } },
   ]);
 
-  const redelivered = await followCommands.followForMembership({ accountId: owner.accountId, spaceId, stepKey });
+  const redelivered = await followCommands.followForMembership({ accountId: owner.accountId, realmId, stepKey });
   expect(redelivered.changed).toBe(false);
   expect(redelivered.command).toMatchObject({ replayed: true, position: joined.command?.position });
-  expect(await followCommands.readFollow(owner, spaceId)).toEqual(joined.follow);
-  expect(await followEventRows(spaceId)).toHaveLength(1);
+  expect(await followCommands.readFollow(owner, realmId)).toEqual(joined.follow);
+  expect(await followEventRows(realmId)).toHaveLength(1);
 
   const again = await followCommands.followForMembership({
     accountId: owner.accountId,
-    spaceId,
+    realmId,
     stepKey: `community-join:${newId(ownerRoute)}:follow`,
   });
   expect(again.changed).toBe(false);
-  expect(await followCommands.readFollow(owner, spaceId)).toEqual(joined.follow);
-  expect(await followEventRows(spaceId)).toHaveLength(1);
+  expect(await followCommands.readFollow(owner, realmId)).toEqual(joined.follow);
+  expect(await followEventRows(realmId)).toHaveLength(1);
 
   const declinedId = newId(collectionRoute);
   const declinedKey = `community-join:${newId(ownerRoute)}:follow`;
-  await seedUnfollow(owner.accountId, declinedId, 'space');
+  await seedUnfollow(owner.accountId, declinedId, 'realm');
   const before = await followCommands.readFollow(owner, declinedId);
-  expect(before).toMatchObject({ state: 'unfollowed', reason: 'explicit', targetType: 'space' });
+  expect(before).toMatchObject({ state: 'unfollowed', reason: 'explicit', targetType: 'realm' });
   const step = await followCommands.followForMembership({
     accountId: owner.accountId,
-    spaceId: declinedId,
+    realmId: declinedId,
     stepKey: declinedKey,
   });
   expect(step.changed).toBe(false);
@@ -482,7 +482,7 @@ test('a membership step follows a space and never overrides an explicit unfollow
   expect(await followEventRows(declinedId)).toEqual([]);
   const repeated = await followCommands.followForMembership({
     accountId: owner.accountId,
-    spaceId: declinedId,
+    realmId: declinedId,
     stepKey: declinedKey,
   });
   expect(repeated.changed).toBe(false);
@@ -530,7 +530,7 @@ test('unknown, unreadable and private targets are refused alike and change nothi
   await tombstone(deleted.id);
   const unknownSubjectId = newId(collectionRoute);
   const unknownCollectionId = newId(collectionRoute);
-  const spaceId = newId(collectionRoute);
+  const realmId = newId(collectionRoute);
   const before = await activity();
   const errors = await Promise.all(
     [
@@ -540,8 +540,8 @@ test('unknown, unreadable and private targets are refused alike and change nothi
       () => followCommands.follow(owner, { targetId: privateShelf.id, targetType: 'collection' }, requestKey()),
       () => followCommands.unfollow(owner, { targetId: deleted.id, targetType: 'collection' }, requestKey()),
       () => followCommands.follow(owner, { targetId: unknownCollectionId, targetType: 'collection' }, requestKey()),
-      () => followCommands.follow(owner, { targetId: spaceId, targetType: 'space' }, requestKey()),
-      () => followCommands.unfollow(owner, { targetId: spaceId, targetType: 'space' }, requestKey()),
+      () => followCommands.follow(owner, { targetId: realmId, targetType: 'realm' }, requestKey()),
+      () => followCommands.unfollow(owner, { targetId: realmId, targetType: 'realm' }, requestKey()),
       () => followCommands.follow(owner, { targetId: readableId, targetType: 'collection' }, requestKey()),
     ].map((run) => refusal(run)),
   );
@@ -576,7 +576,7 @@ test('suspended, anonymous and unauthorized actors change nothing at the module 
     await refusal(() =>
       followCommands.followForMembership({
         accountId: suspended.accountId,
-        spaceId: newId(collectionRoute),
+        realmId: newId(collectionRoute),
         stepKey: requestKey(),
       }),
     ),
@@ -707,14 +707,14 @@ test('statements per follow, membership step and page stay equal as unrelated fo
     }
     previous = scale;
     const shelf = await insertCollection('public', owner.accountId);
-    const spaceId = newId(collectionRoute);
+    const realmId = newId(collectionRoute);
     const followed = await measure(database, () =>
       followCommands.follow(owner, { targetId: shelf.id, targetType: 'collection' }, requestKey()),
     );
     const stepped = await measure(database, () =>
       followCommands.followForMembership({
         accountId: owner.accountId,
-        spaceId,
+        realmId,
         stepKey: `community-join:${newId(ownerRoute)}:follow`,
       }),
     );

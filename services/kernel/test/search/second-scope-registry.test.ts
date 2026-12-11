@@ -127,12 +127,12 @@ const options: DiscoveryRegistryOptions = {
         },
       },
     },
-    space: {
+    realm: {
       readiness: 'ready',
       adapter: {
         owner: 'content',
-        kind: 'space',
-        metadata: { id: 'space', labels: { en: 'Spaces' }, icon: 'space' },
+        kind: 'realm',
+        metadata: { id: 'realm', labels: { en: 'Realms' }, icon: 'realm' },
         async readCurrent(ids) {
           return new Map(
             ids.map(
@@ -141,11 +141,11 @@ const options: DiscoveryRegistryOptions = {
                   currentId,
                   {
                     id: currentId,
-                    title: 'Space',
+                    title: 'Realm',
                     summary: null,
                     revision: '1',
                     sourcePosition: '1',
-                    address: 'native-space',
+                    address: 'native-realm',
                     realmId: null,
                     realmTitle: null,
                   },
@@ -161,7 +161,7 @@ const registry = createDiscoveryRegistry(options);
 const keys: DiscoveryOwnerKey[] = [
   { owner: 'commerce', kind: 'collection', route, id },
   { owner: 'content', kind: 'review', route, id },
-  { owner: 'content', kind: 'space', route, id },
+  { owner: 'content', kind: 'realm', route, id },
 ];
 const candidates: DiscoveryOwnerCandidate[] = keys.map((key) => ({
   key,
@@ -177,7 +177,7 @@ test('ready owner adapters preserve canonical identity and current text/kind met
   expect(hits.map(({ key }) => key)).toEqual([
     { owner: 'library', kind: 'collection', route, id },
     { owner: 'content', kind: 'review', route, id },
-    { owner: 'community', kind: 'space', route, id },
+    { owner: 'community', kind: 'realm', route, id },
   ]);
   expect(new Set(hits.map(({ key }) => `${key.owner}:${key.kind}:${key.route}:${key.id}`)).size).toBe(3);
   expect(hits.map(({ summary }) => summary)).toEqual([
@@ -186,10 +186,10 @@ test('ready owner adapters preserve canonical identity and current text/kind met
       value: { id, title: 'Collection', description: null, card: collectionCard(id) },
     },
     { kind: 'review', value: { id, kind: 'review', title: 'Review' } },
-    { kind: 'space', value: { id, title: 'Space', address: 'native-space' } },
+    { kind: 'realm', value: { id, title: 'Realm', address: 'native-realm' } },
   ]);
   expect(registry.domains('collection')).toEqual(['text', 'kind', 'collectionDirectory']);
-  for (const kind of ['collection', 'review', 'space']) {
+  for (const kind of ['collection', 'review', 'realm']) {
     expect(discoveryDomain(registry, kind, 'text')).toBe('applicable');
     expect(discoveryDomain(registry, kind, 'kind')).toBe('applicable');
     expect(discoveryDomain(registry, kind, 'type')).toBe('not_applicable');
@@ -217,7 +217,7 @@ test('unknown, foreign, and unavailable owners fail closed while legacy registra
     ownerAdapters: {
       collection: { readiness: 'unavailable' },
       review: { readiness: 'unavailable' },
-      space: { readiness: 'unavailable' },
+      realm: { readiness: 'unavailable' },
     },
   });
   expect(unavailable.ownerAdapters.collection.readiness).toBe('unavailable');

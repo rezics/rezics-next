@@ -49,16 +49,13 @@ export async function claimReviewGrowthFixture() {
       {
         resource: PLATFORM_RESOURCE,
         subject: { kind: 'account', id: owner.accountId },
-        actions: ['space:create', 'realm:create'],
+        actions: ['realm:create'],
         valid: '(,)',
       },
       { id: governance.actor.accountId, bearer: governance.bearer },
     );
-    const { space } = await post<{ space: { spaceId: string } }>('/v1/spaces', {
-      title: 'Native claim review growth host',
-    });
+
     const { realm } = await post<{ realm: { realmId: string; headRevisionId: string } }>('/v1/realms', {
-      spaceId: space.spaceId,
       contextId: GLOBAL_CONTEXT,
       visibility: 'public',
       title: 'Native claim review growth source',
@@ -144,12 +141,9 @@ export async function claimReviewGrowthFixture() {
     }
 
     const realmIds: string[] = [];
-    const realmSpaceIds = new Map<string, string>();
     const unrelatedRequestIds: string[] = [];
     const episodeRequestIds: string[] = [];
     const unrelatedRealmId = newId(routeOf(realm.realmId)!);
-    const requestHostSpaceId = newId(routeOf(realm.realmId)!);
-    const requestHostSpaceRevisionId = newId(routeOf(realm.realmId)!);
     const requestHostRealmRevisionId = newId(routeOf(realm.realmId)!);
     let sourceCache: Awaited<ReturnType<typeof source>> | undefined;
     const requestHost: Population = {
@@ -159,35 +153,12 @@ export async function claimReviewGrowthFixture() {
       rows() {
         const route = routeOf(realm.realmId)!;
         if (!erasedAt) throw new Error('Claim review growth requires the native orphan episode');
-        realmSpaceIds.set(unrelatedRealmId, requestHostSpaceId);
         return {
-          'community.space': [
-            {
-              route,
-              space_id: requestHostSpaceId,
-              state: 'active',
-              head_revision_id: requestHostSpaceRevisionId,
-              created_at: erasedAt!,
-              creator: owner.accountId,
-            },
-          ],
-          'community.space_revision': [
-            {
-              route,
-              space_id: requestHostSpaceId,
-              revision_id: requestHostSpaceRevisionId,
-              predecessor: null,
-              title: 'Unrelated claim review request host',
-              summary: '',
-              created_at: erasedAt!,
-              author: owner.accountId,
-            },
-          ],
           'community.realm': [
             {
               route,
               realm_id: unrelatedRealmId,
-              space_id: requestHostSpaceId,
+
               state: 'active',
               visibility: 'public',
               context_id: GLOBAL_CONTEXT,
@@ -222,40 +193,15 @@ export async function claimReviewGrowthFixture() {
       hotShare: 1,
       rows({ ordinal }) {
         const route = routeOf(realm.realmId)!;
-        const spaceId = newId(route);
-        const spaceRevisionId = newId(route);
         const realmId = ordinal === 0 ? unrelatedRealmId : newId(route);
         const realmRevisionId = newId(route);
         realmIds[ordinal] = realmId;
-        realmSpaceIds.set(realmId, spaceId);
         return {
-          'community.space': [
-            {
-              route,
-              space_id: spaceId,
-              state: 'active',
-              head_revision_id: spaceRevisionId,
-              created_at: erasedAt!,
-              creator: owner.accountId,
-            },
-          ],
-          'community.space_revision': [
-            {
-              route,
-              space_id: spaceId,
-              revision_id: spaceRevisionId,
-              predecessor: null,
-              title: 'Unrelated claim review Space',
-              summary: '',
-              created_at: erasedAt!,
-              author: owner.accountId,
-            },
-          ],
           'community.realm': [
             {
               route,
               realm_id: realmId,
-              space_id: spaceId,
+
               state: 'active',
               visibility: 'public',
               context_id: GLOBAL_CONTEXT,
@@ -364,16 +310,7 @@ export async function claimReviewGrowthFixture() {
           route,
           realmKeys,
         ]);
-        const spaces = realmKeys
-          .map((realmKey) => realmSpaceIds.get(realmKey))
-          .filter((value): value is string => !!value);
-        await client.query('DELETE FROM community.space_revision WHERE route=$1 AND space_id=ANY($2::uuid[])', [
-          route,
-          spaces,
-        ]);
-        await client.query('DELETE FROM community.space WHERE route=$1 AND space_id=ANY($2::uuid[])', [route, spaces]);
         await client.query('COMMIT');
-        for (const realmKey of realmKeys) realmSpaceIds.delete(realmKey);
       } catch (error) {
         try {
           await client.query('ROLLBACK');

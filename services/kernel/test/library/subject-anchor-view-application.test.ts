@@ -132,15 +132,15 @@ test('FULL checks final account and target authority after related reads; BASIC 
       events.push('target-read');
       changed = true;
       return {
-        value: { id, type, label: 'Space' },
+        value: { id, type, label: 'Realm' },
         current: async () => {
-          events.push('space-final');
+          events.push('realm-final');
           return false;
         },
       };
     },
   });
-  const body = { rows: [{ accountId: 'actor', subjectId: 's', targetId: 'space', targetType: 'space' }] };
+  const body = { rows: [{ accountId: 'actor', subjectId: 's', targetId: 'realm', targetType: 'realm' }] };
   expect(await full('BASIC', body)).toBe(body);
   expect(events).toEqual([]);
   const result = await full('FULL', body, { withholdChangedSource: true });
@@ -151,7 +151,7 @@ test('FULL checks final account and target authority after related reads; BASIC 
     subject: { id: 's' },
     attribution: { displayName: 'Deleted account' },
   });
-  expect(events).toEqual(['target-read', 'account-final', 'space-final']);
+  expect(events).toEqual(['target-read', 'account-final', 'realm-final']);
   await expect(full('FULL', body)).rejects.toThrow('changed');
 });
 

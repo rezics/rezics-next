@@ -5,7 +5,7 @@ import { act, createElement, StrictMode } from 'react';
 import { renderToString } from 'react-dom/server';
 import type { Root } from 'react-dom/client';
 import type { QueryClient } from '@tanstack/react-query';
-import type { MembershipResult, MyRealmsPage } from '../src/community/space';
+import type { MembershipResult, MyRealmsPage } from '../src/community/realm-page-model';
 import type { MyRealmsNativeItem } from '../src/community/my-realms-current/contract';
 import type { MyRealmsVisit } from '../src/community/my-realms-lifetime';
 import { formatMyRealmsCurrent } from '../src/community/my-realms-native';
@@ -126,7 +126,7 @@ mock.module('@tanstack/react-start/server', () => ({
   setResponseHeader: () => undefined,
 }));
 mock.module('cloudflare:workers', () => ({ env: {} }));
-mock.module('../src/community/space-actions', () => ({
+mock.module('../src/community/realm-actions', () => ({
   readMyRealmsPage: ({ data }: { data: ReadInput }) => {
     readCalls.push(data);
     return readPage(data);

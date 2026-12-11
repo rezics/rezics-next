@@ -37,7 +37,7 @@ export const GLOBAL_CONTEXT: Resource = Object.freeze({
 export { isExposureGroup };
 
 export const CHECKIN_GLOBAL_XP_GATE = 'checkin_global_xp';
-export const CHECKIN_SPACE_XP_GATE = 'checkin_space_xp';
+export const CHECKIN_REALM_XP_GATE = 'checkin_realm_xp';
 export const KNOWLEDGE_COLLABORATION_GATE = 'knowledge_collaboration';
 export const KNOWLEDGE_PORTABILITY_GATE = 'knowledge_portability';
 export const PAYMENT_METHODS_GATE = 'payment_methods';
@@ -76,7 +76,7 @@ export function requiresExplicitExposureGrant(group: string): boolean {
     group === 'realm_thread_tags' ||
     group === LAUNCHER_RELEASE_HANDOFF_GATE ||
     group === CHECKIN_GLOBAL_XP_GATE ||
-    group === CHECKIN_SPACE_XP_GATE ||
+    group === CHECKIN_REALM_XP_GATE ||
     group === KNOWLEDGE_PORTABILITY_GATE ||
     isGeoExposureGroup(group)
   );

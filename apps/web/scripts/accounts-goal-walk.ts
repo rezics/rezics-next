@@ -1486,7 +1486,6 @@ if (import.meta.main && !process.argv.includes('--api-capture') && !process.argv
     let orgHandle = '';
     let humanSoftwareId = '';
     let realmId = '';
-    let spaceId = '';
 
     await runJourney('J01', 'POST /signup → GET /authorize → GET /auth/callback → GET /en/', async () => {
       walker = await signup(stack, 'j01');
@@ -1855,50 +1854,39 @@ if (import.meta.main && !process.argv.includes('--api-capture') && !process.argv
       });
     });
 
-    await runJourney(
-      'J15',
-      'POST /v1/spaces → POST /v1/realms → POST /v1/realms/{id}/membership → DELETE',
-      async () => {
-        const member = dest ?? (await signup(stack, 'j15'));
-        const ownerToken = website;
-        const space = await kernel(stack, 'POST', '/v1/spaces', {
-          bearer: ownerToken.bearer,
-          body: { title: 'Accounts walk Space', summary: 'Goal walk protected membership' },
-        });
-        if (space.status !== 201) throw new Error(`space create HTTP ${space.status}: ${summarize(space.value)}`);
-        spaceId = asId((space.value.space as Json | undefined)?.spaceId ?? space.value.spaceId, 'space');
-        const realm = await kernel(stack, 'POST', '/v1/realms', {
-          bearer: ownerToken.bearer,
-          body: {
-            spaceId,
-            title: 'Accounts walk Realm',
-            summary: 'Goal walk protected reads',
-            visibility: 'protected',
-            contextId: GLOBAL_CONTEXT,
-          },
-        });
-        if (realm.status !== 201) throw new Error(`realm create HTTP ${realm.status}: ${summarize(realm.value)}`);
-        realmId = asId((realm.value.realm as Json | undefined)?.realmId ?? realm.value.realmId, 'realm');
-        const memberToken = await websiteToken(stack, member, bindings, keys.website);
-        const joined = await kernel(stack, 'POST', `/v1/realms/${realmId}/members`, {
-          bearer: ownerToken.bearer,
-          body: { accountId: member.accountId },
-        });
-        if (![200, 201, 202].includes(joined.status))
-          throw new Error(`join HTTP ${joined.status}: ${summarize(joined.value)}`);
-        const allowed = await untilStatus(
-          () => kernel(stack, 'GET', `/v1/realms/${realmId}/members/me`, { bearer: memberToken.bearer }),
-          'protected member read',
-          200,
-        );
-        const left = await kernel(stack, 'DELETE', `/v1/realms/${realmId}/membership`, { bearer: memberToken.bearer });
-        if (![200, 202, 204].includes(left.status))
-          throw new Error(`leave HTTP ${left.status}: ${summarize(left.value)}`);
-        const after = await kernel(stack, 'GET', `/v1/realms/${realmId}/members/me`, { bearer: memberToken.bearer });
-        if (after.status === 200) throw new Error('member read still succeeded after leave');
-        return `realm ${realmId} leave HTTP ${after.status}`;
-      },
-    );
+    await runJourney('J15', 'POST /v1/realms → POST /v1/realms/{id}/membership → DELETE', async () => {
+      const member = dest ?? (await signup(stack, 'j15'));
+      const ownerToken = website;
+      const realm = await kernel(stack, 'POST', '/v1/realms', {
+        bearer: ownerToken.bearer,
+        body: {
+          title: 'Accounts walk Realm',
+          summary: 'Goal walk protected reads',
+          visibility: 'protected',
+          contextId: GLOBAL_CONTEXT,
+        },
+      });
+      if (realm.status !== 201) throw new Error(`realm create HTTP ${realm.status}: ${summarize(realm.value)}`);
+      realmId = asId((realm.value.realm as Json | undefined)?.realmId ?? realm.value.realmId, 'realm');
+      const memberToken = await websiteToken(stack, member, bindings, keys.website);
+      const joined = await kernel(stack, 'POST', `/v1/realms/${realmId}/members`, {
+        bearer: ownerToken.bearer,
+        body: { accountId: member.accountId },
+      });
+      if (![200, 201, 202].includes(joined.status))
+        throw new Error(`join HTTP ${joined.status}: ${summarize(joined.value)}`);
+      const allowed = await untilStatus(
+        () => kernel(stack, 'GET', `/v1/realms/${realmId}/members/me`, { bearer: memberToken.bearer }),
+        'protected member read',
+        200,
+      );
+      const left = await kernel(stack, 'DELETE', `/v1/realms/${realmId}/membership`, { bearer: memberToken.bearer });
+      if (![200, 202, 204].includes(left.status))
+        throw new Error(`leave HTTP ${left.status}: ${summarize(left.value)}`);
+      const after = await kernel(stack, 'GET', `/v1/realms/${realmId}/members/me`, { bearer: memberToken.bearer });
+      if (after.status === 200) throw new Error('member read still succeeded after leave');
+      return `realm ${realmId} leave HTTP ${after.status}`;
+    });
     if (rows.get('J15')?.result === 'FAIL') await failDependents(['J16'], rows.get('J15')!.cause, 'J15 realm');
 
     await runJourney('J16', 'PUT /v1/realms/{id}/bans/{accountId} → GET members/me → POST members', async () => {

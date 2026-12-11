@@ -4,7 +4,7 @@
 
 Readers, authors, members and moderators can publish and discuss content, rate and review subjects, receive eligible
 in-app notices, and resolve reports. Current disclosure, authority, attribution, references and erasure apply across
-publication places, threads, posts, media, Spaces and Realms.
+publication places, threads, posts, media and Realms.
 
 ## Done when
 
@@ -44,13 +44,14 @@ publication places, threads, posts, media, Spaces and Realms.
 - Media reservation, uploader-bound completion, derivative processing, current downloads and bounded collection of
   abandoned objects work across the Kernel and site Worker, preserving reserved, uploaded, available and rejected
   states, same-partition claims, the 24-hour collection boundary and the Sharp width ladder.
-- Spaces and Realms have stable identities and partition homes, membership, roles, bans, publication policies, slow mode, watches,
+- A creator opens a Realm directly with the Global creation grant and a readable Context. The Realm owns its
+  stable identity, optional claimed address, membership, roles, bans, publication policies, slow mode, watches,
   Context and subject publication. Publication grants no global subject ownership or rights. A ban denies protected
   reads immediately while removal continues.
 - Reactions, ranking, Realm rating sorts, subject ratings and reviews expose only eligible aggregates with declared
   freshness. Reports, independent appeals, in-app reply, mention and moderation delivery honor current read access,
   send-time access and preferences.
-- Public Collection, review and Space discovery, mixed Home and moderator work follow their owner disclosure rules.
+- Public Collection, review and Realm discovery, mixed Home and moderator work follow their owner disclosure rules.
   The moderator directory stays unavailable where authoritative Access currentness is unavailable; exact and manual
   report queues remain independent.
 - Articles and non-book hosted works stay grant-closed until polished; media retains its existing [public-scope
@@ -154,10 +155,8 @@ declared receipt keys before setup and grants; `createKernel` reuses a pool ring
 Policy catalogues drop resource types that did not resolve for the mounted action subset. JSON-array readers bind
 keys as text so `jsonb_to_recordset` never sees a non-array. Composition tests compare installed roles with
 `accessActionCatalogue` of the mounted routes. The Realm minting test records `preparePage` for the Global parent
-and `prepare` for Space/Context extras, capturing the live extras attempt during prepare because
-Access refuses a finished command time; extras deadline and the Space slot witness are stored on
-that command attempt at prepare so authorize admits only that attempt, without a shared scalar
-fallback. Growth isolation pools that run authored erasure commands bind the same dedicated
+and prepares the Context check under the same live command attempt. Authorization binds the Context evidence
+deadline to that attempt. Growth isolation pools that run authored erasure commands bind the same dedicated
 receipt-key ring as HTTP fixtures. GrantDeniedError maps to forbidden before its write-denied superclass. Native HTTP
 fixtures carry dedicated receipt keys and the shared 30s request budget. Sequential fixtures unfence and re-issue tokens at the current
 authentication floor after suspension and never decrease `minimum_authn_epoch`.
@@ -248,6 +247,12 @@ receiving checks, browser evidence where applicable, growth checks and promoted-
 acceptance separately covers clean/incremental generation, workspace resolution, package dependencies, named
 OpenAPI/client exports and installed callable/root; native reconciliation and consumer receiving remain separate.
 Native units alone do not prove the composed workflow.
+
+A Realm creator can open the new community by ID immediately, claim or change its address using the current
+Realm revision, and use the same Realm ID for Follow, Join, publication, reporting and Check-In. The address,
+search card, feed and sitemap honor current Realm visibility and lifecycle. Verify a protected Realm and a
+removed Realm through their address and ID routes. Exercise Zone creation, configuration and disclosure through
+its existing native Zone scopes. [Community](../../services/kernel/src/community/README.md) · [Zones](../zones.md)
 
 ## External conditions
 

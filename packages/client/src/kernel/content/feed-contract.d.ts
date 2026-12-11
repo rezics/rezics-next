@@ -7,7 +7,7 @@ import type { FeedReviewContext } from './model.ts';
 import { type FeedItem, type FeedPage } from './contract/index.ts';
 export declare const FeedSelectionIdSchema: import("typebox").TString;
 export type FeedSelection = {
-    spaceId?: string;
+    realmId?: string;
     ratingQuestionId?: string;
 };
 export declare const FeedKindSchema: import("typebox").TString;

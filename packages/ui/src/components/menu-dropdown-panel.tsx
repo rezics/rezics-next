@@ -62,7 +62,11 @@ export function DropdownEntries({
           disabled={entry.disabled}
           render={<a {...entryLinkProps(entry)} />}
         >
-          <EntryLabel label={entry.label} {...(entry.current === undefined ? {} : { current: entry.current })} />
+          <EntryLabel
+            label={entry.label}
+            icon={entry.icon}
+            {...(entry.current === undefined ? {} : { current: entry.current })}
+          />
         </D.DropdownMenuItem>
       );
     return (
@@ -74,7 +78,11 @@ export function DropdownEntries({
         variant={entry.type === 'destructive' ? 'destructive' : 'default'}
         onClick={() => select(entry)}
       >
-        <EntryLabel label={entry.label} {...(entry.current === undefined ? {} : { current: entry.current })} />
+        <EntryLabel
+          label={entry.label}
+          icon={entry.icon}
+          {...(entry.current === undefined ? {} : { current: entry.current })}
+        />
       </D.DropdownMenuItem>
     );
   });

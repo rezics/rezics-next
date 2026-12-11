@@ -350,7 +350,7 @@ export async function provisionCommunityPublication(input: {
     const addressed = await claimAddress(kernel, space, numbered('pubspace', index));
     spaceIds.push(addressed.spaceId);
     spaceEligible.push(
-      ...localeUrls(publicOrigin, `/spaces/${encodeURIComponent(numbered('pubspace', index))}`, locales),
+      ...localeUrls(publicOrigin, `/realms/by-address/${encodeURIComponent(numbered('pubspace', index))}`, locales),
     );
   }
   const unreadable = await createSpace(kernel, 'Unreadable lantern space');
@@ -361,8 +361,8 @@ export async function provisionCommunityPublication(input: {
   const removedAddress = 'removedspace';
   const removedAddressed = await claimAddress(kernel, removedSpace, removedAddress);
   const spaceExcluded = [
-    ...localePaths(publicOrigin, `/spaces/${encodeURIComponent(unreadableAddress)}`, locales),
-    ...localePaths(publicOrigin, `/spaces/${encodeURIComponent(removedAddress)}`, locales),
+    ...localePaths(publicOrigin, `/realms/by-address/${encodeURIComponent(unreadableAddress)}`, locales),
+    ...localePaths(publicOrigin, `/realms/by-address/${encodeURIComponent(removedAddress)}`, locales),
   ];
   await removeContainer(kernel, 'space', removedAddressed.spaceId, removedAddressed.headRevisionId);
 
@@ -436,14 +436,14 @@ export async function provisionCommunityPublication(input: {
     sitemap: {
       collection: { eligible: collectionEligible, excluded: collectionExcluded },
       realm: { eligible: realmEligible, excluded: realmExcluded },
-      space: { eligible: spaceEligible, excluded: spaceExcluded },
+
       board: { eligible: boardEligible, excluded: boardExcluded },
       thread: { eligible: threadEligible, excluded: threadExcluded },
     },
     nativeIds: {
       collection: collectionIds,
       realm: realmIds,
-      space: spaceIds,
+
       board: boardIds,
       thread: threadIds,
     },

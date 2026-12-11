@@ -8,7 +8,7 @@ remain the source contract.
 The adopted design uses the [simplification report](research/follow-counts-simplest.md) as evidence; this document
 owns the contract, including the maintained canonical aggregate and the kernel maintenance-readiness gate. The
 existing owner-only outgoing follow page keeps its signed cursor and writer; all follow reads and writes are
-`private, no-store`, while its optional FULL Space destination/action contract is owned by
+`private, no-store`, while its optional FULL Realm destination/action contract is owned by
 [Library and Collections](library-and-collections.md#destinations-and-actions).
 
 ## Current truth and inspected boundaries
@@ -18,9 +18,9 @@ existing owner-only outgoing follow page keeps its signed cursor and writer; all
 | `library/follow-model.ts`, `follow-store.ts`, `follow-store-{apply,read,page}.sql`, follow migration | One row keyed by `(route, account_id, target_id)` in the follower's partition; immutable target type. Explicit unfollow is a stored `unfollowed/explicit` row. Implied library/membership intent never overwrites an existing row.                                                                                                                                                                                   |
 | `library/follows.ts`, `entries.ts`, `community/work.ts`                                              | Explicit commands, entry in-progress implied follow and membership implied follow all use that row. There is no second graph. `readFollow` retains tombstones; `pageFollows` seeks only `following` rows with an account-leading index.                                                                                                                                                                              |
 | `library/events.ts`, `follows.ts`                                                                    | `com.rezics.library.follow.updated.v1` has account event subject and closed data `{targetId}`. It is a private invalidation, not a positive edge or a count delta. No change emits no follow update.                                                                                                                                                                                                                 |
-| `library/personal-routes.ts`, `tokens/cursor.ts`                                                     | `GET /v1/follows` is own-account, `follow:list`, `gate:personal_library`; default limit 20, maximum 100. Signed cursor binds operation `follow.list`, authenticated account and `state=following`, partition epoch and `(updatedAt,targetId)`. Order is updated time descending, target id ascending. `FULL` keeps Subject/Collection behavior and uses Community's bounded producer for Space destinations/actions. |
+| `library/personal-routes.ts`, `tokens/cursor.ts`                                                     | `GET /v1/follows` is own-account, `follow:list`, `gate:personal_library`; default limit 20, maximum 100. Signed cursor binds operation `follow.list`, authenticated account and `state=following`, partition epoch and `(updatedAt,targetId)`. Order is updated time descending, target id ascending. `FULL` keeps Subject/Collection behavior and uses Community's bounded producer for Realm destinations/actions. |
 | `library/collections.ts`, `request/access.ts`                                                        | `collection:update` is the management action. Current `visibleCollection` restricts private Collection command admission to its curator; that helper must not become a new count-owner formula excluding valid management grants.                                                                                                                                                                                    |
-| `community/space.ts`, `community/README.md`                                                          | `updateSpace` uses ordinary `space:manage` on the Space identity. Installed `community.space.owner` supplies management through native resource roles. Count code must use that evaluator.                                                                                                                                                                                                                           |
+| `community/realm.ts`, `community/README.md`                                                          | `updateRealm` uses ordinary `realm:manage` on the Realm identity. Installed `community.realm.owner` supplies management through native resource roles. Count code must use that evaluator.                                                                                                                                                                                                                           |
 | `access/account-data.ts`, account public reader SQL                                                  | `readPublicAccountByAgent(pool, subjectId)` follows the verified subject pointer, checks the actual account's active state and reciprocal agent binding, then returns public identity with account `id`. Empty means no usable public account resolution.                                                                                                                                                            |
 | `library/listing.ts`, `listing-source.sql`, `listing-apply.sql`, `listing-counts.ts`                 | Existing projection counts public Collection membership only; it is not a follow projection or an incoming-count adapter.                                                                                                                                                                                                                                                                                            |
 | `command/command.ts`, `events/effects.ts`, `work/queues.ts`                                          | Native commands commit changes, receipts and outbox together. Effects provide deterministic workflow IDs, retries and release-before-delivery; queue concurrency does not order target application. `Effect.admit(client, event)` commits owner admission before enqueue/checkpoint and releases its connection before delivery.                                                                                     |
@@ -39,7 +39,7 @@ the account resolved for an account agent also sees its own count. There is no p
 | Target                             | Required existing authority                                                                                                                                                                                                         |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Collection                         | Ordinary `collection:update` on `{route: routeOf(targetId), id: targetId}`. Includes curator and management-grant holders.                                                                                                          |
-| Space                              | Ordinary `space:manage` on `{route: routeOf(targetId), id: targetId}`. Includes installed management role grants, evaluated by native Access.                                                                                       |
+| Realm                              | Ordinary `realm:manage` on `{route: routeOf(targetId), id: targetId}`. Includes installed management role grants, evaluated by native Access.                                                                                       |
 | Subject resolving as account agent | First call `readPublicAccountByAgent`; use its actual account `id`, deliberately different from the subject id. Allow viewer account equality, otherwise ordinary `account:manage` on `{route: routeOf(accountId), id: accountId}`. |
 | Every other subject                | No owner; nobody receives a target follower count. A subject author, editor, follower or staff identity is insufficient.                                                                                                            |
 
@@ -70,13 +70,13 @@ Use the existing camel-case route convention, embedded routable UUID parameters 
 derived with `routeOf(id)`; there is no client-supplied partition, route, owner or principal parameter.
 
 `GET /v1/followCounts/:targetType/:targetId` is the private target read. `targetType` is exactly `subject`,
-`collection` or `space`; `targetId` is a lowercase routable v7/v8 UUID and must identify that type. Invalid target
+`collection` or `realm`; `targetId` is a lowercase routable v7/v8 UUID and must identify that type. Invalid target
 identity, wrong type, unknown and concealed identities return the same not-found result; malformed route/query shape
 returns `400 invalid_request`. There is no query or request body. The closed success DTO is:
 
 ```ts
 {
-  targetType: 'subject' | 'collection' | 'space';
+  targetType: 'subject' | 'collection' | 'realm';
   targetId: string;
   followerCount: number;
 }
@@ -118,7 +118,7 @@ Success uses `Cache-Control: private, no-store`. Errors use `application/problem
 maintenance readiness returns retryable `503 dependency_unavailable` with `Retry-After` after ordinary request
 admission; it never returns zero. The queue-age gate below defines the bound for both count reads.
 This count-specific mapping does not claim existing Access errors already use that problem code.
-Counts add no field to public subject, Collection, Space, account-agent responses or public listing DTOs. Private
+Counts add no field to public subject, Collection, Realm, account-agent responses or public listing DTOs. Private
 follow effects change no public FTS, public counts, sitemap, notification or public response artifact.
 
 ## Per-edge replacement and source maintenance
@@ -167,7 +167,7 @@ Maintain `follow_contribution(follower, original, revision, eligible)` pairs, a 
 `(canonical target, follower)` and a bigint total per canonical target. The support count is the number of that
 follower's eligible original edges in the identity group. Pairs, support rows and total live together in the canonical
 (terminal) target's partition. Keep pairs for ordinary subjects as a private derived index: verification can later
-make the subject an account agent. These rows authorize neither a count nor an identity list. Collection/Space
+make the subject an account agent. These rows authorize neither a count nor an identity list. Collection/Realm
 custody follows the target, never its manager; management transfer changes authorization only.
 
 In one target transaction, lock/create the pair and its support row, accept only a higher revision and adjust support
@@ -241,7 +241,7 @@ skew, missing/unreachable/expired samples or missing topology members mean unkno
 health tree with bounded fan-out/depth, retaining minimum sample/oldest pending times. Parents expire with their
 oldest child and cannot refresh a stale child's timestamp. Count requests read only constant-size root metadata,
 never poll partitions or enumerate followers. Read the gate at start and end of the count read.
-All borrowed count reads use the same Library connection lifetime: time, Collection, Account, Space, management,
+All borrowed count reads use the same Library connection lifetime: time, Collection, Account, Realm, management,
 total, outgoing and both health observations retain the original request deadline for pool waiting and every query,
 including effects-consumer lag. A late checkout dispatches no expired SQL; a failed read discards its borrowed
 connection before normal release so timed-out native queries cannot retain or reuse pooled capacity. The shared

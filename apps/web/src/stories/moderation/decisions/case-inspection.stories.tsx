@@ -4,6 +4,7 @@ import { WorkbenchCaseDetail } from '../../../moderation/workbench-case';
 import type { ReportQueueAction } from '../../../moderation/reports-view-action';
 import type { Report, ResolvedReportTarget } from '../../../moderation/reports-read';
 import { m } from '../../../paraglide/messages.js';
+import { localizeHref } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 import { queueViewports } from '../queues/fixtures';
@@ -44,11 +45,12 @@ const revision = {
   },
 };
 
+const placeId = '0192f3a0-6c1e-7b2a-9d4e-000000000204';
 const currentDestination = {
-  boardId: '0192f3a0-6c1e-7b2a-9d4e-000000000204',
+  placeId,
   threadId: '0192f3a0-6c1e-7b2a-9d4e-000000000205',
-  realmId: '0192f3a0-6c1e-7b2a-9d4e-000000000206',
 };
+const queueHref = `/moderation/workbench?queue=reports&place=${placeId}&cursor=old`;
 
 const meta = {
   title: 'Moderation/Decisions/Case Inspection',
@@ -57,7 +59,7 @@ const meta = {
   parameters: { layout: 'fullscreen', viewport: { options: queueViewports } },
   decorators: [
     (Story) => (
-      <PatternStory visitor="Signed In" path={`/moderation/cases/${report.id}?boardId=board-opened&cursor=old`}>
+      <PatternStory visitor="Signed In" path={`/moderation/cases/${report.id}?boardId=${placeId}&cursor=old`}>
         <AppShell>
           <Story />
         </AppShell>
@@ -66,13 +68,13 @@ const meta = {
   ],
   args: {
     report,
-    boardId: 'board-opened',
+    boardId: placeId,
     target: current,
     revision,
     currentState: 'available',
     destination: currentDestination,
     actionAdvice: { dismiss: true, takeDown: false },
-    queueHref: '/moderation/workbench?queue=reports&board=board-opened&cursor=old',
+    queueHref,
     isCurrent: () => true,
     register: () => () => {},
     onAction: fn<ReportQueueAction>(async () => ({ ok: true })),
@@ -91,16 +93,15 @@ export const ReportedAndCurrent: Story = {
     await expect(canvas.getByText('The current post after the reported revision changed.')).toBeVisible();
     await expect(canvas.getByText(/Evidence paragraph 7/)).toBeVisible();
     await expect(canvas.getByRole('navigation', { name: m.moderation_current_destination() })).toBeVisible();
-    const first = canvas.getByRole('link', { name: m.moderation_current_board({ id: currentDestination.boardId }) });
-    first.focus();
-    await expect(first).toHaveFocus();
-    await userEvent.tab();
-    await expect(
-      canvas.getByRole('link', { name: m.moderation_current_thread({ id: currentDestination.threadId }) }),
-    ).toHaveFocus();
+    const thread = canvas.getByRole('link', {
+      name: m.moderation_current_thread({ id: currentDestination.threadId }),
+    });
+    await expect(thread).toHaveAttribute('href', localizeHref(`/threads/${currentDestination.threadId}`));
+    thread.focus();
+    await expect(thread).toHaveFocus();
     await expect(canvas.getByRole('link', { name: m.moderation_workbench_history_return() })).toHaveAttribute(
       'href',
-      '/moderation/workbench?queue=reports&board=board-opened&cursor=old',
+      queueHref,
     );
     await userEvent.click(canvas.getByRole('button', { name: m.moderation_queue_review() }));
     const review = within(canvas.getByRole('form', { name: m.moderation_queue_review() }));

@@ -206,6 +206,76 @@
   height: 0.88rem;
 }
 
+.zone-discovery-carousel[data-feature-layout='cover'] [data-slot='carousel-item'] {
+  display: grid;
+}
+
+.zone-sample [data-feature-layout='cover'] a.zone-discovery-slide {
+  grid-template-columns: clamp(4.25rem, 24cqi, 12rem) minmax(0, 36rem);
+  justify-content: center;
+  align-items: center;
+  gap: clamp(0.85rem, 4cqi, 3rem);
+  height: auto;
+  min-height: var(--hero-height);
+  padding: clamp(1rem, 3cqi, 2rem) clamp(1rem, 5cqi, 4rem);
+}
+
+.zone-discovery-slide-cover {
+  min-width: 0;
+  filter: drop-shadow(0 0.5rem 0.65rem #12162d33);
+}
+
+.zone-discovery-slide-cover + .zone-discovery-slide-info {
+  justify-items: start;
+  text-align: start;
+}
+
+.zone-discovery-slide-cover + .zone-discovery-slide-info h2 {
+  font-family: var(--font-serif);
+  font-size: clamp(1.25rem, 4cqi, 2.8rem);
+  font-weight: 680;
+  line-height: 1.12;
+  text-wrap: wrap;
+}
+
+.zone-discovery-slide-cover + .zone-discovery-slide-info p {
+  max-width: 52ch;
+}
+
+.zone-discovery-slide-byline {
+  font-weight: 650;
+}
+
+.zone-discovery-slide-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-block-start: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.zone-discovery-slide-action svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+
+.zone-discovery-slide:hover .zone-discovery-slide-action {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.zone-discovery-carousel[data-feature-layout='cover']
+  .zone-discovery-carousel-controls
+  :is([data-slot='carousel-previous'], [data-slot='carousel-next']) {
+  position: static;
+  border: 1px solid var(--border);
+  color: var(--foreground);
+  background: var(--background);
+  box-shadow: none;
+}
+
 .zone-discovery-leads {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -510,5 +580,108 @@
 @container (max-width: 530px) {
   .zone-sample ul.zone-discovery-cards {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+[data-discovery-paged] {
+  --discovery-grid-columns: 2;
+  --discovery-grid-rows: 3;
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+[data-discovery-paged='covers'] {
+  --discovery-grid-columns: 3;
+  --discovery-grid-rows: 2;
+}
+
+[data-discovery-page] {
+  min-width: 0;
+  padding: 0.25rem;
+}
+
+.discovery-grid-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: end;
+  gap: 0.55rem;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.discovery-grid-controls button[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.zone-sample [data-discovery-paged] ul.zone-discovery-cards {
+  grid-template-columns: repeat(var(--discovery-grid-columns), minmax(0, 1fr));
+}
+
+.zone-discovery-card [data-content-item-slot='title'],
+[data-discovery-paged] .zone-discovery-card [data-content-item-slot='preview'] p,
+.zone-discovery-slide-info h2 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+@container (width < 21rem) {
+  [data-discovery-paged='covers'] {
+    --discovery-grid-columns: 2;
+  }
+}
+
+@container (width < 39rem) {
+  [data-discovery-paged='cards'] .zone-discovery-card {
+    flex-direction: column;
+    align-items: start;
+    justify-content: start;
+    gap: 0.65rem;
+    padding: 0.8rem;
+  }
+
+  [data-discovery-paged='cards'] .zone-discovery-mark {
+    width: 2.5rem;
+  }
+
+  [data-discovery-paged='cards'] .zone-discovery-card [data-content-item-slot='title'] {
+    min-block-size: 2lh;
+    font-size: 0.875rem;
+  }
+}
+
+@container (min-width: 36rem) {
+  [data-discovery-paged='covers'] {
+    --discovery-grid-columns: 5;
+  }
+}
+
+@container (min-width: 48rem) {
+  [data-discovery-paged='covers'] {
+    --discovery-grid-columns: 6;
+    --discovery-grid-rows: 3;
+  }
+}
+
+@container (min-width: 52rem) {
+  [data-discovery-paged='cards'] {
+    --discovery-grid-columns: 3;
+  }
+}
+
+@container (min-width: 58rem) {
+  [data-discovery-paged='covers'] {
+    --discovery-grid-columns: 8;
+  }
+}
+
+@container (min-width: 72rem) {
+  [data-discovery-paged='covers'] {
+    --discovery-grid-columns: 10;
   }
 }

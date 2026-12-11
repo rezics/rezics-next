@@ -6,9 +6,9 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease } from '../../../src/semantic/definitions.ts';
 import type { CloudEvent, Envelope } from '../../../src/events/log.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../../support/growth.ts';
-import { createNativeContentSystemWithWriteRateOverrides, nativeGrantor, nativeOperator } from './native-system.ts';
+import { createNativeContentSystemWithWriteRateOverrides, nativeOperator } from './native-system.ts';
 import { seedGovernanceAuthority } from './disclosure-fixtures.ts';
-import { grantResource, installRealmMember, provisionNativeDiscussionBoard } from './native-board-host.ts';
+import { grantResource, installRealmMember, provisionNativeDiscussionPlace } from './native-board-host.ts';
 
 const WRITE_RATE_OVERRIDES = JSON.stringify({
   'new-account': { write: { maximum: 10_000, seconds: 86_400 } },
@@ -16,9 +16,8 @@ const WRITE_RATE_OVERRIDES = JSON.stringify({
 });
 
 function instrumentNativePool(pool: Pool, database: GrowthDatabase): void {
-  const target = pool as unknown as { query: Pool['query']; connect: Pool['connect'] };
-  target.query = database.pool.query.bind(database.pool) as Pool['query'];
-  target.connect = database.pool.connect.bind(database.pool) as Pool['connect'];
+  pool.query = ((...args: unknown[]) => Reflect.apply(database.pool.query, database.pool, args)) as Pool['query'];
+  pool.connect = ((...args: unknown[]) => Reflect.apply(database.pool.connect, database.pool, args)) as Pool['connect'];
 }
 
 function appDatabaseUrl(source: string, namespace: string): string {
@@ -42,12 +41,6 @@ export async function replyNoticeFixture() {
     db = growth;
     instrumentNativePool(system.database.pool, growth);
     const operator = nativeOperator(system);
-    const grantor = nativeGrantor(system);
-    const board = await provisionNativeDiscussionBoard(system.kernel, operator, {
-      label: 'Reply notice',
-      creatorAccountId: operator.actor.accountId,
-      grantor,
-    });
     const recipient = system.actors.author;
     const actor = system.actors.other;
     const principal = system.actors.moderator;
@@ -58,13 +51,6 @@ export async function replyNoticeFixture() {
     ]);
     async function grant(subject: string, action: string, target: { route: number; id: string }): Promise<void> {
       await seedGovernanceAuthority(system.database.pool, target.route, target.id, subject, [action]);
-    }
-    for (const id of credentials.keys()) {
-      await grant(id, 'account:read', grantResource(id));
-      await grant(id, 'account:update', grantResource(id));
-      await grant(id, 'board:read', grantResource(board.id));
-      await grant(id, 'thread:create', grantResource(board.id));
-      await installRealmMember(system.database.pool, board.realmId, id);
     }
     const originalQuery = growth.admin.query.bind(growth.admin);
     growth.admin.query = new Proxy(originalQuery, {
@@ -106,17 +92,31 @@ export async function replyNoticeFixture() {
         responseBytes: responseBody === null ? 0 : Buffer.byteLength(responseBody, 'utf8'),
       };
     }
+    const { realmId: placeId, policyId: boardId } = await provisionNativeDiscussionPlace(
+      system.kernel,
+      growth.pool,
+      operator,
+      { label: 'Reply notice' },
+    );
+    for (const id of credentials.keys()) {
+      await grant(id, 'account:read', grantResource(id));
+      await grant(id, 'account:update', grantResource(id));
+      await grant(id, 'board:read', grantResource(boardId));
+      await grant(id, 'thread:create', grantResource(placeId));
+      await installRealmMember(system.database.pool, placeId, id);
+    }
     async function thread(
       author = recipient.actor.accountId,
       visibility: 'published' | 'draft' = 'published',
-      boardId = board.id,
+      targetPlaceId = placeId,
     ) {
       const result = await call(author, 'POST', '/v1/threads', {
         title: 'Reply notices',
         body: fromPlainText('Opening post'),
         licence: 'MIT',
         subjectIds: [],
-        boardId,
+        placeId: targetPlaceId,
+        kind: 'discussion',
         visibility,
       });
       expect(result).toMatchObject({ status: 201 });
@@ -179,7 +179,8 @@ export async function replyNoticeFixture() {
         access: system.access,
         grant,
       },
-      boardId: board.id,
+      boardId,
+      placeId,
       call,
       async readWithScopes(accountId: string, path: string, scopes: readonly string[]) {
         const { bearer } = await system.auth.issue({ accountId, clientId: system.auth.ordinaryClient.id, scopes });

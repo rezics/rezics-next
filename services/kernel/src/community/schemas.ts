@@ -46,10 +46,7 @@ export const RealmClaimRequestSchema = t.Object(
 
 export function SitemapCanonicalDestinationSchema() {
   return memoizedValue(SitemapCanonicalDestinationSchema, () =>
-    t.Union([
-      t.Object({ kind: t.Literal('space'), spaceId: ContentIdSchema, address: t.String() }, closed),
-      t.Object({ kind: t.Literal('realm'), realmId: ContentIdSchema }, closed),
-    ]),
+    t.Object({ kind: t.Literal('realm'), realmId: ContentIdSchema, address: t.Union([t.String(), t.Null()]) }, closed),
   );
 }
 
@@ -65,25 +62,9 @@ export function SitemapRealmItemSchema() {
     ),
   );
 }
-export function SitemapSpaceItemSchema() {
-  return memoizedValue(SitemapSpaceItemSchema, () =>
-    t.Object(
-      {
-        id: ContentIdSchema,
-        address: t.String(),
-        lastModified: t.String({ format: 'date-time' }),
-      },
-      closed,
-    ),
-  );
-}
 export function SitemapRealmPageSchema() {
   return memoizedValue(SitemapRealmPageSchema, () => sitemapPageSchema(SitemapRealmItemSchema()));
 }
-export function SitemapSpacePageSchema() {
-  return memoizedValue(SitemapSpacePageSchema, () => sitemapPageSchema(SitemapSpaceItemSchema()));
-}
-
 export const discoveryQuerySchema = t.Object(
   {
     sort: t.Union([t.Literal('all'), t.Literal('popular'), t.Literal('trending')]),
@@ -101,7 +82,7 @@ export function discoveryResponseSchema() {
           t.Object(
             {
               realmId: id,
-              spaceId: id,
+              address: t.Union([t.String({ minLength: 1, maxLength: 64 }), t.Null()]),
               name: t.String({ minLength: 1, maxLength: 1024 }),
               description: t.String({ maxLength: 160 }),
               avatar: t.Union([RealmPresentationImageSchema(), t.Null()]),
@@ -207,7 +188,6 @@ export function ownRealmsResponseSchema() {
                     ),
                   ]),
                   destination: t.Object({ kind: t.Literal('realm'), realmId: id }, closed),
-                  spaceId: id,
                   viewer: t.Object(
                     {
                       readability: t.Literal('allowed'),
@@ -240,28 +220,6 @@ export function ownRealmsResponseSchema() {
   );
 }
 
-export const SpaceSchema = t.Object(
-  {
-    spaceId: id,
-    realmId: t.Union([id, t.Null()], {
-      readOnly: true,
-      description:
-        'The active Realm carried by this Space, if the viewer passes its ordinary realm:read check; otherwise null. Derived per viewer and outside the Space revision chain. The Space ETag remains its head revision id, the If-Match token for Space writes.',
-    }),
-    state: t.Literal('active'),
-    headRevisionId: id,
-    createdAt: instant,
-    creator: id,
-    predecessor: t.Union([id, t.Null()]),
-    address: t.Union([t.String(), t.Null()]),
-    title,
-    summary,
-    revisionCreatedAt: instant,
-    author: id,
-  },
-  closed,
-);
-
 const voteWeight = t.Unsafe<1 | -1>(t.Integer({ enum: [1, -1] }));
 export const RealmVotesSchema = t.Object(
   {
@@ -281,7 +239,7 @@ export function RealmSchema() {
     t.Object(
       {
         realmId: id,
-        spaceId: id,
+        address: t.Union([t.String(), t.Null()]),
         state: t.Literal('active'),
         visibility: t.Union([t.Literal('public'), t.Literal('protected')]),
         contextId: id,

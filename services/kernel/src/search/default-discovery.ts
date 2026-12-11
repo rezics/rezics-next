@@ -2,8 +2,8 @@ import { readAccountDiscoverySummaries } from '../access/account-discovery-sourc
 import { prepareSearchReviewContexts } from './review-context.ts';
 import { boundWorkContexts } from './work-context.ts';
 import { readFollowDiscovery } from '../library/follow-discovery.ts';
-import { readSpaceDiscoveryEntryBatch, type SpaceEntryActionRuntime } from '../community/space-discovery-entry.ts';
-import { observeSearchSpaceEntries, spaceEntryFollowing, type SpaceEntryFollowProducer } from './space-entry.ts';
+import { readRealmDiscoveryEntryBatch, type RealmEntryActionRuntime } from '../community/realm-discovery-entry.ts';
+import { observeSearchRealmEntries, realmEntryFollowing, type RealmEntryFollowProducer } from './realm-entry.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { isDeepStrictEqual } from 'node:util';
@@ -129,7 +129,7 @@ export type DiscoveryServingObservation = Readonly<{
     | 'queried'
     | 'preparing'
     | 'capability_changed'
-    | 'published_space_reader_missing'
+    | 'published_realm_reader_missing'
     | 'book_cards_opened'
     | 'book_cards_recovering'
     | 'list_facts_changed'
@@ -144,10 +144,10 @@ export type DiscoveryServingObservation = Readonly<{
 export type DefaultDiscoverySearchConfig = DefaultPublicFilterRuntimeConfig & {
   keys: KeyRing;
   disclosure?: SearchDisclosureApplication;
-  /** Real wall time for the space-entry deadlines of discovery pages, supplied by composition. */
+  /** Real wall time for the realm-entry deadlines of discovery pages, supplied by composition. */
   deadlineNow: () => number;
-  spaceEntryActions?: SpaceEntryActionRuntime;
-  spaceEntryFollow?: SpaceEntryFollowProducer;
+  realmEntryActions?: RealmEntryActionRuntime;
+  realmEntryFollow?: RealmEntryFollowProducer;
   bookCardPublications?: BookCardPublicationReader;
   homeOrderedView?: true;
   signedBookRank?: true;
@@ -184,7 +184,7 @@ type DiscoveryReadWithBookPresentation = RetainedDiscoveryRead & {
 };
 type EnrichedDiscoveryPage = Readonly<{
   page: DiscoveryPage;
-  spaces: Awaited<ReturnType<typeof observeSearchSpaceEntries>>;
+  realms: Awaited<ReturnType<typeof observeSearchRealmEntries>>;
   viewer: Readonly<{ actor: AccountActor; prepared: PreparedViewerFacts }> | null;
 }>;
 type BookListOpening = Readonly<{
@@ -317,14 +317,14 @@ async function enrichDiscoveryPage(
     for (const id of figureIds)
       if (!figures.has(id)) throw new SearchUnavailableError('Current public figure is incomplete');
   }
-  const spaces = await observeSearchSpaceEntries({
+  const realms = await observeSearchRealmEntries({
     page,
     actor: context.actor,
     deadline: context.deadline,
-    read: (ids) => readSpaceDiscoveryEntryBatch(config, context.actor, ids, context.deadline, config.spaceEntryActions),
+    read: (ids) => readRealmDiscoveryEntryBatch(config, context.actor, ids, context.deadline, config.realmEntryActions),
     follow:
-      config.spaceEntryFollow ??
-      spaceEntryFollowing((actor, targets, deadline) => readFollowDiscovery(config, actor, targets, deadline)),
+      config.realmEntryFollow ??
+      realmEntryFollowing((actor, targets, deadline) => readFollowDiscovery(config, actor, targets, deadline)),
   });
   const finishPresentation = async () => {
     const presentation = await visit.finish();
@@ -375,8 +375,8 @@ async function enrichDiscoveryPage(
   const bySubject = new Map(subjects.map((hit, index) => [hit.key.id, facts[index]!]));
   const enriched: EnrichedDiscoveryPage = {
     page: {
-      ...spaces.page,
-      hits: spaces.page.hits.map((hit) => {
+      ...realms.page,
+      hits: realms.page.hits.map((hit) => {
         if (hit.summary.kind !== 'subject') return hit;
         const current = bySubject.get(hit.key.id);
         const workContext = byContext.get(hit.key.id);
@@ -405,7 +405,7 @@ async function enrichDiscoveryPage(
             })()
           : viewerFacts,
     },
-    spaces,
+    realms,
     viewer,
   };
   if (guestFigures === undefined) await finishFigures();
@@ -554,7 +554,7 @@ export function createDefaultDiscoverySearch(
             );
       const missingKinds = activeGeneration.metadataKinds.filter((kind) => !ownerAdapters.metadataProducers[kind]);
       if (missingKinds.length) {
-        observe('capability', missingKinds.includes('space') ? 'published_space_reader_missing' : 'capability_changed');
+        observe('capability', missingKinds.includes('realm') ? 'published_realm_reader_missing' : 'capability_changed');
         // The engine filter is part of the immutable Source definition. Wait for
         // the admitted kinds before starting enrollment, so a temporarily unavailable
         // reader cannot start another full repair for a subset of this generation.
@@ -607,8 +607,8 @@ export function createDefaultDiscoverySearch(
           if (error instanceof DiscoveryProducerCoverageError)
             observe(
               'capability',
-              error.unsupportedKinds.includes('space') && !ownerAdapters.metadataProducers.space
-                ? 'published_space_reader_missing'
+              error.unsupportedKinds.includes('realm') && !ownerAdapters.metadataProducers.realm
+                ? 'published_realm_reader_missing'
                 : 'capability_changed',
             );
           throw error;
@@ -882,7 +882,7 @@ export function createDefaultDiscoverySearch(
                 !home ||
                 plan.sort !== 'name' ||
                 plan.text ||
-                request.spaceId ||
+                request.realmId ||
                 request.kindPage ||
                 request.kindCountLeaf !== undefined ||
                 request.collectionDirectory ||
@@ -1169,7 +1169,7 @@ export function createDefaultDiscoverySearch(
             read.installBookPresentation(candidate.close);
           }
           const enriched: EnrichedDiscoveryPage = candidate
-            ? { page: { ...page, viewerFacts: null }, spaces: { page, finish: async () => true }, viewer: null }
+            ? { page: { ...page, viewerFacts: null }, realms: { page, finish: async () => true }, viewer: null }
             : await enrichDiscoveryPage(
                 config,
                 principal,
@@ -1216,7 +1216,7 @@ export function createDefaultDiscoverySearch(
               : follows;
           // Recheck public Account context after private preparation without changing eligibility/counts.
           await revalidateAccounts(enriched.page, context);
-          if (!(await enriched.spaces.finish())) throw new ProblemError('search_restart_required');
+          if (!(await enriched.realms.finish())) throw new ProblemError('search_restart_required');
           const reviewedPage = await reviews.finish({ ...enriched.page, collectionFollows, accountFollows });
           const viewerCurrent =
             !enriched.viewer ||

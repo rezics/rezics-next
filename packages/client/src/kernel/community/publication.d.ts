@@ -1,8 +1,8 @@
 import type { Actor } from '../request/access.ts';
-import type { SpaceDependencies } from './space.ts';
+import type { RealmDependencies } from './realm.ts';
 import type { CommunityAmbient } from './ambient.ts';
 import type { RealmCategory } from './realm-categories.ts';
-export type PublicationDependencies = SpaceDependencies & CommunityAmbient;
+export type PublicationDependencies = RealmDependencies & CommunityAmbient;
 export type PublicationContext = Readonly<{
     idempotencyKey: string;
     deadline: number;

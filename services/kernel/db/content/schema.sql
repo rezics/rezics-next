@@ -1797,7 +1797,7 @@ BEGIN
       AND r.realm_id = place.realm_id
     CROSS JOIN LATERAL (VALUES ('thread',NEW.thread_id),('post',NEW.first_post_id),
       ('subject',NEW.review_subject_id),('account',NEW.author_account_id),
-      ('realm',place.realm_id),('space',r.space_id),('context',r.context_id),
+      ('realm',place.realm_id),('context',r.context_id),
       ('context','00000000-0000-8000-8000-000000000000'::uuid)) AS keys(kind,id)
     WHERE keys.id IS NOT NULL
     ON CONFLICT DO NOTHING;
@@ -2145,7 +2145,7 @@ CREATE TABLE content.catalogue_report_candidate (
     CONSTRAINT catalogue_report_candidate_check CHECK ((report_route = ((get_byte(uuid_send(report_id), 10) * 256) + get_byte(uuid_send(report_id), 11)))),
     CONSTRAINT catalogue_report_candidate_report_route_check CHECK (((report_route >= 0) AND (report_route <= 65535))),
     CONSTRAINT catalogue_report_candidate_route_check CHECK ((route = 0)),
-    CONSTRAINT catalogue_report_candidate_target_kind_check CHECK ((target_kind = ANY (ARRAY['subject'::text, 'space'::text, 'realm'::text, 'account'::text])))
+    CONSTRAINT catalogue_report_candidate_target_kind_check CHECK ((target_kind = ANY (ARRAY['subject'::text, 'realm'::text, 'account'::text])))
 );
 
 
@@ -2463,7 +2463,7 @@ CREATE TABLE content.feed_activity (
     CONSTRAINT feed_activity_activity_id_check CHECK ((octet_length(activity_id) <= 512)),
     CONSTRAINT feed_activity_check CHECK ((route = ((get_byte(uuid_send(target_id), 10) * 256) + get_byte(uuid_send(target_id), 11)))),
     CONSTRAINT feed_activity_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT feed_activity_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'space'::text, 'realm_category'::text])))
+    CONSTRAINT feed_activity_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'realm'::text, 'realm_category'::text])))
 );
 
 
@@ -5257,7 +5257,6 @@ CREATE TABLE content.realm_discovery_contribution (
     thread_id uuid NOT NULL,
     board_id uuid NOT NULL,
     realm_id uuid NOT NULL,
-    space_id uuid NOT NULL,
     realm_epoch bigint NOT NULL,
     creation_day date NOT NULL,
     created_at timestamp with time zone NOT NULL,
@@ -5287,7 +5286,6 @@ CREATE TABLE content.realm_discovery_operation (
     thread_id uuid,
     board_id uuid NOT NULL,
     realm_id uuid NOT NULL,
-    space_id uuid NOT NULL,
     realm_epoch bigint NOT NULL,
     phase text DEFAULT 'prepared'::text NOT NULL,
     fence_generation bigint,
@@ -5411,7 +5409,7 @@ CREATE TABLE content.realm_subject_scope_event (
     source_position bigint NOT NULL,
     event_id uuid NOT NULL,
     CONSTRAINT realm_subject_scope_event_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT realm_subject_scope_event_scope_kind_check CHECK ((scope_kind = ANY (ARRAY['realm'::text, 'space'::text, 'realm-board-set'::text]))),
+    CONSTRAINT realm_subject_scope_event_scope_kind_check CHECK ((scope_kind = ANY (ARRAY['realm'::text, 'realm-board-set'::text]))),
     CONSTRAINT realm_subject_scope_event_source_epoch_check CHECK ((source_epoch > 0)),
     CONSTRAINT realm_subject_scope_event_source_partition_check CHECK (((source_partition >= 0) AND (source_partition <= 4095))),
     CONSTRAINT realm_subject_scope_event_source_position_check CHECK ((source_position > 0))
@@ -5429,7 +5427,7 @@ CREATE TABLE content.realm_subject_scope_state (
     generation bigint NOT NULL,
     CONSTRAINT realm_subject_scope_state_generation_check CHECK ((generation > 0)),
     CONSTRAINT realm_subject_scope_state_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT realm_subject_scope_state_scope_kind_check CHECK ((scope_kind = ANY (ARRAY['realm'::text, 'space'::text, 'realm-board-set'::text])))
+    CONSTRAINT realm_subject_scope_state_scope_kind_check CHECK ((scope_kind = ANY (ARRAY['realm'::text, 'realm-board-set'::text])))
 );
 
 
@@ -5495,7 +5493,7 @@ CREATE TABLE content.report (
     CONSTRAINT report_reporter_erased_shape CHECK (((NOT reporter_erased) OR ((reporter_account_id IS NULL) AND (evidence IS NULL)))),
     CONSTRAINT report_required_evidence CHECK ((reporter_erased OR (reason <> ALL (ARRAY['illegal'::text, 'other'::text])) OR ((evidence IS NOT NULL) AND (char_length(evidence) > 0)))),
     CONSTRAINT report_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT report_target_kind_check CHECK ((target_kind = ANY (ARRAY['board'::text, 'thread'::text, 'post'::text, 'subject'::text, 'space'::text, 'realm'::text, 'account'::text]))),
+    CONSTRAINT report_target_kind_check CHECK ((target_kind = ANY (ARRAY['board'::text, 'thread'::text, 'post'::text, 'subject'::text, 'realm'::text, 'account'::text]))),
     CONSTRAINT report_witness_bytes CHECK (((target_witness IS NULL) OR (octet_length((target_witness)::text) <= 16384)))
 );
 
@@ -5624,7 +5622,7 @@ CREATE TABLE content.report_target (
     CONSTRAINT report_target_check1 CHECK ((report_route = ((get_byte(uuid_send(report_id), 10) * 256) + get_byte(uuid_send(report_id), 11)))),
     CONSTRAINT report_target_report_route_check CHECK (((report_route >= 0) AND (report_route <= 65535))),
     CONSTRAINT report_target_route_check CHECK (((route >= 0) AND (route <= 65535))),
-    CONSTRAINT report_target_target_kind_check CHECK ((target_kind = ANY (ARRAY['board'::text, 'thread'::text, 'post'::text, 'subject'::text, 'space'::text, 'realm'::text, 'account'::text])))
+    CONSTRAINT report_target_target_kind_check CHECK ((target_kind = ANY (ARRAY['board'::text, 'thread'::text, 'post'::text, 'subject'::text, 'realm'::text, 'account'::text])))
 );
 
 
@@ -5730,7 +5728,7 @@ CREATE TABLE content.review_discovery_dependency (
     gate_kind text NOT NULL,
     gate_key uuid NOT NULL,
     CONSTRAINT review_discovery_dependency_check CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
-    CONSTRAINT review_discovery_dependency_gate_kind_check CHECK ((gate_kind = ANY (ARRAY['thread'::text, 'post'::text, 'board'::text, 'subject'::text, 'account'::text, 'realm'::text, 'space'::text, 'context'::text]))),
+    CONSTRAINT review_discovery_dependency_gate_kind_check CHECK ((gate_kind = ANY (ARRAY['thread'::text, 'post'::text, 'board'::text, 'subject'::text, 'account'::text, 'realm'::text, 'context'::text]))),
     CONSTRAINT review_discovery_dependency_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
 

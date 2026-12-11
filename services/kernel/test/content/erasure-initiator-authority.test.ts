@@ -98,9 +98,8 @@ async function fixture(): Promise<Scenario> {
       'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.subject.id } }],
     },
   });
-  const space = await setup<{ space: { spaceId: string } }>(actorToken, '/v1/spaces', { title: 'Erasure fixture' });
   const realm = await setup<{ realm: { realmId: string; headRevisionId: string } }>(actorToken, '/v1/realms', {
-    spaceId: space.space.spaceId,
+
     title: 'Erasure fixture',
     visibility: 'public',
     contextId: GLOBAL_CONTEXT,

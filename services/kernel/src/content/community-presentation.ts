@@ -14,7 +14,6 @@ import { readExactPublishedRules } from './reads.ts';
 import { rulesKey } from './community-presentation-rules.ts';
 import { readRealmPresentationImages } from './realm-media.ts';
 import realmRows from './community-presentation-realms.sql';
-import spaceRows from './community-presentation-spaces.sql';
 import memberships from './community-presentation-membership.sql';
 import bans from './ban-current-many-batch.sql';
 
@@ -65,7 +64,7 @@ export async function readCommunityPresentations(
   if (!ids.length) return new Map();
   const decisions = await prepareReadDecisions(deps.access, {
     actor: context.actor,
-    actions: new Set(['realm:read', 'space:read', 'realm:join']),
+    actions: new Set(['realm:read', 'realm:join']),
     context: { pool: deps.pool, deadline: context.deadline },
   });
   const round = () =>
@@ -77,15 +76,9 @@ export async function readCommunityPresentations(
         const time = await mintReadTime(client, deps.clock);
         const at = authoritativeTimeValue(time);
         const realms = await realmRows.run(client, { keys: keys(ids) });
-        const spaces = await spaceRows.run(client, { keys: keys(realms.map((row) => row.space_id)) });
-        const partitions = await readPartitions(client, [
-          ...new Set([...ids, ...spaces.map((s) => s.space_id)].map((id) => partitionOf(routeOf(id)!))),
-        ]);
-        if (
-          partitions.length !==
-            new Set([...ids, ...spaces.map((s) => s.space_id)].map((id) => partitionOf(routeOf(id)!))).size ||
-          partitions.some((p) => p.writeState === 'moved')
-        )
+        const partitionIds = [...new Set(ids.map((id) => partitionOf(routeOf(id)!)))];
+        const partitions = await readPartitions(client, partitionIds);
+        if (partitions.length !== partitionIds.length || partitions.some((p) => p.writeState === 'moved'))
           throw new Error('Community presentation partition unavailable');
         const principal = context.actor.kind === 'account' ? context.actor.requestedBy?.split(':')[3] : undefined;
         const accounts =
@@ -110,18 +103,6 @@ export async function readCommunityPresentations(
                 ids: realms.map((row) => row.realm_id),
                 eligibility: async () =>
                   Object.fromEntries(realms.map((row) => [row.realm_id, active(row) && row.visibility === 'public'])),
-              },
-              time,
-            )
-          : {};
-        const visibleSpaces = spaces.length
-          ? await decisions.decide(
-              client,
-              {
-                action: 'space:read',
-                resourceType: 'community.space',
-                ids: spaces.map((row) => row.space_id),
-                eligibility: async () => Object.fromEntries(spaces.map((row) => [row.space_id, active(row)])),
               },
               time,
             )
@@ -157,13 +138,9 @@ export async function readCommunityPresentations(
           }
         >();
         for (const realm of realms) {
-          const space = spaces.find((s) => s.space_id === realm.space_id);
           if (
-            !space ||
             !active(realm) ||
-            !active(space) ||
             !visibleRealms[realm.realm_id]?.allowed ||
-            !visibleSpaces[space.space_id]?.allowed ||
             (realm.visibility === 'protected' && isBanned(realm.realm_id))
           )
             continue;
@@ -194,7 +171,6 @@ export async function readCommunityPresentations(
           result.set(realm.realm_id, {
             signature: JSON.stringify([
               realm,
-              space,
               partitions.map((p) => [p.partitionNo, p.epoch]),
               membership,
               action,
@@ -203,7 +179,6 @@ export async function readCommunityPresentations(
             presentation,
             value: {
               realmId: realm.realm_id,
-              spaceId: realm.space_id,
               contextId: realm.context_id,
               name: realm.title,
               description: realm.summary,

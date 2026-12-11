@@ -1,16 +1,23 @@
 export { RealmInputError } from './contract/index.ts';
 export { readRealm, readRealmSettingsHead, realmReadEligibility, allowRealmRead, realmViewerActionResource, } from './realm-read.ts';
-import { type Actor } from '../request/access.ts';
+import type { Pool } from 'pg';
+import { type Access, type Actor } from '../request/access.ts';
 import { type RealmContinuity } from './realm-governance.ts';
 import type { RealmVotes } from './realm-votes.ts';
-import type { SpaceDependencies, SpaceContext } from './space.ts';
 import { type CommunityAmbient } from './ambient.ts';
 import { type RealmPresentation } from './presentation.ts';
 import { type RealmReadingScheduleEntry } from './reading-schedule.ts';
-export type RealmDependencies = SpaceDependencies;
-export type RealmContext = SpaceContext;
+export type RealmDependencies = Readonly<{
+    pool: Pool;
+    access: Access;
+    routeKey: Uint8Array;
+    clock: () => Date;
+}>;
+export type RealmContext = Readonly<{
+    idempotencyKey: string;
+    deadline: number;
+}>;
 export type RealmInput = Readonly<{
-    spaceId: string;
     title: string;
     summary?: string;
     visibility: 'public' | 'protected';
@@ -30,7 +37,7 @@ export type RealmUpdate = Readonly<{
 }>;
 export type Realm = Readonly<{
     realmId: string;
-    spaceId: string;
+    address: string | null;
     state: string;
     visibility: string;
     contextId: string;

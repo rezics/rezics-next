@@ -35,7 +35,7 @@ function MembershipFamily() {
           onCheck={firstCheck}
           onRetry={retryLeave}
         />
-        <section aria-label={m.space_follow_label()} className="p-4">
+        <section aria-label={m.realm_follow_label()} className="p-4">
           <FollowControl
             targetId="supplied-independent-space"
             initial={{ state: 'ready', following: true }}

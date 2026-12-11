@@ -367,7 +367,7 @@ are measured against integrated base `a0c2a25650`.
 Decision: bounded FULL presentation, subject anchoring and logical built-in member orchestration use Library-owned
 capabilities and applications. Semantic's real adapter supplies current Identity mappings, separately prepared original
 and terminal reference authorization, and the existing summary observation. Access supplies current account eligibility,
-public account projection and immutable contribution attribution. Community supplies current Space/Realm disclosure.
+public account projection and immutable contribution attribution. Community supplies current Realm disclosure.
 `views.ts` and `transport-contract.ts` consume disclosed schemas from producer contracts; HTTP owns no application
 policy. Missing/pending identity stays absent, unavailable identity keeps its reason, and only an explicit Access
 tombstone produces an id-free deletion label. Attribution remains keyed by the immutable original account.
@@ -376,8 +376,8 @@ FULL keeps ordered related-key deduplication, at most 100 subject IDs, four sett
 Original and terminal references retain native checks. Final summary disclosure checks both mapping terminal and exact
 epoch after related reads; a same-terminal epoch change is unavailable. Follow and published-log views withhold a
 changed summary while retaining their private edge or public snapshot; ordinary FULL refuses. BASIC preserves object
-identity and performs no reads. Current account, contribution and Space/Realm observations are checked again before
-embedding; equality cannot grant authority. Follow-space projections retain Community's existing native callback.
+identity and performs no reads. Current account, contribution and Realm observations are checked again before
+embedding; equality cannot grant authority. Realm follow projections retain Community's existing native callback.
 
 Built-in descriptors and membership remain maintained native truth. The native adapter retains the original private
 account/scopes/authentication fence, state reference and index readiness checks, one canonical Source page and opaque
@@ -388,7 +388,7 @@ Progress and Performance shelf/index writers retain ownership.
 
 Presentation cost includes initial/final owner observations: two public-account points per distinct account, two
 attribution batches over the same ordered IDs (chunks of at most 100), and two native target reads/checks per distinct
-Collection or ordinary Space target. The single Semantic summary observation and its final fences, two bounded
+Collection or ordinary Realm target. The single Semantic summary observation and its final fences, two bounded
 original/terminal resolution rounds, existing Source page, lookahead and private facts are additional. Four workers
 bound concurrent native reads, not their summed cost. Performance receives these runtime paths; its declaration walk
 is not an alternate implementation or new native proof.
@@ -2586,7 +2586,7 @@ refusal behavior and preserved output. This subsection remains the owner anchor 
 
 ### Authorization
 
-- Touches: `ownAccount` reads one `access.account` primary key and checks kind, active state, fence, authentication epoch and the request scope in memory. `trustedAccount` reads the same account row for `library:account-command` and does not consult a caller scope list. Collection create adds `parentCreationAuthorization` for `collection:create` on the curator account. That validation reads the account again, and one initialization statement writes access rows. The standing-grant list is empty. The statement inserts one `access.resource_initialization` row and one owner grant `library.collection.owner`. Collection update, delete and member commands use `resourceAuthorization` for `collection:update` or `collection:delete`. Prepare reads the Collection primary key through `visibleCollection` on another connection and runs the Access check. The command transaction then authorizes in memory. A private Collection is hidden from anyone who is not its curator. Entry, copy, follow, progress and published-log commands authorize by the account row and scope, not by a per-row grant. Several also call `readAccount` once before the command. Subject, Collection and Space reads use `subject:read`, `collection:read` and `space:read`. Listing sync passes no authorization callback. The permission-check shape is the Access cost in `src/access/README.md`. A subject resolve also uses the semantic read in `src/semantic/README.md`. This section does not re-derive those probes.
+- Touches: `ownAccount` reads one `access.account` primary key and checks kind, active state, fence, authentication epoch and the request scope in memory. `trustedAccount` reads the same account row for `library:account-command` and does not consult a caller scope list. Collection create adds `parentCreationAuthorization` for `collection:create` on the curator account. That validation reads the account again, and one initialization statement writes access rows. The standing-grant list is empty. The statement inserts one `access.resource_initialization` row and one owner grant `library.collection.owner`. Collection update, delete and member commands use `resourceAuthorization` for `collection:update` or `collection:delete`. Prepare reads the Collection primary key through `visibleCollection` on another connection and runs the Access check. The command transaction then authorizes in memory. A private Collection is hidden from anyone who is not its curator. Entry, copy, follow, progress and published-log commands authorize by the account row and scope, not by a per-row grant. Several also call `readAccount` once before the command. Subject, Collection and Realm reads use `subject:read`, `collection:read` and `realm:read`. Listing sync passes no authorization callback. The permission-check shape is the Access cost in `src/access/README.md`. A subject resolve also uses the semantic read in `src/semantic/README.md`. This section does not re-derive those probes.
 - Bound: Each account or Collection anchor point is `R` `O(1)`, `B` `O(L(N))` and `S` `O(1)`, plus the Access preparation and permission-check bounds for that invocation. Initialization is one statement and two result rows. The temporal owner-grant exclusion check is not a B-tree `L(N)` probe.
 - Growth check: `test/library/collections.test.ts`: `create cost stays constant as unrelated collections grow`. The whole command includes own-account authorization and does not isolate Access probes. `test/library/subject-anchor.test.ts`: `subject anchoring has constant resolve cost and input-bounded page cost as unrelated subjects grow`. Resolve rows and statements stay constant and blocks stay logarithmic. Page cost grows with the input id count.
 
@@ -2803,8 +2803,8 @@ bytes per native batch, before the existing aggregate transport ceiling. No Libr
 
 Collection structure-history routes retain the current operation IDs `collection.structure_history_list` and `collection.structure_history_compare`, following the mounted request catalogue's `<resource>.<verb>` grammar.
 
-`follow-discovery.ts` is the reusable private read seam for Search and Space entry. Input is <=100 unique admitted
-`{ targetId, targetType: subject|collection|space, source }` tuples, not index hints. It derives the home only from the explicit
+`follow-discovery.ts` is the reusable private read seam for Search and Realm entry. Input is <=100 unique admitted
+`{ targetId, targetType: subject|collection|realm, source }` tuples, not index hints. It derives the home only from the explicit
 Account actor and returns signed-out, unavailable or current account/partition/rows with exact follow/unfollow advice.
 Two fresh home snapshots recheck active actor kind, fencing, authn epoch and partition incarnation.
 Each snapshot uses one exact Access query to observe the account and its routed home together.
@@ -3407,7 +3407,7 @@ replay the original handle after acknowledgement, as the duplicate-projection ou
 still reconciles current native source eligibility; capture never manufactures pending work.
 
 Decision: readable published Zones are independent native targets registered with the common Follow engine;
-Subject, Collection and Space keep their existing adapters. A Zone is never a Space alias. The registration
+Subject, Collection and Realm keep their existing adapters. Zones have their own follow target. The registration
 uses the native Zone metadata read, including current `zone:read`, owner eligibility and lifecycle/withholding
 rules. Private Zones are not published targets, even for their owner. Agent, Book and public Concept remain
 Subject targets. Following supplies no membership or access authority.
@@ -3426,7 +3426,7 @@ The forward Follow migration widens the graph and both constrained private-count
 Zone replacements use the existing source hook, owner outgoing counter, negative revision, delivery and
 terminal-follower cleanup. Their internal target total is initialized at its first native delivery, so existing
 partition bootstrap coverage is unchanged. The private target-count HTTP vocabulary remains Subject,
-Collection and Space; Zones add no public counts, recommendation or ranking projection.
+Collection and Realm; Zones add no public counts, recommendation or ranking projection.
 Zone follows do not enqueue activity backfill.
 
 A Realm Characters category has its own routed Follow identity. FULL exposes its current native label and
@@ -3434,7 +3434,7 @@ A Realm Characters category has its own routed Follow identity. FULL exposes its
 observation, and Library compares the exact identity, Realm, category, revision and label before returning it.
 An unavailable category retains the private edge and its remove action. Category edges use the standard Follow
 activity inventory and inverse delivery. Their internal total is initialized on first delivery for fanout and
-erasure. The target follower-count APIs continue to admit Subject, Collection and Space.
+erasure. The target follower-count APIs continue to admit Subject, Collection and Realm.
 
 Focused deferred acceptance: native publish/follow/replay, selected-kind and mixed FULL pages with bounded
 cursors, current label changes, revoked/private/withheld/deleted concealment, unfollow after read loss,
@@ -3449,8 +3449,8 @@ target failure; replay/no-op emits no new invalidation or replacement. Explicit 
 later Library/membership intent. The [Accounts follow research](../../../../docs/research/accounts-design-follows.md)
 is evidence for this split; this contract and the private-count owner document retain authority.
 
-- Touches: An account admit, then a target resolve. A subject uses `subject:read`. A Collection is one primary-key read and must be active and public, unlisted, or curated by the actor. A Space uses `space:read` and one Space read. The command then upserts one `follow` primary key and reads it back. An unchanged row aborts before the receipt. The event subject is the account id. Follows are not counted in public.
-- Bound: The follow body is `R` `O(1)`, `B` `O(L(N))`, `S` 2, plus the admit, the target resolve, authorization and the envelope. The Space and subject resolves add their own Access and semantic bounds.
+- Touches: An account admit, then a target resolve. A subject uses `subject:read`. A Collection is one primary-key read and must be active and public, unlisted, or curated by the actor. A Realm uses `realm:read` and one Realm read. The command then upserts one `follow` primary key and reads it back. An unchanged row aborts before the receipt. The event subject is the account id. Follows are not counted in public.
+- Bound: The follow body is `R` `O(1)`, `B` `O(L(N))`, `S` 2, plus the admit, the target resolve, authorization and the envelope. The Realm and subject resolves add their own Access and semantic bounds.
 - Growth check: `test/library/follows.test.ts`: `statements per follow, membership step and page stay equal as unrelated follows grow`. Explicit Collection follows keep statement counts equal as unrelated follows grow. Blocks are not classified. `test/library/follow-store.test.ts`: `apply and page statement counts and examined rows stay constant as unrelated follows grow` applies intent `follow` as unrelated follows grow: one statement, one `library.follow` row, no sequential scan, constant rows and logarithmic blocks. `test/library/page-growth.test.ts` measures the Library Follow HTTP command and the in-progress entry follow branch, including native authorization and subject resolution, across the documented history axes.
 
 ### Unfollow
@@ -3461,8 +3461,8 @@ is evidence for this split; this contract and the private-count owner document r
 
 ### Membership follow
 
-- Touches: `trustedAccount` for `library.follow.membership`, then the same follow upsert and read-back, with implied intent and reason `membership`. The library command does not resolve the Space. Community's join step is the caller. An explicit unfollow is preserved by the upsert predicate. The event subject is the account id.
-- Bound: Library body `R` `O(1)`, `B` `O(L(N))`, `S` 2, plus trusted-account authorization and the envelope. No subject, Collection or Space read inside this command.
+- Touches: `trustedAccount` for `library.follow.membership`, then the same follow upsert and read-back, with implied intent and reason `membership`. The library command does not resolve the Realm. Community's join step is the caller. An explicit unfollow is preserved by the upsert predicate. The event subject is the account id.
+- Bound: Library body `R` `O(1)`, `B` `O(L(N))`, `S` 2, plus trusted-account authorization and the envelope. No subject, Collection or Realm read inside this command.
 - Growth check: `test/library/growth-personal-writes.test.ts`: `Membership follow has constant rows and statements as follows grow` checks the whole command at scales 1, 4 and 16 while the owner's follows, other accounts' follows in the same and another partition, Access accounts, receipts, outbox events and write-basis rows grow by 500 × scale per relation. `test/library/follows.test.ts`: `statements per follow, membership step and page stay equal as unrelated follows grow` still checks membership statement counts at 1, 8 and 64.
 
 ### Maintain source follow replacement metadata
@@ -3561,7 +3561,7 @@ through that maintenance, not raw outgoing intent or this counter. Counts remain
 
 Decision: Follow counts use Library contract vocabulary/errors, pure scalar/health rules, port-driven read,
 delivery and bounded partition applications, and native SQL/DBOS adapters. Default Library composition binds
-Access account/authentication/public-agent observations, Community Space existence and Semantic epoch admission.
+Access account/authentication/public-agent observations, Community Realm existence and Semantic epoch admission.
 Producer contracts retain their owners; the application passes the original actor, native instant and deadline.
 Compatibility entries keep callers and error identities stable. Public Collection discovery imports only the
 independent aggregate and health observation adapters, never private count reads, source delivery or target work.
@@ -3594,7 +3594,7 @@ identity/custody and cost proof is pending; source typing does not certify these
 
 ### Follow page
 
-- Decision: the optional `/v1/follows` selector is `targetType` with `subject`, `collection`, `space`, `zone` and `realm_category`; omission selects all native kinds.
+- Decision: the optional `/v1/follows` selector is `targetType` with `subject`, `collection`, `realm`, `zone` and `realm_category`; omission selects all native kinds.
 - Touches: All-kind keysets use `follow_account_page` `(route, account_id, state, updated_at DESC, target_id)`. A selected kind uses `follow_account_kind_page` `(route, account_id, target_type, state, updated_at DESC, target_id)`. Both updated-time branches apply the same kind predicate before ordering and limit, so a selected population is sought in the index instead of filtered from an all-kind page. The command page is one statement. The HTTP page also reads the partition epoch. Its first fetch is `min(100, s + 1)`; when `s` is 100 and that fetch does not show another row, a second limit-1 call checks the same kind. A sealed cursor binds `follow.list`, the exact account, selected kind or all mode, `state = following`, and the native partition epoch.
 - Bound: The page statement is `R` `O(s+1)`, `B` `O(L(N)+s)`, `S` 1. HTTP at `s` = 100 adds the probe, so `S` is 1 or 2, plus the partition read. No command envelope. Both modes read current rows; follow or unfollow changes between pages follow the existing keyset consistency rule and add no snapshot authority.
 - Growth evidence: Existing all-kind measurements remain in `test/library/follows.test.ts` and `test/library/follow-store.test.ts`. `test/library/following-kind-growth.test.ts` now captures the whole HTTP selected-kind path with a fixed 102-edge Subject neighborhood while unrelated owner follows grow at 64, 512 and 4096, then keeps that population fixed while receipt, outbox and write-basis history grow independently. It records the first and deep FULL pages, empty and denied results, native page SQL/derived binds/plans, rows, buffers, statements and bytes against `follow-operation-bounds.ts`; native measurement execution remains post-integration.

@@ -57,7 +57,7 @@ const composedAvatarRealm: RealmDiscoveryEntry = {
 const initialsRealm: RealmDiscoveryEntry = {
   ...discoveryRealm,
   realmId: '0192f3a0-6c1e-7b2a-a004-000000000001',
-  spaceId: '0192f3a0-6c1e-7b2a-a004-000000000002',
+
   name: 'Open Gardeners',
   description: '',
   avatar: null,

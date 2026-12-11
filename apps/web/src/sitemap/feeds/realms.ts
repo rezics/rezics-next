@@ -1,3 +1,4 @@
+import { realmHomePath } from '../../community/realm-destination';
 import type { Kernel } from '@rezics/client';
 import { kernelClient } from '../../kernel/client.ts';
 import { sitemapLocales, type SitemapFeed } from '../feeds.ts';
@@ -26,11 +27,7 @@ export function createRealmFeed(
     },
     family(item) {
       const target = destination(item);
-      const path =
-        target.kind === 'space'
-          ? `/spaces/${encodeURIComponent(target.address)}`
-          : `/realms/${encodeURIComponent(target.realmId)}`;
-      // Current head/newest-board time does not establish all meaningful shown changes of a carried page.
+      const path = realmHomePath(target.realmId, target.address);
       return sitemapFamilyFromPagePaths(
         Object.fromEntries(sitemapLocales.map((locale) => [locale, path])) as Record<
           (typeof sitemapLocales)[number],

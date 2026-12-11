@@ -73,7 +73,6 @@ test('Derived native protected Realm rank page cost at 256/1024/4096 rows, inclu
           'rating.population_prior_epoch',
           'core.partition',
           'community.realm',
-          'community.space',
           'community.realm_revision',
           'community.realm_member',
           'access.membership_inverse',

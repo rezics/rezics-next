@@ -379,7 +379,7 @@ test('an unready owner producer is readiness, not an empty successful collection
         ownerAdapters: {
           collection: { readiness: 'unavailable' },
           review: { readiness: 'unavailable' },
-          space: { readiness: 'unavailable' },
+          realm: { readiness: 'unavailable' },
         },
       }),
       [

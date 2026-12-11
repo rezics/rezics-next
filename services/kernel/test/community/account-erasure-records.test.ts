@@ -6,7 +6,6 @@ import { createWorkClient } from '../../src/work/client.ts';
 import { enqueueMembership } from '../../src/access/membership-work.ts';
 import { restartWorker } from './community-driver.ts';
 import { banAccount } from '../../src/community/ban.ts';
-import { createSpace } from '../../src/community/space.ts';
 import { createRealm } from '../../src/community/realm.ts';
 import { partitionOf, routeOf, newId } from '../../src/route/route.ts';
 import { accountDeletionRuntime, deletePersona, drainEffects } from '../support/account-deletion.ts';
@@ -45,12 +44,10 @@ async function realm(driver: CommunityDriver, fixture: Fixture, createdAt?: stri
       clock: () => new Date(createdAt),
     };
     const context = () => ({ deadline: Date.now() + 30000, idempotencyKey: crypto.randomUUID() });
-    const space = await createSpace(deps, owner, { title: 'Historical erasure host' }, context());
     const result = await createRealm(
       deps,
       owner,
       {
-        spaceId: space.value.spaceId,
         title: 'Historical erasure Realm',
         visibility: 'public',
         contextId: fixture.contextId,
@@ -59,16 +56,6 @@ async function realm(driver: CommunityDriver, fixture: Fixture, createdAt?: stri
     );
     return { realmId: result.value.realmId };
   }
-  const { space } = await json<{ space: { spaceId: string } }>(
-    await driver.request({
-      actor: fixture.owner,
-      method: 'POST',
-      path: '/v1/spaces',
-      key: key(),
-      body: { title: 'Erasure host' },
-    }),
-    201,
-  );
   return (
     await json<{ realm: Realm }>(
       await driver.request({
@@ -76,7 +63,7 @@ async function realm(driver: CommunityDriver, fixture: Fixture, createdAt?: stri
         method: 'POST',
         path: '/v1/realms',
         key: key(),
-        body: { spaceId: space.spaceId, title: 'Erasure Realm', visibility: 'public', contextId: fixture.contextId },
+        body: { title: 'Erasure Realm', visibility: 'public', contextId: fixture.contextId },
       }),
       201,
     )
@@ -475,43 +462,19 @@ test.serial(
               hotShare: 1,
               rows() {
                 const realmId = newId(route),
-                  revisionId = newId(route),
-                  spaceId = newId(route);
+                  revisionId = newId(route);
                 const other = newId(route);
                 return {
-                  'community.space': [
-                    {
-                      route,
-                      space_id: spaceId,
-                      state: 'active',
-                      head_revision_id: revisionId,
-                      created_at: at,
-                      creator: fixture.owner.id,
-                    },
-                  ],
                   'community.realm': [
                     {
                       route,
                       realm_id: realmId,
-                      space_id: spaceId,
                       state: 'active',
                       visibility: 'public',
                       context_id: fixture.contextId,
                       head_revision_id: revisionId,
                       created_at: at,
                       creator: fixture.owner.id,
-                    },
-                  ],
-                  'community.space_revision': [
-                    {
-                      route,
-                      space_id: spaceId,
-                      revision_id: revisionId,
-                      predecessor: null,
-                      title: 'Unrelated',
-                      summary: '',
-                      created_at: at,
-                      author: fixture.owner.id,
                     },
                   ],
                   'community.realm_revision': [
@@ -545,7 +508,6 @@ test.serial(
                       route,
                       operation_id: newId(route),
                       realm_id: realmId,
-                      space_id: spaceId,
                       member_account_id: other,
                       initiator_account_id: other,
                     },

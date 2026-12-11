@@ -20,7 +20,7 @@ export type SubjectThreadContext = Readonly<{
   }>;
   place:
     | Readonly<{ kind: 'global'; id: string }>
-    | Readonly<{ kind: 'realm'; id: string; title: string; spaceId: string; headRevisionId: string }>;
+    | Readonly<{ kind: 'realm'; id: string; title: string; headRevisionId: string }>;
   kind: 'discussion' | 'review';
 }>;
 
@@ -90,7 +90,6 @@ export async function prepareSubjectThreadContext(
           kind: 'realm',
           id: originalPlace.realmId,
           title: originalPlace.title,
-          spaceId: originalPlace.spaceId,
           headRevisionId: originalPlace.headRevisionId,
         }
       : { kind: 'global', id: GLOBAL_CONTEXT },
@@ -116,7 +115,6 @@ export async function prepareSubjectThreadContext(
               kind: 'realm',
               id: currentPlace.realmId,
               title: currentPlace.title,
-              spaceId: currentPlace.spaceId,
               headRevisionId: currentPlace.headRevisionId,
             }
           : { kind: 'global', id: GLOBAL_CONTEXT },

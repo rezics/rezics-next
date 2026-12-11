@@ -17,7 +17,7 @@ export function FollowCountContextRecovery() {
     { value: null, label: m.library_follow_count_context_select_type(), disabled: true },
     { value: 'subject', label: m.library_follow_count_context_subject() },
     { value: 'collection', label: m.library_follow_count_context_collection() },
-    { value: 'space', label: m.library_follow_count_context_space() },
+    { value: 'realm', label: m.library_follow_count_context_space() },
   ];
   return (
     <div className="space-y-4">

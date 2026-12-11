@@ -8,7 +8,7 @@ test('mounted report creation resolves the Content and Community standing roles'
     anonymous: true,
     'x-resource-types': [
       'community.realm',
-      'community.space',
+
       'content.board',
       'content.post',
       'content.thread',
@@ -38,7 +38,6 @@ test('mounted report creation resolves the Content and Community standing roles'
     standing: ['content.post.standing'],
   });
   expect(resolved.roles.get('content.post.standing')).toEqual(['reaction:set', 'report:create']);
-  expect(resolved.roles.get('community.space.standing')).toEqual(['report:create', 'space:read']);
   expect(resolved.roles.get('community.realm.standing')).toEqual(['realm:join', 'realm:participate', 'report:create']);
   expect(resolved.types.get('content.report')).toEqual({ standing: [] });
 });

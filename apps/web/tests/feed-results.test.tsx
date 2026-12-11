@@ -11,7 +11,7 @@ import {
 import { dirname } from 'node:path';
 import { act } from 'react';
 import { FeedResults, type FeedResultsMessages, type FeedResultsResult } from '../src/features/feed/feed-results';
-import type { MyRealmsPage } from '../src/community/space';
+import type { MyRealmsPage } from '../src/community/realm-page-model';
 import { setLocale } from '../src/paraglide/runtime.js';
 
 type MyRealmSummary = MyRealmsPage['realms'][number];

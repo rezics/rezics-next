@@ -36,7 +36,7 @@ import type { FollowState } from './follow-records';
 
 import { prepareFollowing } from './following-reading/presentation';
 import { useFollowingSelection } from './following-reading/current-selection';
-import { FollowingInspection, type FollowingSpaceReader } from './following-reading/inspection';
+import { FollowingInspection, type FollowingRealmReader } from './following-reading/inspection';
 import { useFollowingReturn } from './following-reading/return';
 import {
   clearFollowingReturn,
@@ -432,7 +432,7 @@ export function MineFollowingPageView({
   onReview,
   onRefresh,
   refreshCurrent,
-  readSpace,
+  readRealm,
   navigation,
 }: {
   page: MineFollowingPage;
@@ -445,7 +445,7 @@ export function MineFollowingPageView({
   onReview?: ReviewFollow | undefined;
   onRefresh?: (() => void) | undefined;
   refreshCurrent?: (() => boolean) | undefined;
-  readSpace?: FollowingSpaceReader | undefined;
+  readRealm?: FollowingRealmReader | undefined;
   navigation?: FollowingWindowNavigation | undefined;
 }) {
   const intentOwners = useRef<{
@@ -513,7 +513,7 @@ export function MineFollowingPageView({
       onReview={onReview}
       onRefresh={onRefresh}
       refreshCurrent={refreshCurrent}
-      readSpace={readSpace}
+      readRealm={readRealm}
       navigation={navigation}
       intentOwnerFor={intentOwnerFor}
     />
@@ -531,7 +531,7 @@ function MineFollowingPageState({
   onReview,
   onRefresh,
   refreshCurrent,
-  readSpace,
+  readRealm,
   navigation,
   intentOwnerFor,
 }: {
@@ -545,7 +545,7 @@ function MineFollowingPageState({
   onReview?: ReviewFollow | undefined;
   onRefresh?: (() => void) | undefined;
   refreshCurrent?: (() => boolean) | undefined;
-  readSpace?: FollowingSpaceReader | undefined;
+  readRealm?: FollowingRealmReader | undefined;
   navigation?: FollowingWindowNavigation | undefined;
   intentOwnerFor: (targetId: string) => FollowIntentOwner;
 }) {
@@ -815,7 +815,7 @@ function MineFollowingPageState({
             locale={locale}
             canReadCollection={canReadCollection}
             close={reading.close}
-            readSpace={readSpace}
+            readRealm={readRealm}
             returnFrontier={
               readingOrigin.subject
                 ? followingReturnFrontier(locale, readingOrigin.subject, cursor, kind, selected.row.follow.targetId)

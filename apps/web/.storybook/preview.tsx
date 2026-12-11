@@ -3,7 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 import { configure, sb } from 'storybook/test';
 import { setLocale } from '../src/paraglide/runtime.js';
 import './preview.css';
-import { setFakeAdmitted } from '../src/kernel/fake';
+import { setFakeAdmitted } from '../src/kernel/fake-admissions';
 import { connectedStoryProviders } from '../src/stories/connected-story';
 import { pageRenderBinding } from '../src/features/catalogue/page-render-binding';
 import { installSemanticRenderPort } from '../src/features/pages/subject-page-application';

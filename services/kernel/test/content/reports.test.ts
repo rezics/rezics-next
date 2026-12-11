@@ -196,12 +196,8 @@ async function revoke(target: ReportTarget, actorId: string, action: string) {
 }
 
 async function fixture() {
-  const { space } = await command<{ space: { spaceId: string } }>('POST', '/v1/spaces', {
-    title: 'Reports fixture space',
-    summary: 'Reports fixture space',
-  });
   const { realm } = await command<{ realm: { realmId: string; headRevisionId: string } }>('POST', '/v1/realms', {
-    spaceId: space.spaceId,
+
     title: 'Reports fixture Realm',
     summary: 'Reports fixture Realm',
     visibility: 'public',

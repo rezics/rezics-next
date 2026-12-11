@@ -12,10 +12,19 @@ import {
   type ReactNode,
 } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
-import { CheckIcon, EllipsisIcon, LibraryBigIcon, MessageCircleIcon, Share2Icon } from 'lucide-react';
+import {
+  CheckIcon,
+  LibraryBigIcon,
+  LinkIcon,
+  MessageCircleIcon,
+  Share2Icon,
+  VolumeXIcon,
+  EyeOffIcon,
+} from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { Menu, type MenuEntry } from '@rezics/ui/menu';
+import type { MenuEntry } from '@rezics/ui/menu';
+import { ContentActionMenu } from '@rezics/ui/content-actions';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -77,10 +86,19 @@ const pillClass =
 export function feedFeedbackEntries(locale: string, signedIn: boolean, href: string): MenuEntry[] {
   const options = { locale: locale as Locale };
   const signIn = websiteSignInHref(href);
-  return [m.feed_action_mute({}, options), m.feed_action_hide({}, options)].map((label) =>
+  return [
+    { label: m.feed_action_mute({}, options), icon: <VolumeXIcon /> },
+    { label: m.feed_action_hide({}, options), icon: <EyeOffIcon /> },
+  ].map(({ label, icon }) =>
     signedIn
-      ? { type: 'item', label: `${label} · ${m.feed_action_unavailable({}, options)}`, disabled: true, onSelect() {} }
-      : { type: 'link', label, href: signIn },
+      ? {
+          type: 'item',
+          label: `${label} · ${m.feed_action_unavailable({}, options)}`,
+          icon,
+          disabled: true,
+          onSelect() {},
+        }
+      : { type: 'link', label, icon, href: signIn },
   );
 }
 
@@ -266,28 +284,23 @@ function ActionVisit({
   }
 
   const unavailable = m.feed_action_unavailable({}, options);
-  const gatedEntry = (label: string): MenuEntry =>
-    signedIn
-      ? { type: 'item', label: `${label} · ${unavailable}`, disabled: true, onSelect() {} }
-      : { type: 'link', label, href: signIn };
   const entries: MenuEntry[] = [
-    gatedEntry(m.report_action({}, options)),
-    ...feedFeedbackEntries(locale, signedIn, href ?? `/${locale}/`),
     ...(shareHref
       ? [
-          { type: 'separator' as const },
-          signedIn
+          signedIn || publicShareHref
             ? {
                 type: 'item' as const,
                 label: m.report_copy({}, options),
+                icon: <LinkIcon />,
                 disabled: busy,
                 onSelect: () => {
                   void share(false);
                 },
               }
-            : { type: 'link' as const, label: m.report_copy({}, options), href: signIn },
+            : { type: 'link' as const, label: m.report_copy({}, options), href: signIn, icon: <LinkIcon /> },
         ]
       : []),
+    ...feedFeedbackEntries(locale, signedIn, href ?? `/${locale}/`),
   ];
   const actions = (
     <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3" data-slot="feed-secondary-actions">
@@ -420,15 +433,7 @@ function ActionVisit({
             ? null
             : (activeOverflow ??
               (layout === 'engagement' ? null : (
-                <Menu
-                  title={m.report_more({}, options)}
-                  entries={entries}
-                  trigger={
-                    <Button ref={menuButton} variant="ghost" size="icon-sm" aria-label={m.report_more({}, options)}>
-                      <EllipsisIcon aria-hidden />
-                    </Button>
-                  }
-                />
+                <ContentActionMenu title={m.report_more({}, options)} entries={entries} triggerRef={menuButton} />
               )))}
           {moderation}
         </div>

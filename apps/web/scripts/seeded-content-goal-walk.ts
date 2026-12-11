@@ -82,14 +82,12 @@ export type WalkSummary = {
 
 type Showcase = {
   workId: string;
-  boardId: string;
+  placeId: string;
   threadId: string;
   postId: string | null;
-  realmId: string | null;
   collections: { id: string }[];
 };
 type CreatedCommunity = {
-  spaceId: string;
   realmId: string;
   boardId: string;
   threadId: string;
@@ -106,7 +104,7 @@ type WalkContext = {
   reviewer: Persona;
   showcase: Showcase;
   community: CreatedCommunity;
-  protectedBoardId: string;
+  protectedRealmId: string;
 };
 type InboxItem = Json & { id?: unknown; kind?: unknown; unread?: unknown; decisionId?: unknown; reportId?: unknown };
 
@@ -367,7 +365,6 @@ async function readShowcase(): Promise<Showcase> {
   const community = (seed.developmentShowcase as Json | undefined)?.community as Json | undefined;
   if (community?.state !== 'published') throw new Error('seed did not publish the Global discussion community');
   const source = community.source as Json | undefined;
-  const board = community.board as Json | undefined;
   const thread = community.thread as Json | undefined;
   const collections = Array.isArray((seed.developmentShowcase as Json | undefined)?.collections)
     ? (((seed.developmentShowcase as Json).collections as Json[]) ?? [])
@@ -376,89 +373,37 @@ async function readShowcase(): Promise<Showcase> {
     : [];
   return {
     workId: asId(source?.subjectId, 'seeded work'),
-    boardId: asId(board?.id, 'seeded board'),
+    placeId: asId(community.placeId, 'seeded publication place'),
     threadId: asId(thread?.threadId ?? thread?.id, 'seeded thread'),
     postId: typeof thread?.postId === 'string' && uuid.test(thread.postId) ? thread.postId : null,
-    realmId: typeof board?.realmId === 'string' && uuid.test(board.realmId) ? board.realmId : null,
     collections,
   };
 }
 
-async function provisionCommunity(stack: Stack, developer: Persona, workId: string): Promise<CreatedCommunity> {
-  const space = requireStatus(
-    await kernel(stack, 'POST', '/v1/spaces', {
-      bearer: developer.bearer,
-      body: { title: 'Content walk Space', summary: 'Public Space for the Content Goal walk' },
-    }),
-    'space create',
-    201,
-  ).space as Json;
-  const spaceId = asId(space.spaceId, 'space');
-  let realm = requireStatus(
+async function createWalkRealm(stack: Stack, developer: Persona, title: string, visibility: 'public' | 'protected') {
+  const { realm } = requireStatus(
     await kernel(stack, 'POST', '/v1/realms', {
       bearer: developer.bearer,
-      body: {
-        spaceId,
-        title: 'Content walk Realm',
-        summary: 'Public discussion Realm for the Content Goal walk',
-        visibility: 'public',
-        contextId: globalContext,
-      },
+      body: { title, visibility, contextId: globalContext },
     }),
     'realm create',
     201,
-  ).realm as Json;
-  const realmId = asId(realm.realmId, 'realm');
-  const scheme = requireStatus(
-    await kernel(stack, 'POST', '/v1/subjects', {
-      bearer: developer.bearer,
-      body: { type: 'skos:ConceptScheme', labels: { en: 'Content walk discussion scheme' } },
-    }),
-    'scheme create',
-    201,
-  ).subject as Json;
-  realm = requireStatus(
-    await kernel(stack, 'PUT', `/v1/realms/${realmId}/boardScheme`, {
-      bearer: developer.bearer,
-      body: { schemeId: scheme.id },
-      ifMatch: asId(realm.headRevisionId, 'realm head'),
-    }),
-    'board scheme',
-  ).realm as Json;
-  const concept = requireStatus(
-    await kernel(stack, 'POST', '/v1/subjects', {
-      bearer: developer.bearer,
-      body: {
-        type: 'skos:Concept',
-        labels: { en: 'Content walk discussion' },
-        statements: {
-          'skos:inScheme': [
-            { property: { id: 'skos:inScheme' }, value: { type: 'value', content: realm.boardSchemeId } },
-          ],
-        },
-      },
-    }),
-    'concept create',
-    201,
-  ).subject as Json;
-  const board = requireStatus(
-    await kernel(stack, 'POST', `/v1/realms/${realmId}/boards`, {
-      bearer: developer.bearer,
-      body: { conceptId: concept.id, title: 'Content walk discussion', purpose: 'discussion', visibility: 'published' },
-    }),
-    'board create',
-    201,
-  ).board as Json;
+  );
+  return asId((realm as Json | undefined)?.realmId, 'realm');
+}
+
+async function provisionCommunity(stack: Stack, developer: Persona, workId: string): Promise<CreatedCommunity> {
+  const realmId = await createWalkRealm(stack, developer, 'Content walk Realm', 'public');
   const thread = requireStatus(
     await kernel(stack, 'POST', '/v1/threads', {
       bearer: developer.bearer,
       body: {
-        boardId: board.id,
+        placeId: realmId,
+        subjectId: workId,
         title: 'Opening the Content Goal walk',
         kind: 'discussion',
-        body: fromPlainText('This original note opens the Content Goal walk on a public Realm Board.'),
+        body: fromPlainText('This original note opens the Content Goal walk in a public Realm.'),
         licence: 'CC-BY-4.0',
-        subjectIds: [workId],
         visibility: 'published',
       },
     }),
@@ -472,37 +417,11 @@ async function provisionCommunity(stack: Stack, developer: Persona, workId: stri
   if (published.status !== 201 && published.status !== 409)
     throw new Error(`publication returned HTTP ${published.status}`);
   return {
-    spaceId,
     realmId,
-    boardId: asId(board.id, 'board'),
+    boardId: asId(thread.boardId, 'discussion policy'),
     threadId: asId(thread.id ?? thread.threadId, 'thread'),
     postId: asId(thread.firstPost ? (thread.firstPost as Json).id : thread.postId, 'opening post'),
   };
-}
-
-async function createProtectedBoard(stack: Stack, developer: Persona): Promise<string> {
-  const concept = requireStatus(
-    await kernel(stack, 'POST', '/v1/subjects', {
-      bearer: developer.bearer,
-      body: { type: 'skos:Concept', labels: { en: 'Protected walk Board' } },
-    }),
-    'protected concept',
-    201,
-  ).subject as Json;
-  const board = requireStatus(
-    await kernel(stack, 'POST', '/v1/boards', {
-      bearer: developer.bearer,
-      body: {
-        conceptId: concept.id,
-        title: 'Protected Content walk Board',
-        purpose: 'discussion',
-        visibility: 'protected',
-      },
-    }),
-    'protected board',
-    201,
-  ).board as Json;
-  return asId(board.id, 'protected board');
 }
 
 export function grantReceiptKey(resource: { route: number; id: string }, accountId: string, action: string): string {
@@ -559,10 +478,6 @@ async function grantActions(
         `ordinary grant ${action} on ${resourceId} returned HTTP ${granted.status}: ${JSON.stringify(publicFields(granted.value)).slice(0, 400)}`,
       );
   }
-}
-
-async function grantBoardRead(stack: Stack, developer: Persona, boardId: string, accountId: string) {
-  await grantActions(stack, developer, boardId, accountId, ['board:read']);
 }
 
 function inboxItems(page: Json): InboxItem[] {
@@ -698,7 +613,7 @@ function publicRuntime(): Json {
 async function createPublishedThread(
   stack: Stack,
   author: Persona,
-  boardId: string,
+  placeId: string,
   workId: string,
   title: string,
   body: string,
@@ -707,12 +622,12 @@ async function createPublishedThread(
     await kernel(stack, 'POST', '/v1/threads', {
       bearer: author.bearer,
       body: {
-        boardId,
+        placeId,
+        subjectId: workId,
         title,
         kind: 'discussion',
         body: fromPlainText(body),
         licence: 'CC-BY-4.0',
-        subjectIds: [workId],
         visibility: 'published',
       },
     }),
@@ -753,12 +668,12 @@ async function walkThreadsAndBoards(context: WalkContext): Promise<Json> {
     await kernel(stack, 'POST', '/v1/threads', {
       bearer: author.bearer,
       body: {
-        boardId: community.boardId,
+        placeId: community.realmId,
+        subjectId: showcase.workId,
         title: 'Author thread for the Content walk',
         kind: 'discussion',
         body: fromPlainText('Canonical opening bytes for the Content Goal walk.'),
         licence: 'CC-BY-4.0',
-        subjectIds: [showcase.workId],
         visibility: 'published',
       },
     }),
@@ -808,8 +723,10 @@ async function walkThreadsAndBoards(context: WalkContext): Promise<Json> {
   const sorts: Record<string, Json> = {};
   for (const sort of ['hot', 'active', 'newest'] as const) {
     const page = requireStatus(
-      await kernel(stack, 'GET', `/v1/audiences/${community.boardId}/threads`, { query: { sort, limit: '20' } }),
-      `${sort} board page`,
+      await kernel(stack, 'GET', `/v1/publication-places/${community.realmId}/threads`, {
+        query: { kind: 'discussion', sort, limit: '20' },
+      }),
+      `${sort} discussion page`,
     );
     const threads = Array.isArray(page.threads) ? (page.threads as Json[]) : [];
     const pinned = Array.isArray(page.pinnedThreads) ? page.pinnedThreads : [];
@@ -866,12 +783,12 @@ async function walkThreadsAndBoards(context: WalkContext): Promise<Json> {
     await kernel(stack, 'POST', '/v1/threads', {
       bearer: author.bearer,
       body: {
-        boardId: community.boardId,
+        placeId: community.realmId,
+        subjectId: showcase.workId,
         title: 'Bounded author erasure walk',
         kind: 'discussion',
         body: fromPlainText('This thread exists so author erasure can make bounded progress.'),
         licence: 'CC-BY-4.0',
-        subjectIds: [showcase.workId],
         visibility: 'published',
       },
     }),
@@ -909,7 +826,6 @@ async function walkThreadsAndBoards(context: WalkContext): Promise<Json> {
 
 async function walkRealmsAndSpaces(context: WalkContext): Promise<Json> {
   const { stack, developer, member, community } = context;
-  requireStatus(await kernel(stack, 'GET', `/v1/spaces/${community.spaceId}`), 'anonymous space');
   requireStatus(await kernel(stack, 'GET', `/v1/realms/${community.realmId}`), 'anonymous realm');
   const join = await kernel(stack, 'POST', `/v1/realms/${community.realmId}/membership`, { bearer: member.bearer });
   if (join.status !== 202 && join.status !== 200 && join.status !== 409)
@@ -919,31 +835,38 @@ async function walkRealmsAndSpaces(context: WalkContext): Promise<Json> {
     await kernel(stack, 'GET', `/v1/realms/${community.realmId}/home`, { query: { languages: 'en' } }),
     'realm home',
   );
-  const shelf = await kernel(stack, 'GET', `/v1/realms/${community.realmId}/boardShelf`);
+  const shelf = await kernel(stack, 'GET', `/v1/publication-places/${community.realmId}/threads`, {
+    query: { kind: 'discussion', sort: 'newest', limit: '20' },
+  });
   const discovery = await kernel(stack, 'GET', '/v1/realms/discovery', { query: { sort: 'popular', limit: '20' } });
   const participation = await kernel(stack, 'GET', `/v1/realms/${community.realmId}/participation`, {
     bearer: member.bearer,
   });
   const slowMode = requireStatus(
-    await kernel(stack, 'PUT', `/v1/audiences/${community.boardId}/slowMode`, {
+    await kernel(stack, 'PUT', `/v1/publication-places/${community.realmId}/slow-mode`, {
       bearer: developer.bearer,
+      query: { kind: 'discussion' },
       body: { intervalSeconds: 5 },
     }),
     'slow mode',
   );
   const slowRead = requireStatus(
-    await kernel(stack, 'GET', `/v1/audiences/${community.boardId}/slowMode`, { bearer: member.bearer }),
+    await kernel(stack, 'GET', `/v1/publication-places/${community.realmId}/slow-mode`, {
+      bearer: member.bearer,
+      query: { kind: 'discussion' },
+    }),
     'slow mode read',
   );
   if (slowRead.intervalSeconds !== 5) throw new Error(`slow mode interval ${String(slowRead.intervalSeconds)}`);
-  await kernel(stack, 'PUT', `/v1/audiences/${community.boardId}/slowMode`, {
+  await kernel(stack, 'PUT', `/v1/publication-places/${community.realmId}/slow-mode`, {
     bearer: developer.bearer,
+    query: { kind: 'discussion' },
     body: { intervalSeconds: 0 },
   });
   return {
     membership,
     homeStatus: 200,
-    boards: shelf.status,
+    discussions: shelf.status,
     discovery: discovery.status,
     participation: participation.status,
     developer: developer.label,
@@ -952,17 +875,17 @@ async function walkRealmsAndSpaces(context: WalkContext): Promise<Json> {
 }
 
 async function walkRatingsAndReviews(context: WalkContext): Promise<Json> {
-  const { stack, member, showcase, community } = context;
+  const { stack, author, showcase, community } = context;
   const vote = requireStatus(
     await kernel(stack, 'PUT', `/v1/subjects/${showcase.workId}/ratings/${standardQuestion}/vote`, {
-      bearer: member.bearer,
+      bearer: author.bearer,
       body: { units: 16 },
     }),
-    'member vote',
+    'author vote',
   );
   const own = requireStatus(
     await kernel(stack, 'GET', `/v1/subjects/${showcase.workId}/ratings/${standardQuestion}/vote`, {
-      bearer: member.bearer,
+      bearer: author.bearer,
     }),
     'own vote',
   );
@@ -973,14 +896,14 @@ async function walkRatingsAndReviews(context: WalkContext): Promise<Json> {
   });
   const review = requireStatus(
     await kernel(stack, 'POST', '/v1/threads', {
-      bearer: member.bearer,
+      bearer: author.bearer,
       body: {
-        boardId: community.boardId,
+        placeId: community.realmId,
+        subjectId: showcase.workId,
         title: 'A cited review from the Content walk',
         kind: 'review',
-        body: fromPlainText('The walk cites the member vote at publication time.'),
+        body: fromPlainText('The walk cites the author vote at publication time.'),
         licence: 'CC-BY-4.0',
-        subjectIds: [showcase.workId],
         visibility: 'published',
         voteCitation: {
           questionId: standardQuestion,
@@ -1003,37 +926,34 @@ async function walkRatingsAndReviews(context: WalkContext): Promise<Json> {
 
 async function walkWorkToReview(context: WalkContext): Promise<Json> {
   const { stack, member, showcase, community } = context;
-  const destinations = requireStatus(
-    await kernel(stack, 'GET', `/v1/realms/${community.realmId}/review-destinations`, {
+  const inspected = requireStatus(
+    await kernel(stack, 'GET', `/v1/subjects/${showcase.workId}/threads`, {
       bearer: member.bearer,
-      query: { subjectId: showcase.workId },
+      query: { place: community.realmId, kind: 'review', limit: '1' },
     }),
-    'review destinations',
+    'exact Realm review destination',
   );
-  const items = Array.isArray(destinations.items) ? (destinations.items as Json[]) : [];
-  const state = typeof destinations.state === 'string' ? destinations.state : 'unknown';
-  if (!['choices', 'sparse', 'no-destinations', 'exhausted', 'denied', 'expired'].includes(state))
-    throw new Error(`unexpected destination state ${state}`);
-  let inspection: Json | null = null;
-  if (items[0] && typeof items[0].id === 'string') {
-    inspection = requireStatus(
-      await kernel(stack, 'GET', `/v1/realms/${community.realmId}/review-destinations`, {
-        bearer: member.bearer,
-        query: { subjectId: showcase.workId, boardId: asId(items[0].id, 'destination board') },
-      }),
-      'exact board inspection',
-    );
-  }
+  const entry = inspected.entry as Json | undefined;
+  const request = entry?.request as Json | undefined;
+  const actions = entry?.actions as Json | undefined;
+  if (
+    entry?.state !== 'current' ||
+    request?.subjectId !== showcase.workId ||
+    request.placeId !== community.realmId ||
+    request.kind !== 'review' ||
+    actions?.createThread !== 'allowed'
+  )
+    throw new Error('The exact Realm review destination did not admit this reader');
   const submitted = requireStatus(
     await kernel(stack, 'POST', '/v1/threads', {
       bearer: member.bearer,
       body: {
-        boardId: community.boardId,
+        placeId: community.realmId,
+        subjectId: showcase.workId,
         title: 'Work-to-review captured return',
         kind: 'review',
         body: fromPlainText('Submitted after destination inspection.'),
         licence: 'CC-BY-4.0',
-        subjectIds: [showcase.workId],
         visibility: 'published',
       },
     }),
@@ -1046,12 +966,11 @@ async function walkWorkToReview(context: WalkContext): Promise<Json> {
     'authoritative acknowledgement',
   );
   const subjectPage = await kernel(stack, 'GET', `/v1/subjects/${showcase.workId}/threads`, {
-    query: { place: globalContext, kind: 'review', limit: '20' },
+    query: { place: community.realmId, kind: 'review', limit: '20' },
   });
   return {
-    destinationState: state,
-    destinationCount: items.length,
-    inspectionState: inspection && typeof inspection.state === 'string' ? inspection.state : null,
+    destinationState: entry.state,
+    placeId: community.realmId,
     threadId,
     acknowledged: (acknowledged.thread as Json | undefined)?.id ?? threadId,
     subjectReviews: subjectPage.status,
@@ -1066,7 +985,7 @@ async function walkMedia(context: WalkContext): Promise<Json> {
     await kernel(stack, 'POST', '/v1/media', {
       bearer: author.bearer,
       body: {
-        newThread: { boardId: community.boardId, idempotencyKey: key },
+        newThread: { placeId: community.realmId, idempotencyKey: key },
         purpose: 'post-image',
         mediaType: 'image/png',
         byteCount: 128,
@@ -1119,12 +1038,12 @@ async function walkReports(context: WalkContext): Promise<Json> {
     await kernel(stack, 'POST', '/v1/threads', {
       bearer: author.bearer,
       body: {
-        boardId: community.boardId,
+        placeId: community.realmId,
+        subjectId: showcase.workId,
         title: 'Independent appeal walk thread',
         kind: 'discussion',
         body: fromPlainText('This post is taken down so an independent reviewer can reverse it.'),
         licence: 'CC-BY-4.0',
-        subjectIds: [showcase.workId],
         visibility: 'published',
       },
     }),
@@ -1370,10 +1289,14 @@ async function walkHomeDiscovery(context: WalkContext): Promise<Json> {
   if (home.status !== 200) throw new Error(`Home returned HTTP ${home.status}`);
   if (!html.includes('<main')) throw new Error('Home omitted main');
   const discovery = await kernel(stack, 'GET', '/v1/realms/discovery', { query: { sort: 'trending', limit: '20' } });
-  const boardPage = requireStatus(
-    await kernel(stack, 'GET', `/v1/audiences/${showcase.boardId}/page`),
-    'seeded board opening',
+  const discussionPage = requireStatus(
+    await kernel(stack, 'GET', `/v1/subjects/${showcase.workId}/threads`, {
+      query: { place: showcase.placeId, kind: 'discussion', limit: '20' },
+    }),
+    'seeded Subject discussions',
   );
+  if (!Array.isArray(discussionPage.threads) || !discussionPage.threads.some((row) => row.id === showcase.threadId))
+    throw new Error('Subject discussions omitted the seeded thread');
   const thread = requireStatus(
     await kernel(stack, 'GET', `/v1/threads/${showcase.threadId}/reading-page`),
     'seeded reading-page',
@@ -1381,14 +1304,15 @@ async function walkHomeDiscovery(context: WalkContext): Promise<Json> {
   return {
     home: home.status,
     discovery: discovery.status,
-    board: (boardPage.board as Json | undefined)?.id ?? showcase.boardId,
+    placeId: showcase.placeId,
     seededThread: (thread.thread as Json | undefined)?.id ?? showcase.threadId,
     walkRealm: community.realmId,
   };
 }
 
 async function walkPersonaMatrix(context: WalkContext): Promise<Json> {
-  const { stack, author, member, outsider, banned, suspended, community, protectedBoardId, developer } = context;
+  const { stack, author, member, outsider, banned, suspended, showcase, community, protectedRealmId, developer } =
+    context;
   const join = await kernel(stack, 'POST', `/v1/realms/${community.realmId}/membership`, { bearer: banned.bearer });
   if (join.status !== 202 && join.status !== 200 && join.status !== 409)
     throw new Error(`banned-member join returned HTTP ${join.status}`);
@@ -1422,7 +1346,8 @@ async function walkPersonaMatrix(context: WalkContext): Promise<Json> {
   const suspendedThread = await kernel(stack, 'POST', '/v1/threads', {
     bearer: suspended.bearer,
     body: {
-      boardId: community.boardId,
+      placeId: community.realmId,
+      subjectId: showcase.workId,
       title: 'Suspended must not publish',
       kind: 'discussion',
       body: fromPlainText('Suspended write'),
@@ -1432,12 +1357,12 @@ async function walkPersonaMatrix(context: WalkContext): Promise<Json> {
   });
   if (suspendedThread.status === 201)
     throw new Error('suspended account published a thread; correct result is 401 or 403');
-  const protectedAnonymous = await kernel(stack, 'GET', `/v1/audiences/${protectedBoardId}/threads`);
-  const protectedOutsider = await kernel(stack, 'GET', `/v1/audiences/${protectedBoardId}/threads`, {
+  const protectedAnonymous = await kernel(stack, 'GET', `/v1/realms/${protectedRealmId}/home`);
+  const protectedOutsider = await kernel(stack, 'GET', `/v1/realms/${protectedRealmId}/home`, {
     bearer: outsider.bearer,
   });
-  if (member.accountId) await grantBoardRead(stack, developer, protectedBoardId, member.accountId);
-  const protectedMember = await kernel(stack, 'GET', `/v1/audiences/${protectedBoardId}/threads`, {
+  if (member.accountId) await grantActions(stack, developer, protectedRealmId, member.accountId, ['realm:read']);
+  const protectedMember = await kernel(stack, 'GET', `/v1/realms/${protectedRealmId}/home`, {
     bearer: member.bearer,
   });
   const publishedAnonymous = requireStatus(
@@ -1449,9 +1374,10 @@ async function walkPersonaMatrix(context: WalkContext): Promise<Json> {
     'author public thread',
   );
   if (protectedAnonymous.status !== 404)
-    throw new Error(`anonymous protected board HTTP ${protectedAnonymous.status}; correct result is 404`);
+    throw new Error(`anonymous protected Realm HTTP ${protectedAnonymous.status}; correct result is 404`);
   if (protectedOutsider.status !== 404)
-    throw new Error(`outsider protected board HTTP ${protectedOutsider.status}; correct result is 404`);
+    throw new Error(`outsider protected Realm HTTP ${protectedOutsider.status}; correct result is 404`);
+  if (protectedMember.status !== 200) throw new Error(`admitted protected Realm HTTP ${protectedMember.status}`);
   return {
     ban: publicFields(ban) as Json,
     bannedParticipation: bannedParticipation.status,
@@ -1471,7 +1397,7 @@ async function walkExactRevisions(context: WalkContext): Promise<Json> {
   const created = await createPublishedThread(
     stack,
     member,
-    community.boardId,
+    community.realmId,
     showcase.workId,
     'Exact revision walk',
     'Canonical opening bytes for exact revision retention.',
@@ -1511,7 +1437,7 @@ async function walkBoardPaging(context: WalkContext): Promise<Json> {
   const created = await createPublishedThread(
     stack,
     author,
-    community.boardId,
+    community.realmId,
     showcase.workId,
     'Paging walk thread',
     'A thread used to prove sparse hot, active and newest pages.',
@@ -1519,8 +1445,10 @@ async function walkBoardPaging(context: WalkContext): Promise<Json> {
   const sorts: Record<string, Json> = {};
   for (const sort of ['hot', 'active', 'newest'] as const) {
     const page = requireStatus(
-      await kernel(stack, 'GET', `/v1/audiences/${community.boardId}/threads`, { query: { sort, limit: '20' } }),
-      `${sort} board page`,
+      await kernel(stack, 'GET', `/v1/publication-places/${community.realmId}/threads`, {
+        query: { kind: 'discussion', sort, limit: '20' },
+      }),
+      `${sort} discussion page`,
     );
     const threads = Array.isArray(page.threads) ? (page.threads as Json[]) : [];
     const pinned = Array.isArray(page.pinnedThreads) ? page.pinnedThreads : [];
@@ -1552,47 +1480,25 @@ async function walkContainerDisclosure(context: WalkContext): Promise<Json> {
   );
   const thread = reading.thread as Json;
   if (asId(thread.id, 'reading thread') !== community.threadId) throw new Error('reading-page thread drifted');
-  if (asId(thread.boardId ?? (thread.board as Json | undefined)?.id, 'reading board') !== community.boardId)
-    throw new Error('reading-page board drifted from the current container');
+  if (thread.placeId !== community.realmId) throw new Error('reading-page place drifted from the current Realm');
   return {
     threadId: community.threadId,
-    boardId: community.boardId,
+    placeId: community.realmId,
     title: thread.title,
     posts: Array.isArray(reading.posts) ? (reading.posts as unknown[]).length : null,
   };
 }
 
 async function walkLateRevocation(context: WalkContext): Promise<Json> {
-  const { stack, developer, author, showcase } = context;
-  const concept = requireStatus(
-    await kernel(stack, 'POST', '/v1/subjects', {
-      bearer: developer.bearer,
-      body: { type: 'skos:Concept', labels: { en: 'Late revocation walk Board' } },
-    }),
-    'late-revocation concept',
-    201,
-  ).subject as Json;
-  const board = requireStatus(
-    await kernel(stack, 'POST', '/v1/boards', {
-      bearer: developer.bearer,
-      body: {
-        conceptId: concept.id,
-        title: 'Late revocation walk Board',
-        purpose: 'discussion',
-        visibility: 'published',
-      },
-    }),
-    'late-revocation board',
-    201,
-  ).board as Json;
-  const boardId = asId(board.id, 'late-revocation board');
+  const { stack, developer, showcase } = context;
+  const realmId = await createWalkRealm(stack, developer, 'Late revocation walk Realm', 'public');
   const created = await createPublishedThread(
     stack,
-    author,
-    boardId,
+    developer,
+    realmId,
     showcase.workId,
     'Late revocation walk thread',
-    'This thread must vanish from every reader surface after Board takedown.',
+    'This thread must vanish from every reader surface after Realm removal.',
   );
   const baseline = requireStatus(
     await kernel(stack, 'GET', `/v1/threads/${created.threadId}`),
@@ -1603,44 +1509,52 @@ async function walkLateRevocation(context: WalkContext): Promise<Json> {
     await kernel(stack, 'GET', `/v1/posts/${created.postId}/revisions/${created.revisionId}`),
     'late-revocation baseline revision',
   );
+  const { container } = requireStatus(
+    await kernel(stack, 'GET', `/v1/realms/${realmId}/lifecycle`, { bearer: developer.bearer }),
+    'late-revocation Realm lifecycle',
+  );
+  const current = container as Json | undefined;
   requireStatus(
-    await kernel(stack, 'POST', `/v1/audiences/${boardId}:takeDown`, {
+    await kernel(stack, 'POST', `/v1/realms/${realmId}/removal`, {
       bearer: developer.bearer,
-      body: { reason: 'Content walk late Board revocation' },
+      ifMatch: asId(current?.headRevisionId, 'Realm head'),
+      body: { expectedVersion: current?.version, reason: 'Content walk late Realm revocation' },
     }),
-    'late Board takedown',
+    'late Realm removal',
   );
   const afterThread = await kernel(stack, 'GET', `/v1/threads/${created.threadId}`);
   const afterPost = await kernel(stack, 'GET', `/v1/posts/${created.postId}`);
   const afterRevision = await kernel(stack, 'GET', `/v1/posts/${created.postId}/revisions/${created.revisionId}`);
   if (afterThread.status !== 404)
-    throw new Error(`taken-down board thread HTTP ${afterThread.status}; correct result is 404 with no item`);
+    throw new Error(`removed Realm thread HTTP ${afterThread.status}; correct result is 404 with no item`);
   if (afterPost.status !== 404)
-    throw new Error(`taken-down board post HTTP ${afterPost.status}; correct result is 404 with no item`);
+    throw new Error(`removed Realm post HTTP ${afterPost.status}; correct result is 404 with no item`);
   if (afterRevision.status !== 404)
-    throw new Error(`taken-down board revision HTTP ${afterRevision.status}; correct result is 404 with no item`);
+    throw new Error(`removed Realm revision HTTP ${afterRevision.status}; correct result is 404 with no item`);
   const pages: Record<string, Json> = {};
   for (const sort of ['hot', 'active', 'newest'] as const) {
-    const page = await kernel(stack, 'GET', `/v1/audiences/${boardId}/threads`, { query: { sort, limit: '20' } });
+    const page = await kernel(stack, 'GET', `/v1/publication-places/${realmId}/threads`, {
+      query: { kind: 'discussion', sort, limit: '20' },
+    });
     if (page.status === 200 && pageContains(page.value, created.threadId))
       throw new Error(`${sort} page disclosed the revoked thread`);
     pages[sort] = { status: page.status, disclosed: pageContains(page.value, created.threadId) };
   }
   const subject = await kernel(stack, 'GET', `/v1/subjects/${showcase.workId}/threads`, {
-    query: { place: globalContext, kind: 'discussion', limit: '20' },
+    query: { place: realmId, kind: 'discussion', limit: '20' },
   });
   if (subject.status === 200 && pageContains(subject.value, created.threadId))
     throw new Error('subject threads disclosed the revoked thread');
-  const authorActivity = author.accountId
-    ? await kernel(stack, 'GET', `/v1/accounts/${author.accountId}/threads`, {
-        bearer: author.bearer,
+  const authorActivity = developer.accountId
+    ? await kernel(stack, 'GET', `/v1/accounts/${developer.accountId}/threads`, {
+        bearer: developer.bearer,
         query: { kind: 'discussion', limit: '20' },
       })
     : { status: 0, value: {} };
   if (authorActivity.status === 200 && pageContains(authorActivity.value, created.threadId))
     throw new Error('author activity disclosed the revoked thread');
   return {
-    boardId,
+    realmId,
     threadId: created.threadId,
     baseline: (baseline.thread as Json | undefined)?.id ?? created.threadId,
     afterThread: afterThread.status,
@@ -1657,7 +1571,7 @@ async function walkEditHistoryReturn(context: WalkContext): Promise<Json> {
   const created = await createPublishedThread(
     stack,
     member,
-    community.boardId,
+    community.realmId,
     showcase.workId,
     'Edit history return',
     'Opening body before the captured return edit.',
@@ -1665,7 +1579,7 @@ async function walkEditHistoryReturn(context: WalkContext): Promise<Json> {
   const revised = requireStatus(
     await kernel(stack, 'POST', `/v1/posts/${created.postId}/revisions`, {
       bearer: member.bearer,
-      body: { body: fromPlainText('Edited body after Board inspection.'), licence: 'CC-BY-4.0' },
+      body: { body: fromPlainText('Edited body after Realm inspection.'), licence: 'CC-BY-4.0' },
       ifMatch: created.revisionId,
     }),
     'return edit',
@@ -1722,7 +1636,7 @@ async function walkTakedownErasure(context: WalkContext): Promise<Json> {
   const created = await createPublishedThread(
     stack,
     author,
-    community.boardId,
+    community.realmId,
     showcase.workId,
     'Synchronous point erasure',
     'Author point that will be erased.',
@@ -1753,7 +1667,7 @@ async function walkAuthorErasure(context: WalkContext): Promise<Json> {
   const created = await createPublishedThread(
     stack,
     author,
-    community.boardId,
+    community.realmId,
     showcase.workId,
     'Bounded author erasure walk',
     'This thread exists so author erasure can make bounded progress.',
@@ -1871,7 +1785,7 @@ async function walkBrowser(context: WalkContext, rows: RowResult[]): Promise<Jso
     );
     await signInThroughIssuer(signed, context.stack, context.member.email, context.member.password);
     await signed.locator('main').waitFor({ state: 'visible', timeout: 60_000 });
-    const composer = `${context.stack.web}/en/audiences/${context.community.boardId}/new?subject=${encodeURIComponent(context.showcase.workId)}&returnTo=${encodeURIComponent(`/en/subjects/${context.showcase.workId}`)}`;
+    const composer = `${context.stack.web}/en/subjects/${context.showcase.workId}/publish/${context.community.realmId}/discussion`;
     const compose = await signed.goto(composer, { waitUntil: 'domcontentloaded', timeout: 180_000 });
     await signed.locator('main').waitFor({ state: 'visible', timeout: 60_000 });
     const heading = await signed.locator('h1').first().textContent();
@@ -2031,7 +1945,7 @@ async function main(): Promise<void> {
     if (joined.status === 202 || joined.status === 200)
       await waitForMembership(stack, community.realmId, person.bearer);
   }
-  const protectedBoardId = await createProtectedBoard(stack, developer);
+  const protectedRealmId = await createWalkRealm(stack, developer, 'Protected Content walk Realm', 'protected');
   const context: WalkContext = {
     stack,
     developer,
@@ -2043,7 +1957,7 @@ async function main(): Promise<void> {
     reviewer,
     showcase,
     community,
-    protectedBoardId,
+    protectedRealmId,
   };
   const rows: RowResult[] = [];
   try {

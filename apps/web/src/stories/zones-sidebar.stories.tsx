@@ -87,7 +87,7 @@ function prepareSidebarFixture() {
           realms: [
             {
               realmId: realm.realmId,
-              spaceId: realm.spaceId,
+
               name: realm.title,
               description: realm.summary,
               avatar: null,

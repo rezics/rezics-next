@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { ExactRevision, ExactRevisionState } from '../../threads/exact-revision';
 
 export const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
@@ -68,6 +69,7 @@ export const current: ThreadResponse = {
     licence: later.licence,
     subjectIds: [...later.subjectIds],
     boardId: selected.boardId,
+    placeId: PAGE_GLOBAL_CONTEXT,
     visibility: 'published',
     securityRevision: '1',
     availability: 'available',

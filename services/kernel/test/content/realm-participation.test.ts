@@ -183,22 +183,11 @@ async function grant(accountId: string, actions: string[]) {
   expect(result.response.status).toBe(201);
 }
 
-async function createSpace(title: string) {
-  const result = await call('POST', '/v1/spaces', {
-    bearer: owner.bearer,
-    key: crypto.randomUUID(),
-    body: { title, summary: `${title} summary` },
-  });
-  expect(result.response.status).toBe(201);
-  return result.value.space.spaceId as string;
-}
-
 async function createRealm(visibility: 'public' | 'protected', title: string): Promise<Realm> {
-  const spaceId = await createSpace(`${title} host`);
   const result = await call('POST', '/v1/realms', {
     bearer: owner.bearer,
     key: crypto.randomUUID(),
-    body: { spaceId, title, summary: `${title} summary`, visibility, contextId: GLOBAL_CONTEXT },
+    body: {  title, summary: `${title} summary`, visibility, contextId: GLOBAL_CONTEXT },
   });
   expect(result.response.status).toBe(201);
   return result.value.realm as Realm;
@@ -403,7 +392,7 @@ beforeAll(async () => {
   protectedNonmember = await person('realm_participation_content_protected_nonmember');
   await bootstrapGovernance(pool, governance.accountId);
   await bootstrapRelease(pool, bundledRelease);
-  await grant(owner.accountId, ['realm:create', 'space:create', 'subject:create']);
+  await grant(owner.accountId, ['realm:create',  'subject:create']);
   schemeId = await createSubject('skos:ConceptScheme');
   conceptId = await createSubject('skos:Concept', schemeId);
   publicRealm = await createRealm('public', 'Content participation public Realm');
@@ -735,8 +724,7 @@ test.serial('a content write has constant participation cost as unrelated Realms
     hotPartition: partitionOf(growthRoute),
     hotShare: 1,
     rows({ ordinal }) {
-      const spaceId = newId(growthRoute);
-      const spaceRevisionId = newId(growthRoute);
+
       const realmId = newId(growthRoute);
       const realmRevisionId = newId(growthRoute);
       const threadId = newId(growthRoute);
@@ -865,33 +853,12 @@ test.serial('a content write has constant participation cost as unrelated Realms
           valid: '[2020-01-01 00:00:00+00,infinity)',
           transaction_id: transactionId,
         })),
-        'community.space': [
-          {
-            route: growthRoute,
-            space_id: spaceId,
-            state: 'active',
-            head_revision_id: spaceRevisionId,
-            created_at: at,
-            creator: syntheticAccount,
-          },
-        ],
-        'community.space_revision': [
-          {
-            route: growthRoute,
-            space_id: spaceId,
-            revision_id: spaceRevisionId,
-            predecessor: null,
-            title: `Neighbour host ${ordinal}`,
-            summary: '',
-            created_at: at,
-            author: syntheticAccount,
-          },
-        ],
+
         'community.realm': [
           {
             route: growthRoute,
             realm_id: realmId,
-            space_id: spaceId,
+
             state: 'active',
             visibility: 'public',
             context_id: GLOBAL_CONTEXT,

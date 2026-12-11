@@ -186,7 +186,7 @@ function homeOf(id: string): number | null {
 /**
  * Observe one exact target through current anonymous public eligibility. Only
  * chapters can use exact Book-scoped consent. Record every native
- * home whose state can close the proof: source, account, Board, Realm and Space.
+ * home whose state can close the proof: source, account, Board, Realm.
  * The caller must have captured its fixed home vector before calling this.
  */
 export async function observeHostedPublicationActivationTarget(
@@ -322,18 +322,13 @@ async function publicationAuthorityHomes(
     if (realmRoute === null) return null;
     const realm = (
       await snapshot(deps, realmId, context, (client) =>
-        client.query<{ space_id: string }>('SELECT space_id FROM community.realm WHERE route=$1 AND realm_id=$2', [
-          realmRoute,
-          realmId,
-        ]),
+        client.query('SELECT 1 FROM community.realm WHERE route=$1 AND realm_id=$2', [realmRoute, realmId]),
       )
     ).value.rows[0];
     if (!realm) return null;
-    for (const identity of [realmId, realm.space_id]) {
-      const home = homeOf(identity);
-      if (home === null) return null;
-      homes.add(home);
-    }
+    const home = homeOf(realmId);
+    if (home === null) return null;
+    homes.add(home);
   }
   return [...homes].sort((a, b) => a - b);
 }

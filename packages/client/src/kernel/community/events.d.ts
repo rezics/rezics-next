@@ -1,15 +1,15 @@
 import { Type } from 'typebox';
 /** Closed community event catalogue. Envelope identity and ordering belong to the kernel. */
 export declare function COMMUNITY_EVENTS(): {
-    readonly "com.rezics.community.space-discovery.invalidated.v1": Type.TObject<{
+    readonly "com.rezics.community.realm-discovery.invalidated.v1": Type.TObject<{
         target: Type.TUnion<[Type.TObject<{
-            kind: Type.TLiteral<"context" | "media" | "space">;
+            kind: Type.TLiteral<"context" | "media" | "realm">;
             id: Type.TString;
         }>, Type.TObject<{
-            kind: Type.TLiteral<"context" | "media" | "space">;
+            kind: Type.TLiteral<"context" | "media" | "realm">;
             id: Type.TString;
         }>, Type.TObject<{
-            kind: Type.TLiteral<"context" | "media" | "space">;
+            kind: Type.TLiteral<"context" | "media" | "realm">;
             id: Type.TString;
         }>, Type.TObject<{
             kind: Type.TLiteral<"source-fence">;
@@ -36,24 +36,8 @@ export declare function COMMUNITY_EVENTS(): {
         realmId: Type.TString;
         realmEpoch: Type.TString;
     }>;
-    readonly 'com.rezics.community.space.removed.v1': Type.TObject<{
-        kind: Type.TLiteral<"realm" | "space">;
-        id: Type.TString;
-        state: Type.TLiteral<"active" | "removed">;
-        headRevisionId: Type.TString;
-        version: Type.TString;
-        at: Type.TString;
-    }>;
-    readonly 'com.rezics.community.space.restored.v1': Type.TObject<{
-        kind: Type.TLiteral<"realm" | "space">;
-        id: Type.TString;
-        state: Type.TLiteral<"active" | "removed">;
-        headRevisionId: Type.TString;
-        version: Type.TString;
-        at: Type.TString;
-    }>;
     readonly 'com.rezics.community.realm.removed.v1': Type.TObject<{
-        kind: Type.TLiteral<"realm" | "space">;
+        kind: Type.TLiteral<"realm">;
         id: Type.TString;
         state: Type.TLiteral<"active" | "removed">;
         headRevisionId: Type.TString;
@@ -61,7 +45,7 @@ export declare function COMMUNITY_EVENTS(): {
         at: Type.TString;
     }>;
     readonly 'com.rezics.community.realm.restored.v1': Type.TObject<{
-        kind: Type.TLiteral<"realm" | "space">;
+        kind: Type.TLiteral<"realm">;
         id: Type.TString;
         state: Type.TLiteral<"active" | "removed">;
         headRevisionId: Type.TString;
@@ -112,41 +96,33 @@ export declare function COMMUNITY_EVENTS(): {
         accountId: Type.TString;
         found: Type.TInteger;
     }>;
-    readonly 'com.rezics.community.space.created.v1': Type.TObject<{
-        spaceId: Type.TString;
-        revisionId: Type.TString;
-    }>;
-    readonly 'com.rezics.community.space.updated.v1': Type.TObject<{
-        spaceId: Type.TString;
-        revisionId: Type.TString;
-    }>;
-    readonly 'com.rezics.community.space.address-claim-pending.v1': Type.TObject<{
-        spaceId: Type.TString;
+    readonly 'com.rezics.community.realm.address-claim-pending.v1': Type.TObject<{
+        realmId: Type.TString;
         address: Type.TString;
     }>;
-    readonly 'com.rezics.community.space.address-claim-accepted.v1': Type.TUnion<[Type.TObject<{
-        spaceId: Type.TString;
+    readonly 'com.rezics.community.realm.address-claim-accepted.v1': Type.TUnion<[Type.TObject<{
+        realmId: Type.TString;
         address: Type.TString;
     }>, Type.TObject<{
-        spaceId: Type.TString;
+        realmId: Type.TString;
         revisionId: Type.TString;
         address: Type.TString;
     }>]>;
-    readonly 'com.rezics.community.space.address-changed.v1': Type.TObject<{
-        spaceId: Type.TString;
+    readonly 'com.rezics.community.realm.address-changed.v1': Type.TObject<{
+        realmId: Type.TString;
         revisionId: Type.TString;
         address: Type.TString;
     }>;
-    readonly 'com.rezics.community.space.address-activated.v1': Type.TObject<{
-        spaceId: Type.TString;
+    readonly 'com.rezics.community.realm.address-activated.v1': Type.TObject<{
+        realmId: Type.TString;
         address: Type.TString;
     }>;
-    readonly 'com.rezics.community.space.address-reservation-skipped.v1': Type.TObject<{
-        spaceId: Type.TString;
+    readonly 'com.rezics.community.realm.address-reservation-skipped.v1': Type.TObject<{
+        realmId: Type.TString;
         address: Type.TString;
     }>;
-    readonly 'com.rezics.community.space.address-reserved.v1': Type.TObject<{
-        spaceId: Type.TString;
+    readonly 'com.rezics.community.realm.address-reserved.v1': Type.TObject<{
+        realmId: Type.TString;
         address: Type.TString;
     }>;
     readonly 'com.rezics.community.realm.claim-requested.v1': Type.TObject<{

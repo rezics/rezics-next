@@ -73,8 +73,7 @@ const active = (realm: Realm, realmId: string) =>
 const sameBinding = (before: Realm, final: Realm) =>
   active(final, before.realmId) &&
   final.headRevisionId === before.headRevisionId &&
-  final.contextId === before.contextId &&
-  final.spaceId === before.spaceId;
+  final.contextId === before.contextId;
 const concealed = (status: number) => [401, 403, 404].includes(status);
 
 function rulesSummary(value: { postId: string; revisionId: string; body: DocumentSnapshot }): RealmRulesSummary {
@@ -88,7 +87,7 @@ function rulesSummary(value: { postId: string; revisionId: string; body: Documen
   };
 }
 
-/** One Realm, one viewer-actions batch, its native Space presentation, and the original final Realm binding. */
+/** One Realm, one viewer-actions batch, its native presentation, and the original final Realm binding. */
 export async function readRealmAppearance(
   client: KernelClient,
   authorization: string | null,
@@ -117,23 +116,16 @@ export async function readRealmAppearance(
       const final = await client.realms({ realmId }).get(auth);
       return { kind: !final.error && sameBinding(before.data.realm, final.data.realm) ? 'unavailable' : 'hidden' };
     }
-    const home = await client.spaces({ spaceId: before.data.realm.spaceId }).get(auth);
+    const home = await client.realms({ realmId }).presentation.get(auth);
     if (home.error) return { kind: concealed(home.status) ? 'hidden' : 'unavailable' };
     const source = boardCommunitySource({ realmId, ...{ community: home.data.community } });
     const final = await client.realms({ realmId }).get(auth);
     if (final.error) return { kind: concealed(final.status) ? 'hidden' : 'unavailable' };
-    if (
-      !sameBinding(before.data.realm, final.data.realm) ||
-      home.data.space.state !== 'active' ||
-      home.data.space.spaceId !== final.data.realm.spaceId ||
-      home.data.space.realmId !== realmId
-    )
-      return { kind: 'hidden' };
+    if (!sameBinding(before.data.realm, final.data.realm)) return { kind: 'hidden' };
     if (!source || source.state !== 'available') return { kind: 'unavailable' };
     const community = source.value;
     const current = final.data.realm;
     if (
-      community.spaceId !== current.spaceId ||
       community.contextId !== current.contextId ||
       community.name !== current.title ||
       community.description !== current.summary

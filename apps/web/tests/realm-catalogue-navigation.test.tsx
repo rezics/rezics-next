@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { act, createContext, useContext, useMemo } from 'react';
 import type { Root } from 'react-dom/client';
 import * as start from '../.storybook/react-start';
-import type { SpacePageData } from '../src/community/space';
+import type { RealmPageData } from '../src/community/realm-page-model';
 import { searchLoaderDeps } from '../src/search/search-params';
 import { searchOverlayAt } from '../src/search/search-overlay-address';
 import { parseSearch, stringifySearch } from '../src/router-search';
@@ -12,7 +12,7 @@ import type { HeaderSearchPreset } from '../src/search/header-search/types';
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://site.test/en/spaces/reading' });
+const window = new Window({ url: 'https://site.test/en/realms/by-address/reading' });
 const globals = {
   window,
   document: window.document,
@@ -49,9 +49,9 @@ mock.module('../src/library/follow-target-control', () => ({ FollowTargetControl
 mock.module('../src/community/realm-membership', () => ({ RealmMembership: () => null }));
 mock.module('../src/community/realm-bans-panel', () => ({ RealmBansPanel: () => null }));
 mock.module('../src/community/realm-presentation-panel', () => ({ RealmAppearancePanel: () => null }));
-mock.module('../src/community/space-setup-page', () => ({
-  SpaceSetupEntry: () => null,
-  useSpaceSetupRead: () => null,
+mock.module('../src/community/realm-setup-page', () => ({
+  RealmSetupEntry: () => null,
+  useRealmSetupRead: () => null,
 }));
 let claimRead: ((read: unknown) => void) | undefined;
 mock.module('../src/community/realm-claim-panel', () => ({
@@ -77,20 +77,19 @@ const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet,
   await import('@tanstack/react-router');
 const { sessionQuery } = await import('../src/session/query');
 const { RecentSearchBinding } = await import('../src/session/recent-search-binding');
-const { SpacePage } = await import('../src/session/community-application');
+const { RealmPage } = await import('../src/session/community-application');
 const { RealmCatalogueCurrent } = await import('../src/community/realm-catalogue-current');
 const { HeaderSearchPresetProvider, useHeaderSearchPreset } = await import('../src/search/header-search/preset');
 const { ShellSearch } = await import('../src/search/header-search/shell-search');
-const { SpacePageLifetimeHost, captureSpacePageAdmission, bindSpacePageResult } =
-  await import('../src/community/space-page-lifetime');
+const { RealmPageLifetimeHost, captureRealmPageAdmission, bindRealmPageResult } =
+  await import('../src/community/realm-page-lifetime');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale: originalGetLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const actor = { state: 'signed-in' as const, subject: id(8), csrfToken: 'credential-one' };
-function page(size = 1, realmId = id(2)): SpacePageData {
+function page(size = 1, realmId = id(2)): RealmPageData {
   return {
-    space: { id: id(1), title: 'A stable Space', summary: 'An independent address' },
     realm: {
       id: realmId,
       title: 'Reading community',
@@ -113,17 +112,17 @@ function page(size = 1, realmId = id(2)): SpacePageData {
 let client: InstanceType<typeof QueryClient>;
 let root: Root | undefined;
 let host: HTMLElement;
-let current: { page: SpacePageData; locale: 'en' | 'de'; epoch: number };
+let current: { page: RealmPageData; locale: 'en' | 'de'; epoch: number };
 const Context = createContext<typeof current | null>(null);
 function Community() {
   const value = useContext(Context)!;
   const admission = useMemo(() => {
-    const captured = captureSpacePageAdmission(client, {
-      target: { kind: 'space', address: 'reading' },
+    const captured = captureRealmPageAdmission(client, {
+      target: { kind: 'address', address: 'reading' },
       locale: value.locale,
       credentialMode: value.page.realm?.credentialMode ?? 'anonymous',
     });
-    const bound = bindSpacePageResult(
+    const bound = bindRealmPageResult(
       value.page,
       captured,
       value.page.realm?.credentialMode === 'session'
@@ -134,15 +133,15 @@ function Community() {
     return bound;
   }, [value.page, value.locale, value.epoch]);
   return (
-    <SpacePageLifetimeHost
+    <RealmPageLifetimeHost
       page={value.page}
       admission={admission}
-      target={{ kind: 'space', address: 'reading' }}
+      target={{ kind: 'address', address: 'reading' }}
       locale={value.locale}
       credentialMode={value.page.realm?.credentialMode ?? 'anonymous'}
     >
-      <SpacePage page={value.page} />
-    </SpacePageLifetimeHost>
+      <RealmPage page={value.page} />
+    </RealmPageLifetimeHost>
   );
 }
 let currentPreset: HeaderSearchPreset | undefined;
@@ -162,7 +161,7 @@ const rootRoute = createRootRoute({
 });
 const communityRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: '/en/spaces/$address',
+  path: '/en/realms/by-address/$address',
   component: Community,
 });
 const routeTree = rootRoute.addChildren([communityRoute]);
@@ -191,7 +190,7 @@ function render() {
     </Context.Provider>,
   );
 }
-async function mount(value = page(), signedIn = false, initialHref = '/en/spaces/reading') {
+async function mount(value = page(), signedIn = false, initialHref = '/en/realms/by-address/reading') {
   setBrowserLocale('en');
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(
@@ -209,7 +208,7 @@ async function mount(value = page(), signedIn = false, initialHref = '/en/spaces
     await tick();
   });
 }
-async function replace(value: SpacePageData, locale: 'en' | 'de' = 'en') {
+async function replace(value: RealmPageData, locale: 'en' | 'de' = 'en') {
   setBrowserLocale(locale);
   current = { page: value, locale, epoch: current.epoch + 1 };
   await act(async () => {
@@ -277,7 +276,7 @@ test('production composition keeps the shelves and rating link distinct and hand
   expect(region().querySelectorAll('a')).toHaveLength(2);
   expect(region().querySelectorAll('a')[1]!.href).toBe(browse().href);
   const browseAddress = new URL(browse().href);
-  expect(browseAddress.pathname).toBe('/en/spaces/reading');
+  expect(browseAddress.pathname).toBe('/en/realms/by-address/reading');
   const browseState = searchLoaderDeps(parseSearch(searchOverlayAt(browseAddress.href)!.search));
   expect(browseState.resourceScope).toEqual({ kind: 'realm', id: id(2) });
   expect(browseState.ratingPopulation).toBeUndefined();
@@ -293,7 +292,7 @@ test('production composition keeps the shelves and rating link distinct and hand
     expect(cancelled(form(), 'submit')).toBe(true);
     await tick();
   });
-  expect(router.state.location.pathname).toBe('/en/spaces/reading');
+  expect(router.state.location.pathname).toBe('/en/realms/by-address/reading');
   const overlay = searchOverlayAt(router.state.location.publicHref);
   expect(overlay).toBeDefined();
   expect(searchLoaderDeps(parseSearch(overlay!.search))).toMatchObject({
@@ -310,7 +309,7 @@ test('production composition keeps the shelves and rating link distinct and hand
 });
 
 test('closing a directly opened Book search returns to the addressed community shelf', async () => {
-  const shelf = '/en/spaces/reading?node=publications&cursor=shelf%2Btwo';
+  const shelf = '/en/realms/by-address/reading?node=publications&cursor=shelf%2Btwo';
   await mount(page(), false, shelf + '#search-filters?q=Prince&type=schema%3ABook');
   const panel = host.querySelector<HTMLElement>('[data-search-overlay-panel]')!;
   expect(formRequest()).toMatchObject({ query: 'Prince', type: 'schema:Book' });
@@ -324,7 +323,7 @@ test('closing a directly opened Book search returns to the addressed community s
 });
 
 test('shared Catalogue links keep their view through Browse and header Search', async () => {
-  const shared = '/en/spaces/reading?node=publications&cursor=shelf%2Btwo#realm-catalogue-works';
+  const shared = '/en/realms/by-address/reading?node=publications&cursor=shelf%2Btwo#realm-catalogue-works';
   await mount(page(), false, shared);
   const expectCatalogueOverlay = () => {
     const address = new URL(router.state.location.publicHref, 'https://site.test');
@@ -362,7 +361,7 @@ test('shared Catalogue links keep their view through Browse and header Search', 
 });
 
 test('Escape returns a search launched from a community section to its original anchor', async () => {
-  const section = '/en/spaces/reading?node=publications#realm-published-heading';
+  const section = '/en/realms/by-address/reading?node=publications#realm-published-heading';
   await mount(page(), false, section);
   await query('Prince');
   await act(async () => {
@@ -410,7 +409,7 @@ test('read, Realm, route and locale replacements retire the old scoped entry and
     expect(previous.isCurrent?.()).toBe(true);
     if (replacement === 'route')
       await act(async () => {
-        await router.navigate({ to: '/en/spaces/$address', params: { address: 'different' } });
+        await router.navigate({ to: '/en/realms/by-address/$address', params: { address: 'different' } });
         await tick();
       });
     else await replace(page(1, replacement === 'realm' ? id(3) : id(2)), replacement === 'locale' ? 'de' : 'en');
@@ -419,7 +418,7 @@ test('read, Realm, route and locale replacements retire the old scoped entry and
     expect(currentPreset?.isCurrent?.()).toBe(true);
     expect(formRequest().resourceScope).toEqual({ kind: 'realm', id: current.page.realm!.id });
   }
-  expect(new URL(browse().href).pathname).toBe('/en/spaces/different');
+  expect(new URL(browse().href).pathname).toBe('/en/realms/by-address/different');
   expect(new URL(form().action).pathname).toBe('/de/search');
 });
 
@@ -484,7 +483,7 @@ test('observed account, same-account credential, readiness and equal session rep
     expect(previous.isCurrent?.()).toBe(false);
     expect(currentPreset).toBeUndefined();
     expect(formRequest().resourceScope).toBeUndefined();
-    expect(router.state.location.pathname).toBe('/en/spaces/reading');
+    expect(router.state.location.pathname).toBe('/en/realms/by-address/reading');
     await act(async () => {
       client.setQueryData(sessionQuery.queryKey, actor);
     });

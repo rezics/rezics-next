@@ -5,12 +5,10 @@ import { ContainerLifecycleControls } from '../../../community/container-lifecyc
 import type { ContainerLifecycleAdapter } from '../../../community/container-lifecycle';
 import { localizeHref } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
-import { SpacePage } from '../../../session/community-application';
-import type { SpacePageData } from '../../../community/space';
+import { RealmPage } from '../../../session/community-application';
+import type { RealmPageData } from '../../../community/realm-page-model';
 import { AppShell } from '../../../shell/shell';
-import space from '../../../kernel/recorded/space.json';
 import realm from '../../../kernel/recorded/realm.json';
-import boards from '../../../kernel/recorded/realm-boards.json';
 import { PatternStory } from '../../page';
 import {
   exampleTarget,
@@ -21,8 +19,7 @@ import {
 } from './container-lifecycle-example';
 import { removeAndRestore } from './container-lifecycle-controls.stories';
 
-const page: SpacePageData = {
-  space: { id: space.space.spaceId, title: space.space.title, summary: space.space.summary },
+const page: RealmPageData = {
   realm: {
     id: realm.realm.realmId,
     title: realm.realm.title,
@@ -30,20 +27,14 @@ const page: SpacePageData = {
     visibility: 'public',
     viewer: null,
     published: [],
-    boards: boards.items.map((board) => ({
-      id: board.id,
-      title: board.title,
-      purpose: 'discussion',
-      visibility: 'published',
-    })),
   },
 };
 function Example() {
   const adapter = useMemo(() => lifecycleExampleAdapter('active'), []);
   return (
-    <PatternStory visitor="Signed In" path="/spaces/quiet-novel-club">
+    <PatternStory visitor="Signed In" path="/realms/by-address/quiet-novel-club">
       <AppShell>
-        <SpacePage page={page} lifecycleAdapter={adapter} />
+        <RealmPage page={page} lifecycleAdapter={adapter} />
       </AppShell>
     </PatternStory>
   );

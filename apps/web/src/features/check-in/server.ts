@@ -4,13 +4,13 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
 import { readWithin } from '../../kernel/read-deadline';
 import type { SessionEnv } from '../../session/client';
-import { checkInSpaceId, checkInSubjectId } from './address';
+import { checkInRealmId, checkInSubjectId } from './address';
 
-export type CheckInScope = { kind: 'global' } | { kind: 'space'; spaceId: string };
+export type CheckInScope = { kind: 'global' } | { kind: 'realm'; realmId: string };
 type CheckIn = { day: string; checkedIn: boolean };
 type CheckInXp = {
   progress: { version: 1; totalXp: number; level: number; nextLevelXp: number | null };
-  task: { id: 'catalogue_adoption' | 'space_publication'; completed: boolean };
+  task: { id: 'catalogue_adoption' | 'realm_publication'; completed: boolean };
 };
 type ReadFailure = { kind: 'denied' | 'unavailable' };
 export type CheckInRead = ({ kind: 'ready'; xp: CheckInXp | null; xpUnavailable: boolean } & CheckIn) | ReadFailure;
@@ -21,10 +21,10 @@ export type CheckInXpActivity = { day: string; xpDelta: number } & (
 export type CheckInXpHistory = { kind: 'ready'; rows: CheckInXpActivity[] } | ReadFailure;
 export type CheckInAction = { kind: 'check-in' } | { kind: 'claim'; subjectId: string };
 export type CheckInResult = { kind: 'complete' | 'ineligible' } | ReadFailure;
-type CheckInSpace = { id: string; name: string };
-export type CheckInSpaceRead = { kind: 'ready'; space: CheckInSpace } | ReadFailure;
-export type CheckInSpaces =
-  | { kind: 'ready'; spaces: CheckInSpace[]; next: string | null }
+type CheckInRealm = { id: string; name: string };
+export type CheckInRealmRead = { kind: 'ready'; realm: CheckInRealm } | ReadFailure;
+export type CheckInRealms =
+  | { kind: 'ready'; realms: CheckInRealm[]; next: string | null }
   | { kind: 'restart' }
   | ReadFailure;
 
@@ -42,8 +42,8 @@ function parseViewer(value: unknown): { subject: string; scope: CheckInScope } {
   const scope = fields(input.scope);
   if (typeof subject !== 'string' || !subject || subject.length > 256) throw new Error('Invalid check-in viewer');
   if (scope.kind === 'global') return { subject, scope: { kind: 'global' } };
-  const spaceId = checkInSpaceId(scope.spaceId);
-  if (scope.kind === 'space' && spaceId) return { subject, scope: { kind: 'space', spaceId } };
+  const realmId = checkInRealmId(scope.realmId);
+  if (scope.kind === 'realm' && realmId) return { subject, scope: { kind: 'realm', realmId } };
   throw new Error('Invalid check-in scope');
 }
 
@@ -65,7 +65,7 @@ async function authorize(expected: string, write = false) {
 
 // Nested Eden routes are callable proxies. Keep selection synchronous so await cannot invoke their then property.
 function scopeClient({ checkIn }: KernelClient, scope: CheckInScope) {
-  return scope.kind === 'global' ? checkIn.global : checkIn.spaces({ spaceId: scope.spaceId });
+  return scope.kind === 'global' ? checkIn.global : checkIn.realms({ realmId: scope.realmId });
 }
 
 function failure(status: number): ReadFailure {
@@ -78,29 +78,20 @@ function requestFailure(error: unknown): ReadFailure {
 
 export async function readCheckInMembership(
   client: KernelClient,
-  spaceId: string,
+  realmId: string,
   signal: AbortSignal,
-): Promise<CheckInSpaceRead> {
+): Promise<CheckInRealmRead> {
   try {
     const result = await readWithin(
-      (fetchSignal) => client.spaces({ spaceId }).get({ fetch: { signal: fetchSignal, cache: 'no-store' } }),
+      (fetchSignal) =>
+        client.realms({ realmId }).presentation.get({ fetch: { signal: fetchSignal, cache: 'no-store' } }),
       signal,
       readDeadline,
     );
     if (result.error || !result.data) return failure(result.status);
-    const { space, community } = result.data;
-    if (
-      space.spaceId !== spaceId ||
-      space.state !== 'active' ||
-      space.realmId === null ||
-      community === null ||
-      community.spaceId !== spaceId ||
-      community.realmId !== space.realmId ||
-      community.join.membership !== 'member'
-    ) {
-      return { kind: 'denied' };
-    }
-    return { kind: 'ready', space: { id: spaceId, name: community.name } };
+    const { community } = result.data;
+    if (community.realmId !== realmId || community.join.membership !== 'member') return { kind: 'denied' };
+    return { kind: 'ready', realm: { id: realmId, name: community.name } };
   } catch (error) {
     return requestFailure(error);
   }
@@ -111,18 +102,18 @@ export async function readCheckInScope(
   scope: CheckInScope,
   signal: AbortSignal,
 ): Promise<CheckInRead> {
-  if (scope.kind === 'space') {
-    const membership = await readCheckInMembership(client, scope.spaceId, signal);
+  if (scope.kind === 'realm') {
+    const membership = await readCheckInMembership(client, scope.realmId, signal);
     if (membership.kind !== 'ready') return membership;
   }
   const route = scopeClient(client, scope);
   // A failed XP read cannot hide independent attendance.
   const xpRead = readWithin(
     async (fetchSignal) => {
-      if (scope.kind === 'space') {
+      if (scope.kind === 'realm') {
         const exposure = await client.platform.exposure.get({ fetch: { signal: fetchSignal, cache: 'no-store' } });
         if (exposure.error || !exposure.data) return failure(exposure.status);
-        if (!exposure.data.admitted.includes('checkin_space_xp')) return { kind: 'denied' as const };
+        if (!exposure.data.admitted.includes('checkin_realm_xp')) return { kind: 'denied' as const };
       }
       const xp = await route.xp.get({ fetch: { signal: fetchSignal } });
       return xp.error || !xp.data ? failure(xp.status) : { kind: 'ready' as const, data: xp.data };
@@ -147,8 +138,8 @@ export async function submitCheckInScope(
   action: CheckInAction,
   signal: AbortSignal,
 ): Promise<CheckInResult> {
-  if (scope.kind === 'space') {
-    const membership = await readCheckInMembership(client, scope.spaceId, signal);
+  if (scope.kind === 'realm') {
+    const membership = await readCheckInMembership(client, scope.realmId, signal);
     if (membership.kind !== 'ready') return membership;
   }
   const route = scopeClient(client, scope);
@@ -176,8 +167,8 @@ export async function readCheckInScopeXpHistory(
   scope: CheckInScope,
   signal: AbortSignal,
 ): Promise<CheckInXpHistory> {
-  if (scope.kind === 'space') {
-    const membership = await readCheckInMembership(client, scope.spaceId, signal);
+  if (scope.kind === 'realm') {
+    const membership = await readCheckInMembership(client, scope.realmId, signal);
     if (membership.kind !== 'ready') return membership;
   }
   const route = scopeClient(client, scope);
@@ -252,35 +243,35 @@ export const submitCheckIn = createServerFn({ method: 'POST' })
     }
   });
 
-export const readCheckInSpace = createServerFn({ method: 'GET' })
+export const readCheckInRealm = createServerFn({ method: 'GET' })
   .validator((value: unknown) => {
-    const { subject, spaceId } = fields(value);
-    const id = checkInSpaceId(spaceId);
+    const { subject, realmId } = fields(value);
+    const id = checkInRealmId(realmId);
     if (typeof subject !== 'string' || !subject || subject.length > 256 || !id)
-      throw new Error('Invalid Space check-in reader');
-    return { subject, spaceId: id };
+      throw new Error('Invalid Realm check-in reader');
+    return { subject, realmId: id };
   })
-  .handler(async ({ data }): Promise<CheckInSpaceRead> => {
+  .handler(async ({ data }): Promise<CheckInRealmRead> => {
     try {
       const reader = await authorize(data.subject);
       if (!reader) return { kind: 'denied' };
       const { kernelClient } = await import('../../kernel/client');
-      return await readCheckInMembership(kernelClient(undefined, reader.credential), data.spaceId, reader.signal);
+      return await readCheckInMembership(kernelClient(undefined, reader.credential), data.realmId, reader.signal);
     } catch (error) {
       return requestFailure(error);
     }
   });
 
-export const readCheckInSpaces = createServerFn({ method: 'GET' })
+export const readCheckInRealms = createServerFn({ method: 'GET' })
   .validator((value: unknown) => {
     const { subject, cursor } = fields(value);
     if (typeof subject !== 'string' || !subject || subject.length > 256) throw new Error('Invalid check-in viewer');
     if (cursor !== undefined && (typeof cursor !== 'string' || !cursor || cursor.length > 4096)) {
-      throw new Error('Invalid Space cursor');
+      throw new Error('Invalid Realm cursor');
     }
     return { subject, cursor };
   })
-  .handler(async ({ data }): Promise<CheckInSpaces> => {
+  .handler(async ({ data }): Promise<CheckInRealms> => {
     try {
       const reader = await authorize(data.subject);
       if (!reader) return { kind: 'denied' };
@@ -296,12 +287,12 @@ export const readCheckInSpaces = createServerFn({ method: 'GET' })
         if (data.cursor && (page.status === 400 || page.status === 409)) return { kind: 'restart' };
         return failure(page.status);
       }
-      const spaces = new Map<string, { id: string; name: string }>();
+      const realms = new Map<string, { id: string; name: string }>();
       for (const item of page.data.items) {
-        const id = item.current.spaceId;
-        if (!spaces.has(id)) spaces.set(id, { id, name: item.name });
+        const id = item.realmId;
+        if (!realms.has(id)) realms.set(id, { id, name: item.name });
       }
-      return { kind: 'ready', spaces: [...spaces.values()], next: page.data.next };
+      return { kind: 'ready', realms: [...realms.values()], next: page.data.next };
     } catch {
       return { kind: 'unavailable' };
     }

@@ -7,7 +7,6 @@ import type { ScopeEvidenceHost, ScopeEvidenceObservation } from '../contract/in
 type Dependencies = Readonly<{ pool: Pool; access: Access }>;
 type Context = Readonly<{ actor: Actor; deadline: number; work: AccessWorkAccounting }>;
 import { realmReadEligibility } from '../realm-read.ts';
-import { spaceReadEligibility } from '../space-read.ts';
 import { realmReadBanAccounts } from '../eligibility-access-work.ts';
 import bindingRead from '../container-lifecycle-binding.sql';
 import bansRead from '../read-ban-current.sql';
@@ -23,15 +22,14 @@ async function prepareAccess(
   dependencies: Dependencies,
   context: Context,
   id: string,
-  action: 'realm:read' | 'space:read',
 ): Promise<AccessCheck> {
   const identity = { id, route: route(id) };
-  const eligibility = action === 'realm:read' ? realmReadEligibility(identity) : spaceReadEligibility(identity);
+  const eligibility = realmReadEligibility(identity);
   if (!dependencies.access.prepare) context.work.unavailable('Content Realm Subject native Access preparation');
   const check = await accessCheck(
     dependencies.access,
     context.actor,
-    action,
+    'realm:read',
     { ...identity, eligibility },
     {
       pool: dependencies.pool,
@@ -39,7 +37,7 @@ async function prepareAccess(
       work: context.work,
     },
   );
-  if (!check.work) context.work.unavailable(`Content Realm Subject ${action} native work producer`);
+  if (!check.work) context.work.unavailable('Content Realm Subject realm:read native work producer');
   return check;
 }
 
@@ -51,14 +49,13 @@ export function createRealmScopeEvidence<A>(host: ScopeEvidenceHost<Dependencies
     realmId: string,
     context: Context,
   ): Promise<ScopeEvidenceObservation<A> | null> {
-    const realm = await prepareAccess(dependencies, context, realmId, 'realm:read');
+    const realm = await prepareAccess(dependencies, context, realmId);
     const parameters = { route: route(realmId), id: realmId, at: 'infinity', subject: null };
     const initial = await host.snapshot(dependencies, realmId, context, (client) =>
       host.point(client, 'parent.binding', bindingRead, parameters, 3),
     );
     if (!initial.value) return null;
     const parent: Binding = initial.value;
-    const space = await prepareAccess(dependencies, context, parent.space_id, 'space:read');
     const accounts = context.actor.kind === 'account' ? realmReadBanAccounts(context.actor) : [];
     const checked = await host.snapshot(dependencies, realmId, context, async (client) => {
       const current = await host.point(client, 'parent.binding', bindingRead, parameters, 3);
@@ -86,9 +83,6 @@ export function createRealmScopeEvidence<A>(host: ScopeEvidenceHost<Dependencies
       return true;
     });
     if (!checked.value) return null;
-    // Release the Realm home before the Space read, even when co-located.
-    const spaceChecked = await host.snapshot(dependencies, parent.space_id, context, (client) => space(client));
-    if (!spaceChecked.value) return null;
-    return { signature: host.hash(parent), anchors: [initial.anchor, checked.anchor, spaceChecked.anchor] };
+    return { signature: host.hash(parent), anchors: [initial.anchor, checked.anchor] };
   }
 }

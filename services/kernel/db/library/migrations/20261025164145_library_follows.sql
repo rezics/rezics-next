@@ -5,7 +5,7 @@ CREATE TABLE library.follow (
   route integer NOT NULL CHECK (route BETWEEN 0 AND 65535),
   account_id uuid NOT NULL,
   target_id uuid NOT NULL,
-  target_type text NOT NULL CHECK (target_type IN ('subject', 'collection', 'space')),
+  target_type text NOT NULL CHECK (target_type IN ('subject', 'collection', 'realm')),
   state text NOT NULL CHECK (state IN ('following', 'unfollowed')),
   reason text NOT NULL CHECK (reason IN ('explicit', 'library', 'membership')),
   created_at timestamptz NOT NULL,

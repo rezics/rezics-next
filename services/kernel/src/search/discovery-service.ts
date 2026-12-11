@@ -18,7 +18,7 @@ import {
 } from './collection-directory.ts';
 import type { DiscoveryOwnerMetadataSummary } from './discovery.ts';
 import type { PublicFilterSource } from '../semantic/index.ts';
-import type { SpaceSubjectPopulation } from '../content/feed-subject-scope.ts';
+import type { RealmSubjectPopulation } from '../content/feed-subject-scope.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { decodeDiscoveryCursor, decodeSearchCursor, encodeDiscoveryCursor, encodeSearchCursor } from './cursor.ts';
 import {
@@ -123,8 +123,8 @@ function selectedKindsForApplicability(filter: unknown): readonly string[] | nul
   return selected;
 }
 
-type DiscoveryContextWithSpace = DiscoveryReadContext & {
-  spacePopulation?: SpaceSubjectPopulation;
+type DiscoveryContextWithRealm = DiscoveryReadContext & {
+  realmPopulation?: RealmSubjectPopulation;
   conceptFilter?: ConceptFilterExecution;
 };
 type Principal = 'anonymous' | `account:${string}`;
@@ -430,13 +430,13 @@ function executeDiscoverySearch(
       admitted.text && admitted.textField === undefined
         ? compileMatchEvidence(compileText(admitted.text, { field: 'search_text', prefix: 't' }))
         : undefined;
-    const spacePopulation = (context as DiscoveryContextWithSpace).spacePopulation;
+    const realmPopulation = (context as DiscoveryContextWithRealm).realmPopulation;
     if (
-      (request.spaceId === undefined) !== (spacePopulation === undefined) ||
-      (spacePopulation && spacePopulation.observation.spaceId !== request.spaceId)
+      (request.realmId === undefined) !== (realmPopulation === undefined) ||
+      (realmPopulation && realmPopulation.observation.realmId !== request.realmId)
     )
       throw new ProblemError('dependency_unavailable');
-    let currentContext: DiscoveryContextWithSpace = { ...context };
+    let currentContext: DiscoveryContextWithRealm = { ...context };
     const directoryAfter: import('./cursor.ts').SearchSortValue[] = [];
     let directoryNextAfter: import('./cursor.ts').SearchSortValue[] | null = null;
     const kindDirectory = discoveryKindDirectory(registry);
@@ -459,7 +459,7 @@ function executeDiscoverySearch(
     const binding = {
       operation: 'subjects.search.discovery-v1',
       principal,
-      request: { ...admitted.bindingRequest, spaceObservation: spacePopulation?.observation ?? null },
+      request: { ...admitted.bindingRequest, realmObservation: realmPopulation?.observation ?? null },
     };
     const now = config.now();
     let cursorRequest: typeof binding.request | undefined;
@@ -479,7 +479,7 @@ function executeDiscoverySearch(
         typeof request.text !== 'string' ||
         request.kindCountLeaf !== undefined ||
         admitted.textField !== undefined ||
-        request.spaceId !== undefined
+        request.realmId !== undefined
       )
         return result;
 
@@ -654,7 +654,7 @@ function executeDiscoverySearch(
         !observationOpened &&
         (!request.cursor || resumeBook !== undefined) &&
         (!kindCursor || resumeBook !== undefined) &&
-        !spacePopulation &&
+        !realmPopulation &&
         !admitted.collectionDirectory &&
         admitted.kindCountLeaf === undefined &&
         admitted.text &&
@@ -668,7 +668,7 @@ function executeDiscoverySearch(
         terminalBook ??
         (!observationOpened &&
         kindPhysical === undefined &&
-        !spacePopulation &&
+        !realmPopulation &&
         !admitted.collectionDirectory &&
         admitted.kindCountLeaf === undefined &&
         !!admitted.text &&
@@ -689,7 +689,7 @@ function executeDiscoverySearch(
           bookView &&
           !request.cursor &&
           kindPhysical === undefined &&
-          !spacePopulation &&
+          !realmPopulation &&
           !admitted.collectionDirectory &&
           admitted.kindCountLeaf === undefined &&
           admitted.text !== undefined &&
@@ -982,21 +982,21 @@ function executeDiscoverySearch(
               const ranked = queried;
               observeBookFreshness(ranked.consumer, () => config.asOf(ranked));
             }
-            const inSpace = new Set<string>();
-            if (spacePopulation) {
+            const inRealm = new Set<string>();
+            if (realmPopulation) {
               const subjects = result.hits.filter((candidate) => candidate.key.owner === 'semantic');
               for (let offset = 0; offset < subjects.length; offset += 160) {
                 const batch = subjects.slice(offset, offset + 160);
-                const members = await spacePopulation.contains(batch.map((candidate) => candidate.key.id));
+                const members = await realmPopulation.contains(batch.map((candidate) => candidate.key.id));
                 for (let index = 0; index < batch.length; index++) {
                   const candidate = batch[index]!;
-                  if (members[index]) inSpace.add(`${candidate.key.owner}:${candidate.key.kind}:${candidate.key.id}`);
+                  if (members[index]) inRealm.add(`${candidate.key.owner}:${candidate.key.kind}:${candidate.key.id}`);
                 }
               }
             }
-            const selectedCandidates = spacePopulation
+            const selectedCandidates = realmPopulation
               ? result.hits.filter((candidate) =>
-                  inSpace.has(`${candidate.key.owner}:${candidate.key.kind}:${candidate.key.id}`),
+                  inRealm.has(`${candidate.key.owner}:${candidate.key.kind}:${candidate.key.id}`),
                 )
               : result.hits;
             const { selected } = await selectRows(
@@ -1133,21 +1133,21 @@ function executeDiscoverySearch(
             )
               throw ready();
 
-            const inSpace = new Set<string>();
-            if (spacePopulation) {
+            const inRealm = new Set<string>();
+            if (realmPopulation) {
               const subjects = result.hits.filter((candidate) => candidate.key.owner === 'semantic');
               for (let offset = 0; offset < subjects.length; offset += 160) {
                 const batch = subjects.slice(offset, offset + 160);
-                const members = await spacePopulation.contains(batch.map((candidate) => candidate.key.id));
+                const members = await realmPopulation.contains(batch.map((candidate) => candidate.key.id));
                 for (let index = 0; index < batch.length; index++) {
                   const candidate = batch[index]!;
-                  if (members[index]) inSpace.add(`${candidate.key.owner}:${candidate.key.kind}:${candidate.key.id}`);
+                  if (members[index]) inRealm.add(`${candidate.key.owner}:${candidate.key.kind}:${candidate.key.id}`);
                 }
               }
             }
-            const selected = spacePopulation
+            const selected = realmPopulation
               ? result.hits.filter((candidate) =>
-                  inSpace.has(`${candidate.key.owner}:${candidate.key.kind}:${candidate.key.id}`),
+                  inRealm.has(`${candidate.key.owner}:${candidate.key.kind}:${candidate.key.id}`),
                 )
               : result.hits;
             const current = await currentDiscoveryCandidates(
@@ -1228,7 +1228,7 @@ function executeDiscoverySearch(
                   : coverage;
         config.bookCandidateChecksForPage?.(bookCandidateChecks);
         const page = await disclosure.finishDiscoveryDisclosure(closed, async () => {
-          await spacePopulation?.finish();
+          await realmPopulation?.finish();
           const entries = kindDirectory;
           if (kindAfter && !entries.some((entry) => entry.kind === kindAfter)) throw invalid('/kindPage/cursor');
           const remaining = entries.filter((entry) => entry.kind > kindAfter);

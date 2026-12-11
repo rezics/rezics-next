@@ -39,11 +39,9 @@ test('Realm curators retire and restore without changing question meaning or pri
       if (response.status !== status) throw new Error(`${response.status}: ${await response.text()}`);
       return response.json();
     };
-    const space = (await json(await call('POST', '/v1/spaces', fixture.owner, { title: 'Question space' }), 201)).space;
     const realm = (
       await json(
         await call('POST', '/v1/realms', fixture.owner, {
-          spaceId: space.spaceId,
           title: 'Translation curators',
           visibility: 'protected',
           contextId: fixture.contextId,

@@ -5,15 +5,8 @@ export declare const PUBLICATION_PREPARATION_MAX_UTF8_BYTES: number;
 export declare const PublicationPreparationSchema: import("typebox").TObject<{
     realm: import("typebox").TObject<{
         realmId: import("typebox").TString;
-        spaceId: import("typebox").TString;
         contextId: import("typebox").TString;
         title: import("typebox").TUnion<[import("typebox").TObject<{
-            state: import("typebox").TLiteral<"available">;
-            value: import("typebox").TString;
-        }>, import("typebox").TObject<{
-            state: import("typebox").TLiteral<"unavailable">;
-        }>]>;
-        hostTitle: import("typebox").TUnion<[import("typebox").TObject<{
             state: import("typebox").TLiteral<"available">;
             value: import("typebox").TString;
         }>, import("typebox").TObject<{
@@ -164,15 +157,8 @@ export declare const PublicationPreparationResponseSchema: import("typebox").TOb
     preparation: import("typebox").TObject<{
         realm: import("typebox").TObject<{
             realmId: import("typebox").TString;
-            spaceId: import("typebox").TString;
             contextId: import("typebox").TString;
             title: import("typebox").TUnion<[import("typebox").TObject<{
-                state: import("typebox").TLiteral<"available">;
-                value: import("typebox").TString;
-            }>, import("typebox").TObject<{
-                state: import("typebox").TLiteral<"unavailable">;
-            }>]>;
-            hostTitle: import("typebox").TUnion<[import("typebox").TObject<{
                 state: import("typebox").TLiteral<"available">;
                 value: import("typebox").TString;
             }>, import("typebox").TObject<{
@@ -375,15 +361,8 @@ export declare function readPublicationPreparation(deps: PublicationDependencies
     preparation: {
         realm: {
             realmId: string;
-            spaceId: string;
             contextId: string;
             title: {
-                state: 'available';
-                value: string;
-            } | {
-                state: 'unavailable';
-            };
-            hostTitle: {
                 state: 'available';
                 value: string;
             } | {

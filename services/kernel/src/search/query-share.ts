@@ -36,7 +36,7 @@ export function prepareQueryShare(
     languages?: string[];
     sort?: string;
     population?: unknown;
-    spaceId?: string;
+    realmId?: string;
     work?: string;
     spoilerThreshold?: number;
     representation?: string;
@@ -47,7 +47,7 @@ export function prepareQueryShare(
 ): QueryShare {
   if (
     request.population !== undefined ||
-    request.spaceId !== undefined ||
+    request.realmId !== undefined ||
     request.work !== undefined ||
     (request.spoilerThreshold !== undefined && request.textField !== 'credited_creator') ||
     request.representation === 'release-groups-v1'

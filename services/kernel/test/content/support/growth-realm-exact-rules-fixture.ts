@@ -18,7 +18,7 @@ export const bounds = { rows: 'constant', blocks: 'logarithmic', statements: 'co
 export const readContext = () => ({ actor: { kind: 'anonymous' } as const, deadline: Date.now() + 90_000 });
 export const emptyPresentation = { avatarMediaId: null, bannerMediaId: null, rules: null };
 export type Pin = { realmId: string; postId: string; revisionId: string };
-export type Target = Pin & { spaceId: string; boardId: string; threadId: string; rootId: string };
+export type Target = Pin & { boardId: string; threadId: string; rootId: string };
 
 /** Size is canonical UTF-8 bytes, including the native Text document envelope. */
 export function textAtBytes(bytes: number) {
@@ -97,10 +97,9 @@ export async function createRulesFixture() {
       return call('PATCH', `/v1/realms/${realmId}`, body, { ...options, head });
     }
     async function target(title: string): Promise<Target> {
-      const spaceId = (await call('POST', '/v1/spaces', { title, summary: '' })).value.space.spaceId as string;
       const realm = (
         await call('POST', '/v1/realms', {
-          spaceId,
+
           title,
           summary: '',
           visibility: 'public',
@@ -134,7 +133,7 @@ export async function createRulesFixture() {
         })
       ).value.thread;
       return {
-        spaceId,
+
         realmId: realm.realmId,
         boardId,
         threadId: thread.id,
@@ -291,14 +290,7 @@ export async function pressure(
     if (result.rows.length !== 1) throw new Error(`Missing pressure template ${table}`);
     return result.rows[0];
   };
-  const [space, spaceRevision, realm, realmRevision, board, thread, post, revision] = await Promise.all([
-    read('community.space', 'space_id', anchor.spaceId),
-    f.db.admin
-      .query('SELECT * FROM community.space_revision WHERE route=$1 AND space_id=$2', [
-        routeOf(anchor.spaceId),
-        anchor.spaceId,
-      ])
-      .then((r) => r.rows.at(-1) as Row),
+  const [realm, realmRevision, board, thread, post, revision] = await Promise.all([
     read('community.realm', 'realm_id', anchor.realmId),
     f.db.admin
       .query('SELECT * FROM community.realm_revision WHERE route=$1 AND realm_id=$2 ORDER BY created_at DESC LIMIT 1', [
@@ -317,27 +309,22 @@ export async function pressure(
   const owner = f.system.actors.author.actor.accountId;
   const at = '2000-01-01T00:00:00.000Z';
   const graph = () => {
-    const spaceId = newId(realmRoute),
-      realmId = newId(realmRoute),
+    const realmId = newId(realmRoute),
       boardId = newId(boardRoute);
     const threadId = newId(contentRoute),
       postId = newId(contentRoute),
       revisionId = newId(contentRoute);
-    const spaceRevisionId = newId(realmRoute),
-      realmRevisionId = newId(realmRoute);
+    const realmRevisionId = newId(realmRoute);
     return {
       realmId,
-      spaceId,
+
       postId,
       threadId,
       boardId,
       rows: {
-        'community.space': [{ ...space, route: realmRoute, space_id: spaceId, head_revision_id: spaceRevisionId }],
-        'community.space_revision': [
-          { ...spaceRevision, route: realmRoute, space_id: spaceId, revision_id: spaceRevisionId, predecessor: null },
-        ],
+
         'community.realm': [
-          { ...realm, route: realmRoute, realm_id: realmId, space_id: spaceId, head_revision_id: realmRevisionId },
+          { ...realm, route: realmRoute, realm_id: realmId,  head_revision_id: realmRevisionId },
         ],
         'community.realm_revision': [
           {
@@ -416,8 +403,7 @@ export async function pressure(
     rows({ ordinal }) {
       const transaction = randomUUID();
       const revisionId = newId(contentRoute),
-        realmRevisionId = newId(realmRoute),
-        spaceRevisionId = newId(realmRoute);
+        realmRevisionId = newId(realmRoute);
       if (axis === 'history')
         return {
           'content.revision': [
@@ -442,16 +428,7 @@ export async function pressure(
               created_at: at,
             },
           ],
-          'community.space_revision': [
-            {
-              ...spaceRevision,
-              route: realmRoute,
-              space_id: history.spaceId,
-              revision_id: spaceRevisionId,
-              predecessor: null,
-              created_at: at,
-            },
-          ],
+
           'access.resource_role_grant': [
             {
               route: realmRoute,

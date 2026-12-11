@@ -216,12 +216,8 @@ export async function participantFixture() {
   const selected: Selected[] = [];
   try {
     await bootstrapRelease(pool, bundledRelease);
-    const { space } = await call<{ space: { spaceId: string } }>(staff, 'POST', '/v1/spaces', {
-      title: 'Erasure growth',
-      summary: '',
-    });
     const { realm } = await call<{ realm: { realmId: string; headRevisionId: string } }>(staff, 'POST', '/v1/realms', {
-      spaceId: space.spaceId,
+
       title: 'Erasure growth',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,

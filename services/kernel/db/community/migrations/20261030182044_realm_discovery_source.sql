@@ -3,7 +3,6 @@
 ALTER TABLE community.realm DROP CONSTRAINT realm_discovery_generation_check;
 ALTER TABLE community.realm ALTER COLUMN discovery_generation SET DEFAULT 0;
 ALTER TABLE community.realm ADD CHECK (discovery_generation >= 0);
-ALTER TABLE community.realm_discovery_source ADD COLUMN space_id uuid;
 
 CREATE TABLE community.realm_discovery_change (
   route integer NOT NULL CHECK (route BETWEEN 0 AND 65535),
@@ -35,17 +34,7 @@ BEGIN
   RETURN NEW;
 END;
 $$;
-CREATE OR REPLACE FUNCTION community.fence_space_realm_discovery() RETURNS trigger
-LANGUAGE plpgsql AS $$
-BEGIN
-  IF NEW.state IS DISTINCT FROM OLD.state THEN
-    UPDATE community.realm SET discovery_epoch = discovery_epoch + 1,
-      discovery_epoch_started_at = clock_timestamp()
-    WHERE route = NEW.route AND space_id = NEW.space_id;
-  END IF;
-  RETURN NEW;
-END;
-$$;
+
 
 CREATE FUNCTION community.append_realm_discovery_change(
   source_route integer, source_realm uuid, source_epoch bigint, change_value jsonb
@@ -72,12 +61,9 @@ $$;
 CREATE FUNCTION community.log_realm_discovery_thread() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-  IF NEW.space_id IS NULL THEN
-    RAISE EXCEPTION 'Realm discovery original Space binding unavailable';
-  END IF;
   PERFORM community.append_realm_discovery_change(NEW.route, NEW.realm_id, NEW.realm_epoch,
     jsonb_build_object('kind','thread','source',jsonb_build_object(
-      'realmId',NEW.realm_id,'realmEpoch',NEW.realm_epoch::text,'spaceId',NEW.space_id,
+      'realmId',NEW.realm_id,'realmEpoch',NEW.realm_epoch::text,
       'boardId',NEW.board_id,'threadId',NEW.thread_id,'sourceRoute',NEW.source_route,
       'creationDay',to_char(NEW.creation_day,'YYYY-MM-DD'),'sourceVersion',NEW.source_version::text,
       'contributing',NEW.contributing)));

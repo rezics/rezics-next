@@ -4,7 +4,7 @@
 CREATE TABLE content.review_discovery_dependency (
   route integer NOT NULL CHECK (route BETWEEN 0 AND 65535),
   thread_id uuid NOT NULL,
-  gate_kind text NOT NULL CHECK (gate_kind IN ('thread','post','board','subject','account','realm','space','context')),
+  gate_kind text NOT NULL CHECK (gate_kind IN ('thread','post','board','subject','account','realm','context')),
   gate_key uuid NOT NULL,
   PRIMARY KEY (route, thread_id, gate_kind, gate_key),
   CHECK (route = get_byte(uuid_send(thread_id),10)*256 + get_byte(uuid_send(thread_id),11))
@@ -26,7 +26,7 @@ BEGIN
       AND r.realm_id=b.realm_id
     CROSS JOIN LATERAL (VALUES ('thread',NEW.thread_id),('post',NEW.first_post_id),
       ('board',NEW.board_id),('subject',NEW.review_subject_id),('account',NEW.author_account_id),
-      ('realm',b.realm_id),('space',r.space_id),('context',r.context_id),
+      ('realm',b.realm_id),('context',r.context_id),
       ('context','00000000-0000-8000-8000-000000000000'::uuid)) AS keys(kind,id)
     WHERE b.route = get_byte(uuid_send(NEW.board_id),10)*256 + get_byte(uuid_send(NEW.board_id),11)
       AND b.board_id=NEW.board_id AND keys.id IS NOT NULL
@@ -47,7 +47,7 @@ JOIN content.board b ON b.route=get_byte(uuid_send(t.board_id),10)*256 + get_byt
 LEFT JOIN community.realm r ON r.route=get_byte(uuid_send(b.realm_id),10)*256 + get_byte(uuid_send(b.realm_id),11)
   AND r.realm_id=b.realm_id
 CROSS JOIN LATERAL (VALUES ('thread',t.thread_id),('post',t.first_post_id),('board',t.board_id),
-  ('subject',t.review_subject_id),('account',t.author_account_id),('realm',b.realm_id),('space',r.space_id),('context',r.context_id),
+  ('subject',t.review_subject_id),('account',t.author_account_id),('realm',b.realm_id),('context',r.context_id),
       ('context','00000000-0000-8000-8000-000000000000'::uuid)) AS keys(kind,id)
 WHERE t.kind='review' AND keys.id IS NOT NULL ON CONFLICT DO NOTHING;
 

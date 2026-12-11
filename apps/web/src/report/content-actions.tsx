@@ -1,11 +1,11 @@
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ContentActions } from '@rezics/ui/content-actions';
+import { ContentActions, ContentActionTrigger } from '@rezics/ui/content-actions';
 import { FormActions } from '@rezics/ui/form-layout';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { ReportDialogLabels, ReportSubmission } from '@rezics/ui/report-dialog';
-import { EllipsisIcon } from 'lucide-react';
+import { FlagIcon } from 'lucide-react';
 import {
   useCallback,
   useContext,
@@ -230,14 +230,16 @@ export type ReportEntry = Readonly<{
 }>;
 
 const reportEvidenceLimit = 4096;
-const evidenceSeparator = '\n\n';
 
-/** Copy or report the exact resource shown by the current page. */
-export function PostActions({
+const evidenceSeparator = '\n\n';
+type ResourceActionTarget = ReportTarget | { kind: 'zone' | 'collection'; id: string };
+
+/** One menu for a disclosed resource, independent of its placement on a page or in a feed. */
+export function ResourceMoreActions({
   target,
   revisionId,
   profileVersion,
-  verification,
+  verification: reportVerification,
   extraEntries,
   reportEntry,
   canonicalHref,
@@ -249,10 +251,10 @@ export function PostActions({
   waitingForReader = false,
   canStartReport = true,
 }: {
-  target: ReportTarget;
+  target: ResourceActionTarget;
   revisionId?: string;
   profileVersion?: string;
-  verification: VerificationConfig;
+  verification?: VerificationConfig | undefined;
   extraEntries?: MenuEntry[];
   /** An additional report with fixed evidence about the exact resource shown. */
   reportEntry?: ReportEntry;
@@ -269,6 +271,13 @@ export function PostActions({
   /** Current native advice gates new reports while an admitted uncertain report keeps its owner. */
   canStartReport?: boolean;
 }) {
+  const verification =
+    reportVerification?.sitekey &&
+    target.kind !== 'zone' &&
+    target.kind !== 'collection' &&
+    (target.kind !== 'account' || profileVersion)
+      ? reportVerification
+      : undefined;
   const client = useContext(QueryClientContext);
   const observation = useMemo(() => observeSession(client), [client]);
   const sessionRevision = useSyncExternalStore(observation.subscribe, observation.snapshot, () => 0);
@@ -284,26 +293,23 @@ export function PostActions({
     reportEntry?.evidence ?? null,
     canonicalHref ?? null,
     showCopyLink,
-    verification.sitekey,
-    verification.scriptUrl,
+    verification?.sitekey ?? null,
+    verification?.scriptUrl ?? null,
     reportLeaseId(commandLease),
   ]);
   const ownerRef = useRef<OwnerToken | null>(null);
   if (!ownerRef.current || ownerRef.current.key !== ownerKey) ownerRef.current = { key: ownerKey, value: {} };
   const owner = ownerRef.current;
 
+  if (!showCopyLink && !verification && !extraEntries?.length) return null;
   if (waitingForReader)
     return (
-      <Button
+      <ContentActionTrigger
         aria-busy
         aria-label={actionLabels?.moreActions ?? m.report_more()}
         disabled
-        size={outlinedTrigger ? 'icon' : 'icon-sm'}
-        variant={outlinedTrigger ? 'outline' : 'ghost'}
-        className={outlinedTrigger ? 'pointer-coarse:size-11' : undefined}
-      >
-        <EllipsisIcon aria-hidden="true" />
-      </Button>
+        outlined={outlinedTrigger}
+      />
     );
 
   return (
@@ -356,10 +362,10 @@ function ReportActionsVisit({
   observation: SessionObservation;
   sessionRevision: number;
   sessionFingerprint: string;
-  target: ReportTarget;
+  target: ResourceActionTarget;
   revisionId?: string;
   profileVersion?: string;
-  verification: VerificationConfig;
+  verification: VerificationConfig | undefined;
   canStartReport: boolean;
   actionLabels: { moreActions: string; report: string } | undefined;
   outlinedTrigger: boolean;
@@ -399,7 +405,9 @@ function ReportActionsVisit({
   const copyFieldId = useId();
   const copyStatusId = useId();
   const [copyResult, setCopyResult] = useState<CopyResult | null>(null);
-  const ownerTarget = { kind: target.kind, id: target.id };
+  const { kind: reportKind, id: reportTargetId } = target;
+  const showReport = verification !== undefined;
+  const resourceReportLabel = actionLabels?.report ?? (target.kind === 'realm' ? m.report_realm_title() : undefined);
 
   const cancelCopyFocusIntent = useCallback((intent: CopyFocusIntent | null = copyFocusIntent.current) => {
     if (!intent) return;
@@ -444,7 +452,7 @@ function ReportActionsVisit({
     if (event.repeat || (event.key !== 'Enter' && event.key !== ' ')) return;
     const target = event.target;
     if (!(target instanceof Element)) return;
-    const menuItem = target.closest('[role="menuitem"]');
+    const menuItem = target.closest('[role="menuitem"], button');
     if ((menuItem?.getAttribute('aria-label') ?? menuItem?.textContent?.trim()) === m.report_copy())
       armKeyboardCopyIntent();
   };
@@ -479,6 +487,7 @@ function ReportActionsVisit({
 
   const currentAuthority = observation.read();
   const canReport =
+    showReport &&
     canStartReport &&
     (target.kind !== 'account' || currentAuthority.session?.state === 'signed-in') &&
     Boolean(reportCredential(currentAuthority)) &&
@@ -644,7 +653,8 @@ function ReportActionsVisit({
       const submittedTokenRevision = token.revision;
       const submittedKey = idempotencyKey.current;
       const submittedReset = reset.current;
-      const admittedTarget = { kind: ownerTarget.kind, id: ownerTarget.id };
+      if (reportKind === 'zone' || reportKind === 'collection') throw new Error(m.report_unavailable());
+      const admittedTarget = { kind: reportKind, id: reportTargetId };
       const admittedRevision = revisionId;
 
       const currentVisit = () => currentOpen(incarnation) && idempotencyKey.current === submittedKey;
@@ -714,8 +724,8 @@ function ReportActionsVisit({
       commandLease,
       currentOpen,
       observation,
-      ownerTarget.id,
-      ownerTarget.kind,
+      reportKind,
+      reportTargetId,
       profileVersion,
       renderIncarnation,
       revisionId,
@@ -762,20 +772,18 @@ function ReportActionsVisit({
     if (returnFocus && copyTrigger.current?.isConnected) copyTrigger.current.focus();
   };
 
-  const entries: MenuEntry[] | undefined =
-    reportEntry && reportEntry.evidence.length + evidenceSeparator.length < reportEvidenceLimit
-      ? [
-          ...(extraEntries ?? []),
-          {
-            type: 'item',
-            label: reportEntry.title,
-            disabled: !canReport,
-            onSelect: () => changeReportOpen(true, reportEntry),
-          },
-        ]
-      : extraEntries;
+  const entries = [...(extraEntries ?? [])];
+  if (showReport && reportEntry && reportEntry.evidence.length + evidenceSeparator.length < reportEvidenceLimit) {
+    entries.push({
+      type: 'item',
+      label: reportEntry.title,
+      icon: <FlagIcon />,
+      disabled: !canReport,
+      onSelect: () => changeReportOpen(true, reportEntry),
+    });
+  }
   const dialogLabels = {
-    ...labels(activeReportEntry?.title ?? actionLabels?.report ?? m.report_title()),
+    ...labels(activeReportEntry?.title ?? resourceReportLabel ?? m.report_title()),
     ...(activeReportEntry
       ? { description: activeReportEntry.description, detailsRequiredHint: activeReportEntry.detailsHint }
       : {}),
@@ -787,9 +795,11 @@ function ReportActionsVisit({
         <ContentActions
           key={ceremony}
           ownsContent={false}
-          {...(entries ? { extraEntries: entries } : {})}
+          extraEntries={entries}
           onCopyLink={copyLink}
           showCopyLink={showCopyLink}
+          showReport={showReport}
+          closeOnNavigation
           triggerRef={copyTrigger}
           outlinedTrigger={outlinedTrigger}
           onReport={report}
@@ -798,7 +808,7 @@ function ReportActionsVisit({
           labels={{
             moreActions: actionLabels?.moreActions ?? m.report_more(),
             copyLink: m.report_copy(),
-            report: actionLabels?.report ?? m.report_action(),
+            report: resourceReportLabel ?? m.report_action(),
           }}
           reportLabels={dialogLabels}
           {...(activeReportEntry ? { reportReason: 'other' } : {})}
@@ -809,13 +819,15 @@ function ReportActionsVisit({
           }
           verified={canReport && Boolean(token.value)}
           verification={
-            <Verification
-              config={verification}
-              locale={getLocale()}
-              onToken={updateToken}
-              reset={reset}
-              onStart={startChallenge}
-            />
+            verification && (
+              <Verification
+                config={verification}
+                locale={getLocale()}
+                onToken={updateToken}
+                reset={reset}
+                onStart={startChallenge}
+              />
+            )
           }
         />
       </div>

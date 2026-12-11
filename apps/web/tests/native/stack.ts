@@ -100,6 +100,7 @@ export type NativeKernelRequest = {
   hostedReadingSubjectId?: string;
   threadCreation?: {
     id?: string;
+    placeId?: string;
     boardId?: string;
     title?: string;
     postId?: string;
@@ -128,7 +129,7 @@ export type NativeAccountOperationActor = {
 };
 export type NativeWebServices = Pick<
   NativeWebStack,
-  'authPersona' | 'configureAcceptedAnswerBoard' | 'databaseUrl' | 'kernelOrigin'
+  'authPersona' | 'configureAcceptedAnswerPlace' | 'databaseUrl' | 'kernelOrigin'
 > & {
   /** Service setup uses an issued bearer directly, before a website session can exist. */
   kernel(path: string, init?: RequestInit): Promise<Response>;
@@ -272,7 +273,7 @@ export type NativeWebStack = {
   /** Confirm the production Auth host has its native operation boundary configured. */
   enableAccountOperations(): Promise<void>;
   /** Bind the isolated Kernel's production question gate to its one fixture Board. */
-  configureAcceptedAnswerBoard(boardId: string): Promise<void>;
+  configureAcceptedAnswerPlace(placeId: string): Promise<void>;
   /** Read real Auth /session proofs observed on account-operation requests. */
   accountOperationActors(): Promise<readonly NativeAccountOperationActor[]>;
   /** This fixture's separate automated workflow needs a native approval fixture port. */
@@ -1612,7 +1613,7 @@ async function startStack(): Promise<
     sampleMemory('durable-worker-ready');
 
     let sourceApp = kernel!;
-    let acceptedAnswerBoardId: string | undefined;
+    let acceptedAnswerPlaceId: string | undefined;
     const observeBookLibraryState = process.env.NATIVE_WEB_OBSERVE_BOOK_LIBRARY_STATE === '1';
     const observeThreadCreation = process.env.NATIVE_WEB_OBSERVE_THREAD_CREATION === '1';
     const server = Bun.serve({
@@ -1702,6 +1703,7 @@ async function startStack(): Promise<
               thread?: {
                 id: string;
                 boardId: string;
+                placeId: string;
                 title: string;
                 firstPost?: { id: string; revisionId: string; authorId: string };
               };
@@ -1709,6 +1711,7 @@ async function startStack(): Promise<
             observed.threadCreation = {
               id: thread?.id,
               boardId: thread?.boardId,
+              placeId: thread?.placeId,
               title: thread?.title,
               postId: thread?.firstPost?.id,
               revisionId: thread?.firstPost?.revisionId,
@@ -1959,13 +1962,14 @@ async function startStack(): Promise<
         if (probe.status !== 400)
           throw new Error(`Native Auth account-operation configuration probe returned ${probe.status}, expected 400`);
       },
-      async configureAcceptedAnswerBoard(boardId) {
-        const content = readContentConfig({ CONTENT_ACCEPTED_ANSWER_BOARD_ID: boardId });
-        if (!content.acceptedAnswerBoardId)
-          throw new Error('Native question fixture requires an exact configured Board');
+      async configureAcceptedAnswerPlace(placeId) {
+        const content = readContentConfig({ CONTENT_ACCEPTED_ANSWER_PLACE_ID: placeId });
+        if (!content.acceptedAnswerPlaceId)
+          throw new Error('Native question fixture requires an exact configured publication place');
         await Promise.allSettled([...activeKernelRequests]);
-        if (acceptedAnswerBoardId === boardId) return;
-        if (acceptedAnswerBoardId) throw new Error('Native question fixture already has a configured Board');
+        if (acceptedAnswerPlaceId === placeId) return;
+        if (acceptedAnswerPlaceId)
+          throw new Error('Native question fixture already has a configured publication place');
         if (!kernelDependencies || !kernelAccess) throw new Error('Native question fixture has no composed Kernel');
         // Auth and the other composed services keep the original Access and pools.
         // Only the served HTTP app changes, using the same Content configuration as production.
@@ -1973,9 +1977,9 @@ async function startStack(): Promise<
         sourceApp = createKernel({
           ...dependencies,
           access: kernelAccess,
-          content: { ...dependencies.content, acceptedAnswerBoardId: content.acceptedAnswerBoardId },
+          content: { ...dependencies.content, acceptedAnswerPlaceId: content.acceptedAnswerPlaceId },
         });
-        acceptedAnswerBoardId = content.acceptedAnswerBoardId;
+        acceptedAnswerPlaceId = content.acceptedAnswerPlaceId;
       },
       accountOperationActors() {
         return accountOperationActors.slice();
@@ -2160,7 +2164,7 @@ type HostCall = {
     | 'authPersona'
     | 'scopedAuthPersona'
     | 'enableAccountOperations'
-    | 'configureAcceptedAnswerBoard'
+    | 'configureAcceptedAnswerPlace'
     | 'accountOperationActors'
     | 'createAutomatedActor'
     | 'routeAuthPages'
@@ -2638,9 +2642,9 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
         lifecycle.assertOpen('check native account-operation boundary');
         await call('enableAccountOperations');
       },
-      async configureAcceptedAnswerBoard(boardId) {
+      async configureAcceptedAnswerPlace(placeId) {
         lifecycle.assertOpen('configure the native question Board');
-        await call('configureAcceptedAnswerBoard', boardId);
+        await call('configureAcceptedAnswerPlace', placeId);
       },
       async accountOperationActors() {
         return (await call('accountOperationActors')) as readonly NativeAccountOperationActor[];
@@ -2795,7 +2799,7 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
         kernelOrigin,
         kernel: api.kernel,
         authPersona: api.authPersona,
-        configureAcceptedAnswerBoard: api.configureAcceptedAnswerBoard,
+        configureAcceptedAnswerPlace: api.configureAcceptedAnswerPlace,
       });
       await call('waitForWebsite');
       lifecycle.assertOpen('finish native website startup');
@@ -2838,7 +2842,7 @@ if (process.env.NATIVE_WEB_STACK_HOST === '1' && process.send) {
           const input = JSON.parse(argument!) as { persona: string; scopes: string[] | 'renew' };
           value = await stack.authPersona(input.persona, input.scopes);
         } else if (method === 'enableAccountOperations') await stack.enableAccountOperations();
-        else if (method === 'configureAcceptedAnswerBoard') await stack.configureAcceptedAnswerBoard(argument!);
+        else if (method === 'configureAcceptedAnswerPlace') await stack.configureAcceptedAnswerPlace(argument!);
         else if (method === 'accountOperationActors') value = stack.accountOperationActors();
         else if (method === 'createAutomatedActor') {
           const input = JSON.parse(argument!) as {

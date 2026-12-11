@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { KernelClient } from '@rezics/client';
-import { loadMyRealms } from '../src/community/space';
+import { loadMyRealms } from '../src/community/realm-page-model';
 import memberships from '../src/kernel/recorded/my-realms.json';
 import { ExistingReviewNotice, SignInPrompt } from '../src/threads/write-prompts';
 import { subjectPublicationHref } from '../src/features/pages/subject-community-navigation';
@@ -142,7 +142,7 @@ test('a duplicate live review links to the existing review', () => {
   const markup = renderToStaticMarkup(createElement(ExistingReviewNotice, { reviewId: id(9) }));
 
   expect(markup).toContain(`href="/en/threads/${id(9)}"`);
-  expect(markup).toContain('You already have a live review for this subject on this board.');
+  expect(markup).toContain('You already have a published review for this subject in this publication place.');
   expect(markup).toContain('Open your existing review');
 });
 

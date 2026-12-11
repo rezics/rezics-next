@@ -54,21 +54,19 @@ test('the generated router marks only the public page routes for shared caching'
     '/',
     '/search',
     '/realms/$id',
-    '/spaces/$address',
-    '/audiences/$id',
+    '/realms/by-address/$address',
     '/threads/$id_/$slug',
-    '/subjects/$id_/$slug',
-    '/subjects/$id_/$slug_/$view',
-    '/subjects/$id_/$slug_/relations',
     '/@{$handle}',
     '/@{$handle}_/$view',
+    '/books',
+    '/collections/',
     '/collections/$id',
   ].toSorted();
   expect(markedRouteIds(routeTree as unknown as RouteNode).toSorted()).toEqual(expected);
   expect(Object.keys(publicCacheSamples).toSorted()).toEqual(expected);
 
   for (const path of Object.values(publicCacheSamples)) {
-    expect(isPublicCacheRequest(new Request(`https://rezics.test${path}`))).toBe(true);
+    expect(isPublicCacheRequest(new Request(`https://rezics.test${path}`)), path).toBe(true);
   }
 
   for (const path of [
@@ -79,7 +77,7 @@ test('the generated router marks only the public page routes for shared caching'
     '/en/orders/order-1',
     '/en/curate/presentation',
     '/en/collections/new',
-    '/en/audiences/board-1/new',
+    '/en/discussions/new/00000000-0000-8000-8000-000000000000',
   ]) {
     expect(isPublicCacheRequest(new Request(`https://rezics.test${path}`)), `${path} must stay private`).toBe(false);
   }

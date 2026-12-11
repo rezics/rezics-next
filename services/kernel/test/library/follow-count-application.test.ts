@@ -81,7 +81,7 @@ function reads(overrides: Partial<FollowCountReadPorts<typeof time, typeof home>
     async accountState() {
       return 'active';
     },
-    async spaceExists() {
+    async realmExists() {
       return true;
     },
     async management(actor, action, id, at, deadline) {
@@ -285,7 +285,7 @@ test('both count reads withhold assembled totals when final caller or stable-hom
 
 test('final target management uses a fresh native instant and preserves target-specific authority', async () => {
   const current = { nativeTime: 'current' };
-  for (const targetType of ['subject', 'collection', 'space'] as const) {
+  for (const targetType of ['subject', 'collection', 'realm'] as const) {
     let times = 0;
     const checked: string[] = [];
     const { app, calls } = reads({
@@ -312,7 +312,7 @@ test('final target management uses a fresh native instant and preserves target-s
     const action = {
       subject: 'account:manage:managed-account',
       collection: 'collection:update:original',
-      space: 'space:manage:original',
+      realm: 'realm:manage:original',
     }[targetType];
     expect(checked).toEqual([action, action]);
     expect(calls).toContain('total');

@@ -16,7 +16,7 @@ import {
 export const REVIEW_DISCOVERY_CHANGE_LIMIT = 100;
 const zero = '00000000-0000-0000-0000-000000000000';
 const maxPosition = 9223372036854775807n;
-type Gate = 'thread' | 'post' | 'board' | 'subject' | 'account' | 'realm' | 'space' | 'resource';
+type Gate = 'thread' | 'post' | 'board' | 'subject' | 'account' | 'realm' | 'resource';
 type Scope =
   | Readonly<{ kind: Gate; id: string }>
   | Readonly<{ kind: 'all' }>
@@ -73,10 +73,6 @@ export const REVIEW_DISCOVERY_SOURCE_TYPES = [
   'com.rezics.community.publication.adopted.v1',
   'com.rezics.community.publication.withdrawn.v1',
   'com.rezics.community.publication.rejected.v1',
-  'com.rezics.community.space.created.v1',
-  'com.rezics.community.space.updated.v1',
-  'com.rezics.community.space.removed.v1',
-  'com.rezics.community.space.restored.v1',
   'com.rezics.subject.created.v1',
   'com.rezics.subject.revised.v1',
   'com.rezics.subject.merged.v1',
@@ -155,7 +151,6 @@ function scopes(event: CloudEvent): Scope[] {
       }
       if (event.type.includes('.community.realm.')) return point('realm', data.realmId ?? data.id);
       if (event.type === 'com.rezics.community.realm-discovery.changed.v1') return point('realm', data.realmId);
-      if (event.type.includes('.community.space.')) return point('space', data.spaceId ?? data.id);
       throw new TypeError('Unsupported review discovery source');
   }
 }

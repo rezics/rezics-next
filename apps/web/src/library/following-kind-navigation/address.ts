@@ -6,7 +6,7 @@ export function followingKind(value: unknown): FollowingKind | null {
   if (value === undefined || value === 'all') return 'all';
   return value === 'subject' ||
     value === 'collection' ||
-    value === 'space' ||
+    value === 'realm' ||
     value === 'zone' ||
     value === 'realm_category'
     ? value

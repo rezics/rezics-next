@@ -315,7 +315,7 @@ function developmentShowcaseWalk(): boolean {
   return !importCatalogueWalk() && !ordinaryAuthWalk() && !firstPublicWebWalk();
 }
 
-export const firstPublicWebOwnerActions = ['board:create', 'space:create', 'realm:create', 'zone:create'] as const;
+export const firstPublicWebOwnerActions = ['realm:create', 'zone:create'] as const;
 const firstPublicWebExposureScopes = ['exposure:open', 'exposure:close'] as const;
 
 export function firstPublicWebGrantorRegistration() {
@@ -976,12 +976,8 @@ export async function provisionPersona(composition: Awaited<ReturnType<typeof as
   const { host, access, kernelPool, keys, kernel } = composition;
   const catalogueOnly = importCatalogueWalk();
   const firstPublicWeb = firstPublicWebWalk();
-  const {
-    bootstrapGovernance,
-    bootstrapLocalReviewedPersonMerge,
-    bootstrapLocalShowcaseBoardCreation,
-    PLATFORM_RESOURCE,
-  } = await import('../../kernel/src/access/bootstrap-governance.ts');
+  const { bootstrapGovernance, bootstrapLocalReviewedPersonMerge, PLATFORM_RESOURCE } =
+    await import('../../kernel/src/access/bootstrap-governance.ts');
   const { accessCommandAuthorization } = await import('../../kernel/src/request/access.ts');
   const { createExposureCommands } = await import('../../kernel/src/access/gates/catalogue.ts');
   const seededAccountId = await readLocalDeveloperAccountId(directory);
@@ -1005,8 +1001,8 @@ export async function provisionPersona(composition: Awaited<ReturnType<typeof as
   let bearer: string;
   const bootstrap = async (accountId: string) => {
     await bootstrapGovernance(kernelPool, accountId);
-    if (!catalogueOnly) await bootstrapLocalShowcaseBoardCreation(kernelPool, accountId);
-    else if (walkStackAdmitted(process.env, root)) await bootstrapLocalReviewedPersonMerge(kernelPool, accountId);
+    if (catalogueOnly && walkStackAdmitted(process.env, root))
+      await bootstrapLocalReviewedPersonMerge(kernelPool, accountId);
   };
   if (reusableAccountId) {
     // A completed local registration may outlive its staging TTL. Reuse only the exact
@@ -1165,8 +1161,7 @@ export async function prepareFirstPublicWebGrantor(checkout: string) {
   const keys = JSON.parse(await readFile(resolve(directory, 'keys.json'), 'utf8')) as DevelopmentKeys;
   const composition = await assemble({ env, authDatabaseUrl: authDatabaseUrl(env), keys, registrationOnly: true });
   try {
-    const { bootstrapLocalShowcaseBoardCreation, PLATFORM_RESOURCE } =
-      await import('../../kernel/src/access/bootstrap-governance.ts');
+    const { PLATFORM_RESOURCE } = await import('../../kernel/src/access/bootstrap-governance.ts');
     const { accessCommandAuthorization } = await import('../../kernel/src/request/access.ts');
     const { createExposureCommands, readExposure } = await import('../../kernel/src/access/gates/catalogue.ts');
     const { host, access, kernelPool } = composition;
@@ -1184,8 +1179,6 @@ export async function prepareFirstPublicWebGrantor(checkout: string) {
     const actor = await access.authenticate(await token(), context);
     if (actor.kind !== 'account' || actor.accountId !== account || actor.clientId !== registration.clientId)
       throw new Error('Native Auth did not establish the retained development grantor');
-    // Governance supplies the other owner actions. Board creation has its own local bootstrap.
-    await bootstrapLocalShowcaseBoardCreation(kernelPool, account);
     const exposure = createExposureCommands({ pool: kernelPool, clock: () => new Date() });
     for (const [group, operation] of [
       ['personal_library', 'close'],

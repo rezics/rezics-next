@@ -15,7 +15,7 @@ import {
   observeLibraryAttributions,
 } from '../access/adapters/library-presentation.ts';
 import { createResourcePublicEligibility } from '../access/public-eligibility.ts';
-import { observeLibrarySpaceSummary } from '../community/adapters/index.ts';
+import { observeLibraryRealmSummary } from '../community/adapters/index.ts';
 import { nativeFollowCountRuntime } from './library-follow-counts.ts';
 import { createLibraryPreparationWork, nativeLibraryScopeWork } from '../search/adapters/index.ts';
 import { createNativeHostedReadingPort } from '../content/adapters/hosted-reading.ts';
@@ -325,7 +325,7 @@ function nativeLibraryPresentation(semanticObservations: LibraryCapabilities['se
     observeSubjects: (context, ids) => observeLibrarySubjectSummaries(semanticObservations, context, ids),
     observeAccount: observeLibraryPublicAccount,
     observeAttributions: observeLibraryAttributions,
-    observeSpace: observeLibrarySpaceSummary,
+    observeRealm: observeLibraryRealmSummary,
   });
 }
 

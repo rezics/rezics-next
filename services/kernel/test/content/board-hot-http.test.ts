@@ -29,8 +29,7 @@ const growingRelations = new Set([
   'access.resource_grant',
   'access.resource_role_grant',
   'community.realm_member',
-  'community.space',
-  'community.space_revision',
+
   'community.realm',
   'community.realm_revision',
   'content.board',
@@ -350,8 +349,7 @@ test.serial(
         const otherBoardId = newId(boardRoute);
         const subjectId = newId(boardRoute);
         const accountId = newId(boardRoute);
-        const spaceId = newId(boardRoute);
-        const spaceRevisionId = newId(boardRoute);
+
         const realmId = newId(boardRoute);
         const realmRevisionId = newId(boardRoute);
         const threadId = newId(route);
@@ -407,33 +405,12 @@ test.serial(
               transaction_id: transactionId,
             },
           ],
-          'community.space': [
-            {
-              route: boardRoute,
-              space_id: spaceId,
-              state: 'active',
-              head_revision_id: spaceRevisionId,
-              created_at: at,
-              creator: accountId,
-            },
-          ],
-          'community.space_revision': [
-            {
-              route: boardRoute,
-              space_id: spaceId,
-              revision_id: spaceRevisionId,
-              predecessor: null,
-              title: 'Other hot growth Realm host',
-              summary: '',
-              created_at: at,
-              author: accountId,
-            },
-          ],
+
           'community.realm': [
             {
               route: boardRoute,
               realm_id: realmId,
-              space_id: spaceId,
+
               state: 'active',
               visibility: 'public',
               context_id: GLOBAL_CONTEXT,
@@ -552,7 +529,7 @@ test.serial(
       repetitions: 1,
       grow: async (growthDb, scale, previous) => {
         // Fourteen related rows per ordinal must commit together: a 500-row split can separate a
-        // deferred Space head FK from its revision. Keep each seed batch below that boundary.
+        // deferred Realm head FK from its revision. Keep each seed batch below that boundary.
         for (let from = 500 * previous; from < 500 * scale; from += 32) {
           await seedBulkRows(
             growthDb.admin,

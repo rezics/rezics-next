@@ -35,12 +35,9 @@ test('Realm management advice composes native immutable creation, caption CAS an
       if (response.status !== status) throw new Error(`${response.status}: ${await response.text()}`);
       return response.json();
     };
-    const space = (await json(await call('POST', '/v1/spaces', fixture.owner, { title: 'Question management' }), 201))
-      .space;
     const realmId: string = (
       await json(
         await call('POST', '/v1/realms', fixture.owner, {
-          spaceId: space.spaceId,
           title: 'Translation questions',
           visibility: 'protected',
           contextId: fixture.contextId,
@@ -258,12 +255,9 @@ test.serial(
         if (response.status !== status) throw new Error(`${response.status}: ${await response.text()}`);
         return response.json();
       };
-      const space = (await json(await call('POST', '/v1/spaces', fixture.owner, { title: 'Caption history' }), 201))
-        .space;
       const realmId: string = (
         await json(
           await call('POST', '/v1/realms', fixture.owner, {
-            spaceId: space.spaceId,
             title: 'Deleted caption author',
             visibility: 'protected',
             contextId: fixture.contextId,
@@ -344,9 +338,7 @@ test.serial(
 test('Realm management keeps raw, selected, byte and cursor bounds under independent unrelated growth', async () => {
   const route = 0x5371;
   const ownerId = newId(route);
-  const spaceId = newId(route);
   const realmId = newId(route);
-  const spaceRevisionId = newId(route);
   const realmRevisionId = newId(route);
   const targetId = newId(route);
   const prefix = `80000000-0000-7000-8000-${route.toString(16).padStart(4, '0')}`;
@@ -362,21 +354,10 @@ test('Realm management keeps raw, selected, byte and cursor bounds under indepen
     try {
       await setupClient.query('BEGIN');
       await setupClient.query(
-        `INSERT INTO community.space (route, space_id, state, head_revision_id, created_at, creator)
-       VALUES ($1, $2, 'active', $3, $4, $5)`,
-        [route, spaceId, spaceRevisionId, now, ownerId],
-      );
-      await setupClient.query(
-        `INSERT INTO community.space_revision
-         (route, space_id, revision_id, predecessor, title, summary, created_at, author)
-       VALUES ($1, $2, $3, NULL, 'Question management growth', '', $4, $5)`,
-        [route, spaceId, spaceRevisionId, now, ownerId],
-      );
-      await setupClient.query(
         `INSERT INTO community.realm
-         (route, realm_id, space_id, state, visibility, context_id, head_revision_id, created_at, creator)
-       VALUES ($1, $2, $3, 'active', 'protected', $4, $5, $6, $7)`,
-        [route, realmId, spaceId, GLOBAL_CONTEXT, realmRevisionId, now, ownerId],
+         (route, realm_id, state, visibility, context_id, head_revision_id, created_at, creator)
+       VALUES ($1, $2, 'active', 'protected', $3, $4, $5, $6)`,
+        [route, realmId, GLOBAL_CONTEXT, realmRevisionId, now, ownerId],
       );
       await setupClient.query(
         `INSERT INTO community.realm_revision
@@ -387,15 +368,14 @@ test('Realm management keeps raw, selected, byte and cursor bounds under indepen
       await setupClient.query(
         `INSERT INTO access.resource_initialization
          (route, resource_id, resource_type, creator_id, initialized_at)
-       VALUES ($1, $2, 'community.space', $4, $5), ($1, $3, 'community.realm', $4, $5)`,
-        [route, spaceId, realmId, ownerId, now],
+       VALUES ($1, $2, 'community.realm', $3, $4)`,
+        [route, realmId, ownerId, now],
       );
       await setupClient.query(
         `INSERT INTO access.resource_role_grant
          (route, resource_id, subject_kind, subject_id, subject_role, grant_role, valid, transaction_id)
-       VALUES ($1, $2, 'identity', $3, '', 'community.realm.owner', '(,)', $4),
-              ($1, $5, 'identity', $3, '', 'community.space.owner', '(,)', $4)`,
-        [route, realmId, ownerId, transactionId, spaceId],
+       VALUES ($1, $2, 'identity', $3, '', 'community.realm.owner', '(,)', $4)`,
+        [route, realmId, ownerId, transactionId],
       );
       await setupClient.query(
         `INSERT INTO rating.question

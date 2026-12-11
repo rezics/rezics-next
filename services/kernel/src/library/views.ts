@@ -5,7 +5,7 @@ import type { Actor } from '../request/access.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { ContributionAttributionSchema, type ContributionAttribution } from '../access/contract/index.ts';
 import { SubjectSummarySchema, type SubjectSummary } from '../semantic/contract/index.ts';
-import type { LibraryEmbedding, LibraryTargetSummary, FollowingSpaceProjection } from './contract/index.ts';
+import type { LibraryEmbedding, LibraryTargetSummary, FollowingRealmProjection } from './contract/index.ts';
 import type { LibraryPresentationDependencies } from './adapters/presentation.ts';
 import { requireLibraryPresentation } from './domain-binding.ts';
 import { WORK_STEP_DEADLINE_MS } from './work-step-deadline.ts';
@@ -68,11 +68,11 @@ export async function fullView<T>(
     follow?: true;
     withholdChangedSource?: true;
     nativeFollowTargets?: readonly import('./contract/index.ts').NativeFollowTargetAdapter[];
-    followingSpaces?: (
+    followingRealms?: (
       actor: Actor,
       ids: readonly string[],
       deadline: number,
-    ) => Promise<ReadonlyMap<string, FollowingSpaceProjection>>;
+    ) => Promise<ReadonlyMap<string, FollowingRealmProjection>>;
   }> = {},
 ) {
   // BASIC is usable without a composed runtime and never opens a reader.

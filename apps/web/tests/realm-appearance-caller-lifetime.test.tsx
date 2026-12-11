@@ -17,7 +17,7 @@ import type {
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://site.test/en/spaces/quiet-novel-club-appearance' });
+const window = new Window({ url: 'https://site.test/en/realms/by-address/quiet-novel-club-appearance' });
 const globals = {
   window,
   document: window.document,
@@ -90,7 +90,7 @@ let operations: {
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
-mock.module('../src/community/space-actions', () => ({
+mock.module('../src/community/realm-actions', () => ({
   readRealmAppearanceSettings: async ({ data }: { data: { realmId: string } }) => {
     calls.reads.push(data.realmId);
     return operations.read(data.realmId);

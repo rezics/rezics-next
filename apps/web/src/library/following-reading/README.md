@@ -4,9 +4,9 @@ Decision: identity leads the shared ContentItem rows and selected inspection; Op
 control and page refresh remain independent controls. Native kind stays visible, and missing identity, Collection
 exposure withdrawal and return suspension explain why opening is unavailable without changing the follow. Inspection
 groups exact references, follow source and command meaning in a disclosure. The installed FULL target has no
-description field; only a deliberate current Space read supplies its summary. No row enrichment is added.
+description field; only a deliberate current Realm read supplies its summary. No row enrichment is added.
 The shared [ContentItem](../../../../../packages/ui/src/components/content-item.md) slots own the row layout.
-`following-target-reading.test.tsx` covers supplied identities, independent opening, current Space prose and the
+`following-target-reading.test.tsx` covers supplied identities, independent opening, current Realm prose and the
 reference disclosure. `following-reading-return.test.tsx` covers kind-bound return suspension and retirement.
 Illustrative stories do not establish native admission or browser acceptance.
 
@@ -24,16 +24,15 @@ a point read. Reading a label or follow source does not establish catalogue type
 or authorization. Removal retains FollowTargetControl, its current intent equivalence, point review and refresh
 owners. The panel returns to that existing row control rather than mounting another command owner.
 
-FULL Space rows carry the Community producer's current destination and applicable-action projection. A Space
-destination uses its supplied address; a Realm destination uses its supplied Realm ID; an unavailable destination
-creates no link. Space UUID is neither address nor Realm UUID. The row opens a supplied destination without point
-reads. Space inspection retains its separate selected currentness read.
+FULL Realm rows carry the current Community destination and applicable action advice. The row opens the supplied
+Realm UUID or its optional named address. Explicit inspection reads the same Realm by ID and compares the current
+address and identity to the supplied destination. Only native membership advice exposes membership navigation.
 
 Decision: native Zone rows use the supplied FULL identity and only `destination.kind=zone` with its exact `zoneId`
 for the localized `/zones/{id}` reader; Zone inspection adds no point read or destination inference.
 The native Zone kind is visible in the row, inspection and exact-reference disclosure in all eight locales. Concealed
 or missing identity, missing destination and an unavailable supplied destination retain the follow without an Open
-link. A Zone is never presented as a Space or Realm, and community membership controls remain with Space/Realm.
+link. A Zone is never presented as a Realm, and community membership controls remain with Realm.
 All-kind and Zone-only pages share the existing bounded index, sparse removal, opaque continuation, explicit retry
 and kind-bound return descriptor. A fresh native page retires selected identity and retained destination callbacks;
 browser return suspends opening until that page arrives. Account, locale and exposure retirement use the same owners.
@@ -42,7 +41,7 @@ A Realm Characters follow uses its own native target ID and the Realm/category p
 The row opens that Realm's Characters category, and the Characters filter uses the `realm_category` kind.
 A withheld destination retains the removable follow.
 
-Explicit inspection may make one typed `client.spaces({spaceId}).get` under the same prepared viewer and current
+Explicit inspection may make one typed `client.realms({realmId}).get` under the same prepared viewer and current
 exposure. The response names its reader, target and locale. The selected request checks those against its parent
 observation before using current title or summary, and confirms that the page's supplied address or Realm ID still
 matches. It cannot create or replace a destination. Preparing, denied, unavailable, retired and ready without a
@@ -67,16 +66,16 @@ and retained link callbacks without replacing the follow command owner. Destinat
 not-found recovery never removes a follow.
 
 The installed [`personalLibraryRoutes` declaration](../../../../../packages/client/src/kernel/library/personal-routes.d.ts)
-carries optional `destination` and `actions` operands on FULL Space rows. The browser preserves those exact generated
-values and does not reconstruct them from the follow reason or Space UUID. Following exposes only supplied Realm
+carries optional `destination` and `actions` operands on FULL Realm rows. The browser preserves those exact generated
+values and does not reconstruct them from the follow reason or Realm UUID. Following exposes only supplied Realm
 membership actions whose exact Realm ID and supported `realm.join` or `realm.leave` operation remain current after the
 selected read. It opens the canonical Realm page; RealmMembership re-reads current viewer and exposure and owns the
 command. Other or unavailable actions remain unavailable here.
-Content/community retains Space/Realm reads and membership; watch/Inbox management, Library tracking and shell
+Content/community retains Realm reads and membership; watch/Inbox management, Library tracking and shell
 community navigation remain with their existing owners.
 
 The bounded journey is one `GET /v1/follows?view=FULL&limit=20`, optionally one deliberate selected
-`GET /v1/spaces/{spaceId}`, then ordinary navigation to the supplied Space address, Realm ID or Zone ID.
+`GET /v1/realms/{realmId}`, then ordinary navigation to the supplied Realm address or UUID, or the Zone ID.
 Zone inspection uses only the FULL page. Follow removal uses its existing writer, independently. Navigation, retry
 and inspection controls use the official sizes and wrap long labels.
 Native work includes the page producer's [`fullView`](../../../../../services/kernel/src/library/views.ts)

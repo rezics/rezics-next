@@ -382,7 +382,6 @@ export function ReporterStatusView({
     thread: m.reporter_status_thread,
     post: m.reporter_status_post,
     subject: m.reporter_status_subject,
-    space: m.reporter_status_space,
     realm: m.reporter_status_realm,
   }[report.target.kind]();
   return (

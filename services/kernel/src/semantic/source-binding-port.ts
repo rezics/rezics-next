@@ -147,7 +147,7 @@ export type SourceBindingCustodyExecution = Readonly<{
   ownRows: readonly Readonly<{
     original: string;
     terminal: string;
-    metadataKind?: 'collection' | 'review' | 'space';
+    metadataKind?: 'collection' | 'review' | 'realm';
   }>[];
 }>;
 

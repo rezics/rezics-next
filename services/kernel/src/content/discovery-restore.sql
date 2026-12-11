@@ -9,5 +9,5 @@ WHERE c.route = :route::integer AND c.thread_id = :thread_id::uuid AND NOT c.con
       AND EXISTS (SELECT 1 FROM content.post p
         WHERE p.route = t.route AND p.post_id = t.first_post_id AND p.thread_id = t.thread_id
           AND p.visibility = 'published' AND p.availability = 'available'))
-RETURNING route, thread_id, board_id, realm_id, space_id, realm_epoch::text,
+RETURNING route, thread_id, board_id, realm_id, realm_epoch::text,
           creation_day::text, source_version::text, contributing;

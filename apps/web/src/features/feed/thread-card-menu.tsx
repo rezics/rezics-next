@@ -1,11 +1,11 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { EllipsisIcon } from 'lucide-react';
-import { Menu, type MenuEntry } from '@rezics/ui/menu';
+import { BookmarkIcon, BellIcon } from 'lucide-react';
+import type { MenuEntry } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { FavoriteButton, ThreadFavoriteProvider } from '../../favorites/entry';
 import { m } from '../../paraglide/messages.js';
-import { PostActions } from '../../report/content-actions';
+import { ResourceMoreActions } from '../../report/content-actions';
 import type { VerificationConfig } from '../../report/turnstile';
 import { websiteSignInHref } from '../../session/return-target';
 import { ThreadWatch } from '../../threads/thread-watch';
@@ -18,6 +18,7 @@ type Props = {
   shareHref?: string;
   verification?: VerificationConfig;
   origin: { key: string; isCurrent(): boolean };
+  sourceIsCurrent?: () => boolean;
   reader: string | null;
   watch?: ReactNode | false;
   extraEntries?: MenuEntry[];
@@ -32,6 +33,7 @@ export function ThreadCardMenu({
   shareHref,
   verification,
   origin,
+  sourceIsCurrent = origin.isCurrent,
   reader,
   watch,
   extraEntries = [],
@@ -42,11 +44,12 @@ export function ThreadCardMenu({
   const favoriteLabel = m.favorites_heading();
   const watchLabel = m.thread_watch_watch();
   const signIn = websiteSignInHref(href);
-  const personalEntry = (action: 'favorite' | 'watch', label: string): MenuEntry =>
+  const personalEntry = (action: 'favorite' | 'watch', label: string, icon: ReactNode): MenuEntry =>
     reader
       ? {
           type: 'item',
           label,
+          icon,
           onSelect: () => {
             if (origin.isCurrent()) {
               setSelected(action);
@@ -54,36 +57,23 @@ export function ThreadCardMenu({
             }
           },
         }
-      : { type: 'link', label, href: signIn };
+      : { type: 'link', label, icon, href: signIn };
   const entries = [
-    personalEntry('favorite', favoriteLabel),
-    ...(watch === false ? [] : [personalEntry('watch', watchLabel)]),
+    personalEntry('favorite', favoriteLabel, <BookmarkIcon />),
+    ...(watch === false ? [] : [personalEntry('watch', watchLabel, <BellIcon />)]),
     ...extraEntries,
   ];
-  const menuLabel = m.report_more();
 
   return (
     <div ref={host} data-slot="thread-card-menu" className="min-w-0 max-w-full">
-      {verification?.sitekey ? (
-        <PostActions
-          target={postId ? { kind: 'post', id: postId } : { kind: 'thread', id: threadId }}
-          verification={verification}
-          extraEntries={entries}
-          showCopyLink={shareHref !== undefined}
-          {...(shareHref ? { canonicalHref: shareHref } : {})}
-          sourceIsCurrent={origin.isCurrent}
-        />
-      ) : (
-        <Menu
-          title={menuLabel}
-          entries={entries}
-          trigger={
-            <Button type="button" aria-label={menuLabel} size="icon-sm" variant="ghost">
-              <EllipsisIcon aria-hidden />
-            </Button>
-          }
-        />
-      )}
+      <ResourceMoreActions
+        target={postId ? { kind: 'post', id: postId } : { kind: 'thread', id: threadId }}
+        verification={verification}
+        extraEntries={entries}
+        showCopyLink={shareHref !== undefined}
+        {...(shareHref ? { canonicalHref: shareHref } : {})}
+        sourceIsCurrent={sourceIsCurrent}
+      />
       {selected && reader ? (
         <Dialog
           open={dialogOpen}

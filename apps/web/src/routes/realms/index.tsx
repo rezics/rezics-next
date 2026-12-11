@@ -1,4 +1,4 @@
-import type { MyRealmsPage } from '../../community/space';
+import type { MyRealmsPage } from '../../community/realm-page-model';
 import type { MyRealmsVisit } from '../../community/my-realms-caller';
 import { requirePrivatePageAccess } from '../../session/guard';
 import { loadPrivatePage } from '../../session/private-page';

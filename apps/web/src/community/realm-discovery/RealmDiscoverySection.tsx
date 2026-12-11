@@ -19,6 +19,7 @@ export function RealmDiscoverySection({
   restart = false,
   onNext,
   onRetry,
+  renderActions,
 }: RealmDiscoverySectionProps): ReactElement {
   const language = locales.find((value) => value === locale) ?? 'en';
   const options = { locale: language };
@@ -71,30 +72,34 @@ export function RealmDiscoverySection({
                     kind: 'results',
                     rows: (
                       <ul className="space-y-1">
-                        {state.realms.map((realm) => (
-                          <DiscoveryCard
-                            key={realm.realmId}
-                            layout="row"
-                            title={{ text: realm.name }}
-                            titleDataSlot="realm-discovery-title"
-                            href={`/${language}/realms/${encodeURIComponent(realm.realmId)}`}
-                            introduction={{ text: realm.description }}
-                            avatar={{
-                              initials: initials(realm.name),
-                              fallbackDataSlot: 'realm-discovery-initials',
-                              ...(realm.avatar && {
-                                image: {
-                                  media: realm.avatar.id,
-                                  width: realm.avatar.width,
-                                  height: realm.avatar.height,
-                                  variants: realm.avatar.variants,
-                                  placeholder: realm.avatar.placeholder,
-                                  focalPoint: realm.avatar.focalPoint,
-                                },
-                              }),
-                            }}
-                          />
-                        ))}
+                        {state.realms.map((realm) => {
+                          const href = `/${language}/realms/${encodeURIComponent(realm.realmId)}`;
+                          return (
+                            <DiscoveryCard
+                              key={realm.realmId}
+                              layout="row"
+                              title={{ text: realm.name }}
+                              titleDataSlot="realm-discovery-title"
+                              href={href}
+                              actions={renderActions?.(realm, href)}
+                              introduction={{ text: realm.description }}
+                              avatar={{
+                                initials: initials(realm.name),
+                                fallbackDataSlot: 'realm-discovery-initials',
+                                ...(realm.avatar && {
+                                  image: {
+                                    media: realm.avatar.id,
+                                    width: realm.avatar.width,
+                                    height: realm.avatar.height,
+                                    variants: realm.avatar.variants,
+                                    placeholder: realm.avatar.placeholder,
+                                    focalPoint: realm.avatar.focalPoint,
+                                  },
+                                }),
+                              }}
+                            />
+                          );
+                        })}
                       </ul>
                     ),
                   }

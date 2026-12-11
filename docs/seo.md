@@ -27,7 +27,7 @@ its checkout observations do not establish current native delivery.
 | Subject view  | `/{locale}/subjects/{id}/{slug}/{view}`                  | Views as in [subject pages](subject-pages.md#views).                                                                                                                       |
 | Agent         | `/{locale}/@{handle}`                                    | A verified catalogue agent's subject URL redirects 301 here.                                                                                                               |
 | Board, thread | `/{locale}/boards/{id}`, `/{locale}/threads/{id}/{slug}` |                                                                                                                                                                            |
-| Realm, Space  | `/{locale}/realms/{id}`, `/{locale}/spaces/{address}`    |                                                                                                                                                                            |
+| Realm         | `/{locale}/realms/{id}`, `/{locale}/realms/by-address/{address}` |                                                                                                                                                                            |
 
 `{locale}` is one of the site's locales (`en`, `zh-Hans`, `zh-Hant`, `ja`, `ko`, `de`, `fr`, `es`). `/` without a
 locale picks one from the preference cookie or `Accept-Language` and redirects 302 to it; it is the `x-default`.
@@ -47,7 +47,7 @@ from cacheable canonical public profile HTML. See [accounts](accounts.md) for ha
 ## Indexing
 
 Indexed (no `robots` restriction, listed in sitemaps): subject pages and their views, agent pages, public boards,
-threads, Realms and Spaces, and public collections.
+threads, Realms, and public collections.
 
 `noindex, follow`: search and filtered listings, paginated pages beyond the first of a list, a subject that has
 only a title and no other public fact, and every page of a Realm or Zone that is not public.
@@ -218,8 +218,8 @@ one in. A file's `lastmod` in the index is when that file last changed. Neither 
 Sitemaps are an inventory as of the last successful export. A page that becomes `noindex`, closed or removed
 answers its new status at once and leaves the sitemaps at the next export, within about a day.
 Decision: the publication fixture inventories 23 eligible public resources of each sitemap kind plus each kind's
-excluded privacy controls from created identities; Realm hosts omit Space addresses so realm URLs stay
-`/realms/{id}` and standalone Spaces occupy `/spaces/{address}`. Collection, Realm and Space lastmod stay omitted
+excluded privacy controls from created identities. A Realm uses `/realms/by-address/{address}` when its claimed address
+is current, and `/realms/{id}` otherwise. Collection and Realm lastmod stay omitted
 until those owners supply meaningful public-change times; the verified profile URL is the account's current handle
 after native requestVerification and approval.
 This inventory is not an ACL: an old shard or a failed export never authorizes an old profile, private member,
@@ -346,7 +346,7 @@ live HTML disclosure. This policy does not purge public responses already held b
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Subject publication and eligible families | [Subject pages](subject-pages.md) and the [semantic publication design](../services/kernel/src/semantic/subject-pages-design.md) own positive public evidence, meaningful-change clocks and bounded repair. The canonical reader and family workers own view/profile families, sparse-language agreement and verified agent destinations. Registration or a proposed record is not native delivery.                                                                                                                                                                    |
 | Collection source and export              | [Collection source](collection-source.md), [dynamic Collections](dynamic-collections.md) and [Collection presentation](collection-presentation.md) own completed source generations, complete current dependency authorization and canonical export readiness. SSR consumes only delivered contracts; a public header or preview does not prove source completeness.                                                                                                                                                                                                   |
-| Community families                        | Community owns each Realm's `canonicalDestination`: `{kind: 'space', spaceId, address}` for a carried Realm, otherwise `{kind: 'realm', realmId}`. The Realm feed owns carried families; the Space feed contains standalone Spaces only. Consumers retain native source ids, cursors and pages. Current head/newest-board clocks do not cover all shown changes; omit sitemap times until meaningful public-change coverage is supplied.                                                                                                                               |
+| Community families                        | Community owns each Realm's `canonicalDestination` with `kind: 'realm'`, the stable `realmId` and the current nullable `address`. One community feed enumerates Realm identities. Consumers retain native source ids, cursors and pages. Current head/newest-board clocks do not cover all shown changes; omit sitemap times until meaningful public-change coverage is supplied.                                                                                                                               |
 | Metadata projections                      | Subject/profile metadata workers own typed creator, identity, image and edition joins through actual public projections. The current public Subject page adapter and generated placeholder route are source-delivered; optional Subject head integration and native/cost/visual proof remain. Other missing projections retain the static fallback. No native fields or permissions are invented to fill a missing producer. Question-management reads parse generated Client DTOs at a local web contract; Kernel SQL and command modules stay off the browser graph. |
 | Withdrawal and restoration                | Web requires a current public render before mutable HTML/304 reuse; a source-owner fence that could safely skip it remains an outstanding binding. Mutable aliases resolve afresh. The daily offline exporter is discovery infrastructure, never live authorization.                                                                                                                                                                                                                                                                                                   |
 

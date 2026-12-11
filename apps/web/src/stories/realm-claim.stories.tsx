@@ -6,12 +6,11 @@ import type { RealmClaimAdapter, RealmClaimRead } from '../community/realm-claim
 import type { RealmClaimStatus } from '../community/realm-claim-status';
 import { localizeHref } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
-import { SpacePage } from '../session/community-application';
+import { RealmPage } from '../session/community-application';
 import { AppShell } from '../shell/shell';
 import { PatternStory } from './page';
 import { claimExampleAdapter, eligible, orphan, receipt } from './patterns/realm-claim/example';
 import { claimJourney } from './patterns/realm-claim/realm-claim.stories';
-import space from '../kernel/recorded/space.json';
 import realm from '../kernel/recorded/realm.json';
 import boards from '../kernel/recorded/realm-boards.json';
 
@@ -42,7 +41,7 @@ function ClaimPanelPage({
   adapter,
   ready = true,
   load = false,
-  path = `/spaces/quiet-novel-club`,
+  path = `/realms/by-address/quiet-novel-club`,
 }: {
   initial?: RealmClaimRead;
   adapter: RealmClaimAdapter;
@@ -57,7 +56,7 @@ function ClaimPanelPage({
           realmId={orphan.realmId}
           initial={initial}
           adapter={adapter}
-          returnTo="/spaces/quiet-novel-club"
+          returnTo="/realms/by-address/quiet-novel-club"
           ready={ready}
           load={load}
         />
@@ -127,11 +126,10 @@ function ConflictReviewPage() {
 function JourneyPage() {
   const adapter = useMemo(() => claimExampleAdapter(), []);
   return (
-    <PatternStory visitor="Signed In" path="/spaces/quiet-novel-club">
+    <PatternStory visitor="Signed In" path="/realms/by-address/quiet-novel-club">
       <AppShell>
-        <SpacePage
+        <RealmPage
           page={{
-            space: { id: space.space.spaceId, title: space.space.title, summary: space.space.summary },
             realm: {
               id: orphan.realmId,
               title: realm.realm.title,

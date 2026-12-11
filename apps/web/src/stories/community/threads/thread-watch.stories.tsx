@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { expect, userEvent, within } from 'storybook/test';
 import { useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -28,7 +29,7 @@ type Example =
   | 'session-replacement';
 
 const page = {
-  thread: recordedThread.thread,
+  thread: { ...recordedThread.thread, placeId: PAGE_GLOBAL_CONTEXT },
   posts: recordedPosts,
   subjects: [],
   provenanceSubjects: [],

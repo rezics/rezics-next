@@ -3,7 +3,7 @@
 /** Log event identity. The outbox stores any RFC 4122 version the command executor assigned. */
 export const COMMUNITY_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** Routed Space, Realm, Context and media identities. Version 7 or 8, RFC 4122 variant. */
+/** Routed Realm, Context and media identities. Version 7 or 8, RFC 4122 variant. */
 export const COMMUNITY_ROUTED_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 /** Native log and partition positions, including the empty-head zero. */

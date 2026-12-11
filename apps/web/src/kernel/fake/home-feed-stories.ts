@@ -72,7 +72,7 @@ export function homeFeedStoryPage(
   state: HomeFeedStory = selected,
   cursor?: string,
   kind?: string,
-  spaceId?: string,
+  realmId?: string,
   ratingQuestionId?: string,
 ): FeedPage {
   if (state === 'realm-discussion') {
@@ -210,7 +210,7 @@ export function homeFeedStoryPage(
       (state === 'sparse' ||
         ratingQuestionId !== undefined ||
         kind !== undefined ||
-        ((state === 'mixed' || spaceId !== undefined) && personal))
+        ((state === 'mixed' || realmId !== undefined) && personal))
         ? 'illustrative-signed-frontier'
         : null,
     asOf: '2026-11-01T00:00:00.000Z',
@@ -251,13 +251,12 @@ export function homeKindStoryPage(cursor?: string): DiscoveryKinds {
 
 /** Illustrative native-format Space point envelope; no membership or continuity certificate. */
 export const homeStorySpace = {
-  spaceId: '01a1a000-0000-7000-8000-000000000811',
   realmId: '01a1a000-0000-7000-8000-000000000812',
   headRevisionId: '01a1a000-0000-7000-8000-000000000813',
   state: 'active' as const,
   address: 'home-reading-room',
   title: 'Home Reading Room',
-  summary: 'An illustrative Space for the Home exact-address journey.',
+  summary: 'An illustrative Realm for the Home exact-address journey.',
   predecessor: null,
   creator: '01a1a000-0000-7000-8000-000000000814',
   author: '01a1a000-0000-7000-8000-000000000814',
@@ -319,25 +318,24 @@ export const routes: FakeRoute[] = [
 
   {
     method: 'GET',
-    path: '/v1/spaceAddresses/home-reading-room',
-    story: () => (homeActive ? { status: 200, spaceId: homeStorySpace.spaceId } : undefined),
+    path: '/v1/realmAddresses/home-reading-room',
+    story: () => (homeActive ? { status: 200, realmId: homeStorySpace.realmId } : undefined),
   },
   {
     method: 'GET',
-    path: `/v1/spaces/${homeStorySpace.spaceId}`,
+    path: `/v1/realms/${homeStorySpace.realmId}`,
     story: () => {
       if (!homeActive) return;
       spaceReads++;
-      const space = {
+      if (selected === 'space-unavailable') return { status: 404, code: 'not_found' };
+      const realm = {
         ...homeStorySpace,
-        realmId:
-          selected === 'space-unavailable'
-            ? null
-            : selected === 'space-identity-changed' && spaceReads > 1
-              ? '01a1a000-0000-7000-8000-000000000815'
-              : homeStorySpace.realmId,
+        headRevisionId:
+          selected === 'space-identity-changed' && spaceReads > 1
+            ? '01a1a000-0000-7000-8000-000000000815'
+            : homeStorySpace.headRevisionId,
       };
-      return { status: 200, space, community: null };
+      return { status: 200, realm };
     },
   },
   {
@@ -381,7 +379,7 @@ export const routes: FakeRoute[] = [
           state,
           url.searchParams.get('cursor') ?? undefined,
           url.searchParams.get('kind') ?? undefined,
-          url.searchParams.get('spaceId') ?? undefined,
+          url.searchParams.get('realmId') ?? undefined,
           url.searchParams.get('ratingQuestionId') ?? undefined,
         ),
       };

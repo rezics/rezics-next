@@ -1,6 +1,6 @@
 import { memoizedValue } from '../memoized.ts';
 import { Type } from 'typebox';
-import { SPACE_DISCOVERY_INVALIDATED, SpaceDiscoveryInvalidation } from './space-discovery-events.ts';
+import { REALM_DISCOVERY_INVALIDATED, RealmDiscoveryInvalidation } from './realm-discovery-events.ts';
 import { realmBanExpiryPattern } from './ban-expiration.ts';
 
 const id = Type.String({
@@ -11,10 +11,9 @@ const address = Type.String({ pattern: '^[a-z0-9][a-z0-9_-]{0,63}$' });
 const instant = Type.String({
   pattern: '^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?[+-]\\d{2}$',
 });
-const spaceRevision = Type.Object({ spaceId: id, revisionId: id }, { additionalProperties: false });
 const realmRevision = Type.Object({ realmId: id, revisionId: id }, { additionalProperties: false });
-const addressOnly = Type.Object({ spaceId: id, address }, { additionalProperties: false });
-const addressRevision = Type.Object({ spaceId: id, revisionId: id, address }, { additionalProperties: false });
+const addressOnly = Type.Object({ realmId: id, address }, { additionalProperties: false });
+const addressRevision = Type.Object({ realmId: id, revisionId: id, address }, { additionalProperties: false });
 const revisionWork = Type.Object(
   { accountId: id, found: Type.Integer({ minimum: 0, maximum: 50 }) },
   { additionalProperties: false },
@@ -50,7 +49,7 @@ function publication(verdict: 'adopt' | 'withdraw' | 'reject') {
   );
 }
 
-function lifecycle(kind: 'space' | 'realm', state: 'active' | 'removed') {
+function lifecycle(kind: 'realm', state: 'active' | 'removed') {
   return Type.Object(
     {
       kind: Type.Literal(kind),
@@ -70,13 +69,11 @@ export function COMMUNITY_EVENTS() {
     COMMUNITY_EVENTS,
     () =>
       ({
-        [SPACE_DISCOVERY_INVALIDATED]: SpaceDiscoveryInvalidation,
+        [REALM_DISCOVERY_INVALIDATED]: RealmDiscoveryInvalidation,
         'com.rezics.community.realm-discovery.changed.v1': Type.Object(
           { realmId: id, realmEpoch: Type.String({ pattern: '^[1-9][0-9]*$' }) },
           { additionalProperties: false },
         ),
-        'com.rezics.community.space.removed.v1': lifecycle('space', 'removed'),
-        'com.rezics.community.space.restored.v1': lifecycle('space', 'active'),
         'com.rezics.community.realm.removed.v1': lifecycle('realm', 'removed'),
         'com.rezics.community.realm.restored.v1': lifecycle('realm', 'active'),
         'com.rezics.community.realm.membership.cancelled.v1': Type.Object(
@@ -98,14 +95,12 @@ export function COMMUNITY_EVENTS() {
         'com.rezics.community.revision-locator.indexed.v1': revisionWork,
         'com.rezics.community.revision-locators.removed.v1': revisionWork,
         'com.rezics.community.revisions.erased.v1': revisionWork,
-        'com.rezics.community.space.created.v1': spaceRevision,
-        'com.rezics.community.space.updated.v1': spaceRevision,
-        'com.rezics.community.space.address-claim-pending.v1': addressOnly,
-        'com.rezics.community.space.address-claim-accepted.v1': Type.Union([addressOnly, addressRevision]),
-        'com.rezics.community.space.address-changed.v1': addressRevision,
-        'com.rezics.community.space.address-activated.v1': addressOnly,
-        'com.rezics.community.space.address-reservation-skipped.v1': addressOnly,
-        'com.rezics.community.space.address-reserved.v1': addressOnly,
+        'com.rezics.community.realm.address-claim-pending.v1': addressOnly,
+        'com.rezics.community.realm.address-claim-accepted.v1': Type.Union([addressOnly, addressRevision]),
+        'com.rezics.community.realm.address-changed.v1': addressRevision,
+        'com.rezics.community.realm.address-activated.v1': addressOnly,
+        'com.rezics.community.realm.address-reservation-skipped.v1': addressOnly,
+        'com.rezics.community.realm.address-reserved.v1': addressOnly,
         'com.rezics.community.realm.claim-requested.v1': Type.Object(
           {
             realmId: id,

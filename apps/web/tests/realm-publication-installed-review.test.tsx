@@ -212,7 +212,7 @@ test('mounted selected review renders only current generated disclosure, seals u
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
-  const window = new Window({ url: 'https://site.test/en/spaces/atlas' });
+  const window = new Window({ url: 'https://site.test/en/realms/by-address/atlas' });
   const globals = {
     window,
     document: window.document,

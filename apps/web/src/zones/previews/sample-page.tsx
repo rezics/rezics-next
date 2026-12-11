@@ -1,7 +1,7 @@
 import { initials } from '@rezics/ui/avatar-initials';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
-import { ArrowLeft, ImageOff, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, BookOpen, Boxes, Gamepad2, ImageOff, LayoutGrid, UsersRound, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { SecondaryNavigation } from '../../shell/secondary-navigation';
@@ -56,6 +56,14 @@ export function sampleDestinationHref(visit: SampleVisit, { path, search, zone }
   return zone ? visit.zoneHref(zone, path, query) : visit.href(path, query);
 }
 
+const sampleZoneMarks = {
+  books: BookOpen,
+  games: Gamepad2,
+  software: Boxes,
+  zones: LayoutGrid,
+  realms: UsersRound,
+} satisfies Record<SampleZone['slug'], LucideIcon>;
+
 export function SampleFrame({ zone, page, visit }: { zone: SampleZone; page: SamplePage; visit: SampleVisit }) {
   const content = useRef<HTMLDivElement>(null);
   const search = visit.query.toString();
@@ -87,6 +95,7 @@ export function SampleFrame({ zone, page, visit }: { zone: SampleZone; page: Sam
   return (
     <section className="zone-sample" data-sample-zone={zone.slug} lang="en" aria-label={`${zone.name} Zone sample`}>
       <SecondaryNavigation
+        branding={{ mark: sampleZoneMarks[zone.slug] }}
         menu={{
           label: m.zone_navigation({}, { locale: 'en' }),
           home: { label: zone.name, href: visit.href(), current: visit.path === '' },

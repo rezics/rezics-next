@@ -1,6 +1,6 @@
 import type { AccessClient } from '../request/access.ts';
 
-/** A source-change witness for directory continuations; no Realm or Space disclosure. */
+/** A source-change witness for directory continuations; no Realm disclosure. */
 export async function readRealmVisibilityEpoch(client: AccessClient): Promise<string | null> {
   const { rows } = await client.query<{ epoch: string }>(
     'SELECT epoch::text FROM community.realm_visibility_epoch WHERE singleton',

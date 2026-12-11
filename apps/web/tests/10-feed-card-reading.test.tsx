@@ -134,7 +134,9 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
     expect(review.querySelector('[data-feed-card-reviewed-subject] a')?.getAttribute('href')).toContain(
       `/${locale}/subjects/`,
     );
-    expect(rows[6]!.querySelector('a')?.getAttribute('href')).toBe(`/${locale}/spaces/prepared-reading-room`);
+    expect(rows[6]!.querySelector('a')?.getAttribute('href')).toBe(
+      `/${locale}/realms/by-address/prepared-reading-room`,
+    );
     expect(rows[6]!.querySelectorAll('[data-home-carrier-state]')).toHaveLength(1);
     expect(rows[6]!.textContent?.match(/Prepared carrier Realm/g)).toHaveLength(1);
     expect(rows[6]!.querySelector('[data-home-carrier-link]')?.getAttribute('href')).toBe(
@@ -235,8 +237,8 @@ test('missing account and reviewed-Subject targets stay unlinked while native Sp
   expect(homeFeedDestination(account, 'en')).toBeUndefined();
   expect(rows[0]!.querySelector('[data-content-item-slot="visual"] a')).toBeNull();
   expect(rows[0]!.querySelector('a[aria-labelledby]')).toBeNull();
-  expect(homeFeedDestination(space, 'en')).toBe('/en/spaces/prepared-reading-room');
-  expect(rows[1]!.querySelector('a')?.getAttribute('href')).toBe('/en/spaces/prepared-reading-room');
+  expect(homeFeedDestination(space, 'en')).toBe('/en/realms/by-address/prepared-reading-room');
+  expect(rows[1]!.querySelector('a')?.getAttribute('href')).toBe('/en/realms/by-address/prepared-reading-room');
   expect(rows[2]!.querySelector('[data-feed-card-reviewed-subject]')).toBeNull();
   expect(rows[3]!.querySelector('[data-feed-card-kind]')?.getAttribute('data-feed-card-kind')).toBe('subject');
   expect(rows[1]!.querySelector('[data-home-carrier-link]')?.getAttribute('href')).toBe('/en/realms/prepared-realm');

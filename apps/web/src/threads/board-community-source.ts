@@ -50,7 +50,6 @@ function optional<T extends v.GenericSchema>(value: T) {
 }
 const presentation = v.strictObject({
   realmId: id,
-  spaceId: id,
   contextId: id,
   name: v.string(),
   description: v.string(),

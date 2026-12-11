@@ -15,17 +15,14 @@ const timestamp = 'x'.repeat(64);
 const text = (characters: number) => '\u0001'.repeat(characters);
 const bindingProjection = {
   realm_id: uuid,
-  space_id: uuid,
   context_id: uuid,
   head_revision_id: uuid,
   realm_version: '9'.repeat(19),
-  space_version: '9'.repeat(19),
-  space_head: uuid,
   publication_id: null,
 };
 const realmProjection = {
+  address: 'a'.repeat(64),
   realm_id: uuid,
-  space_id: uuid,
   visibility: 'protected',
   context_id: uuid,
   state: 'active',
@@ -44,32 +41,24 @@ const realmProjection = {
   author: uuid,
   inserted_here: false,
 };
-const spaceProjection = { head_revision_id: uuid, lifecycle_version: '9'.repeat(19) };
 
 type Plan = Readonly<{ keys: number; rows: number; projection: unknown }>;
 /** Explicit native plans, not returned row counts or SQL classification.
  *
- * realm-read.sql: three unique candidates (Realm, active host, exact revision),
- * plus input, host EXISTS, materialized identity, outer input cross product,
- * head join and final projection: 3 + 6 = 9 finite rows.
- * container-lifecycle-binding.sql: two unique candidates (Realm, Space), plus
- * input, Realm/input cross product, Space join, scalar and final projection:
- * 2 + 5 = 7. subject is ALWAYS null here, so SQL equality cannot seek a
- * publication_head tuple; its null pointer is still projected and compared.
- * space-eligibility-read.sql: two unique candidates, plus input, materialized
- * identity, outer input cross product, head join and projection: 2 + 5 = 7.
+ * realm-read.sql: two unique candidates, plus input, materialized identity,
+ * outer input cross product, head join and projection: 2 + 5 = 7.
+ * container-lifecycle-binding.sql: one Realm key and one projection. The
+ * null Subject always used here prevents any publication head probe.
  * read-ban-current.sql: n <= 2 unique temporal keys at T, n filter candidates,
  * one projection and one LIMIT output: 2n + 2. The temporal primary key excludes
  * ended episodes. No result, including an empty seek, refunds these rows.
  *
  * Each dispatch also charges its query point; prepare includes the pool wait.
  * These projections follow schema.sql's UUIDs, enums, bigint, title/summary,
- * realm_votes_allowed and realm_presentation_allowed constraints. Space's
- * unbounded revision address is deliberately absent from its eligibility SQL.
+ * realm_votes_allowed, address grammar and realm_presentation_allowed constraints.
  */
-const realmPlan: Plan = { keys: 3, rows: 9, projection: realmProjection };
-const bindingPlan: Plan = { keys: 2, rows: 7, projection: bindingProjection };
-const spacePlan: Plan = { keys: 2, rows: 7, projection: spaceProjection };
+const realmPlan: Plan = { keys: 2, rows: 7, projection: realmProjection };
+const bindingPlan: Plan = { keys: 1, rows: 2, projection: bindingProjection };
 const banPlan = (accounts: number): Plan => ({ keys: accounts, rows: 2 * accounts + 2, projection: { banned: true } });
 
 function planWork(plan: Plan, parameters: unknown, pool = false): AccessWork {
@@ -195,18 +184,6 @@ export function realmEligibilityAccessWork<E extends object>(resource: Pick<Reso
   };
 }
 
-export function spaceEligibilityAccessWork<E extends object | null>(resource: Pick<Resource, 'route' | 'id'>) {
-  return {
-    ...receipts<E, NonNullable<E>>({
-      prepare: ({ resource: identity }) =>
-        validIdentity(identity) ? planWork(spacePlan, { ...identity, at: 'infinity' }, true) : undefined,
-      verify: ({ at }) =>
-        validIdentity(resource) && validTime(at) ? planWork(spacePlan, { ...resource, at }) : undefined,
-    }),
-    spacePlan,
-  };
-}
-
 export function participationEligibilityAccessWork<E extends object>(resource: Pick<Resource, 'route' | 'id'>) {
   return {
     ...receipts<E>({
@@ -220,14 +197,14 @@ export function participationEligibilityAccessWork<E extends object>(resource: P
 }
 
 /** The actual batched viewer resource read: unnest, identity/head probes and
- * projection, plus Realm's current host EXISTS. SQL text/statements are a
+ * projection. SQL text and statements are a
  * separate transport surface; these are the native owner's six dimensions. */
-export function viewerActionEligibilityWork(kind: 'space' | 'realm', ids: readonly string[], at: string): AccessWork {
-  const probes = kind === 'space' ? 2 : 3;
+export function viewerActionEligibilityWork(ids: readonly string[], at: string): AccessWork {
+  const probes = 2;
   return Object.freeze({
     keys: probes * ids.length,
     points: probes * ids.length + 1,
-    rows: (kind === 'space' ? 7 : 9) * ids.length,
+    rows: 7 * ids.length,
     witnesses: 0,
     emptySeeks: 1,
     bytes: bytes([ids.map((id) => routeOf(id)!), ids, at]) + 2 + ids.length * (bytes({ id: uuid, public: false }) + 1),

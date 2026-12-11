@@ -14,7 +14,7 @@ import {
 
 test('watch management and delivery stay bounded across unrelated, selected, source and authority histories', async () => {
   // Keep large list and delivery pages in separate captures under the fixed native-plan budget.
-  for (const step of ['board-state', 'board-list', 'thread-list', 'remove', 'cold-thread-retry', 'opening', 'erase']) {
+  for (const step of ['publication-state', 'publication-list', 'thread-list', 'remove', 'cold-thread-retry', 'opening', 'erase']) {
     const f = await replyNoticeFixture();
     const accessCounts = captureWatchAccess(f.accounts.access);
     try {
@@ -25,7 +25,7 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
         step === 'opening' ? Array.from({ length: openingFixtureRecipientCount }, () => newId(0x7654)) : [];
       const openingWatchIds = Array.from({ length: openingRecipients.length }, () => newId(0x7654));
       const erasing = newId(0x7655);
-      const boardPath = `/v1/audiences/${f.boardId}/watch`;
+      const boardPath = `/v1/publication-places/${f.placeId}/watch?kind=discussion`;
       for (const account of [owner, f.accounts.principal, f.accounts.recipient])
         expect((await f.call(account, 'PUT', boardPath, { watching: true, expectedRevision: 0 })).status).toBe(200);
       expect(
@@ -41,7 +41,7 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
       const missingBoards = [newId(0x7865), newId(0x7865)];
       const missingBoardWatchIds = missingBoards.map(() => newId(ownerRoute));
       await f.db.admin.query(
-        `INSERT INTO content.board_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
+        `INSERT INTO content.publication_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
          SELECT $1,$2,board,watch,true,1,clock_timestamp()+ordinal*interval '1 day'
          FROM unnest($3::uuid[],$4::uuid[]) WITH ORDINALITY n(board,watch,ordinal)`,
         [ownerRoute, owner, missingBoards, missingBoardWatchIds],
@@ -82,11 +82,11 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
       const access = createContentWorkAccess(() => new Date(), f.db.pool);
       let source: CloudEvent;
       const commandKey = crypto.randomUUID();
-      const removeKeys = { board: crypto.randomUUID(), thread: crypto.randomUUID() };
-      const hidden: Partial<Record<'board' | 'thread', { id: string; revision: number }>> = {};
+      const removeKeys = { publication: crypto.randomUUID(), thread: crypto.randomUUID() };
+      const hidden: Partial<Record<'publication' | 'thread', { id: string; revision: number }>> = {};
       async function prepare() {
         if (step === 'remove') {
-          hidden.board = { id: missingBoardWatchIds[0]!, revision: 1 };
+          hidden.publication = { id: missingBoardWatchIds[0]!, revision: 1 };
           hidden.thread = { id: missingThreadWatchIds[0]!, revision: 1 };
         }
         if (step === 'cold-thread-retry') {
@@ -96,7 +96,7 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
           retryCursor = first.value.next as string;
         }
         if (step === 'opening' && source)
-          await f.db.admin.query('DELETE FROM content.board_watch_notice_work WHERE route=$1 AND post_id=$2', [
+          await f.db.admin.query('DELETE FROM content.publication_watch_notice_work WHERE route=$1 AND post_id=$2', [
             routeOf((source.data as { itemId: string }).itemId),
             (source.data as { itemId: string }).itemId,
           ]);
@@ -106,8 +106,8 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
         let pageBytes = { materializedDtoBytes: 0, retainedItemBytes: 0, serializedUtf8Bytes: 0 };
         let recipientCandidates = 0;
         let erasedSubscriptions = 0;
-        if (step === 'board-state') {
-          expect((await f.call(owner, 'GET', boardPath)).value).toEqual({ watching: true, revision: 1 });
+        if (step === 'publication-state') {
+          expect((await f.call(owner, 'GET', boardPath)).value.viewer).toMatchObject({ watching: true, revision: 1 });
           for (let retry = 0; retry < 2; retry++)
             expect(
               (await f.call(owner, 'PUT', boardPath, { watching: true, expectedRevision: 1 }, commandKey)).status,
@@ -124,7 +124,7 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
           expect(accessCounts.snapshot().evaluations).toBeGreaterThan(0);
         }
         if (step === 'remove') {
-          for (const kind of ['board', 'thread'] as const) {
+          for (const kind of ['publication', 'thread'] as const) {
             const item = hidden[kind]!;
             const key = removeKeys[kind];
             for (let retry = 0; retry < 2; retry++)
@@ -238,13 +238,13 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
           const oldCreatedAt = "'2000-01-01T00:00:00Z'::timestamptz";
           const afterSelectedCreatedAt = "clock_timestamp()+interval '100 years'";
           const identityCreatedAt = step === 'cold-thread-retry' ? oldCreatedAt : afterSelectedCreatedAt;
-          const identityKinds: readonly ('board' | 'thread')[] =
-            step === 'board-list'
+          const identityKinds: readonly ('publication' | 'thread')[] =
+            step === 'publication-list'
               ? ['board']
               : step === 'thread-list' || step === 'cold-thread-retry'
                 ? ['thread']
                 : step === 'remove'
-                  ? ['board', 'thread']
+                  ? ['publication', 'thread']
                   : [];
           for (const identityKind of identityKinds) {
             const selectedAccount = step === 'cold-thread-retry' ? retryReader : owner;
@@ -256,7 +256,7 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
             const growSelectedIdentity = step === 'remove';
             if (identityKind === 'board') {
               const insertBoardHistory = `
-                INSERT INTO content.board_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
+                INSERT INTO content.publication_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
                 SELECT $1,$2,board,watch,true,1,${identityCreatedAt}
                 FROM unnest($3::uuid[],$4::uuid[]) n(board,watch)`;
               if (growSelectedIdentity)
@@ -291,7 +291,7 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
             const selectedCount = previous === 0 ? openingRecipients.length : 0;
             if (selectedCount > 0)
               await db.admin.query(
-                `INSERT INTO content.board_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
+                `INSERT INTO content.publication_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
                  SELECT $1,recipient,$2,watch,true,1,'2000-01-01T00:00:00Z'::timestamptz+history.ordinal*interval '1 microsecond'
                  FROM unnest($3::uuid[],$4::uuid[]) WITH ORDINALITY history(recipient,watch,ordinal)`,
                 [0x7654, f.boardId, openingRecipients, openingWatchIds],
@@ -301,7 +301,7 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
               const recipients = Array.from({ length: unrelatedCount }, () => newId(0x7654));
               const recipientWatches = Array.from({ length: unrelatedCount }, () => newId(0x7654));
               await db.admin.query(
-                `INSERT INTO content.board_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
+                `INSERT INTO content.publication_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
                  SELECT $1,recipient,$2,watch,true,1,${afterSelectedCreatedAt}+history.ordinal*interval '1 microsecond'
                  FROM unnest($3::uuid[],$4::uuid[]) WITH ORDINALITY history(recipient,watch,ordinal)`,
                 [0x7654, f.boardId, recipients, recipientWatches],
@@ -310,7 +310,7 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
           }
           if (step === 'erase')
             await db.admin.query(
-              `INSERT INTO content.board_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
+              `INSERT INTO content.publication_watch(route,watcher_account_id,board_id,watch_id,watching,revision,created_at)
                SELECT $1,$2,board,watch,false,2,${oldCreatedAt}
                FROM unnest($3::uuid[],$4::uuid[]) n(board,watch)`,
               [routeOf(erasing), erasing, resources, Array.from({ length: count }, () => newId(routeOf(erasing)!))],
@@ -339,7 +339,7 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
             );
           }
           const authority =
-            step === 'board-list'
+            step === 'publication-list'
               ? [
                   { resourceId: f.boardId, route: routeOf(f.boardId)!, action: 'board:read', subject: owner },
                   {
@@ -399,7 +399,7 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
       });
       expect(report.samples.map((sample) => sample.scale)).toEqual([256, 1024, 4096]);
       assertGrowthAccessPaths(report.name, report.samples, [
-        'content.board_watch',
+        'content.publication_watch',
         'content.thread_watch',
         'content.revision',
         'access.resource_grant',
@@ -426,7 +426,7 @@ test('watch management and delivery stay bounded across unrelated, selected, sou
         const progress = (
           await f.db.admin.query(
             `SELECT cursor_created_at IS NOT NULL AS advanced,done
-      FROM content.board_watch_notice_work WHERE post_id=$1`,
+      FROM content.publication_watch_notice_work WHERE post_id=$1`,
             [(source!.data as { itemId: string }).itemId],
           )
         ).rows;

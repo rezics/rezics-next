@@ -1,15 +1,15 @@
 import { expect, test } from 'bun:test';
-import { CHECKIN_GLOBAL_XP_GATE, CHECKIN_SPACE_XP_GATE, GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
-import { correctSpaceCheckInXp } from '../../src/incentive/check-in-correction.ts';
+import { CHECKIN_GLOBAL_XP_GATE, CHECKIN_REALM_XP_GATE, GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
+import { correctRealmCheckInXp } from '../../src/incentive/check-in-correction.ts';
 import { ProgressionConflictError } from '../../src/progression/track.ts';
 import { postPublicationFixture } from '../content/support/post-publication-fixture.ts';
 import { installIdentityGrants } from '../support/trusted-grants.ts';
 
 const globalXp = '/v1/checkIn/global/xp';
-const spaceXp = (spaceId: string) => `/v1/checkIn/spaces/${spaceId}/xp`;
+const realmXp = (realmId: string) => `/v1/checkIn/realms/${realmId}/xp`;
 const globalScopeId = '00000000-0000-0000-0000-000000000000';
 const globalGrant = `gate:${CHECKIN_GLOBAL_XP_GATE}`;
-const spaceGrant = `gate:${CHECKIN_SPACE_XP_GATE}`;
+const realmGrant = `gate:${CHECKIN_REALM_XP_GATE}`;
 const award = (day: string) => ({ day, kind: 'award', xpDelta: 25 });
 
 test('mounted Check-in history reads the newest private ledger entries for each independently admitted exact scope', async () => {
@@ -18,18 +18,16 @@ test('mounted Check-in history reads the newest private ledger entries for each 
     const { pool } = fixture;
     const accountId = fixture.author.actor.accountId;
     const otherId = fixture.system.actors.other.actor.accountId;
-    const spaceA = fixture.realm.spaceId as string;
-    const { space } = await fixture.command('/v1/spaces', { title: 'A second Space with its own XP history' });
-    const spaceB = space.spaceId as string;
-    await fixture.command('/v1/realms', {
-      spaceId: spaceB,
+    const realmA = fixture.realm.realmId as string;
+    const { realm } = await fixture.command('/v1/realms', {
       title: 'Another Realm in the same Context',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT.id,
     });
+    const realmB = realm.realmId as string;
     const globalHistory = `${globalXp}/history`;
-    const historyA = `${spaceXp(spaceA)}/history`;
-    const historyB = `${spaceXp(spaceB)}/history`;
+    const historyA = `${realmXp(realmA)}/history`;
+    const historyB = `${realmXp(realmB)}/history`;
 
     async function get(path: string, status: number, options?: { other?: boolean; anonymous?: boolean }) {
       const response = await fixture.call('GET', path, undefined, options);
@@ -42,7 +40,7 @@ test('mounted Check-in history reads the newest private ledger entries for each 
         `DELETE FROM access.resource_grant
          WHERE route = 0 AND resource_id = $1 AND subject_kind = 'identity' AND subject_id = $2
            AND action = ANY($3::text[])`,
-        [GLOBAL_CONTEXT.id, accountId, [globalGrant, spaceGrant]],
+        [GLOBAL_CONTEXT.id, accountId, [globalGrant, realmGrant]],
       );
       await installIdentityGrants(pool, GLOBAL_CONTEXT.id, accountId, grants);
     }
@@ -72,18 +70,18 @@ test('mounted Check-in history reads the newest private ledger entries for each 
     }
 
     const globalDays = ['2024-01-04', '2024-01-05'];
-    const spaceADays = Array.from({ length: 14 }, (_, index) => `2024-02-${String(index + 1).padStart(2, '0')}`);
-    const spaceBDay = '2024-03-09';
+    const realmADays = Array.from({ length: 14 }, (_, index) => `2024-02-${String(index + 1).padStart(2, '0')}`);
+    const realmBDay = '2024-03-09';
     const otherGlobalDay = '2024-04-12';
-    const otherSpaceDay = '2024-05-17';
+    const otherRealmDay = '2024-05-17';
     await seedAwards(accountId, globalScopeId, globalDays);
-    const [oldGrant] = await seedAwards(accountId, spaceA, spaceADays);
-    await seedAwards(accountId, spaceB, [spaceBDay]);
+    const [oldGrant] = await seedAwards(accountId, realmA, realmADays);
+    await seedAwards(accountId, realmB, [realmBDay]);
     await seedAwards(otherId, globalScopeId, [otherGlobalDay]);
-    await seedAwards(otherId, spaceA, [otherSpaceDay]);
+    await seedAwards(otherId, realmA, [otherRealmDay]);
 
     const globalRows = globalDays.toReversed().map(award);
-    const newestSpaceA = spaceADays.toReversed().map(award);
+    const newestRealmA = realmADays.toReversed().map(award);
     await installIdentityGrants(pool, GLOBAL_CONTEXT.id, accountId, ['gate:any']);
     await get(globalHistory, 403, { anonymous: true });
     await get(historyA, 403, { anonymous: true });
@@ -96,30 +94,30 @@ test('mounted Check-in history reads the newest private ledger entries for each 
     await get(historyA, 403);
     await get(historyB, 403);
 
-    await setGrants([spaceGrant]);
+    await setGrants([realmGrant]);
     await get(globalHistory, 403);
-    expect(await get(historyA, 200)).toEqual({ rows: newestSpaceA.slice(0, 12) });
-    expect(await get(historyB, 200)).toEqual({ rows: [award(spaceBDay)] });
+    expect(await get(historyA, 200)).toEqual({ rows: newestRealmA.slice(0, 12) });
+    expect(await get(historyB, 200)).toEqual({ rows: [award(realmBDay)] });
 
-    await setGrants([globalGrant, spaceGrant]);
+    await setGrants([globalGrant, realmGrant]);
     const globalBefore = await get(globalXp, 200);
     expect(globalBefore).toMatchObject({ progress: { version: 1, totalXp: 50, level: 1, nextLevelXp: 100 } });
-    expect(await get(spaceXp(spaceA), 200)).toMatchObject({
+    expect(await get(realmXp(realmA), 200)).toMatchObject({
       progress: { version: 1, totalXp: 350, level: 4, nextLevelXp: 400 },
     });
     const actionId = crypto.randomUUID();
     const request = {
       accountId,
-      spaceId: spaceA,
+      realmId: realmA,
       grantEntryId: oldGrant!,
       actionId,
       reason: 'source_withdrawn',
     } as const;
-    const correction = await correctSpaceCheckInXp(pool, request, Date.now() + 10_000);
-    expect(correction).toEqual({ grantEntryId: oldGrant, actionId });
-    expect(await correctSpaceCheckInXp(pool, request, Date.now() + 10_000)).toEqual(correction);
+    const correction = await correctRealmCheckInXp(pool, request, Date.now() + 10_000);
+    expect(correction).toEqual({ grantEntryId: request.grantEntryId, actionId });
+    expect(await correctRealmCheckInXp(pool, request, Date.now() + 10_000)).toEqual(correction);
     await expect(
-      correctSpaceCheckInXp(pool, { ...request, spaceId: spaceB }, Date.now() + 10_000),
+      correctRealmCheckInXp(pool, { ...request, realmId: realmB }, Date.now() + 10_000),
     ).rejects.toBeInstanceOf(ProgressionConflictError);
     const { rows: correctionTimes } = await pool.query<{ day: string }>(
       `SELECT to_char(recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day
@@ -129,20 +127,20 @@ test('mounted Check-in history reads the newest private ledger entries for each 
     expect(await get(historyA, 200)).toEqual({
       rows: [
         { day: correctionTimes[0]!.day, kind: 'correction', xpDelta: -25, reason: 'source_withdrawn' },
-        ...newestSpaceA.slice(0, 11),
+        ...newestRealmA.slice(0, 11),
       ],
     });
-    expect(await get(spaceXp(spaceA), 200)).toMatchObject({
+    expect(await get(realmXp(realmA), 200)).toMatchObject({
       progress: { version: 1, totalXp: 325, level: 4, nextLevelXp: 400 },
     });
-    expect(await get(historyB, 200)).toEqual({ rows: [award(spaceBDay)] });
+    expect(await get(historyB, 200)).toEqual({ rows: [award(realmBDay)] });
     expect(await get(globalHistory, 200)).toEqual({ rows: globalRows });
     expect(await get(globalXp, 200)).toEqual(globalBefore);
 
     await get(historyA, 403, { other: true });
-    await installIdentityGrants(pool, GLOBAL_CONTEXT.id, otherId, [globalGrant, spaceGrant]);
+    await installIdentityGrants(pool, GLOBAL_CONTEXT.id, otherId, [globalGrant, realmGrant]);
     expect(await get(globalHistory, 200, { other: true })).toEqual({ rows: [award(otherGlobalDay)] });
-    expect(await get(historyA, 200, { other: true })).toEqual({ rows: [award(otherSpaceDay)] });
+    expect(await get(historyA, 200, { other: true })).toEqual({ rows: [award(otherRealmDay)] });
     expect(await get(historyB, 200, { other: true })).toEqual({ rows: [] });
 
     await setGrants([globalGrant]);

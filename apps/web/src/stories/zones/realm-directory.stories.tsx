@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
 import { directoryZoneFixtureIdentity, directoryZoneFixtureIds } from '../../kernel/fake/directory-zone-identity';
-import { littlePrinceRealm, littlePrinceSpace } from '../../kernel/fake/little-prince-readers';
+import { littlePrinceRealm } from '../../kernel/fake/little-prince-readers';
 import { interfaceRealmHome } from '../../kernel/fake/realm-home-interface';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -14,9 +14,9 @@ import { discoveryHomePlay, ZonePreview } from './preview';
 const path = `/zones/${directoryZoneFixtureIds.realms}`;
 const popularCursor = 'zone-realm-directory-next';
 const { realm } = interfaceRealmHome(false);
-const entries = [realm, littlePrinceRealm].map(({ realmId, spaceId, title, summary }) => ({
+const entries = [realm, littlePrinceRealm].map(({ realmId, title, summary }) => ({
   realmId,
-  spaceId,
+
   name: title,
   description: summary,
   avatar: null,
@@ -61,6 +61,7 @@ const meta = {
   id: 'zones-realm-directory',
   parameters: {
     layout: 'fullscreen',
+    reportPreview: true,
     docs: {
       description: {
         component: 'The public Realm directory rendered as a configured Zone home with fixture communities.',
@@ -89,7 +90,9 @@ export const PublicHome: Story = {
     for (const entry of entries) {
       const link = await canvas.findByRole('link', { name: entry.name });
       await expect(link).toHaveAttribute('href', `/${getLocale()}/realms/${entry.realmId}`);
-      await expect(link.closest('li')).toHaveAttribute('data-discovery-card', 'row');
+      const row = link.closest('li')!;
+      await expect(row).toHaveAttribute('data-discovery-card', 'row');
+      await expect(within(row).getByRole('button', { name: m.report_more() })).toBeVisible();
     }
   },
 };
@@ -149,8 +152,10 @@ export const SortAndEnter: Story = {
     for (let step = 0; step < 48 && link.ownerDocument.activeElement !== link; step++) await userEvent.tab();
     await expect(link).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    await expect(await canvas.findByRole('heading', { level: 1, name: littlePrinceSpace.title })).toBeVisible();
-    await expect(router.state.location.publicHref).toBe(`/${getLocale()}/spaces/${littlePrinceSpace.address}`);
+    await expect(await canvas.findByRole('heading', { level: 1, name: littlePrinceRealm.title })).toBeVisible();
+    await expect(router.state.location.publicHref).toBe(
+      `/${getLocale()}/realms/by-address/${littlePrinceRealm.address}`,
+    );
 
     router.history.back();
     await waitFor(() => expect(router.state.location.publicHref).toBe(origin));

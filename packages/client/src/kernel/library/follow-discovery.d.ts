@@ -4,7 +4,7 @@ import type { Access, Actor } from '../request/access.ts';
 import type { KernelClock } from '../clock.ts';
 export type FollowDiscoveryTarget = Readonly<{
     targetId: string;
-    targetType: 'subject' | 'collection' | 'space';
+    targetType: 'subject' | 'collection' | 'realm';
     source: string;
 }>;
 export type FollowDiscoveryRow = FollowDiscoveryTarget & Readonly<{

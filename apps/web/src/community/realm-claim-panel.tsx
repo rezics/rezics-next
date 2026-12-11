@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useRealmClaimCaller } from './realm-claim-caller-lifetime';
-import { readRealmClaimState, readOwnRealmClaimStatus, submitRealmClaim } from './space-actions';
+import { readRealmClaimState, readOwnRealmClaimStatus, submitRealmClaim } from './realm-actions';
 import { RealmClaimControls } from './realm-claim-controls';
 import type { RealmClaimAdapter, RealmClaimRead, RealmClaimSnapshot } from './realm-claim';
 

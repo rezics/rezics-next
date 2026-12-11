@@ -32,8 +32,7 @@ const otherId = newId(0x2345);
 const hash = createHash('sha256').update('new-thread-image').digest('hex');
 const actionNames = [
   'board:read',
-  'space:create',
-  'space:manage',
+
   'context:read',
   'realm:create',
   'realm:read',
@@ -270,20 +269,18 @@ beforeAll(async () => {
   differentSubjectId = differentSubject.body.subject.id;
   await setupContent(db.pool);
   placeId = GLOBAL_CONTEXT;
-  for (const action of ['space:create', 'realm:create', 'context:adopt', 'context:accept']) {
+  for (const action of [ 'realm:create', 'context:adopt', 'context:accept']) {
     await db.admin.query(
       `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
        VALUES (0,$1,$2,$3,'(,)',$2)`,
       [GLOBAL_CONTEXT, otherId, action],
     );
   }
-  const space = await call('POST', '/v1/spaces', { title: 'Other publication place' }, randomUUID(), otherBearer);
-  expect(space.response.status, JSON.stringify(space.body)).toBe(201);
   const realm = await call(
     'POST',
     '/v1/realms',
     {
-      spaceId: space.body.space.spaceId,
+
       title: 'Other publication place',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,

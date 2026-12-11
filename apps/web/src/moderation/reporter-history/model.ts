@@ -60,14 +60,7 @@ function entry(value: unknown): ReporterHistoryEntry {
   const id = identity(row.id);
   const target = object(row.target, ['kind', 'id']);
   const kind = target.kind;
-  if (
-    kind !== 'account' &&
-    kind !== 'thread' &&
-    kind !== 'post' &&
-    kind !== 'subject' &&
-    kind !== 'realm' &&
-    kind !== 'space'
-  )
+  if (kind !== 'account' && kind !== 'thread' && kind !== 'post' && kind !== 'subject' && kind !== 'realm')
     return invalid();
   const targetId = identity(target.id);
   if (kind === 'account' && row.revisionId !== null) return invalid();
@@ -78,7 +71,7 @@ function entry(value: unknown): ReporterHistoryEntry {
     const href = text(summary.href);
     if (kind === 'account') {
       if (!href.startsWith('/@') || !isCanonicalPublicHandle(href.slice(2))) return invalid();
-    } else if (href !== `/v1/${kind === 'space' ? 'spaces' : `${kind}s`}/${targetId}`) return invalid();
+    } else if (href !== `/v1/${kind}s/${targetId}`) return invalid();
     targetSummary = { state: 'available', label: nullable(summary.label), href };
   } else {
     if (object(summary, ['state']).state !== 'unavailable') return invalid();

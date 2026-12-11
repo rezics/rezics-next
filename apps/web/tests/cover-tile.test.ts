@@ -299,14 +299,14 @@ test(
       'src/features/pages/cover-list.tsx',
       'src/library/mine-collections-page.tsx',
       'src/library/mine-following-page.tsx',
-      'src/community/space-page.tsx',
+      'src/community/realm-page.tsx',
     ];
     for (const path of surfaces) {
       const source = await Bun.file(join(app, path)).text();
       expect(source, path).toContain('<CoverCard');
     }
-    const space = await Bun.file(join(app, 'src/community/space-page.tsx')).text();
-    const reader = await Bun.file(join(app, 'src/community/space.ts')).text();
+    const space = await Bun.file(join(app, 'src/community/realm-page.tsx')).text();
+    const reader = await Bun.file(join(app, 'src/community/realm-page-model.ts')).text();
     expect(space).toContain('subject.typeName');
     expect(reader).toContain('typeNames(');
 

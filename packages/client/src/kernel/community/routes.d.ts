@@ -7313,410 +7313,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
     };
 } & {
     v1: {
-        spaces: {
-            ":spaceId": {
-                lifecycle: {
-                    get: {
-                        body: unknown;
-                        params: {
-                            spaceId: string;
-                        };
-                        query: unknown;
-                        headers: unknown;
-                        response: {
-                            200: {
-                                container: {
-                                    kind: "realm" | "space";
-                                    id: string;
-                                    state: "active" | "removed";
-                                    headRevisionId: string;
-                                    version: string;
-                                    removedAt: string | null;
-                                    reason: string | null;
-                                    removerRole: "moderator" | "owner" | null;
-                                    mayRemove: boolean;
-                                    mayRestore: boolean;
-                                };
-                            };
-                            400: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            401: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            403: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            404: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            422: Response | {
-                                type: 'validation';
-                                code: 'validation';
-                                title: 'Validation Error';
-                                status: 422;
-                                detail?: string;
-                                on: string;
-                                found?: unknown;
-                                property?: string;
-                                expected?: unknown;
-                                errors?: {
-                                    message?: string;
-                                    [key: string]: unknown;
-                                }[];
-                            };
-                            500: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            };
-                            503: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                        };
-                        error: never;
-                    };
-                };
-            };
-        };
-    };
-} & {
-    v1: {
-        spaces: {
-            ":spaceId": {
-                removal: {
-                    post: {
-                        body: {
-                            expectedVersion: string;
-                            reason: string;
-                        };
-                        params: {
-                            spaceId: string;
-                        };
-                        query: unknown;
-                        headers: {
-                            "idempotency-key": string;
-                            'if-match': string;
-                        };
-                        response: {
-                            200: {
-                                container: {
-                                    kind: "realm" | "space";
-                                    id: string;
-                                    state: "active" | "removed";
-                                    headRevisionId: string;
-                                    version: string;
-                                };
-                            };
-                            400: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            401: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            403: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            404: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            409: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            412: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            422: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            429: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            500: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            };
-                            503: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                        };
-                        error: never;
-                    };
-                };
-            };
-        };
-    };
-} & {
-    v1: {
-        spaces: {
-            ":spaceId": {
-                restoration: {
-                    post: {
-                        body: {
-                            expectedVersion: string;
-                        };
-                        params: {
-                            spaceId: string;
-                        };
-                        query: unknown;
-                        headers: {
-                            "idempotency-key": string;
-                            'if-match': string;
-                        };
-                        response: {
-                            200: {
-                                container: {
-                                    kind: "realm" | "space";
-                                    id: string;
-                                    state: "active" | "removed";
-                                    headRevisionId: string;
-                                    version: string;
-                                };
-                            };
-                            400: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            401: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            403: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            404: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            409: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            412: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            422: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            429: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                            500: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            };
-                            503: Response | {
-                                type: unknown;
-                                title: unknown;
-                                status: number;
-                                code: unknown;
-                                retryable: unknown;
-                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                                request_id: string;
-                                detail: unknown;
-                                errors: unknown;
-                            };
-                        };
-                        error: never;
-                    };
-                };
-            };
-        };
-    };
-} & {
-    v1: {
         realms: {
             ":realmId": {
                 lifecycle: {
@@ -7730,7 +7326,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         response: {
                             200: {
                                 container: {
-                                    kind: "realm" | "space";
+                                    kind: "realm";
                                     id: string;
                                     state: "active" | "removed";
                                     headRevisionId: string;
@@ -7851,7 +7447,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         response: {
                             200: {
                                 container: {
-                                    kind: "realm" | "space";
+                                    kind: "realm";
                                     id: string;
                                     state: "active" | "removed";
                                     headRevisionId: string;
@@ -7995,7 +7591,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         response: {
                             200: {
                                 container: {
-                                    kind: "realm" | "space";
+                                    kind: "realm";
                                     id: string;
                                     state: "active" | "removed";
                                     headRevisionId: string;
@@ -8136,7 +7732,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         200: {
                             realms: {
                                 realmId: string;
-                                spaceId: string;
+                                address: string | null;
                                 name: string;
                                 description: string;
                                 avatar: {
@@ -8276,110 +7872,10 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 id: string;
                                 lastModified: string;
                                 canonicalDestination: {
-                                    kind: "space";
-                                    spaceId: string;
-                                    address: string;
-                                } | {
                                     kind: "realm";
                                     realmId: string;
+                                    address: string | null;
                                 };
-                            }[];
-                            next: string | null;
-                        };
-                        400: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
-                        401: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
-                        404: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
-                        422: Response | {
-                            type: 'validation';
-                            code: 'validation';
-                            title: 'Validation Error';
-                            status: 422;
-                            detail?: string;
-                            on: string;
-                            found?: unknown;
-                            property?: string;
-                            expected?: unknown;
-                            errors?: {
-                                message?: string;
-                                [key: string]: unknown;
-                            }[];
-                        };
-                        500: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                        };
-                        503: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
-                    };
-                    error: never;
-                };
-            };
-        };
-    };
-} & {
-    v1: {
-        sitemap: {
-            spaces: {
-                get: {
-                    body: unknown;
-                    params: {};
-                    query: {
-                        cursor?: string;
-                        limit?: string | number;
-                    };
-                    headers: unknown;
-                    response: {
-                        200: {
-                            items: {
-                                id: string;
-                                address: string;
-                                lastModified: string;
                             }[];
                             next: string | null;
                         };
@@ -8552,7 +8048,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                         kind: "realm";
                                         realmId: string;
                                     };
-                                    spaceId: string;
                                     viewer: {
                                         readability: "allowed";
                                         membership: {
@@ -8687,372 +8182,15 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
     };
 } & {
     v1: {
-        spaces: {
-            post: {
-                body: {
-                    title: string;
-                    summary?: string;
-                };
-                params: {};
-                query: unknown;
-                headers: {
-                    "idempotency-key": string;
-                };
-                response: {
-                    200: {
-                        space: {
-                            spaceId: string;
-                            realmId: string | null;
-                            state: 'active';
-                            headRevisionId: string;
-                            createdAt: string;
-                            creator: string;
-                            predecessor: string | null;
-                            address: string | null;
-                            title: string;
-                            summary: string;
-                            revisionCreatedAt: string;
-                            author: string;
-                        };
-                    };
-                    201: {
-                        space: {
-                            spaceId: string;
-                            realmId: string | null;
-                            state: "active";
-                            headRevisionId: string;
-                            createdAt: string;
-                            creator: string;
-                            predecessor: string | null;
-                            address: string | null;
-                            title: string;
-                            summary: string;
-                            revisionCreatedAt: string;
-                            author: string;
-                        };
-                    };
-                    400: Response | {
-                        type: unknown;
-                        title: unknown;
-                        status: number;
-                        code: unknown;
-                        retryable: unknown;
-                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                        request_id: string;
-                        detail: unknown;
-                        errors: unknown;
-                    };
-                    401: Response | {
-                        type: unknown;
-                        title: unknown;
-                        status: number;
-                        code: unknown;
-                        retryable: unknown;
-                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                        request_id: string;
-                        detail: unknown;
-                        errors: unknown;
-                    };
-                    403: Response | {
-                        type: unknown;
-                        title: unknown;
-                        status: number;
-                        code: unknown;
-                        retryable: unknown;
-                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                        request_id: string;
-                        detail: unknown;
-                        errors: unknown;
-                    };
-                    404: Response | {
-                        type: unknown;
-                        title: unknown;
-                        status: number;
-                        code: unknown;
-                        retryable: unknown;
-                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                        request_id: string;
-                        detail: unknown;
-                        errors: unknown;
-                    };
-                    409: Response | {
-                        type: unknown;
-                        title: unknown;
-                        status: number;
-                        code: unknown;
-                        retryable: unknown;
-                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                        request_id: string;
-                        detail: unknown;
-                        errors: unknown;
-                    };
-                    422: Response | {
-                        type: unknown;
-                        title: unknown;
-                        status: number;
-                        code: unknown;
-                        retryable: unknown;
-                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                        request_id: string;
-                        detail: unknown;
-                        errors: unknown;
-                    };
-                    429: Response | {
-                        type: unknown;
-                        title: unknown;
-                        status: number;
-                        code: unknown;
-                        retryable: unknown;
-                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                        request_id: string;
-                        detail: unknown;
-                        errors: unknown;
-                    };
-                    500: Response | {
-                        type: unknown;
-                        title: unknown;
-                        status: number;
-                        code: unknown;
-                        retryable: unknown;
-                        request_id: string;
-                        detail: unknown;
-                        errors: unknown;
-                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                    };
-                    503: Response | {
-                        type: unknown;
-                        title: unknown;
-                        status: number;
-                        code: unknown;
-                        retryable: unknown;
-                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                        request_id: string;
-                        detail: unknown;
-                        errors: unknown;
-                    };
-                };
-                error: never;
-            };
-        };
-    };
-} & {
-    v1: {
-        spaces: {
-            ":spaceId": {
-                get: {
-                    body: unknown;
-                    params: {
-                        spaceId: string;
-                    };
-                    query: unknown;
-                    headers: unknown;
-                    response: {
-                        200: {
-                            space: {
-                                spaceId: string;
-                                realmId: string | null;
-                                state: "active";
-                                headRevisionId: string;
-                                createdAt: string;
-                                creator: string;
-                                predecessor: string | null;
-                                address: string | null;
-                                title: string;
-                                summary: string;
-                                revisionCreatedAt: string;
-                                author: string;
-                            };
-                            community: {
-                                realmId: string;
-                                spaceId: string;
-                                contextId: string;
-                                name: string;
-                                description: string;
-                                avatar: {
-                                    state: "available";
-                                    value: {
-                                        id: string;
-                                        containerId: string;
-                                        digest: string;
-                                        width: number;
-                                        height: number;
-                                        variants: {
-                                            format: "avif" | "webp";
-                                            width: number;
-                                            height: number;
-                                        }[];
-                                        placeholder: {
-                                            thumbhash: string;
-                                            color: string;
-                                        } | null;
-                                        focalPoint: {
-                                            x: number;
-                                            y: number;
-                                        } | null;
-                                        credit: {
-                                            rightsHolder: string;
-                                            via: {
-                                                name: string;
-                                                url: string;
-                                            };
-                                            license: string;
-                                            obligations: ("cc:Attribution" | "cc:Notice" | "cc:ShareAlike" | "cc:SourceCode")[];
-                                        } | null;
-                                    };
-                                } | {
-                                    state: "none" | "unavailable";
-                                    value: null;
-                                };
-                                banner: {
-                                    state: "available";
-                                    value: {
-                                        id: string;
-                                        containerId: string;
-                                        digest: string;
-                                        width: number;
-                                        height: number;
-                                        variants: {
-                                            format: "avif" | "webp";
-                                            width: number;
-                                            height: number;
-                                        }[];
-                                        placeholder: {
-                                            thumbhash: string;
-                                            color: string;
-                                        } | null;
-                                        focalPoint: {
-                                            x: number;
-                                            y: number;
-                                        } | null;
-                                        credit: {
-                                            rightsHolder: string;
-                                            via: {
-                                                name: string;
-                                                url: string;
-                                            };
-                                            license: string;
-                                            obligations: ("cc:Attribution" | "cc:Notice" | "cc:ShareAlike" | "cc:SourceCode")[];
-                                        } | null;
-                                    };
-                                } | {
-                                    state: "none" | "unavailable";
-                                    value: null;
-                                };
-                                members: {
-                                    state: "current";
-                                    count: number;
-                                    version: string;
-                                } | {
-                                    state: "unknown";
-                                    count: null;
-                                    version: null;
-                                };
-                                rules: {
-                                    state: "available";
-                                    value: {
-                                        postId: string;
-                                        revisionId: string;
-                                        body: unknown;
-                                        licence: string;
-                                        sha256: string;
-                                    };
-                                } | {
-                                    state: "none" | "unavailable";
-                                    value: null;
-                                };
-                                join: {
-                                    membership: "member" | "nonmember" | "unknown";
-                                    action: "join" | "leave" | "sign-in" | null;
-                                };
-                            } | null;
-                        };
-                        400: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
-                        401: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
-                        404: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
-                        422: Response | {
-                            type: 'validation';
-                            code: 'validation';
-                            title: 'Validation Error';
-                            status: 422;
-                            detail?: string;
-                            on: string;
-                            found?: unknown;
-                            property?: string;
-                            expected?: unknown;
-                            errors?: {
-                                message?: string;
-                                [key: string]: unknown;
-                            }[];
-                        };
-                        500: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                        };
-                        503: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
-                    };
-                    error: never;
-                };
-            };
-        };
-    };
-} & {
-    v1: {
-        spaces: {
-            ":spaceId": {
+        realms: {
+            ":realmId": {
                 address: {
                     put: {
                         body: {
                             address: string;
                         };
                         params: {
-                            spaceId: string;
+                            realmId: string;
                         };
                         query: unknown;
                         headers: {
@@ -9061,19 +8199,41 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         };
                         response: {
                             200: {
-                                space: {
-                                    spaceId: string;
-                                    realmId: string | null;
+                                realm: {
+                                    realmId: string;
+                                    address: string | null;
                                     state: "active";
+                                    visibility: "protected" | "public";
+                                    contextId: string;
+                                    ownershipState: "orphaned" | "owned";
+                                    orphanedAt: string | null;
+                                    claimEligibleAt: string | null;
+                                    governanceReadOnly: boolean;
                                     headRevisionId: string;
                                     createdAt: string;
                                     creator: string;
                                     predecessor: string | null;
-                                    address: string | null;
                                     title: string;
                                     summary: string;
                                     revisionCreatedAt: string;
                                     author: string;
+                                    votes: {
+                                        upvote?: -1 | 1;
+                                        downvote?: -1 | 1;
+                                        like?: -1 | 1;
+                                        love?: -1 | 1;
+                                        laugh?: -1 | 1;
+                                        insightful?: -1 | 1;
+                                        sad?: -1 | 1;
+                                    };
+                                    presentation: {
+                                        avatarMediaId: string | null;
+                                        bannerMediaId: string | null;
+                                        rules: {
+                                            postId: string;
+                                            revisionId: string;
+                                        } | null;
+                                    };
                                 };
                             };
                             400: Response | {
@@ -9195,7 +8355,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
     };
 } & {
     v1: {
-        spaceAddresses: {
+        realmAddresses: {
             ":address": {
                 get: {
                     body: unknown;
@@ -9206,7 +8366,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                     headers: unknown;
                     response: {
                         200: {
-                            spaceId: string;
+                            realmId: string;
                         };
                         400: Response | {
                             type: unknown;
@@ -9286,160 +8446,9 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
     };
 } & {
     v1: {
-        spaces: {
-            ":spaceId": {
-                patch: {
-                    body: {
-                        title?: string;
-                        summary?: string;
-                    };
-                    params: {
-                        spaceId: string;
-                    };
-                    query: unknown;
-                    headers: {
-                        "idempotency-key": string;
-                        'if-match': string;
-                    };
-                    response: {
-                        200: {
-                            space: {
-                                spaceId: string;
-                                realmId: string | null;
-                                state: "active";
-                                headRevisionId: string;
-                                createdAt: string;
-                                creator: string;
-                                predecessor: string | null;
-                                address: string | null;
-                                title: string;
-                                summary: string;
-                                revisionCreatedAt: string;
-                                author: string;
-                            };
-                        };
-                        400: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
-                        401: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
-                        403: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
-                        404: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
-                        409: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
-                        412: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
-                        422: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
-                        429: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
-                        500: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                        };
-                        503: Response | {
-                            type: unknown;
-                            title: unknown;
-                            status: number;
-                            code: unknown;
-                            retryable: unknown;
-                            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
-                            request_id: string;
-                            detail: unknown;
-                            errors: unknown;
-                        };
-                    };
-                    error: never;
-                };
-            };
-        };
-    };
-} & {
-    v1: {
         realms: {
             post: {
                 body: {
-                    spaceId: string;
                     title: string;
                     summary?: string;
                     visibility: "protected" | "public";
@@ -9463,7 +8472,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                     200: {
                         realm: {
                             realmId: string;
-                            spaceId: string;
+                            address: string | null;
                             state: 'active';
                             visibility: 'public' | 'protected';
                             contextId: string;
@@ -9493,7 +8502,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                     201: {
                         realm: {
                             realmId: string;
-                            spaceId: string;
+                            address: string | null;
                             state: "active";
                             visibility: "protected" | "public";
                             contextId: string;
@@ -9647,7 +8656,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         200: {
                             realm: {
                                 realmId: string;
-                                spaceId: string;
+                                address: string | null;
                                 state: "active";
                                 visibility: "protected" | "public";
                                 contextId: string;
@@ -9776,7 +8785,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             200: {
                                 realm: {
                                     realmId: string;
-                                    spaceId: string;
+                                    address: string | null;
                                     state: "active";
                                     visibility: "protected" | "public";
                                     contextId: string;
@@ -9810,23 +8819,8 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                         } | null;
                                     };
                                 };
-                                space: {
-                                    spaceId: string;
-                                    realmId: string | null;
-                                    state: "active";
-                                    headRevisionId: string;
-                                    createdAt: string;
-                                    creator: string;
-                                    predecessor: string | null;
-                                    address: string | null;
-                                    title: string;
-                                    summary: string;
-                                    revisionCreatedAt: string;
-                                    author: string;
-                                };
                                 presentation: {
                                     realmId: string;
-                                    spaceId: string;
                                     contextId: string;
                                     name: string;
                                     description: string;
@@ -10240,6 +9234,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 snapshot: {
                                     realmId: string;
                                     head: string;
+                                    address: string | null;
                                     title: string;
                                     summary: string;
                                     contextId: string;
@@ -10343,14 +9338,17 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                         value: null;
                                     };
                                 };
-                                host: {
-                                    spaceId: string;
-                                    head: string;
-                                    title: string;
-                                    summary: string;
-                                };
                                 operations: {
                                     update: {
+                                        method: "PATCH" | "POST" | "PUT";
+                                        path: string;
+                                        available: boolean;
+                                        reason: "governance_read_only" | null;
+                                        headers: string[];
+                                        ifMatch: string | null;
+                                        requirements: string[];
+                                    };
+                                    changeAddress: {
                                         method: "PATCH" | "POST" | "PUT";
                                         path: string;
                                         available: boolean;
@@ -10625,7 +9623,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             200: {
                                 community: {
                                     realmId: string;
-                                    spaceId: string;
                                     contextId: string;
                                     name: string;
                                     description: string;
@@ -11797,7 +10794,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         200: {
                             realm: {
                                 realmId: string;
-                                spaceId: string;
+                                address: string | null;
                                 state: "active";
                                 visibility: "protected" | "public";
                                 contextId: string;
@@ -12856,15 +11853,8 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                         preparation: {
                                             realm: {
                                                 realmId: string;
-                                                spaceId: string;
                                                 contextId: string;
                                                 title: {
-                                                    state: "available";
-                                                    value: string;
-                                                } | {
-                                                    state: "unavailable";
-                                                };
-                                                hostTitle: {
                                                     state: "available";
                                                     value: string;
                                                 } | {
@@ -14933,8 +13923,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         context: {
                             state: "available";
                             realmTitle: string;
-                            spaceId: string;
-                            spaceTitle: string;
                         } | {
                             state: "concealed";
                         };
@@ -15069,8 +14057,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         context: {
                             state: "available";
                             realmTitle: string;
-                            spaceId: string;
-                            spaceTitle: string;
                         } | {
                             state: "concealed";
                         };
@@ -15207,8 +14193,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         context: {
                             state: "available";
                             realmTitle: string;
-                            spaceId: string;
-                            spaceTitle: string;
                         } | {
                             state: "concealed";
                         };
@@ -15351,8 +14335,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         context: import("typebox").TUnion<[import("typebox").TObject<{
                             state: import("typebox").TLiteral<"available">;
                             realmTitle: import("typebox").TString;
-                            spaceId: import("typebox").TString;
-                            spaceTitle: import("typebox").TString;
                         }>, import("typebox").TObject<{
                             state: import("typebox").TLiteral<"concealed">;
                         }>]>;
@@ -15487,8 +14469,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         context: import("typebox").TUnion<[import("typebox").TObject<{
                             state: import("typebox").TLiteral<"available">;
                             realmTitle: import("typebox").TString;
-                            spaceId: import("typebox").TString;
-                            spaceTitle: import("typebox").TString;
                         }>, import("typebox").TObject<{
                             state: import("typebox").TLiteral<"concealed">;
                         }>]>;
@@ -15733,8 +14713,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
             context: {
                 state: "available";
                 realmTitle: string;
-                spaceId: string;
-                spaceTitle: string;
             } | {
                 state: "concealed";
             };
@@ -15948,8 +14926,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
             context: {
                 state: "available";
                 realmTitle: string;
-                spaceId: string;
-                spaceTitle: string;
             } | {
                 state: "concealed";
             };
@@ -16189,8 +15165,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             context: {
                                 state: "available";
                                 realmTitle: string;
-                                spaceId: string;
-                                spaceTitle: string;
                             } | {
                                 state: "concealed";
                             };
@@ -16325,8 +15299,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             context: {
                                 state: "available";
                                 realmTitle: string;
-                                spaceId: string;
-                                spaceTitle: string;
                             } | {
                                 state: "concealed";
                             };
@@ -16463,8 +15435,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             context: {
                                 state: "available";
                                 realmTitle: string;
-                                spaceId: string;
-                                spaceTitle: string;
                             } | {
                                 state: "concealed";
                             };
@@ -16607,8 +15577,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             context: import("typebox").TUnion<[import("typebox").TObject<{
                                 state: import("typebox").TLiteral<"available">;
                                 realmTitle: import("typebox").TString;
-                                spaceId: import("typebox").TString;
-                                spaceTitle: import("typebox").TString;
                             }>, import("typebox").TObject<{
                                 state: import("typebox").TLiteral<"concealed">;
                             }>]>;
@@ -16743,8 +15711,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             context: import("typebox").TUnion<[import("typebox").TObject<{
                                 state: import("typebox").TLiteral<"available">;
                                 realmTitle: import("typebox").TString;
-                                spaceId: import("typebox").TString;
-                                spaceTitle: import("typebox").TString;
                             }>, import("typebox").TObject<{
                                 state: import("typebox").TLiteral<"concealed">;
                             }>]>;
@@ -16985,8 +15951,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
     context: {
         state: "available";
         realmTitle: string;
-        spaceId: string;
-        spaceTitle: string;
     } | {
         state: "concealed";
     };
@@ -17191,8 +16155,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         context: {
                             state: "available";
                             realmTitle: string;
-                            spaceId: string;
-                            spaceTitle: string;
                         } | {
                             state: "concealed";
                         };
@@ -17327,8 +16289,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         context: {
                             state: "available";
                             realmTitle: string;
-                            spaceId: string;
-                            spaceTitle: string;
                         } | {
                             state: "concealed";
                         };
@@ -17465,8 +16425,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         context: {
                             state: "available";
                             realmTitle: string;
-                            spaceId: string;
-                            spaceTitle: string;
                         } | {
                             state: "concealed";
                         };
@@ -17609,8 +16567,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         context: import("typebox").TUnion<[import("typebox").TObject<{
                             state: import("typebox").TLiteral<"available">;
                             realmTitle: import("typebox").TString;
-                            spaceId: import("typebox").TString;
-                            spaceTitle: import("typebox").TString;
                         }>, import("typebox").TObject<{
                             state: import("typebox").TLiteral<"concealed">;
                         }>]>;
@@ -17745,8 +16701,6 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                         context: import("typebox").TUnion<[import("typebox").TObject<{
                             state: import("typebox").TLiteral<"available">;
                             realmTitle: import("typebox").TString;
-                            spaceId: import("typebox").TString;
-                            spaceTitle: import("typebox").TString;
                         }>, import("typebox").TObject<{
                             state: import("typebox").TLiteral<"concealed">;
                         }>]>;

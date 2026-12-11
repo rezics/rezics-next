@@ -426,7 +426,7 @@ test('a duplicate appeal resolution crosses the server boundary as a conflict ra
   expect(commands).toBe(1);
 });
 
-test('the report page retains board context and native continuation when its authorized page has no rows', () => {
+test('the report page retains publication context and native continuation when its authorized page has no rows', () => {
   const markup = renderToStaticMarkup(
     createElement(ModerationReportsView, {
       boardId: id(1),
@@ -438,10 +438,10 @@ test('the report page retains board context and native continuation when its aut
       next: 'sealed+native/cursor==',
     }),
   );
-  expect(markup).toContain('Back to board');
-  expect(markup).toContain(`/audiences/${id(1)}`);
+  expect(markup).toContain('Back to community');
+  expect(markup).toContain(`/realms/${id(1)}`);
   expect(markup).toContain('Reports for this post');
-  expect(markup).toContain(`?tab=appeals&amp;thread=${id(2)}&amp;post=${id(3)}`);
+  expect(markup).toContain(`&amp;place=${id(1)}&amp;thread=${id(2)}&amp;post=${id(3)}&amp;tab=appeals`);
   expect(markup).toContain('There may be more reports on the next page.');
   expect(markup).toContain('Next page');
   expect(markup).not.toContain('sealed+native/cursor==');
@@ -725,7 +725,9 @@ test('default report transport forwards every selection and exact scope with nat
         calls.push(request);
         const path = new URL(request.url).pathname;
         if (
-          ![`/v1/audiences/${id(1)}/reports`, `/v1/threads/${id(2)}/reports`, `/v1/posts/${id(3)}/reports`].includes(path)
+          ![`/v1/audiences/${id(1)}/reports`, `/v1/threads/${id(2)}/reports`, `/v1/posts/${id(3)}/reports`].includes(
+            path,
+          )
         )
           throw new Error(`Unexpected report request: ${path}`);
         return Response.json({ reports: [], next: 'native-sparse-next' });

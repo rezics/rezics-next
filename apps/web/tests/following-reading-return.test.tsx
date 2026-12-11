@@ -178,8 +178,8 @@ test('clipboard refusal is honest and delayed success cannot restore feedback or
 
 test('supplied Realm membership navigation suspends the private journey until a fresh Following page returns', async () => {
   const supplied = {
-    ...follow('space'),
-    destination: { kind: 'space' as const, spaceId, address: 'quiet / reading' },
+    ...follow('realm'),
+    destination: { kind: 'realm' as const, realmId: spaceId, address: 'quiet / reading' },
     actions: {
       status: 'available' as const,
       resourceType: 'community.realm' as const,

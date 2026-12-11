@@ -7,9 +7,8 @@ test('Realm Characters pages and follows use current native publications and exa
   const world = await realmBoardWorld();
   try {
     const realmId = world.realm.realmId as string;
-    const { space } = await world.checked('POST', '/v1/spaces', { title: 'Protected Character archive' });
+
     const { realm } = await world.checked('POST', '/v1/realms', {
-      spaceId: space.spaceId,
       title: 'Protected Character archive',
       contextId: GLOBAL_CONTEXT,
       visibility: 'protected',

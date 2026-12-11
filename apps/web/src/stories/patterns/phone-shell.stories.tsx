@@ -139,7 +139,7 @@ const readyRealms = fn<SearchRealmDiscoveryLoader>(async ({ cursor }) => ({
       ? [
           {
             realmId: realmRecording.realm.realmId,
-            spaceId: realmRecording.realm.spaceId,
+
             name: realmRecording.realm.title,
             description: realmRecording.realm.summary ?? '',
             avatar: null,
@@ -294,6 +294,7 @@ export const PersonalNavigation: Story = {
       'href',
       `/${getLocale()}/library`,
     );
+    await expect(navigation.queryByRole('link', { name: m.shell_privacy_contact() })).toBeNull();
     if (phone()) await userEvent.keyboard('{Escape}');
     const header = within(within(context.canvasElement).getByRole('banner'));
     await expect(header.getByRole('link', { name: m.settings_notifications_heading() })).toHaveAttribute(

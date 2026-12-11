@@ -1,11 +1,11 @@
 import { accountDiscoverySource } from '../access/account-discovery-source.ts';
 import { createReviewDiscoverySource, type ReviewDiscoverySource } from '../content/review-discovery.ts';
 import { publicCollectionDiscoverySource } from '../library/collection-discovery-source.ts';
-import { readSpaceDiscoverySummaries, spaceDiscoverySource, systemCommunityAmbient } from '../community/index.ts';
+import { readRealmDiscoverySummaries, realmDiscoverySource, systemCommunityAmbient } from '../community/index.ts';
 import type { DiscoveryProducerEntry } from '../search/index.ts';
 import { createDiscoveryOwnerAdapters } from './discovery-adapters.ts';
 import { createRatedSubjectSource } from '../search/rated-source.ts';
-import { createSpaceDiscoveryAdapter } from '../search/space-discovery.ts';
+import { createRealmDiscoveryAdapter } from '../search/realm-discovery.ts';
 import type { SubjectSource } from '../search/index.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { Access } from '../request/access.ts';
@@ -38,9 +38,9 @@ export function createDiscoveryProducerEntry(input: {
         }))
       : undefined;
   const reviewSource = input.reviewSource ?? nativeReviewSource;
-  const spaceDependencies = { pool, access, clock, deadlineNow };
-  const space = createSpaceDiscoveryAdapter(spaceDiscoverySource(spaceDependencies), (ids, context) =>
-    readSpaceDiscoverySummaries(spaceDependencies, ids, context),
+  const realmDependencies = { pool, access, clock, deadlineNow };
+  const realm = createRealmDiscoveryAdapter(realmDiscoverySource(realmDependencies), (ids, context) =>
+    readRealmDiscoverySummaries(realmDependencies, ids, context),
   );
   const ownerAdapters = createDiscoveryOwnerAdapters({
     pool,
@@ -50,7 +50,7 @@ export function createDiscoveryProducerEntry(input: {
     collectionSource: publicCollectionDiscoverySource({ pool }),
     ...(input.reviewSource ? { reviewSource: input.reviewSource } : {}),
     ...(nativeReviewSource ? { nativeReviewSource } : {}),
-    space,
+    realm,
   });
   return Object.freeze({
     subjects:

@@ -13,7 +13,7 @@ export declare function readContentEditionMechanicalSaleAuthority(dependencies: 
     deadline: number;
 }>): Promise<ContentEditionSaleAuthority | null>;
 /** Current seller restoration uses the actual Auth configuration and two independent actions.
- * The request actor remains the buyer for every parent/Realm/Space read. */
+ * The request actor remains the buyer for every parent/Realm read. */
 export declare function prepareContentEditionSale(deps: Dependencies, editionId: string, context: ReadContext, time: AuthoritativeTime): Promise<Readonly<{
     row: EditionRow;
     authority: ContentEditionSaleAuthority;

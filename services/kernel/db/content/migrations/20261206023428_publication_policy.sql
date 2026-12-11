@@ -35,7 +35,7 @@ BEGIN
       AND r.realm_id = place.realm_id
     CROSS JOIN LATERAL (VALUES ('thread',NEW.thread_id),('post',NEW.first_post_id),
       ('subject',NEW.review_subject_id),('account',NEW.author_account_id),
-      ('realm',place.realm_id),('space',r.space_id),('context',r.context_id),
+      ('realm',place.realm_id),('context',r.context_id),
       ('context','00000000-0000-8000-8000-000000000000'::uuid)) AS keys(kind,id)
     WHERE keys.id IS NOT NULL
     ON CONFLICT DO NOTHING;

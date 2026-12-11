@@ -61,26 +61,30 @@ function rows(schema: string, name = schema): Population {
   };
 }
 
-function spaceRevisionFamily(route: number, spaceId: string, revisionId: string, authorId: string) {
+function realmRevisionFamily(route: number, realmId: string, revisionId: string, authorId: string) {
   return {
-    'community.space': [
+    'community.realm': [
       {
         route,
-        space_id: spaceId,
+        realm_id: realmId,
         state: 'active',
+        visibility: 'public',
+        context_id: '00000000-0000-8000-8000-000000000000',
         head_revision_id: revisionId,
         created_at: '2026-11-12T00:00:00.000Z',
         creator: authorId,
       },
     ],
-    'community.space_revision': [
+    'community.realm_revision': [
       {
         route,
-        space_id: spaceId,
+        realm_id: realmId,
         revision_id: revisionId,
         predecessor: null,
-        title: 'Growth seed host',
+        title: 'Growth seed Realm',
         summary: '',
+        visibility: 'public',
+        context_id: '00000000-0000-8000-8000-000000000000',
         created_at: '2026-11-12T00:00:00.000Z',
         author: authorId,
       },
@@ -246,20 +250,20 @@ test('retains fixed-neighbourhood SQL, row, and buffer evidence at three populat
   ).toBe(true);
 });
 
-test('keeps a deferred Space head and revision in one transaction across row and byte splits', async () => {
+test('keeps a deferred Realm head and revision in one transaction across row and byte splits', async () => {
   for (const split of ['rows', 'bytes'] as const) {
     const populationIdentity: Population = {
-      name: `deferred-space-${split}`,
+      name: `deferred-realm-${split}`,
       hotPartition: 23,
       hotShare: 1,
       rows: () => ({}),
     };
     const paddingRoute = placement(populationIdentity, 0).route;
-    const spaceRoute = placement(populationIdentity, 1).route;
-    const spaceId = newId(spaceRoute);
-    const revisionId = newId(spaceRoute);
-    const authorId = newId(spaceRoute);
-    const family = spaceRevisionFamily(spaceRoute, spaceId, revisionId, authorId);
+    const realmRoute = placement(populationIdentity, 1).route;
+    const realmId = newId(realmRoute);
+    const revisionId = newId(realmRoute);
+    const authorId = newId(realmRoute);
+    const family = realmRevisionFamily(realmRoute, realmId, revisionId, authorId);
     const emptyPadding = { route: paddingRoute, id: split === 'rows' ? 0 : 10_000, payload: '' };
     const paddingRows =
       split === 'rows'
@@ -270,7 +274,7 @@ test('keeps a deferred Space head and revision in one transaction across row and
               payload: 'x'.repeat(
                 SEED_BATCH_BYTE_LIMIT -
                   Buffer.byteLength(JSON.stringify(emptyPadding)) -
-                  Buffer.byteLength(JSON.stringify(family['community.space'][0]!)) -
+                  Buffer.byteLength(JSON.stringify(family['community.realm'][0]!)) -
                   4,
               ),
             },
@@ -281,7 +285,7 @@ test('keeps a deferred Space head and revision in one transaction across row and
         ordinal === 0
           ? { 'growth_seed_test.padding': paddingRows }
           : ordinal === 1
-            ? spaceRevisionFamily(route, spaceId, revisionId, authorId)
+            ? realmRevisionFamily(route, realmId, revisionId, authorId)
             : {},
     };
 
@@ -289,16 +293,19 @@ test('keeps a deferred Space head and revision in one transaction across row and
 
     const persisted = await pool.query<{ head_revision_id: string; revision_id: string }>(
       `SELECT s.head_revision_id::text, r.revision_id::text
-       FROM community.space s
-       JOIN community.space_revision r
-         ON r.route = s.route AND r.space_id = s.space_id AND r.revision_id = s.head_revision_id
-       WHERE s.route = $1 AND s.space_id = $2`,
-      [spaceRoute, spaceId],
+       FROM community.realm s
+       JOIN community.realm_revision r
+         ON r.route = s.route AND r.realm_id = s.realm_id AND r.revision_id = s.head_revision_id
+       WHERE s.route = $1 AND s.realm_id = $2`,
+      [realmRoute, realmId],
     );
     expect(persisted.rows).toEqual([{ head_revision_id: revisionId, revision_id: revisionId }]);
 
-    await pool.query('DELETE FROM community.space_revision WHERE route = $1 AND space_id = $2', [spaceRoute, spaceId]);
-    await pool.query('DELETE FROM community.space WHERE route = $1 AND space_id = $2', [spaceRoute, spaceId]);
+    await pool.query(
+      `WITH revisions AS (DELETE FROM community.realm_revision WHERE route = $1 AND realm_id = $2)
+       DELETE FROM community.realm WHERE route = $1 AND realm_id = $2`,
+      [realmRoute, realmId],
+    );
     await pool.query('DELETE FROM growth_seed_test.padding WHERE route = $1 AND id = ANY($2::integer[])', [
       paddingRoute,
       paddingRows.map(({ id }) => id),

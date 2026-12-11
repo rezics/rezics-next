@@ -7,7 +7,7 @@ import {
   type ContextChoiceSource,
   type SetupContextPicker,
 } from '../src/community/setup-context-picker';
-import type { SetupChoice } from '../src/community/space-setup';
+import type { SetupChoice } from '../src/community/realm-setup';
 
 // Actual field observations, authored UNRUN. Supplied choices establish no native authority.
 // Browser geometry, keyboard activation, RTL layout and native admission remain integration obligations.
@@ -145,7 +145,7 @@ test('complete supplied current, selected and reference identities remain readab
   for (const identity of host.querySelectorAll('bdi[dir="ltr"]'))
     expect([saved.id, chosen.id]).toContain(identity.textContent!);
   const search = host.querySelector<HTMLInputElement>('input[type="search"]')!;
-  expect(Array.from(search.labels!, (label) => label.textContent)).toContain(m.space_setup_context_label());
+  expect(Array.from(search.labels!, (label) => label.textContent)).toContain(m.realm_setup_context_label());
   expect(search.placeholder).toBe(m.setup_context_placeholder());
   outsideDetails(m.setup_context_changed());
   outsideDetails(m.setup_context_keep_draft());
@@ -167,16 +167,16 @@ test('manual reference validation, loading disablement and exact resolution reta
     }),
   );
   expect(host.querySelector('details')!.open).toBe(true);
-  expect(button(m.space_setup_resolve()).disabled).toBe(true);
-  expect(host.textContent).toContain(m.space_setup_reference_hint());
+  expect(button(m.realm_setup_resolve()).disabled).toBe(true);
+  expect(host.textContent).toContain(m.realm_setup_reference_hint());
   await edit(referenceInput(), 'not-a-reference');
-  expect(button(m.space_setup_resolve()).disabled).toBe(true);
+  expect(button(m.realm_setup_resolve()).disabled).toBe(true);
   await edit(referenceInput(), chosen.id);
-  expect(button(m.space_setup_resolve()).disabled).toBe(false);
-  await click(button(m.space_setup_resolve()));
+  expect(button(m.realm_setup_resolve()).disabled).toBe(false);
+  await click(button(m.realm_setup_resolve()));
   expect(calls).toEqual([chosen.id]);
   expect(referenceInput().disabled).toBe(true);
-  expect(button(m.space_setup_loading()).disabled).toBe(true);
+  expect(button(m.realm_setup_loading()).disabled).toBe(true);
   await act(async () => {
     resolution.resolve(chosen);
   });
@@ -260,7 +260,7 @@ for (const scenario of ['denied', 'unavailable', 'denied continuation', 'unavail
         root!.render(<SetupContextPickerField picker={picker} disabled={false} />);
       });
     }
-    await click(button(restart ? m.setup_context_restart() : m.space_setup_retry()));
+    await click(button(restart ? m.setup_context_restart() : m.realm_setup_retry()));
     expect(requests.at(-1)).toBe(continuation && !restart ? '' : undefined);
     if (restart) expect(window.document.activeElement).toBe(host.querySelector('input[type="search"]'));
     expect(host.querySelector('[role="status"]')!.textContent).toBe(m.setup_context_searching());
@@ -270,7 +270,7 @@ for (const scenario of ['denied', 'unavailable', 'denied continuation', 'unavail
       page.resolve({ contexts: [], next: null });
     });
     expect(host.textContent).toContain(m.setup_context_empty());
-    await click(button(m.space_setup_resolve()));
+    await click(button(m.realm_setup_resolve()));
     expect(host.textContent).toContain(chosen.label);
   });
 }
@@ -299,18 +299,18 @@ test('current check, use-current, clear and selected retry keep saved and chosen
   expect(picker.getSnapshot().current?.id).toBe(saved.id);
   deny = true;
   await edit(referenceInput(), chosen.id);
-  await click(button(m.space_setup_resolve()));
+  await click(button(m.realm_setup_resolve()));
   expect(picker.getSnapshot().selected?.phase).toBe('denied');
   expect(host.querySelector('details')!.open).toBe(true);
   deny = false;
-  await click(button(m.space_setup_retry()));
+  await click(button(m.realm_setup_retry()));
   expect(picker.getSnapshot().selected?.phase).toBe('ready');
   expect(picker.getSnapshot().current?.id).toBe(saved.id);
 });
 
 test('mismatched exact resolutions fail closed and do not reveal their supplied labels', async () => {
   await mount(source({ resolve: async () => ({ id: id(99), label: 'WITHHELD MISMATCH LABEL' }) }), chosen.id);
-  await click(button(m.space_setup_resolve()));
+  await click(button(m.realm_setup_resolve()));
   expect(picker.getSnapshot().selected?.phase).toBe('unavailable');
   expect(host.textContent).not.toContain('WITHHELD MISMATCH LABEL');
   expect(host.querySelector('details')!.open).toBe(true);
@@ -365,13 +365,13 @@ test('disabled controls retain supplied selection and reference while manual gui
   });
   await click(host.querySelector('summary')!);
   expect(host.querySelector('details')!.open).toBe(true);
-  expect(host.textContent).toContain(m.space_setup_reference_hint());
+  expect(host.textContent).toContain(m.realm_setup_reference_hint());
   for (const input of host.querySelectorAll<HTMLInputElement>('input')) expect(input.disabled).toBe(true);
   for (const control of host.querySelectorAll<HTMLButtonElement>('button')) {
     expect(control.disabled).toBe(true);
     await click(control);
   }
-  expect(button(m.space_setup_resolve()).disabled).toBe(true);
+  expect(button(m.realm_setup_resolve()).disabled).toBe(true);
   expect(calls).toEqual([saved.id, chosen.id]);
   expect(picker.getSnapshot().selected?.id).toBe(chosen.id);
   expect(referenceInput().value).toBe(chosen.id);

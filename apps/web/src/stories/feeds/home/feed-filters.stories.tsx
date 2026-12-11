@@ -98,8 +98,8 @@ function PreparedContext({ long = false, initial = 'ready' }: { long?: boolean; 
                 ? { status: 'denied' }
                 : { status: 'ready', kinds: homeKindStoryPage(cursor), asOf: page.asOf }
           }
-          readSpace={async () =>
-            currentState.current === 'denied' ? { status: 'denied' } : { status: 'ready', space }
+          readRealm={async () =>
+            currentState.current === 'denied' ? { status: 'denied' } : { status: 'ready', realm: space }
           }
           readQuestions={async (cursor) =>
             currentState.current === 'denied'
@@ -155,9 +155,9 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
     dialog.getByLabelText(m.home_kind_label()),
     pickText(homeKindStoryPage().values[0]!.labels, getLocale()).text,
   );
-  await userEvent.type(dialog.getByLabelText(m.home_space_label()), homeStorySpace.address);
-  await userEvent.click(dialog.getByRole('button', { name: m.home_space_lookup() }));
-  await userEvent.click(await dialog.findByRole('button', { name: m.home_space_select() }));
+  await userEvent.type(dialog.getByLabelText(m.home_realm_label()), homeStorySpace.address);
+  await userEvent.click(dialog.getByRole('button', { name: m.home_realm_lookup() }));
+  await userEvent.click(await dialog.findByRole('button', { name: m.home_realm_select() }));
   await userEvent.click(dialog.getByRole('button', { name: m.home_questions_load() }));
   await selectSharedOption(
     dialog.getByLabelText(m.home_question_label()),
@@ -166,7 +166,7 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   const footer = within(canvasElement.querySelector('[data-home-filter-surface]')!.lastElementChild as HTMLElement);
   await expect(footer.getByRole('list', { name: m.refinement_selected() })).toBeVisible();
   await userEvent.click(footer.getByRole('button', { name: m.refinement_remove({ value: homeStorySpace.title }) }));
-  await expect(canvas.getByLabelText('Prepared current request')).not.toHaveTextContent('spaceId');
+  await expect(canvas.getByLabelText('Prepared current request')).not.toHaveTextContent('realmId');
   await userEvent.keyboard('{Escape}');
   await expect(trigger).toHaveFocus();
   await userEvent.click(canvas.getByRole('button', { name: m.home_feed_following() }));

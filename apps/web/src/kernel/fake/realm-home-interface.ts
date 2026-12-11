@@ -10,20 +10,16 @@ import { image, bannerImage } from './community';
 import { chosenLabels, isRecord, languageList } from './languages';
 import { authoredReadingPage } from './thread-reading-page';
 import { storyAccountId } from './identities';
+import { communityCharacter } from './subject-community';
 
 // Deliberately synthetic installed-contract responses for the actual route stories.
 // These supply no native producer, workflow or browser verification evidence.
 const id = (suffix: number) => `01a1a800-0000-7000-8000-${String(suffix).padStart(12, '0')}`;
 export const interfaceRealmId = id(2);
-export const interfaceSpaceId = id(1);
-export const interfaceSpaceAddress = 'readers-realm';
-export const interfaceSpaceTitle = 'The Evening Reading Room';
+export const interfaceRealmAddress = 'readers-realm';
 export const interfaceRealmTitle = 'Readers Across Languages';
-export const interfaceGlobalTitle = 'The Open Reading Space';
 export const interfaceThreadTitle = 'Which translation stayed with you?';
-export const interfaceBoardId = id(11);
-export const interfaceBoardTitle = 'Reading together';
-export const interfaceReviewBoardTitle = 'Reviews and rereads';
+const discussionPolicyId = id(11);
 export const interfaceWork = searchRecording.subjects[0]!;
 export const interfaceCursors = {
   member: 'community-interface.member',
@@ -62,7 +58,6 @@ const banner = {
 const description = 'Read slowly, compare translations, and make room for another interpretation.';
 const presentation = {
   realmId: interfaceRealmId,
-  spaceId: interfaceSpaceId,
   contextId: id(7),
   name: interfaceRealmTitle,
   description,
@@ -82,7 +77,7 @@ const thread = {
   subjectIds: [],
   placeId: interfaceRealmId,
 
-  boardId: interfaceBoardId,
+  boardId: discussionPolicyId,
   visibility: 'published',
   securityRevision: '1',
   availability: 'available',
@@ -95,7 +90,7 @@ const thread = {
     parentId: null,
     licence: 'CC-BY-4.0',
     subjectIds: [],
-    boardId: interfaceBoardId,
+    boardId: discussionPolicyId,
     visibility: 'published',
     securityRevision: '1',
     availability: 'available',
@@ -130,7 +125,7 @@ const emptyComments = {
   source: { epoch: 1, position: '1' },
 } as const;
 type Vote = 'upvote' | 'downvote';
-type BoardCard = Extract<NativeRealmHomePage['discussions'], { state: 'current' }>['threads'][number];
+type DiscussionCard = Extract<NativeRealmHomePage['discussions'], { state: 'current' }>['threads'][number];
 const fixtureVotes = new Map<string, Map<string, Vote>>();
 let votePosition = 1;
 const voteSource = () => ({ epoch: 1, position: String(votePosition) });
@@ -190,7 +185,7 @@ export function interfaceDiscussionFeed() {
   return { item, reactionsAsOf: voteSource() };
 }
 
-function discussionEngagement(threadId: string, signedIn: boolean): Pick<BoardCard, 'interaction' | 'actions'> {
+function discussionEngagement(threadId: string, signedIn: boolean): Pick<DiscussionCard, 'interaction' | 'actions'> {
   const { reactions, viewerReaction } = voteSummary(threadId, signedIn);
   return {
     interaction: {
@@ -206,33 +201,19 @@ function discussionEngagement(threadId: string, signedIn: boolean): Pick<BoardCa
   };
 }
 
-const boardDetails = {
-  realmId: interfaceRealmId,
-  route: 1,
-  visibility: 'published',
-  securityRevision: '1',
-  createdAt,
-  availability: 'available',
-} as const;
-const reviewBoardId = id(13);
-const translationBoardId = id(40);
-
-function fixtureThread(suffix: number, boardId: string, title: string, text: string, date: string, sha256: string) {
+function fixtureThread(suffix: number, title: string, text: string, date: string, sha256: string) {
   const body = fromPlainText(text, 'blocks');
   const createdAt = `${date}T18:00:00.000Z`;
   return {
     ...thread,
     id: id(suffix),
     title,
-    boardId,
-
     createdAt,
     firstPost: {
       ...thread.firstPost,
       id: id(suffix + 1),
       revisionId: id(suffix + 2),
       threadId: id(suffix),
-      boardId,
       body,
       createdAt,
       sha256,
@@ -240,83 +221,41 @@ function fixtureThread(suffix: number, boardId: string, title: string, text: str
   } satisfies ReadingPageResponse['thread'];
 }
 
-function recentThreads(...threads: ReadingPageResponse['thread'][]) {
-  return {
-    state: 'current' as const,
-    pinRevision: '0',
-    complete: true,
-    threads: threads.map((thread) => ({
-      thread,
-      pinned: false,
-      target: { kind: 'thread' as const, id: thread.id, boardId: thread.boardId! },
-      comments: discussionComments(thread.id),
-      ...discussionEngagement(thread.id, false),
-    })),
-  };
-}
-
-const boards = [
-  {
-    ...boardDetails,
-    id: interfaceBoardId,
-    title: interfaceBoardTitle,
-    purpose: 'discussion',
-    recent: recentThreads(
-      thread,
-      fixtureThread(
-        50,
-        interfaceBoardId,
-        'What are you reading this month?',
-        'I’m starting an annotated edition of The Odyssey. Tell us what is on your desk and what made you pick it up.',
-        '2026-10-29',
-        '507cf54f3ed5e6bbe55fa4eb3d908eaf372df1ce630817c498d724e60be782e4',
-      ),
-    ),
-  },
-  {
-    ...boardDetails,
-    id: reviewBoardId,
-    title: interfaceReviewBoardTitle,
-    purpose: 'reviews',
-    recent: recentThreads(
-      fixtureThread(
-        53,
-        reviewBoardId,
-        'Reading The Little Prince again as an adult',
-        'The conversations with the fox felt different this time. Which childhood favourite surprised you when you came back to it?',
-        '2026-10-31',
-        '24c98d4497f4410e2b6d6a1ceea74db24de9c7813dc12e5019f9bb434ba0839b',
-      ),
-      fixtureThread(
-        56,
-        reviewBoardId,
-        'A short book that rewards a second reading',
-        'A place for the passages, echoes and deliberate repetitions you only noticed the second time through.',
-        '2026-10-26',
-        '3873aba60705f2d928229d13562cc4f2a0cd795cb59bfa57edb0004390137d1f',
-      ),
-    ),
-  },
-  {
-    ...boardDetails,
-    id: translationBoardId,
-    title: 'The translation desk',
-    purpose: 'discussion',
-    recent: recentThreads(
-      fixtureThread(
-        59,
-        translationBoardId,
-        'How do you compare two translations?',
-        'Do you read the same chapter side by side, or finish each edition before checking how the translators handled a particular passage?',
-        '2026-10-28',
-        'cfc07c9e2b52245c2e4bdda5f24cc8ef06ccffa253bf2328bceb684200a96648',
-      ),
-    ),
-  },
+const recentDiscussions = [
+  thread,
+  fixtureThread(
+    50,
+    'What are you reading this month?',
+    'I’m starting an annotated edition of The Odyssey. Tell us what is on your desk and what made you pick it up.',
+    '2026-10-29',
+    '507cf54f3ed5e6bbe55fa4eb3d908eaf372df1ce630817c498d724e60be782e4',
+  ),
 ];
-export const interfaceRealmDiscussionThreads = boards.flatMap((board) =>
-  board.recent.threads.map(({ thread }) => thread),
-);
+
+export const interfaceRealmDiscussionThreads = [
+  ...recentDiscussions,
+  fixtureThread(
+    53,
+    'Reading The Little Prince again as an adult',
+    'The conversations with the fox felt different this time. Which childhood favourite surprised you when you came back to it?',
+    '2026-10-31',
+    '24c98d4497f4410e2b6d6a1ceea74db24de9c7813dc12e5019f9bb434ba0839b',
+  ),
+  fixtureThread(
+    56,
+    'A short book that rewards a second reading',
+    'A place for the passages, echoes and deliberate repetitions you only noticed the second time through.',
+    '2026-10-26',
+    '3873aba60705f2d928229d13562cc4f2a0cd795cb59bfa57edb0004390137d1f',
+  ),
+  fixtureThread(
+    59,
+    'How do you compare two translations?',
+    'Do you read the same chapter side by side, or finish each edition before checking how the translators handled a particular passage?',
+    '2026-10-28',
+    'cfc07c9e2b52245c2e4bdda5f24cc8ef06ccffa253bf2328bceb684200a96648',
+  ),
+];
 
 function workSummary(languages: readonly string[]) {
   const [language, value] = Object.entries(chosenLabels(interfaceWork.labels, languages))[0] ?? [
@@ -331,7 +270,7 @@ export function interfaceRealmHome(signedIn: boolean, languages: readonly string
     realm: {
       ...metadata,
       realmId: interfaceRealmId,
-      spaceId: interfaceSpaceId,
+      address: interfaceRealmAddress,
       contextId: id(7),
       visibility: 'public',
       title: interfaceRealmTitle,
@@ -343,23 +282,17 @@ export function interfaceRealmHome(signedIn: boolean, languages: readonly string
       votes: {},
       presentation: { avatarMediaId: image.id, bannerMediaId: bannerImage.id, rules: null },
     },
-    space: {
-      ...metadata,
-      spaceId: interfaceSpaceId,
-      realmId: interfaceRealmId,
-      address: interfaceSpaceAddress,
-      title: interfaceSpaceTitle,
-      summary: 'A shared place for reading notes, thoughtful reviews, and conversations across languages.',
-    },
     presentation,
     discussions: {
       state: 'current',
       complete: true,
       pinRevision: '0',
-      threads: boards[0]!.recent.threads.map((row) => ({
-        ...row,
+      threads: recentDiscussions.map((discussion) => ({
+        thread: discussion,
         pinned: false,
-        ...discussionEngagement(row.thread.id, signedIn),
+        target: { kind: 'thread', id: discussion.id, boardId: discussionPolicyId },
+        comments: discussionComments(discussion.id),
+        ...discussionEngagement(discussion.id, signedIn),
       })),
     },
     publications: {
@@ -452,7 +385,6 @@ export function interfaceInventory(cursor: string | null): MyRealmsNativePage | 
           avatar,
           banner,
           destination: { kind: 'realm', realmId: interfaceRealmId },
-          spaceId: interfaceSpaceId,
           viewer: { readability: 'allowed', membership, participation: 'allowed' },
           actions,
         },
@@ -520,7 +452,7 @@ export const routes: FakeRoute[] = [
   },
   ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({
     method,
-    path: `/v1/follows/${interfaceSpaceId}`,
+    path: `/v1/follows/${interfaceRealmId}`,
     story: ({ request }) => {
       const fixture = participationFixture;
       if (!fixture || !request.headers.has('authorization')) return;
@@ -531,7 +463,7 @@ export const routes: FakeRoute[] = [
       const following = fixture.following;
       if (method === 'GET' && fixture.followReadsUntilJoined > 0 && --fixture.followReadsUntilJoined === 0)
         fixture.following = true;
-      return { status: 200, follow: { targetId: interfaceSpaceId, state: following ? 'following' : 'unfollowed' } };
+      return { status: 200, follow: { targetId: interfaceRealmId, state: following ? 'following' : 'unfollowed' } };
     },
   })),
   {
@@ -568,36 +500,19 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: /^\/v1\/spaceAddresses\/(readers-realm|readers-global)$/,
-    story: ({ match }) => ({ status: 200, spaceId: match?.[1] === 'readers-global' ? id(31) : interfaceSpaceId }),
+    path: `/v1/realmAddresses/${interfaceRealmAddress}`,
+    story: () => ({ status: 200, realmId: interfaceRealmId }),
   },
   {
     method: 'GET',
-    path: `/v1/spaces/${interfaceSpaceId}`,
-    story: ({ request }) => {
-      const signedIn = request.headers.has('authorization');
-      return {
-        status: 200,
-        space: interfaceRealmHome(false).space,
-        community: {
-          ...presentation,
-          join: signedIn ? { membership: 'member', action: 'leave' } : { membership: 'unknown', action: 'sign-in' },
-        },
-      };
-    },
-  },
-  {
-    method: 'GET',
-    path: `/v1/spaces/${id(31)}`,
-    story: () => ({
+    path: `/v1/realms/${interfaceRealmId}/presentation`,
+    story: ({ request }) => ({
       status: 200,
-      space: {
-        ...metadata,
-        spaceId: id(31),
-        realmId: null,
-        address: 'readers-global',
-        title: interfaceGlobalTitle,
-        summary: 'An open meeting place for readers. This Space has no Realm catalogue or discussion boards attached.',
+      community: {
+        ...presentation,
+        join: request.headers.has('authorization')
+          ? { membership: 'member', action: 'leave' }
+          : { membership: 'unknown', action: 'sign-in' },
       },
     }),
   },
@@ -617,7 +532,29 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: `/v1/realms/${interfaceRealmId}/publicationShelf`,
-    story: ({ request }) => ({ status: 200, ...interfaceRealmHome(false, requestLanguages(request)).publications }),
+    story: ({ request }) => {
+      const shelf = interfaceRealmHome(false, requestLanguages(request)).publications;
+      if (new URL(request.url).searchParams.get('category') !== 'characters') return { status: 200, ...shelf };
+      const { publication, summary } = shelf.items[0]!;
+      return {
+        status: 200,
+        next: null,
+        category: { id: id(74), key: 'characters' },
+        items: [
+          {
+            publication: { ...publication, subjectId: communityCharacter.id, publicationId: id(75) },
+            summary: {
+              ...summary,
+              id: communityCharacter.id,
+              type: 'wd:Q95074',
+              types: ['wd:Q95074'],
+              label: { language: 'en', value: communityCharacter.label },
+              cover: null,
+            },
+          },
+        ],
+      };
+    },
   },
   {
     method: 'GET',

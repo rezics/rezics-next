@@ -29,7 +29,6 @@ export type CompositionDestinationProjection = Readonly<{
         state: 'available';
         name: string;
         realmId: string;
-        spaceId: string;
         contextId: string;
         rules: RulesSlot;
       }>;
@@ -116,7 +115,7 @@ export function createCompositionDestinationReader() {
           ? JSON.stringify([board.id, 'global'])
           : source.state === 'unavailable'
             ? JSON.stringify([board.id, board.realmId, 'unavailable'])
-            : JSON.stringify([board.id, source.value.realmId, source.value.spaceId, source.value.contextId]);
+            : JSON.stringify([board.id, source.value.realmId, source.value.contextId]);
 
       let community: CompositionDestinationProjection['community'];
       let rulesIdentity: CompositionRulesIdentity | undefined;
@@ -134,7 +133,6 @@ export function createCompositionDestinationReader() {
           state: 'available',
           name: source.value.name,
           realmId: source.value.realmId,
-          spaceId: source.value.spaceId,
           contextId: source.value.contextId,
           rules: source.value.rules,
         };

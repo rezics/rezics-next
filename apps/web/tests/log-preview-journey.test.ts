@@ -1,7 +1,8 @@
+import { m } from '../src/paraglide/messages.js';
+
 /** One browser outcome, mounted by the Long story's actual PageStory route composition. */
 export async function logPreviewJourney({ canvasElement }: { canvasElement: HTMLElement }) {
   const { expect, userEvent, within } = await import('storybook/test');
-  const { m } = await import('../src/paraglide/messages.js');
   const { longPublishedLogNote, myLogsStoryActivity } = await import('../src/kernel/fake/my-logs');
   const canvas = within(canvasElement);
   const list = await canvas.findByRole('list', { name: m.library_logs_heading() });

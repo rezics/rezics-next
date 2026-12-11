@@ -23,7 +23,7 @@ import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import type { SpaceDependencies } from './space.ts';
+import type { RealmDependencies } from './realm.ts';
 import type { CommunityAmbient } from './ambient.ts';
 import { allowRealmRead, realmReadEligibility } from './realm-read.ts';
 import { readContainerBinding, revalidateContainerBinding } from './container-lifecycle.ts';
@@ -34,7 +34,7 @@ import realmActive from './publication-realm.sql';
 import pageHeads from './publication-page.sql';
 import readHead from './publication-read.sql';
 
-export type PublicationDependencies = SpaceDependencies & CommunityAmbient;
+export type PublicationDependencies = RealmDependencies & CommunityAmbient;
 export type PublicationContext = Readonly<{ idempotencyKey: string; deadline: number }>;
 export type PublicationReadContext = Readonly<{ actor: Actor; deadline: number; languages?: readonly string[] }>;
 export type PublicationInput = Readonly<{ realmId: string; subjectId: string; expectedHead?: string }>;

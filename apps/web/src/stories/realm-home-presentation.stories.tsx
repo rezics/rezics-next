@@ -4,8 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { createKernelClient, type KernelClient } from '@rezics/client';
 import { RealmHomeHeader } from '../community/realm-home-header';
 import { RealmMembership } from '../community/realm-membership';
-import { loadSpacePage } from '../community/space';
-import { SpacePage } from '../session/community-application';
+import { loadRealmPage } from '../community/realm-page-model';
+import { RealmPage } from '../session/community-application';
 import type { RealmClaimAdapter } from '../community/realm-claim';
 import { readRealmClaim, writeRealmClaim } from '../community/realm-claim-native';
 import { createStoryRecordedKernelFetch } from '../kernel/fake';
@@ -83,7 +83,7 @@ function Home({ state }: { state: SourceState }) {
         }) as typeof fetch,
       });
       const request = new Request(`https://site.story${appearancePath}`);
-      const page = await loadSpacePage(client, request, {}, { address: appearanceAddress }, 'anonymous');
+      const page = await loadRealmPage(client, request, {}, { address: appearanceAddress }, 'anonymous');
       // The existing claim consumer reads these same native responses; it adds no constructed admission.
       const claimAdapter: RealmClaimAdapter = {
         read: (realmId) => readRealmClaim(client, request, {}, { realmId, credentialMode: 'anonymous' }),
@@ -93,7 +93,7 @@ function Home({ state }: { state: SourceState }) {
     },
   });
   if (!query.data) return <p role="status">{m.realm_shelf_unavailable()}</p>;
-  if (orphan) return <SpacePage page={query.data.page} realmClaimAdapter={query.data.claimAdapter} />;
+  if (orphan) return <RealmPage page={query.data.page} realmClaimAdapter={query.data.claimAdapter} />;
   const realm = query.data.page.realm;
   if (!realm) return <p role="status">{m.realm_shelf_unavailable()}</p>;
   return (
@@ -141,7 +141,7 @@ export const OrphanReadable: Story = {
     await expect(await view.findByText(m.board_community_members_unknown())).toBeVisible();
     await expect(view.queryByRole('button', { name: m.realm_join() })).not.toBeInTheDocument();
     await expect(view.queryByRole('link', { name: m.realm_join() })).not.toBeInTheDocument();
-    await expect(view.queryByText(m.space_setup_entry())).not.toBeInTheDocument();
+    await expect(view.queryByText(m.realm_setup_entry())).not.toBeInTheDocument();
     await expect(view.queryByText(m.realm_appearance_heading())).not.toBeInTheDocument();
   },
 };

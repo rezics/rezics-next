@@ -13,7 +13,7 @@ import { navigationPathMatches, type NavigationSession } from './navigation';
 import { ShellPathLink } from './path-link';
 import { ShellSearch } from '../search/header-search/shell-search';
 import { searchOverlayAt } from '../search/search-overlay-address';
-import { useShellZoneHeader, ZoneHeaderArtwork, ZoneHeaderTitle } from './zone-header';
+import { useShellZoneHeader, ZoneHeaderBrand, ZoneHeaderTitle } from './zone-header';
 import { useMessagingAdmission } from '../messaging/admission';
 
 /** The full platform bar gives way to a compact Zone toolbar after its masthead passes. */
@@ -58,7 +58,12 @@ export function TopBar({
                 data-shell-zone-header-identity
                 className="flex min-w-0 items-center gap-1 sm:gap-2 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 motion-safe:duration-150"
               >
-                <ZoneHeaderArtwork src={compactZone.artwork} compact />
+                <ZoneHeaderBrand
+                  artwork={compactZone.artwork}
+                  avatar={compactZone.avatar}
+                  mark={compactZone.mark}
+                  compact
+                />
                 <div className="min-w-0 lg:max-w-36">
                   <ZoneHeaderTitle home={compactZone.home} compact />
                 </div>

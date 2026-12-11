@@ -116,7 +116,7 @@ export type DiscoveryCut = {
     collection_position: string | null;
     collection_epoch: number | null;
     review_position: string | null;
-    space_position: string | null;
+    realm_position: string | null;
 };
 export declare function readDiscoveryCuts(pool: Pool, prefix: string, generation: number, limit?: number): Promise<DiscoveryCut[]>;
 type MaintenanceObservation = {

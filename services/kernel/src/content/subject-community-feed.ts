@@ -122,7 +122,6 @@ async function readPlace(
     kind: 'realm',
     id: realm.realmId,
     title: realm.title,
-    spaceId: realm.spaceId,
     headRevisionId: realm.headRevisionId,
   };
 }

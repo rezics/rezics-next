@@ -14,13 +14,14 @@ type RatingEnv = Partial<SessionEnv> & { WORK_RATING_SOURCES?: string };
 
 async function followedRealms(client: KernelClient, authorization: string, signal: AbortSignal): Promise<string[]> {
   try {
-    const page = await getFollowList(client, authorization, followListQuery(undefined, 20, 'space'), signal);
+    const page = await getFollowList(client, authorization, followListQuery(undefined, 20, 'realm'), signal);
     if (page.status !== 200 || !page.data || !('follows' in page.data)) return [];
     return page.data.follows.flatMap((edge) => {
       if (
         edge.state !== 'following' ||
-        edge.targetType !== 'space' ||
+        edge.targetType !== 'realm' ||
         edge.destination?.kind !== 'realm' ||
+        edge.destination.realmId !== edge.targetId ||
         !edge.target ||
         !('id' in edge.target) ||
         edge.target.id !== edge.targetId

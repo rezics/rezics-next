@@ -92,7 +92,7 @@ async function fixture(captureStatus: 'captured' | 'preparing' = 'captured', clo
     {
       operation: 'subjects.search.discovery-v1.kinds',
       principal: 'anonymous',
-      request: { ...admitted.bindingRequest, spaceObservation: null },
+      request: { ...admitted.bindingRequest, realmObservation: null },
     },
     {
       generation: 1,

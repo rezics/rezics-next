@@ -16,7 +16,10 @@ import { PatternStory } from '../../page';
 import { queueViewports } from './fixtures';
 
 type Mode = 'ready' | 'empty' | 'preparing' | 'unavailable' | 'denied' | 'stale' | 'sparse' | 'loading' | 'closed';
-const longLabel = 'A board with a very long title that wraps without hiding its queue choices — '.repeat(5);
+const placeId = '0192f3a0-6c1e-7b2a-9d4e-000000000100';
+const longLabel = 'A discussion place with a long title that wraps without hiding its queue choices — '
+  .repeat(5)
+  .trim();
 
 /** The served prepare/read/page composition through installed client transport fixtures. */
 function DirectoryStory({ mode = 'ready', continuation = false }: { mode?: Mode; continuation?: boolean }) {
@@ -49,7 +52,7 @@ function DirectoryStory({ mode = 'ready', continuation = false }: { mode?: Mode;
                   ? []
                   : [
                       {
-                        scope: { kind: 'board', id: 'direct-board' },
+                        scope: { kind: 'publication', id: placeId },
                         label: longLabel,
                         parent: { id: 'parent-realm', label: 'A currently disclosed parent Realm with a long name' },
                         queues: ['reports', 'appeals', 'resolved'],
@@ -68,8 +71,8 @@ function DirectoryStory({ mode = 'ready', continuation = false }: { mode?: Mode;
         fetch: (async (input, init) => {
           const path = new URL(new Request(input, init).url).pathname;
           if (path === '/v1/me/moderation-directory') return Response.json(directory);
-          if (path === '/v1/audiences/direct-board/appeals') return Response.json({ appeals: [], next: null });
-          if (path === '/v1/audiences/direct-board/reports' || path === '/v1/catalogue/reports')
+          if (path === `/v1/publication-places/${placeId}/appeals`) return Response.json({ appeals: [], next: null });
+          if (path === `/v1/publication-places/${placeId}/reports` || path === '/v1/catalogue/reports')
             return Response.json({ reports: [], next: null });
           return Response.json({ code: 'not_found' }, { status: 404 });
         }) as typeof fetch,
@@ -147,12 +150,23 @@ export const KeyboardAndLongLabels: Story = {
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    const button = await view.findByRole('button', { name: `${longLabel}: ${m.moderation_workbench_queue_reports()}` });
-    button.focus();
-    await expect(button).toHaveFocus();
+    const label = `${longLabel}: ${m.moderation_workbench_queue_reports()}`;
+    const link = await view.findByRole('link', { name: label });
+    const destination = new URL(link.getAttribute('href')!, window.location.origin);
+    await expect(destination.searchParams.get('place')).toBe(placeId);
+    link.focus();
+    await expect(link).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    await view.findByRole('status');
-    await expect(view.getByText(m.moderation_workbench_empty())).toBeVisible();
+    await expect(await view.findByText(m.moderation_workbench_empty())).toBeVisible();
+    const reports = { name: m.moderation_workbench_queue_reports() };
+    const appeals = { name: m.moderation_workbench_queue_appeals() };
+    await expect(view.getByRole('button', reports)).toHaveAttribute('aria-current', 'page');
+    await userEvent.click(view.getByRole('button', appeals));
+    await expect(await view.findByText(m.moderation_workbench_empty())).toBeVisible();
+    await expect(view.getByRole('button', appeals)).toHaveAttribute('aria-current', 'page');
+    await userEvent.click(view.getByRole('button', reports));
+    await expect(await view.findByText(m.moderation_workbench_empty())).toBeVisible();
+    await expect(view.getByRole('button', reports)).toHaveAttribute('aria-current', 'page');
   },
 };
 export const Loading: Story = { args: { mode: 'loading' } };

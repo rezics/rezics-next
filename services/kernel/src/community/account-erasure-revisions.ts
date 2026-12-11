@@ -6,7 +6,6 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import pageKeys from './account-erasure-revisions-page.sql';
 import obligation from './account-erasure-revisions-obligation.sql';
 import eraseRealm from './account-erasure-revisions-realm.sql';
-import eraseSpace from './account-erasure-revisions-space.sql';
 import remove from './account-erasure-revisions-delete.sql';
 
 type Key = { kind: string; owner_route: number; owner_id: string; revision_id: string };
@@ -23,7 +22,7 @@ function cursor(after: string | null): Key {
   if (
     !key ||
     Object.keys(key).sort().join(',') !== 'kind,owner_id,owner_route,revision_id' ||
-    (key.kind !== 'realm' && key.kind !== 'space') ||
+    key.kind !== 'realm' ||
     !Number.isInteger(key.owner_route) ||
     routeOf(key.owner_id) !== key.owner_route ||
     routeOf(key.revision_id) !== key.owner_route
@@ -64,7 +63,7 @@ export async function eraseAccountRevisionsPage(
       await tx.query("SELECT set_config('community.erasure_account', $1, true)", [accountId]);
       let changed = 0;
       for (const key of group) {
-        const statement = key.kind === 'realm' ? eraseRealm : eraseSpace;
+        const statement = eraseRealm;
         const parameters = {
           route: key.owner_route,
           owner_id: key.owner_id,

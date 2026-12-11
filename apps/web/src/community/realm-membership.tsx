@@ -5,18 +5,18 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { m } from '../paraglide/messages.js';
 import { AccountActionDialog } from '../session/account-action-dialog';
-import type { RealmHome } from './space';
+import type { RealmHome } from './realm-page-model';
 import {
   RealmJoinedAction,
   RealmParticipationView,
   type MembershipProblem,
   type MembershipRefreshState,
 } from './realm-participation';
-import { changeRealmMembership } from './space-actions';
+import { changeRealmMembership } from './realm-actions';
 import { readRealmJoinAdvice } from './realm-membership-actions';
 import {
   realmMembershipQuery,
-  refreshJoinedSpaceFollow,
+  refreshJoinedRealmFollow,
   refreshRealmMembership,
   type RealmViewer,
 } from './realm-membership-queries';
@@ -35,7 +35,7 @@ import {
 } from './realm-leave-recovery';
 import { RealmLeaveRecovery, type RealmLeaveCheck } from './realm-leave-recovery.tsx';
 import type { NativeRealmHomeObservation } from './realm-home-native';
-import { useSpacePageLifetime } from './space-page-lifetime';
+import { useRealmPageLifetime } from './realm-page-lifetime';
 import {
   useRealmCompletionFocus,
   type RealmCompleted,
@@ -62,7 +62,6 @@ type MembershipFocus = {
 export function RealmMembership({
   realm,
   returnTo,
-  spaceId,
   memberLabel,
   admittedAction,
   nativeObservation,
@@ -72,7 +71,6 @@ export function RealmMembership({
 }: {
   realm: Pick<RealmHome, 'id' | 'viewer'> & { visibility: RealmHome['visibility'] | 'unknown' };
   returnTo: string;
-  spaceId?: string;
   memberLabel?: string;
   admittedAction?: 'join' | 'leave' | 'sign-in' | null | undefined;
   nativeObservation?: NativeRealmHomeObservation;
@@ -87,7 +85,6 @@ export function RealmMembership({
         realmId={realm.id}
         visibility={realm.visibility}
         returnTo={returnTo}
-        {...(spaceId ? { spaceId } : {})}
         observation={nativeObservation}
         sourceIdentity={sourceIdentity ?? null}
         session={session}
@@ -130,7 +127,6 @@ export function RealmMembership({
       admittedAction={admittedAction}
       onCompleted={onCompleted}
       compact={compact}
-      {...(spaceId ? { spaceId } : {})}
     />
   );
 }
@@ -139,7 +135,6 @@ function NativeMembership({
   realmId,
   visibility,
   returnTo,
-  spaceId,
   observation,
   sourceIdentity,
   session,
@@ -151,7 +146,6 @@ function NativeMembership({
   realmId: string;
   visibility: RealmHome['visibility'] | 'unknown';
   returnTo: string;
-  spaceId?: string;
   observation: NativeRealmHomeObservation;
   sourceIdentity: string | null;
   session: ReturnType<typeof useSession>['state'];
@@ -162,7 +156,7 @@ function NativeMembership({
 }) {
   const router = useRouter();
   const client = useQueryClient();
-  const lifetime = useSpacePageLifetime();
+  const lifetime = useRealmPageLifetime();
   const caller = useRealmMembershipCaller(client, realmId, subject ?? '', csrfToken);
   const currentObservation = useRef(observation);
   currentObservation.current = observation;
@@ -295,8 +289,8 @@ function NativeMembership({
     delivered.current.add(completed.receipt);
     setCompleted(null);
     const eligible = completed.receipt.focusEligible();
-    if (spaceId && subject && completed.receipt.action === 'join' && completed.receipt.membership === 'member')
-      void refreshJoinedSpaceFollow(client, subject, spaceId, completed.receipt.current);
+    if (subject && completed.receipt.action === 'join' && completed.receipt.membership === 'member')
+      void refreshJoinedRealmFollow(client, subject, realmId, completed.receipt.current);
     const handedOff = onCompleted?.(completed.receipt) === true;
     if (eligible && !handedOff && completed.receipt.current()) completed.focus.restore(summary.current);
     else completed.focus.cancel();
@@ -503,7 +497,6 @@ function PersonalMembership({
   realm,
   subject,
   csrfToken,
-  spaceId,
   memberLabel,
   admittedAction,
   onCompleted,
@@ -512,7 +505,6 @@ function PersonalMembership({
   realm: Pick<RealmHome, 'id' | 'viewer'> & { visibility: RealmHome['visibility'] | 'unknown' };
   subject: string;
   csrfToken: string | null;
-  spaceId?: string;
   memberLabel?: string | undefined;
   admittedAction?: 'join' | 'leave' | 'sign-in' | null | undefined;
   onCompleted?: RealmCompleted<RealmMembershipCompletion> | undefined;
@@ -521,7 +513,7 @@ function PersonalMembership({
   const client = useQueryClient();
   const router = useRouter();
   const caller = useRealmMembershipCaller(client, realm.id, subject, csrfToken);
-  const lifetime = useSpacePageLifetime();
+  const lifetime = useRealmPageLifetime();
   const query = useQuery(realmMembershipQuery(realm.id, subject, caller));
   const [pending, setPending] = useState<{
     target?: 'member' | 'none' | undefined;
@@ -704,9 +696,9 @@ function PersonalMembership({
       if (result.kind === 'settled' || result.kind === 'denied') {
         await client.invalidateQueries({ queryKey: ['my-realms'] });
         if (!current()) return;
-        if (spaceId && result.kind === 'settled' && cycle.target === 'member' && result.viewer?.state === 'member') {
-          void refreshJoinedSpaceFollow(client, subject, spaceId, () => cycle.caller.isCurrent());
-        } else if (spaceId) await client.invalidateQueries({ queryKey: ['follow-state', subject, spaceId] });
+        if (result.kind === 'settled' && cycle.target === 'member' && result.viewer?.state === 'member') {
+          void refreshJoinedRealmFollow(client, subject, realm.id, () => cycle.caller.isCurrent());
+        } else await client.invalidateQueries({ queryKey: ['follow-state', subject, realm.id] });
         if (!current()) return;
         await router.invalidate();
         if (!current()) return;
@@ -741,7 +733,7 @@ function PersonalMembership({
       } else setRefresh({ value: result.kind, caller: cycle.caller });
     });
     return () => controller.abort();
-  }, [currentPending, client, realm.id, subject, router, spaceId]);
+  }, [currentPending, client, realm.id, subject, router]);
 
   function isLocked() {
     return !!inFlight.current?.caller.isCurrent();
@@ -785,7 +777,7 @@ function PersonalMembership({
       }
       await client.invalidateQueries({ queryKey: ['my-realms'] });
       if (!isCurrent()) return;
-      if (spaceId) await client.invalidateQueries({ queryKey: ['follow-state', subject, spaceId] });
+      await client.invalidateQueries({ queryKey: ['follow-state', subject, realm.id] });
       if (!isCurrent()) return;
       // Refresh any page-supplied action admission before releasing the closed notice.
       await router.invalidate();
@@ -816,7 +808,7 @@ function PersonalMembership({
       else if (realmLeaveReadResolves(currentRecovery, result.data.state)) {
         await client.invalidateQueries({ queryKey: ['my-realms'] });
         if (!isCurrent()) return;
-        if (spaceId) await client.invalidateQueries({ queryKey: ['follow-state', subject, spaceId] });
+        await client.invalidateQueries({ queryKey: ['follow-state', subject, realm.id] });
         if (!isCurrent()) return;
         await router.invalidate();
         if (!isCurrent()) return;

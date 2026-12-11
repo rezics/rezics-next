@@ -1,4 +1,4 @@
-import type { SetupChoice, SetupFailure } from './space-setup';
+import type { SetupChoice, SetupFailure } from './realm-setup';
 
 /** Presentation data only. Native setup commands still check current authority and disclosure. */
 export type ContextChoiceSource = {

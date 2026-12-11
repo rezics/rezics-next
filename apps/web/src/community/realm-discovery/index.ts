@@ -1,10 +1,10 @@
+import type { ReactNode } from 'react';
 import type { RealmPresentationImage } from '../../threads/board-community-source';
 
 export type RealmDiscoverySort = 'all' | 'popular' | 'trending';
 
 export type RealmDiscoveryEntry = Readonly<{
   realmId: string;
-  spaceId: string;
   name: string;
   description: string;
   avatar: RealmPresentationImage | null;
@@ -24,6 +24,7 @@ export type RealmDiscoverySectionProps = Readonly<{
   restart?: boolean;
   onNext?: () => void;
   onRetry?: () => void;
+  renderActions?: (realm: RealmDiscoveryEntry, href: string) => ReactNode;
 }>;
 
 export { RealmDiscoverySection } from './RealmDiscoverySection';

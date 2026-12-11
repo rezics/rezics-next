@@ -667,7 +667,7 @@ export type MembershipWorkResult =
   | { status: 'membership_limit'; code: 'membership_limit' };
 /** Native Realm publication can carry a membership-derived follow cleanup obligation. */
 export type MembershipBanFollowRemoval = {
-  spaceId: string;
+  realmId: string;
   publicationTransactionId: string;
 };
 export interface MembershipWorkflowPorts<Context> {

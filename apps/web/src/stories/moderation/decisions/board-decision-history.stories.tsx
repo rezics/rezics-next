@@ -31,6 +31,7 @@ import { deLocalizeUrl, localizeUrl } from '../../../paraglide/runtime.js';
 import type { HistoryEntry, HistoryRead } from '../../../moderation/workbench-history/read';
 import { m } from '../../../paraglide/messages.js';
 
+const placeId = '0192f3a0-6c1e-7b2a-9d4e-000000000100';
 const entry: HistoryEntry = {
   id: 'decision-1',
   targetKind: 'post',
@@ -52,7 +53,7 @@ function HistoryStory({ page: supplied, search }: { page: HistoryRead; search: W
         const path = url.pathname;
         const response = (data: unknown, status = 200) =>
           Response.json(data, { status, headers: { [SESSION_HEADER]: 'illustrative-native-session' } });
-        if (path === '/v1/audiences/board-1/moderation-history') {
+        if (path === `/v1/publication-places/${placeId}/moderation-history`) {
           if (supplied.state !== 'ready')
             return response(
               { code: supplied.state === 'stale' ? 'invalid_cursor' : supplied.state },
@@ -80,7 +81,7 @@ function HistoryStory({ page: supplied, search }: { page: HistoryRead; search: W
             },
             targetContext: { state: 'concealed' },
           });
-        if (path === '/v1/audiences/board-1/reports') return response({ reports: [], next: null });
+        if (path === `/v1/publication-places/${placeId}/reports`) return response({ reports: [], next: null });
         return response({ code: 'not_found' }, 404);
       }) as typeof fetch,
     });
@@ -126,7 +127,7 @@ function HistoryStory({ page: supplied, search }: { page: HistoryRead; search: W
 }
 
 const meta = {
-  title: 'Moderation/Decisions/Board Decision History',
+  title: 'Moderation/Decisions/Publication Decision History',
   id: 'pages-moderation-board-decision-history',
   component: HistoryStory,
   parameters: {
@@ -135,7 +136,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The private workbench uses the installed Board history and exact decision operations. Illustrative transport fixtures exercise retained/retired reasons, sparse pages, selection and captured queue return. These are not API recordings or native, growth or browser acceptance evidence.',
+          'The workbench reads publication-place history and exact decisions. Illustrative fixtures cover retained and retired reasons, sparse pages, selection and return to the queue.',
       },
     },
   },
@@ -152,7 +153,7 @@ const meta = {
   ],
   args: {
     page,
-    search: workbenchSearch({ board: 'board-1', history: true, cursor: 'original-queue-cursor' }),
+    search: workbenchSearch({ place: placeId, history: true, cursor: 'original-queue-cursor' }),
   },
 } satisfies Meta<typeof HistoryStory>;
 export default meta;

@@ -1,4 +1,3 @@
-import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import {
   requestForStory,
   runStorySessionReadFixture,
@@ -21,7 +20,13 @@ export function createStoryFetch(liveFetch: typeof fetch, recordedFetch?: typeof
   let kernelFetch = recordedFetch;
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
-    if (url.origin === kernelOrigin) return (kernelFetch ??= createStoryRecordedKernelFetch())(input, init);
+    if (url.origin === kernelOrigin) {
+      if (!kernelFetch) {
+        const { createStoryRecordedKernelFetch } = await import('../src/kernel/fake');
+        kernelFetch ??= createStoryRecordedKernelFetch();
+      }
+      return kernelFetch(input, init);
+    }
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
     if (
       url.origin !== window.location.origin ||

@@ -1,88 +1,120 @@
-import type { KernelRecording } from '../fake.ts';
-import type { FakeRoute } from '../fake-modules.ts';
+import type { NativeHistoryPage } from '../../threads/post-history-context';
+import type { ReadingPage } from '../../threads/thread-page';
+import type { FakeRoute } from '../fake-modules';
+import accounts from '../recorded/thread-history-accounts.json';
+import posts from '../recorded/thread-history-posts.json';
+import realm from '../recorded/thread-history-realm.json';
+import revisionsRecording from '../recorded/thread-history-revisions.json';
+import threadRecording from '../recorded/thread-history-thread.json';
+import { storyAccountId } from './identities';
+import { authoredReadingPage } from './thread-reading-page';
 
-function record<T extends Record<string, unknown>>(value: KernelRecording | undefined, key: string): T | undefined {
-  const resource = value?.[key];
-  return resource && typeof resource === 'object' && !Array.isArray(resource) ? (resource as T) : undefined;
+const placeId = realm.realm.realmId;
+const thread = { ...threadRecording.thread, placeId } as ReadingPage['thread'];
+const { id, kind, title, authorId, boardId, subjectIds, createdAt, firstPost } = thread;
+const revisions = revisionsRecording.revisions as NativeHistoryPage['revisions'];
+const authors = accounts.accounts.map(({ id, handle, displayName }) => ({ id, handle, displayName, avatar: null }));
+const head = threadRecording.thread.firstPost;
+
+function viewer(request: Request): ReadingPage['viewer'] {
+  return request.headers.has('authorization') ? { kind: 'account', id: storyAccountId() } : { kind: 'anonymous' };
 }
 
-function historyRecords(recordings: Record<string, KernelRecording>) {
-  const thread = record(recordings['thread-history-thread'], 'thread');
-  const post = (recordings['thread-history-posts']?.posts as Record<string, unknown>[] | undefined)?.[0];
-  const board = record(recordings['thread-history-board'], 'board');
-  const realm = record(recordings['thread-history-realm'], 'realm');
-  const authorIds = new Set(
-    (recordings['thread-history-revisions']?.revisions as Record<string, unknown>[] | undefined)?.flatMap((revision) =>
-      typeof revision.authorId === 'string' ? [revision.authorId] : [],
-    ) ?? [],
-  );
+function history(request: Request): NativeHistoryPage {
   return {
-    threadId: typeof thread?.id === 'string' ? thread.id : undefined,
-    postId: typeof post?.id === 'string' ? post.id : undefined,
-    boardId: typeof board?.id === 'string' ? board.id : undefined,
-    realmId: typeof realm?.realmId === 'string' ? realm.realmId : undefined,
-    authorIds,
+    revisions,
+    next: null,
+    page: {
+      viewer: viewer(request),
+      conversation: { id, kind, title, authorId, boardId, placeId, subjectIds: [...subjectIds], createdAt },
+      place: { id: placeId, kind: 'realm' },
+      head: {
+        postId: firstPost.id,
+        revisionId: head.revisionId,
+        state: 'current',
+        authorId: head.authorId,
+        createdAt: head.createdAt,
+        revisedAt: head.revisedAt,
+      },
+      authors: {
+        state: 'current',
+        retryable: false,
+        items: authors.map((author) => ({ ...author, state: 'available' })),
+      },
+      mentions: { state: 'current', retryable: false, items: [] },
+      subjects: { state: 'current', retryable: false, limit: 4, items: [] },
+      reviewScores: { state: 'current', retryable: false, items: [] },
+      media: { state: 'current', retryable: false, items: [] },
+      actions: { state: 'current', retryable: false, references: [] },
+      navigation: {
+        exact: revisions.map((revision) => ({ postId: revision.id, revisionId: revision.revisionId })),
+        compareToHead: revisions
+          .filter((revision) => revision.revisionId !== head.revisionId)
+          .map((revision) => ({
+            postId: revision.id,
+            fromRevisionId: revision.revisionId,
+            toRevisionId: head.revisionId,
+          })),
+      },
+      currentness: {
+        source: 'current',
+        conversation: 'current',
+        place: 'current',
+        head: 'current',
+        authors: 'current',
+        mentions: 'current',
+        subjects: 'current',
+        reviewScores: 'current',
+        media: 'current',
+        actions: 'current',
+      },
+      retry: { state: 'none' },
+    },
   };
 }
 
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
-    path: /^\/v1\/threads\/([^/]+)$/,
-    story: ({ recordings, match }) => {
-      const { threadId } = historyRecords(recordings);
-      return match?.[1] === threadId ? recordings['thread-history-thread'] : undefined;
+    path: `/v1/threads/${id}`,
+    story: () => ({ status: 200, thread }),
+  },
+  {
+    method: 'GET',
+    path: `/v1/threads/${id}/posts`,
+    story: () => posts,
+  },
+  {
+    method: 'GET',
+    path: `/v1/threads/${id}/reading-page`,
+    story: ({ request }) => {
+      const page = authoredReadingPage(thread, [], authors);
+      page.viewer = viewer(request);
+      return { status: 200, __responseBody: page };
     },
   },
   {
     method: 'GET',
-    path: /^\/v1\/threads\/([^/]+)\/posts$/,
-    story: ({ recordings, match }) => {
-      const { threadId } = historyRecords(recordings);
-      return match?.[1] === threadId ? recordings['thread-history-posts'] : undefined;
-    },
+    path: `/v1/posts/${firstPost.id}/revisions`,
+    story: ({ request }) => ({ status: 200, ...history(request) }),
   },
+  ...revisions.map((post): FakeRoute => ({
+    method: 'GET',
+    path: `/v1/posts/${firstPost.id}/revisions/${post.revisionId}`,
+    story: () => ({ status: 200, post }),
+  })),
   {
     method: 'GET',
-    path: /^\/v1\/posts\/([^/]+)\/revisions$/,
-    story: ({ recordings, match }) => {
-      const { postId } = historyRecords(recordings);
-      return match?.[1] === postId ? recordings['thread-history-revisions'] : undefined;
-    },
-  },
-  {
-    method: 'GET',
-    path: /^\/v1\/audiences\/([^/]+)$/,
-    story: ({ recordings, match }) => {
-      const { boardId } = historyRecords(recordings);
-      return match?.[1] === boardId ? recordings['thread-history-board'] : undefined;
-    },
-  },
-  {
-    method: 'GET',
-    path: /^\/v1\/realms\/([^/]+)$/,
-    story: ({ recordings, match }) => {
-      const { realmId } = historyRecords(recordings);
-      return match?.[1] === realmId ? recordings['thread-history-realm'] : undefined;
-    },
+    path: `/v1/realms/${placeId}`,
+    story: () => realm,
   },
   {
     method: 'GET',
     path: '/v1/accounts',
-    story: ({ recordings, request }) => {
-      const accounts = recordings['thread-history-accounts']?.accounts;
-      if (!Array.isArray(accounts)) return undefined;
-      const query = new URL(request.url).searchParams;
-      const ids = query.get('ids')?.split(',');
-      if (!ids) return undefined;
-      const { authorIds } = historyRecords(recordings);
-      if (!ids.some((id) => authorIds.has(id))) return undefined;
-      return {
-        ...recordings['thread-history-accounts']!,
-        accounts: (accounts as Record<string, unknown>[]).filter(
-          (account) => typeof account.id === 'string' && ids.includes(account.id),
-        ),
-      };
+    story: ({ request }) => {
+      const ids = new URL(request.url).searchParams.get('ids')?.split(',');
+      if (ids?.some((id) => authors.some((author) => author.id === id)))
+        return { ...accounts, accounts: accounts.accounts.filter((author) => ids.includes(author.id)) };
     },
   },
 ];

@@ -155,7 +155,7 @@ test('native ports retain one supplied producer set and forward live operands un
         throw new Error('Replaced producer');
       },
     });
-    const query = { limit: 6, view: 'FULL' as const, cursor: 'owner', spaceId: 'space', kind: 'schema:Book' };
+    const query = { limit: 6, view: 'FULL' as const, cursor: 'owner', realmId: 'realm', kind: 'schema:Book' };
     const languages = ['zh-Hant', 'en'];
     expect(await ports.continuation!.page(actor, query, 123, languages)).toBe(page);
     expect(await ports.publicSummary!.read(actor, ['one', 'one'], languages, 123)).toBe(summaries);

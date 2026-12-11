@@ -11,7 +11,6 @@ CREATE TABLE content.realm_discovery_operation (
   thread_id uuid,
   board_id uuid NOT NULL,
   realm_id uuid NOT NULL,
-  space_id uuid NOT NULL,
   realm_epoch bigint NOT NULL CHECK (realm_epoch > 0),
   phase text NOT NULL DEFAULT 'prepared' CHECK (phase IN ('prepared','ready','applied','aborted')),
   fence_generation bigint,

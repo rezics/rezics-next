@@ -188,7 +188,7 @@ test('the actual envelope names returned targets and carries the reader-prepared
             reason: 'library',
             target: { id: 'returned-canonical', type: 'Book', label: 'Actual supplied title' },
           },
-          { targetId: 'hidden-space', targetType: 'space', state: 'following', reason: 'membership', target: null },
+          { targetId: 'hidden-space', targetType: 'realm', state: 'following', reason: 'membership', target: null },
         ],
         next: 'opaque/next+',
       });

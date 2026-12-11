@@ -2,12 +2,12 @@ import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
-import type { SpacePageData, ShelfPage } from '../src/community/space';
+import type { RealmPageData, ShelfPage } from '../src/community/realm-page-model';
 
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://site.test/en/spaces/shelf' });
+const window = new Window({ url: 'https://site.test/en/realms/by-address/shelf' });
 const globals = {
   ...Object.fromEntries(
     'document navigator location HTMLElement Element Node Document DocumentFragment HTMLButtonElement HTMLFormElement MutationObserver ResizeObserver'
@@ -24,8 +24,8 @@ for (const [key, value] of Object.entries(globals))
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
-mock.module('../src/community/space-actions', () => ({
-  readSpacePage: async () => ({ ...page, readerOrigin: { kind: 'signed-in', subject: 'reader' } }),
+mock.module('../src/community/realm-actions', () => ({
+  readRealmPage: async () => ({ ...page, readerOrigin: { kind: 'signed-in', subject: 'reader' } }),
   readRealmBoards: async () => ({ kind: 'denied' }),
   readRealmPublications: async () => ({ kind: 'denied' }),
   changeRealmPublication: async () => ({ kind: 'denied' }),
@@ -34,8 +34,8 @@ const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
 const { RealmShelf } = await import('../src/session/community-application');
-const { captureSpacePageAdmission, SpacePageLifetimeHost } = await import('../src/community/space-page-lifetime');
-const { spaceQuery } = await import('../src/community/space-queries');
+const { captureRealmPageAdmission, RealmPageLifetimeHost } = await import('../src/community/realm-page-lifetime');
+const { addressedRealmQuery } = await import('../src/community/realm-queries');
 const { sessionQuery } = await import('../src/session/query');
 const { m } = await import('../src/paraglide/messages.js');
 const added = (_kind: string, id = 'new-entry') => ({
@@ -50,8 +50,7 @@ const added = (_kind: string, id = 'new-entry') => ({
   purpose: 'discussion' as const,
   visibility: 'published' as const,
 });
-const page: SpacePageData = {
-  space: { id: 'space', title: 'Shelf', summary: '' },
+const page: RealmPageData = {
   realm: {
     id: 'realm',
     title: 'Realm',
@@ -87,14 +86,14 @@ let loaded: Awaited<ReturnType<InstanceType<typeof QueryClient>['fetchQuery']>>;
 let frame: React.ReactNode;
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 async function load() {
-  const target = { kind: 'space' as const, address: 'shelf' };
-  const admission = captureSpacePageAdmission(client, { target, locale: 'en', credentialMode: 'session' });
-  const result = await client.fetchQuery({ ...spaceQuery('shelf', 'en', 'session', admission), staleTime: 0 });
+  const target = { kind: 'address' as const, address: 'shelf' };
+  const admission = captureRealmPageAdmission(client, { target, locale: 'en', credentialMode: 'session' });
+  const result = await client.fetchQuery({ ...addressedRealmQuery('shelf', 'en', 'session', admission), staleTime: 0 });
   loaded = result;
   frame = (
-    <SpacePageLifetimeHost {...result} target={target} locale="en" credentialMode="session">
+    <RealmPageLifetimeHost {...result} target={target} locale="en" credentialMode="session">
       <RealmShelf realm={result.page.realm!} frozen transport={transport} />
-    </SpacePageLifetimeHost>
+    </RealmPageLifetimeHost>
   );
 }
 async function settle(action: () => void) {
@@ -210,7 +209,7 @@ test('source replacement, Leave and session revocation discard late rows, focus 
       if (retirement === 'leave') root.render(<button>Destination</button>);
       else if (retirement === 'revocation')
         client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
-      else client.setQueryData(spaceQuery('shelf', 'en', 'session').queryKey, loaded);
+      else client.setQueryData(addressedRealmQuery('shelf', 'en', 'session').queryKey, loaded);
     });
     if (retirement === 'source') {
       await load();

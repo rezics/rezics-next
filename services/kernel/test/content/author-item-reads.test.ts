@@ -342,7 +342,7 @@ test('author routes return board summaries and reply entries newest first with s
 
 async function fixtureRealm(author: string, visibility: 'public' | 'protected') {
   const realm = newId(boardRoute),
-    space = newId(boardRoute),
+
     sr = newId(boardRoute),
     rr = newId(boardRoute),
     contextId = newId(boardRoute);
@@ -352,34 +352,13 @@ async function fixtureRealm(author: string, visibility: 'public' | 'protected') 
       name: crypto.randomUUID(),
       hotPartition: boardRoute >>> 4,
       rows: () => ({
-        'community.space': [
-          {
-            route: boardRoute,
-            created_at: '2026-10-20T00:00:00Z',
-            space_id: space,
-            state: 'active',
-            head_revision_id: sr,
-            creator: author,
-          },
-        ],
-        'community.space_revision': [
-          {
-            route: boardRoute,
-            created_at: '2026-10-20T00:00:00Z',
-            space_id: space,
-            revision_id: sr,
-            predecessor: null,
-            title: 'Space',
-            summary: '',
-            author,
-          },
-        ],
+
         'community.realm': [
           {
             route: boardRoute,
             created_at: '2026-10-20T00:00:00Z',
             realm_id: realm,
-            space_id: space,
+
             state: 'active',
             head_revision_id: rr,
             creator: author,

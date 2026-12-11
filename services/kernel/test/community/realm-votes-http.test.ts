@@ -40,7 +40,6 @@ let classificationContext: { id: string };
 type Person = { accountId: string; bearer: string };
 type Realm = {
   realmId: string;
-  spaceId: string;
   state: string;
   visibility: string;
   contextId: string;
@@ -129,19 +128,8 @@ async function grant(accountId: string, actions: string[]) {
   expect(result.value).toEqual({ grant: body });
 }
 
-async function createSpace(holder: Person, title: string) {
-  const result = await call('POST', '/v1/spaces', {
-    bearer: holder.bearer,
-    key: crypto.randomUUID(),
-    body: { title, summary: `${title} summary` },
-  });
-  expect(result.response.status).toBe(201);
-  return result.value.space as { spaceId: string };
-}
-
-function realmInput(spaceId: string, title: string, votes?: Record<string, number>) {
+function realmInput(title: string, votes?: Record<string, number>) {
   return {
-    spaceId,
     title,
     summary: `${title} summary`,
     visibility: 'public' as const,
@@ -152,7 +140,6 @@ function realmInput(spaceId: string, title: string, votes?: Record<string, numbe
 
 async function snapshot() {
   const result = await admin.query(`SELECT
-    (SELECT count(*)::integer FROM community.space) AS spaces,
     (SELECT count(*)::integer FROM community.realm) AS realms,
     (SELECT count(*)::integer FROM community.realm_revision) AS revisions,
     (SELECT count(*)::integer FROM access.resource_initialization) AS initialized,
@@ -270,12 +257,11 @@ afterAll(async () => {
 });
 
 test.serial('a Realm read returns its votes', async () => {
-  await grant(reader.accountId, ['realm:create', 'space:create']);
-  const space = await createSpace(reader, 'Vote read host');
+  await grant(reader.accountId, ['realm:create']);
   const created = await call('POST', '/v1/realms', {
     bearer: reader.bearer,
     key: crypto.randomUUID(),
-    body: realmInput(space.spaceId, 'Readable Realm'),
+    body: realmInput('Readable Realm'),
   });
   expect(created.response.status).toBe(201);
   const realm = created.value.realm as Realm;
@@ -296,7 +282,7 @@ test.serial('a Realm read returns its votes', async () => {
   expect(anonymous.value).toEqual({
     realm: {
       realmId: realm.realmId,
-      spaceId: realm.spaceId,
+
       state: realm.state,
       visibility: realm.visibility,
       contextId: realm.contextId,
@@ -317,12 +303,11 @@ test.serial('a Realm read returns its votes', async () => {
 test.serial(
   'a Realm manager sets votes at creation and changes them through the Realm update with If-Match, as a new revision',
   async () => {
-    await grant(manager.accountId, ['realm:create', 'space:create']);
-    const space = await createSpace(manager, 'Vote manage host');
+    await grant(manager.accountId, ['realm:create']);
     const created = await call('POST', '/v1/realms', {
       bearer: manager.bearer,
       key: crypto.randomUUID(),
-      body: realmInput(space.spaceId, 'Managed Realm', { like: 1, sad: -1 }),
+      body: realmInput('Managed Realm', { like: 1, sad: -1 }),
     });
     expect(created.response.status).toBe(201);
     const realm = created.value.realm as Realm;
@@ -398,8 +383,7 @@ test.serial(
 );
 
 test.serial('invalid vote maps are refused and a non-manager cannot change them', async () => {
-  await grant(refuser.accountId, ['realm:create', 'space:create']);
-  const space = await createSpace(refuser, 'Vote refusal host');
+  await grant(refuser.accountId, ['realm:create']);
   const invalid = [
     [],
     null,
@@ -422,7 +406,7 @@ test.serial('invalid vote maps are refused and a non-manager cannot change them'
     const refused = await call('POST', '/v1/realms', {
       bearer: refuser.bearer,
       key: crypto.randomUUID(),
-      body: { ...realmInput(space.spaceId, 'Refused Realm'), votes },
+      body: { ...realmInput('Refused Realm'), votes },
     });
     expect(refused.response.status).toBe(400);
     expect(refused.value).toMatchObject({ code: 'invalid_request', status: 400, effect_status: 'not_applied' });
@@ -433,7 +417,7 @@ test.serial('invalid vote maps are refused and a non-manager cannot change them'
   const created = await call('POST', '/v1/realms', {
     bearer: refuser.bearer,
     key: crypto.randomUUID(),
-    body: realmInput(space.spaceId, 'Refusable Realm', { like: 1 }),
+    body: realmInput('Refusable Realm', { like: 1 }),
   });
   expect(created.response.status).toBe(201);
   const realm = created.value.realm as Realm;

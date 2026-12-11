@@ -146,7 +146,7 @@ describe('real migrated report HTTP and shared admission', () => {
     'moderation:read_reports',
     'moderation:takedown',
     'access:grant',
-    'space:create',
+
     'realm:create',
     'realm:manage',
     'realm:read',
@@ -259,7 +259,7 @@ describe('real migrated report HTTP and shared admission', () => {
         PLATFORM_RESOURCE.id,
         grantor,
         randomUUID(),
-        ['space:create', 'realm:create', 'subject:create', 'subject:read', 'statement:propose'],
+        [ 'realm:create', 'subject:create', 'subject:read', 'statement:propose'],
       ],
     );
     const grantorBearer = await issue(grantor);
@@ -355,13 +355,11 @@ describe('real migrated report HTTP and shared admission', () => {
     return { response, body: await response.json() };
   }
   async function createRealmBoard(title: string, schemeId: string, conceptId: string, bearer: string) {
-    const host = await call('POST', '/v1/spaces', { title: `${title} host`, summary: `${title} host` }, { bearer });
-    expect(host.response.status).toBe(201);
     const created = await call(
       'POST',
       '/v1/realms',
       {
-        spaceId: host.body.space.spaceId,
+
         title,
         summary: `${title} summary`,
         visibility: 'public',

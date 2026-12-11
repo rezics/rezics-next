@@ -2,10 +2,10 @@ import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode, isValidElement, useState, type ReactNode } from 'react';
 import type { QueryClient } from '@tanstack/react-query';
-import type { SetupChoice, SetupCommand, SetupFailure, SetupResult, SetupSnapshot } from '../src/community/space-setup';
+import type { SetupChoice, SetupCommand, SetupFailure, SetupResult, SetupSnapshot } from '../src/community/realm-setup';
 import { BoardChoiceError, type BoardChoiceSource } from '../src/community/setup-board-picker';
-import type { SetupTransport } from '../src/community/space-setup-form';
-import type { SpaceSetupInitialAdmission } from '../src/community/space-setup-lifetime';
+import type { SetupTransport } from '../src/community/realm-setup-form';
+import type { RealmSetupInitialAdmission } from '../src/community/realm-setup-lifetime';
 
 // Production page, form, session query and choice controls; only the server action boundary and
 // browser environment are supplied. Authored coverage; acceptance remains deferred to integration.
@@ -64,28 +64,28 @@ const reads: ReadCall[] = [];
 const commands: CommandCall[] = [];
 const choices: ChoiceCall[] = [];
 const searches: { query: string; signal?: AbortSignal; pending: ReturnType<typeof deferred<unknown>> }[] = [];
-mock.module('../src/community/space-actions', () => ({
-  readSpaceSetup: (input: { data: { spaceId?: string } }) => {
+mock.module('../src/community/realm-actions', () => ({
+  readRealmSetup: (input: { data: { spaceId?: string } }) => {
     const call = { data: input.data, pending: deferred<ReadResult>() };
     reads.push(call);
     return call.pending.promise;
   },
-  changeSpaceSetup: (input: { data: SetupCommand; headers?: Record<string, string> }) => {
+  changeRealmSetup: (input: { data: SetupCommand; headers?: Record<string, string> }) => {
     const call = { ...input, pending: deferred<SetupResult>() };
     commands.push(call);
     return call.pending.promise;
   },
-  resolveSpaceSetupChoice: (input: { data: { kind: ChoiceCall['kind']; id: string } }) => {
+  resolveRealmSetupChoice: (input: { data: { kind: ChoiceCall['kind']; id: string } }) => {
     const call = { ...input.data, pending: deferred<SetupChoice | SetupFailure>() };
     choices.push(call);
     return call.pending.promise;
   },
-  searchSpaceSetupContexts: (input: { data: { query: string }; signal?: AbortSignal }) => {
+  searchRealmSetupContexts: (input: { data: { query: string }; signal?: AbortSignal }) => {
     const call = { query: input.data.query, signal: input.signal, pending: deferred<unknown>() };
     searches.push(call);
     return call.pending.promise;
   },
-  readSpaceSetupBoardChoices: async () => ({ kind: 'failure', reason: 'unavailable', status: 503 }),
+  readRealmSetupBoardChoices: async () => ({ kind: 'failure', reason: 'unavailable', status: 503 }),
 }));
 const start = await import('../.storybook/react-start');
 mock.module('@tanstack/react-start', () => ({
@@ -113,9 +113,9 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =
   await import('@tanstack/react-router');
 const { sessionQuery } = await import('../src/session/query');
-const { SpaceSetupEntry, SpaceSetupPage } = await import('../src/community/space-setup-page');
-const { SpaceSetupForm } = await import('../src/community/space-setup-form');
-const { captureSpaceSetupInitialAdmission } = await import('../src/community/space-setup-lifetime');
+const { RealmSetupEntry, RealmSetupPage } = await import('../src/community/realm-setup-page');
+const { RealmSetupForm } = await import('../src/community/realm-setup-form');
+const { captureRealmSetupInitialAdmission } = await import('../src/community/realm-setup-lifetime');
 const { m } = await import('../src/paraglide/messages.js');
 const id = (number: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(number).padStart(12, '0')}`;
 const subject = id(1);
@@ -131,15 +131,9 @@ const empty: SetupSnapshot = {
 };
 const existing: SetupSnapshot = {
   kind: 'ready',
-  space: {
-    id: spaceId,
-    head: id(5),
-    title: 'Saved Space',
-    summary: '',
-    address: 'saved-space',
-    realmId,
-  },
+
   realm: {
+    address: 'saved-space',
     id: realmId,
     head: id(6),
     title: 'Saved Realm',
@@ -152,7 +146,7 @@ const existing: SetupSnapshot = {
 };
 const unavailable: SetupFailure = { kind: 'failure', reason: 'unavailable', status: 503 };
 const retiredLabel = 'Retired private Context label';
-const loaderAdmissions = new WeakMap<object, SpaceSetupInitialAdmission>();
+const loaderAdmissions = new WeakMap<object, RealmSetupInitialAdmission>();
 function authenticated<T extends object>(value: T): T & { reader: { kind: 'session'; subject: string } } {
   return { ...value, reader: { kind: 'session', subject } };
 }
@@ -170,7 +164,7 @@ function PageFrame({ initial, spaceId: target }: { initial: ReadResult; spaceId?
   const [, setRevision] = useState(0);
   rerender = () => setRevision((revision) => revision + 1);
   const admission = loaderAdmissions.get(initial);
-  return <SpaceSetupPage initial={initial} admission={admission} spaceId={target} />;
+  return <RealmSetupPage initial={initial} admission={admission} spaceId={target} />;
 }
 
 function DynamicFormFrame({
@@ -184,7 +178,7 @@ function DynamicFormFrame({
 }) {
   const [currentSource, setCurrentSource] = useState(source);
   replaceBoardSource = setCurrentSource;
-  return <SpaceSetupForm initial={initial} transport={transport} boardChoices={currentSource} />;
+  return <RealmSetupForm initial={initial} transport={transport} boardChoices={currentSource} />;
 }
 
 async function paint() {
@@ -239,7 +233,7 @@ async function mount(
         ? session.subject
         : undefined;
     if (actualSubject) initial.reader = { kind: 'session', subject: actualSubject };
-    loaderAdmissions.set(initial, captureSpaceSetupInitialAdmission(client));
+    loaderAdmissions.set(initial, captureRealmSetupInitialAdmission(client));
   }
   if (sessionAtRender !== undefined) client.setQueryData(sessionQuery.queryKey, sessionAtRender);
   destinationRead = deferred<void>();
@@ -382,7 +376,7 @@ test('healthy rerender keeps a draft; uncertain retry reuses the frozen command 
   const first = commands[0]!;
   expect(Object.isFrozen(first.data)).toBe(true);
   await settle(first.pending, unavailable);
-  await click(m.space_setup_retry());
+  await click(m.realm_setup_retry());
   expect(commands).toHaveLength(2);
   expect(commands[1]!.data).toBe(first.data);
   expect(commands[1]!.headers).toEqual(first.headers);
@@ -401,22 +395,22 @@ test('healthy rerender keeps a draft; uncertain retry reuses the frozen command 
   expect(reads[0]!.data).toEqual({ spaceId });
   await settle(reads[0]!.pending, unavailable);
   expect(host.textContent).toContain('Returned Space identity');
-  expect(host.textContent).toContain(m.space_setup_unavailable());
+  expect(host.textContent).toContain(m.realm_setup_unavailable());
 });
 
-test('SpaceSetupEntry fences private query cache across same-account replacement and away-and-back revisions', async () => {
+test('RealmSetupEntry fences private query cache across same-account replacement and away-and-back revisions', async () => {
   const result: SetupSnapshot = {
     ...existing,
     permitted: { address: true, settings: false, scheme: false, board: false },
   };
-  await mount(<SpaceSetupEntry spaceId={spaceId} />);
+  await mount(<RealmSetupEntry spaceId={spaceId} />);
   expect(reads).toHaveLength(1);
   await setSession(viewer('csrf-two'));
   expect(reads).toHaveLength(2);
   await settle(reads[0]!.pending, authenticated(result));
-  hidden(m.space_setup_entry());
+  hidden(m.realm_setup_entry());
   await settle(reads[1]!.pending, authenticated(result));
-  expect(host.textContent).toContain(m.space_setup_entry());
+  expect(host.textContent).toContain(m.realm_setup_entry());
 
   await act(async () => {
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
@@ -424,9 +418,9 @@ test('SpaceSetupEntry fences private query cache across same-account replacement
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
   expect(reads).toHaveLength(3);
-  hidden(m.space_setup_entry());
+  hidden(m.realm_setup_entry());
   await settle(reads[2]!.pending, authenticated(result));
-  expect(host.textContent).toContain(m.space_setup_entry());
+  expect(host.textContent).toContain(m.realm_setup_entry());
 });
 
 test('StrictMode page retires current, search and exact Context resolutions on source replacement and same-snapshot remount', async () => {
@@ -434,7 +428,7 @@ test('StrictMode page retires current, search and exact Context resolutions on s
   await mount(<PageFrame initial={initial} spaceId={spaceId} />);
   expect(choices.length).toBeGreaterThan(0);
   expect(choices.every((call) => call.kind === 'context' && call.id === contextId)).toBe(true);
-  await click(m.space_setup_realm());
+  await click(m.realm_setup_realm());
 
   const search = [...host.querySelectorAll<HTMLInputElement>('input[type="search"]')].find((input) =>
     input.id.includes('query'),
@@ -468,7 +462,7 @@ test('StrictMode page retires current, search and exact Context resolutions on s
 test('an admitted manager submits only the live Context choice, including a reference edit before React renders', async () => {
   await mount(<PageFrame initial={{ ...existing }} spaceId={spaceId} />);
   for (const choice of choices) await settle(choice.pending, authenticated({ id: contextId, label: 'Reading' }));
-  await click(m.space_setup_realm());
+  await click(m.realm_setup_realm());
   await click(m.setup_context_use_current());
   await settle(choices.at(-1)!.pending, authenticated({ id: contextId, label: 'Reading' }));
   const reference = host.querySelector<HTMLInputElement>('input[id$="-reference"]')!;
@@ -478,7 +472,7 @@ test('an admitted manager submits only the live Context choice, including a refe
     host.querySelector('form')!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   });
   expect(commands).toHaveLength(0);
-  await click(m.space_setup_resolve());
+  await click(m.realm_setup_resolve());
   await settle(choices.at(-1)!.pending, authenticated({ id: id(9), label: 'Chosen replacement' }));
   await submit();
   expect(commands).toHaveLength(1);
@@ -515,7 +509,7 @@ test('production setup form fences late Board source and text pages after concep
     choice: async (_kind, id) => ({ id, label: 'Current Context' }),
   };
   await mount(<DynamicFormFrame initial={initial} transport={transport} source={firstSource} />);
-  await click(m.space_setup_board());
+  await click(m.realm_setup_board());
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 270));
   });
@@ -523,7 +517,7 @@ test('production setup form fences late Board source and text pages after concep
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
-  await click(m.space_setup_board());
+  await click(m.realm_setup_board());
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 270));
   });
@@ -551,8 +545,8 @@ test('production setup form fences late Board source and text pages after concep
   await act(async () => {
     host.querySelector<HTMLElement>('[role="radio"]')!.click();
   });
-  await click(m.space_setup_board_choice_next());
-  await click(m.space_setup_board_choice_restart());
+  await click(m.realm_setup_board_choice_next());
+  await click(m.realm_setup_board_choice_restart());
   expect(title.value).toBe('Retained Board draft');
   expect(search!.value).toBe('new-text');
   expect(host.querySelector('[role="radio"]')!.getAttribute('aria-checked')).toBe('true');
@@ -568,19 +562,19 @@ test('Space setup Stay preserves exact drafts and immutable retry; Leave retires
   expect(dialog()).toBeNull();
   await depart('/realms/new?spaceId=' + spaceId);
   expect(window.document.querySelectorAll('[role="alertdialog"]')).toHaveLength(1);
-  expect(dialog()?.textContent).toContain(m.space_setup_leave_unsaved());
+  expect(dialog()?.textContent).toContain(m.realm_setup_leave_unsaved());
   await click(m.thread_authoring_stay());
   expect(host.querySelector('input')?.value).toBe('  Private Space  ');
   expect(host.querySelector('textarea')?.value).toBe('First line\n  second line  ');
   expect(protectedUnload()).toBe(true);
   await submit();
   await depart();
-  expect(dialog()?.textContent).toContain(m.space_setup_leave_pending());
+  expect(dialog()?.textContent).toContain(m.realm_setup_leave_pending());
   await click(m.thread_authoring_stay());
   await settle(commands[0]!.pending, unavailable);
   await depart();
   await click(m.thread_authoring_stay());
-  await click(m.space_setup_retry());
+  await click(m.realm_setup_retry());
   expect(commands[1]!.data).toBe(commands[0]!.data);
   await depart();
   await click(m.thread_authoring_leave());
@@ -622,23 +616,23 @@ test('Space setup protects choices and independent fields, releasing only accept
   };
   await mount(<DynamicFormFrame initial={saved} transport={transport} source={source} />);
   expect(protectedUnload()).toBe(false);
-  await click(m.space_setup_realm());
+  await click(m.realm_setup_realm());
   await edit(host.querySelector('textarea')!, 'Independent unsaved Realm summary');
   await edit(host.querySelector('input[id$="-reference"]')!, replacementContext);
-  await click(m.space_setup_resolve());
+  await click(m.realm_setup_resolve());
   await stay('Chosen Context');
   await click(m.setup_context_use_current());
-  await click(m.space_setup_scheme());
+  await click(m.realm_setup_scheme());
   await choose();
   await stay('Chosen scheme');
   await submit();
   expect(protectedUnload()).toBe(true);
-  await click(m.space_setup_realm());
+  await click(m.realm_setup_realm());
   expect(host.querySelector('textarea')?.value).toBe('Independent unsaved Realm summary');
   await edit(host.querySelector('textarea')!, '');
   await edit(host.querySelector('input[id$="-reference"]')!, contextId);
   expect(protectedUnload()).toBe(false);
-  await click(m.space_setup_board());
+  await click(m.realm_setup_board());
   await choose();
   await edit(host.querySelector('input')!, 'New Board');
   await stay('Chosen concept');

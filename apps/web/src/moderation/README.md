@@ -3,8 +3,7 @@
 Web owns moderator-facing routes, private reader lifetime and presentation. Content owns queue candidates, case
 identity, native scope, projection, authorization and disclosure. Reporter status and the author's decision/appeal
 pages remain separate journeys. The workbench does not derive moderation scope coverage from Realm membership or
-Realm board listings. Case-detail triage stays on the existing board and catalogue review pages until a dedicated
-case-detail outcome owns it.
+Realm membership lists. Case review uses the exact Workbench case route or the catalogue review queue.
 
 ## Affected-author decision receipt
 
@@ -14,7 +13,7 @@ and final source provenance in `GET /v1/moderation-decisions/{id}`. The installe
 closed advice and context. The final source observation is the producer's opaque `rezics-session-token` response
 header, hashed before crossing the server boundary. Missing native source observation keeps the read unavailable.
 Web selects that exact endpoint once and never hydrates a post or thread. Available context supplies only current
-native Board and Thread destinations through the existing localized route helpers. Concealed and unavailable
+native publication place and Thread destinations through the existing localized route helpers. Concealed and unavailable
 context remain distinct without hiding the independent receipt or native operational reasons. Only native permitted
 advice together with current browser command admission presents the form. Authorship, readability and browser time
 never create appeal authority; the appeal command repeats native authorization.
@@ -68,8 +67,8 @@ Board and Catalogue report review use the same native disclosure for admitted su
 
 ## Workbench queue and scope
 
-An authorized signed-in moderator enters `/moderation/workbench`. The workbench reads one selected Board, Space,
-Realm or catalogue queue at a time. Each deep link repeats its exact native authorization. The Space and Realm
+An authorized signed-in moderator enters `/moderation/workbench`. The workbench reads one selected Board,
+Realm or catalogue queue at a time. Each deep link repeats its exact native authorization. The Realm
 management entries use current native advice and open reports about the selected container. Exact advice is
 bounded by a read deadline. Returning to a scope or reader prepares a fresh observation before its link reappears.
 A Realm directory filter still lists its admitted Board scopes. A Board may have no Realm parent. A Board grant confers no Global
@@ -130,9 +129,9 @@ owns account, credential/session, locale and route retirement and async generati
 
 ## Workbench case and exact appeal
 
-A Board, Thread, Post, Space or Realm case uses `/moderation/cases/{reportId}` and selects that exact report independently
+A Board, Thread, Post or Realm case uses `/moderation/cases/{reportId}` and selects that exact report independently
 of queue pagination. Its captured scope, queue, status, filters, order and cursor restore the return destination.
-Unknown and concealed IDs share the unavailable response. Space and Realm case inspection requires both ordinary
+Unknown and concealed IDs share the unavailable response. Realm case inspection requires both ordinary
 container read and exact report-read authority. The case offers native dismissal advice and keeps lifecycle commands
 at their owning resource. Subject reports remain on `/moderation/catalogue`. See the
 [case and appeal guide](workbench-case.md) for the source, disclosure, retirement and operation Cost boundaries.
@@ -154,8 +153,7 @@ or the owner retired. Pending or uncertain resolution blocks refresh until settl
 
 ## Installed producer bindings and remaining limits
 
-Connected list and case reads are `boards/{id}.reports`, `boards/{id}.appeals`, `spaces/{id}.reports`,
-`realms/{id}.reports`, catalogue reports (with status and order forwarded through the existing catalogue client
+Connected list and case reads are `boards/{id}.reports`, `boards/{id}.appeals`, `realms/{id}.reports`, catalogue reports (with status and order forwarded through the existing catalogue client
 seam), and exact moderator report inspection at
 `GET /v1/reports/{reportId}`. Exact case inspection takes the report ID independently of queue pagination; the
 captured queue state restores only the return context. Workbench rows preserve their report or appeal ID when opening
@@ -266,7 +264,7 @@ focus ticket that retires on movement, navigation or browser incarnation replace
 this handoff. Native execution remains controller-owned.
 
 `reporter-status-model.ts` narrows the installed root response's own-submission branch for Board, Thread, Post,
-Subject, Space and Realm. It preserves the submitted reference and disposition independently of target availability;
+Subject and Realm. It preserves the submitted reference and disposition independently of target availability;
 only history's admitted native advice can navigate to a target.
 
 Decision: an own-history visit retains one replacement page and exact selection; failed movement retries its original operands, expiry restarts explicitly, and locale or native source replacement retires the visit.
@@ -285,23 +283,22 @@ read. A missing current revision prevents takedown. A native 412 retires the rev
 read before a new decision. An uncertain acknowledgement retains the same target, revision and idempotency key.
 Native dismissal advice may still permit resolving the report when its current target has already been taken down.
 
-## Board publication signals
+## Publication signals
 
-The standalone Board review destination at `/audiences/{id}/moderation/signals` is reachable from admitted Board
-Reports and the Board Workbench. The read delegates authorization and target disclosure to the native
-`GET /v1/audiences/{id}/moderation/publicationSignals` route. Web prepares the session once and retains one uncacheable,
-10-item page. The normal entry opens Pending. Reviewed opens the same Board's retained reviewed signals. Changing
+The review destination at `/moderation/publication-signals/{placeId}` is reachable from the admitted publication-place queue in the Workbench. The read delegates authorization and target disclosure to the native
+`GET /v1/publication-places/{placeId}/moderation/publicationSignals` route. Web prepares the session once and retains one uncacheable,
+10-item page. The normal entry opens Pending. Reviewed opens the same place's retained reviewed signals. Changing
 the queue starts at its first page, and pagination retains the current queue and opaque cursor. The route owns the
-signed-in visit, Board, queue, cursor, locale and session replacement. Sparse continuation, denial, expiry,
+signed-in visit, place, queue, cursor, locale and session replacement. Sparse continuation, denial, expiry,
 unavailability and completed emptiness have different presentations.
 
 A rapid-posting signal shows its detection time and rule threshold with an exact Post and revision reference.
 The inspection link opens the ordinary current Post reader with the native Thread and Post IDs. Open the recorded
 version separately through the exact revision reader and its current disclosure check. Optional automated assessment
-advice may disclose its category, confidence and priority. Board rows retain native order.
+advice may disclose its category, confidence and priority. Signal rows retain native order.
 
 Only the native mark-reviewed advice and a current private command owner present Mark as reviewed. The POST uses
-the exact Board and signal IDs, the same-session CSRF token and one idempotency key. A lost response retains the
+the exact publication place and signal IDs, the same-session CSRF token and one idempotency key. A lost response retains the
 original operands and sender for an explicit retry. A later refusal leaves the pending acknowledgement unresolved.
 The exact native confirmation replaces the button on that row, and keyboard activation hands focus to the receipt
 within the same visit. Refreshing Pending or navigating to Reviewed loads the current native disposition.

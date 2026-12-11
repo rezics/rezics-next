@@ -8,15 +8,12 @@ import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { COMMUNITY_EVENTS } from './events.ts';
 import realmAuthor from './revision-locator-read-realm.sql';
-import spaceAuthor from './revision-locator-read-space.sql';
 import insert from './revision-locator-insert.sql';
 
 const types = [
   'com.rezics.community.realm.created.v1',
   'com.rezics.community.realm.updated.v1',
-  'com.rezics.community.space.created.v1',
-  'com.rezics.community.space.updated.v1',
-  'com.rezics.community.space.address-changed.v1',
+  'com.rezics.community.realm.address-changed.v1',
 ] as const;
 
 /** Resolve one immutable revision on its owner route, release it, then index in its author's partition. */
@@ -28,8 +25,8 @@ export function createRevisionLocatorEffect(pool: Pool): Effect {
       const type = event.type as (typeof types)[number];
       if (!types.includes(type) || !Value.Check(COMMUNITY_EVENTS()[type], event.data))
         throw new TypeError('Invalid revision locator source payload');
-      const data = event.data as { realmId?: string; spaceId?: string; revisionId: string };
-      const ownerId = data.realmId ?? data.spaceId!;
+      const data = event.data as { realmId: string; revisionId: string };
+      const ownerId = data.realmId;
       const ownerRoute = routeOf(ownerId);
       const source = /^urn:rezics:log:(\d+)\.([1-9][0-9]*)$/.exec(event.source);
       if (
@@ -45,11 +42,11 @@ export function createRevisionLocatorEffect(pool: Pool): Effect {
         event.subject !== ownerId
       )
         throw new TypeError('Invalid revision locator source envelope');
-      const kind = data.realmId ? 'realm' : 'space';
+      const kind = 'realm';
       const author = await withConnection(pool, async (client) => {
         const anchor = await readPartition(client, partitionOf(ownerRoute));
         if (!anchor || anchor.writeState === 'moved') throw new Error('Revision partition is unavailable');
-        const statement = kind === 'realm' ? realmAuthor : spaceAuthor;
+        const statement = realmAuthor;
         return statement.run(client, { route: ownerRoute, owner_id: ownerId, revision_id: data.revisionId });
       });
       if (!author) throw new Error('Committed community revision is missing');

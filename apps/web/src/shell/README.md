@@ -61,6 +61,11 @@ search and route consumers share one QueryClient-owned host, session observer an
 inside the outlet leaves the header without a host and makes ordinary `/en` SSR fail; the focused Web startup and
 existing header tests retain this receiving contract.
 
+## Public site information
+
+Privacy contact uses the public Website handoff to Auth. Home and Realm Home place the link at the bottom of
+the shared feed information sidebar. The information sidebar follows the feed at narrow widths.
+
 ## Navigation contributions
 
 Journey owners supply leaves and creation links through `AppShellProps.navigation` in
@@ -235,7 +240,7 @@ Account tools and Create use the same shell router link. The shell keeps the loc
 link. Sign-in, issuer security, account switching and contributed query or fragment addresses retain their
 existing document or exact-address behavior. The no-script navigation continues to use native anchors.
 
-Review **Site Shell → Navigation → Global Destinations** in Storybook. The Book Catalogue and Board Reviews
+Review **Site Shell → Navigation → Global Destinations** in Storybook. The Book Catalogue and Discussions
 entries use prepared data in the production route tree. At phone or desktop width, use the global Home link,
 then go Back. On Board Reviews, the selected Reviews purpose remains current. The installed shell browser
 check exercises the same entries through the rail, drawer and bottom tabs.
@@ -277,9 +282,10 @@ The admitted links also provide page suggestions to the shared [header search](.
 branch identifies the current page.
 Breadcrumb rendering is off by default.
 
-The platform toolbar is visible on entry. The Zone masthead lives in the content column, with optional transparent
-artwork on the left and the Zone title and local menu stacked beside it. When configured, the active Zone's avatar
-supplies the browser tab icon. Native links remain available before hydration.
+The platform toolbar is visible on entry. The Zone masthead lives in the content column, with the Zone mark on
+the left and the title and local menu stacked beside it. The inline and compact headers use the same mark:
+authored artwork when available, then the Zone avatar, then an icon. The active Zone's avatar also supplies
+the browser tab icon. Native links remain available before hydration.
 
 `AppShell` uses the [saved Zone header mode](../../../../docs/zones.md). In `replace`, the Zone identity and menu
 join the top bar when the inline masthead passes it. Both states use the same full-width row frame, start inset,

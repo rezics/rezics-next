@@ -1,19 +1,18 @@
 import type { Locator, Page } from 'playwright';
 
-type RealmQuestionFixture = {
-  realmId: string;
-  spaceId: string;
-  spaceAddress: string | null;
-  realmTitle: string;
-  spaceTitle: string;
-  boardId: string;
-  boardTitle: string;
-};
+import { subjectHref } from '../../scripts/semantic-first-public-native.ts';
+
+type RealmFixture = { realmId: string; realmAddress: string; realmTitle: string };
+export type RealmQuestionFixture = RealmFixture & { subjectId: string; subjectLabel: string };
+
+export function subjectQuestionsPath(fixture: RealmQuestionFixture): string {
+  return `${subjectHref(fixture.subjectId, fixture.subjectLabel, 'en', 'questions')}?realm=${fixture.realmId}`;
+}
 
 type RealmQuestionBrowser = {
   page: Page;
   web: string;
-  fixture: RealmQuestionFixture;
+  fixture: RealmFixture;
   activate(locator: Locator): Promise<void>;
   waitForMembership(expected: 'member' | 'none'): Promise<unknown>;
   stage(label: string): void;
@@ -36,7 +35,7 @@ export async function joinQuestionRealm({
 }: RealmQuestionBrowser) {
   const origin = new URL(web).origin;
   const realmPath = `/en/realms/${fixture.realmId}`;
-  const homePath = fixture.spaceAddress ? `/en/spaces/${encodeURIComponent(fixture.spaceAddress)}` : realmPath;
+  const homePath = `/en/realms/by-address/${encodeURIComponent(fixture.realmAddress)}`;
   stage('Open the public Realm directory and its exact community card');
   const directory = await page.goto(new URL('/en/realms/directory', origin).href, { waitUntil: 'domcontentloaded' });
   if (directory?.status() !== 200) throw new Error(`Realm directory returned HTTP ${directory?.status() ?? 0}`);
@@ -44,18 +43,16 @@ export async function joinQuestionRealm({
   const realm = page
     .locator('[data-slot="realm-discovery"]')
     .getByRole('link', { name: fixture.realmTitle, exact: true })
-    .and(page.locator(`a[href="${realmPath}"]`));
+    .and(page.locator(`a[href="${realmPath}"], a[href="${homePath}"]`));
   await realm.waitFor({ state: 'visible' });
   await activate(realm);
 
   stage('Open the canonical home for the exact Realm');
   await page.waitForURL((url) => url.origin === origin && url.pathname === homePath && !url.searchParams.has('view'));
   await waitForHydration(page);
-  stage('Read the Realm and its carrying Space');
+  stage('Read the Realm home');
   const home = page.locator('[data-slot="realm-home-presentation"]');
   await home.getByRole('heading', { name: fixture.realmTitle, exact: true }).waitFor({ state: 'visible' });
-  if (fixture.spaceAddress)
-    await home.getByRole('heading', { name: fixture.spaceTitle, level: 1, exact: true }).waitFor({ state: 'visible' });
   const membership = home.getByRole('region', { name: 'Membership', exact: true });
   stage('Use Join with the ordinary Realm nonmember');
   await membership.and(page.locator('[data-member-state="none"]')).waitFor({ state: 'visible' });
@@ -85,38 +82,28 @@ export async function openQuestionFromRealm({
   observeCreation,
   stage,
 }: RealmQuestionBrowser & {
+  fixture: RealmQuestionFixture;
   typeText(locator: Locator, value: string): Promise<void>;
-  observeCreation(boardId: string, title: string): Promise<() => Promise<Opening>>;
+  observeCreation(placeId: string, title: string): Promise<() => Promise<Opening>>;
 }) {
   const realmUrl = await joinQuestionRealm({ page, web, fixture, activate, waitForMembership, stage });
   const realm = new URL(realmUrl);
-  const boardPath = `/en/audiences/${fixture.boardId}`;
-  stage('Open the same Realm’s Categories and exact question Board');
-  const categories = page.getByRole('navigation', { name: 'Realm pages', exact: true });
-  await activate(categories.getByRole('link', { name: 'Categories', exact: true }));
-  await page.waitForURL(
-    (url) =>
-      url.origin === realm.origin && url.pathname === realm.pathname && url.searchParams.get('view') === 'categories',
-  );
-  const board = page
-    .locator(`[id="realm-board-${fixture.boardId}"]`)
-    .getByRole('link', { name: fixture.boardTitle, exact: true });
-  const href = await board.getAttribute('href');
-  const boardDestination = href && new URL(href, page.url());
-  if (!boardDestination || boardDestination.pathname !== boardPath || boardDestination.origin !== realm.origin)
-    throw new Error('The Realm Board card did not address the exact Board');
-  await activate(board);
-  await page.waitForURL((url) => url.origin === realm.origin && url.pathname === boardPath);
+  const questionsUrl = new URL(subjectQuestionsPath(fixture), realm.origin);
+  stage('Open the Subject Questions in the same Realm');
+  const questions = await page.goto(questionsUrl.href, { waitUntil: 'domcontentloaded' });
+  if (questions?.status() !== 200) throw new Error(`Subject Questions returned HTTP ${questions?.status() ?? 0}`);
   await waitForHydration(page);
-  await page.getByRole('heading', { name: fixture.boardTitle, level: 1, exact: true }).waitFor({ state: 'visible' });
-  const boardUrl = page.url();
 
-  stage('Open the exact Board composer and enter the question');
-  const start = page.getByRole('link', { name: 'Start a new thread', exact: true });
+  stage('Open the exact Subject question composer and enter the question');
+  const start = page.getByRole('link', { name: `Ask a question in ${fixture.realmTitle}`, exact: true }).first();
   const composerHref = await start.getAttribute('href');
-  const composer = composerHref && new URL(composerHref, boardUrl);
-  if (!composer || composer.origin !== realm.origin || composer.pathname !== `${boardPath}/new`)
-    throw new Error('The Board start link did not target the exact composer');
+  const composer = composerHref && new URL(composerHref, questionsUrl);
+  if (
+    !composer ||
+    composer.origin !== realm.origin ||
+    composer.pathname !== `/en/subjects/${fixture.subjectId}/publish/${fixture.realmId}/question`
+  )
+    throw new Error('The Subject Questions action did not target the exact Realm composer');
   await activate(start);
   await page.waitForURL((url) => url.origin === composer.origin && url.pathname === composer.pathname);
   await waitForHydration(page);
@@ -127,7 +114,7 @@ export async function openQuestionFromRealm({
   await typeText(page.getByRole('textbox', { name: 'Thread body', exact: true }), openingText);
 
   stage('Publish the question and match the browser document to its native creation');
-  const readCreation = await observeCreation(fixture.boardId, title);
+  const readCreation = await observeCreation(fixture.realmId, title);
   const threadDocument = page.waitForResponse((response) => {
     const url = new URL(response.url());
     return (
@@ -151,5 +138,5 @@ export async function openQuestionFromRealm({
     .locator(`[id="post-${openingPostId}"]`)
     .getByText(openingText, { exact: true })
     .waitFor({ state: 'visible' });
-  return { threadId, openingPostId, openingRevisionId, title, threadUrl: page.url(), boardUrl };
+  return { threadId, openingPostId, openingRevisionId, title, threadUrl: page.url(), questionsUrl: questionsUrl.href };
 }

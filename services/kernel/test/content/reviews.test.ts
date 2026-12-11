@@ -12,7 +12,7 @@ import type { CloudEvent } from '../../src/events/log.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
 
-const fixture = await standingFixture(['realm:read', 'space:read']);
+const fixture = await standingFixture(['realm:read']);
 afterAll(() => fixture.close());
 
 const context = (idempotencyKey = Bun.randomUUIDv7()) => ({
@@ -225,24 +225,16 @@ test('a review stores only the author’s cited vote revision and preserves prio
 async function ratingRealm(visibility: 'public' | 'protected' = 'public') {
   const route = 0x6b40;
   const realmId = newId(route),
-    space = newId(route),
+
     head = newId(route),
-    spaceHead = newId(route),
+
     contextId = newId(route);
   const client = await fixture.reader.connect();
   try {
     await client.query('BEGIN');
     await client.query(
-      "INSERT INTO community.space(route,space_id,state,head_revision_id,created_at,creator) VALUES ($1,$2,'active',$3,now(),$4)",
-      [route, space, spaceHead, author.accountId],
-    );
-    await client.query(
-      "INSERT INTO community.space_revision(route,space_id,revision_id,title,summary,created_at,author) VALUES ($1,$2,$3,'Space','',now(),$4)",
-      [route, space, spaceHead, author.accountId],
-    );
-    await client.query(
-      "INSERT INTO community.realm(route,realm_id,space_id,state,visibility,context_id,head_revision_id,created_at,creator) VALUES ($1,$2,$3,'active',$7,$4,$5,now(),$6)",
-      [route, realmId, space, contextId, head, author.accountId, visibility],
+      "INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator) VALUES ($1,$2,'active',$6,$3,$4,now(),$5)",
+      [route, realmId,  contextId, head, author.accountId, visibility],
     );
     await client.query(
       "INSERT INTO community.realm_revision(route,realm_id,revision_id,title,summary,visibility,context_id,created_at,author) VALUES ($1,$2,$3,'Rating Realm','',$6,$4,now(),$5)",
@@ -256,7 +248,6 @@ async function ratingRealm(visibility: 'public' | 'protected' = 'public') {
     client.release();
   }
   await fixture.grant(author.accountId, 'realm:read', { id: realmId, route });
-  await fixture.grant(author.accountId, 'space:read', { id: space, route });
   return realmId;
 }
 

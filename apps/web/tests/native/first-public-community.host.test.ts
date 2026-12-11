@@ -41,7 +41,7 @@ const ownerScopes = [
 ];
 const rosterScopes = ['realm:read', 'realm:manage'];
 const cases = [
-  ['W29', 'W29 browses the Board directory, publishes a Thread and verifies its exact mounted reply'],
+  ['W29', 'W29 browses Global discussions, publishes a Thread and verifies its exact mounted reply'],
   ['W31', 'W31 adds the exact Realm member'],
   ['CI-QA-01', 'CI-QA-01 joins a Realm and returns to the same Post and selected answer revision'],
   ['CI-QA-02', 'CI-QA-02 recovers a withdrawn accepted answer without disclosing its reply'],
@@ -211,12 +211,12 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
     const [owner, outsider] = await Promise.all([activePersona('alice'), activePersona('bob')]);
     if (owner.accountId === outsider.accountId) throw new Error('Community fixture actors were not distinct');
     if (questionBoard) {
-      setup = 'one public question Realm and configured discussion Board';
+      setup = 'one public question Realm and configured publication place';
       questionActors = { aliceId: owner.accountId, bobId: outsider.accountId };
       const editor = await stack.authPersona('editor');
       if ([owner.accountId, outsider.accountId].includes(editor.accountId))
         throw new Error('The Realm fixture owner must be separate from both question participants');
-      await grantCommunitySetup(editor.accountId, ['space:create', 'realm:create']);
+      await grantCommunitySetup(editor.accountId, ['realm:create']);
       const creator = await stack.authPersona('editor', [...questionRealmOwnerScopes]);
       if (creator.accountId !== editor.accountId) throw new Error('Native Auth changed the Realm fixture owner');
       questionRealm = await seedQuestionRealm(async (method, path, options) => {
@@ -225,7 +225,7 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
         observeStatus(observation, response.status, response.value);
         return response;
       }, bearer(creator));
-      await stack.configureAcceptedAnswerBoard(questionRealm.boardId);
+      await stack.configureAcceptedAnswerPlace(questionRealm.realmId);
     }
     if (selected.includes('W29') || selected.includes('W31')) {
       setup = 'governor grants';
@@ -264,7 +264,7 @@ nativeBeforeAll(lifecycle, 600_000, async () => {
 });
 nativeAfterAll(lifecycle, 240_000);
 
-async function prepareThreadCreation(boardId: string, title: string, authorId: string) {
+async function prepareThreadCreation(placeId: string, title: string, authorId: string) {
   const offset = (await stack.sampleKernelRequests()).length;
   return async () => {
     const deadline = performance.now() + 30_000;
@@ -284,7 +284,7 @@ async function prepareThreadCreation(boardId: string, title: string, authorId: s
           !postId ||
           !revisionId ||
           location !== `/v1/threads/${id}` ||
-          threadCreation?.boardId !== boardId ||
+          threadCreation?.placeId !== placeId ||
           threadCreation?.title !== title ||
           threadCreation?.authorId !== authorId
         )
@@ -390,7 +390,7 @@ async function runQuestionJourney() {
             fixture: questionRealm,
             ...input,
             waitForMembership: (expected) => waitForRealmMembership(stack, questionRealm.realmId, 'alice', expected),
-            observeCreation: (boardId, title) => prepareThreadCreation(boardId, title, questionActors.aliceId),
+            observeCreation: (placeId, title) => prepareThreadCreation(placeId, title, questionActors.aliceId),
             stage: mark,
           });
           const home = await joinQuestionRealm({
@@ -407,7 +407,7 @@ async function runQuestionJourney() {
             asker,
             responder,
             ...questionActors,
-            boardId: questionRealm.boardId,
+            placeId: questionRealm.realmId,
             question,
             input,
             stage: mark,
@@ -435,8 +435,7 @@ async function runQuestionJourney() {
     }
     return {
       realmId: questionRealm.realmId,
-      spaceId: questionRealm.spaceId,
-      boardId: questionRealm.boardId,
+      subjectId: questionRealm.subjectId,
       walks: evidence,
     };
   } catch (error) {
@@ -445,7 +444,7 @@ async function runQuestionJourney() {
       observed: {
         completedWalks: evidence,
         realmId: questionRealm.realmId,
-        boardId: questionRealm.boardId,
+        subjectId: questionRealm.subjectId,
         ...(answeredThreadEntry ? { answeredThreadEntry } : {}),
         ...(answeredBoardEntry ? { answeredBoardEntry } : {}),
       },
@@ -486,7 +485,7 @@ for (const [id, name] of cases) {
               return auth.newContext('alice');
             },
             submitOwnerSignIn: (page) => auth.submitSignIn(page, 'alice'),
-            ...(id === 'W29' ? { prepareThreadCreation } : {}),
+            prepareThreadCreation,
             async observeRosterRead(realmId) {
               if (
                 !(await settledWithin(

@@ -16,7 +16,7 @@ declare const xpState: import("typebox").TObject<{
         nextLevelXp: import("typebox").TUnion<[import("typebox").TInteger, import("typebox").TNull]>;
     }>;
     task: import("typebox").TObject<{
-        id: import("typebox").TUnion<[import("typebox").TLiteral<"catalogue_adoption">, import("typebox").TLiteral<"space_publication">]>;
+        id: import("typebox").TUnion<[import("typebox").TLiteral<"catalogue_adoption">, import("typebox").TLiteral<"realm_publication">]>;
         completed: import("typebox").TBoolean;
     }>;
 }>;
@@ -50,13 +50,13 @@ type Action = {
     kind: 'claim';
     subjectId: string;
 };
-/** The Global and Space routes have independent native exposure declarations. */
+/** The Global and Realm routes have independent native exposure declarations. */
 export declare function checkInRoutes(app: CheckInApp, { pool, access }: {
     pool: Pool;
     access(): Access;
 }): CheckInRoutes;
 type CheckInApp = ReturnType<typeof createApp>;
-type CheckInRoutes = ReturnType<typeof mountGlobalCheckIn> & ReturnType<typeof mountSpaceCheckIn> & ReturnType<typeof mountCheckInXpHistory>;
+type CheckInRoutes = ReturnType<typeof mountGlobalCheckIn> & ReturnType<typeof mountRealmCheckIn> & ReturnType<typeof mountCheckInXpHistory>;
 type CheckInRepresentation<T extends Action> = T['kind'] extends 'read-xp-history' ? Static<typeof xpHistory> : T['kind'] extends 'read-xp' | 'claim' ? Static<typeof xpState> : Static<typeof attendance>;
 type CheckInHandler = <T extends Action>(scope: CheckInXpScope, request: Request, action: T) => Promise<CheckInRepresentation<T>>;
 declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): import("elysia/types").AddRoute<"", "local", import("elysia").DefaultSingleton, {
@@ -298,7 +298,7 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
                                     nextLevelXp: number | null;
                                 };
                                 task: {
-                                    id: "catalogue_adoption" | "space_publication";
+                                    id: "catalogue_adoption" | "realm_publication";
                                     completed: boolean;
                                 };
                             };
@@ -494,7 +494,7 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
                 nextLevelXp: import("typebox").TUnion<[import("typebox").TInteger, import("typebox").TNull]>;
             }>;
             task: import("typebox").TObject<{
-                id: import("typebox").TUnion<[import("typebox").TLiteral<"catalogue_adoption">, import("typebox").TLiteral<"space_publication">]>;
+                id: import("typebox").TUnion<[import("typebox").TLiteral<"catalogue_adoption">, import("typebox").TLiteral<"realm_publication">]>;
                 completed: import("typebox").TBoolean;
             }>;
         }>;
@@ -610,7 +610,7 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
                 nextLevelXp: number | null;
             };
             task: {
-                id: "catalogue_adoption" | "space_publication";
+                id: "catalogue_adoption" | "realm_publication";
                 completed: boolean;
             };
         };
@@ -701,7 +701,7 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
                 nextLevelXp: number | null;
             };
             task: {
-                id: "catalogue_adoption" | "space_publication";
+                id: "catalogue_adoption" | "realm_publication";
                 completed: boolean;
             };
         };
@@ -814,7 +814,7 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
                     nextLevelXp: import("typebox").TUnion<[import("typebox").TInteger, import("typebox").TNull]>;
                 }>;
                 task: import("typebox").TObject<{
-                    id: import("typebox").TUnion<[import("typebox").TLiteral<"catalogue_adoption">, import("typebox").TLiteral<"space_publication">]>;
+                    id: import("typebox").TUnion<[import("typebox").TLiteral<"catalogue_adoption">, import("typebox").TLiteral<"realm_publication">]>;
                     completed: import("typebox").TBoolean;
                 }>;
             }>;
@@ -900,7 +900,7 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
         nextLevelXp: number | null;
     };
     task: {
-        id: "catalogue_adoption" | "space_publication";
+        id: "catalogue_adoption" | "realm_publication";
         completed: boolean;
     };
 }>, {
@@ -1000,7 +1000,7 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
                 nextLevelXp: import("typebox").TUnion<[import("typebox").TInteger, import("typebox").TNull]>;
             }>;
             task: import("typebox").TObject<{
-                id: import("typebox").TUnion<[import("typebox").TLiteral<"catalogue_adoption">, import("typebox").TLiteral<"space_publication">]>;
+                id: import("typebox").TUnion<[import("typebox").TLiteral<"catalogue_adoption">, import("typebox").TLiteral<"realm_publication">]>;
                 completed: import("typebox").TBoolean;
             }>;
         }>;
@@ -1033,7 +1033,7 @@ declare function mountGlobalCheckIn(app: CheckInApp, handler: CheckInHandler): i
         }[];
     };
 }>;
-declare function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler): import("elysia/types").AddRoute<"", "local", import("elysia").DefaultSingleton, {
+declare function mountRealmCheckIn(app: CheckInApp, handler: CheckInHandler): import("elysia/types").AddRoute<"", "local", import("elysia").DefaultSingleton, {
     typebox: {};
     error: [{
         error: Error;
@@ -1067,12 +1067,12 @@ declare function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler): im
 } & {
     v1: {
         checkIn: {
-            spaces: {
-                ":spaceId": {
+            realms: {
+                ":realmId": {
                     get: {
                         body: unknown;
                         params: {
-                            spaceId: string;
+                            realmId: string;
                         };
                         query: unknown;
                         headers: unknown;
@@ -1172,14 +1172,14 @@ declare function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler): im
 } & {
     v1: {
         checkIn: {
-            spaces: {
-                ":spaceId": {
+            realms: {
+                ":realmId": {
                     post: {
                         body: {
                             kind: "check-in";
                         };
                         params: {
-                            spaceId: string;
+                            realmId: string;
                         };
                         query: unknown;
                         headers: unknown;
@@ -1279,13 +1279,13 @@ declare function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler): im
 } & {
     v1: {
         checkIn: {
-            spaces: {
-                ":spaceId": {
+            realms: {
+                ":realmId": {
                     xp: {
                         get: {
                             body: unknown;
                             params: {
-                                spaceId: string;
+                                realmId: string;
                             };
                             query: unknown;
                             headers: unknown;
@@ -1298,7 +1298,7 @@ declare function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler): im
                                         nextLevelXp: number | null;
                                     };
                                     task: {
-                                        id: "catalogue_adoption" | "space_publication";
+                                        id: "catalogue_adoption" | "realm_publication";
                                         completed: boolean;
                                     };
                                 };
@@ -1413,9 +1413,9 @@ declare function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler): im
     schemas: {};
     response: {};
     error: [];
-}, "post", "/v1/checkIn/spaces/:spaceId/xp", import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
+}, "post", "/v1/checkIn/realms/:realmId/xp", import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
     params: import("typebox").TObject<{
-        spaceId: import("typebox").TString;
+        realmId: import("typebox").TString;
     }>;
     body: import("typebox").TObject<{
         subjectId: import("typebox").TString;
@@ -1513,7 +1513,7 @@ declare function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler): im
                 nextLevelXp: import("typebox").TUnion<[import("typebox").TInteger, import("typebox").TNull]>;
             }>;
             task: import("typebox").TObject<{
-                id: import("typebox").TUnion<[import("typebox").TLiteral<"catalogue_adoption">, import("typebox").TLiteral<"space_publication">]>;
+                id: import("typebox").TUnion<[import("typebox").TLiteral<"catalogue_adoption">, import("typebox").TLiteral<"realm_publication">]>;
                 completed: import("typebox").TBoolean;
             }>;
         }>;
@@ -1545,7 +1545,7 @@ declare function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler): im
             bearerAuth: never[];
         }[];
     };
-}, {}, "/v1/checkIn/spaces/:spaceId/xp">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>, {}, (request: {
+}, {}, "/v1/checkIn/realms/:realmId/xp">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>, {}, (request: {
     server: import("elysia").Server | null;
     redirect: import("elysia").redirect;
     set: {
@@ -1629,7 +1629,7 @@ declare function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler): im
                 nextLevelXp: number | null;
             };
             task: {
-                id: "catalogue_adoption" | "space_publication";
+                id: "catalogue_adoption" | "realm_publication";
                 completed: boolean;
             };
         };
@@ -1720,7 +1720,7 @@ declare function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler): im
                 nextLevelXp: number | null;
             };
             task: {
-                id: "catalogue_adoption" | "space_publication";
+                id: "catalogue_adoption" | "realm_publication";
                 completed: boolean;
             };
         };
@@ -1738,7 +1738,7 @@ declare function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler): im
     }>;
     defer: (fn: import("elysia/types").AfterResponseHandler<NoInfer<import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
         params: import("typebox").TObject<{
-            spaceId: import("typebox").TString;
+            realmId: import("typebox").TString;
         }>;
         body: import("typebox").TObject<{
             subjectId: import("typebox").TString;
@@ -1836,7 +1836,7 @@ declare function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler): im
                     nextLevelXp: import("typebox").TUnion<[import("typebox").TInteger, import("typebox").TNull]>;
                 }>;
                 task: import("typebox").TObject<{
-                    id: import("typebox").TUnion<[import("typebox").TLiteral<"catalogue_adoption">, import("typebox").TLiteral<"space_publication">]>;
+                    id: import("typebox").TUnion<[import("typebox").TLiteral<"catalogue_adoption">, import("typebox").TLiteral<"realm_publication">]>;
                     completed: import("typebox").TBoolean;
                 }>;
             }>;
@@ -1868,7 +1868,7 @@ declare function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler): im
                 bearerAuth: never[];
             }[];
         };
-    }, {}, "/v1/checkIn/spaces/:spaceId/xp">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
+    }, {}, "/v1/checkIn/realms/:realmId/xp">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: Admission;
             readonly runWritePreflight: (request: globalThis.Request) => Promise<void>;
@@ -1897,7 +1897,7 @@ declare function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler): im
     };
     query: Record<string, string | undefined>;
     params: {
-        spaceId: string;
+        realmId: string;
     };
     headers: Record<string, string | undefined>;
     cookie: Record<string, import("elysia").Cookie<unknown>>;
@@ -1924,12 +1924,12 @@ declare function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler): im
         nextLevelXp: number | null;
     };
     task: {
-        id: "catalogue_adoption" | "space_publication";
+        id: "catalogue_adoption" | "realm_publication";
         completed: boolean;
     };
 }>, {
     params: import("typebox").TObject<{
-        spaceId: import("typebox").TString;
+        realmId: import("typebox").TString;
     }>;
     body: import("typebox").TObject<{
         subjectId: import("typebox").TString;
@@ -2027,7 +2027,7 @@ declare function mountSpaceCheckIn(app: CheckInApp, handler: CheckInHandler): im
                 nextLevelXp: import("typebox").TUnion<[import("typebox").TInteger, import("typebox").TNull]>;
             }>;
             task: import("typebox").TObject<{
-                id: import("typebox").TUnion<[import("typebox").TLiteral<"catalogue_adoption">, import("typebox").TLiteral<"space_publication">]>;
+                id: import("typebox").TUnion<[import("typebox").TLiteral<"catalogue_adoption">, import("typebox").TLiteral<"realm_publication">]>;
                 completed: import("typebox").TBoolean;
             }>;
         }>;
@@ -2211,9 +2211,9 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
     schemas: {};
     response: {};
     error: [];
-}, "get", "/v1/checkIn/spaces/:spaceId/xp/history", import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
+}, "get", "/v1/checkIn/realms/:realmId/xp/history", import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
     params: import("typebox").TObject<{
-        spaceId: import("typebox").TString;
+        realmId: import("typebox").TString;
     }>;
     response: {
         400: import("typebox").TObject<{
@@ -2326,7 +2326,7 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
             bearerAuth: never[];
         }[];
     };
-}, {}, "/v1/checkIn/spaces/:spaceId/xp/history">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>, {}, (request: {
+}, {}, "/v1/checkIn/realms/:realmId/xp/history">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>, {}, (request: {
     server: import("elysia").Server | null;
     redirect: import("elysia").redirect;
     set: {
@@ -2497,7 +2497,7 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
     }>;
     defer: (fn: import("elysia/types").AfterResponseHandler<NoInfer<import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
         params: import("typebox").TObject<{
-            spaceId: import("typebox").TString;
+            realmId: import("typebox").TString;
         }>;
         response: {
             400: import("typebox").TObject<{
@@ -2610,7 +2610,7 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
                 bearerAuth: never[];
             }[];
         };
-    }, {}, "/v1/checkIn/spaces/:spaceId/xp/history">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
+    }, {}, "/v1/checkIn/realms/:realmId/xp/history">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: Admission;
             readonly runWritePreflight: (request: globalThis.Request) => Promise<void>;
@@ -2637,7 +2637,7 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
     body: unknown;
     query: Record<string, string | undefined>;
     params: {
-        spaceId: string;
+        realmId: string;
     };
     headers: Record<string, string | undefined>;
     cookie: Record<string, import("elysia").Cookie<unknown>>;
@@ -2669,7 +2669,7 @@ declare function mountCheckInXpHistory(app: CheckInApp, handler: CheckInHandler)
     })[];
 }>, {
     params: import("typebox").TObject<{
-        spaceId: import("typebox").TString;
+        realmId: import("typebox").TString;
     }>;
     response: {
         400: import("typebox").TObject<{

@@ -30,7 +30,7 @@ export interface ApiResult<T> {
   response: Response;
   value: T | null;
 }
-export type NoticeKind = 'reply' | 'mention' | 'moderation_decision';
+export type NoticeKind = 'reply' | 'mention' | 'publication_activity' | 'moderation_decision';
 export type Target = { kind: 'thread' | 'post'; id: string };
 export interface Post {
   id: string;
@@ -87,8 +87,10 @@ export interface Fixture {
   reporter: Persona;
   /** Eleven distinct active readers, separate from every named persona. */
   readers: Persona[];
-  publicBoardId: string;
-  protectedBoardId: string;
+  publicPlaceId: string;
+  protectedPlaceId: string;
+  publicPolicyId: string;
+  protectedPolicyId: string;
   now: string;
 }
 export interface WriteOptions {
@@ -106,7 +108,7 @@ export interface ContentNotificationDriver {
    */
   provision(): Promise<Fixture>;
   createThread(
-    input: { boardId: string; body: unknown; visibility: 'published' | 'draft' },
+    input: { placeId: string; body: unknown; visibility: 'published' | 'draft' },
     options: WriteOptions,
   ): Promise<ApiResult<Thread>>;
   createPost(

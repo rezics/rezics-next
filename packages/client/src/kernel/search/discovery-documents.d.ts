@@ -25,7 +25,7 @@ export type SecondScopeIndexedDiscoveryDocument = {
     document_format: typeof DISCOVERY_DOCUMENT_FORMAT;
     identity: string;
     owner: 'commerce' | 'content';
-    kind: 'collection' | 'review' | 'space';
+    kind: 'collection' | 'review' | 'realm';
     id: string;
     route: number;
     partition: number;
@@ -54,7 +54,7 @@ export declare function discoveryDocumentId(registry: DiscoveryRegistry, key: Di
 export declare function parseDiscoveryDocumentId(registry: DiscoveryRegistry, id: string): DiscoveryKey;
 /** Typed decoder for every registered and second-scope native key. */
 export declare function parseDiscoveryDocumentKey(registry: DiscoveryRegistry, id: string): DiscoveryDocumentKey;
-/** One strict writer for Collection, review and Space records supplied by their owner adapters. */
+/** One strict writer for Collection, review and Realm records supplied by their owner adapters. */
 export declare function secondScopeDiscoveryDocumentActions(registry: DiscoveryRegistry, observation: SecondScopeDiscoveryObservation, keys: readonly SecondScopeDiscoveryKey[]): SecondScopeDiscoveryIndexAction[];
 /** Pure allowlist projection from an already authorized native observation; performs no owner/profile reads. */
 export declare function discoveryDocumentActions(registry: DiscoveryRegistry, observation: DiscoverySnapshot, keys: readonly DiscoveryKey[], counts?: ReadonlyMap<string, number>): DiscoveryIndexAction[];

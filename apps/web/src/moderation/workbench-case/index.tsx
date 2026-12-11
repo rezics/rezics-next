@@ -268,7 +268,7 @@ export function WorkbenchCaseDetail({
 }) {
   const [controller] = useState(() => createReportsBulkAction([report], isCurrent));
   const [takenDown, setTakenDown] = useState(false);
-  const containerKind = report.target.kind === 'space' || report.target.kind === 'realm' ? report.target.kind : null;
+  const containerKind = report.target.kind === 'realm' ? report.target.kind : null;
   useLayoutEffect(() => {
     controller.attach();
     const release = register(controller);

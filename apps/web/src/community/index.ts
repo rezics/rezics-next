@@ -1,5 +1,5 @@
 /** Public visit composition: applications consume capabilities; route/session hosts bind their real producers. */
-export { SpacePage, RealmShelf } from './space-page';
+export { RealmPage, RealmShelf } from './realm-page';
 export type {
   CommunityVisitApplication,
   CommunitySession,
@@ -8,24 +8,24 @@ export type {
 } from './contract/visit';
 export { createCommunityReading } from './adapters/visit-reading';
 export type { NativeRealmHomeOperations } from './realm-home-native';
-export type { SpacePageData, RealmHome, PublishedSubject } from './space';
+export type { RealmPageData, RealmHome, PublishedSubject } from './realm-page-model';
 export type { RealmPublicationCompletion } from './realm-community/completion';
 export { AuthoringDepartureBoundary } from '../threads/authoring-departure';
-export { spaceQuery, realmPageQuery } from './space-queries';
-export { spacePageHead } from './space-head';
+export { addressedRealmQuery, realmPageQuery } from './realm-queries';
+export { realmPageHead } from './realm-head';
 export {
-  awaitSpacePageRead,
-  bindHydratedSpacePage,
-  captureSpacePageAdmission,
-  isObsoleteSpacePageRead,
-  ObsoleteSpacePageReadError,
-  releaseSpacePageRead,
-  spacePageAdmissionFor,
-  spacePageQueryResultIsCurrent,
-  spacePageReadWasCancelled,
-  spacePageReadResultWasReplaced,
-  spacePageSessionSource,
-  SpacePageLifetimeHost,
-} from './space-page-lifetime';
-export type { SpacePageAdmission, SpacePageTarget } from './space-page-lifetime';
+  awaitRealmPageRead,
+  bindHydratedRealmPage,
+  captureRealmPageAdmission,
+  isObsoleteRealmPageRead,
+  ObsoleteRealmPageReadError,
+  releaseRealmPageRead,
+  realmPageAdmissionFor,
+  realmPageQueryResultIsCurrent,
+  realmPageReadWasCancelled,
+  realmPageReadResultWasReplaced,
+  realmPageSessionSource,
+  RealmPageLifetimeHost,
+} from './realm-page-lifetime';
+export type { RealmPageAdmission, RealmPageTarget } from './realm-page-lifetime';
 export { CommunityResourceAccess } from './adapters/resource-access';

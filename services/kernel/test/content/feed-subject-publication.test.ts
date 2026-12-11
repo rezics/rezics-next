@@ -86,7 +86,7 @@ test('Following delivers first-published discussions through current Subject and
         throw error;
       }
     }, Boolean);
-    const { realm } = await world.command<{ realm: { spaceId: string } }>(
+    const { realm } = await world.command<{ realm: { realmId: string } }>(
       'GET',
       `/v1/realms/${world.mainTarget.realmId}`,
       undefined,
@@ -102,9 +102,9 @@ test('Following delivers first-published discussions through current Subject and
     };
     const has = (activities: readonly ActivityRef[], id: string) => activities.some(({ object }) => object.id === id);
     const draft = await open('Opening saved as draft', 'draft', [concept]);
-    // Space still receives the creation candidate. Its arrival also proves the draft event was processed.
+    // The Realm still receives the creation candidate. Its arrival also proves the draft event was processed.
     await until(
-      () => inventory('space', realm.spaceId),
+      () => inventory('realm', realm.realmId),
       (activities) => has(activities, draft.id),
     );
     expect(has(await inventory('subject', concept), draft.id)).toBe(false);

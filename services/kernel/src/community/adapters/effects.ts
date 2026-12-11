@@ -6,7 +6,7 @@ import { createPartyLocatorEffect } from '../party-locator.ts';
 import { createPublicationSubjectAbortAckEffect } from '../publication-subject-abort-ack.ts';
 import { createPublicationSubjectCandidateEffect } from '../publication-subject-candidate.ts';
 import { createRevisionLocatorEffect } from '../revision-locator.ts';
-import { createSpaceDiscoveryEffect } from '../space-discovery.ts';
+import { createRealmDiscoveryEffect } from '../realm-discovery.ts';
 
 function asPool(pool: CommunityPool): Pool {
   return pool as Pool;
@@ -17,7 +17,7 @@ export const communityDeclaredEffects: CommunityDeclaredEffects = (operands) => 
   const pool = asPool(operands.pool);
   return Object.freeze([
     createRevisionLocatorEffect(pool),
-    createSpaceDiscoveryEffect(pool),
+    createRealmDiscoveryEffect(pool),
     createMemberLocatorEffect(pool),
     createPartyLocatorEffect(pool, operands.clock),
     createPublicationSubjectCandidateEffect(pool),

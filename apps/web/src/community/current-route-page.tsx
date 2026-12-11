@@ -4,17 +4,17 @@ import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { ReadCredentialMode } from '../kernel/credential';
 import { m } from '../paraglide/messages.js';
-import type { SpacePageData } from './space';
+import type { RealmPageData } from './realm-page-model';
 import {
-  bindHydratedSpacePage,
-  spacePageAdmissionFor,
-  spacePageSessionSource,
-  type SpacePageAdmission,
-  type SpacePageTarget,
-} from './space-page-lifetime';
+  bindHydratedRealmPage,
+  realmPageAdmissionFor,
+  realmPageSessionSource,
+  type RealmPageAdmission,
+  type RealmPageTarget,
+} from './realm-page-lifetime';
 
-export type CommunityRoutePage = { page: SpacePageData; admission: SpacePageAdmission };
-type ReaderRequest = { target: SpacePageTarget; locale: string; credentialMode: ReadCredentialMode };
+export type CommunityRoutePage = { page: RealmPageData; admission: RealmPageAdmission };
+type ReaderRequest = { target: RealmPageTarget; locale: string; credentialMode: ReadCredentialMode };
 
 export function useCurrentCommunityRoutePage({
   initial,
@@ -33,12 +33,12 @@ export function useCurrentCommunityRoutePage({
 }) {
   const client = useQueryClient();
   const router = useRouter();
-  const source = spacePageSessionSource(client);
+  const source = realmPageSessionSource(client);
   const revision = useSyncExternalStore(source.subscribe, source.revision, source.revision);
   const personalRequest = useMemo(() => ({ ...request, credentialMode: 'session' as const }), [request]);
   const current =
-    personal && result ? spacePageAdmissionFor(result.page, client, personalRequest, result.admission) : null;
-  const publicCurrent = bindHydratedSpacePage(initial.page, initial.admission, client, request);
+    personal && result ? realmPageAdmissionFor(result.page, client, personalRequest, result.admission) : null;
+  const publicCurrent = bindHydratedRealmPage(initial.page, initial.admission, client, request);
 
   const previous = useRef({ readId: initial.admission.readId, revision, personal });
   const attempted = useRef<string | null>(null);
@@ -60,7 +60,7 @@ export function useCurrentCommunityRoutePage({
     if (
       !publicCurrent &&
       attempted.current !== key &&
-      !bindHydratedSpacePage(initial.page, initial.admission, client, request)
+      !bindHydratedRealmPage(initial.page, initial.admission, client, request)
     ) {
       attempted.current = key;
       void router.invalidate();

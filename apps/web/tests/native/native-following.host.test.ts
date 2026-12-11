@@ -195,7 +195,7 @@ describe('native private Following destination', () => {
     await collection.page.getByText('Following', { exact: true }).waitFor({ state: 'visible' });
     await waitForNativeFollow(fixture.collection.id, 'following');
 
-    const space = await visit(alice, `/en/spaces/${encodeURIComponent(fixture.space.address)}`);
+    const space = await visit(alice, `/en/realms/by-address/${encodeURIComponent(fixture.space.address)}`);
     expect(space.response?.status()).toBe(200);
     await space.page.getByRole('button', { name: 'Join', exact: true }).click();
     await space.page.locator('[data-member-state="pending"], [data-member-state="member"]').waitFor({
@@ -342,7 +342,7 @@ describe('native private Following destination', () => {
     for (const path of [
       fixture.subject.href,
       `/en/collections/${fixture.collection.id}`,
-      `/en/spaces/${fixture.space.address}`,
+      `/en/realms/by-address/${fixture.space.address}`,
     ]) {
       const page = await visit(anonymous, path);
       expect(page.response?.status()).toBe(200);

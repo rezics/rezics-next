@@ -24,7 +24,6 @@ export declare const MEMBERSHIP_OPERATION_COMMANDS: {
 /** The request's facts, committed with the operation. They carry no authority. */
 export type MembershipOperationFacts = Readonly<{
     realmId: string;
-    spaceId: string;
     memberAccountId: string;
     reservationId: string | null;
     banId: string | null;
@@ -100,7 +99,6 @@ export declare function createRealmMembership(config: RealmMembershipDependencie
         };
     }> | {
         banFollowRemoval: {
-            spaceId: string;
             publicationTransactionId: string;
         };
         value: {

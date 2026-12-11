@@ -468,7 +468,7 @@ test('board pages under newest, oldest, active and hot, with their disclosure pa
 
   await db.admin.query(
     `TRUNCATE content.board, content.board_thread, content.thread, content.post, content.revision,
-        community.space, community.space_revision, community.realm, community.realm_revision,
+        community.realm, community.realm_revision,
         community.realm_ban, access.account, access.resource_grant, access.resource_role_grant,
         access.resource_denial CASCADE`,
   );
@@ -496,36 +496,25 @@ test('board pages under newest, oldest, active and hot, with their disclosure pa
   const revisionId = newId(threadRoute);
   const at = '2026-10-01T00:00:00.000Z';
   const transactionId = randomUUID();
-  const spaceId = newId(boardRoute);
-  const spaceRevisionId = newId(boardRoute);
+
   const realmRevisionId = newId(boardRoute);
   await db.admin.query(
     `INSERT INTO access.account(route, account_id, kind, state, membership_inverse_complete, transaction_id)
        VALUES ($1, $2, 'actor', 'active', true, $2), ($1, $3, 'actor', 'active', true, $3)`,
     [0x3456, grantedReader, bannedReader],
   );
-  const realmRoute = [boardRoute, spaceId, spaceRevisionId, at, author, realmId, GLOBAL_CONTEXT, realmRevisionId];
+  const realmRoute = [boardRoute, at, author, realmId, GLOBAL_CONTEXT, realmRevisionId];
   const fixture = await db.admin.connect();
   try {
     await fixture.query('BEGIN');
     await fixture.query(
-      `INSERT INTO community.space(route, space_id, state, head_revision_id, created_at, creator)
-         VALUES ($1, $2, 'active', $3, $4, $5)`,
-      realmRoute.slice(0, 5),
-    );
-    await fixture.query(
-      `INSERT INTO community.space_revision(route, space_id, revision_id, title, summary, created_at, author)
-         VALUES ($1, $2, $3, 'Protected host', '', $4, $5)`,
-      realmRoute.slice(0, 5),
-    );
-    await fixture.query(
-      `INSERT INTO community.realm(route, realm_id, space_id, state, visibility, context_id, head_revision_id, created_at, creator)
-         VALUES ($1, $6, $2, 'active', 'protected', $7, $8, $4, $5)`,
+      `INSERT INTO community.realm(route, realm_id, state, visibility, context_id, head_revision_id, created_at, creator)
+         VALUES ($1, $4, 'active', 'protected', $5, $6, $2, $3)`,
       realmRoute,
     );
     await fixture.query(
       `INSERT INTO community.realm_revision(route, realm_id, revision_id, predecessor, title, summary, visibility, context_id, created_at, author)
-         VALUES ($1, $6, $8, NULL, 'Protected realm', '', 'protected', $7, $4, $5)`,
+         VALUES ($1, $4, $6, NULL, 'Protected realm', '', 'protected', $5, $2, $3)`,
       realmRoute,
     );
     await fixture.query('COMMIT');

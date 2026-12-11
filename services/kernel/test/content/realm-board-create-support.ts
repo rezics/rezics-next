@@ -77,7 +77,7 @@ export async function realmBoardWorld() {
   }
   for (const action of [
     'subject:create',
-    'space:create',
+
     'realm:create',
     'context:adopt',
     'context:accept',
@@ -111,11 +111,9 @@ export async function realmBoardWorld() {
   }
   const schemeId = await subject('skos:ConceptScheme');
   const conceptId = await subject('skos:Concept', schemeId);
-  const space = (await checked('POST', '/v1/spaces', { title: 'Native board host', summary: 'Native board host' }))
-    .space;
   const realm = (
     await checked('POST', '/v1/realms', {
-      spaceId: space.spaceId,
+
       title: 'Native board Realm',
       summary: 'Native board Realm',
       visibility: 'public',

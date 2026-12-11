@@ -111,10 +111,11 @@ export function interceptThreadSnapshot(pool: Pool, threadId: string, mode: Inte
   };
 }
 
-/** Pause or fail one exact native Board read inside a mounted private watch-page request. */
-export function interceptBoardSnapshot(pool: Pool, boardId: string, occurrence: number, mode: InterceptMode) {
+/** Interleave a mounted request at its selected publication watch observation. */
+export function interceptPublicationWatchRead(pool: Pool, policyId: string, occurrence: number, mode: InterceptMode) {
   const mutable = pool as unknown as { connect: (...args: unknown[]) => unknown };
-  const original = mutable.connect.bind(pool);
+  const original = mutable.connect;
+  const instrumented = new WeakSet<PoolClient>();
   let entered!: () => void;
   let release!: () => void;
   let matched = 0;
@@ -124,10 +125,11 @@ export function interceptBoardSnapshot(pool: Pool, boardId: string, occurrence: 
   const resumed = new Promise<void>((resolve) => (release = resolve));
 
   mutable.connect = (...args) => {
-    const connection = original(...args);
+    const connection = original.apply(pool, args);
     if (args.length || !(connection instanceof Promise)) return connection;
     return connection.then((client: PoolClient) => {
-      if (closed) return client;
+      if (closed || instrumented.has(client)) return client;
+      instrumented.add(client);
       const query = client.query;
       client.query = new Proxy(query, {
         apply(target, thisArg, queryArgs) {
@@ -137,7 +139,7 @@ export function interceptBoardSnapshot(pool: Pool, boardId: string, occurrence: 
             (Array.isArray(queryArgs[1]) ? queryArgs[1] : undefined) ??
             (typeof statement === 'string' ? undefined : statement.values) ??
             [];
-          if (!closed && !reached && sql.includes('content.board') && values.includes(boardId)) {
+          if (!closed && !reached && /\bFROM\s+content\.publication_watch\b/iu.test(sql) && values.includes(policyId)) {
             matched++;
             if (matched === occurrence) {
               reached = true;
@@ -167,17 +169,27 @@ export function interceptBoardSnapshot(pool: Pool, boardId: string, occurrence: 
   };
 }
 
-/** Count the companion's initial/final Board point reads and exact selected watch-key reads. */
-export function captureBoardWatchPageQueries(pool: Pool, boardId: string) {
-  const counts = { boardPointReads: 0, boardPointRows: 0, selectedWatchReads: 0, selectedWatchRows: 0 };
+/** Count the mounted place lookups, policy disclosure and selected watch-key reads. */
+export function capturePublicationWatchQueries(pool: Pool, placeId: string, policyId: string) {
+  const zero = {
+    placePolicyReads: 0,
+    placePolicyRows: 0,
+    policyPointReads: 0,
+    policyPointRows: 0,
+    selectedWatchReads: 0,
+    selectedWatchRows: 0,
+  };
+  const counts = { ...zero };
   const mutable = pool as unknown as { connect: (...args: unknown[]) => unknown };
-  const original = mutable.connect.bind(pool);
+  const original = mutable.connect;
+  const instrumented = new WeakSet<PoolClient>();
   let closed = false;
   mutable.connect = (...args) => {
-    const connection = original(...args);
+    const connection = original.apply(pool, args);
     if (args.length || !(connection instanceof Promise)) return connection;
     return connection.then((client: PoolClient) => {
-      if (closed) return client;
+      if (closed || instrumented.has(client)) return client;
+      instrumented.add(client);
       const query = client.query;
       client.query = new Proxy(query, {
         apply(target, thisArg, queryArgs) {
@@ -187,15 +199,21 @@ export function captureBoardWatchPageQueries(pool: Pool, boardId: string) {
             (Array.isArray(queryArgs[1]) ? queryArgs[1] : undefined) ??
             (typeof statement === 'string' ? undefined : statement.values) ??
             [];
-          const boardRead = !closed && values.includes(boardId) && /\bFROM\s+content\.board\b/iu.test(sql);
-          const watchRead = !closed && values.includes(boardId) && /\bFROM\s+content\.board_watch\b/iu.test(sql);
-          if (boardRead) counts.boardPointReads++;
+          if (closed) return Reflect.apply(target, thisArg, queryArgs);
+          const policy = /\b(?:FROM|JOIN)\s+content\.publication_policy\b/iu.test(sql);
+          const placeRead = policy && values.includes(placeId);
+          const policyRead = policy && values.includes(policyId);
+          const watchRead = /\bFROM\s+content\.publication_watch\b/iu.test(sql) && values.includes(policyId);
+          if (!placeRead && !policyRead && !watchRead) return Reflect.apply(target, thisArg, queryArgs);
+          if (placeRead) counts.placePolicyReads++;
+          if (policyRead) counts.policyPointReads++;
           if (watchRead) counts.selectedWatchReads++;
           const pending = Reflect.apply(target, thisArg, queryArgs) as Promise<{ rows?: readonly unknown[] }>;
-          if (!boardRead && !watchRead) return pending;
           return pending.then((result) => {
-            if (boardRead) counts.boardPointRows += result.rows?.length ?? 0;
-            if (watchRead) counts.selectedWatchRows += result.rows?.length ?? 0;
+            const rows = result.rows?.length ?? 0;
+            if (placeRead) counts.placePolicyRows += rows;
+            if (policyRead) counts.policyPointRows += rows;
+            if (watchRead) counts.selectedWatchRows += rows;
             return result;
           });
         },
@@ -206,10 +224,7 @@ export function captureBoardWatchPageQueries(pool: Pool, boardId: string) {
 
   return {
     reset() {
-      counts.boardPointReads = 0;
-      counts.boardPointRows = 0;
-      counts.selectedWatchReads = 0;
-      counts.selectedWatchRows = 0;
+      Object.assign(counts, zero);
     },
     snapshot() {
       return { ...counts };

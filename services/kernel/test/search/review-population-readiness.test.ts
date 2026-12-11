@@ -57,7 +57,7 @@ test('the production entry opts only native status probes out of capability page
   });
   expect(metadataProducers.review?.pageCapabilityWitness).toBe('none');
   expect(metadataProducers.collection?.pageCapabilityWitness).toBe('none');
-  expect(metadataProducers.space?.pageCapabilityWitness).toBeUndefined();
+  expect(metadataProducers.realm?.pageCapabilityWitness).toBeUndefined();
 });
 
 test('Review uses status-only readiness for population admission', async () => {

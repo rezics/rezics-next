@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import type { Account, CommunityDriver, Fixture, Method, Realm, Space } from '../../../../specs/community-driver.ts';
+import type { Account, CommunityDriver, Fixture, Method, Realm } from '../../../../specs/community-driver.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import {
   closeCommunityDrivers,
@@ -136,13 +136,8 @@ async function refusal(request: () => Promise<Response>, status: number, mutatio
 async function realms() {
   const result: Realm[] = [];
   for (const visibility of ['public', 'protected'] as const) {
-    const { space } = await json<{ space: Space }>(
-      await call('POST', '/v1/spaces', fixture.owner, { title: 'Publication persona host' }),
-      201,
-    );
     const { realm } = await json<{ realm: Realm }>(
       await call('POST', '/v1/realms', fixture.owner, {
-        spaceId: space.spaceId,
         title: 'Publication persona Realm',
         visibility,
         contextId: fixture.contextId,

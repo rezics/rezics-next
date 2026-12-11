@@ -80,13 +80,9 @@ beforeAll(async () => {
     }),
     201,
   );
-  const space = await value<{ space: { spaceId: string } }>(
-    wire(author, '/v1/spaces', 'POST', { title: 'Viewer home' }),
-    201,
-  );
   const created = await value<{ realm: { realmId: string; headRevisionId: string } }>(
     wire(author, '/v1/realms', 'POST', {
-      spaceId: space.space.spaceId,
+
       title: 'Viewer realm',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,

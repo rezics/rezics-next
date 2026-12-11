@@ -27,21 +27,12 @@ afterAll(async () => {
 
 test('Realm join and leave update only their publication-authority home and rollbacks retain the prior basis', async () => {
   const suffix = crypto.randomUUID();
-  const spaceResponse = await driver.request({
-    actor: fixture.owner,
-    method: 'POST',
-    path: '/v1/spaces',
-    key: key(`${suffix}-space`),
-    body: { title: 'Membership authority Space' },
-  });
-  expect(spaceResponse.status).toBe(201);
-  const spaceId = ((await spaceResponse.json()) as { space: { spaceId: string } }).space.spaceId;
   const realmResponse = await driver.request({
     actor: fixture.owner,
     method: 'POST',
     path: '/v1/realms',
     key: key(`${suffix}-realm`),
-    body: { spaceId, title: 'Membership authority Realm', visibility: 'protected', contextId: fixture.contextId },
+    body: { title: 'Membership authority Realm', visibility: 'protected', contextId: fixture.contextId },
   });
   expect(realmResponse.status).toBe(201);
   const realmId = ((await realmResponse.json()) as { realm: { realmId: string } }).realm.realmId;

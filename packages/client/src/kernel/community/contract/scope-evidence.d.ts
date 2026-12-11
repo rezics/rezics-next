@@ -1,4 +1,4 @@
-/** Independent current Realm/Space binding and read evidence, never publication ownership. */
+/** Independent current Realm binding and read evidence, never publication ownership. */
 export type ScopeEvidenceObservation<A> = Readonly<{
     signature: string;
     anchors: readonly A[];

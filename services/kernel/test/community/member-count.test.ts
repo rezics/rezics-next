@@ -35,11 +35,7 @@ async function command(
 }
 
 async function realm(title: string): Promise<string> {
-  const space = await command('POST', '/v1/spaces', fixture.owner, { title });
-  expect(space.status).toBe(201);
-  const spaceId = ((await space.json()) as { space: { spaceId: string } }).space.spaceId;
   const response = await command('POST', '/v1/realms', fixture.owner, {
-    spaceId,
     title,
     visibility: 'public',
     contextId: fixture.contextId,
@@ -85,7 +81,7 @@ async function insert(realmId: string, accountId = newId(0x1230), at = '2020-01-
 
 test('actual current native Realm memberships produce exact source-version count only after bounded initialization and real removal coverage, with duplicate replay and membership erasure never inventing a decrement', async () => {
   const id = await realm('Native member count');
-  // Explicit owner grants and the Space's follows never supply membership rows.
+  // Explicit owner grants and the Realm's follows never supply membership rows.
   expect(await read(id)).toEqual({ count: 0, version: '0' });
   expect(await read(newId(routeOf(id)!))).toBeNull();
   const path = `/v1/realms/${id}/membership`;

@@ -11,6 +11,7 @@ import { subjectBody } from '../../features/pages/subject-read';
 import { pageRelationProperties, subjectPageTitle, subjectPageType } from '../../features/pages/subject-page-summary';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../../features/pages/route-support';
 import { SubjectHeaderActions } from '../../features/pages/subject-reactions-view';
+import { subjectHref } from '../../subject/subject-href';
 import { SubjectCandidateCuration } from '../../features/pages/curate-view';
 import {
   RatingControlContext,
@@ -214,6 +215,7 @@ export function SubjectOverview({
                 actions={(subject) => (
                   <SubjectHeaderActions
                     id={subject.id}
+                    canonicalHref={subjectHref({ id: subject.id, label: subjectPageTitle(page, locale) }, locale).href}
                     reactions={reactions}
                     locale={locale}
                     publicRecovery={{

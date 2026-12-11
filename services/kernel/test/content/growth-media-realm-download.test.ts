@@ -43,8 +43,7 @@ function historyPopulation(): Population {
     hotPartition,
     hotShare: 1,
     rows({ ordinal, route, partition }) {
-      const spaceId = newId(route);
-      const spaceRevisionId = newId(route);
+
       const realmId = newId(route);
       const realmRevisionId = newId(route);
       const containerId = newId(route);
@@ -52,33 +51,12 @@ function historyPopulation(): Population {
       const reservationRequestId = newId(route);
       const transactionId = newId(route);
       return {
-        'community.space': [
-          {
-            route,
-            space_id: spaceId,
-            state: 'active',
-            head_revision_id: spaceRevisionId,
-            created_at: '2025-01-01T00:00:00.000Z',
-            creator: fixture.governor.accountId,
-          },
-        ],
-        'community.space_revision': [
-          {
-            route,
-            space_id: spaceId,
-            revision_id: spaceRevisionId,
-            predecessor: null,
-            title: `Unrelated Realm history space ${ordinal}`,
-            summary: 'Growth fixture history',
-            created_at: '2025-01-01T00:00:00.000Z',
-            author: fixture.governor.accountId,
-          },
-        ],
+
         'community.realm': [
           {
             route,
             realm_id: realmId,
-            space_id: spaceId,
+
             state: 'active',
             visibility: 'protected',
             context_id: GLOBAL_CONTEXT,

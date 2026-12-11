@@ -50,10 +50,7 @@ async function call(account: Account, method: string, path: string, body?: unkno
 }
 const write = (path: string, body: unknown) => call(editor, 'POST', path, body);
 async function makeRealm() {
-  const space = await write('/v1/spaces', { title: 'Discussion host' });
-  expect(space.status).toBe(201);
   const created = await write('/v1/realms', {
-    spaceId: record(space.body.space).spaceId,
     title: 'Selected readers',
     visibility: 'protected',
     contextId: selected,
@@ -95,12 +92,7 @@ beforeAll(async () => {
   });
   editor = await driver.fixtures.person('editor');
   reader = await driver.fixtures.person('context_thread_reader');
-  await driver.fixtures.grantAccount(editor, [
-    'space:create',
-    'realm:create',
-    'presentation:publish',
-    'presentation:activate',
-  ]);
+  await driver.fixtures.grantAccount(editor, ['realm:create', 'presentation:publish', 'presentation:activate']);
   const context = await write('/v1/contexts', { labels: { en: 'Selected facts' } });
   expect(context.status).toBe(201);
   selected = text(record(context.body.context).id);

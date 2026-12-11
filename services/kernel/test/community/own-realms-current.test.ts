@@ -65,22 +65,12 @@ async function inventory(actor: Account) {
 }
 
 test('current native identity and presentation follow membership completion and revisions', async () => {
-  const spaceResponse = await driver.request({
-    actor: fixture.owner,
-    method: 'POST',
-    path: '/v1/spaces',
-    key: key(),
-    body: { title: 'Inventory host' },
-  });
-  expect(spaceResponse.status).toBe(201);
-  const { space } = await spaceResponse.json();
   const created = await driver.request({
     actor: fixture.owner,
     method: 'POST',
     path: '/v1/realms',
     key: key(),
     body: {
-      spaceId: space.spaceId,
       title: 'Current community',
       summary: 'Current description',
       visibility: 'public',
@@ -113,7 +103,7 @@ test('current native identity and presentation follow membership completion and 
       avatar: { state: 'none', value: null },
       banner: { state: 'none', value: null },
       destination: { kind: 'realm', realmId: realm.realmId },
-      spaceId: space.spaceId,
+
       viewer: { membership: { state: 'member' }, participation: 'allowed' },
       actions: {
         state: 'current',
@@ -128,7 +118,7 @@ test('current native identity and presentation follow membership completion and 
       },
     },
   });
-  expect(first.realmId).not.toBe(first.current.spaceId);
+  expect(first.realmId).toBe(first.current.destination.realmId);
   expect((await inventory(fixture.owner)).items.some((item) => item.realmId === realm.realmId)).toBe(false);
   const updated = await driver.request({
     actor: fixture.owner,
@@ -262,14 +252,14 @@ test('current native identity and presentation follow membership completion and 
   const lifecycle = await driver.request({
     actor: fixture.owner,
     method: 'GET',
-    path: `/v1/spaces/${space.spaceId}/lifecycle`,
+    path: `/v1/realms/${realm.realmId}/lifecycle`,
   });
   expect(lifecycle.status).toBe(200);
   const { container } = await lifecycle.json();
   const removed = await driver.request({
     actor: fixture.owner,
     method: 'POST',
-    path: `/v1/spaces/${space.spaceId}/removal`,
+    path: `/v1/realms/${realm.realmId}/removal`,
     key: key(),
     ifMatch: JSON.stringify(container.headRevisionId),
     body: {

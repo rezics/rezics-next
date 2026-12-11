@@ -1,10 +1,10 @@
 -- migrate:up
+CREATE SCHEMA community;
 
--- Accounts and classification Contexts are external anchors. The Realm shares its Space route.
+-- Accounts and classification Contexts are external anchors. Realm identity owns its partition route.
 CREATE TABLE community.realm (
   route integer NOT NULL CHECK (route BETWEEN 0 AND 65535),
   realm_id uuid NOT NULL,
-  space_id uuid NOT NULL,
   state text NOT NULL CHECK (state = 'active'),
   visibility text NOT NULL CHECK (visibility IN ('public', 'protected')),
   context_id uuid NOT NULL,
@@ -12,10 +12,6 @@ CREATE TABLE community.realm (
   created_at timestamptz NOT NULL,
   creator uuid NOT NULL,
   PRIMARY KEY (route, realm_id),
-  UNIQUE (route, space_id),
-  FOREIGN KEY (route, space_id) REFERENCES community.space (route, space_id),
-  CHECK (realm_id <> space_id),
-  CHECK (route = get_byte(uuid_send(space_id), 10) * 256 + get_byte(uuid_send(space_id), 11)),
   CHECK (route = get_byte(uuid_send(realm_id), 10) * 256 + get_byte(uuid_send(realm_id), 11)),
   CHECK (route = get_byte(uuid_send(head_revision_id), 10) * 256 + get_byte(uuid_send(head_revision_id), 11))
 );
@@ -51,8 +47,8 @@ ALTER TABLE community.realm ADD CONSTRAINT realm_head_revision_fk
 CREATE FUNCTION community.guard_realm() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-  IF ROW(NEW.route, NEW.realm_id, NEW.space_id, NEW.created_at, NEW.creator)
-     IS DISTINCT FROM ROW(OLD.route, OLD.realm_id, OLD.space_id, OLD.created_at, OLD.creator) THEN
+  IF ROW(NEW.route, NEW.realm_id, NEW.created_at, NEW.creator)
+     IS DISTINCT FROM ROW(OLD.route, OLD.realm_id, OLD.created_at, OLD.creator) THEN
     RAISE EXCEPTION 'Realm identity and creation provenance are immutable' USING ERRCODE = '23514';
   END IF;
   RETURN NEW;

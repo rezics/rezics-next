@@ -16,7 +16,6 @@ import { lockErasureFence } from './erasure-fence.ts';
 import { eraseAccountCommunityRecordItem } from './account-erasure-records.ts';
 
 export const PARTY_LOCATOR_TYPES = [
-  'com.rezics.community.space.removed.v1',
   'com.rezics.community.realm.removed.v1',
   'com.rezics.community.realm.ban.v1',
   'com.rezics.community.realm.membership.requested.v1',
@@ -40,7 +39,7 @@ export function createPartyLocatorEffect(pool: Pool, clock: () => Date): Effect 
       const data = event.data as {
         realmId?: string;
         id?: string;
-        kind?: 'space' | 'realm';
+        kind?: 'realm';
         accountId?: string;
         operationId?: string;
         publicationId?: string;

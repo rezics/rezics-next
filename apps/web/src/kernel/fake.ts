@@ -12,6 +12,7 @@ import {
 import platformProfileJson from '@rezics/composition/profiles/platform.json' with { type: 'json' };
 import type { Related, Subject, Summary } from '../subject/types';
 import { demoAgentAccounts, demoAgentSubjects } from './agent-fixtures';
+import { fakeAdmitted } from './fake-admissions';
 import { answerFakeRoute, discoveredRecordings, mergeFakeFixtures } from './fake-modules.ts';
 import defaultFixtures from './fixtures.json' with { type: 'json' };
 import { storyViewerId } from './fake/identities.ts';
@@ -28,7 +29,6 @@ import subjectRecording from './recorded/subject.json';
 import subjectUncoveredRecording from './recorded/subject-uncovered.json';
 import ratingVoteRecording from './recorded/rating-vote.json';
 import subjectReviewThreadsRecording from './recorded/subject-review-threads.json';
-import boardRecording from './recorded/board.json';
 import boardThreadsRecording from './recorded/board-threads.json';
 import threadRecording from './recorded/thread.json';
 import threadPostsRecording from './recorded/thread-posts.json';
@@ -64,19 +64,15 @@ import libraryPublishedLogRecording from './recorded/library-published-log.json'
 import libraryPublishedLogsRecording from './recorded/library-published-logs.json';
 import settingsPreferencesRecording from './recorded/settings-preferences.json';
 import myRealmsRecording from './recorded/my-realms.json';
-import realmBoardsRecording from './recorded/realm-boards.json';
 import realmMemberRecording from './recorded/realm-member.json';
 import realmParticipationRecording from './recorded/realm-participation.json';
 import realmPublicationsRecording from './recorded/realm-publications.json';
 import realmRecording from './recorded/realm.json';
 import realmSubjectsRecording from './recorded/realm-subjects.json';
-import spaceAddressRecording from './recorded/space-address.json';
-import spaceRecording from './recorded/space.json';
-import boardRealmRecording from './recorded/board-realm.json';
+import realmAddressRecording from './recorded/realm-address.json';
 import boardRealmRealmRecording from './recorded/board-realm-realm.json';
 import boardRealmThreadPostsRecording from './recorded/board-realm-thread-posts.json';
 import boardRealmThreadRecording from './recorded/board-realm-thread.json';
-import boardRealmThreadsRecording from './recorded/board-realm-threads.json';
 
 const platformProfile = platformProfileJson as PresentationProfile;
 const platformDigest = profileDigest(platformProfile);
@@ -139,7 +135,6 @@ const reviewFakeRecordings: Record<string, KernelRecording> = {
   subject: subjectRecording,
   'my-realms': myRealmsRecording,
   realm: realmRecording,
-  'realm-boards': realmBoardsRecording,
   'rating-vote': ratingVoteRecording,
   'subject-review-threads': subjectReviewThreadsRecording,
 };
@@ -298,7 +293,7 @@ function libraryRecording(
 }
 
 /**
- * Community reads by path. The Space, its Realm and everything read from the Realm hang off the recorded ids; a
+ * Community reads by path. Realm reads use the recorded identity. A
  * published subject is answered from the recorded subject summaries before the generic subject recording.
  */
 function communityRecording(
@@ -308,18 +303,46 @@ function communityRecording(
 ): KernelRecording | undefined {
   if (method !== 'GET') return undefined;
   if (pathname === '/v1/me/realms') return recordings['my-realms'];
-  const address = /^\/v1\/spaceAddresses\/([^/]+)$/.exec(pathname);
+  const address = /^\/v1\/realmAddresses\/([^/]+)$/.exec(pathname);
   if (address?.[1]) {
-    const recorded = recordings['space-address'];
+    const recorded = recordings['realm-address'];
     return recorded && decodeURIComponent(address[1]) === recorded.address ? recorded : undefined;
   }
-  const space = /^\/v1\/spaces\/([^/]+)$/.exec(pathname);
-  if (space?.[1])
-    return decodeURIComponent(space[1]) === resourceId(recordings.space, 'space', 'spaceId')
-      ? recordings.space
-      : undefined;
-  const realm = /^\/v1\/realms\/([^/]+)(?:\/(publications|members\/me|participation))?$/.exec(pathname);
+  const realm = /^\/v1\/realms\/([^/]+)(?:\/(home|presentation|publications|members\/me|participation))?$/.exec(
+    pathname,
+  );
   if (realm?.[1] && decodeURIComponent(realm[1]) === resourceId(recordings.realm, 'realm', 'realmId')) {
+    const selected = recordings.realm?.realm;
+    if ((realm[2] === 'home' || realm[2] === 'presentation') && isRecord(selected)) {
+      const presentation = {
+        realmId: selected.realmId,
+        contextId: selected.contextId,
+        name: selected.title,
+        description: selected.summary,
+        avatar: { state: 'none', value: null },
+        banner: { state: 'none', value: null },
+        rules: { state: 'none', value: null },
+        members: { state: 'unknown', count: null, version: null },
+      };
+      return realm[2] === 'presentation'
+        ? { status: 200, community: { ...presentation, join: { membership: 'unknown', action: 'sign-in' } } }
+        : {
+            status: 200,
+            realm: {
+              ...selected,
+              ownershipState: 'owned',
+              orphanedAt: null,
+              claimEligibleAt: null,
+              governanceReadOnly: false,
+              presentation: { avatarMediaId: null, bannerMediaId: null, rules: null },
+            },
+            presentation,
+            discussions: { state: 'current', complete: true, pinRevision: '0', threads: [] },
+            publications: { items: [], next: null },
+            viewer: { state: 'anonymous' },
+            actions: { state: 'sign-in' },
+          };
+    }
     const parts: Record<string, string> = {
       publications: 'realm-publications',
       'members/me': 'realm-member',
@@ -337,8 +360,8 @@ function publishedSubject(id: string, recordings: Record<string, KernelRecording
   return isRecord(payload) ? { status: 200, ...payload } : undefined;
 }
 
-/** The reads of the recorded Realm board: the board, its Realm, its threads, and its thread with the posts. */
-function boardRealmRead(
+/** The recorded Realm and conversation used by the Little Prince readers. */
+function littlePrinceConversationRecording(
   method: string,
   pathname: string,
   recordings: Record<string, KernelRecording>,
@@ -360,27 +383,32 @@ function sitemapRecording(
   recordings: Record<string, KernelRecording>,
 ): KernelRecording | undefined {
   if (method !== 'GET') return undefined;
-  const match = /^\/v1\/sitemap\/(threads|realms|spaces)$/.exec(pathname);
-  const type = match?.[1] as 'threads' | 'realms' | 'spaces' | undefined;
+  const match = /^\/v1\/sitemap\/(threads|realms)$/.exec(pathname);
+  const type = match?.[1] as 'threads' | 'realms' | undefined;
   if (!type) return undefined;
-  const sourceName = { threads: 'thread', realms: 'realm', spaces: 'space' } as const;
-  const sourceKey = { threads: 'thread', realms: 'realm', spaces: 'space' } as const;
+  const sourceName = { threads: 'thread', realms: 'realm' } as const;
+  const sourceKey = { threads: 'thread', realms: 'realm' } as const;
   const source = recordings[sourceName[type]]?.[sourceKey[type]];
   if (!isRecord(source)) return { status: 200, items: [], next: null };
-  const id = type === 'realms' ? source.realmId : type === 'spaces' ? source.spaceId : source.id;
+  const id = type === 'realms' ? source.realmId : source.id;
   if (typeof id !== 'string') return { status: 200, items: [], next: null };
   const modified =
-    type === 'realms' || type === 'spaces'
-      ? (source.revisionCreatedAt ?? source.createdAt)
-      : (source.lastActivityAt ?? source.createdAt);
+    type === 'realms' ? (source.revisionCreatedAt ?? source.createdAt) : (source.lastActivityAt ?? source.createdAt);
   const lastModified = typeof modified === 'string' ? modified : undefined;
   const item = {
     id,
     ...(type === 'threads' ? { title: typeof source.title === 'string' ? source.title : null } : {}),
-    ...(type === 'spaces' && typeof source.address === 'string' ? { address: source.address } : {}),
+    ...(type === 'realms'
+      ? {
+          canonicalDestination: {
+            kind: 'realm',
+            realmId: id,
+            address: typeof source.address === 'string' ? source.address : null,
+          },
+        }
+      : {}),
     ...(lastModified === undefined ? {} : { lastModified }),
   };
-  if (type === 'spaces' && typeof item.address !== 'string') return { status: 200, items: [], next: null };
   return { status: 200, items: [item], next: null };
 }
 
@@ -418,7 +446,7 @@ async function selectRecording(
   if (request.method === 'GET' && pathname === `/v1/publication-places/${PAGE_GLOBAL_CONTEXT}/threads`) {
     const query = new URL(request.url).searchParams;
     const page = recordings['board-threads'];
-    if (page && query.get('kind') === 'discussion' && !query.has('audienceId')) {
+    if (page && query.get('kind') === 'discussion') {
       const scope = (rows: unknown) =>
         Array.isArray(rows)
           ? rows
@@ -477,8 +505,8 @@ async function selectRecording(
     return recordings['settings-preferences'];
   const community = communityRecording(request.method, pathname, recordings);
   if (community) return community;
-  const boardRealm = boardRealmRead(request.method, pathname, recordings);
-  if (boardRealm) return boardRealm;
+  const conversation = littlePrinceConversationRecording(request.method, pathname, recordings);
+  if (conversation) return conversation;
   if (request.method === 'GET' && pathname === '/v1/subjects:suggest') {
     const subjects = Array.isArray(recordings.search?.subjects) ? recordings.search.subjects : [];
     return suggestionRead(subjects, request);
@@ -588,11 +616,8 @@ async function selectRecording(
   return Object.values(recordings).find((recording) => recording.query === text && recording.filterType === type);
 }
 
-/** Set before rendering a story to preview its admitted controls. Defaults to closed. */
-let fakeAdmitted: string[] = [];
-export function setFakeAdmitted(admitted: string[]): void {
-  fakeAdmitted = [...admitted];
-}
+export { setFakeAdmitted } from './fake-admissions';
+
 function exposureResponse(request: Request, admitted = fakeAdmitted): Response | undefined {
   if (request.method !== 'GET' || new URL(request.url).pathname !== '/v1/platform/exposure') return;
   return Response.json({ admitted: [...new Set(admitted)].sort() }, { headers: { 'cache-control': 'no-store' } });
@@ -638,14 +663,15 @@ function libraryStoryRecordings(): Record<string, KernelRecording> {
   return JSON.parse(JSON.stringify(recordings).replaceAll(owner, storyViewerId)) as Record<string, KernelRecording>;
 }
 
-/** The Realm board's recordings, with the recorded account standing in for the author of its thread. */
-function boardRealmStoryRecordings(): Record<string, KernelRecording> {
+/** The Realm conversation recordings use the recorded account as the author. */
+function littlePrinceConversationRecordings(): Record<string, KernelRecording> {
   const recordings: Record<string, KernelRecording> = {
-    'board-realm': boardRealmRecording,
     'board-realm-realm': boardRealmRealmRecording,
-    'board-realm-thread': boardRealmThreadRecording,
+    'board-realm-thread': {
+      ...boardRealmThreadRecording,
+      thread: { ...boardRealmThreadRecording.thread, placeId: boardRealmRealmRecording.realm.realmId },
+    },
     'board-realm-thread-posts': boardRealmThreadPostsRecording,
-    'board-realm-threads': boardRealmThreadsRecording,
   };
   const known = accountsRecording.accounts[0]?.id;
   if (!known) return recordings;
@@ -720,7 +746,6 @@ export function createStoryRecordedKernelFetch(): typeof fetch {
     'subject-reactions': subjectReactionsRecording,
     'subject-reaction': subjectReactionRecording,
     'subject-uncovered': subjectUncoveredRecording,
-    board: boardRecording,
     'board-threads': boardThreadsWithActivity(),
     thread: threadRecording,
     'thread-posts': threadPostsRecording,
@@ -744,14 +769,12 @@ export function createStoryRecordedKernelFetch(): typeof fetch {
     'subject-review-threads': subjectReviewThreadsRecording,
     'my-realms': myRealmsRecording,
     realm: realmRecording,
-    'realm-boards': realmBoardsRecording,
     'realm-member': realmMemberRecording,
     'realm-participation': realmParticipationRecording,
     'realm-publications': realmPublicationsRecording,
     'realm-subjects': realmSubjectsRecording,
-    space: spaceRecording,
-    'space-address': spaceAddressRecording,
-    ...boardRealmStoryRecordings(),
+    'realm-address': realmAddressRecording,
+    ...littlePrinceConversationRecordings(),
   });
 }
 
@@ -1141,10 +1164,8 @@ export function createFakeKernelFetch(given: Fixtures, observe?: (call: FakeKern
         return recordedResponse(reviewFakeRecordings['subject-review-threads']!);
     }
     const sitemap = sitemapRecording(request.method, url.pathname, {
-      board: boardRecording,
       thread: threadRecording,
       realm: realmRecording,
-      space: spaceRecording,
     });
     if (sitemap) return recordedResponse(sitemap);
     if (request.method === 'GET' && url.pathname === '/v1/subjects:suggest')

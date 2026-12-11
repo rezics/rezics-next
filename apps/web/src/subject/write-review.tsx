@@ -1,8 +1,8 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRef, useState } from 'react';
-import { readMyRealmsPageForReview } from '../community/space-actions';
-import type { RealmLink } from '../community/space';
+import { readMyRealmsPageForReview } from '../community/realm-actions';
+import type { RealmLink } from '../community/realm-page-model';
 import { m } from '../paraglide/messages.js';
 import { SignInPrompt } from '../threads/composer';
 import { subjectPublicationHref } from '../features/pages/subject-community-navigation';

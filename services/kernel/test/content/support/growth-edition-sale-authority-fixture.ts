@@ -498,21 +498,13 @@ export async function createSaleAuthorityGrowthFixture(templateUrl: string): Pro
       },
       201,
     );
-    const space = await nativeRequest<{ space: { spaceId: string } }>(
-      native,
-      '/v1/spaces',
-      'POST',
-      bearer,
-      { title: 'Edition sale growth space' },
-      201,
-    );
     const realm = await nativeRequest<{ realm: { realmId: string; headRevisionId: string } }>(
       native,
       '/v1/realms',
       'POST',
       bearer,
       {
-        spaceId: space.body.space.spaceId,
+
         title: 'Edition sale growth realm',
         visibility: 'public',
         contextId: GLOBAL_CONTEXT,

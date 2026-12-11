@@ -18,13 +18,13 @@ The current public row shapes are intentionally small:
 | ---------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `library / collection` | `id`, `title`, nullable `description`, native cover/count/presentation, curator and bounded member preview | `/{locale}/collections/{id}`                                                                |
 | `content / review`     | thread `id`, `kind: review`, nullable `title`, optional current author, excerpt and reviewed Subject       | `/{locale}/threads/{id}/{title-slug}` (the ID route uses `thread` when the title is absent) |
-| `community / space`    | `id`, `title`, current `address`, optional summary and Realm title                                         | `/{locale}/spaces/{address}`                                                                |
+| `community / realm`    | `id`, `title`, current `address`, optional summary                                         | `/{locale}/realms/by-address/{address} or /{locale}/realms/{id}`                                                                |
 
 Decision: Search UI uses `library/collection`, `content/review`, and `community/space` public result tags, and
 derives canonical local links from the admitted full key and current owner summary; absent optional text stays absent.
 
 The public row adapter performs no reads, federation, sorting, deduplication or count calculation. It renders only supplied
-public titles, descriptions, excerpts, reviewed-Subject context, Space address and Realm title. Collection rules,
+public titles, descriptions, excerpts, reviewed-Subject context, Realm address and title. Collection rules,
 private membership or facts, review votes, and Realm rank figures are not accepted by the closed public summary schemas.
 Missing current summaries or addresses make the whole page unavailable rather than producing a partial row or preview.
 
@@ -49,7 +49,7 @@ Fixture choice: Extend `search-work-context.test.tsx` through installed `createK
 same-title Work/Release/Recording page plus a replacement response; show current section/value states in the homonym
 story, with separate missing-field and whole-unavailable stories.
 
-The retained default Search path includes ready Collection, review and Space producers in the shared kind
+The retained default Search path includes ready Collection, review and Realm producers in the shared kind
 directory and current-page guard. Collection rows include native public curator/member context; their private
 follow advice uses the mounted current-reader seam described below. These source changes
 do not establish native growth or browser acceptance evidence. Subject and Account rows keep their existing summaries
@@ -61,7 +61,7 @@ Decision: The controlled Search entry interface keeps admitted facts unchanged d
 unavailable native reply as uncertain, and coalesces successful or uncertain overlapping writes into one page refresh.
 
 The general mixed Search host now mounts the controlled entry form and native score view. Release-search and
-concept-browse retain their own hosts. Collection, Review, Space and Account actions stay with their native owners.
+concept-browse retain their own hosts. Collection, Review, Realm and Account actions stay with their native owners.
 The public loader remains public: a mounted signed-in reader obtains a private, no-store POST assembly, never a
 private query-cache entry, URL parameter or public summary field. Share, reload and Back assemble current server facts.
 
@@ -144,16 +144,11 @@ session/exposure/credential/request/locale/source lifetime guard rejects delayed
 The three personal Search files additionally include this envelope in the existing private byte allowance and suppress
 it when the private page lifetime is unavailable; public cards never receive viewer facts. Browser and native broader
 acceptance remains deferred to integration.
-Space rows consume current native presentation and reader-bound `spaceEntries` from the aggregate;
-they issue no detail requests. Native community identity, Space address/summary and carried-Realm
-context remain separate. Avatar absence, withheld media and unavailable/loading-failed media have
-explicit fallbacks. Standalone Spaces are named as standalone. A carried Realm always uses the
-admitted Realm destination, with current entry and rules/admission advice separate from following.
-No carrier is inferred from labels or an address, and no Global destination is substituted.
+Realm rows consume the current public summary and reader-bound `realmEntries` from the aggregate. Public links use
+the supplied Realm identity and optional address. Avatar state controls the existing display fallback. Realm entry,
+membership advice and following each retain their native source and current-reader checks.
 
-Decision: Space following consumes Library’s shared native observation adapter, with exact source
-bindings and a final currentness check; unavailable observations retain explicit unavailable advice.
-Allowed commands call the existing Library Space-follow writer with a final
+Allowed commands call the existing Library Realm follow writer with a final
 expected-reader/credential fence. They never join a Realm. The mounted Search lifetime shares the
 existing no-queue command registry, announces pending/failure, and performs one aggregate refresh
 after settled successful or uncertain commands. Known rejection keeps the current row. Refresh

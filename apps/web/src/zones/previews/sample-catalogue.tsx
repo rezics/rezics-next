@@ -31,6 +31,13 @@ export type SampleCatalogue = {
 
 const pageSize = 12;
 
+export function samplePageWindow<T>(rows: readonly T[], requested: string | null) {
+  const pages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const page = requested && /^[1-9][0-9]{0,5}$/.test(requested) ? Math.min(Number(requested), pages) : 1;
+  const start = (page - 1) * pageSize;
+  return { page, pages, rows: rows.slice(start, start + pageSize) };
+}
+
 export function samplePlatformWorks(works: readonly SampleWork[], platform: Option) {
   const accepted = platform.includes ?? [platform.id];
   return works.filter((work) => work.platforms?.some((id) => accepted.includes(id)));
@@ -51,9 +58,7 @@ function catalogueWindow(catalogue: SampleCatalogue, query: URLSearchParams) {
     return text.includes(needle) && matchesIntent && (!mode || work.modes.includes(mode));
   });
   if (sort === 'title') works.sort((left, right) => left.title.localeCompare(right.title, 'en'));
-  const pages = Math.max(1, Math.ceil(works.length / pageSize));
-  const requested = query.get('page') ?? '';
-  const page = /^[1-9][0-9]{0,5}$/.test(requested) ? Math.min(Number(requested), pages) : 1;
+  const { page, pages, rows } = samplePageWindow(works, query.get('page'));
   const selection = (number = page) => {
     const search = new URLSearchParams();
     if (q) search.set('q', q);
@@ -73,7 +78,7 @@ function catalogueWindow(catalogue: SampleCatalogue, query: URLSearchParams) {
     page,
     pages,
     total: works.length,
-    entries: sampleEntries(works.slice((page - 1) * pageSize, page * pageSize)),
+    entries: sampleEntries(rows),
     selection,
   };
 }

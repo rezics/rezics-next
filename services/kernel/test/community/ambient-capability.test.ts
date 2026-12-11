@@ -33,8 +33,8 @@ describe('Community ambient capability', () => {
     expect(declaration.ambient).toBe(ambient);
     expect(http.ambient).toBe(ambient);
     expect(declaration.work.name).toBe('community');
-    expect(Object.keys(declaration.events())).toContain('com.rezics.community.space-discovery.invalidated.v1');
-    expect(http.viewerResources.map(([type]) => type)).toEqual(['community.realm', 'community.space']);
+    expect(Object.keys(declaration.events())).toContain('com.rezics.community.realm-discovery.invalidated.v1');
+    expect(http.viewerResources.map(([type]) => type)).toEqual(['community.realm']);
   });
 
   test('a supplied deadline clock closes a publication read before any database access', async () => {

@@ -10,8 +10,8 @@ import { checkInSubjectFromInput, checkInSubjectInputLimit } from './address';
 import { CheckInXpHistory, checkInXpHistoryKey } from './history';
 import {
   readCheckIn,
-  readCheckInSpace,
-  readCheckInSpaces,
+  readCheckInRealm,
+  readCheckInRealms,
   submitCheckIn,
   type CheckInAction,
   type CheckInScope,
@@ -145,7 +145,7 @@ function ScopePanel({
                     {m.checkin_subject()}
                   </label>
                   <p id={subjectHint} className="text-sm text-muted-foreground">
-                    {m.checkin_subject_hint()} {scope.kind === 'space' && m.checkin_space_subject_hint()}
+                    {m.checkin_subject_hint()} {scope.kind === 'realm' && m.checkin_realm_subject_hint()}
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <input
@@ -207,17 +207,17 @@ function ScopePanel({
   );
 }
 
-function CheckInScopes({ viewer, preselectedSpaceId }: { viewer: Viewer; preselectedSpaceId: string | undefined }) {
+function CheckInScopes({ viewer, preselectedRealmId }: { viewer: Viewer; preselectedRealmId: string | undefined }) {
   const heading = useId();
   const selectId = useId();
-  const [selected, select] = useState(preselectedSpaceId ?? '');
+  const [selected, select] = useState(preselectedRealmId ?? '');
   const [historyScope, setHistoryScope] = useState<string | null>(null);
   const [cursors, setCursors] = useState<string[]>([]);
   const cursor = cursors.at(-1);
   const query = useQuery({
     ...personalRead,
-    queryKey: ['check-in-spaces', viewer.observation.subject, viewer.observation.id, cursor],
-    queryFn: ({ signal }) => readCheckInSpaces({ data: { subject: viewer.observation.subject, cursor }, signal }),
+    queryKey: ['check-in-realms', viewer.observation.subject, viewer.observation.id, cursor],
+    queryFn: ({ signal }) => readCheckInRealms({ data: { subject: viewer.observation.subject, cursor }, signal }),
     gcTime: 0,
     retry: false,
     refetchOnWindowFocus: 'always',
@@ -227,10 +227,10 @@ function CheckInScopes({ viewer, preselectedSpaceId }: { viewer: Viewer; presele
     viewer.current() && !query.isFetching && !query.isError && query.data?.kind === 'ready' ? query.data : null;
   const preselection = useQuery({
     ...personalRead,
-    queryKey: ['check-in-space', viewer.observation.subject, viewer.observation.id, preselectedSpaceId],
-    queryFn: preselectedSpaceId
+    queryKey: ['check-in-space', viewer.observation.subject, viewer.observation.id, preselectedRealmId],
+    queryFn: preselectedRealmId
       ? ({ signal }) =>
-          readCheckInSpace({ data: { subject: viewer.observation.subject, spaceId: preselectedSpaceId }, signal })
+          readCheckInRealm({ data: { subject: viewer.observation.subject, realmId: preselectedRealmId }, signal })
       : skipToken,
     gcTime: 0,
     retry: false,
@@ -238,27 +238,27 @@ function CheckInScopes({ viewer, preselectedSpaceId }: { viewer: Viewer; presele
     refetchOnReconnect: 'always',
   });
   const preselected =
-    preselectedSpaceId &&
+    preselectedRealmId &&
     viewer.current() &&
     !preselection.isFetching &&
     !preselection.isError &&
     preselection.data?.kind === 'ready' &&
-    preselection.data.space.id === preselectedSpaceId
-      ? preselection.data.space
+    preselection.data.realm.id === preselectedRealmId
+      ? preselection.data.realm
       : null;
-  const pageSpaces = page?.spaces.filter((space) => space.id !== preselectedSpaceId) ?? [];
-  const spaces = preselected ? [preselected, ...pageSpaces] : pageSpaces;
+  const pageRealms = page?.realms.filter((realm) => realm.id !== preselectedRealmId) ?? [];
+  const realms = preselected ? [preselected, ...pageRealms] : pageRealms;
   const next = page?.next;
-  const currentSpace = spaces.find((space) => space.id === selected);
-  function selectSpace(spaceId: string) {
-    select(spaceId);
+  const currentRealm = realms.find((realm) => realm.id === selected);
+  function selectRealm(realmId: string) {
+    select(realmId);
     setHistoryScope((active) => (active === 'global' ? active : null));
   }
   function toggleHistory(scopeId: string) {
     setHistoryScope((active) => (active === scopeId ? null : scopeId));
   }
   function showPage(next: string[]) {
-    selectSpace('');
+    selectRealm('');
     setCursors(next);
   }
   return (
@@ -273,9 +273,9 @@ function CheckInScopes({ viewer, preselectedSpaceId }: { viewer: Viewer; presele
       <div className="min-w-0 space-y-4">
         <section aria-labelledby={heading} className="space-y-3">
           <h2 id={heading} className="text-lg font-semibold">
-            {m.checkin_space()}
+            {m.checkin_realm()}
           </h2>
-          {selected === preselectedSpaceId && !preselected && (
+          {selected === preselectedRealmId && !preselected && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <p role="status">
                 {preselection.isPending || preselection.isFetching
@@ -291,21 +291,21 @@ function CheckInScopes({ viewer, preselectedSpaceId }: { viewer: Viewer; presele
               )}
             </div>
           )}
-          {spaces.length ? (
+          {realms.length ? (
             <div className="space-y-2">
               <label htmlFor={selectId} className="block text-sm font-medium">
-                {m.checkin_space_label()}
+                {m.checkin_realm_label()}
               </label>
               <select
                 id={selectId}
-                value={currentSpace?.id ?? ''}
-                onChange={(event) => selectSpace(event.currentTarget.value)}
+                value={currentRealm?.id ?? ''}
+                onChange={(event) => selectRealm(event.currentTarget.value)}
                 className="min-h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm"
               >
-                <option value="">{m.checkin_space_choose()}</option>
-                {spaces.map((space) => (
-                  <option key={space.id} value={space.id}>
-                    {space.name}
+                <option value="">{m.checkin_realm_choose()}</option>
+                {realms.map((realm) => (
+                  <option key={realm.id} value={realm.id}>
+                    {realm.name}
                   </option>
                 ))}
               </select>
@@ -316,7 +316,7 @@ function CheckInScopes({ viewer, preselectedSpaceId }: { viewer: Viewer; presele
                 {query.isPending || query.isFetching
                   ? m.checkin_scope_loading()
                   : page
-                    ? m.checkin_no_spaces()
+                    ? m.checkin_no_realms()
                     : m.checkin_unavailable()}
               </p>
               {!page &&
@@ -325,7 +325,7 @@ function CheckInScopes({ viewer, preselectedSpaceId }: { viewer: Viewer; presele
                 query.data?.kind !== 'denied' &&
                 (query.data?.kind === 'restart' ? (
                   <Button size="sm" type="button" variant="outline" onClick={() => showPage([])}>
-                    {m.checkin_restart_spaces()}
+                    {m.checkin_restart_realms()}
                   </Button>
                 ) : (
                   <Button size="sm" type="button" variant="outline" onClick={() => void query.refetch()}>
@@ -338,25 +338,25 @@ function CheckInScopes({ viewer, preselectedSpaceId }: { viewer: Viewer; presele
             <div className="flex flex-wrap gap-2">
               {cursors.length > 0 && (
                 <Button size="sm" type="button" variant="outline" onClick={() => showPage(cursors.slice(0, -1))}>
-                  {m.checkin_previous_spaces()}
+                  {m.checkin_previous_realms()}
                 </Button>
               )}
               {next && (
                 <Button size="sm" type="button" variant="outline" onClick={() => showPage([...cursors, next])}>
-                  {m.checkin_next_spaces()}
+                  {m.checkin_next_realms()}
                 </Button>
               )}
             </div>
           )}
         </section>
-        {currentSpace && (
+        {currentRealm && (
           <ScopePanel
-            key={currentSpace.id}
-            title={currentSpace.name}
-            scope={{ kind: 'space', spaceId: currentSpace.id }}
+            key={currentRealm.id}
+            title={currentRealm.name}
+            scope={{ kind: 'realm', realmId: currentRealm.id }}
             viewer={viewer}
-            historyOpen={historyScope === currentSpace.id}
-            onToggleHistory={() => toggleHistory(currentSpace.id)}
+            historyOpen={historyScope === currentRealm.id}
+            onToggleHistory={() => toggleHistory(currentRealm.id)}
           />
         )}
       </div>
@@ -364,7 +364,7 @@ function CheckInScopes({ viewer, preselectedSpaceId }: { viewer: Viewer; presele
   );
 }
 
-export function CheckInCurrent({ preselectedSpaceId }: { preselectedSpaceId?: string | undefined }) {
+export function CheckInCurrent({ preselectedRealmId }: { preselectedRealmId?: string | undefined }) {
   const queryClient = useQueryClient();
   const owner = browserObservation(queryClient);
   const snapshot = useSyncExternalStore(owner.subscribe, owner.getSnapshot, owner.getServerSnapshot);
@@ -379,8 +379,8 @@ export function CheckInCurrent({ preselectedSpaceId }: { preselectedSpaceId?: st
       </header>
       {observation ? (
         <CheckInScopes
-          key={`${observation.subject}:${observation.id}:${preselectedSpaceId ?? ''}`}
-          preselectedSpaceId={preselectedSpaceId}
+          key={`${observation.subject}:${observation.id}:${preselectedRealmId ?? ''}`}
+          preselectedRealmId={preselectedRealmId}
           viewer={{ observation, csrfToken: session.csrfToken, current: () => owner.getSnapshot() === snapshot }}
         />
       ) : (

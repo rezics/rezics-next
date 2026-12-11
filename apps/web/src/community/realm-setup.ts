@@ -1,0 +1,191 @@
+import type { KernelClient } from '@rezics/client';
+import { pickText } from '@rezics/composition';
+import * as v from 'valibot';
+
+const id = v.pipe(v.string(), v.uuid());
+const title = v.pipe(v.string(), v.minLength(1), v.maxLength(1024));
+const summary = v.pipe(v.string(), v.maxLength(4096));
+const visibility = v.picklist(['public', 'protected']);
+const common = { key: id };
+export const setupCommandSchema = v.variant('step', [
+  v.strictObject({
+    ...common,
+    step: v.literal('address'),
+    realmId: id,
+    head: id,
+    address: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
+  }),
+  v.strictObject({ ...common, step: v.literal('realm'), title, summary, visibility, contextId: id }),
+  v.strictObject({
+    ...common,
+    step: v.literal('settings'),
+    realmId: id,
+    head: id,
+    title,
+    summary,
+    visibility,
+    contextId: id,
+  }),
+]);
+export type SetupCommand = v.InferOutput<typeof setupCommandSchema>;
+export type SetupDraftCommand = SetupCommand extends infer C
+  ? C extends SetupCommand
+    ? Omit<C, 'key'>
+    : never
+  : never;
+export type SetupRealm = {
+  id: string;
+  head: string;
+  title: string;
+  summary: string;
+  address: string | null;
+  visibility: 'public' | 'protected';
+  contextId: string;
+};
+export type SetupFailure = {
+  kind: 'failure';
+  reason: 'conflict' | 'denied' | 'invalid' | 'unavailable';
+  status: number;
+  /** Actual reader from the same prepared request; absent on local and standalone results. */
+  reader?: SetupReaderProvenance;
+};
+/** A browser may compare a server read with its current subject without receiving credentials. */
+export type SetupReaderProvenance = { kind: 'session'; subject: string } | { kind: 'unbound' };
+export function setupReaderMatches(reader: SetupReaderProvenance | undefined, expectedSubject: string | null): boolean {
+  return reader?.kind === 'session' && !!expectedSubject && reader.subject === expectedSubject;
+}
+export type SetupResult = SetupFailure | { kind: 'realm'; realm: SetupRealm };
+export type SetupSnapshot = {
+  kind: 'ready';
+  realm: SetupRealm | null;
+  permitted: { address: boolean; settings: boolean };
+  /** Additive, serializable provenance supplied by the setup server wrappers. */
+  reader?: SetupReaderProvenance;
+};
+
+export function applySetupResult(snapshot: SetupSnapshot, result: SetupResult): SetupSnapshot {
+  return result.kind === 'realm' ? { ...snapshot, realm: result.realm } : snapshot;
+}
+export type SetupChoice = { id: string; label: string; reader?: SetupReaderProvenance };
+export const setupReadSchema = v.strictObject({ realmId: v.optional(id) });
+export const setupChoiceSchema = v.strictObject({ id, kind: v.literal('context') });
+type Auth = { headers: { authorization: string } };
+type Response<T> = { data: T | null; error: unknown; status: number };
+
+function failure(status: number): SetupFailure {
+  return {
+    kind: 'failure',
+    status,
+    reason:
+      status === 409 || status === 412
+        ? 'conflict'
+        : status === 401 || status === 403 || status === 404
+          ? 'denied'
+          : status >= 400 && status < 500
+            ? 'invalid'
+            : 'unavailable',
+  };
+}
+function read<T>(result: Response<T>): T | SetupFailure {
+  return result.error || !result.data || result.status >= 400 ? failure(result.status) : result.data;
+}
+function failed(value: unknown): value is SetupFailure {
+  return typeof value === 'object' && value !== null && 'kind' in value && value.kind === 'failure';
+}
+type RealmWire = NonNullable<Awaited<ReturnType<KernelClient['realms']['post']>>['data']>['realm'];
+function realmOf(realm: RealmWire): SetupRealm {
+  return {
+    id: realm.realmId,
+    head: realm.headRevisionId,
+    title: realm.title,
+    summary: realm.summary,
+    address: realm.address,
+    visibility: realm.visibility,
+    contextId: realm.contextId,
+  };
+}
+
+/** Receipt retries keep the complete original command, including its expected head. */
+export function setupAttempt(previous: SetupCommand | null, draft: SetupDraftCommand, key: string): SetupCommand {
+  return previous ?? Object.freeze({ ...draft, key });
+}
+/** A definite refusal permits editing; an ambiguous outcome must first replay the saved request. */
+export function retainSetupAttempt(result: SetupResult): boolean {
+  return result.kind === 'failure' && result.reason === 'unavailable';
+}
+
+export async function commandSetup(
+  client: KernelClient,
+  authorization: string,
+  command: SetupCommand,
+): Promise<SetupResult> {
+  const headers = { authorization, 'idempotency-key': JSON.stringify(command.key) };
+  const match = { headers: { ...headers, 'if-match': 'head' in command ? JSON.stringify(command.head) : '' } };
+  switch (command.step) {
+    case 'address': {
+      const data = read(
+        await client.realms({ realmId: command.realmId }).address.put({ address: command.address }, match),
+      );
+      return failed(data) ? data : { kind: 'realm', realm: realmOf(data.realm) };
+    }
+    case 'realm': {
+      const { title, summary, visibility, contextId } = command;
+      const data = read(await client.realms.post({ title, summary, visibility, contextId }, { headers }));
+      return failed(data) ? data : { kind: 'realm', realm: realmOf(data.realm) };
+    }
+    case 'settings': {
+      const { title, summary, visibility, contextId } = command;
+      const data = read(
+        await client.realms({ realmId: command.realmId }).patch({ title, summary, visibility, contextId }, match),
+      );
+      return failed(data) ? data : { kind: 'realm', realm: realmOf(data.realm) };
+    }
+  }
+}
+
+/** One Realm point read and one current-action batch. */
+export async function readSetup(
+  client: KernelClient,
+  authorization: string,
+  realmId?: string,
+): Promise<SetupSnapshot | SetupFailure> {
+  const auth: Auth = { headers: { authorization } };
+  if (!realmId)
+    return {
+      kind: 'ready',
+      realm: null,
+      permitted: { address: false, settings: false },
+    };
+  const realmData = read(await client.realms({ realmId }).get(auth));
+  if (failed(realmData)) return realmData;
+  const realm = realmOf(realmData.realm);
+  if (realm.id !== realmId) return failure(503);
+  const data = read(await client.viewerActions.post({ resources: [{ type: 'community.realm', id: realmId }] }, auth));
+  if (failed(data)) return data;
+  const permits = (operation: string) =>
+    data.resources.some(
+      (resource) =>
+        resource.id === realmId &&
+        'viewerActions' in resource &&
+        resource.viewerActions.some((action) => action.operations.includes(operation)),
+    );
+  return {
+    kind: 'ready',
+    realm,
+    permitted: { address: permits('realm_address.change'), settings: permits('realm.update') },
+  };
+}
+
+/** Resolve one existing selection. The write revalidates current readability. */
+export async function readSetupChoice(
+  client: KernelClient,
+  authorization: string,
+  input: v.InferOutput<typeof setupChoiceSchema>,
+  locale = 'en',
+): Promise<SetupChoice | SetupFailure> {
+  const auth: Auth = { headers: { authorization } };
+  const data = read(await client.contexts({ id: input.id }).get(auth));
+  return failed(data)
+    ? data
+    : { id: data.context.id, label: pickText(data.context.labels, locale).text || data.context.id };
+}

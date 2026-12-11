@@ -25,15 +25,10 @@ test('spoiler control is an icon text button, outside subject values', async () 
   expect(values).not.toMatch(/<dt[^>]*>[\s\S]*spoilerShow/);
 });
 
-test('reactions and the subject menu share a top-right row; library actions are grouped under the title', async () => {
+test('the Subject header binds its resource menu and keeps Library actions together', async () => {
   const [actions, data] = await Promise.all([source('subject-reactions-view.tsx'), source('data.tsx')]);
-  expect(actions).toMatch(/data-slot="subject-header-actions"[\s\S]*?ThreadReactions[\s\S]*?PostActions/);
+  expect(actions).toMatch(/<ResourceMoreActions\s+target=\{\{ kind: 'subject', id \}\}\s+canonicalHref=/);
   expect(actions).toMatch(/data-slot="subject-library-actions"[\s\S]*?children/);
-  expect(actions).toMatch(/className="[^"]*sm:col-start-2 sm:row-start-1"[^>]*data-slot="subject-header-actions"/);
-  expect(actions).toMatch(/className="[^"]*sm:col-start-1 sm:row-start-2"[^>]*data-slot="subject-library-actions"/);
-  expect(data).toMatch(
-    /data-slot="subject-primary-actions"[\s\S]*?className="col-span-full grid min-w-0 grid-cols-1[^\"]*sm:grid-cols-\[minmax\(0,1fr\)_auto\]/,
-  );
   expect(data).toMatch(/\{options\.headerActions\}/);
 });
 

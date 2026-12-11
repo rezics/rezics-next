@@ -76,13 +76,9 @@ export async function growthEditionPublicationFixture() {
       }),
       201,
     );
-    const space = await checked<{ space: { spaceId: string } }>(
-      call('/v1/spaces', 'POST', { title: 'Edition home' }),
-      201,
-    );
     const realm = await checked<{ realm: { realmId: string; headRevisionId: string } }>(
       call('/v1/realms', 'POST', {
-        spaceId: space.space.spaceId,
+
         title: 'Edition realm',
         visibility: 'public',
         contextId: GLOBAL_CONTEXT,

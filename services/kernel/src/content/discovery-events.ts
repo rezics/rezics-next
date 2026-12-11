@@ -8,7 +8,7 @@ export const DISCOVERY_EVENTS = {
     {
       realmId: id,
       realmEpoch: version,
-      spaceId: id,
+
       boardId: id,
       threadId: id,
       sourceRoute: Type.Integer({ minimum: 0, maximum: 65535 }),

@@ -661,17 +661,13 @@ export async function buildBoardAndThreads(
   const { system } = resources;
   const otherId = resources.accountIds.unrelated;
   const authorId = resources.accountIds.author;
-  const { space } = await setupRequest<{ space: { spaceId: string } }>(resources, 'unrelated', 'POST', '/v1/spaces', {
-    title: 'Erasure fixture space',
-    summary: '',
-  });
   const { realm } = await setupRequest<{ realm: { realmId: string; headRevisionId: string } }>(
     resources,
     'unrelated',
     'POST',
     '/v1/realms',
     {
-      spaceId: space.spaceId,
+
       title: 'Erasure fixture realm',
       summary: '',
       visibility: 'public',

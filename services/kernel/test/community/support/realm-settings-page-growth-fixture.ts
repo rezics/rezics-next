@@ -148,8 +148,6 @@ export async function settingsPageGrowthFixture() {
       (await f.db.admin.query(`SELECT * FROM ${table} WHERE route=$1 AND ${column}=$2`, [at, id])).rows[0]!;
     const realm = await row('community.realm', 'realm_id', s.realmId);
     const revision = await row('community.realm_revision', 'revision_id', s.head);
-    const space = await row('community.space', 'space_id', s.spaceId);
-    const spaceRevision = await row('community.space_revision', 'revision_id', space.head_revision_id);
     const postRoute = routeOf(s.postId)!;
     const postRevision = await row('content.revision', 'revision_id', s.postHead, postRoute);
     const selectedMediaId = s.presentation.avatarMediaId;
@@ -225,13 +223,9 @@ export async function settingsPageGrowthFixture() {
           };
         }
         if (axis === 'unrelated-realms') {
-          const realmId = newId(route),
-            spaceId = newId(route),
-            head = newId(route);
+          const realmId = newId(route);
           return {
-            'community.space': [{ ...space, space_id: spaceId, head_revision_id: head }],
-            'community.space_revision': [{ ...spaceRevision, space_id: spaceId, revision_id: head, predecessor: null }],
-            'community.realm': [{ ...realm, realm_id: realmId, space_id: spaceId, head_revision_id: revisionId }],
+            'community.realm': [{ ...realm, realm_id: realmId, head_revision_id: revisionId }],
             'community.realm_revision': [
               { ...revision, realm_id: realmId, revision_id: revisionId, predecessor: null, presentation: empty },
             ],
@@ -429,11 +423,7 @@ function responseBytes(response: Response, body: string) {
  * equality remains a residual check when PostgreSQL chooses the two-column PK. */
 export function assertSettingsSourcePrefixes(capture: Capture, axis: Axis) {
   const relations =
-    axis === 'unrelated-realms'
-      ? ['realm_revision', 'space_revision']
-      : axis === 'realm-revisions'
-        ? ['realm_revision']
-        : ['revision'];
+    axis === 'unrelated-realms' ? ['realm_revision'] : axis === 'realm-revisions' ? ['realm_revision'] : ['revision'];
   const schema = axis === 'rules-revisions' ? 'content' : 'community';
   let checked = 0;
   for (const document of capture.plans)
