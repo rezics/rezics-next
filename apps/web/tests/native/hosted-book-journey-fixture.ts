@@ -90,8 +90,20 @@ function digest(body: DocumentSnapshot): string {
     .digest('hex');
 }
 
+// Each isolated stack owns one native Global grant. Every Book still requires
+// a fresh authenticated Subject command under the actor's current authority.
+const workPlaces = new WeakMap<NativeWebStack, ReturnType<typeof createPublishAttachmentWorkPlace>>();
+
 async function createJourneySubject(stack: NativeWebStack, label: string) {
-  const { placeId } = await createPublishAttachmentWorkPlace(stack);
+  let current = workPlaces.get(stack);
+  if (!current) {
+    current = createPublishAttachmentWorkPlace(stack).catch((error) => {
+      workPlaces.delete(stack);
+      throw error;
+    });
+    workPlaces.set(stack, current);
+  }
+  const { placeId } = await current;
   const credential = await stack.authPersona('alice');
   const author = nativeKernelClient(stack, 'alice', credential.authorization);
   const memberCredential = await stack.authPersona('bob');

@@ -73,6 +73,16 @@ nativeTest(
       result = await semanticFirstPublicCases(session)
         .find((item) => item.id === 'generic-creation')!
         .run();
+      console.info(
+        'book-create',
+        JSON.stringify({
+          status: result.status,
+          elapsedMs: result.ms,
+          commands: result.commands?.length,
+          pages: result.pages?.length,
+          transition: result.failure?.transition,
+        }),
+      );
       stage = 'completed';
       if (result.status !== 'Passing') throw new Error(result.failure?.actual ?? 'Original generic Book case failed');
     } finally {
