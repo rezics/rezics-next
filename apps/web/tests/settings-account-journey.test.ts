@@ -7,7 +7,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { AccountSafetyCard } from '../src/settings/account-safety';
 import { accountSafetyLinks, securityHrefFromIssuer } from '../src/settings/account-safety-links';
-import { SectionsNavigation, settingsSections } from '../src/settings/sections-navigation';
+import { SectionsNavigation, selectedSettingsSection, settingsSections } from '../src/settings/sections-navigation';
 import { csrfTokenFromRequest, csrfTokenMatches, isAllowedSiteOrigin, newCsrfToken } from '../src/session/csrf';
 import { createKernelClient } from '@rezics/client';
 import type { SessionEnv } from '../src/session/client';
@@ -30,17 +30,25 @@ test('Phone and desktop users can navigate directly to every available settings 
   const html = renderToStaticMarkup(performanceAmbientTree(createElement(SectionsNavigation, { sections })));
   expect(hrefs(html)).toEqual([
     '#reading',
+    '#display',
     '#search',
-    '#watches',
     '#notifications',
-    '#privacy',
-    '#verification',
+    '#watches',
     '#profile',
     '#public-activity',
+    '#privacy',
     '#account',
+    '#verification',
   ]);
-  // The same ordinary anchors are present at both widths, before JavaScript handles any click.
-  expect(html).not.toContain('hidden');
+  expect(html.match(/<ul aria-label=/g)).toHaveLength(4);
+  expect(html.match(/aria-current="location"/g)).toHaveLength(1);
+  expect(html).not.toContain(' hidden=""');
+  for (const section of sections) {
+    expect(selectedSettingsSection(sections, section.id, true)).toBe(section);
+  }
+  expect(selectedSettingsSection(sections, '', true).id).toBe('account');
+  expect(selectedSettingsSection(sections, 'account-tools', false).id).toBe('account');
+  expect(selectedSettingsSection(sections, 'unknown', false).id).toBe('reading');
   expect(html).not.toContain('role="tab"');
   expect(html).not.toContain('role="menu"');
   const closed = settingsSections({
@@ -50,9 +58,20 @@ test('Phone and desktop users can navigate directly to every available settings 
     readingState: 'closed',
   });
   const pending = renderToStaticMarkup(
-    performanceAmbientTree(createElement(SectionsNavigation, { sections: closed, pending: true })),
+    performanceAmbientTree(createElement(SectionsNavigation, { sections: closed, admission: 'unknown' })),
   );
-  expect(hrefs(pending)).toEqual(['#reading', '#search', '#watches', '#profile', '#public-activity', '#account']);
+  expect(hrefs(pending)).toEqual([
+    '#reading',
+    '#display',
+    '#search',
+    '#watches',
+    '#profile',
+    '#public-activity',
+    '#account',
+  ]);
+  for (const id of ['privacy', 'notifications', 'verification']) {
+    expect(selectedSettingsSection(closed, id, false).id).toBe('reading');
+  }
   expect(pending).toContain('role="status"');
   expect(closed[0]?.status).toBeTruthy();
   for (const readingState of ['preparing', 'unavailable'] as const) {

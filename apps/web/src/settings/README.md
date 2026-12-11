@@ -1,5 +1,29 @@
 # Settings
 
+## Personal settings navigation
+
+The guarded route shows the established account ID and binds one [shell workspace](../shell/README.md#current-workspace-navigation).
+The desktop rail and phone Menu share grouped links and a return to Accounts. On phones the section button opens
+that same Menu. The navigation host can close or change size without owning an editor or issuing a personal read.
+
+An admitted fragment selects one panel. Reading is the default for unknown or unavailable sections.
+`#account-tools` opens Account. An explicit section takes precedence over a query-only managed detail.
+The server cannot see a fragment, so its local links target only sections in the HTML. Reading, native notification
+forms when available, Auth security and POST sign-out work with the existing script-free constraints.
+Hydration applies the fragment without router scrolling. Keyboard section changes focus the visited field or
+heading. Pointer changes leave focus management to the initiating control.
+
+Visited panels stay mounted, hidden and inert for the same viewer. Back and Forward preserve drafts, unresolved
+original commands and failed requests. Withdrawing admission removes the affected panel. A retired session removes
+the private navigation, identity and all its panels. The shell never receives account data for navigation state.
+
+The [Accounts directory](../accounts/management/pages.tsx) owns organization and responsibility lists.
+Personal Account opens no inventory. Direct `?managedAccount=` destinations still check their own target and
+return to the localized directory with the remaining query context. Account security opens the configured Auth
+destination. Payment methods, contribution progress and withdrawn proposals keep their own access checks.
+
+## Settings capabilities
+
 Search settings exposes the Search owner's browser preference for query operators. It defaults to enabled
 and is available in signed-in, signed-out and session-recovery Settings.
 
@@ -347,12 +371,10 @@ navigation observations, including when that older feed fails. Native restrictio
 
 Directory identities, membership roles and responsibility holds supply no detail admission. Settings consumes the native current-viewer and per-row navigation observations: only admitted disclosed rows link to detail. A direct selection reads the native management endpoint without fetching the directory; that endpoint independently enforces current viewer and target authorization. The installed client declarations are published only by the official Kernel emitter.
 
-**Decision:** A directory detail link requires the native admitted navigation observation. Returning removes only `managedAccount`, preserves locale and query context, retains at most the current page per feed for the same current viewer, and focuses the originating row or its feed heading if that row is no longer present.
-
-The Settings account panel keeps a visited directory reader mounted but hidden and inert during a detail selection;
-returning uses the router and reuses its current pages, exact failed requests, deadlines and eight predecessor
-coordinates. A direct detail selection does not start a directory read to infer admission. Session, credential or
-client replacement still retires that retained reader while hidden. Keyboard return restores the originating admitted row, or its feed heading when that row is absent; pointer return leaves focus alone. A newer cross-feed observation retires older navigation admission while retaining each feed’s bounded rows and exact recovery coordinates.
+The isolated inventory reader retains one page per feed, exact failed requests, deadlines and eight predecessor
+coordinates while hidden. Session, credential or client replacement retires that reader. Keyboard return restores
+the originating admitted row or its feed heading when absent. A newer cross-feed observation retires older
+navigation admission while retaining each feed’s bounded rows and exact recovery coordinates.
 
 The Account card reads the current identity from the managed session and keeps rename advice in its separate native profile and viewer-actions read. Security, rename and deletion handoffs use only fixed Auth-owned paths from trusted issuer configuration; they do not grant a destructive command. An unavailable or denied read stays visible until deliberate reload, and native sign-out keeps ordinary POST/redirect behavior with explicit reload recovery and no automatic replay.
 
