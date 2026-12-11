@@ -6141,6 +6141,20 @@ in addition to the admission refusals. The trace measures the
 covered primary Detail groups and first-page Search grants. It
 leaves the additional time unattributed at the SQL or runtime-stage level.
 
+The partial offers establish that both neighboring operations can
+independently saturate shared admission. Search has the larger
+measured effect on Detail even with empty publication queues.
+Its first-page grants average only 3.54 concurrent permits,
+while the measured Detail holder more than doubles in duration.
+Increase useful work per permit by reducing native first-page
+capture and FINAL cost and shortening Detail holder residence.
+Create needs shorter admitted home transactions and independently
+valid replay and publication. Increasing queue storage can
+retain more waiting work. The matched policy trial already
+shows that redistribution alone can reduce overall goodput.
+[Search phase timings](#attribute-paid-book-search-phases-to-native-work) ·
+[Queue policy comparison](#search-and-create-under-shared-native-admission)
+
 The Create offer acknowledged 106 durable writes, including the
 20 late successes. Both physical indexes contained all 106
 documents and the replay matched the original response. During
