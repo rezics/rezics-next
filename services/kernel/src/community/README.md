@@ -157,9 +157,13 @@ publication and source gates are rechecked before serialization. Unavailable aut
 native error. A removed container never falls back to Global, and classification keeps its Context pointer.
 
 **Implementation.** `discovery.ts` installs the bounded signed page reader, `discovery-projection.ts` consumes
-at most 50 committed source records per step, and `discovery-expiry.ts` consumes at most 50 indexed due keys. Each
-source record uses its own aggregate command, with at most 31 board buckets. The designated derived anchor is route
-0, partition 0; it has a publication epoch advanced on source epoch changes. Current and final native owner reads
+at most 50 committed source records per step, and `discovery-expiry.ts` consumes at most 50 indexed due keys.
+The [source page](./discovery-source-changes.sql) seeks and orders by the numeric generation in the
+`(route, realm_id, generation)` primary key. Decimal strings carry the exact frontier between calls. The
+[native pagination test](../../test/community/discovery-source.test.ts) follows 101 visibility changes across
+three pages and checks every predecessor. Each source record uses its own aggregate command with at most 31
+board buckets. The designated derived anchor is route 0, partition 0. Its publication epoch advances on source
+epoch changes. Current and final native owner reads
 use anonymous batched Access decisions and independent Realm source gates, never the requesting bearer's grants.
 Original board buckets remain separate from board publication, so restoring a board never changes a start's day.
 Original qualification establishes the published-board baseline until a committed board fact overrides it. Derived
