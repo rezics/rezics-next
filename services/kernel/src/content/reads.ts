@@ -3156,7 +3156,7 @@ async function publishedPostChains(
 }
 
 /** Guests have no personal benefit. The ordinary Access page formula can
- * decide the same Thread and every distinct Post on this reopened snapshot. */
+ * decide every distinct Post on the authorized Thread snapshot. */
 async function guestPublishedPosts(
   client: AccessClient,
   actor: Actor,
@@ -3164,23 +3164,20 @@ async function guestPublishedPosts(
   chains: readonly PublishedPostChain[],
 ): Promise<PublishedPostChain[]> {
   if (!chains.length) return [];
-  const allowed = async (kind: 'thread' | 'post', rows: readonly Row[]) => {
-    const eligible = new Map(
-      rows.map((row) => [row.id, contentFloor(row, false, false, false, row.revision_restriction)]),
-    );
-    const current = await decisions.decide(client, {
-      action: `${kind}:read`,
-      resourceType: `content.${kind}`,
-      ids: rows.map(({ id }) => id),
-      eligibility: async (_client, ids) => Object.fromEntries(ids.map((id) => [id, eligible.get(id) === true])),
-    });
-    return new Set(rows.filter((row) => decisionAllowed(row, current[row.id], actor, false)).map(({ id }) => id));
-  };
-  const thread = chains[0]!.thread;
-  if (!(await allowed('thread', [thread])).has(thread.id)) return [];
   const posts = new Map<string, Row>();
   for (const chain of chains) for (const row of chain.posts) posts.set(row.id, row);
-  const permitted = await allowed('post', [...posts.values()]);
+  const eligible = new Map(
+    [...posts].map(([id, row]) => [id, contentFloor(row, false, false, false, row.revision_restriction)]),
+  );
+  const current = await decisions.decide(client, {
+    action: 'post:read',
+    resourceType: 'content.post',
+    ids: [...posts.keys()],
+    eligibility: async (_client, ids) => Object.fromEntries(ids.map((id) => [id, eligible.get(id) === true])),
+  });
+  const permitted = new Set(
+    [...posts].filter(([id, row]) => decisionAllowed(row, current[id], actor, false)).map(([id]) => id),
+  );
   return chains.filter((chain) => chain.posts.every((row) => permitted.has(row.id)));
 }
 
@@ -3237,15 +3234,17 @@ async function publishedPostPage(
             false,
             benefit,
           );
+        // All paths share this exact thread. Its ordinary point check also
+        // verifies the Realm association and access inside the source snapshot.
+        const root = await prepareCheck(thread);
         const guest =
           context.actor.kind === 'anonymous' && dependencies.access.prepareReadDecisions
             ? await prepareReadDecisions(dependencies.access, {
                 actor: context.actor,
-                actions: new Set(['thread:read', 'post:read']),
+                actions: new Set(['post:read']),
                 context: access,
               })
             : null;
-        const root = guest ? null : await prepareCheck(thread);
         const targets = new Map<string, AccessCheck>();
         const parents = new Map<string, AccessCheck>();
         if (!guest) {
@@ -3265,8 +3264,9 @@ async function publishedPostPage(
             return chain && fingerprint(chain) === fingerprint(source.get(id)!) ? [chain] : [];
           });
           const evaluate = (check: AccessCheck) => measureHistory('access_check', () => check(client, time));
+          if (!chains.length || !(await evaluate(root))) return [];
           const passed = guest ? await guestPublishedPosts(client, context.actor, guest, chains) : [];
-          if (root && chains.length && (await evaluate(root))) {
+          if (!guest) {
             const allowed = new Map<string, boolean>();
             for (const chain of chains) {
               if (!(await evaluate(targets.get(chain.posts[0]!.id)!))) continue;

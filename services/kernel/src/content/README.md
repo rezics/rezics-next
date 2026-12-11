@@ -4968,8 +4968,9 @@ retain their existing exact work accounting.
 The initial and retained phases each prepare independent Access and Realm evidence for the same exact discussion.
 For authenticated readers, every selected Post keeps its own buyer probe at the live read time for that phase.
 An ancestor's ordinary check is independent even when that Post is also selected. Guests have no personal buyer
-facts. Each guest phase submits one exact Thread and the distinct selected and ancestor Post IDs to the ordinary
-Access page reader on the reopened source snapshot. An ineligible ancestor removes every path through it. Each phase reopens all native paths and checks
+facts. Each phase checks the exact Thread and its Realm binding on the reopened snapshot. For guests the
+ordinary Access page reader decides the distinct selected and ancestor Post IDs on that same snapshot. An
+ineligible ancestor removes every path through it. Each phase reopens all native paths and checks
 the original fingerprints in its own snapshot, withholds changed entries and rechecks publication before releasing
 bytes to the caller. The reader loads bodies only for authorized keys. It retains the original candidate interval
 and cursor through reactions and the last disclosure. The enclosing reading page still reopens the raw selection
