@@ -20,6 +20,7 @@ import {
   proposeAlias,
   selectStatement,
   createCharacterWork,
+  grantCharacterContribution,
   readCharacter,
 } from './character-journey.ts';
 
@@ -239,6 +240,8 @@ test('a visitor can read a cited Character before two independent Realms adopt i
         [characterId, workId],
       )
     )[0]!;
+  await grantCharacterContribution(driver, subjectOwner, owner);
+  await driver.settle();
   const before = await footprint();
   const measured = async <T>(operation: () => Promise<T>) => {
     const offset = observer.records.length;

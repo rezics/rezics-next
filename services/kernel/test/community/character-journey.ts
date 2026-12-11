@@ -125,6 +125,26 @@ export async function selectStatement(
   return { acceptMs: accepted - start, listMs: listed - accepted, adoptMs: performance.now() - listed };
 }
 
+// This Community fixture provisions only the platform and content grants. Allow
+// a second person to suggest evidence without sharing the Global review grant.
+export async function grantCharacterContribution(driver: CommunityDriver, governance: Account, contributor: Account) {
+  await characterRequest(
+    driver,
+    {
+      actor: governance,
+      method: 'POST',
+      path: '/v1/grants',
+      body: {
+        resource: { route: 0, id: GLOBAL_CONTEXT },
+        subject: { kind: 'account', id: contributor.id },
+        actions: ['statement:propose'],
+        valid: '(,)',
+      },
+    },
+    201,
+  );
+}
+
 export async function proposeAlias(driver: CommunityDriver, characterId: string, editor: Account, pair = 0) {
   return characterRequest<{ candidate: string; revision: number }>(
     driver,

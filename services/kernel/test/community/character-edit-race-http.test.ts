@@ -15,6 +15,7 @@ import {
   aliasProperty,
   characterRequest,
   createCharacterWork,
+  grantCharacterContribution,
   readCharacter,
   selectStatement,
 } from './character-journey.ts';
@@ -38,6 +39,7 @@ test('independent editorial submissions race on the observed Global head without
       method: 'GET',
       path: `${path}/candidates?context=${GLOBAL_CONTEXT}&property=${encodeURIComponent(aliasProperty)}`,
     });
+  await grantCharacterContribution(driver, subjectOwner, owner);
   const alternatives: string[] = [];
   for (const text of ['Jia Baoyu', 'Chia Pao-yü']) {
     const { candidate } = await characterRequest<{ candidate: string }>(
