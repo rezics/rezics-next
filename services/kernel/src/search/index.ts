@@ -1,7 +1,17 @@
 /** The public Search service entry. Implementation modules stay private behind this surface. */
+export {
+  bookClassificationSource,
+  type BookClassificationCursor,
+  type BookClassificationSelection,
+  type BookClassificationSupport,
+} from './book-classification.ts';
 export { CollectionDiscoverySummarySchema } from './collection-discovery-schema.ts';
 export { CollectionCuratorSchema } from './collection-context-http.ts';
-export { DiscoveryPopulationCutChangedError, DiscoveryProducerCoverageError } from './operation-outcomes.ts';
+export {
+  DiscoveryPopulationCutChangedError,
+  DiscoveryProducerCoverageError,
+  SearchOperationError,
+} from './operation-outcomes.ts';
 export { readAccountContextBindings } from './account-context-native.ts';
 export type {
   AccountDiscoverySource,
@@ -111,3 +121,11 @@ export function createNativeSearchDisclosure(search: OpenSearch) {
       analyzeInstalledMany(search, index, { analyzer, text: texts }, options),
   });
 }
+export {
+  BOOK_ORDER_CAPACITY,
+  readBookOrder,
+  type BookOrder,
+  type BookOrderEntry,
+  type BookOrderSource,
+} from './book-orders.ts';
+export { readBookOrderRatings } from './book-order-ratings.ts';

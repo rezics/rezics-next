@@ -259,6 +259,19 @@ export type ZoneSourceDependencies = {
   clock: () => Date;
 };
 
+/** A configured Book list intersects the whole saved-source union with its fixed predicate.
+ * Keep the explicit Book type at the top of the conjunction for released facet admission.
+ * The Zone source bound matches the native OR bound; mounts retain their own authorization.
+ */
+export function bookListScopeFilter(scopes: readonly string[], filter: FilterDocument): FilterDocument | null {
+  if (!scopes.length) return null;
+  const clauses = 'and' in filter ? filter.and : [filter];
+  if (!clauses.some((node) => 'type' in node && node.type.in.length === 1 && node.type.in[0] === 'schema:Book'))
+    return null;
+  const sources = scopes.map((saved) => ({ saved }));
+  return { and: [...clauses, sources.length === 1 ? sources[0]! : { or: sources }] };
+}
+
 /** Native owners retain every predicate, current Source, original and terminal check. This adapter
  * only supplies locators, immutable saved pins, a shrinking root allowance and the canonical union.
  */
@@ -398,10 +411,13 @@ export async function createZoneMembership(
       },
     };
   }
-  for (const saved of input.sources.scopes) {
-    const filter: FilterDocument = input.filter ? { and: [{ saved }, input.filter] } : { saved };
-    streams.push(scopeStream(await prepareScope(filter, input.sources.releaseDigest)));
-  }
+  const books = input.filter && bookListScopeFilter(input.sources.scopes, input.filter);
+  if (books) streams.push(scopeStream(await prepareScope(books, input.sources.releaseDigest)));
+  else
+    for (const saved of input.sources.scopes) {
+      const filter: FilterDocument = input.filter ? { and: [{ saved }, input.filter] } : { saved };
+      streams.push(scopeStream(await prepareScope(filter, input.sources.releaseDigest)));
+    }
   const mounted = input.collection ? [input.collection] : input.sources.mounts;
   for (const id of mounted) {
     let prepared: PreparedCollectionSource;

@@ -1,7 +1,11 @@
 import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 
-export type ReleaseKey = Readonly<{ occurrenceId: string; language: string }>;
+export type ReleaseKey = Readonly<{
+  occurrenceId: string;
+  language: string;
+  chapterRole?: import('./hosted-chapters-model.ts').HostedChapterRole;
+}>;
 type Selection =
   | Readonly<{ publicationId: string }>
   | Readonly<{ stageId: string; candidate?: { generationId: string; sequence: bigint } }>;
@@ -61,6 +65,59 @@ export async function recordHostedChapterReleases(
       candidate?.sequence.toString() ?? null,
     ],
   );
+  const main = keys.filter((entry) => entry.chapterRole === 'main');
+  if (!main.length) return;
+
+  // A pointer CAS serializes direct publications and rejects a stale prepared set.
+  // One first main witness survives withdrawal, including across point corrections.
+  await client.query(
+    `WITH selected AS (
+       SELECT coalesce(candidate.stage_id,revision.generation_id) AS set_id
+       FROM content.hosted_version_revision revision
+       LEFT JOIN content.hosted_version_release_candidate candidate USING (route,catalogue_id,generation_id)
+       WHERE revision.route=$1 AND revision.catalogue_id=$2 AND revision.revision_id=$3
+         AND revision.revision_kind='publication'
+       UNION ALL SELECT $4::uuid WHERE $4::uuid IS NOT NULL
+     )
+     INSERT INTO content.hosted_serial_start(route,catalogue_id,language,set_id,occurrence_id,publication_id)
+     SELECT DISTINCT ON (entry.language) $1::integer,$2::uuid,entry.language,selected.set_id,entry.occurrence_id,$3::uuid
+     FROM selected CROSS JOIN jsonb_to_recordset($5::jsonb) AS entry(occurrence_id uuid,language text)
+     WHERE NOT EXISTS (
+       SELECT 1 FROM content.hosted_serial_start prior
+       LEFT JOIN content.hosted_publication_activation activated
+         ON activated.route=prior.route AND activated.catalogue_id=prior.catalogue_id
+         AND activated.stage_id=prior.set_id AND activated.state='activated'
+       WHERE prior.route=$1 AND prior.catalogue_id=$2 AND prior.language=entry.language
+         AND (prior.publication_id IS NOT NULL OR activated.publication_id IS NOT NULL)
+     )
+     ORDER BY entry.language,entry.occurrence_id
+     ON CONFLICT (route,catalogue_id,language,set_id) DO NOTHING`,
+    [
+      routeOf(catalogueId),
+      catalogueId,
+      'publicationId' in selection ? selection.publicationId : null,
+      'stageId' in selection ? selection.stageId : null,
+      JSON.stringify(main.map(({ occurrenceId, language }) => ({ occurrence_id: occurrenceId, language }))),
+    ],
+  );
+}
+
+export async function hostedSerialStart(client: AccessClient, catalogueId: string, language: string | null) {
+  const result = await client.query<{ occurrenceId: string; revisionId: string; startedAt: string }>(
+    `SELECT evidence.occurrence_id AS "occurrenceId",origin.revision_id AS "revisionId",
+            to_char(origin.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "startedAt"
+     FROM content.hosted_serial_start evidence
+     LEFT JOIN content.hosted_publication_activation activated
+       ON activated.route=evidence.route AND activated.catalogue_id=evidence.catalogue_id
+       AND activated.stage_id=evidence.set_id AND activated.state='activated'
+     JOIN content.hosted_structure_revision origin
+       ON origin.route=evidence.route AND origin.catalogue_id=evidence.catalogue_id
+       AND origin.revision_id=coalesce(evidence.publication_id,activated.publication_id)
+     WHERE evidence.route=$1 AND evidence.catalogue_id=$2 AND evidence.language=$3
+       AND origin.kind='publication' LIMIT 2`,
+    [routeOf(catalogueId), catalogueId, language ?? ''],
+  );
+  return result.rows.length === 1 ? result.rows[0]! : null;
 }
 
 export type ChapterReleasePosition = Readonly<{ releasedAt: string; occurrenceId: string; workId: string }>;

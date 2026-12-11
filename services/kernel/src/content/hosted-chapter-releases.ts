@@ -5,12 +5,17 @@ import { routeOf } from '../route/route.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
 import { hostedViewerKey } from './hosted-catalogue-subject-cursor.ts';
 import { listHostedCataloguesForSubject, hostedSubjectPageLimit } from './hosted-catalogue-subject.ts';
-import { hostedChapterReleasePage, type ChapterReleasePosition } from './hosted-chapter-release-store.ts';
+import {
+  hostedChapterReleasePage,
+  hostedSerialStart,
+  type ChapterReleasePosition,
+} from './hosted-chapter-release-store.ts';
 import {
   HOSTED_PAGE_LIMIT,
   InvalidHostedCursorError,
   InvalidHostedStructureError,
   type HostedDependencies,
+  type HostedChapterRole,
 } from './hosted-chapters-model.ts';
 import { resolveHostedOccurrenceMetadata, selectHostedCatalogue } from './hosted-chapters-reads.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
@@ -40,6 +45,7 @@ export type HostedChapterRelease = Readonly<{
   releaseRevisionId: string;
   occurrenceId: string;
   title: string;
+  chapterRole?: HostedChapterRole;
   language: string | null;
   targetPostId: string;
   targetRevisionId: string;
@@ -153,6 +159,7 @@ async function disclose(
       occurrenceId,
       releasedAt,
       title: occurrence.title,
+      ...('chapterRole' in result && result.chapterRole !== undefined ? { chapterRole: result.chapterRole } : {}),
       language: occurrence.selectedLanguage ?? null,
       targetPostId: occurrence.target.postId,
       targetRevisionId: occurrence.target.revisionId,
@@ -188,6 +195,43 @@ async function finishStream(deps: HostedDependencies, stream: Stream, context: R
   }
 }
 
+async function selectStreams(deps: HostedDependencies, works: readonly HostedChapterStream[], context: ReadContext) {
+  const chosen = await boundedReadWindow(works, 4, (work) => selectStream(deps, work, context));
+  return chosen.filter(
+    (stream): stream is Stream =>
+      stream !== null && !chosen.some((other) => other !== stream && other?.catalogueId === stream.catalogueId),
+  );
+}
+
+export type HostedBookSerialStart = Readonly<{ startedAt: string }>;
+
+/** The first explicitly published main chapter is a witness, not a fallback order.
+ * Both its original publication and the current occurrence must still be disclosed. */
+export async function readHostedBookSerialStarts(
+  deps: HostedDependencies,
+  works: readonly HostedChapterStream[],
+  context: ReadContext,
+): Promise<ReadonlyMap<string, HostedBookSerialStart | null>> {
+  const streams = await selectStreams(deps, declarations(works), context);
+  const starts = new Map<string, HostedBookSerialStart | null>(works.map(({ workId }) => [workId, null]));
+  await boundedReadWindow(streams, 4, async (stream) => {
+    const origin = await snapshot(deps, stream.catalogueId, context, (client) =>
+      hostedSerialStart(client, stream.catalogueId, stream.language),
+    );
+    if (!origin.value || origin.anchor.epoch !== stream.epoch) return;
+    const { occurrenceId, revisionId, startedAt } = origin.value;
+    const row = { stream, workId: stream.workId, occurrenceId, releasedAt: startedAt };
+    if (revisionId !== stream.revisionId) {
+      const original = await disclose(deps, { ...row, stream: { ...stream, revisionId } }, context);
+      if (original?.item.chapterRole !== 'main') return;
+    }
+    const current = await disclose(deps, row, context);
+    if (current?.item.chapterRole !== 'main' || !(await finishStream(deps, stream, context))) return;
+    starts.set(stream.workId, { startedAt });
+  });
+  return starts;
+}
+
 function newest(a: Candidate, b: Candidate) {
   for (const key of ['releasedAt', 'occurrenceId', 'workId'] as const) {
     if (a[key] !== b[key]) return a[key] > b[key] ? -1 : 1;
@@ -206,11 +250,7 @@ export async function listHostedChapterReleases(
   if (limit < 0 || !query.source || (query.order !== 'latestChapters' && query.order !== 'updated'))
     throw new InvalidHostedStructureError();
   const works = declarations(query.works);
-  const chosen = await boundedReadWindow(works, 4, (work) => selectStream(deps, work, context));
-  const streams = chosen.filter(
-    (stream): stream is Stream =>
-      stream !== null && !chosen.some((other) => other !== stream && other?.catalogueId === stream.catalogueId),
-  );
+  const streams = await selectStreams(deps, works, context);
   const binding: CursorBinding = {
     operation: 'content.hosted-chapters.releases',
     parameters: {

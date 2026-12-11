@@ -37,20 +37,30 @@ const replacementAddress = {
   ...address,
   position: t.Integer({ minimum: 0, maximum: HOSTED_PLACEMENT_LIMIT - 1 }),
 };
+const chapterRole = t.Union([t.Literal('main'), t.Literal('bonus')]);
 const placement = t.Union([
   t.Object({ ...replacementAddress, title, kind: t.Literal('part') }, closed),
-  t.Object({ ...replacementAddress, title, kind: t.Literal('chapter'), target }, closed),
+  t.Object(
+    { ...replacementAddress, title, kind: t.Literal('chapter'), target, chapterRole: t.Optional(chapterRole) },
+    closed,
+  ),
 ]);
 const placements = t.Array(placement, { maxItems: HOSTED_PLACEMENT_LIMIT });
 export const HostedCreateSchema = t.Object({ postId: HostedIdSchema, threadId: HostedIdSchema, placements }, closed);
 export const HostedReviseSchema = t.Object({ expectedRevisionId: HostedIdSchema, placements }, closed);
 export const HostedRootAppendSchema = t.Object(
-  { expectedRevisionId: HostedIdSchema, occurrenceId: HostedIdSchema, title, target },
+  {
+    expectedRevisionId: HostedIdSchema,
+    occurrenceId: HostedIdSchema,
+    title,
+    target,
+    chapterRole: t.Optional(chapterRole),
+  },
   closed,
 );
 const draftPointPlacement = t.Union([
   t.Object({ kind: t.Literal('part') }, closed),
-  t.Object({ kind: t.Literal('chapter'), target }, closed),
+  t.Object({ kind: t.Literal('chapter'), target, chapterRole: t.Optional(chapterRole) }, closed),
 ]);
 export const HostedInsertDraftPointSchema = t.Object(
   {
@@ -73,6 +83,7 @@ export const HostedUpdateDraftPointSchema = t.Object(
     occurrenceId: HostedIdSchema,
     title,
     target: t.Union([HostedChapterTargetSchema, t.Null()]),
+    chapterRole: t.Optional(t.Union([chapterRole, t.Null()])),
   },
   closed,
 );

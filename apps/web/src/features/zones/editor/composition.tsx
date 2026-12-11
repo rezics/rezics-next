@@ -1,6 +1,6 @@
 import { Puck } from '@puckeditor/core';
 import { platformRegistry, type CompositionDocument } from '@rezics/composition';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { editorConfiguration } from '../../pages/editor';
 import { fromComposition, toComposition, type PageEditorData } from '../../pages/editor-config';
 
@@ -14,13 +14,17 @@ export default function CompositionEditor({
   locale: string;
   onChange(document: CompositionDocument): void;
 }) {
-  const config = useMemo(() => editorConfiguration(platformRegistry, locale), [locale]);
   const [data] = useState(() => fromComposition(document));
+  const current = useRef(document);
+  const config = useMemo(() => editorConfiguration(platformRegistry, locale, () => current.current), [locale]);
   return (
     <Puck
       config={config}
       data={data}
-      onChange={(edited) => onChange(toComposition(edited as PageEditorData))}
+      onChange={(edited) => {
+        current.current = toComposition(edited as PageEditorData);
+        onChange(current.current);
+      }}
       overrides={{ headerActions: () => <></> }}
     />
   );

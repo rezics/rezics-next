@@ -375,6 +375,7 @@ function valueFor(item: HostedPublicationStagedCandidate): CandidateValue {
     subtreeHeight: 0,
     chapterCount: item.kind === 'chapter' ? 1n : 0n,
     target: item.kind === 'chapter' ? item.target : null,
+    ...(item.chapterRole === undefined ? {} : { chapterRole: item.chapterRole }),
     ...(item.bodyLanguages === undefined ? {} : { bodyLanguages: item.bodyLanguages }),
   };
 }
@@ -760,7 +761,11 @@ export async function applyHostedVersionReleaseCandidatePage(
     tx,
     row.catalogue_id,
     { stageId: row.stage_id, candidate: snapshot },
-    page.chapters.map(({ occurrenceId }) => ({ occurrenceId, language: '' })),
+    page.chapters.map(({ occurrenceId, value }) => ({
+      occurrenceId,
+      language: '',
+      ...(value.chapterRole === undefined ? {} : { chapterRole: value.chapterRole }),
+    })),
   );
   const toSourceOrder = sourcePage.items.at(-1)?.sourceOrder ?? afterSourceOrder;
   const nextFrontier = toSourceOrder === null ? -1n : BigInt(toSourceOrder);
