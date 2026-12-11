@@ -6641,6 +6641,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             if (!sealed) return 'first-window-unsealed';
             if (firstWindow && (sealed.id !== page.id || (deferWork ? !sealed.observation_xmin : !sealed.saved)))
               throw new ConsumerFailure('observation_lost');
+            if (firstWindow && sealed.book_window_unsealed)
+              return sealed.book_rank_moved ? 'first-window-rank-moved' : 'first-window-paid';
             if (bookScope && sealed.book_bound !== true) {
               if (page.bookRankContinuation && sealed.book_replaced === true)
                 throw new ProblemError('search_restart_required');
@@ -6879,12 +6881,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
               await completeDeferredBookWindow(page);
             }
             let stable = await complete(undefined, true, hasFinalPrefix ? checkPhysical : undefined);
-            if (stable === 'first-window-unsealed') {
-              await completeDeferredBookWindow(page);
-              stable = await complete(undefined, true);
-            } else if (stable === 'sealed' && page.deferredBookWindow) {
+            const paidFirstWindow = stable === 'first-window-paid' || stable === 'first-window-rank-moved';
+            if ((stable === 'sealed' || paidFirstWindow) && page.deferredBookWindow)
               completedPage(page, page.deferredBookWindow.completion);
-            }
+            if (stable === 'first-window-unsealed') await completeDeferredBookWindow(page);
+            if (stable === 'first-window-unsealed' || stable === 'first-window-paid')
+              stable = await complete(undefined, true);
             if (stable !== 'sealed') {
               // A moved or currently unavailable cut leaves the page open. Price its
               // bounded interval outside the transaction before trying FINAL again.

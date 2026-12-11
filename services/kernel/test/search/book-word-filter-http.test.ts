@@ -78,6 +78,8 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
   let finalCommitClient: Client | undefined;
   let lostFinalCommit = false;
   const retainedFinal = 'semantic_privacy_discovery_named_book_retained_final_v1';
+  const retainedWindowCompletion = 'search_page_completeStableRetainedBookFirstWindow_v2';
+  let advanceBookRank: string | undefined;
   let changedKeyword: string | undefined;
   let changedContentFingerprint = false;
   let changedContentReads = 0;
@@ -108,6 +110,14 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       return Reflect.apply(queryNative, this, [{ ...query, values }, ...args.slice(1)]);
     }
     const result = Reflect.apply(queryNative, this, args);
+    if (advanceBookRank && typeof query === 'object' && query.name === keywordDispatch) {
+      const index = advanceBookRank;
+      advanceBookRank = undefined;
+      return Promise.resolve(result).then(async (reply) => {
+        await fixture.inspect('SELECT search.advance_discovery_book_rank($1,0,false)', [index]);
+        return reply;
+      });
+    }
     if (pauseOpening && typeof query === 'object' && query.name === sharedOpeningRead) {
       const pause = pauseOpening;
       pauseOpening = undefined;
@@ -545,7 +555,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       ),
     ).toHaveLength(0);
     expect(queries(retainedFinal)).toHaveLength(1);
-    const retainedSeal = queries('search_page_completeStableRetainedBookFirstWindow_v1');
+    const retainedSeal = queries(retainedWindowCompletion);
     expect(retainedSeal).toHaveLength(1);
     expect(sql.mock.calls.indexOf(retainedSeal[0]!)).toBeLessThan(sql.mock.calls.indexOf(queries(retainedFinal)[0]!));
     expect(
@@ -674,6 +684,19 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(fromLastReader.next).toBeNull();
     expect(queries('stock_book_rank_disclosure_v1').length).toBeGreaterThan(0);
     expect(await retainedRank()).toEqual(paid);
+    sql.mockClear();
+    advanceBookRank = predecessor.index;
+    const movedRank = page(await send(1), predecessor.generation);
+    expect(advanceBookRank).toBeUndefined();
+    expect(movedRank.hits).toEqual(first.hits.slice(0, 1));
+    expect(movedRank.next).toEqual(expect.any(String));
+    expect(queries(retainedWindowCompletion)).toHaveLength(1);
+    expect(queries('search_page_completeFirstWindow_1_v1')).toHaveLength(0);
+    expect(queries('search_page_sealStableBook_1_v9')).toHaveLength(0);
+    expect(queries('search_discovery_book_rank_delta_v6')).toHaveLength(1);
+    const movedRankNext = page(await send(1, movedRank.next!), predecessor.generation);
+    expect(movedRankNext.hits).toEqual(first.hits.slice(1));
+    expect(movedRankNext.next).toBeNull();
     loseFinalCommit = true;
     const unknownFinal = await send(1);
     expect(lostFinalCommit).toBe(true);

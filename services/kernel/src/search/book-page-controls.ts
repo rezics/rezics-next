@@ -365,6 +365,20 @@ export const completeBookContinuationWindow = {
 function stableBookFirstWindow(exhausted: boolean, retainStockRank = false) {
   // Retirement takes the observation before its children. Only a matching, still-open
   // observation may enter the retained window's qualification and child locks.
+  // A retained window can settle independently of the rank. Only a forward
+  // advance in the same lineage eliminates the subsequent stable-seal attempt.
+  const rankAdvanced = `CASE WHEN NOT f.rank_matches
+      AND f.rank_cut->>'allocation'=f.current_cut->>'allocation'
+      AND f.rank_cut->>'lineage'=f.current_cut->>'lineage'
+    THEN (
+      SELECT count(*)=4 AND bool_or(current_tip>original_tip)
+      FROM generate_series(0,3) lane
+      CROSS JOIN LATERAL (SELECT
+        CASE WHEN pg_input_is_valid(f.rank_cut->'lanes'->>lane,'bigint')
+          THEN (f.rank_cut->'lanes'->>lane)::bigint END AS original_tip,
+        (f.current_cut->'lanes'->>lane)::bigint AS current_tip
+      ) tips WHERE current_tip>=original_tip
+    ) ELSE false END`;
   const rankOwner = retainStockRank
     ? `, rank_owner AS MATERIALIZED (
       SELECT i.* FROM input i JOIN search.public_filter_observation o
@@ -388,7 +402,10 @@ function stableBookFirstWindow(exhausted: boolean, retainStockRank = false) {
       scoped: 'boolean',
     },
     `${rankOwner}${qualifyBookSeal(retainStockRank ? 'rank_owner' : 'input')}, locked AS MATERIALIZED (
-      SELECT i.*,p.observation,o.book_rank_copy_cut AS rank_cut
+      SELECT i.*,p.observation,o.book_rank_copy_cut AS rank_cut,
+        CASE WHEN i.scoped THEN search.discovery_book_rank_registered_cut(
+          i.physical_target,i.index_uuid,r.consumer,request.book_request_capture)
+          ELSE search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid) END AS current_cut
       FROM qualified i
       JOIN LATERAL (
         SELECT p.partition_no,p.registration,p.observation,p.reference_token FROM search.public_filter_coverage_page p
@@ -425,30 +442,36 @@ function stableBookFirstWindow(exhausted: boolean, retainStockRank = false) {
       WHERE EXISTS (SELECT FROM search.public_filter_reference f WHERE (f.partition_no,f.observation,f.token)=
         (p.partition_no,p.observation,p.reference_token) AND f.expires_at>i.now)
         AND ${qualifiedBookRequestParent('p.registration')}
+        AND o.book_rank_copy_cut IS NOT NULL
         AND i.scoped=((o.book_rank_copy_cut->'scope'='true'::jsonb) IS TRUE)
-        AND o.book_rank_copy_cut=CASE WHEN i.scoped THEN search.discovery_book_rank_registered_cut(
-          i.physical_target,i.index_uuid,r.consumer,request.book_request_capture)
-          ELSE search.discovery_book_rank_copy_cut(i.physical_target,i.index_uuid) END
     ), completed AS (
       UPDATE search.public_filter_execution e SET execution=i.payload,consumer_window=i.raw_window,page_status='complete',page_raw=i.raw
       FROM locked i WHERE (e.partition_no,e.observation,e.id,e.page_id)=(i.home,i.observation,i.execution,i.page)
         AND e.page_status='dispatched' AND e.consumer_window IS NULL AND e.page_engine_started
         AND e.page_size=i.raw+i.unused
-      RETURNING e.partition_no,e.page_id,e.id,i.unused,i.work,i.consumed,i.rank_cut,i.book_release_head,true AS ready
+        ${retainStockRank ? '' : 'AND i.rank_cut=i.current_cut'}
+      RETURNING e.partition_no,e.page_id,e.id,i.unused,i.work,i.consumed,i.rank_cut,i.book_release_head,true AS ready,
+        i.current_cut,(i.rank_cut=i.current_cut) IS TRUE AS rank_matches
     ), finished AS (
-      UPDATE search.public_filter_coverage_page p SET state='sealed',tail=c.id,tail_consumed=c.consumed,pending=NULL,
+      UPDATE search.public_filter_coverage_page p SET state=CASE WHEN c.rank_matches THEN 'sealed' ELSE 'open' END,
+        tail=c.id,tail_consumed=CASE WHEN c.rank_matches THEN c.consumed END,pending=NULL,
         charged=p.charged-c.unused,revision=p.revision+1,work=c.work FROM completed c
       WHERE (p.partition_no,p.id)=(c.partition_no,c.page_id)
-      RETURNING p.partition_no,p.id,p.observation,p.tail,c.rank_cut,c.book_release_head
+      RETURNING p.partition_no,p.id,p.observation,p.tail,c.rank_cut,c.current_cut,c.book_release_head,c.rank_matches
     )${exhausted ? holdExhaustedFirstWindow : saveFirstWindow}
     SELECT f.id,${exhausted ? 'r.observation_xmin' : 'r.id IS NOT NULL AS saved'},true AS book_bound,f.tail AS rank_seal_execution,
       pg_current_xact_id()::text AS rank_seal_transaction,f.rank_cut AS rank_seal_cut,f.book_release_head
-      ${retainStockRank ? ', false AS stock_rank_lock_lost' : ''}
+      ${
+        retainStockRank
+          ? `,false AS stock_rank_lock_lost,NOT f.rank_matches AS book_window_unsealed,
+      ${rankAdvanced} AS book_rank_moved`
+          : ''
+      }
     FROM finished f LEFT JOIN ${exhausted ? 'live_held' : 'released'} r USING(id)
     ${
       retainStockRank
         ? `UNION ALL
-    SELECT i.page,false,false,NULL,NULL,NULL,NULL,true FROM input i
+    SELECT i.page,false,false,NULL,NULL,NULL,NULL,true,false,false FROM input i
     WHERE NOT EXISTS (SELECT FROM rank_owner)`
         : ''
     }`,
@@ -456,17 +479,17 @@ function stableBookFirstWindow(exhausted: boolean, retainStockRank = false) {
 }
 
 export const completeStableBookFirstWindow = {
-  name: 'search_page_completeStableBookFirstWindow_1_v3',
+  name: 'search_page_completeStableBookFirstWindow_1_v4',
   text: stableBookFirstWindow(false),
 };
 
 export const completeStableRetainedBookFirstWindow = {
-  name: 'search_page_completeStableRetainedBookFirstWindow_v1',
+  name: 'search_page_completeStableRetainedBookFirstWindow_v2',
   text: stableBookFirstWindow(false, true),
 };
 
 export const sealExhaustedBookFirstWindow = {
-  name: 'search_page_seal_exhausted_book_first_window_v3',
+  name: 'search_page_seal_exhausted_book_first_window_v4',
   text: stableBookFirstWindow(true),
 };
 
@@ -535,6 +558,7 @@ export type ControlRow = {
   book_release_head?: number | null;
   book_rank_moved?: boolean;
   book_rank_strict_unavailable?: boolean;
+  book_window_unsealed?: boolean;
   rank_seal_execution?: string | null;
   rank_seal_transaction?: string | null;
   rank_seal_cut?: BookRankCopyCuts['original'] | null;

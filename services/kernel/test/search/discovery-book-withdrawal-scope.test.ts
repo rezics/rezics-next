@@ -1294,6 +1294,46 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
     assert.equal((await finishRetained()).rows[0]?.stock_rank_lock_lost, true);
     assert.deepEqual(await state(), reservedFirstWindow);
     await q('ROLLBACK TO retained_observation_owned');
+    const assertPaidOpenWindow = async () => {
+      assert.deepEqual(await state(), {
+        state: 'open',
+        pending: null,
+        charged: 0,
+        revision: (BigInt(reservedFirstWindow.revision) + 1n).toString(),
+      });
+      assert.deepEqual(await completionState(), {
+        pending: null,
+        tail: execution,
+        charged: 0,
+        consumer_work: 'completed',
+        page_status: 'complete',
+        consumer_window: window,
+      });
+      assert.equal(
+        (await q('SELECT FROM search.public_filter_pit_claim WHERE bootstrap=$1', page.obs.slice(2))).rowCount,
+        0,
+      );
+    };
+    await q('SAVEPOINT forward_rank_change');
+    await q('SELECT search.advance_discovery_book_rank($1,0,false)', physicalTarget);
+    const advanced = (await finishRetained()).rows[0];
+    assert.equal(advanced?.saved, true);
+    assert.equal(advanced?.book_window_unsealed, true);
+    assert.equal(advanced?.book_rank_moved, true);
+    await assertPaidOpenWindow();
+    await q('ROLLBACK TO forward_rank_change');
+    await q('SAVEPOINT unproved_rank_change');
+    await q(
+      `UPDATE search.public_filter_observation SET book_rank_copy_cut=jsonb_set(book_rank_copy_cut,'{lanes,0}','"999"')
+      WHERE observation=$1`,
+      page.obs,
+    );
+    const unproved = (await finishRetained()).rows[0];
+    assert.equal(unproved?.saved, true);
+    assert.equal(unproved?.book_window_unsealed, true);
+    assert.equal(unproved?.book_rank_moved, false);
+    await assertPaidOpenWindow();
+    await q('ROLLBACK TO unproved_rank_change');
     await q('SAVEPOINT before_fused_window');
     const sealed = (await finishRetained()).rows[0];
     assert.equal(sealed?.stock_rank_lock_lost, false);
