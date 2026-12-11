@@ -80,8 +80,7 @@ is also too deep. A document inside that budget and past the depth limit returns
 depth violation.
 When no other violation exists, validation plans reads with the placeholder subject
 `00000000-0000-8000-8000-000000000000`. More than 16 distinct reads, or a sum of their costs
-over 128, returns only `{ pointer: '/content', code: 'limit' }`. The distinct-read count is
-checked first.
+over 128, returns only `{ pointer: '/content', code: 'limit' }`. Validation checks all reachable tab choices, including inactive lists.
 
 Integer and Number values that meet their numeric type requirements but exceed inclusive or exclusive
 bounds produce `limit` at the value's pointer (HTTP `out_of_range`). Wrong types, fractional Integer
@@ -154,34 +153,37 @@ tokens: `density` (`compact` or `comfortable`), `radius` (`sm`, `md` or `lg`), `
 or `lg`). Every token is optional. Colours and type faces are not tokens; pages share the
 REZICS visual language.
 
-| Component            | Props                                                                                                                                             | Slots          |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| `Stack`              | `gap`: `sm`, `md` or `lg`                                                                                                                         | `children`     |
-| `Columns`            | `split`: `even`, `start` or `end`                                                                                                                 | `start`, `end` |
-| `Heading`            | `text` (localized text, 200), `level`: 1, 2, 3 or 4                                                                                               |                |
-| `Text`               | `text` (localized text, 2,000)                                                                                                                    |                |
-| `Slot`               | `name`: one of `SLOT_NAMES`                                                                                                                       | `children`     |
-| `SubjectHeader`      | none                                                                                                                                              |                |
-| `Statements`         | `properties`: 1–32 unique `curie()` values                                                                                                        |                |
-| `MoreStatements`     | none                                                                                                                                              |                |
-| `SubjectList`        | `title` (localized text, 120), `property`: `curie()`, `limit`: integer 1–24                                                                       |                |
-| `RelationGroups`     | optional `title` (localized text, 120), `property`: `curie()`, optional `filter`: subject UUID, optional `type`: `curie()`, `limit`: integer 1–24 |                |
-| `Cover`              | none                                                                                                                                              |                |
-| `Summary`            | none                                                                                                                                              |                |
-| `Appearances`        | optional `direction`: `forward` or `inverse`, `property`, optional `filter`, optional `type`, `limit`: integer 1–24                               |                |
-| `Credits`            | optional `direction`: `forward` or `inverse`, `property`, optional `filter`, optional `type`, `limit`: integer 1–24                               |                |
-| `RatingSummary`      | none                                                                                                                                              |                |
-| `ThreadList`         | none                                                                                                                                              |                |
-| `ReviewList`         | none                                                                                                                                              |                |
-| `Sources`            | none                                                                                                                                              |                |
-| `CollectionList`     | `title` (localized text, 120), `limit`: integer 1–6                                                                                               |                |
-| `ReactionSummary`    | none                                                                                                                                              |                |
-| `AccountIdentity`    | none                                                                                                                                              |                |
-| `AccountThreads`     | `threadKind`: `discussion` or `review`, `limit`: integer 1–20, optional `paged`                                                                   |                |
-| `AccountPosts`       | `limit`: integer 1–20, optional `paged`                                                                                                           |                |
-| `AccountCollections` | `limit`: integer 1–24, optional `paged`                                                                                                           |                |
-| `SearchBox`          | `placeholder` (localized text, 80)                                                                                                                |                |
-| `LinkGrid`           | `links`: 1–12 `{ label: localized text (60), href: href() }` entries                                                                              |                |
+| Component            | Props                                                                                                                                                                   | Slots          |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `Stack`              | `gap`: `sm`, `md` or `lg`                                                                                                                                               | `children`     |
+| `Columns`            | `split`: `even`, `start` or `end`                                                                                                                                       | `start`, `end` |
+| `Heading`            | `text` (localized text, 200), `level`: 1, 2, 3 or 4                                                                                                                     |                |
+| `Text`               | `text` (localized text, 2,000)                                                                                                                                          |                |
+| `Slot`               | `name`: one of `SLOT_NAMES`                                                                                                                                             | `children`     |
+| `SubjectHeader`      | none                                                                                                                                                                    |                |
+| `Statements`         | `properties`: 1–32 unique `curie()` values                                                                                                                              |                |
+| `MoreStatements`     | none                                                                                                                                                                    |                |
+| `SubjectList`        | `title` (localized text, 120), `property`: `curie()`, `limit`: integer 1–24                                                                                             |                |
+| `RelationGroups`     | optional `title` (localized text, 120), `property`: `curie()`, optional `filter`: subject UUID, optional `type`: `curie()`, `limit`: integer 1–24                       |                |
+| `Cover`              | none                                                                                                                                                                    |                |
+| `Summary`            | none                                                                                                                                                                    |                |
+| `Appearances`        | optional `direction`: `forward` or `inverse`, `property`, optional `filter`, optional `type`, `limit`: integer 1–24                                                     |                |
+| `Credits`            | optional `direction`: `forward` or `inverse`, `property`, optional `filter`, optional `type`, `limit`: integer 1–24                                                     |                |
+| `RatingSummary`      | none                                                                                                                                                                    |                |
+| `ThreadList`         | none                                                                                                                                                                    |                |
+| `ReviewList`         | none                                                                                                                                                                    |                |
+| `Sources`            | none                                                                                                                                                                    |                |
+| `CollectionList`     | `title` (localized text, 120), `limit`: integer 1–6                                                                                                                     |                |
+| `ReactionSummary`    | none                                                                                                                                                                    |                |
+| `AccountIdentity`    | none                                                                                                                                                                    |                |
+| `AccountThreads`     | `threadKind`: `discussion` or `review`, `limit`: integer 1–20, optional `paged`                                                                                         |                |
+| `AccountPosts`       | `limit`: integer 1–20, optional `paged`                                                                                                                                 |                |
+| `AccountCollections` | `limit`: integer 1–24, optional `paged`                                                                                                                                 |                |
+| `SearchBox`          | `placeholder` (localized text, 80)                                                                                                                                      |                |
+| `LinkGrid`           | `links`: 1–12 `{ label: localized text (60), href: href() }` entries                                                                                                    |                |
+| `BookTabs`           | Localized `title` (120) and `active`, the ID of a direct child                                                                                                          | 2–8 `children` |
+| `BookFeed`           | Localized `title` (120), `source` work list ID, `order` and `limit` (1–12)                                                                                              |                |
+| `BookEditorial`      | `section` and ordered `entries` with stable IDs, target IDs and localized notes                                                                                         |                |
 | `TypeList`           | `title` (localized text, 120), `types`: 1–8 unique `curie()` values, `sort`: `name`, `collections` or `distance`, `limit`: 1–24; optional `geo`: shared Search criteria |                |
 
 `SLOT_NAMES` is `header`, `hero`, `entity`, `aside`, `footer`, `actions` and `personal`. The
@@ -368,34 +370,50 @@ the registry. It is absent from the generated JSON Schema, and documents cannot 
 }
 // GET /v1/accounts/{id}/collections?view=BASIC&limit=...
 
-type PageFilter = { statement: { property: string; in: [string] } } | { type: { in: string[] } };
+type PageFilter = FilterDocument;
+
+// Configured Books sections use the Zone page reader.
+type BookRead = BookFeedRead | BookEditorialRead;
 ```
 
 `SubjectList` is the inverse `links` read of its `property` and `limit`, the same read `RelationGroups` uses.
-`TypeList` uses `{ type: { in: types } }` and is independent of `page.subject`.
-`planReads(registry, document, page)` accepts a valid document and returns `{ reads, nodes }`.
-It walks parents before their slot children, with slots in registry order. Descriptors with
-equal RFC 8785 canonical JSON share a read. `reads` assigns `r0`, `r1`, … in order of first
-use; `nodes` maps every node id with a read to its key. The planner does not mutate the
-document or execute reads. The kernel page read dispatches each descriptor through its
-standalone route; data component rendering belongs to the website.
+`TypeList` intersects its type restriction with the configured public predicate and is independent of `page.subject`.
+`planReads(registry, document, page)` accepts a valid document and returns `{ reads, nodes }`. It visits each parent
+before its children in registry slot order. Only the active child of each `BookTabs` group participates.
+Descriptors with equal RFC 8785 canonical JSON share a read. `reads` assigns `r0`, `r1`, … in order of first use.
+`nodes` maps each participating node ID to its key. Planning neither changes the document nor executes reads.
 
-`MAX_PAGE_READS` is 16, and planning throws if more distinct reads are needed. Every page
-subject plans the same number of subject reads, so the publish-time count bounds those reads; a null
-subject has no subject-specific reads. Account reads are planned with the resolved page account in the same single plan
-and share the same 16-read limit. Planning is one walk over at most 256 nodes with one canonical
-serialization per data node (each descriptor is under 1 KiB). It is linear in the document
-and never depends on the catalogue. A page issues at most 16 distinct reads whatever its
-node count or subject, enforced at publish. Publish-time validation plans account lists with a placeholder account
-(`{ id: '00000000-0000-8000-8000-000000000000', handle: 'placeholder' }`) so their limits are included. The growth check covers 1, 16 and 200 data nodes planning
-1, 16 and 1 reads, and refuses 17 distinct reads.
+### Configured Books sections
 
-`readCost(read)` is the row bound: 1 for subject, reaction or account identity reads and the `limit` for a search,
-inverse-links, public-collections, account threads, account posts or account collections read. `MAX_PAGE_COST` is 128. After the distinct-read count
-check, publish-time validation sums `readCost` over the distinct reads planned with the
-placeholder subject and account. Shared descriptors count once. The sum is one pass over at most 16
-reads, so a page read issues at most 16 reads and returns at most 128 subjects in total,
-whatever the document or subject.
+Each of at most 16 independent `BookTabs` groups declares 2–8 direct children. Each child is a single-type
+`schema:Book` list or a `BookFeed`. A feed references a standalone, non-geographic Book list on the same page.
+The reference must resolve even when the feed is inactive. `bookFeedFilter` uses the source list's full selected
+predicate. Feed previews have no continuation. `BookEditorial` entries preserve authored order. Scheduled entries
+share one UTC calendar across the page. The server selects a daily candidate and authorizes the targets.
+
+`selectBookPage(document, selection)` returns a copy. The optional `tabs` map binds group IDs to child IDs.
+The optional `filters` array admits up to 16 exact selections. Each names an active Book list by `node`, a
+`property` of `schema:keywords` or `schema:genre`, and the `scheme` and `concept` UUIDs. The list retains its
+configured type, predicate and ordering. All refinements combine with AND. The caller must still enforce the
+current definition release and source access. See [Books discovery](../../docs/book-discovery.md#a-bounded-native-page).
+
+### Read and output limits
+
+The planner enforces 16 distinct reads and 128 output slots per page, including account reads. A null subject
+has no subject-specific reads. Publication plans with the placeholder subject and account
+(`{ id: '00000000-0000-8000-8000-000000000000', handle: 'placeholder' }`). The growth check covers 1, 16 and
+200 data nodes planning 1, 16 and 1 reads, and refuses 17 distinct reads.
+
+Publication matches canonical reads to fixed nodes or to groups that offer them. Each group can contribute
+at most one distinct read. Considering more expensive reads first and moving an earlier match when possible
+finds the maximum slot cost and distinct count without enumerating combinations. Planning rechecks the limits
+after selection because a refinement or continuation can separate formerly shared reads.
+
+`readCost` charges one slot for an identity or reaction and the result limit for ordinary lists. Shared
+descriptors count once. A review or chapter costs an additional slot for its work, including the latest
+chapter returned with an updated work. A guide charges for its works and exact chapter targets. A featured
+work with a Collection link costs two slots. A themed Collection costs one slot plus six ordered occurrences,
+including repeated works. A daily schedule reserves one slot regardless of its number of dates.
 
 ## Localized text
 
