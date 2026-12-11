@@ -41,7 +41,7 @@ export interface PageContext {
   /** The ordinary Subject overview has admitted a literary identity. */
   literaryReviewPreview?: boolean;
   context?: SelectedContext;
-  /** A supplied Board operand; it selects an entry for the Subject threads reads and grants nothing. */
+  /** Review filters narrow the guarded population without changing its publication place. */
   reviewQuery?: SubjectReviewQuery;
   continuation?: PageContinuation;
   /** The account the page is for, resolved before planning. */

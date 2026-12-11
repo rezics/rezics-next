@@ -1,9 +1,14 @@
 import { draftDecisionRecovery } from './settings-navigation.interaction';
+import { useSyncExternalStore } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { settingsNavigationExample } from '../../../kernel/fake/settings-account';
 import { m } from '../../../paraglide/messages.js';
-import { SectionsNavigation, type SettingsSection } from '../../../settings/sections-navigation';
+import {
+  SectionsNavigation,
+  selectedSettingsSection,
+  type SettingsSection,
+} from '../../../settings/sections-navigation';
 
 const meta = {
   title: 'Account/Settings/Settings Navigation',
@@ -17,6 +22,11 @@ const meta = {
 } satisfies Meta<typeof SectionsNavigation>;
 export default meta;
 type Story = StoryObj<typeof Example>;
+
+function subscribeHash(refresh: () => void) {
+  window.addEventListener('hashchange', refresh);
+  return () => window.removeEventListener('hashchange', refresh);
+}
 
 function Example({
   state = 'ready',
@@ -39,23 +49,16 @@ function Example({
       ...section,
       label: longLabels && descriptions[section.id] ? `${section.label} · ${descriptions[section.id]}` : section.label,
     }));
+  const hash = useSyncExternalStore(
+    subscribeHash,
+    () => window.location.hash.slice(1),
+    () => '',
+  );
+  const selected = selectedSettingsSection(sections, hash, false);
   return (
-    <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[12rem_minmax(0,48rem)]">
-      <SectionsNavigation sections={sections} admission={pending ? 'unknown' : 'available'} />
-      <div className="space-y-8">
-        {sections.map((section) => (
-          <section
-            key={section.id}
-            id={section.id}
-            tabIndex={-1}
-            className="scroll-mt-6 space-y-2 border-t border-border pt-4"
-          >
-            <h2 className="font-medium">{section.label}</h2>
-            {section.status ? <p>{section.status}</p> : null}
-          </section>
-        ))}
-      </div>
-    </div>
+    <nav aria-label={m.settings_sections_label()} className="mx-auto w-full max-w-64 px-2">
+      <SectionsNavigation sections={sections} selected={selected.id} admission={pending ? 'unknown' : 'available'} />
+    </nav>
   );
 }
 
@@ -70,10 +73,13 @@ export const Default: Story = {
     await expect(window.location.hash).toBe('#reading');
     await userEvent.click(navigation.getByRole('link', { name: m.settings_account_heading() }));
     await expect(window.location.hash).toBe('#account');
-    for (const anchor of navigation.getAllByRole('link')) {
-      const target = canvasElement.querySelector(anchor.getAttribute('href')!);
-      await expect(target).not.toBeNull();
-    }
+    await expect(navigation.getAllByRole('list')).toHaveLength(4);
+    await waitFor(() =>
+      expect(navigation.getByRole('link', { name: m.settings_account_heading() })).toHaveAttribute(
+        'aria-current',
+        'location',
+      ),
+    );
     window.history.back();
     await waitFor(() => expect(window.location.hash).toBe('#reading'));
   },

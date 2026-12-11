@@ -269,7 +269,7 @@ describe('Recover Settings after an initial session read failure without weakeni
       );
       expect(html).toContain(m.settings_session_unavailable());
       expect(html).toContain(m.managed_detail_title());
-      expect(html).toContain('/fr/settings?view=accounts#account');
+      expect(html).toContain('/fr/accounts?view=accounts');
       expect(retryButtons(html)).toHaveLength(1);
       noPrivateSections(html);
       expect(client.isFetching()).toBe(0);
@@ -502,6 +502,12 @@ test('a successful original subject with null CSRF renders the actual read-only 
   try {
     const html = await pageMarkup(client, session, '/fr/settings#reading');
     expect(html).toContain('data-settings-panel="reading"');
+    const navigation = html.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
+    const targets = [...navigation.matchAll(/href="#([^"]+)"/g)].map((match) => match[1]);
+    expect(targets).toEqual(['reading', 'notifications', 'account']);
+    for (const target of targets) expect(html).toContain(`id="${target}"`);
+    expect(html).toContain('href="https://auth.test/security"');
+    expect(html).not.toContain('data-slot="managed-accounts"');
     expect(html).toContain('id="settings-reading-heading"');
     expect(html).toContain(m.settings_reading_heading());
     expect(html).not.toContain(m.settings_reading_text());

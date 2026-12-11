@@ -1,5 +1,14 @@
 import { withManagedReadDeadline } from './managed-read-deadline';
-import { useEffect, useId, useLayoutEffect, useSyncExternalStore, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useSyncExternalStore,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import {
   ContentSection,
@@ -31,6 +40,7 @@ export type AccountSafetyProps =
   | {
       state: 'signed-in';
       accountId?: string | null;
+      children?: ReactNode;
       securityHref: string | null;
       csrfToken: string | null;
       onReload: () => void | Promise<unknown>;
@@ -425,7 +435,8 @@ export function AccountSafetyCard(props: AccountSafetyProps) {
                 </p>
               )}
             </div>
-            <div className="min-w-0">
+            {props.children}
+            <div className="min-w-0 border-t border-border pt-4">
               <AccountSignOut props={props} id={id} actionClass={actionClass} />
             </div>
             <Separator />

@@ -152,10 +152,35 @@ identity and file; the Library never recreates or reuploads either one.
 Decision: browser admission uses the existing `library_entry.list` personal-library group; native `media.own`
 authorization remains decisive when reading the inventory.
 
+## Library navigation
+
+[Library destinations](../../../../docs/library-and-collections.md#destinations-and-actions) share one set of
+localized links. Tracked entries, Continue and My collections use the shell workspace rail on desktop and one
+current-title selector in the phone header. The rail shows Tracked entries, Continue, All Collections, returned
+Everything and Liked destinations, and up to eight ordered pins. More holds admitted Progress, Insights, goals,
+logs, private follow counts and the remaining supplied Collections. The phone selector promotes three pins
+and keeps the other supplied pins and tools in the same panel. Collection detail keeps its reader layout.
+The curated reader uses its existing actions submenu and the dynamic reader uses the selector.
+
+Each Collection identity occurs once within navigation. A state Collection becomes a shortcut only by pinning.
+An unavailable pin keeps its position without a link. The directory owns pin management and pagination.
+Each Collection row has one primary link named for its title. A chevron marks the destination. Sign-in rows
+also name the required action and carry the return address. Pin, copy and rule actions stay independent.
+[Saved queries](saved-query-directory.md) share the same window and pager as the ordinary directory rows.
+The active personal link retains its own view and page position. Other destinations start at their own address.
+Changing width or dismissing a menu makes no read or write and leaves the page's viewer, window and selection
+with their existing owners. Escape restores the opener. Destination links keep ordinary keyboard and Back behavior.
+
 ## Saved shelf presentation
 
-Decision: the private Library uses one header/action area, a horizontally scrollable status strip and compact
-filters with the selected type or independent label visible. View details and saved-default guidance are optional;
+State and Type filter the same tracked entries. The state selector shows All and the five native summary buckets.
+A different profile state keeps its supplied label and never receives an invented count. Only a successful summary
+supplies counts. The Collection count accompanies All Collections under its own admission, and summary failures
+and retries remain visible outside the selector. Changing a state starts on page one with the other explicit
+choices intact. The pre-hydration disclosure uses the same GET links. The Type or independent label stays visible.
+Sort details and saved display preferences expand in place.
+First use has one Browse action and only offers imports admitted for their registered preview operations.
+
 Continue follows the shelf. Layout and column changes retain the installed page, cursor and selection. Shared
 shelf primitives keep their existing interfaces. Missing progress meaning and finish history use explicit text,
 never a synthetic percentage, score or date. A supplied progress session without a unit label keeps its exact

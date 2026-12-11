@@ -124,7 +124,7 @@ function OwnerShelfTypes({
       }}
     >
       <DialogTrigger
-        render={<Button variant="outline" className="h-auto min-h-7 max-w-full whitespace-normal break-words" />}
+        render={<Button variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere" />}
         disabled={!hydrated}
         onClick={() => {
           if (currentChoice() && !page && !busy) void read();

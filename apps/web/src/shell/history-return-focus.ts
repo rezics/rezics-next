@@ -2,7 +2,7 @@ import type { AnyRouter } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
 
 type Location = Pick<AnyRouter['state']['location'], 'state' | 'publicHref'>;
-type ReturnScope = 'zone-directory' | 'my-realms' | 'profile-activity';
+type ReturnScope = 'zone-directory' | 'my-realms' | 'profile-activity' | 'realm-discovery';
 type Origin = { key: string; href: string; linkKey: string; scope: ReturnScope; owner: string | undefined };
 type ReturnTarget = (linkKey: string) => HTMLElement | undefined;
 

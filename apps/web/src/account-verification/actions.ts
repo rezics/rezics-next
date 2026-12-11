@@ -2,9 +2,10 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient } from '../kernel/client';
+import { preparedPrivateReaderOrigin } from '../moderation/private-reader-origin';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import { readAccount, readOperations, readPending, performOperation, validOperation } from './transport';
+import { readAccount, readOperations, readPending, readReviewer, performOperation, validOperation } from './transport';
 import { withVerificationDeadline } from './deadline';
 
 export {
@@ -21,7 +22,7 @@ async function viewer() {
   const authorization = viewerCredential(request);
   const viewerId = sessionSubject(request);
   if (!authorization || !viewerId) return null;
-  return { authorization, viewerId };
+  return { authorization, viewerId, request };
 }
 
 export const readReviewPage = createServerFn({ method: 'GET' })
@@ -66,9 +67,18 @@ export const readAccountVerificationPage = createServerFn({ method: 'GET' })
     };
   });
 
-export const readAccountManagement = createServerFn({ method: 'GET' }).handler(async () => {
+export const readDirectoryReviewer = createServerFn({ method: 'GET' }).handler(async () => {
   const identity = await viewer();
-  return identity ? { state: 'ready' as const, value: identity.viewerId } : { state: 'denied' as const };
+  if (!identity) return null;
+  const { request } = identity;
+  const origin = await preparedPrivateReaderOrigin(request, identity.authorization);
+  if (!origin) return null;
+  const client = kernelClient();
+  const discovery = await readOperations(client, identity.authorization, request.signal);
+  const validUntil = Date.now() + 30_000;
+  return (await readReviewer(client, identity.authorization, discovery, request.signal))
+    ? { origin, validUntil }
+    : null;
 });
 
 export const decideVerification = createServerFn({ method: 'POST' })

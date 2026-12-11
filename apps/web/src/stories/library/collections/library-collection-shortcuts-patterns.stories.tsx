@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import { LibraryNavigation } from '../../../library/library-nav';
 import type { LibraryPinsRead } from '../../../library/pins-read';
 import { m } from '../../../paraglide/messages.js';
+import { libraryShortcuts, phoneLibrary } from '../navigation';
 import { PatternStory } from '../../page';
 
 const meta = {
@@ -34,48 +35,23 @@ function Shortcuts({ count }: { count: number }) {
 }
 
 async function checkShortcuts(canvasElement: HTMLElement, count: number) {
-  const canvas = within(canvasElement);
-  const phone = canvasElement.ownerDocument.defaultView?.matchMedia('(max-width: 1023px)').matches ?? false;
-  if (phone) {
-    const navigation = canvasElement.querySelector('[data-library-navigation-phone]');
-    if (!navigation) throw new Error('Missing phone Collection navigation.');
-    await userEvent.click(
-      canvas.getByRole('button', { name: `${m.library_nav_tracked_entries()} ${m.library_nav_selector()}` }),
-    );
-    const sheet = document.querySelector('[data-slot="drawer-content"]');
-    await expect(sheet).toBeVisible();
-    const links = within(sheet as HTMLElement).getAllByRole('link', { name: /Reading list/ });
-    await expect(links).toHaveLength(Math.min(count, 8));
-    if (count) await expect(links[0]).toHaveAttribute('href', '/en/collections/story-pin-1');
-    await expect(within(navigation as HTMLElement).getAllByRole('link', { name: /Reading list/ })).toHaveLength(
-      Math.min(count, 3),
-    );
-  } else {
-    const navigation = canvasElement.querySelector('[data-library-navigation-desktop]');
-    await expect(navigation).toBeVisible();
-    const links = within(navigation as HTMLElement).getAllByRole('link', { name: /Reading list/ });
-    await expect(links).toHaveLength(Math.min(count, 8));
-    if (count) await expect(links[0]).toHaveAttribute('href', '/en/collections/story-pin-1');
-    await expect(
-      within(navigation as HTMLElement).getAllByRole('link', { name: m.library_nav_all_collections() }),
-    ).toHaveLength(1);
-  }
+  const surface = await libraryShortcuts(canvasElement, m.library_nav_tracked_entries());
+  const links = within(surface).queryAllByRole('link', { name: /Reading list/ });
+  await expect(links).toHaveLength(Math.min(count, 8));
+  if (count) await expect(links[0]).toHaveAttribute('href', '/en/collections/story-pin-1');
+  await expect(surface.querySelectorAll('[data-library-pin-shortcuts] a')).toHaveLength(
+    Math.min(count, phoneLibrary() ? 3 : 8),
+  );
+  await expect(within(surface).getByRole('link', { name: m.library_nav_all_collections() })).toBeVisible();
+  await expect(within(surface).getByRole('link', { name: m.library_nav_tracked_entries() })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
 }
 
 export const None: Story = {
   render: () => <Shortcuts count={0} />,
-  play: async ({ canvasElement }) => {
-    const phone = canvasElement.ownerDocument.defaultView?.matchMedia('(max-width: 1023px)').matches ?? false;
-    await checkShortcuts(canvasElement, 0);
-    if (phone) {
-      const sheet = document.querySelector('[data-slot="drawer-content"]');
-      await expect(
-        within(sheet as HTMLElement).getByRole('link', { name: m.library_nav_tracked_entries() }),
-      ).toBeVisible();
-    } else {
-      await expect(within(canvasElement).getByRole('link', { name: m.library_nav_tracked_entries() })).toBeVisible();
-    }
-  },
+  play: async ({ canvasElement }) => checkShortcuts(canvasElement, 0),
 };
 
 export const Some: Story = {
