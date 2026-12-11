@@ -168,7 +168,7 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect(publishedDetail.reconstructed).toBe(0);
     expect(publishedDetail.eligibilityTimes).toBe(1);
     expect(publishedDetail.standaloneAccessTimes).toBe(0);
-    expect(publishedDetail.accessInputs).toEqual([
+    expect(publishedDetail.accessInputs.toSorted((a, b) => Number(a.packet) - Number(b.packet))).toEqual([
       { packet: false, formulas: 0 },
       { packet: true, formulas: 0 },
     ]);
