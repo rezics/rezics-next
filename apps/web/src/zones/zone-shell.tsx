@@ -791,10 +791,14 @@ function ZoneSubjectPage({
   });
   const location = useLocation();
   const publicHref = location.publicHref.split(/[?#]/, 1)[0] ?? '';
+  const listReturn = disclosedZoneListReturn(location.searchStr, locale, zone.id, zone.navigation);
   const returnTo = zoneVisitReturn(publicHref, locale) ?? publicHref;
+  // Following an Edition's Work retains the exact issuing list without nesting visit history.
+  const relationReturn =
+    common?.overview && subjectPageType(common.overview) === 'bf:Instance' && listReturn ? listReturn.href : returnTo;
   const subjectLink: PageLink = (props) => {
     const href = props.href.startsWith(`/${locale}/subjects/`)
-      ? withSubjectVisitReturn(props.href, returnTo, locale)
+      ? withSubjectVisitReturn(props.href, relationReturn, locale)
       : props.href;
     return <SubjectLink {...props} href={href} />;
   };
@@ -909,7 +913,6 @@ function ZoneSubjectPage({
   };
 
   const siteName = zoneLabel(zone, locale)?.text ?? m.zone_home();
-  const listReturn = disclosedZoneListReturn(location.searchStr, locale, zone.id, zone.navigation);
   const backHref =
     listReturn?.href ??
     (zone.navigation.some((entry) => entry.route === '') ? zoneReturnHref(locale, zone.id) : undefined);

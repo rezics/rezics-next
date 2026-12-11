@@ -16,7 +16,7 @@ import type { ZonePageQuery, ZonePageReadProgress, ZonePageRequest, ZonePageResp
 import { isolatePublicZonePage, receiveZonePage, type ReceivedZonePage } from './receive.ts';
 import { nextKernelSession, zoneKernelHeaders } from './session.ts';
 import { applyZoneTransport, zoneRequestTransport, zoneTransportHeaders } from './transport.ts';
-import { validBookSelection, validZoneCursor } from './visit.ts';
+import { readBookSelection, validZoneCursor } from './visit.ts';
 import {
   admittedDirectoryZoneRole,
   validDirectoryCursor,
@@ -108,6 +108,7 @@ function validTarget(value: unknown): value is ZonePageRequest['target'] {
 }
 
 export function validateZonePageInput(input: unknown): ZonePageInput {
+  const selection = isRecord(input) && input.selection !== undefined ? readBookSelection(input.selection) : undefined;
   const allowedKeys = new Set([
     'id',
     'locale',
@@ -126,7 +127,7 @@ export function validateZonePageInput(input: unknown): ZonePageInput {
     typeof input.locale !== 'string' ||
     !locales.includes(input.locale as (typeof locales)[number]) ||
     !validTarget(input.target) ||
-    (input.selection !== undefined && (!('route' in input.target) || !validBookSelection(input.selection))) ||
+    (input.selection !== undefined && (!('route' in input.target) || !selection)) ||
     ('cursor' in input && input.cursor !== undefined && !validCursor(input.cursor)) ||
     ('directoryCursor' in input &&
       input.directoryCursor !== undefined &&
@@ -145,7 +146,7 @@ export function validateZonePageInput(input: unknown): ZonePageInput {
     id: input.id,
     locale: input.locale,
     target: input.target,
-    ...(input.selection ? { selection: input.selection } : {}),
+    ...(selection ? { selection } : {}),
     ...(typeof input.cursor === 'string' ? { cursor: input.cursor } : {}),
     ...(typeof input.directoryCursor === 'string' ? { directoryCursor: input.directoryCursor } : {}),
     ...(input.directoryPrimaryLanguage !== undefined
@@ -330,6 +331,12 @@ async function readForRequest(input: ZonePageInput, followContinuations: boolean
           relations,
         },
       };
+  }
+  if (outcome.kind === 'page' && outcome.page.classifications?.some((term) => term.property === 'schema:genre')) {
+    const { relationLabels } = await import('../subject/definitions');
+    const definitions = await relationLabels(['schema:genre'], input.locale);
+    const genreLabel = definitions['schema:genre']?.forwardLabel;
+    if (genreLabel) outcome = { ...outcome, page: { ...outcome.page, genreLabel } };
   }
   if (outcome.kind === 'page') {
     const role = admittedDirectoryZoneRole(env as DirectoryZoneEnvironment, input, outcome.page);

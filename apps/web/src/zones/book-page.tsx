@@ -1,11 +1,20 @@
-import { platformRegistry, walkStructuralContent, type CompositionNode } from '@rezics/composition';
+import { MAX_BOOK_FILTERS, platformRegistry, walkStructuralContent, type CompositionNode } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { pageText } from '../features/pages/shared';
+import { CoverCard } from '@rezics/ui/cover-card';
+import { cn } from '@rezics/ui/utils';
+import { coverSrc } from '../media/cover-src';
+import { coverOf, coverSubject } from '../media/summary';
+import { nativeSummary, nativeTypeListPage } from '../features/pages/type-list-page-admission';
+import { PageReadState } from '../features/pages/page-read-state';
+import { isRecord, pageText } from '../features/pages/shared';
 import { TypeList, TypeListContext } from '../features/pages/type-list';
 import { OverviewContext } from '../features/pages/overview';
 import { SectionHeading } from '../library/section-heading';
 import { m } from '../paraglide/messages.js';
+import { BookChapterTarget, BookReviewTarget, type BookChapterDestination } from './book-targets';
+import type { Locale } from '../paraglide/runtime.js';
+import { isZoneSubjectId } from './destinations';
 import type { ReceivedZonePage } from './receive';
 import { bookFilterHref, bookTabHref, matchesBookFilter, zoneMemberHref, zoneVisitHref, type ZoneVisit } from './visit';
 
@@ -26,34 +35,43 @@ export function bookPageContext(page: ReceivedZonePage, visit: ZoneVisit): BookC
   )
     return;
   const nodes = new Map<string, CompositionNode>();
-  let enabled = !!page.classifications || !!visit.selection;
+  let enabled = !!page.classifications?.length || !!visit.selection || !!visit.focus;
   for (const node of walkStructuralContent(platformRegistry, page.document.content)) {
     nodes.set(node.props.id, node);
-    if (node.type === 'BookTabs' || node.type === 'BookEditorial' || node.type === 'BookFeed') enabled = true;
+    if (
+      node.type === 'BookTabs' ||
+      node.type === 'BookEditorial' ||
+      node.type === 'BookFeed' ||
+      (node.type === 'TypeList' && Array.isArray(node.props.types) && node.props.types.includes('bf:Instance'))
+    )
+      enabled = true;
   }
   return enabled ? { visit, page, nodes } : undefined;
 }
 
-function workHref({ visit, page }: BookContext, node: string, id: string) {
+function workHref({ visit, page }: BookContext, node: string, id: string, row?: string) {
   const href = zoneMemberHref(visit, { id });
   if (visit.target.kind !== 'route') return href;
   const route = visit.target.route;
   if (!page.zone.navigation.some((entry) => entry.route === route)) return href;
-  const via = zoneVisitHref({ ...visit, focus: node + '.' + id });
+  const via = zoneVisitHref({ ...visit, focus: [node, id, row].filter(Boolean).join('.') });
   return href + '?' + new URLSearchParams({ via });
 }
 
 /** Resolve focus only against mounted links from this read. A URL never supplies a title or grants a link. */
 export function restoreBookFocus(root: HTMLElement, visit: ZoneVisit): boolean {
   if (!visit.focus) return false;
-  const [node, subject] = visit.focus.split('.');
+  const [node, subject, row] = visit.focus.split('.');
   const section = [...root.querySelectorAll<HTMLElement>('[data-book-section]')].find(
     (element) => element.dataset.bookSection === node,
   );
   const link =
     subject && section
       ? [...section.querySelectorAll<HTMLAnchorElement>('a[href]')].find(
-          (element) => element.pathname === zoneMemberHref(visit, { id: subject }) && element.tabIndex >= 0,
+          (element) =>
+            element.pathname === zoneMemberHref(visit, { id: subject }) &&
+            element.tabIndex >= 0 &&
+            (!row || element.closest<HTMLElement>('[data-book-row]')?.dataset.bookRow === row),
         )
       : undefined;
   const target = link ?? section ?? root;
@@ -80,7 +98,7 @@ export function BookPage({ context, children }: { context: BookContext; children
     <Books.Provider value={context}>
       <div ref={root} tabIndex={-1} className="min-w-0 scroll-mt-24">
         <p className="sr-only" role="status">
-          {missing ? m.zone_book_return_missing({}, { locale: visit.locale as never }) : null}
+          {missing ? m.subject_relation_changed({}, { locale: visit.locale as never }) : null}
         </p>
         {children}
       </div>
@@ -89,11 +107,13 @@ export function BookPage({ context, children }: { context: BookContext; children
 }
 
 function choiceClass(active: boolean) {
-  return buttonVariants({
-    variant: active ? 'default' : 'outline',
-    size: 'sm',
-    className: 'h-auto min-h-10 max-w-full whitespace-normal wrap-anywhere text-start',
-  });
+  return cn(
+    buttonVariants({
+      variant: active ? 'default' : 'outline',
+      size: 'sm',
+    }),
+    'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere text-start',
+  );
 }
 
 function BookFilters({ context, node }: { context: BookContext; node: string }) {
@@ -107,12 +127,25 @@ function BookFilters({ context, node }: { context: BookContext; node: string }) 
       {(['schema:keywords', 'schema:genre'] as const).map((property) => {
         const group = terms.filter((term) => term.property === property);
         if (!group.length) return null;
-        const label = property === 'schema:keywords' ? m.subject_tags({}, options) : m.zone_book_genres({}, options);
+        const label =
+          property === 'schema:keywords'
+            ? m.subject_tags({}, options)
+            : page.genreLabel || m.manga_classification({}, options);
         return (
           <div role="group" key={property} aria-label={label} className="flex flex-wrap items-center gap-2">
             <span className="me-1 text-sm font-medium text-muted-foreground">{label}</span>
             {group.map((term) => {
               const active = selected.some((filter) => matchesBookFilter(filter, term));
+              if (!active && visit.selection?.filters?.length === MAX_BOOK_FILTERS)
+                return (
+                  <span
+                    key={term.scheme + term.concept}
+                    aria-disabled="true"
+                    className={cn(choiceClass(false), 'opacity-60')}
+                  >
+                    {term.label}
+                  </span>
+                );
               return (
                 <a
                   key={term.scheme + term.concept}
@@ -159,7 +192,9 @@ function BookList(props: Record<string, unknown>) {
       aria-label={heading.text}
       className="min-w-0 scroll-mt-24 space-y-4"
     >
-      {current.ok && <BookFilters context={context} node={node} />}
+      {current.ok && nativeTypeListPage(current.read, current.body, props) && (
+        <BookFilters context={context} node={node} />
+      )}
       <TypeListContext.Provider
         value={{
           ...parent,
@@ -180,7 +215,9 @@ function BookTabs(props: Record<string, unknown>) {
   if (!context || !Array.isArray(children)) return null;
   const { visit } = context;
   const title = pageText(props.title, visit.locale);
-  const lists = children.filter((child): child is CompositionNode => child.type === 'TypeList');
+  const lists = children.filter(
+    (child): child is CompositionNode => child.type === 'TypeList' || child.type === 'BookFeed',
+  );
   const active = lists.find((child) => child.props.id === props.active);
   if (!active) return null;
   return (
@@ -209,9 +246,309 @@ function BookTabs(props: Record<string, unknown>) {
           );
         })}
       </nav>
-      <BookList {...active.props} />
+      {active.type === 'BookFeed' ? <BookFeed {...active.props} /> : <BookList {...active.props} />}
     </section>
   );
 }
 
-export const bookPageComponents = { BookTabs, TypeList: BookList };
+function admittedWork(row: Record<string, unknown>) {
+  const { workId, summary } = row;
+  if (typeof workId !== 'string' || !isZoneSubjectId(workId) || !nativeSummary(summary, workId, 'schema:Book')) return;
+  if (!summary.label || typeof summary.label === 'string' || !summary.label.value.trim()) return;
+  return { workId, summary, title: summary.label.value, lang: summary.label.language };
+}
+
+function BookEditorial(props: Record<string, unknown>) {
+  const context = useContext(Books);
+  const value = useContext(OverviewContext);
+  const node = String(props.id);
+  const slot = value?.sections.get(node);
+  if (!context || !value || !slot) return null;
+  const { visit } = context;
+  if (!slot.ok) return <PageReadState failure={slot} locale={visit.locale} href={zoneVisitHref(visit)} />;
+  const { entries } = slot.body;
+  if (slot.read.kind !== 'bookEditorial' || !Array.isArray(entries)) return null;
+  const declared = slot.read.entries;
+  if (entries.length > slot.read.limit) return null;
+  const cards = entries.map((row) => {
+    if (!isRecord(row)) return null;
+    const entry = declared.find((item) => item.id === row.id);
+    if (
+      !entry ||
+      entry.workId !== row.workId ||
+      entry.collectionId !== row.collectionId ||
+      entry.chapterId !== row.chapterId ||
+      entry.catalogueId !== row.catalogueId
+    )
+      return null;
+    const note = pageText(row.note, visit.locale);
+    const work = admittedWork(row);
+    const collection = row.collection;
+    const hasList =
+      isRecord(collection) &&
+      collection.id === entry.collectionId &&
+      typeof collection.title === 'string' &&
+      collection.title.trim();
+    if ((entry.workId && !work) || (entry.collectionId && !hasList)) return null;
+    if (entry.chapterId) {
+      const target = chapterDestination(row);
+      if (!work || !target || target.workId !== work.workId) return null;
+      if (target.occurrenceId !== entry.chapterId || target.catalogueId !== entry.catalogueId) return null;
+      return (
+        <li key={entry.id} data-book-row={entry.id} className="min-w-0">
+          <BookChapterTarget
+            locale={visit.locale as Locale}
+            target={target}
+            workTitle={work.title}
+            workHref={workHref(context, node, work.workId, entry.id)}
+          >
+            <p lang={note.lang} className="text-sm leading-relaxed">
+              {note.text}
+            </p>
+          </BookChapterTarget>
+        </li>
+      );
+    }
+    return (
+      <li key={entry.id} data-book-row={entry.id} className="min-w-0 space-y-3 wrap-anywhere">
+        {work && (
+          <div className="mx-auto max-w-44">
+            <CoverCard
+              href={workHref(context, node, work.workId, entry.id)}
+              title={work.title}
+              titleLang={work.lang}
+              cover={{
+                subject: coverSubject(work.workId, work.title, work.summary),
+                cover: coverOf(work.summary),
+                src: coverSrc,
+                suitability: value.reader.suitability,
+                labels: value.labels.cover,
+              }}
+            />
+          </div>
+        )}
+        {hasList && entry.collectionId && isRecord(collection) && (
+          <>
+            <a
+              className="font-semibold underline underline-offset-4"
+              href={`/${visit.locale}/collections/${encodeURIComponent(entry.collectionId)}`}
+            >
+              {String(collection.title)}
+            </a>
+            {!work && typeof collection.description === 'string' && <p className="text-sm">{collection.description}</p>}
+            {!work && Array.isArray(collection.occurrences) && (
+              <ol className="space-y-2">
+                {collection.occurrences.map((occurrence) => {
+                  if (!isRecord(occurrence) || typeof occurrence.occurrenceId !== 'string') return null;
+                  const item = admittedWork(occurrence);
+                  if (!item) return null;
+                  return (
+                    <li key={occurrence.occurrenceId} data-book-row={occurrence.occurrenceId}>
+                      <a
+                        className="font-medium underline underline-offset-4"
+                        lang={item.lang}
+                        href={workHref(context, node, item.workId, occurrence.occurrenceId)}
+                      >
+                        {item.title}
+                      </a>
+                      {typeof occurrence.note === 'string' && (
+                        <p className="text-sm text-muted-foreground">{occurrence.note}</p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </>
+        )}
+        <p lang={note.lang} className="text-sm leading-relaxed">
+          {note.text}
+        </p>
+      </li>
+    );
+  });
+  if (!cards.some(Boolean)) return null;
+  return (
+    <ol
+      tabIndex={-1}
+      data-book-section={node}
+      data-book-editorial={props.section}
+      className={cn(
+        'grid min-w-0 scroll-mt-24 gap-5',
+        props.section === 'themed'
+          ? 'sm:grid-cols-2'
+          : props.section === 'daily'
+            ? 'max-w-sm'
+            : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-5',
+      )}
+    >
+      {cards}
+    </ol>
+  );
+}
+
+function chapterDestination(input: unknown): BookChapterDestination | undefined {
+  if (!isRecord(input)) return;
+  const {
+    workId,
+    title,
+    catalogueId,
+    editionId,
+    releaseRevisionId,
+    occurrenceId,
+    language,
+    targetPostId,
+    targetRevisionId,
+    targetSha256,
+  } = input;
+  if (
+    typeof workId !== 'string' ||
+    typeof title !== 'string' ||
+    !title.trim() ||
+    typeof catalogueId !== 'string' ||
+    (editionId != null && typeof editionId !== 'string') ||
+    typeof releaseRevisionId !== 'string' ||
+    typeof occurrenceId !== 'string' ||
+    (language !== null && typeof language !== 'string') ||
+    typeof targetPostId !== 'string' ||
+    typeof targetRevisionId !== 'string' ||
+    typeof targetSha256 !== 'string'
+  )
+    return;
+  return {
+    workId,
+    title,
+    catalogueId,
+    ...(editionId !== undefined ? { editionId } : {}),
+    releaseRevisionId,
+    occurrenceId,
+    language,
+    targetPostId,
+    targetRevisionId,
+    targetSha256,
+  };
+}
+
+function postedAt(value: unknown, locale: string) {
+  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) return null;
+  return (
+    <time dateTime={value} className="text-sm text-muted-foreground">
+      {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value))}
+    </time>
+  );
+}
+
+function BookFeed(props: Record<string, unknown>) {
+  const context = useContext(Books);
+  const value = useContext(OverviewContext);
+  const node = String(props.id);
+  const slot = value?.sections.get(node);
+  if (!value || !context || !slot || (!slot.ok && slot.status === 204)) return null;
+  const { visit } = context;
+  const locale = visit.locale as Locale;
+  const title = pageText(props.title, locale);
+  if (!slot.ok) return <PageReadState failure={slot} locale={locale} href={zoneVisitHref(visit)} />;
+  const { entries } = slot.body;
+  const { read } = slot;
+  if (read.kind !== 'bookFeed' || read.order !== props.order || !Array.isArray(entries) || entries.length > read.limit)
+    return null;
+  const rows = entries
+    .map((row) => {
+      if (!isRecord(row)) return null;
+      if (read.order === 'recentReviews') {
+        const { workId, workTitle, threadId, author, excerpt, publishedAt } = row;
+        if (
+          typeof workId !== 'string' ||
+          !isZoneSubjectId(workId) ||
+          typeof workTitle !== 'string' ||
+          !workTitle.trim() ||
+          typeof threadId !== 'string' ||
+          !isZoneSubjectId(threadId) ||
+          typeof author !== 'string' ||
+          typeof excerpt !== 'string' ||
+          !excerpt.trim()
+        )
+          return null;
+        return (
+          <li key={threadId} data-book-row={threadId} className="min-w-0">
+            <BookReviewTarget
+              locale={locale}
+              workId={workId}
+              workTitle={workTitle}
+              workHref={workHref(context, node, workId, threadId)}
+              author={author}
+              excerpt={excerpt}
+              threadId={threadId}
+            >
+              {postedAt(publishedAt, locale)}
+            </BookReviewTarget>
+          </li>
+        );
+      }
+      const work = admittedWork({ workId: row.id, summary: row.summary });
+      if (!work) return null;
+      if (read.order === 'latestChapters' || read.order === 'updated') {
+        const target = chapterDestination(row.chapter);
+        if (!target || target.workId !== work.workId) return null;
+        return (
+          <li key={target.occurrenceId} data-book-row={target.occurrenceId} className="min-w-0">
+            <BookChapterTarget
+              locale={locale}
+              workTitle={work.title}
+              workHref={workHref(context, node, work.workId, target.occurrenceId)}
+              target={target}
+            >
+              {postedAt(row.publishedAt, locale)}
+            </BookChapterTarget>
+          </li>
+        );
+      }
+      return (
+        <li key={work.workId} className="min-w-0">
+          <CoverCard
+            href={workHref(context, node, work.workId)}
+            title={work.title}
+            titleLang={work.lang}
+            cover={{
+              subject: coverSubject(work.workId, work.title, work.summary),
+              cover: coverOf(work.summary),
+              src: coverSrc,
+              suitability: value.reader.suitability,
+              labels: value.labels.cover,
+            }}
+          />
+        </li>
+      );
+    })
+    .filter(Boolean);
+  return (
+    <section
+      data-book-section={node}
+      tabIndex={-1}
+      aria-labelledby={node + '-title'}
+      className="min-w-0 scroll-mt-24 space-y-4"
+    >
+      <SectionHeading id={node + '-title'} lang={title.lang}>
+        {title.text}
+      </SectionHeading>
+      {rows.length ? (
+        <ol
+          className={cn(
+            'grid min-w-0 gap-4 wrap-anywhere',
+            ['recentReviews', 'latestChapters', 'updated'].includes(read.order)
+              ? 'md:grid-cols-2'
+              : 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-6',
+          )}
+        >
+          {rows}
+        </ol>
+      ) : entries.length ? (
+        <PageReadState failure={{}} locale={locale} href={zoneVisitHref(visit)} />
+      ) : (
+        <p>{m.public_read_empty({}, { locale })}</p>
+      )}
+    </section>
+  );
+}
+
+export const bookPageComponents = { BookTabs, BookEditorial, BookFeed, TypeList: BookList };

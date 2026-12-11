@@ -1,4 +1,11 @@
-import { isView, UI_LOCALES, type BookSelection, type View } from '@rezics/composition';
+import {
+  isView,
+  UI_LOCALES,
+  parseBookSelection,
+  type BookFilter,
+  type BookSelection,
+  type View,
+} from '@rezics/composition';
 
 const origin = 'https://rezics.invalid';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -24,53 +31,28 @@ export type ZonePageSearch = { cursor?: string; selection?: string; focus?: stri
 const nodeId = /^[A-Za-z0-9_-]{1,64}$/;
 function validFocus(value: unknown): value is string {
   if (typeof value !== 'string') return false;
-  const [node, subject, ...extra] = value.split('.');
-  return !!node && nodeId.test(node) && (subject === undefined || uuid.test(subject)) && !extra.length;
+  const [node, subject, row, ...extra] = value.split('.');
+  return (
+    !!node &&
+    nodeId.test(node) &&
+    (subject === undefined || uuid.test(subject)) &&
+    (row === undefined || nodeId.test(row)) &&
+    !extra.length
+  );
 }
 
-export function validBookSelection(value: unknown): value is BookSelection {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  if (Object.keys(value).some((key) => key !== 'tabs' && key !== 'filters')) return false;
-  const { tabs, filters } = value as Record<string, unknown>;
-  if (tabs !== undefined) {
-    if (!tabs || typeof tabs !== 'object' || Array.isArray(tabs)) return false;
-    const entries = Object.entries(tabs);
-    if (
-      !entries.length ||
-      entries.length > 16 ||
-      entries.some(([node, tab]) => !nodeId.test(node) || typeof tab !== 'string' || !nodeId.test(tab))
-    )
-      return false;
+export function readBookSelection(value: unknown): BookSelection | undefined {
+  try {
+    return parseBookSelection(value);
+  } catch {
+    return;
   }
-  if (filters !== undefined) {
-    if (!Array.isArray(filters) || !filters.length || filters.length > 16) return false;
-    const dimensions = new Set<string>();
-    for (const filter of filters) {
-      if (!filter || typeof filter !== 'object' || Object.keys(filter).length !== 4) return false;
-      const { node, property, concept, scheme } = filter;
-      if (
-        typeof node !== 'string' ||
-        !nodeId.test(node) ||
-        (property !== 'schema:keywords' && property !== 'schema:genre') ||
-        typeof scheme !== 'string' ||
-        !uuid.test(scheme) ||
-        typeof concept !== 'string' ||
-        !uuid.test(concept)
-      )
-        return false;
-      const dimension = node + ':' + property;
-      if (dimensions.has(dimension)) return false;
-      dimensions.add(dimension);
-    }
-  }
-  return tabs !== undefined || filters !== undefined;
 }
 
 function parseSelection(value: unknown): BookSelection | undefined {
   if (typeof value !== 'string' || value.length > 8192) return;
   try {
-    const parsed: unknown = JSON.parse(value);
-    if (validBookSelection(parsed)) return parsed;
+    return readBookSelection(JSON.parse(value));
   } catch {
     return;
   }
@@ -153,7 +135,7 @@ export function zoneRouteHref(
   const suffix = route ? `/${route.split('/').map(encodeSegment).join('/')}` : '';
   const href = `${zoneHomeHref(locale, zoneId)}${suffix}`;
   const params = new URLSearchParams();
-  if (selection) params.set('selection', JSON.stringify(selection));
+  if (selection) params.set('selection', JSON.stringify(parseBookSelection(selection)));
   if (cursor) params.set('cursor', cursor);
   if (focus) params.set('focus', focus);
   return params.size ? `${href}?${params}` : href;
@@ -316,8 +298,6 @@ export function retainZoneCursor(visit: ZoneVisit, identity: string, revision?: 
   return zoneVisitIdentity(visit, revision) === identity ? visit.cursor : undefined;
 }
 
-export type BookFilter = NonNullable<BookSelection['filters']>[number];
-
 function refinedVisit(visit: ZoneVisit, focus: string, tabs: BookSelection['tabs'], filters: readonly BookFilter[]) {
   const selection: BookSelection = {
     ...(tabs ? { tabs } : {}),
@@ -352,7 +332,7 @@ export function matchesBookFilter(left: BookFilter, right: BookFilter) {
 /** Toggle an exact term or clear one list. Never copy labels or other response data into a URL. */
 export function bookFilterHref(visit: ZoneVisit, node: string, term?: BookFilter) {
   const current = visit.selection?.filters ?? [];
-  const filters = current.filter((filter) => filter.node !== node || (term && filter.property !== term.property));
+  const filters = current.filter((filter) => (term ? !matchesBookFilter(filter, term) : filter.node !== node));
   if (term && !current.some((filter) => matchesBookFilter(filter, term))) {
     const { property, scheme, concept } = term;
     filters.push({ node, property, scheme, concept });

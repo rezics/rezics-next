@@ -32,7 +32,7 @@ test('Book terms round-trip through the Web router, with focus outside the nativ
   const renamed = { ...tag, label: '新名稱' };
   expect(bookFilterHref(first, tag.node, renamed)).toBe(zoneVisitHref(selected));
   expect(selected.cursor).toBeUndefined();
-  expect(combined.selection?.filters).toEqual([tag, genre]);
+  expect(combined.selection?.filters).toEqual([genre, tag]);
   const href = zoneListHref(combined, 'opaque-3');
   const search = zonePageSearch(parseSearch(new URL(href, 'https://example.org').search));
   const focus = tag.node + '.' + tag.concept;
@@ -54,7 +54,7 @@ test('changing one Book tab retires its list and request while keeping sibling i
   expect(next.cursor).toBeUndefined();
   expect(next.focus).toBe('browse');
   const sibling = parseZoneVisit(bookTabHref(current, 'picks', 'classic', 'new'))!;
-  expect(sibling.selection).toEqual({ tabs: { picks: 'new', browse: 'works' }, filters: [tag, genre] });
+  expect(sibling.selection).toEqual({ tabs: { picks: 'new', browse: 'works' }, filters: [genre, tag] });
   const original = advanceZoneCallback(undefined, current, '4');
   expect(advanceZoneCallback(original, sibling, '4').key).not.toBe(original.key);
   expect(retainZoneCursor(current, zoneVisitIdentity(sibling, '4'), '4')).toBeUndefined();

@@ -1,4 +1,4 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router';
+import { createFileRoute, notFound, useRouter } from '@tanstack/react-router';
 import { RealmDirectory } from '../../community/realm-discovery/directory';
 import { PageReadError } from '../../features/pages/page-read-failure';
 import { m } from '../../paraglide/messages.js';
@@ -12,7 +12,11 @@ import { readZonePageRequest } from '../../zones/zone-read';
 
 export const Route = createFileRoute('/zones/$id')({
   staticData: { sessionReread: true },
-  validateSearch: directoryZoneSearch,
+  validateSearch: (search: Record<string, unknown>) => {
+    const parsed = directoryZoneSearch(search);
+    if (search.selection !== undefined && !parsed.selection) throw notFound();
+    return parsed;
+  },
   loaderDeps: ({ search }) => ({
     ...zoneReadSearch(search),
     directoryCursor: search.directoryCursor,

@@ -58,7 +58,7 @@ test('a localized Zone term refines its own native list, with a current-page and
   expect(terms).toHaveLength(2);
   expect(terms[0]!.getAttribute('aria-current')).toBe('true');
   const next = parseZoneVisit(terms[1]!.getAttribute('href')!);
-  expect(next?.selection?.filters).toEqual([tag, genre]);
+  expect(next?.selection?.filters).toEqual([genre, tag]);
   expect(next?.cursor).toBeUndefined();
   const more = document.querySelector('[data-slot="next-page"]')!;
   const continuation = parseZoneVisit(more.getAttribute('href')!);
@@ -101,4 +101,61 @@ test('only the admitted tab list renders, preserving the other tab selection on 
   const target = parseZoneVisit(link.getAttribute('href')!)!;
   expect(target.selection).toEqual({ tabs: { shelf: 'shelf-other', second: 'other' } });
   expect(target.cursor).toBeUndefined();
+});
+
+test('only approved editorial targets and notes survive a page reread', () => {
+  const summary = {
+    id: work,
+    type: 'schema:Book',
+    types: ['schema:Book'],
+    label: { value: '歸途', language: 'zh-Hant' },
+    creativeWork: true,
+    cover: null,
+  };
+  const entry = { id: 'guide', workId: work, note: { en: 'A quiet ending', 'zh-Hant': '安靜的結局' } };
+  const document = {
+    root: { props: {} },
+    content: [{ type: 'BookEditorial', props: { id: 'editors', section: 'featured', entries: [entry] } }],
+  };
+  const editorial = (entries: unknown[]) =>
+    render({ ...page, document, reads: { r0: { status: 200, body: { entries } } } });
+  const visible = editorial([{ ...entry, summary }]);
+  expect(visible.body.textContent).toContain('安靜的結局');
+  expect(visible.querySelector('[data-book-row="guide"] a')?.getAttribute('href')).toContain('/subjects/' + work);
+  for (const entries of [[], [{ ...entry, summary: null }], [{ ...entry, summary: { ...summary, id: concept } }]]) {
+    const hidden = editorial(entries);
+    expect(hidden.body.textContent).not.toContain('安靜的結局');
+    expect(hidden.querySelector('[data-book-row]')).toBeNull();
+  }
+});
+
+test('a BookFeed tab renders the exact review alongside its independent scoped Work destination', () => {
+  const feed = {
+    type: 'BookFeed',
+    props: { id: 'reviews', title: { en: 'Reviews' }, order: 'recentReviews', limit: 3, source: 'works' },
+  };
+  const group = {
+    type: 'BookTabs',
+    props: { id: 'activity', title: { en: 'Activity' }, active: 'reviews', children: [feed, list('more', 'More')] },
+  };
+  const entry = {
+    threadId: concept,
+    workId: work,
+    workTitle: '歸途',
+    author: 'Alice',
+    excerpt: 'A quiet ending',
+    publishedAt: '2026-05-01T13:00:00Z',
+  };
+  const document = render({
+    ...page,
+    document: { ...page.document, content: [...page.document.content, group] },
+    reads: { ...page.reads, r1: { status: 200, body: { entries: [entry] } } },
+  });
+  const row = document.querySelector('[data-book-row="' + concept + '"]')!;
+  expect(row.textContent).toContain(entry.excerpt);
+  const links = row.querySelectorAll('a');
+  expect(links[0]?.getAttribute('href')).toContain(concept);
+  const origin = new URL(links[1]!.getAttribute('href')!, 'https://example.org');
+  expect(origin.pathname).toBe('/zh-Hant/zones/' + zoneId + '/subjects/' + work);
+  expect(parseZoneVisit(origin.searchParams.get('via')!)?.focus).toBe('reviews.' + work + '.' + concept);
 });

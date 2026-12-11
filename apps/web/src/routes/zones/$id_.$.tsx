@@ -16,7 +16,11 @@ export const Route = createFileRoute('/zones/$id_/$')({
   staticData: { sessionReread: true },
   // The wildcard can match an empty suffix. Give that address to the Zone home route.
   params: { parse: (params) => (params._splat ? params : false) },
-  validateSearch: (search: Record<string, unknown>) => zonePageSearch(search),
+  validateSearch: (search: Record<string, unknown>) => {
+    const parsed = zonePageSearch(search);
+    if (search.selection !== undefined && !parsed.selection) throw notFound();
+    return parsed;
+  },
   loaderDeps: ({ search }) => zoneReadSearch(zoneLocationSearch(search)),
   codeSplitGroupings: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']],
   preload: false,
