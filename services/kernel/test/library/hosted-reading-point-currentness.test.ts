@@ -175,6 +175,17 @@ test('point resume and metadata bind saved and empty results to the current owne
   const chapter = await f.native.thread('published', fromPlainText('Exact saved point chapter'));
   const target = f.target(chapter);
   const occurrenceId = f.newOccurrenceId();
+  // Catalogue creation freezes the published opening's references.
+  const catalogueState = await f.native.state(f.catalogueId);
+  const association = await f.native.revise(
+    {
+      id: f.catalogueId,
+      revisionId: String(catalogueState.head_revision_id),
+      visibility: 'published',
+    },
+    { subjectIds: [subjectId] },
+  );
+  expect(association.status).toBe(200);
   const structure = await f.native.call(
     'POST',
     '/v1/hostedCatalogues',
@@ -193,16 +204,7 @@ test('point resume and metadata bind saved and empty results to the current owne
     { key: crypto.randomUUID() },
   );
   expect(publication.status).toBe(200);
-  const catalogueState = await f.native.state(f.catalogueId);
-  const association = await f.native.revise(
-    {
-      id: f.catalogueId,
-      revisionId: String(catalogueState.head_revision_id),
-      visibility: 'published',
-    },
-    { subjectIds: [subjectId] },
-  );
-  expect(association.status).toBe(200);
+  await f.projectSubjectThread(f.threadId);
   const saved = await f.native.call(
     'PUT',
     '/v1/libraryHostedReading',
@@ -310,8 +312,7 @@ test('point resume and metadata bind saved and empty results to the current owne
     }
     expect(controlled.calls).toHaveLength(2);
 
-    const protectedTarget = await f.native.revise(chapter.firstPost, { visibility: 'protected' });
-    expect(protectedTarget.status).toBe(200);
+    await f.native.command(`/v1/posts/${chapter.firstPost.id}:erase`, { reason: 'Withdraw chapter source' }, 200);
     const hiddenResumePending = ownerRead(getPath);
     await controlled.waitForCalls(3);
     bodyReads.reset();
