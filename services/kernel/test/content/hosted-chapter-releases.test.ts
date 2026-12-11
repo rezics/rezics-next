@@ -7,6 +7,7 @@ import {
 } from '../../src/content/hosted-chapters-model.ts';
 import {
   listHostedChapterReleases,
+  readHostedBookSerialStarts,
   type HostedChapterReleaseQuery,
   type HostedChapterStream,
 } from '../../src/content/hosted-chapter-releases.ts';
@@ -47,7 +48,15 @@ async function page(works: readonly HostedChapterStream[], options: Partial<Host
   ).value;
 }
 
-async function book(title: string, existing?: string) {
+async function start(work: HostedChapterStream) {
+  const results = await readHostedBookSerialStarts(dependencies(), [work], {
+    actor: { kind: 'anonymous' },
+    deadline: Date.now() + 60_000,
+  });
+  return results.get(work.workId);
+}
+
+async function book(title: string, existing?: string, firstRole?: 'main' | 'bonus') {
   const workId: string =
     existing ??
     (
@@ -69,11 +78,19 @@ async function book(title: string, existing?: string) {
     parentId: null,
     kind: 'chapter' as const,
     title: 'One',
+    ...(firstRole ? { chapterRole: firstRole } : {}),
     position: 0,
     target: f.target(await f.native.thread()),
   };
   const secondSource = await f.native.thread();
-  const second = { ...first, occurrenceId: nextId(), title: 'Two', position: 1, target: f.target(secondSource) };
+  const second = {
+    ...first,
+    chapterRole: 'main' as const,
+    occurrenceId: nextId(),
+    title: 'Two',
+    position: 1,
+    target: f.target(secondSource),
+  };
   const part = { occurrenceId: nextId(), parentId: null, kind: 'part' as const, title: 'Part', position: 2 };
   const created = await f.native.command('/v1/hostedCatalogues', {
     postId: catalogueId,
@@ -148,6 +165,7 @@ test('Latest Chapters retains two rows where Updated selects one Work and resele
   const one = a.first.occurrenceId;
   const two = a.second.occurrenceId;
   await a.publish([one]);
+  expect(await start(a.work)).toBeNull();
   await b.publish([b.first.occurrenceId]);
   const secondPublication = await a.appendSecond();
   const works = [a.work, a.work, b.work];
@@ -155,6 +173,8 @@ test('Latest Chapters retains two rows where Updated selects one Work and resele
   expect(initial.items.map((row) => row.occurrenceId)).toEqual([two, b.first.occurrenceId, one]);
   expect(initial.items[0]!.releaseRevisionId).toBe(secondPublication);
   const clocks = initial.items.map((row) => row.releasedAt);
+  expect(await start(a.work)).toEqual({ startedAt: clocks[0] });
+  expect(initial.items[2]).not.toHaveProperty('chapterRole');
   expect((await page([a.work])).items).toHaveLength(2);
   expect((await page([a.work], { order: 'updated' })).items).toEqual([initial.items[0]!]);
   const next = await page(works, { order: 'updated', limit: 1 });
@@ -181,6 +201,7 @@ test('Latest Chapters retains two rows where Updated selects one Work and resele
   });
   await expect(page(works, { limit: 1, cursor: firstPage.nextCursor! })).rejects.toThrow(InvalidHostedCursorError);
   const withdrawn = await a.publish([one]);
+  expect(await start(a.work)).toBeNull();
   const updated = await page(works, { order: 'updated' });
   expect(updated.items.map((row) => row.workId)).toEqual([b.work.workId, a.work.workId]);
   expect(updated.items[1]).toMatchObject({ occurrenceId: one, releaseRevisionId: withdrawn, releasedAt: clocks[2] });
@@ -190,6 +211,7 @@ test('Latest Chapters retains two rows where Updated selects one Work and resele
   const current = await page(works);
   expect(current.items.map((row) => row.releasedAt)).toEqual(clocks);
   expect(current.items[0]!.releaseRevisionId).toBe(restored);
+  expect(await start(a.work)).toEqual({ startedAt: clocks[0] });
 });
 
 test('ambiguous streams withhold activity and a tied publication continues by occurrence', async () => {
@@ -216,7 +238,7 @@ test('ambiguous streams withhold activity and a tied publication continues by oc
 // When activation publishes the translation and consent is revoked before opening.
 // Then discovery never reads bytes and the pinned address cannot fall back to another body.
 test('only activation releases a prepared language and exact reader authorization remains live', async () => {
-  const a = await book('West');
+  const a = await book('West', undefined, 'main');
   const target = f.target(await f.native.thread('draft', fromPlainText('Withheld translation')));
   const occurrenceId = a.first.occurrenceId;
   const work = { ...a.work, language: 'fr' };
@@ -259,6 +281,7 @@ test('only activation releases a prepared language and exact reader authorizatio
     activation = await f.native.command(stage + ':advanceActivation', {}, 200);
   }
   const { publicationId } = await f.native.command(stage + ':activate', {}, 200);
+  expect(await start(work)).toMatchObject({ startedAt: expect.any(String) });
   const observer = observeSql(f.native.pool);
   const selected = await (async () => {
     try {
@@ -290,6 +313,7 @@ test('only activation releases a prepared language and exact reader authorizatio
     200,
   );
   expect((await page([work])).items).toEqual([]);
+  expect(await start(work)).toBeNull();
   const exact = new URLSearchParams({
     kind: 'publication',
     revisionId: selected.releaseRevisionId,
@@ -304,4 +328,40 @@ test('only activation releases a prepared language and exact reader authorizatio
   expect(opened.status).toBe(200);
   expect(opened.value.document).toBeNull();
   expect((await page([a.work])).items).toHaveLength(2);
+});
+
+test('only an explicitly published main chapter starts the serial and clearing its role withholds the date', async () => {
+  const a = await book('Coda', undefined, 'bonus');
+  const one = a.first.occurrenceId;
+  const two = a.second.occurrenceId;
+  await a.publish([one]);
+  expect((await page([a.work])).items[0]!.chapterRole).toBe('bonus');
+  expect(await start(a.work)).toBeNull();
+  const release = await a.publish([one, two]);
+  const rows = (await page([a.work])).items;
+  const main = rows.find((row) => row.occurrenceId === two)!;
+  expect(main.chapterRole).toBe('main');
+  expect(await start(a.work)).toEqual({ startedAt: main.releasedAt });
+  const changed = await f.native.command(
+    a.path + ':updateDraftPoint',
+    {
+      expectedRevisionId: a.head,
+      occurrenceId: two,
+      title: a.second.title,
+      target: a.second.target,
+      chapterRole: null,
+    },
+    200,
+  );
+  expect(await start(a.work)).toEqual({ startedAt: main.releasedAt });
+  await f.native.command(
+    a.path + ':publish',
+    {
+      expectedRevisionId: changed.revisionId,
+      expectedPublicationId: release,
+      occurrenceIds: [one, two],
+    },
+    200,
+  );
+  expect(await start(a.work)).toBeNull();
 });

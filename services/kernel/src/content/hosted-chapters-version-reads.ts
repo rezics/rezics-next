@@ -62,6 +62,7 @@ function asPlacement(
       title: value.title,
       kind: 'chapter',
       target: value.target,
+      ...(value.chapterRole === undefined ? {} : { chapterRole: value.chapterRole }),
       ...(value.bodyLanguages === undefined ? {} : { bodyLanguages: value.bodyLanguages }),
     };
   }

@@ -42,6 +42,8 @@ export { listOwnHostedCatalogues, readOwnHostedCatalogue } from './hosted-chapte
 export { listHostedCataloguesForSubject } from './hosted-catalogue-subject.ts';
 export {
   listHostedChapterReleases,
+  readHostedBookSerialStarts,
+  type HostedBookSerialStart,
   type HostedChapterRelease,
   type HostedChapterReleasePage,
   type HostedChapterReleaseQuery,
@@ -77,6 +79,7 @@ export type {
 } from './hosted-catalogue-subject-model.ts';
 export type {
   HostedDependencies,
+  HostedChapterRole,
   HostedCreateInput,
   HostedReviseInput,
   HostedPublishInput,

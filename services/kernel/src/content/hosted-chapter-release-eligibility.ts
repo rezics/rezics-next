@@ -25,7 +25,16 @@ export async function prepareHostedChapterReleases(
 ): Promise<ReleaseEvidence> {
   const targets = [
     ...placements.flatMap((entry) =>
-      entry.kind === 'chapter' ? [{ occurrenceId: entry.occurrenceId, language: '', target: entry.target }] : [],
+      entry.kind === 'chapter'
+        ? [
+            {
+              occurrenceId: entry.occurrenceId,
+              language: '',
+              target: entry.target,
+              ...(entry.chapterRole === undefined ? {} : { chapterRole: entry.chapterRole }),
+            },
+          ]
+        : [],
     ),
     ...(languages ?? []),
   ];
@@ -57,7 +66,7 @@ export async function prepareHostedChapterReleases(
   const homes = new Set(authority.homes);
   const eligible = new Map<string, boolean>();
   const keys: ReleaseKey[] = [];
-  for (const { occurrenceId, language, target } of targets) {
+  for (const { occurrenceId, language, target, chapterRole } of targets) {
     const key = hostedTargetKey(target);
     if (!eligible.has(key)) {
       const observation = await observeHostedPublicationActivationTarget(
@@ -73,7 +82,7 @@ export async function prepareHostedChapterReleases(
       eligible.set(key, observation !== null);
       for (const home of observation?.homes ?? []) homes.add(home);
     }
-    if (eligible.get(key)) keys.push({ occurrenceId, language });
+    if (eligible.get(key)) keys.push({ occurrenceId, language, ...(chapterRole === undefined ? {} : { chapterRole }) });
   }
   const observed = vector.filter(({ home }) => homes.has(home));
   return async (client) => ((await lockAndComparePublicationAuthorityHomes(client, observed)).matches ? keys : []);

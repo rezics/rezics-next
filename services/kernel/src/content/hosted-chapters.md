@@ -734,6 +734,16 @@ source, order, declarations and current publications. Return the current exact p
 `releaseRevisionId`, with the selected language and target coordinates for the reader. Only an explicit
 reader action requests bytes and must reauthorize that exact selection.
 
+Authors may declare `chapterRole` as `main` or `bonus` on a chapter at creation, complete replacement, insertion
+or append. An omitted role is unknown. A point update retains an omitted role and can clear it with null.
+The ordered draft freezes this choice into each selected publication. Contents position, title and the number of
+earlier releases provide no evidence of the role.
+
+`readHostedBookSerialStarts` returns one entry or explicit null per requested Work. The first eligible main
+publication in the language selection fixes the start. A later explicit declaration never backdates an unknown
+role. Reordering, pausing and restoration do not reset the clock. Withhold the date when either the original
+evidence or the same current main occurrence cannot be disclosed. Semantic still owns serialization status.
+
 ## Reading
 
 | Operation ID                        | Method and path                                                       | Query                                             |
