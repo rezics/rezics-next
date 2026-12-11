@@ -12,6 +12,8 @@ import { getLocale, localizeHref } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory, PageStory, pageReady } from '../../page';
+import { installProfileAccessFixture, profileOwner, profileReviewer } from './profile-access-fixture';
+import { installActivityReturnFixture } from './activity-return-fixture';
 import { profilePage } from './fixtures';
 import {
   installPublicProfileReportFixture,
@@ -129,24 +131,89 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Human: Story = {
-  render: () => <PageStory visitor="Signed Out" path="/@mira" />,
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path="/@mira?from=reading%2Bgroup#account-posts"
+      prepareFixture={installActivityReturnFixture}
+    />
+  ),
   play: async (context) => {
     await pageReady(context);
     const view = await profileShellReady(context.canvasElement, 'Mira Okabe');
-    const follow = await view.findByRole('link', { name: m.library_follow() });
-    await expect(follow).toHaveAttribute(
+    const follow = await view.findByRole('button', { name: m.library_follow() });
+    follow.focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = await screen.findByRole('dialog', { name: m.account_action_dialog_title() });
+    await expect(within(dialog).getByRole('link', { name: m.account_sign_in() })).toHaveAttribute(
       'href',
-      `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/@mira`)}`,
+      `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/@mira?from=reading%2Bgroup#account-posts`)}`,
     );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(follow).toHaveFocus());
+    await expect(context.canvasElement.querySelector('[data-slot="profile-staff"] nav')).toBeNull();
+    await expect(context.canvasElement.querySelector('[data-slot="account-management-links"]')).toBeNull();
   },
 };
 export const SignedIn: Story = {
-  render: () => <PageStory visitor="Signed In" path="/@mira" />,
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={profileReviewer}
+      credentialMode="session"
+      path="/@mira"
+      prepareFixture={() => installProfileAccessFixture('visitor')}
+    />
+  ),
   play: async ({ canvasElement }) => {
-    await profileShellReady(canvasElement, 'Mira Okabe');
+    const view = await profileShellReady(canvasElement, 'Mira Okabe');
+    await expect(view.getByRole('link', { name: m.public_account_realms() })).toBeVisible();
+    await expect(view.queryByRole('link', { name: m.settings_heading() })).toBeNull();
+    await expect(view.queryByRole('link', { name: m.lifecycle_title() })).toBeNull();
+  },
+};
+export const Owner: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={profileOwner}
+      credentialMode="session"
+      path="/@mira"
+      prepareFixture={() => installProfileAccessFixture('owner')}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const view = await profileShellReady(canvasElement, 'Mira Okabe');
+    const settings = await view.findByRole('link', { name: m.settings_heading() });
+    await expect(settings.closest('[data-slot="account-management-links"]')).toBeTruthy();
+    await expect(settings).toHaveAttribute('href', `/${getLocale()}/settings`);
+    await expect(
+      canvasElement.querySelector('main [data-slot="view-tabs"], main [data-slot="profile-staff"] nav'),
+    ).toBeNull();
+    await expect(view.getByRole('link', { name: m.public_account_realms() })).toBeVisible();
+  },
+};
+export const LifecycleReviewer: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={profileReviewer}
+      credentialMode="session"
+      path="/@mira"
+      prepareFixture={() => installProfileAccessFixture('reviewer')}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const view = await profileShellReady(canvasElement, 'Mira Okabe');
+    const lifecycle = await view.findByRole('link', { name: m.lifecycle_title() });
+    await expect(lifecycle.closest('[data-slot="profile-staff"]')).toBeTruthy();
+    await expect(lifecycle).toHaveAttribute('href', localizeHref(`/platform/accounts/${profileOwner}`));
+    await expect(view.queryByRole('link', { name: m.erasure_title() })).toBeNull();
+    await expect(canvasElement.querySelector('main [data-slot="account-management-links"]')).toBeNull();
   },
 };
 export const ReportProfile: Story = {
+  parameters: { reportPreview: true },
   name: 'Report a public profile',
   tags: ['interaction'],
   render: () => (
@@ -213,7 +280,20 @@ export const Verified: Story = {
   render: () => <Example mode="verified" />,
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector('[data-slot="agent-verified"] a')).toBeTruthy();
-    const link = within(canvasElement).getByRole('link', { name: m.public_account_realms() });
+    const profile = await profileShellReady(canvasElement, 'Haruka Aizawa');
+    const activity = within(profile.getByRole('navigation', { name: m.settings_public_activity_heading() }));
+    await expect(activity.getByRole('link', { name: m.subject_overview() })).toHaveAttribute('aria-current', 'page');
+    await expect(activity.getByRole('link', { name: new RegExp(m.subject_posts()) })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/@haruka/posts`,
+    );
+    await expect(activity.queryByRole('link', { name: m.subject_details() })).toBeNull();
+    const more = within(profile.getByRole('navigation', { name: m.public_account_more() }));
+    await expect(more.getByRole('link', { name: m.subject_details() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/@haruka/details`,
+    );
+    const link = more.getByRole('link', { name: m.public_account_realms() });
     link.focus();
     await expect(link).toHaveFocus();
     await userEvent.tab();
@@ -241,6 +321,12 @@ export const PrivateActivity: Story = {
   play: async ({ canvasElement }) => {
     const profile = await profileShellReady(canvasElement, 'Mira Okabe');
     await expect(profile.queryByRole('link', { name: m.public_account_realms() })).toBeNull();
+    await expect(canvasElement.querySelector('[data-slot="view-tabs"]')).toBeNull();
+    await expect(
+      canvasElement.querySelector(
+        'main a[href$="/posts"], main a[href$="/reviews"], main a[href$="/discussion"], main a[href$="/collections"]',
+      ),
+    ).toBeNull();
     for (const name of [
       m.subject_posts(),
       m.subject_reviews(),

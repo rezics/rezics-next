@@ -111,20 +111,22 @@ export function useVerificationNavigation() {
 /** Native proof links open separately; in-app destinations participate in the page's router decision. */
 export function VerificationLink({
   href,
+  hash = '',
   children,
   className,
 }: {
   href: string;
+  hash?: string;
   children: ReactNode;
   className: string;
 }) {
   const router = useRouter({ warn: false });
   return router ? (
-    <Link to={href} className={className}>
+    <Link to={href} hash={hash} className={className}>
       {children}
     </Link>
   ) : (
-    <a href={href} className={className}>
+    <a href={hash ? `${href}#${hash}` : href} className={className}>
       {children}
     </a>
   );

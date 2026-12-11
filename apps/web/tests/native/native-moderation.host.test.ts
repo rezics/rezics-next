@@ -623,6 +623,23 @@ async function followReportReceipt(page: Page, dialog: Locator, scope: Locator, 
   return receipt;
 }
 
+async function verifyPendingAppeal(page: Page, conflict: boolean) {
+  const pending = page.getByText('Your appeal is pending review.', { exact: true });
+  const retry = page.getByRole('button', { name: 'Retry current decision', exact: true });
+  await pending.or(retry).waitFor({ state: 'visible', timeout: 15_000 });
+  if (await retry.isVisible()) {
+    // A changed native observation retires the private visit. Only a fresh read can restore its decision.
+    await expect(page.getByRole('alert')).toContainText('This decision is unavailable for your current sign-in.');
+    await retry.click();
+  } else if (conflict) {
+    await expect(page.getByRole('alert')).toContainText(
+      'The appeal was not accepted because it conflicts with the current decision or appeal.',
+    );
+  }
+  await pending.waitFor({ state: 'visible', timeout: 15_000 });
+  bunExpect(await page.getByRole('button', { name: 'Submit appeal', exact: true }).count()).toBe(0);
+}
+
 async function checkBrowserCommand(current: NativeModerationFixture, start: number, path: string, status: number) {
   const requests = (await current.stack.sampleKernelRequests())
     .slice(start)
@@ -797,7 +814,15 @@ nativeTest(
     const { noticeId, decisionId, path: noticePath } = await waitForDecisionNotice(current);
     const decisionPath = `/v1/moderation-decisions/${decisionId}`;
     const notice = await nativeJson(await current.stack.kernel(noticePath, {}, 'moderation-author'), noticePath);
-    bunExpect(notice).toMatchObject({ notice: { id: noticeId, decisionId, postId: current.postId } });
+    bunExpect(notice).toMatchObject({
+      notice: {
+        id: noticeId,
+        decisionId,
+        threadId: current.threadId,
+        postId: current.postId,
+        target: { state: 'withheld', threadId: null, postId: null, boardId: null, threadTitle: null, boardTitle: null },
+      },
+    });
     console.info('W32 author notice', JSON.stringify({ reportId, noticeId, decisionId }));
     for (const persona of ['outsider', 'moderation-alice', undefined] as const) {
       await checkRefusal(await current.stack.kernel(noticePath, {}, persona), decisionId, decisionReason);
@@ -806,10 +831,12 @@ nativeTest(
     const author = await current.auth.signIn('moderation-author');
     const authorPage = pageFor(author);
     const decisionUrl = `${current.stack.web}/en/moderation/decisions/${decisionId}`;
-    const noticeLink = authorPage.locator(
-      `[data-notice-id="${noticeId}"][data-kind="moderation_decision"] [data-content-item-slot="title"] a`,
-    );
+    const noticeRow = authorPage.locator(`[data-notice-id="${noticeId}"][data-kind="moderation_decision"]`);
+    const noticeLink = noticeRow.locator('[data-content-item-slot="title"] a');
     await visitReportRoute(authorPage, `${current.stack.web}/en/inbox`, noticeLink);
+    const renderedNotice = await noticeRow.innerHTML();
+    for (const withheld of [current.threadId, current.postId, 'Visible moderation report target', reportEvidence])
+      bunExpect(renderedNotice).not.toContain(withheld);
     bunExpect(await noticeLink.getAttribute('href')).toBe(`/en/moderation/decisions/${decisionId}`);
     await visitReportRoute(authorPage, decisionUrl, authorPage.getByText(decisionReason, { exact: true }), {
       link: noticeLink,
@@ -846,18 +873,29 @@ nativeTest(
       authorPage.getByRole('button', { name: 'Submit appeal', exact: true }),
       { id: decisionId, statement: appealStatement },
     );
-    bunExpect(appealSubmission.state).toBe('acknowledged');
+    bunExpect(appealSubmission).toMatchObject({
+      state: 'acknowledged',
+      readback: {
+        state: 'available',
+        decision: { id: decisionId, appeal: { id: bunExpect.any(String), outcome: null } },
+      },
+    });
+    const submittedAppealId = appealSubmission.readback.decision.appeal.id;
     await checkBrowserCommand(current, beforeAppeal, `${decisionPath}:appeal`, 201);
-    await expect(authorPage.locator('body')).toContainText('Your appeal is pending');
-    await staleAuthorPage
-      .getByLabel('Explain why you are appealing', { exact: true })
-      .fill('A duplicate appeal attempt.');
+    await verifyPendingAppeal(authorPage, false);
+    const duplicate = { id: decisionId, statement: 'A duplicate appeal attempt.' };
+    await staleAuthorPage.getByLabel('Explain why you are appealing', { exact: true }).fill(duplicate.statement);
     const beforeDuplicate = (await current.stack.sampleKernelRequests()).length;
-    await staleAuthorPage.getByRole('button', { name: 'Submit appeal', exact: true }).click();
-    await expect(staleAuthorPage.locator('body')).toContainText('Your appeal is pending');
-    await expect(staleAuthorPage.getByRole('alert')).toContainText(
-      'The appeal was not accepted because it conflicts with the current decision or appeal.',
+    const conflict = await submitModerationCommand(
+      staleAuthorPage,
+      staleAuthorPage.getByRole('button', { name: 'Submit appeal', exact: true }),
+      duplicate,
     );
+    bunExpect(conflict).toMatchObject({
+      state: 'conflict',
+      readback: { state: 'available', decision: { id: decisionId, appeal: { id: submittedAppealId, outcome: null } } },
+    });
+    await verifyPendingAppeal(staleAuthorPage, true);
     await staleAuthorPage.close();
     await authorPage.close();
     await checkBrowserCommand(current, beforeDuplicate, `${decisionPath}:appeal`, 409);
@@ -865,7 +903,7 @@ nativeTest(
       await current.stack.kernel(decisionPath, {}, 'moderation-author'),
       decisionPath,
     );
-    bunExpect(pendingDecision).toMatchObject({ id: decisionId, appeal: { id: bunExpect.any(String), outcome: null } });
+    bunExpect(pendingDecision).toMatchObject({ id: decisionId, appeal: { id: submittedAppealId, outcome: null } });
     const appealId = pendingDecision.appeal.id;
     console.info('W32 pending appeal', JSON.stringify({ reportId, decisionId, appealId }));
 

@@ -257,6 +257,8 @@ test('verification departures preserve all reviewed drafts and original commands
     await act(async () => calls[1]!.resolve({ state: 'accepted' }));
     expect(refreshes).toBe(refreshed);
     expect(fields()[0]!.value).toBe('');
+    expect(host.querySelector('a[href="/en/settings#verification"]')).not.toBeNull();
+    expect(host.querySelector('a[href="/en/review/account-verifications"]')).not.toBeNull();
     await fill(0, 'Account revocation reason');
     expect(unload()).toBe(true);
     await formSubmit();

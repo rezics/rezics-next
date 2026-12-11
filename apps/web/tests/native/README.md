@@ -38,10 +38,14 @@ can establish what the browser actually restored and displayed.
 The [persisted Back case](./native-profile-collection-bfcache.host.test.ts) uses the 18C Profile and Collection
 fixture helpers with one owner login and one independent anonymous context in the same case-owned full Chromium
 process. For that launch it omits only Playwright's `--disable-back-forward-cache` through `ignoreDefaultArgs`.
+Prebuild the production Worker and client to exclude Vite's development WebSocket. The case checks the compiled
+entry and absence of the Vite client on all three hydrated documents. It records socket counts, cache policy
+and anonymous locale cookie renewal without changing browser activity or retaining cookie values.
 The cold Back and old-cursor case retains its own selector.
 
 ```sh
-bun scripts/check-placement.ts --returns .temp/continuous-improvement/18c-profile-collection-withdrawal/bfcache-case.json -- \
+NATIVE_WEB_BUNDLED_CLIENT=prebuild \
+  bun scripts/check-placement.ts --returns .temp/continuous-improvement/18c-profile-collection-withdrawal/bfcache-case.json -- \
   bun scripts/check.ts --host --test-name-pattern '^18C Profile Collection BFCache withdrawal$' \
   tests/native/native-profile-collection-bfcache.host.test.ts
 ```

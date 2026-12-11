@@ -99,8 +99,7 @@ test('Collection browser shares item anatomy with honest preview states exact de
     expect(heading.textContent).toBe(collection.title);
     expect(primary.getAttribute('aria-labelledby')).toBe(heading.id);
     expect(primary.getAttribute('href')).toBe('/collections/reading-list');
-    const open = [...row.querySelectorAll('a')].find((link) => link.textContent === m.library_collection_open())!;
-    expect(open.getAttribute('href')).toBe(primary.getAttribute('href'));
+    expect(row.querySelectorAll('a')).toHaveLength(1);
     expect(row.querySelectorAll('[data-collection-member-count="40"]')).toHaveLength(1);
     expect(row.querySelectorAll('[data-collection-visibility="private"]')).toHaveLength(1);
     const trigger = row.querySelector('button')!;
@@ -128,13 +127,10 @@ test('Collection browser shares item anatomy with honest preview states exact de
     const unreadable = host.querySelector('[data-collection-row]')!;
     const signInHref = '/en/auth/sign-in?return_to=%2Fen%2Fcollections%2Flogical-liked';
     expect(unreadable.querySelector('h2')?.textContent).toBe(browseCollectionTitle(unknown));
-    expect(unreadable.querySelector('[data-slot="list-row-link"]')?.getAttribute('aria-labelledby')).toBe(
-      unreadable.querySelector('h2')?.id,
+    expect(unreadable.querySelector('[data-slot="list-row-link"]')?.getAttribute('aria-label')).toBe(
+      `${m.account_sign_in()} · ${browseCollectionTitle(unknown)}`,
     );
-    expect([...unreadable.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
-      signInHref,
-      signInHref,
-    ]);
+    expect([...unreadable.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([signInHref]);
     expect(unreadable.querySelector('[data-content-item-slot="trailing"]')?.textContent).toBe(m.account_sign_in());
     expect(unreadable.querySelector('[data-collection-member-count], [data-collection-visibility]')).toBeNull();
 
