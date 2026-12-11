@@ -2,7 +2,6 @@ import { expect, spyOn, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { Client } from 'pg';
 import type { DiscoveryFilterDocument } from '@rezics/filter';
-import { createPool } from '../../src/database/pool.ts';
 import { partitionOf, routeOf } from '../../src/route/contract.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { bookPopulationGenericPlans } from '../../src/semantic/public-filter-coverage-population.ts';
@@ -54,15 +53,7 @@ async function reach(reached: Promise<void>, label: string, budgetMs: number): P
 }
 
 test('ordinary Book filter HTTP serves exact pages and current details across a Discovery rebuild', async () => {
-  let fixtureDatabaseUrl: string | undefined;
-  const fixture = await createReleasedDiscoveryFixture({
-    version: 1,
-    search: 'native',
-    kernelPool(url) {
-      fixtureDatabaseUrl = url;
-      return createPool(url);
-    },
-  });
+  const fixture = await createReleasedDiscoveryFixture({ version: 1, search: 'native' });
   const compiler = spyOn(discoveryFilter, 'compileDiscoveryConsumerCapture');
   const queryNative = Client.prototype.query;
   const sql = spyOn(Client.prototype, 'query');
@@ -695,8 +686,12 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(queries('stock_book_rank_disclosure_v1').length).toBeGreaterThan(0);
     expect(await retainedRank()).toEqual(paid);
     sql.mockClear();
-    if (!fixtureDatabaseUrl) throw new Error('Missing disposable Book fixture database');
-    const rankWriter = new Client({ connectionString: fixtureDatabaseUrl });
+    const {
+      rows: [database],
+    } = await fixture.inspect<{ name: string }>('SELECT current_database() AS name');
+    const writerUrl = new URL(process.env.DATABASE_URL!);
+    writerUrl.pathname = '/' + database!.name;
+    const rankWriter = new Client({ connectionString: writerUrl.href });
     await rankWriter.connect();
     const closingBarrier = { reached: Promise.withResolvers<void>(), released: Promise.withResolvers<void>() };
     pauseFinal = closingBarrier;
