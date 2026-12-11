@@ -6396,11 +6396,42 @@ disclosure and continuation flags if a 200 response fails the
 reference. The same product commit, workload, durability settings
 and grading contract stay pinned.
 
+A `mxj94hh6-638c5648` stopped before listener startup. The outer
+dispatch inventory included the amended fixture. The inner serving
+manifest still recorded the earlier fixture digest. Preparation
+took 462.760 seconds, including 419.149 in host pressure and healthy
+dwell. The bound retry refreshes the inner manifest after the
+harness change, then verifies both manifests locally before
+reserving A. Neither failed allocation issued any load.
+
 [Failed A command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/run-mix-a-direct.sh) ·
 [First A lifecycle](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/mixed-a/6f4b954a2c7ebae163e3eda90b011af95b801790/native-a.jsonl) ·
 [Original expected Book pages](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/mixed-a/6f4b954a2c7ebae163e3eda90b011af95b801790/artifacts/ordered-case.json) ·
 [Failed reference observation](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/mixed-a/6f4b954a2c7ebae163e3eda90b011af95b801790/artifacts/candidate/reference-error.json) ·
-[Native readiness retry](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/run-mix-a-readiness.sh)
+[Manifest failure](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/mixed-a/6f4b954a2c7ebae163e3eda90b011af95b801790-readiness/native-a.log) ·
+[Bound retry command](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-standard-book-mix/run-mix-a-readiness-bound.sh)
+
+##### Combined mounted Book journey with the latest Source changes
+
+C `mxj95pxa-7fc61872` passed the selected Book HTTP case with
+472 assertions and zero reruns on `297a74e8044bae33b8f7779824134adaed9b521a`.
+That checkout has the same executable product files as the single-A
+pin `6f4b954a2c7eb`. The case exercised exact first and retained
+pages, linked Detail, current permission and withdrawal, durable
+Create with exact replay, both publication owners and recovery through
+generation replacement. PostgreSQL verified all three durability
+settings. Preparation took 39.355 seconds and the native command
+took 363.862 seconds. It reused all 2,524 SQL analyses.
+
+```sh
+REMOTE_CHECK_RECEIPT_FD=3 REMOTE_CHECK_RECEIPT_NONCE=neon-current-book-durable-c \
+bun scripts/remote-check.ts --allowed-hosts c --bind-source --estimate-ms 390000 --max-ms 1000000 . -- \
+  env KERNEL_CHECK_DURABLE_DATABASE=1 KERNEL_CHECK_CONCURRENCY=1 \
+  bun run --cwd services/kernel check --tests-only test/search/book-word-filter-http.test.ts -- \
+  --test-name-pattern '^ordinary Book filter HTTP'
+```
+
+[Combined C log](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-book-durable-after-stock-fusion/c-native.log) · [Combined C receipt](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/neon-direct-batch/current-book-durable-after-stock-fusion/c-native.jsonl)
 
 ##### Standard mixed follow-up
 
