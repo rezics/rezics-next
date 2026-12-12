@@ -11,7 +11,8 @@ import { revisePost } from '../../../src/content/commands.ts';
 import type { ContentEditionRevisionView } from '../../../src/content/edition-model.ts';
 import { actionCatalogue } from '../../../src/http/request.ts';
 import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
+import { createEditionSource } from './edition-source.ts';
+import { bootstrapRelease } from '../../../src/semantic/definitions.ts';
 import { cookies, nativeFixture, password } from '../../access/native-account-bindings-fixture.ts';
 import { openGrowthDatabase, seed, type Population } from '../../support/growth.ts';
 import { registerTestClient, testKernel, testRouteKey } from '../../support/test-kernel.ts';
@@ -21,6 +22,7 @@ type Person = { accountId: string; bearer: string };
 type Post = { id: string; revisionId: string; sha256: string };
 export type Selection = {
   threadId: string;
+  boardId: string;
   ancestors: readonly string[];
   post: Post;
   editionId: string;
@@ -162,52 +164,11 @@ export async function growthEditionRevisionDeliveryFixture() {
       expect({ status: result.status, error: result.status === status ? null : text }).toEqual({ status, error: null });
       return JSON.parse(text) as T;
     }
-    const scheme = (
-      await value<{ subject: { id: string } }>(
-        wire(publisher, '/v1/subjects', 'POST', {
-          type: 'skos:ConceptScheme',
-          labels: { en: 'Delivery growth topics' },
-        }),
-        201,
-      )
-    ).subject.id;
-    const subjectId = (
-      await value<{ subject: { id: string } }>(
-        wire(publisher, '/v1/subjects', 'POST', {
-          type: 'skos:Concept',
-          labels: { en: 'Pinned delivery source' },
-          statements: {
-            'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme } }],
-          },
-        }),
-        201,
-      )
-    ).subject.id;
-    const realm = (
-      await value<{ realm: { realmId: string; headRevisionId: string } }>(
-        wire(publisher, '/v1/realms', 'POST', {
-
-          title: 'Protected delivery realm',
-          visibility: 'protected',
-          contextId: GLOBAL_CONTEXT,
-        }),
-        201,
-      )
-    ).realm;
-    await value(
-      wire(publisher, `/v1/realms/${realm.realmId}/boardScheme`, 'PUT', { schemeId: scheme }, realm.headRevisionId),
-      200,
+    const { subjectId, placeId: realmId } = await createEditionSource(
+      (path, body) => value(wire(publisher, path, 'POST', body), 201),
+      'Pinned delivery source',
+      'protected',
     );
-    const boardId = (
-      await value<{ board: { id: string } }>(
-        wire(publisher, `/v1/realms/${realm.realmId}/audiences`, 'POST', {
-          conceptId: subjectId,
-          title: 'Protected delivery board',
-          visibility: 'protected',
-        }),
-        201,
-      )
-    ).board.id;
     async function grant(id: string, person: Person, actions: readonly string[], revoke = false, mutation = false) {
       await value(
         wire(
@@ -227,8 +188,7 @@ export async function growthEditionRevisionDeliveryFixture() {
         revoke ? 200 : 201,
       );
     }
-    await grant(realm.realmId, buyer, ['realm:read']);
-    await grant(boardId, buyer, ['board:read']);
+    await grant(realmId, buyer, ['realm:read']);
     // The fixture deliberately supplies no membership or source-post grant to the non-member.
     const body = fromPlainText('Pinned canonical edition bytes across native delivery growth.');
     const bytes = Buffer.from(serializeDocument(body));
@@ -236,13 +196,13 @@ export async function growthEditionRevisionDeliveryFixture() {
     async function selection(options: { protected?: boolean } = {}): Promise<Selection> {
       const visibility = options.protected ? 'protected' : 'published';
       const thread = (
-        await value<{ thread: { id: string; firstPost: Post } }>(
+        await value<{ thread: { id: string; boardId: string; firstPost: Post } }>(
           wire(publisher, '/v1/threads', 'POST', {
             title: 'Native delivery ancestry',
             body: fromPlainText('Opening ancestor'),
             licence: 'CC0-1.0',
             subjectIds: [subjectId],
-            boardId,
+            placeId: realmId,
             visibility,
           }),
           201,
@@ -290,6 +250,7 @@ export async function growthEditionRevisionDeliveryFixture() {
       expect(post.sha256).toBe(digest);
       return {
         threadId: thread.id,
+        boardId: thread.boardId,
         ancestors: [parent.id, thread.firstPost.id],
         post,
         editionId: draft.editionId,
@@ -326,7 +287,7 @@ export async function growthEditionRevisionDeliveryFixture() {
                 search_text: 'unrelated revision',
                 licence: 'CC0-1.0',
                 subject_ids: [subjectId],
-                board_id: boardId,
+                board_id: unrelated.boardId,
                 availability: 'available',
                 recorded_transaction_id: randomUUID(),
                 media_ids: [],
@@ -430,22 +391,20 @@ export async function growthEditionRevisionDeliveryFixture() {
         200,
       );
     }
-    async function containerState(kind: 'realms', id: string) {
+    async function realmState() {
       return value<{ container: { version: string; headRevisionId: string } }>(
-        wire(publisher, `/v1/${kind}/${id}/lifecycle`),
+        wire(publisher, `/v1/realms/${realmId}/lifecycle`),
         200,
       );
     }
-    async function containerChange(
-      kind: 'realms',
-      id: string,
+    async function changeRealm(
       operation: 'removal' | 'restoration',
       current: { version: string; headRevisionId: string },
     ) {
       return value<{ container: { version: string; headRevisionId: string } }>(
         wire(
           publisher,
-          `/v1/${kind}/${id}/${operation}`,
+          `/v1/realms/${realmId}/${operation}`,
           'POST',
           {
             expectedVersion: current.version,
@@ -465,8 +424,7 @@ export async function growthEditionRevisionDeliveryFixture() {
       publisher,
       buyer,
       outsider,
-      realmId: realm.realmId,
-      boardId,
+      realmId,
       subjectId,
       selected,
       wire,
@@ -477,8 +435,8 @@ export async function growthEditionRevisionDeliveryFixture() {
       pinned,
       noPostGrant,
       revokeOwner,
-      containerState,
-      containerChange,
+      realmState,
+      changeRealm,
       observe,
       close,
     };
