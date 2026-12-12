@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Locator } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
+import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
 import {
   createNativeCatalogueRelationsFixture,
@@ -143,7 +144,7 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
   await page.route('**/_serverFn/**', dropFirstCreateResponse);
   await form.getByRole('button', { name: 'Create fictional character', exact: true }).click();
   await page.getByRole('alert').waitFor({ state: 'visible' });
-  const retry = form.getByRole('button', { name: /retry/i });
+  const retry = form.getByRole('button', { name: m.catalogue_create_retry(), exact: true });
   await playExpect(retry).toBeEnabled();
 
   await fixture.stack.injectKernelFailureOnce({
@@ -224,7 +225,7 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
   await created.locator('summary').click();
   await playExpect(created.locator('code')).toHaveText(characterId);
 
-  await created.getByRole('button', { name: /retry/i }).click();
+  await created.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
   await playExpect(created.getByRole('link', { name: 'View public subject' })).toHaveAttribute(
     'href',
     new RegExp(`^/en/subjects/${characterId}(/|$)`),

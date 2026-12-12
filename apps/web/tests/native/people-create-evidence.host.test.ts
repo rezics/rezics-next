@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Locator, Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
+import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
@@ -84,7 +85,7 @@ test('Person creation reviews grouped evidence, copies a reference, and retries 
   await page.route('**/_serverFn/**', dropFirstCreateResponse);
   await confirmCreate(page);
   await page.getByRole('alert').waitFor({ state: 'visible' });
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes('/subjects/'));
   await page.unroute('**/_serverFn/**', dropFirstCreateResponse);
 

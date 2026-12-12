@@ -97,10 +97,10 @@ test('Character creation keeps multilingual identity, initial facts, correction 
   };
   const retryReader = async () => {
     const created = within(host.querySelector('[data-slot="character-created"]')!);
-    await act(async () => user.click(created.getByRole('button', { name: /retry/i })));
+    await act(async () => user.click(created.getByRole('button', { name: m.catalogue_retry_loading_result() })));
   };
   const submit = async () => {
-    if (canvas().queryByRole('button', { name: m.correction_retry() })) return click(m.correction_retry());
+    if (canvas().queryByRole('button', { name: m.catalogue_create_retry() })) return click(m.catalogue_create_retry());
     if (canvas().queryByRole('button', { name: m.character_create() })) return click(m.character_create());
     await click(m.character_create_review());
     if (canvas().queryByRole('button', { name: m.character_create() })) await click(m.character_create());
@@ -353,7 +353,7 @@ test('Character creation keeps multilingual identity, initial facts, correction 
         await beforeCommand('https://example.org/late-uncertain');
         expect(valueUrls()[0]!.value).toBe('https://example.org/recovery');
         const original = structuredClone(writes(fixture)[0]);
-        await click(m.correction_retry());
+        await click(m.catalogue_create_retry());
         await waitFor(() => expect(canvas().getByRole('link', { name: m.candidate_view_public() })).toBeDefined());
         expect(writes(fixture)).toEqual([original, original]);
       } else if (scenario === 'denied') {
@@ -409,7 +409,7 @@ test('Character creation keeps multilingual identity, initial facts, correction 
     await name('Conflict draft');
     await submit();
     expect(host.textContent).toContain(m.catalogue_create_conflict());
-    expect((canvas().getByRole('button', { name: m.correction_retry() }) as HTMLButtonElement).disabled).toBe(true);
+    expect((canvas().getByRole('button', { name: m.catalogue_create_retry() }) as HTMLButtonElement).disabled).toBe(true);
     await click(m.catalogue_create_review_new());
     expect(control(m.catalogue_create_label()).value).toBe('Conflict draft');
     await submit();

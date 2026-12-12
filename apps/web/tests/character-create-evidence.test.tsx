@@ -73,7 +73,7 @@ test('Character create reviews complete evidence, reuses citations, and associat
       name: m.correction_url(),
     }) as HTMLInputElement;
   const submit = async () => {
-    if (canvas.queryByRole('button', { name: m.correction_retry() })) return click(m.correction_retry());
+    if (canvas.queryByRole('button', { name: m.catalogue_create_retry() })) return click(m.catalogue_create_retry());
     if (canvas.queryByRole('button', { name: m.character_create() })) return click(m.character_create());
     await click(m.character_create_review());
     if (canvas.queryByRole('button', { name: m.character_create() })) await click(m.character_create());
@@ -164,10 +164,10 @@ test('Character create reviews complete evidence, reuses citations, and associat
     await submit();
     expect(commands).toHaveLength(2);
     const unknown = structuredClone(commands[1]);
-    await click(m.correction_retry());
+    await click(m.catalogue_create_retry());
     expect(commands[2]).toEqual(unknown);
     createMode = 'ok';
-    await click(m.correction_retry());
+    await click(m.catalogue_create_retry());
     await waitFor(() => expect(host.querySelector('[data-slot="character-created"]')).toBeTruthy());
     expect(commands.filter((command) => command.key === unknown!.key)).toHaveLength(3);
     expect(commands.at(-1)!.item).toMatchObject({
@@ -206,7 +206,7 @@ test('Character create reviews complete evidence, reuses citations, and associat
     expect(host.querySelector('[data-slot="character-created"]')!.textContent).toContain(characterCreatedId);
     expect(host.textContent).toContain(m.catalogue_create_reader_unavailable());
     const created = within(host.querySelector('[data-slot="character-created"]')!);
-    await act(async () => user.click(created.getByRole('button', { name: /retry/i })));
+    await act(async () => user.click(created.getByRole('button', { name: m.catalogue_retry_loading_result() })));
     expect(reads).toBe(2);
     expect(commands.at(-1)!.key).toBe(unknown!.key);
     expect(host.querySelector('[data-slot="character-associate"]')).toBeTruthy();
