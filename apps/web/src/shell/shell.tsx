@@ -113,10 +113,9 @@ function Logo() {
     <Link
       to="/"
       aria-label="REZICS"
-      className={cn('min-h-10 shrink-0 items-center gap-2 rounded-sm md:flex md:px-1.5', zone ? 'flex' : 'hidden')}
+      className={cn('size-10 shrink-0 items-center justify-center rounded-sm md:flex', zone ? 'flex' : 'hidden')}
     >
       <RezicsMark />
-      <span className="hidden font-extrabold text-[15px] text-foreground tracking-[0.28em] md:inline">REZICS</span>
     </Link>
   );
 }
