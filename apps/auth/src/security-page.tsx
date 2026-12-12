@@ -10,6 +10,7 @@ import { Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type FormEvent, type MutableRefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { m } from './paraglide/messages.js';
+import { SecurityDeviceGrant } from './security-device-grant';
 import { SecurityDepartureDialog } from './security-departure-dialog';
 import { AuthPage } from './frame';
 import { useAccountIdentity, type AccountIdentitySource } from './account-identity';
@@ -102,6 +103,7 @@ type SecurityOperation =
   | { kind: 'passkey-rename' }
   | { kind: 'email-change' }
   | { kind: 'authenticator' }
+  | { kind: 'device-reduction' }
   | OtherSessionsOperation
   | {
       kind: 'registration-review';
@@ -592,7 +594,7 @@ function SecurityPageView({
 
   function beginPrivateSecurityAction(
     target: EmailChangeTarget | AuthenticatorTarget,
-    kind: 'email-change' | 'authenticator',
+    kind: 'email-change' | 'authenticator' | 'device-reduction',
   ): EmailChangeLease | AuthenticatorLease | null {
     if (
       activeOperation.current ||
@@ -1783,9 +1785,9 @@ function SecurityPageView({
                 <ItemGroup className="auth-inventory-rows" aria-label={m.auth_security_sessions_heading()}>
                   {orderedSessions.map((session) => {
                     const parsedDevice = securityDevice(session.user_agent);
-                    const device = parsedDevice
-                      ? m.auth_security_device(parsedDevice)
-                      : m.auth_security_unknown_device();
+                    const device =
+                      session.device?.name ??
+                      (parsedDevice ? m.auth_security_device(parsedDevice) : m.auth_security_unknown_device());
                     const clientName =
                       session.client_display_name?.trim() ||
                       (session.client_id === 'login'
@@ -1801,7 +1803,7 @@ function SecurityPageView({
                           <ItemContent className="min-w-0 w-full sm:w-auto">
                             <ItemTitle className="line-clamp-none wrap-anywhere">
                               <h3>
-                                {device}
+                                <bdi>{device}</bdi>
                                 {session.current ? (
                                   <Badge variant="secondary">{m.auth_security_this_device()}</Badge>
                                 ) : null}
@@ -1825,6 +1827,39 @@ function SecurityPageView({
                                 </time>
                               </span>
                             </ItemDescription>
+                            {session.device && page ? (
+                              <SecurityDeviceGrant
+                                key={page.viewer.session_id}
+                                sessionId={session.id}
+                                device={session.device}
+                                viewerId={page.viewer.session_id}
+                                disabled={operationBlocked}
+                                begin={() =>
+                                  beginPrivateSecurityAction(
+                                    { accountId, sessionId: page.viewer.session_id },
+                                    'device-reduction',
+                                  )
+                                }
+                                signedOut={() => clearPrivateData('signed-out')}
+                                reduced={(scopes) => {
+                                  const narrow = <T extends SecuritySession>(row: T) =>
+                                    row.id === session.id && row.device
+                                      ? { ...row, device: { name: row.device.name, scopes } }
+                                      : row;
+                                  setSessions((rows) => rows.map(narrow));
+                                  setPage((current) =>
+                                    current?.sessions.kind === 'ready'
+                                      ? {
+                                          ...current,
+                                          sessions: { ...current.sessions, rows: current.sessions.rows.map(narrow) },
+                                        }
+                                      : current,
+                                  );
+                                  setSessionError('');
+                                  setSessionNotice(m.auth_device_reduced());
+                                }}
+                              />
+                            ) : null}
                           </ItemContent>
                           <ItemActions className="flex-col items-start">
                             <Button

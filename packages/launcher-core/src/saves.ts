@@ -241,6 +241,7 @@ export class Saves {
     label?: string,
     selection?: SaveSelection,
     signal?: AbortSignal,
+    beginCommit?: () => void,
   ): Promise<Snapshot> {
     signal?.throwIfAborted();
     if (
@@ -270,6 +271,7 @@ export class Saves {
       if (context) record.newestWorldVersion = await this.worldVersion(record, stage, signal);
       await writeJson(join(stage, 'snapshot.json'), record);
       signal?.throwIfAborted();
+      beginCommit?.();
       await moveDirectoryIfVacant(stage, this.snapshotPath(id), this.linuxRenameDirectory);
       return snapshotView(record);
     } catch (error) {

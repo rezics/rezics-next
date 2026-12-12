@@ -1,4 +1,4 @@
-import { CONSENT_PAGE_MAX_SCOPE_LENGTH } from '@rezics/auth-contract';
+import { DEVICE_AUTHORIZATION_SCOPES, isDeviceName, isLauncherScopeSet } from '@rezics/auth-contract';
 import { authPostBounded } from './api';
 import { loadSignInPage } from './signin-page';
 
@@ -10,6 +10,7 @@ export type DeviceReview = {
   review: string;
   clientName: string;
   accountLabel: string;
+  deviceName: string | null;
   scopes: string[];
 };
 export type DeviceDecision = 'approve' | 'deny';
@@ -50,20 +51,19 @@ export async function decideDevice(
 
 function parseReview(value: unknown): DeviceReview | null {
   if (!record(value)) return null;
-  const { review, clientName, accountLabel, scopes } = value;
+  const { review, clientName, accountLabel, deviceName, scopes } = value;
   if (
     !nonEmptyString(review, 4096) ||
     !nonEmptyString(clientName, 100) ||
     !nonEmptyString(accountLabel, 300) ||
-    !Array.isArray(scopes) ||
-    !scopes.every(
-      (scope: unknown): scope is string =>
-        nonEmptyString(scope, CONSENT_PAGE_MAX_SCOPE_LENGTH) && /^[\x21\x23-\x5b\x5d-\x7e]+$/.test(scope),
-    ) ||
-    new Set(scopes).size !== scopes.length
+    !isLauncherScopeSet(scopes) ||
+    (deviceName === null
+      ? scopes.length !== DEVICE_AUTHORIZATION_SCOPES.length ||
+        !DEVICE_AUTHORIZATION_SCOPES.every((scope) => scopes.includes(scope))
+      : !isDeviceName(deviceName))
   )
     return null;
-  return { review, clientName, accountLabel, scopes };
+  return { review, clientName, accountLabel, deviceName, scopes };
 }
 
 function failure(status: number): Failure {

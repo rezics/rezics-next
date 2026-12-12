@@ -1,6 +1,8 @@
+import { DEVICE_AUTHORIZATION_SCOPES } from '@rezics/auth-contract';
 import type { Instance, RezicsLibraryQuery } from '@rezics/launcher-contract';
 import { createRezicsLibraryReader } from '@rezics/launcher-core';
 import { createRezicsDeviceClient } from '../../scripts/rezics-device-authorization';
+import type { createRezicsDevice } from './rezics-device';
 import type { RezicsShelfApi, ShelfFailure, ShelfKind, ShelfOffer, ShelfPage } from '../shared/rezics-shelf';
 
 export type RezicsShelfOptions = {
@@ -44,11 +46,14 @@ function issuerFailure(error: unknown): ShelfFailure {
   return { status: 'issuer-unavailable' };
 }
 
-/** One approval authorizes one page. The next cursor never goes through IPC. */
+type Offer = ShelfOffer | { status: 'reading' };
+
+/** A signed-in device can read subsequent pages. The next cursor never goes through IPC. */
 export function createRezicsShelf(
   options: RezicsShelfOptions,
   installations: (signal: AbortSignal) => Promise<Instance[]>,
   time?: Parameters<typeof createRezicsDeviceClient>[3],
+  device?: Pick<ReturnType<typeof createRezicsDevice>, 'currentAccount' | 'authorize'>,
 ) {
   let current: Pending | undefined;
   let continuation: { id: string; kind: ShelfKind; cursor: string } | undefined;
@@ -61,12 +66,11 @@ export function createRezicsShelf(
     return active?.result?.then(() => undefined);
   }
 
-  async function run(
-    operation: Pending,
-    query: RezicsLibraryQuery,
-    notify: (offer: ShelfOffer) => void,
-  ): Promise<Result> {
-    const { signal } = operation.controller;
+  async function run(operation: Pending, query: RezicsLibraryQuery, notify: (offer: Offer) => void): Promise<Result> {
+    const session = device?.currentAccount();
+    const signal = session
+      ? AbortSignal.any([operation.controller.signal, session.signal])
+      : operation.controller.signal;
     let client: ReturnType<typeof createRezicsDeviceClient>;
     try {
       client = createRezicsDeviceClient(options.issuer, options.catalogUrl, options.fetcher, time);
@@ -75,14 +79,21 @@ export function createRezicsShelf(
     }
     let token: string | undefined;
     try {
-      token = await client.authorize((userCode, verificationUri) => {
-        // The device client has checked an exact issuer + /device URI and a display-safe user code.
-        if (signal.aborted) return;
-        operation.verificationUri = verificationUri;
-        notify({ status: 'waiting', userCode, verificationUri });
-      }, signal);
+      if (session && device) {
+        notify({ status: 'reading' });
+        const access = await device.authorize(DEVICE_AUTHORIZATION_SCOPES);
+        if (access.signal !== session.signal) return { status: 'cancelled' };
+        token = access.token;
+      } else
+        token = await client.authorize((userCode, verificationUri) => {
+          // The device client has checked an exact issuer + /device URI and a display-safe user code.
+          if (signal.aborted) return;
+          operation.verificationUri = verificationUri;
+          notify({ status: 'waiting', userCode, verificationUri });
+        }, signal);
     } catch (error) {
-      return signal.aborted ? { status: 'cancelled' } : issuerFailure(error);
+      if (signal.aborted) return { status: 'cancelled' };
+      return session ? { status: 'authorization-required' } : issuerFailure(error);
     } finally {
       delete operation.verificationUri;
     }
@@ -124,13 +135,12 @@ export function createRezicsShelf(
     } catch {
       return signal.aborted ? { status: 'cancelled' } : { status: 'unavailable' };
     } finally {
-      // Revocation advances the account authentication floor, potentially signing other clients out.
       token = undefined;
     }
   }
 
   const handlers = {
-    async beginRezicsShelf(...args: unknown[]): Promise<ShelfOffer | ShelfFailure> {
+    async beginRezicsShelf(...args: unknown[]): Promise<Offer | ShelfFailure> {
       const id = requestId(args[0]);
       const kind = args[1];
       if (args.length > 3 || (kind !== 'visual-novels' && kind !== 'video-games'))
@@ -147,7 +157,7 @@ export function createRezicsShelf(
       continuation = undefined;
       const operation: Pending = { id, controller: new AbortController(), claimed: false };
       current = operation;
-      const prompt = Promise.withResolvers<ShelfOffer | ShelfFailure>();
+      const prompt = Promise.withResolvers<Offer | ShelfFailure>();
       let offered = false;
       operation.result = run(operation, { kind, ...(cursor && { cursor }) }, (offer) => {
         offered = true;

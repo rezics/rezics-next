@@ -2270,6 +2270,12 @@ Realm membership port dispatch adds no query. Each denial write probes the exact
 
 Bearer scope claims are bounded once at authenticator creation to 129 characters per distinct known scope (`openid`, `offline_access`, `media:complete` and every mounted action), defaulting to 12,900 characters without a catalogue, while each scope retains its 128-character limit and character rules.
 
+Launcher additionally requires [current device admission](gates/README.md) after signature and claim
+verification, before the acting-account read. Each such invocation reserves one issuer round trip, at most
+208 JSON bytes and one bodyless verdict, bounded by three seconds and the remaining request deadline.
+Issuer-side lookups use an exact family index, current client and owner keys and the direct Global gate.
+Only the cryptographic verification result may be reused across requests.
+
 - Touches: `actorOf` parses headers (absent header gives anonymous with no SQL); `authenticate.ts` locally verifies ES256 JWT and claims against JWKS, then performs the existing one acting-account point read (0–1 rows) via `account_pkey` on the account anchor; with `requested_by`, adds time plus 0–1 `principal_assignment` via its `(route,principal_id,request_id)` B-tree and 0–1 principal `account` via its key, both on the principal partition. Invalid bearer evidence retains HTTP 401. No writes. Grow A and D, fixing token, JWKS and identities.
 - Bound: Constant rows; 1 or 3 SQL statements; blocks `L(A)+d(L(D)+L(A))`. Per-factory JWKS cache lasts 300 s, fetch timeout 2 s and request deadline apply; warm matching keys need no fetch, cold/expired/unknown keys can fetch (cooldown 0). JWT bytes and JWKS key count are additional input costs, not A-dependent; the adapter does not cap their raw sizes.
 - Growth check: `test/access/growth-authenticate.test.ts`: `Bearer verification stays within its bound as A grows`
@@ -3394,8 +3400,11 @@ there is no new numerical allowance or ledger.
 ## Viewer preferences
 
 Access stores one optional `account_preferences` row on the account's route and partition. Missing storage means
-`{ "spoilerLevel": 0, "suitability": "blur", "shelf": {}, "editor": {}, "launcher": {}, "notifications": { "reply": true, "mention": true, "thread_watch": true, "publication_activity": true, "geo_subscription": true }, "version": 0 }`.
+`{ "spoilerLevel": 0, "suitability": "blur", "shelf": {}, "editor": {}, "notifications": { "reply": true, "mention": true, "thread_watch": true, "publication_activity": true, "geo_subscription": true }, "version": 0 }`.
 Anonymous viewers use these defaults locally.
+
+[Application Data](../application-data/README.md) owns portable Launcher settings and its other private
+records. Each record has its own revision and uses dedicated application permissions.
 
 - `spoilerLevel` is the highest `rezics:spoilerLevel` displayed without a reveal control: 0 (none), 1 (minor), or
   2 (major). Summaries remain spoiler-safe regardless of this setting.
@@ -3418,11 +3427,6 @@ Anonymous viewers use these defaults locally.
 
   The column is `jsonb NOT NULL DEFAULT '{}'` with a check that it is an object of at most 16,384 bytes.
 
-- [Launcher settings](../../../../docs/launcher/cloud-sync.md) use `launcher` for Overlay and ordered
-  extension favorites. [Validation](launcher-preferences.ts) and the [schema](launcher-preferences-schema.ts)
-  restrict the object to portable values. Replace it as a unit or clear with `null`. Corrupt storage fails
-  the read. The column limit is 16,384 bytes.
-
 - `notifications` maps every optional in-app notification kind to its effective boolean, using the saved override
   or the catalogue default. [`notification-kinds.ts`](notification-kinds.ts) is the frozen catalogue: `reply`,
   `mention`, `thread_watch`, `publication_activity` and `geo_subscription` are optional and enabled by default; `moderation_decision` is mandatory
@@ -3439,7 +3443,7 @@ Anonymous viewers use these defaults locally.
   version and writes no preference row. Storage is `jsonb NOT NULL DEFAULT '{}'`, checked to be an object of at most
   2,048 bytes.
 
-`GET /v1/accounts/{accountId}/preferences` returns the reading pair, `shelf`, `editor`, `launcher`,
+`GET /v1/accounts/{accountId}/preferences` returns the reading pair, `shelf`, `editor`,
 `notifications` and one `version`. The owner sees `viewerState: current`, `allowedActions.read` and
 `allowedActions.update`. A read can succeed while edits are denied. Advice grants no additional authority.
 
@@ -3476,7 +3480,7 @@ A changed value increments the version once. Unchanged values preserve the versi
 setting the initial defaults therefore leaves storage absent. Returning to the defaults after a change keeps the row
 and its advancing version. Stale expected versions answer 409; reusing a key with different input answers 422.
 Replaying a successful key returns its original values/version after current authorization, even if later commands
-changed the preferences. Every successful response includes both settings, shelf, editor, Launcher, notifications, the version,
+changed the preferences. Every successful response includes both settings, shelf, editor, notifications, the version,
 `page`, the Reading viewer/actions envelope and `shelfAdvice`, and PATCH carries the session token for its command
 receipt. Decision: each changed PATCH emits the existing `account-updated` event once with only the account ID;
 an equal effective patch or repeated reset keeps its exact receipt without an event, using its observed session
@@ -3781,6 +3785,10 @@ closes through this inventory. Its implementing capability must pass its named n
 
 ### Identity and allocation stores
 
+- [Private save storage](../private-files/README.md) binds each archive to the acting account. After the
+  account fence, native erasure removes `access.private_file_chunk`, `access.private_file` and
+  `access.private_file_identity` in indexed pages. Removal includes partial transfers and spent IDs.
+
 - `access.account`, subject profile: [the barrier](lifecycle-fence.sql) clears handle, name, avatars, biography,
   links, birth date, content preferences, suspension reason, registration and own operator/controller fields;
   public views and speaker listing become false. This is the immediate identity/write fence.
@@ -3791,8 +3799,10 @@ closes through this inventory. Its implementing capability must pass its named n
   [operator lifecycle work](lifecycle.ts) handles responsibility release, without a reverse historical purge.
 - `access.account`, controller of another subject: [controller history and account fields](../../db/access/schema.sql)
   retain the link; own tombstoning does not erase another account's stored relationship/history.
+- `application_data.namespace`, owner: [the barrier](lifecycle-fence.sql) removes the selected account's namespaces,
+  cascading to every private record and tombstone. Temporary fences preserve these rows.
 - `access.account_preferences`, owner: [the barrier](lifecycle-fence.sql) deletes private spoiler, suitability, shelf,
-  editor, Launcher, notification and version data with the tombstone. Fencing without tombstone preserves the row.
+  editor, notification and version data with the tombstone. Fencing without tombstone preserves the row.
 - `access.agent_page`, verified account: [account-agent effects](account-agent-effect.ts) wait for reversal/unmerge
   and label synchronization; [reversal](agent-verification.ts) removes the exact receipt-bound pointer. The
   [schema](../../db/access/schema.sql) has no account reverse index or general stale-pointer erasure sweep.

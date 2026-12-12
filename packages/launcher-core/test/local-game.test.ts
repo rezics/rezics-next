@@ -314,3 +314,23 @@ test('corrupt arguments are recoverable in Settings and checked again by the lau
   await launcher.updateLocalGameSettings(id, { launchArguments: [] }, broken.revision);
   expect((await settings()).issues.launchArguments).toBeUndefined();
 });
+
+test('desktop backup cancellation before publication leaves the previous snapshot and live save intact', async () => {
+  const { launcher, instance, game } = await fixture();
+  const slot = join(game, 'saves', 'slot');
+  await mkdir(join(game, 'saves'));
+  await writeFile(slot, 'older');
+  const previous = await launcher.createSnapshot(instance.id);
+  await writeFile(slot, 'newer');
+  const controller = new AbortController();
+  const cancelled = launcher.createSnapshot(instance.id, undefined, undefined, controller.signal, () => {
+    controller.abort(new Error('Task cancelled.'));
+    controller.signal.throwIfAborted();
+  });
+  await expect(cancelled).rejects.toThrow('Task cancelled.');
+  expect(await launcher.listSnapshots(instance.id)).toEqual([previous]);
+  expect(await readFile(slot, 'utf8')).toBe('newer');
+  const retry = await launcher.createSnapshot(instance.id);
+  expect(retry.id).not.toBe(previous.id);
+  expect(await launcher.listSnapshots(instance.id)).toHaveLength(2);
+});

@@ -8,6 +8,8 @@ player's control. The first Launcher add-on format is a declarative Overlay pane
 instances can browse and install exact versions from Modrinth and import local JARs with compatible metadata.
 The curated REZICS Minecraft releases target Fabric. See the
 [Kernel catalogue contract](../../services/kernel/src/launcher/README.md) for publication and withdrawal.
+For a signed workbench listing, follow [extension publication](../../services/kernel/src/launcher/README.md#publish-a-workbench-extension)
+and [reporting and retirement](../../services/kernel/src/launcher/README.md#report-and-retire-an-extension).
 The [GitHub extension installer](github-releases.md) works independently of this catalogue.
 See the [capability inventory](workbench.md#capabilities-and-gaps) for remaining work.
 

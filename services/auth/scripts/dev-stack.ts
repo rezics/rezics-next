@@ -5,7 +5,12 @@ import { basename, dirname, resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { Pool } from 'pg';
 import { exportJWK, generateKeyPair, type JWK } from 'jose';
-import { DEVICE_AUTHORIZATION_CLIENT_ID, DEVICE_AUTHORIZATION_SCOPES, securityScopeLimit } from '@rezics/auth-contract';
+import {
+  DEVICE_AUTHORIZATION_CLIENT_ID,
+  DEVICE_STATUS_PATH,
+  LAUNCHER_DEVICE_SCOPES,
+  securityScopeLimit,
+} from '@rezics/auth-contract';
 import { bundledRelease, bundledDigest } from '@rezics/definitions/bundled';
 import { migrate } from './database.ts';
 import { mountedWebsiteConfiguration } from './website-composition.ts';
@@ -795,6 +800,11 @@ export async function assemble(options?: {
       issuer: origins.issuer,
       audience: origins.audience,
       jwksUrl,
+      deviceStatusFetch: (request: Request) => {
+        if (request.url !== origins.issuer + DEVICE_STATUS_PATH || request.method !== 'POST')
+          throw new TypeError('Invalid device status request');
+        return service.handler(request);
+      },
       fetch: async (url: string | URL, init?: RequestInit) => {
         const requested = typeof url === 'string' ? url : url.href;
         if (requested !== jwksUrl)
@@ -875,15 +885,15 @@ export async function assemble(options?: {
           postLogoutRedirectUris: [`${origins.web}/`],
           scopes: website.scopes,
         });
-        if (deviceAuthorizationWalk()) {
+        if (deviceAuthorizationWalk() || process.env.REZICS_DEV_LAUNCHER === '1') {
           await service.internal.registerClient({
             clientId: DEVICE_AUTHORIZATION_CLIENT_ID,
             displayName: 'REZICS Launcher',
             firstParty: true,
-            scopes: [...DEVICE_AUTHORIZATION_SCOPES],
+            scopes: [...LAUNCHER_DEVICE_SCOPES],
             mode: 'create-or-match',
           });
-          await service.internal.registerClient(deviceWalkGrantorRegistration());
+          if (deviceAuthorizationWalk()) await service.internal.registerClient(deviceWalkGrantorRegistration());
         }
         if (!ordinaryAuthWalk()) {
           await service.internal.registerClient({

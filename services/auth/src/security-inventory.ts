@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
-import { securityResponseLimits } from '@rezics/auth-contract';
+import { DEVICE_AUTHORIZATION_CLIENT_ID, securityResponseLimits } from '@rezics/auth-contract';
 import { securityId, securityDisplay, securityScopes } from './security-response-bounds.ts';
 import {
   SecurityInventoryDenied,
@@ -133,8 +133,8 @@ export function securityInventory(
       const result = await page('consents', binding, input, async (connection, after, limit) => {
         const { rows } = await connection.query<ConsentRow>(
           `SELECT client_id,scopes,pending_scopes FROM auth_consent
-           WHERE account_id=$1 AND client_id>$2 ORDER BY client_id LIMIT $3`,
-          [binding.accountId, after ?? '', limit + 1],
+           WHERE account_id=$1 AND client_id>$2 AND client_id<>$4 ORDER BY client_id LIMIT $3`,
+          [binding.accountId, after ?? '', limit + 1, DEVICE_AUTHORIZATION_CLIENT_ID],
         );
         const selected = rows.slice(0, limit);
         // Exact bounded keys only, in the same snapshot as the native page.

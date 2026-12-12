@@ -4,6 +4,7 @@ import type {
   ExtensionSource,
   LoaderSelection,
   ModRequest,
+  ProviderSaveSelection,
 } from '@rezics/launcher-contract';
 import type { LoaderRequest } from '@rezics/launcher-core';
 import { resolve } from 'node:path';
@@ -67,4 +68,9 @@ export function modRequest(input: unknown, base?: string): LoaderRequest {
     return { ...target, action, name: text(name, 200), direction };
   }
   throw new Error('Choose a mod action.');
+}
+
+export function providerSave(input: unknown): ProviderSaveSelection {
+  const { instanceId, game, directory } = record(input);
+  return { instanceId: text(instanceId, 120), game: text(game, 150), directory: text(directory, 180) };
 }

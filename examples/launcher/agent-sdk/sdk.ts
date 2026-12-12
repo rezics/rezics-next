@@ -56,7 +56,7 @@ export type Check =
 export type Fixture = {
   manifest: string;
   companions?: { id: string; manifest: string }[];
-  game?: { name: string; executable: string } | { kind: 'minecraft'; name: string };
+  game?: { name: string; executable: string; evidence?: string[] } | { kind: 'minecraft'; name: string };
   settings?: Settings;
   checks: Check[];
 };

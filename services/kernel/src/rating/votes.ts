@@ -532,6 +532,16 @@ export function createVoteCommands(config: Dependencies) {
           }
           const previous = previousRow ? asVote(previousRow) : null;
           const isAlreadyCurrent = previousRow?.countedTarget === resolved.subjectId;
+          if (observation?.ownVoteRevision !== undefined) {
+            // GET observes the exact target. Never displace a vote counted here from a different original.
+            const visibleRevision = previous && previous.units !== null ? previous.revision : null;
+            if (
+              observation.ownVoteRevision !== visibleRevision ||
+              (countedRow && countedRow.targetId !== resolved.subjectId) ||
+              (previous && previous.units !== null && !isAlreadyCurrent)
+            )
+              throw new VoteReviewStaleError('own_vote_changed');
+          }
           if (
             (!previous && !countedRow && input.units === null) ||
             (isAlreadyCurrent && previous?.units === input.units)

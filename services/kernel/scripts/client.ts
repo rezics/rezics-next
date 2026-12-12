@@ -242,14 +242,14 @@ export function committedDeclarations(): Map<string, string> {
 /**
  * Kernel schema modules the installed package ships as runtime code. Each entry's relative import closure is copied
  * byte for byte to the same relative path under `packages/client/src/kernel`, so relative imports resolve unchanged.
- * Only `elysia` may be imported from outside the closure: the package cannot depend on Kernel services.
+ * Only installed client schema libraries may be imported from outside the closure.
  */
 export const CLIENT_RUNTIME_ENTRIES = [
-  'access/launcher-preferences.ts',
+  'application-data/contract.ts',
   'content/contract/bounds.ts',
   'rating/question-management-schemas.ts',
 ] as const;
-const RUNTIME_PACKAGES: ReadonlySet<string> = new Set(['elysia']);
+const RUNTIME_PACKAGES: ReadonlySet<string> = new Set(['elysia', 'typebox', 'typebox/value']);
 
 export function runtimeClosure(
   entries: readonly string[] = CLIENT_RUNTIME_ENTRIES,

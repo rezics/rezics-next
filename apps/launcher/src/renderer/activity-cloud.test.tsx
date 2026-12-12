@@ -1,0 +1,52 @@
+import { expect, mock, test } from 'bun:test';
+import { act } from 'react';
+import type { CloudProps } from './cloud-props';
+import type { CloudApi, ActivityItem } from '../shared/activity-cloud';
+import { withDesktop } from './desktop-test';
+
+test('global vote review keeps zero distinct from clearing, and queues only until a separate send', () =>
+  withDesktop(async ({ root, button, click, input, text }) => {
+    const { CloudPanel } = await import('./activity-cloud');
+    const instance = { id: 'copy', kind: 'local' as const, name: 'Game', subjectId: 'subject' };
+    const item: ActivityItem = {
+      key: 'change',
+      status: 'queued',
+      subjectId: 'subject',
+      summary: 'Global rating · 7.5/10',
+    };
+    const api = {
+      pendingActivity: mock<CloudApi['pendingActivity']>(async () => []),
+      reviewActivity: mock<CloudApi['reviewActivity']>(async () => ({
+        kind: 'rating',
+        review: 'review',
+        more: false,
+        vote: { units: 0, revision: 2 },
+      })),
+      queueActivity: mock<CloudApi['queueActivity']>(async () => [item]),
+      resolveActivity: mock<CloudApi['resolveActivity']>(async () => [{ ...item, status: 'conflict' }]),
+    };
+    const props: CloudProps = {
+      api: api as unknown as CloudProps['api'],
+      instance,
+      instances: [instance],
+      accountId: 'owner',
+      openGame() {},
+      refresh() {},
+    };
+    await act(async () => root.render(<CloudPanel {...props} />));
+    expect(api.reviewActivity).not.toHaveBeenCalled();
+    await click('Global rating');
+    expect(text()).toContain('Your rating is 0/10');
+    expect(button('Queue vote removal')).toBeDefined();
+    await input('global-rating', '7.5');
+    await click('Queue rating');
+    expect(api.queueActivity).toHaveBeenCalledWith('owner', 'review', { kind: 'rating', units: 15 });
+    expect(api.resolveActivity).not.toHaveBeenCalled();
+    await click('Send now');
+    expect(api.resolveActivity).toHaveBeenCalledWith('owner', 'change', 'send');
+    expect(text()).toContain('Review the current value');
+    expect(button('Retry')).toBeUndefined();
+    await act(async () => root.render(<CloudPanel {...props} accountId="another" />));
+    expect(text()).not.toContain(item.summary);
+    expect(api.pendingActivity).toHaveBeenLastCalledWith('another');
+  }));

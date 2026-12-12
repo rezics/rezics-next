@@ -1,6 +1,10 @@
 import type { PackageInstallControl, PackageInstallProgress } from '@rezics/launcher-contract';
+import { TaskCancelled, type TaskHub } from './task-hub';
 
-export function createPackageInstallations(publish?: (attemptId: string, progress: PackageInstallProgress) => void) {
+export function createPackageInstallations(
+  tasks: TaskHub,
+  publish?: (attemptId: string, progress: PackageInstallProgress) => void,
+) {
   const active = new Map<string, { controller: AbortController; cancellable: boolean; settled: Promise<void> }>();
 
   function cancel(attemptId: string) {
@@ -11,27 +15,42 @@ export function createPackageInstallations(publish?: (attemptId: string, progres
     return true;
   }
 
-  async function runWithResult<T>(attemptId: string, install: (control: PackageInstallControl) => Promise<T>) {
+  async function runWithResult<T>(
+    attemptId: string,
+    install: (control: PackageInstallControl) => Promise<T>,
+    target: { kind: 'package' | 'mod-install' | 'game-install'; instanceId?: string | undefined } = {
+      kind: 'game-install',
+    },
+  ) {
     if (active.has(attemptId)) throw new Error('That package installation is already running.');
     const controller = new AbortController();
     const finished = Promise.withResolvers<void>();
     const attempt = { controller, cancellable: true, settled: finished.promise };
-    const { signal } = controller;
     active.set(attemptId, attempt);
     try {
-      return await install({
-        signal,
-        beginCommit: () => {
-          attempt.cancellable = false;
-        },
-        report(progress) {
-          if (!signal.aborted) publish?.(attemptId, progress);
-        },
+      return await tasks.run({ ...target, signal: controller.signal }, async ({ signal, commit, progress }) => {
+        signal.addEventListener(
+          'abort',
+          () => {
+            attempt.cancellable = false;
+          },
+          { once: true },
+        );
+        return install({
+          signal,
+          beginCommit() {
+            commit();
+            attempt.cancellable = false;
+          },
+          report(value) {
+            if (signal.aborted) return;
+            if ('bytes' in value) progress(value.bytes, value.totalBytes);
+            publish?.(attemptId, value);
+          },
+        });
       });
     } catch (error) {
-      if (signal.aborted && (error === signal.reason || (error instanceof Error && error.name === 'AbortError'))) {
-        return false as const;
-      }
+      if (error instanceof TaskCancelled) return false as const;
       throw error;
     } finally {
       active.delete(attemptId);
@@ -40,8 +59,9 @@ export function createPackageInstallations(publish?: (attemptId: string, progres
   }
 
   return {
-    async run(attemptId: string, install: (control: PackageInstallControl) => Promise<void>) {
-      return (await runWithResult(attemptId, install)) !== false;
+    async run(attemptId: string, install: (control: PackageInstallControl) => Promise<void>, instanceId?: string) {
+      const kind = instanceId ? 'mod-install' : 'package';
+      return (await runWithResult(attemptId, install, { kind, instanceId })) !== false;
     },
     runWithResult,
     cancel,

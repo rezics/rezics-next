@@ -1,10 +1,10 @@
-import { maxExtensionBytes, type ExtensionManifest } from '@rezics/launcher-contract';
+import { extensionActivityLimit, maxExtensionBytes, type ExtensionManifest } from '@rezics/launcher-contract';
 import { afterEach, expect, test } from 'bun:test';
 import { fixtureDirectories } from './fixtures/directories.ts';
 import { mkdir, readFile, readdir, rename, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { planModChange } from '../src/extensions/mods.ts';
-import { evaluateProvider } from '../src/extensions/runtime.ts';
+import { evaluateProvider, runProvider } from '../src/extensions/runtime.ts';
 import { createLauncher, type Launcher } from '../src/index.ts';
 import { Instances } from '../src/instances.ts';
 
@@ -285,6 +285,118 @@ test('script errors and interrupts cover serialization and leave the next provid
   expect(await evaluateProvider('({ value }) => value', { value: 'recovered' })).toBe('recovered');
 });
 
+test('the parent stops stalled or broken workers without echoing their diagnostics or executing a fallback', async () => {
+  const request = { scripts: ['() => "fallback"'], data: '{}', compileOnly: false };
+  const helper = (code: string) => ({ command: { executable: process.execPath, args: ['-e', code] } });
+  const stalled = helper('setInterval(() => {}, 1000)');
+  await expect(runProvider(request, { ...stalled, timeout: 150 })).rejects.toThrow('time limit');
+  const play = new AbortController();
+  const running = runProvider(request, { ...stalled, signal: play.signal });
+  play.abort();
+  await expect(running).rejects.toThrow('game startup');
+  await expect(runProvider(request, helper('console.log("private diagnostics")'))).rejects.toThrow(
+    /^The isolated extension runtime is unavailable/u,
+  );
+  await expect(runProvider(request, helper('process.stdout.write("x".repeat(600000))'))).rejects.toThrow(
+    'output is too large',
+  );
+  await expect(
+    runProvider(request, { command: { executable: join(await directories.create(), 'missing'), args: [] } }),
+  ).rejects.toThrow('runtime is unavailable');
+  expect(await evaluateProvider('() => "fresh"', {})).toBe('fresh');
+});
+
+test('a running command releases the game panel read and leaves only local action metadata after a timeout', async () => {
+  const { workbench, open, root, profile, instanceId } = await fixture(['starlight']);
+  const source = local(join(root, 'private.rezext'));
+  const command = 'fixture.runtime/stall';
+  await writeFile(
+    source.file,
+    JSON.stringify({
+      schemaVersion: 1,
+      id: 'fixture.runtime',
+      name: 'Private name',
+      version: '1.0.0',
+      contributes: {
+        commands: [
+          { id: 'stall', title: 'Stall', script: '() => { while (true) {} }' },
+          { id: 'echo', title: 'Echo', script: '({ argument }) => argument' },
+        ],
+      },
+    } satisfies ExtensionManifest),
+  );
+  await install(workbench, source);
+  const instance = await new Instances(profile).find(instanceId);
+  const stopped = workbench.invoke({ command, argument: 'private text' }).catch((error: Error) => error.message);
+  const panels = workbench.panels(instance);
+  expect(await Promise.race([stopped, panels])).toMatchObject([{ id: 'workbench:example.starlight/guide' }]);
+  expect(await stopped).toContain('time limit');
+  expect(await workbench.invoke({ command: 'fixture.runtime/echo', argument: 'private text' })).toBe('private text');
+  const rows = await open().workbench.listActivity();
+  expect(rows.slice(0, 3)).toEqual([
+    { at: expect.any(Number), action: 'command', target: 'fixture.runtime/echo', outcome: 'completed' },
+    { at: expect.any(Number), action: 'command', target: command, outcome: 'timeout' },
+    { at: expect.any(Number), action: 'install', target: 'fixture.runtime', outcome: 'completed' },
+  ]);
+  const persisted = await text(join(profile, 'workbench', 'activity.json'));
+  expect(persisted).not.toContain('private');
+  expect(persisted).not.toContain('while');
+  expect(persisted).not.toContain(instanceId);
+  expect(await workbench.list()).not.toHaveProperty('activity');
+  await workbench.clearActivity();
+  expect(await open().workbench.listActivity()).toEqual([]);
+  expect((await workbench.list()).extensions).toHaveLength(2);
+});
+
+test('a timed-out loader cannot publish a pending change or keep the game locked', async () => {
+  const { workbench, game, root, mods, instanceId, open } = await fixture(['starlight']);
+  const extension = await manifest('starlight-loader');
+  const loader = extension.contributes.loaders![0];
+  if (loader.strategy !== 'script') throw new Error('Expected a script loader.');
+  loader.script =
+    '({ files, mods }) => { if (mods) while (true) {} return files.map(name => ({ name, enabled: true })); }';
+  const source = local(join(root, 'busy-loader.rezext'));
+  await writeFile(source.file, JSON.stringify(extension));
+  await install(workbench, source);
+  const directory = join(game, 'Mods');
+  await mkdir(directory);
+  await writeFile(join(directory, 'alpha.pak'), 'original');
+  await writeFile(join(directory, 'loader.json'), 'unchanged');
+  await expect(workbench.previewMods({ ...mods, action: 'toggle', name: 'alpha.pak', enabled: false })).rejects.toThrow(
+    'time limit',
+  );
+  expect(await text(join(directory, 'loader.json'))).toBe('unchanged');
+  expect((await workbench.listActivity())[0]).toMatchObject({
+    target: mods.loader,
+    action: 'preview-mods',
+    outcome: 'timeout',
+  });
+  const launcher = open();
+  const pending = launcher.workbench.readMods(mods);
+  const startup = launcher.launch('missing-game').catch(() => undefined);
+  await expect(pending).rejects.toThrow('game startup');
+  await startup;
+  expect((await launcher.workbench.readMods(mods)).instanceId).toBe(instanceId);
+});
+
+test('history rotates, rejects untrusted records, and can be reset independently of safe mode', async () => {
+  const { workbench, profile } = await fixture(['shelves']);
+  const file = join(profile, 'workbench', 'activity.json');
+  const row = { at: 1, target: null, action: 'pause', outcome: 'completed' };
+  await writeFile(file, JSON.stringify(Array.from({ length: extensionActivityLimit }, (_, i) => ({ ...row, at: i }))));
+  await workbench.edit({ action: 'safe-mode', enabled: true });
+  const rows = await workbench.listActivity();
+  expect(rows).toHaveLength(extensionActivityLimit);
+  expect(rows.at(-1)?.at).toBe(extensionActivityLimit - 2);
+  await writeFile(file, JSON.stringify([{ ...row, target: '/private/path', diagnostic: 'secret' }]));
+  await expect(workbench.listActivity()).rejects.toThrow('Could not read extension activity');
+  await workbench.edit({ action: 'safe-mode', enabled: false });
+  expect((await workbench.context()).libraries).toHaveLength(2);
+  await workbench.clearActivity();
+  expect(await workbench.listActivity()).toEqual([]);
+  expect((await workbench.list()).safeMode).toBe(false);
+});
+
 const folders = ['starlight-folders', 'starlight'];
 
 test('rename loader binds approval to the imported and renamed bytes without overwriting a destination', async () => {
@@ -500,4 +612,92 @@ test('a loader cannot traverse a linked folder, treat directories as mods or man
   const second = await fixture(folders);
   await mkdir(join(second.game, 'Skins', 'folder.skin'), { recursive: true });
   await expect(second.workbench.readMods(second.skins)).rejects.toThrow('regular mod files');
+});
+
+test('portable review fingerprints installed bytes in enabled order without including unrelated files', async () => {
+  const { workbench, packs, game, config } = await packsFixture();
+  await writeFile(config, 'b.pak\na.pak\n');
+  const read = () => workbench.fingerprintMods(packs, new AbortController().signal);
+  const before = await read();
+  expect(before.files.map(({ name, enabled }) => [name, enabled])).toEqual([
+    ['b.pak', true],
+    ['a.pak', true],
+    ['c.pak', false],
+  ]);
+  await writeFile(join(game, 'Packs', 'b.pak'), 'other');
+  const after = await read();
+  expect(after.files[0]!.digest).not.toBe(before.files[0]!.digest);
+  expect(after.files.slice(1)).toEqual(before.files.slice(1));
+  expect(await text(config)).toBe('b.pak\na.pak\n');
+});
+
+test('same executable, different evidence gates collections, save proposals and an independent loader offline', async () => {
+  const { open, root } = await fixture(['orchard-loader', 'orchard']);
+  const host = open();
+  const { workbench } = host;
+  async function edition(name: string) {
+    const folder = join(root, name);
+    const executable = join(folder, 'Game.exe');
+    await mkdir(join(folder, 'Data'), { recursive: true });
+    await mkdir(join(folder, 'Player', name), { recursive: true });
+    await writeFile(executable, 'offline fixture', { mode: 0o755 });
+    await writeFile(join(folder, 'Data', 'Orchard.dat'), 'base');
+    await writeFile(join(folder, 'Data', name + '.dat'), name);
+    return (await host.importInstance({ name, executable, kind: 'local' })).id;
+  }
+  const dawn = await edition('Dawn');
+  const dusk = await edition('Dusk');
+  const selection = { instanceId: dawn, game: 'example.orchard/dawn', directory: 'Player/Dawn' };
+  const context = await workbench.context(dawn);
+  expect(context.games.map((entry) => entry.id)).toEqual([selection.game]);
+  expect(context.loaders.map((entry) => entry.id)).toEqual(['example.orchard-loader/packs']);
+  expect((await workbench.context(dusk)).games.map((entry) => entry.id)).toEqual(['example.orchard/dusk']);
+  expect((await workbench.context(dusk)).loaders).toHaveLength(0);
+  const eligible = async () =>
+    (await host.library.list()).providers.find((entry) => entry.id === selection.game)?.eligible;
+  expect(await eligible()).toEqual([dawn]);
+  await expect(workbench.previewSave({ ...selection, instanceId: dusk })).rejects.toThrow('unavailable');
+  await expect(workbench.previewSave({ ...selection, directory: 'Data' })).rejects.toThrow('unavailable');
+  const preview = await workbench.previewSave(selection);
+  expect(preview.proposed).toBe(join(root, 'Dawn/Player/Dawn'));
+  expect((await host.readLocalGameSettings(dawn)).defaultSaveDirectory).toBe(true);
+  const marker = join(root, 'Dawn/Data/Dawn.dat');
+  await rename(marker, marker + '.gone');
+  expect(await eligible()).toEqual([]);
+  await expect(workbench.applySave(selection, preview.revision)).rejects.toThrow('unavailable');
+  await writeFile(marker, 'different edition build');
+  await expect(workbench.applySave(selection, preview.revision)).rejects.toThrow('changed');
+
+  // Relocating the installation requires another explicit review. Neither path supplies file contents.
+  const beforeMove = await workbench.previewSave(selection);
+  const moved = join(root, 'Relocated');
+  await rename(join(root, 'Dawn'), moved);
+  const settings = await host.readLocalGameSettings(dawn);
+  await host.updateLocalGameSettings(dawn, { executable: join(moved, 'Game.exe') }, settings.revision);
+  await expect(workbench.applySave(selection, beforeMove.revision)).rejects.toThrow('changed');
+  const fresh = await workbench.previewSave(selection);
+  await workbench.applySave(selection, fresh.revision);
+  await workbench.edit({ action: 'safe-mode', enabled: true });
+  expect((await open().readLocalGameSettings(dawn)).saveDirectory).toBe(join(moved, 'Player/Dawn'));
+  expect((await open().readLocalGameSettings(dusk)).defaultSaveDirectory).toBe(true);
+  await expect(workbench.previewSave(selection)).rejects.toThrow('unavailable');
+});
+
+test('linked markers and linked save proposals cannot identify or redirect an installation', async () => {
+  const { game, workbench, instanceId, root } = await fixture();
+  const source = local(join(root, 'marker.rezext'));
+  const provider = await manifest('starlight');
+  provider.contributes.games![0].evidence = ['Evidence/marker.dat'];
+  provider.contributes.games![0].saveDirectories = ['Player'];
+  await writeFile(source.file, JSON.stringify(provider));
+  await install(workbench, source);
+  await mkdir(join(root, 'outside'));
+  await writeFile(join(root, 'outside/marker.dat'), 'file');
+  await symlink(join(root, 'outside'), join(game, 'Evidence'), 'junction');
+  expect((await workbench.context(instanceId)).games).toEqual([]);
+  await rename(join(game, 'Evidence'), join(game, 'Player'));
+  await mkdir(join(game, 'Evidence'));
+  await writeFile(join(game, 'Evidence/marker.dat'), 'file');
+  const selection = { instanceId, game: 'example.starlight/game', directory: 'Player' };
+  await expect(workbench.previewSave(selection)).rejects.toThrow('without links');
 });

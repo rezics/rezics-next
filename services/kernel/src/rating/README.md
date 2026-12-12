@@ -6,6 +6,14 @@ named in full ("age rating", "suitability") and lives with classification.
 
 Decision: `VoteObservation` is the public type contract at `rating/index.ts` and `rating/vote-observation.ts`; Library list-import consumes that type rather than Rating internals.
 
+For the Global question, the HTTP `x-rating-observation` JSON can include `ownVoteRevision`. A positive
+integer identifies the visible vote read at the exact Subject. `null` means the voter saw no vote, including
+after a clear. A fresh PUT or DELETE compares this field with the locked row and refuses a different visible
+revision or a vote counted from another original with 409. The observation participates in the receipt digest.
+An exact retry can return the previous acknowledgement after a later edit. Omitting this field leaves the
+question and Subject observation unchanged. [Launcher Activity](../../../../docs/launcher/activity.md)
+uses this condition for separately reviewed votes.
+
 ## Questions, votes and populations
 
 A **question** is what a rating answers ("How much did you like this work?", "How good is this translation?"). It

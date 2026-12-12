@@ -9,6 +9,7 @@ export const PROBLEMS = {
   invalid_argument: { status: 400, title: 'Invalid Argument', retryable: false },
   precondition_failed: { status: 412, title: 'Precondition Failed', retryable: false },
   content_too_large: { status: 413, title: 'Content Too Large', retryable: false },
+  private_file_integrity: { status: 422, title: 'Private File Integrity Check Failed', retryable: false },
   invalid_signature: { status: 400, title: 'Invalid Signature', retryable: false },
   idempotency_conflict: { status: 422, title: 'Idempotency Key Reused', retryable: false },
   command_result_erased: { status: 410, title: 'Command Result Erased', retryable: false },

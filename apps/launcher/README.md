@@ -1,7 +1,7 @@
 # REZICS Launcher
 
 Run `bun install --frozen-lockfile` at the monorepo root. Start with `bun run --cwd apps/launcher dev`.
-Choose **Sign in to REZICS** (mock in development) or **Offline mode**. Both use the local Library.
+Choose **Sign in to REZICS** (mock in development) or **Offline mode**. Both use the local Library. Use **Device access** in the mock session for real authorization.
 Electron fetches its pinned runtime on first use. Closing the window leaves the host in the tray.
 [Native debugging and hot reload](../../docs/launcher/debugging.md) ·
 [Agent and extension commands](../../docs/launcher/commands.md) · [Publish on GitHub](../../docs/launcher/github-releases.md)
@@ -9,7 +9,7 @@ Electron fetches its pinned runtime on first use. Closing the window leaves the 
 [Local library](../../docs/launcher/library.md) · [Visual novels](../../docs/launcher.md#visual-novels) ·
 [Minecraft Java](../../docs/launcher/minecraft.md) · [Command palette](../../docs/launcher/command-palette.md) ·
 [Workbench](../../docs/launcher/workbench.md#delivery-stages) · [Marketplace](../../docs/launcher/marketplace.md) ·
-[Author kit](../../docs/launcher/agent-sdk.md)
+[Author kit](../../docs/launcher/agent-sdk.md) · [Task Hub](../../docs/launcher/tasks.md)
 
 Run `bun run --cwd apps/launcher check` for formatting, types and tests. The
 [native checks](../../docs/launcher/native-checks.md) use separate profiles.
@@ -115,9 +115,13 @@ entry uses in-memory Minecraft credentials. Another host embedding the API can s
 port. Running games and showing Overlay require their normal operating-system facilities. The command writes URLs
 to stderr for the caller to open where needed.
 
-The desktop opens local games with or without a Subject link. **REZICS online** opens the Web Library.
+The desktop opens local games with or without a Subject link. In **REZICS online**, use a
+[named device session](../../docs/launcher/rezics-shelf.md) or open the Web Library. Protected sign-in
+storage is optional. The command line never reads the desktop credential.
 An agent can use available, authorized REZICS CLI or MCP operations for online work and pass selected Subject
 IDs to the local host. Those REZICS clients are provisioned independently of Launcher.
+With a connected desktop, [Agent review](../../docs/launcher/agent-sdk.md#review-a-visual-novel-with-a-local-agent)
+offers a single installation to the scoped CLI and `agent-mcp` server. Players approve each plan in Launcher.
 For a local batch, start with `discover-vn` or `list-installed`. Query REZICS for ambiguous titles or records,
 review the Subject IDs, and use `link-vn` to apply the confirmed associations to existing installations.
 Use `search-vn-batch` with a JSON array of up to 100 strings, such as
@@ -131,8 +135,7 @@ an optional `installedOnly` boolean. Kernel must expose Personal Library and Rea
 sign in, enter the code and verify the displayed account and permissions before deciding whether to approve.
 The account needs a platform grant for Launcher device authorization. The command keeps its short-lived credential
 in memory for the read and handles cancellation with Ctrl+C. When you need to revoke the session through Auth,
-append `--revoke` after the query file. Revocation advances the account's authentication floor and can invalidate
-other active API tokens for that account.
+append `--revoke` after the query file. This revokes the session for that read. Other devices retain their access.
 For the development stack, set `REZICS_AUTH_URL` and `REZICS_CATALOG_URL` to the issuer and Kernel loopback HTTP origins.
 
 For `read-library`, supply a short-lived bearer credential with `library_entry:list` and `progress_session:list`
@@ -150,7 +153,12 @@ Both commands keep credentials in their own process memory.
 
 ### Native preference sync
 
-`sync-preferences request.json` takes an account credential on stdin. Begin with
+`sync-preferences request.json --device` requests a browser approval for one command. Check that the
+account matches the request. The process keeps credentials in memory and requests revocation when it
+finishes. If sign-out fails or the process is killed, remove **Launcher settings CLI** in Security.
+Omit `--device` to pass a separate authorized Launcher credential on standard input. Preview and pull need
+`app_data:read`. Push and clear also need `app_data:write`. The command only touches the
+[Application Data settings record](../../services/kernel/src/application-data/README.md). Begin with
 `{"accountId":"<UUID>","action":"preview"}`. Add the returned `revision` for `pull-overlay` or
 `pull-favorites`. For `push` or `clear` also include a fresh UUID in `key`.
 [Scope, conflict and retry behavior](../../docs/launcher/cloud-sync.md)
@@ -200,7 +208,13 @@ instance ID and backup history remain available when repairing paths after movin
 
 Open Launcher or start `serve` for the profile. In terminal mode, wait for the `{"status":"ready"}` line,
 then send commands to that same profile from another terminal. The running host owns the game process,
-the Overlay and work after game exit.
+the Overlay and work after game exit. Terminal launches use direct play.
+
+A [desktop launch with child tracking](../../docs/launcher/local-game.md#when-another-program-starts-the-game)
+has a `session.lifetime` in `game-status`. These sessions reject `stop-game`. A `job` PID belongs to the
+observer. A `manual` PID belongs to the starting program. Zero means no verified attachment remains.
+Use the desktop to confirm game closure when prompted. An interrupted session can coexist with idle
+host work after a restart. Close the terminal host and open that profile in desktop to clear it.
 
 | Command                   | Argument and result                                                                                                                                                  |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -209,7 +223,7 @@ the Overlay and work after game exit.
 | `game-status`             | No argument. Returns the current `session` or `null`, host `work` state and `overlay` status.                                                                        |
 | `launch-report`           | Instance ID. Returns the last launch state, exit code, signal and optional issue kind and recovery action, or `null` before the first launch.                        |
 | `launch-log`              | Instance ID. Returns the same filtered text as **Copy diagnostics**, or `null` before the first launch.                                                              |
-| `stop-game`               | The exact live session ID. Force-stops that session. Wait for `game-status` to report `idle` before assuming that after-exit work has finished.                      |
+| `stop-game`               | The exact live direct session ID. Force-stops its process. Wait for `game-status` to report `idle` before assuming that after-exit work has finished.                      |
 | `restart-overlay`         | The exact live session ID. Requests a restart and returns the current Overlay status.                                                                                |
 | `overlay-preferences`     | No argument. Returns whether Overlay starts with games and the saved shortcut. Works while the profile is idle.                                                      |
 | `set-overlay-preferences` | JSON file with boolean `enabled`, `shortcut`, or both. Returns the saved preferences and applies them to the current game.                                           |

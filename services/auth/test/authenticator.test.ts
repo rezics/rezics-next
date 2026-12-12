@@ -5,7 +5,7 @@ import { SignJWT, decodeJwt, exportJWK, generateKeyPair } from 'jose';
 import { Pool } from 'pg';
 import {
   DEVICE_AUTHORIZATION_CLIENT_ID,
-  DEVICE_AUTHORIZATION_SCOPES,
+  LAUNCHER_DEVICE_SCOPES,
   managementOperationProfile,
 } from '@rezics/auth-contract';
 import type { Access } from '../../kernel/src/request/access.ts';
@@ -78,6 +78,17 @@ beforeAll(async () => {
       audience,
       jwksUrl: issuer + '/.well-known/jwks.json',
       fetch: async () => service.handler(new Request(issuer + '/.well-known/jwks.json')),
+      async deviceStatusFetch(request) {
+        expect(request.url).toBe(issuer + '/device/status');
+        expect(request.headers.has('authorization') || request.headers.has('cookie')).toBe(false);
+        expect(Object.keys(await request.clone().json()).sort()).toEqual([
+          'binding',
+          'device_check',
+          'exp',
+          'grant_id',
+        ]);
+        return service.handler(request);
+      },
     },
   });
   const bindings = native.createNativeAccountBindings({
@@ -641,7 +652,7 @@ test('device authorization requires a completed MFA browser and preserves its au
     clientId: DEVICE_AUTHORIZATION_CLIENT_ID,
     firstParty: true,
     displayName: 'REZICS Launcher',
-    scopes: [...DEVICE_AUTHORIZATION_SCOPES],
+    scopes: [...LAUNCHER_DEVICE_SCOPES],
   });
   const { secret } = await enable(subject, sessionCookie(await signin(subject)));
 
@@ -699,4 +710,45 @@ test('device authorization requires a completed MFA browser and preserves its au
     auth_time: proof.auth_time,
   });
   expect(await authenticate(bearer)).toMatchObject({ accountId: subject.accountId });
+
+  // The same native Access instance has already verified this CLI signature.
+  // A named device on the same account must retire independently, including cache hits.
+  const connect = await deviceForm('/device_authorization', {
+    device_name: 'Home',
+    scope: 'app_data:read app_data:write',
+  });
+  const offer = await connect.json();
+  const namedReview = await (await request('/device/verify/inspect', { user_code: offer.user_code }, browser)).json();
+  expect(
+    (await request('/device/verify/decide', { review: namedReview.review, decision: 'approve' }, browser)).status,
+  ).toBe(200);
+  await authPool.query(
+    "UPDATE auth_device_authorization SET next_poll_at=clock_timestamp()-interval '1 second' WHERE status='approved'",
+  );
+  const named = await (
+    await deviceForm('/token', {
+      grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
+      device_code: offer.device_code,
+    })
+  ).json();
+  expect(await authenticate(named.access_token)).toMatchObject({ scopes: ['app_data:read', 'app_data:write'] });
+  const narrowed = await (
+    await deviceForm('/token', {
+      grant_type: 'refresh_token',
+      refresh_token: named.refresh_token,
+      scope: 'app_data:read',
+    })
+  ).json();
+  await expect(authenticate(named.access_token)).rejects.toMatchObject({ status: 401 });
+  expect(await authenticate(narrowed.access_token)).toMatchObject({ scopes: ['app_data:read'] });
+  expect(decodeJwt(narrowed.access_token)).toMatchObject({ amr: nativeMfa, auth_time: proof.auth_time });
+  expect(
+    (await deviceForm('/revoke', { token: narrowed.refresh_token, token_type_hint: 'refresh_token' })).status,
+  ).toBe(200);
+  await expect(authenticate(narrowed.access_token)).rejects.toMatchObject({ status: 401 });
+  expect(await authenticate(bearer)).toMatchObject({ accountId: subject.accountId });
+  expect((await request('/session', undefined, browser)).status).toBe(200);
+  expect((await request('/sessions/revoke', { session_id: decodeJwt(bearer).sid }, browser)).status).toBe(200);
+  await expect(authenticate(bearer)).rejects.toMatchObject({ status: 401 });
+  expect((await request('/session', undefined, browser)).status).toBe(200);
 }, 120_000);

@@ -23,7 +23,9 @@ you can inspect the list but cannot change mods.
    installed provider mod opens other available builds, including older ones.
 
 Changing instance, Minecraft version or loader build discards search results and outstanding reviews.
-Leaving a review during installation requests cancellation of that attempt. The host can finish publication
+Opening [Task Hub](tasks.md) during a confirmed install keeps the original destination and lets the
+download continue there. Leaving the review for another destination requests cancellation of that attempt.
+The host can finish publication
 once the transaction has started. A changed plan requires a fresh review. The
 [distribution owner](distribution.md#mods-and-overlay-panels) describes revalidation, transfers, recovery
 and corresponding CLI operations.

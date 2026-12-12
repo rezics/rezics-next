@@ -3288,10 +3288,8 @@ CREATE TABLE access.account_preferences (
     shelf jsonb DEFAULT '{}'::jsonb NOT NULL,
     notifications jsonb DEFAULT '{}'::jsonb NOT NULL,
     editor jsonb DEFAULT '{}'::jsonb NOT NULL,
-    launcher jsonb DEFAULT '{}'::jsonb NOT NULL,
     CONSTRAINT account_preferences_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT account_preferences_editor_check CHECK (((jsonb_typeof(editor) = 'object'::text) AND (octet_length((editor)::text) <= 16384))),
-    CONSTRAINT account_preferences_launcher_check CHECK (((jsonb_typeof(launcher) = 'object'::text) AND (octet_length((launcher)::text) <= 16384))),
     CONSTRAINT account_preferences_notifications_check CHECK (((jsonb_typeof(notifications) = 'object'::text) AND (octet_length((notifications)::text) <= 2048))),
     CONSTRAINT account_preferences_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT account_preferences_shelf_check CHECK (((jsonb_typeof(shelf) = 'object'::text) AND (octet_length((shelf)::text) <= 16384))),
@@ -4670,6 +4668,71 @@ CREATE TABLE access.principal_assignment (
 
 
 --
+-- Name: private_file; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.private_file (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    snapshot_id uuid NOT NULL,
+    profile_id text NOT NULL,
+    kind text NOT NULL,
+    world_id text,
+    parent_id uuid,
+    size_bytes bigint NOT NULL,
+    sha256 text NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    state text NOT NULL,
+    next_chunk integer DEFAULT 0 NOT NULL,
+    hash_state bytea,
+    CONSTRAINT private_file_check CHECK (((next_chunk >= 0) AND (next_chunk <= ((size_bytes + 524287) / 524288)))),
+    CONSTRAINT private_file_check1 CHECK (((world_id IS NOT NULL) = (kind = 'minecraft-world'::text))),
+    CONSTRAINT private_file_check2 CHECK ((parent_id IS DISTINCT FROM snapshot_id)),
+    CONSTRAINT private_file_check3 CHECK (((state <> 'complete'::text) OR (next_chunk = ((size_bytes + 524287) / 524288)))),
+    CONSTRAINT private_file_hash_state_check CHECK ((octet_length(hash_state) = 32)),
+    CONSTRAINT private_file_kind_check CHECK ((kind = ANY (ARRAY['vn-save'::text, 'minecraft-world'::text]))),
+    CONSTRAINT private_file_profile_id_check CHECK ((profile_id ~ '^[A-Za-z0-9_-]{1,128}$'::text)),
+    CONSTRAINT private_file_sha256_check CHECK ((sha256 ~ '^[a-f0-9]{64}$'::text)),
+    CONSTRAINT private_file_size_bytes_check CHECK (((size_bytes >= 1) AND (size_bytes <= '2147483648'::bigint))),
+    CONSTRAINT private_file_state_check CHECK ((state = ANY (ARRAY['uploading'::text, 'complete'::text, 'deleting'::text]))),
+    CONSTRAINT private_file_world_id_check CHECK ((world_id ~ '^[A-Za-z0-9_-]{1,128}$'::text))
+);
+
+
+--
+-- Name: private_file_chunk; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.private_file_chunk (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    snapshot_id uuid NOT NULL,
+    chunk_index integer NOT NULL,
+    sha256 text NOT NULL,
+    payload bytea NOT NULL,
+    CONSTRAINT private_file_chunk_chunk_index_check CHECK (((chunk_index >= 0) AND (chunk_index <= 4095))),
+    CONSTRAINT private_file_chunk_payload_check CHECK (((octet_length(payload) >= 1) AND (octet_length(payload) <= 524288))),
+    CONSTRAINT private_file_chunk_sha256_check CHECK ((sha256 ~ '^[a-f0-9]{64}$'::text))
+);
+ALTER TABLE ONLY access.private_file_chunk ALTER COLUMN payload SET STORAGE EXTERNAL;
+
+
+--
+-- Name: private_file_identity; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.private_file_identity (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    snapshot_id uuid NOT NULL,
+    generation integer NOT NULL,
+    CONSTRAINT private_file_identity_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT private_file_identity_generation_check CHECK ((generation > 0)),
+    CONSTRAINT private_file_identity_route_check CHECK (((route >= 0) AND (route <= 65535)))
+);
+
+
+--
 -- Name: rating_counter_controller; Type: TABLE; Schema: access; Owner: -
 --
 
@@ -5758,6 +5821,38 @@ ALTER TABLE ONLY access.organization_member
 
 ALTER TABLE ONLY access.principal_assignment
     ADD CONSTRAINT principal_assignment_pkey PRIMARY KEY (route, principal_id, request_id);
+
+
+--
+-- Name: private_file_chunk private_file_chunk_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.private_file_chunk
+    ADD CONSTRAINT private_file_chunk_pkey PRIMARY KEY (route, account_id, snapshot_id, chunk_index);
+
+
+--
+-- Name: private_file_identity private_file_identity_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.private_file_identity
+    ADD CONSTRAINT private_file_identity_pkey PRIMARY KEY (route, account_id, snapshot_id);
+
+
+--
+-- Name: private_file_identity private_file_identity_route_account_id_generation_key; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.private_file_identity
+    ADD CONSTRAINT private_file_identity_route_account_id_generation_key UNIQUE (route, account_id, generation);
+
+
+--
+-- Name: private_file private_file_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.private_file
+    ADD CONSTRAINT private_file_pkey PRIMARY KEY (route, account_id, snapshot_id);
 
 
 --
@@ -8068,6 +8163,22 @@ ALTER TABLE ONLY access.live_copy_domain
 
 ALTER TABLE ONLY access.operator_fence_page
     ADD CONSTRAINT operator_fence_page_route_continuation_id_fkey FOREIGN KEY (route, continuation_id) REFERENCES access.committed_continuation(route, continuation_id);
+
+
+--
+-- Name: private_file_chunk private_file_chunk_route_account_id_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.private_file_chunk
+    ADD CONSTRAINT private_file_chunk_route_account_id_snapshot_id_fkey FOREIGN KEY (route, account_id, snapshot_id) REFERENCES access.private_file(route, account_id, snapshot_id);
+
+
+--
+-- Name: private_file private_file_route_account_id_snapshot_id_fkey; Type: FK CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.private_file
+    ADD CONSTRAINT private_file_route_account_id_snapshot_id_fkey FOREIGN KEY (route, account_id, snapshot_id) REFERENCES access.private_file_identity(route, account_id, snapshot_id);
 
 
 --

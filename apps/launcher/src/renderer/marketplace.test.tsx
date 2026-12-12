@@ -27,8 +27,18 @@ function fixture() {
     revision: 'reviewed-release',
     manifest: { ...marketplaceExamples[0]!, id: 'community.tools', name: 'Community tools', version: '2.0.0' },
   };
+  const proof = { accountId: 'author', publicKey: 'signing-key', signature: 'review-signature' };
+  const listed = {
+    packageId: remote.manifest.id,
+    version: remote.manifest.version,
+    proof,
+    targets: [],
+    artifact: { ...source, size: 120 },
+  };
   let current = remote;
   const api = {
+    listExtensionActivity: async () => [],
+    clearExtensionActivity: async () => {},
     listWorkbenchExtensions: async () => state,
     onExtensionsChanged: () => () => {},
     chooseWorkbenchExtension: async () => null,
@@ -42,6 +52,32 @@ function fixture() {
       return current;
     }),
     searchMarketplace: mock(async (_query: string, _page: number) => result),
+    searchExtensionCatalogue: mock(async (_query: string, _cursor?: string) => ({
+      items: [
+        {
+          id: remote.manifest.id,
+          kind: 'workbench-extension' as const,
+          publisher: 'North',
+          title: 'Guide',
+          summary: 'Library tools',
+        },
+      ],
+      nextCursor: 'more',
+    })),
+    listExtensionVersions: mock(async (_id: string) => ({ items: [listed], nextCursor: null })),
+    previewListedExtension: mock(
+      async () =>
+        (current = {
+          ...remote,
+          source: { ...source, catalogue: { publisher: 'North', ...proof } },
+        }),
+    ),
+    checkExtensionListing: mock(async () => ({
+      state: 'revoked' as const,
+      reason: 'Compromised key',
+      release: listed,
+    })),
+    reportExtensionListing: mock(async () => ({ reportId: 'receipt' })),
     copyMarketplaceLink: mock(async (_value: string) => {}),
     installWorkbenchExtension: mock(async (_revision: string) => {
       state.extensions = [{ ...current, settings: {}, enabled: true }];
@@ -138,4 +174,40 @@ test('stale keywords discard GitHub results, paging is explicit and failures kee
     expect(text()).toContain(project.repository);
     await click('Review Local shelves');
     expect(button('Install extension')).toBeDefined();
+  }));
+
+test('REZICS searches only on request, pins the signed selection, then warns about revocation without removing it', () =>
+  withDesktop(async ({ root, input, network, click, button, text }) => {
+    const { WorkbenchExtensions } = await import('./workbench-extensions');
+    const { api, state } = fixture();
+    await act(async () => root.render(<WorkbenchExtensions api={api} offline />));
+    await input('marketplaceQuery', 'Gui');
+    expect(api.searchExtensionCatalogue).not.toHaveBeenCalled();
+    await click('Search REZICS');
+    expect(api.searchExtensionCatalogue).toHaveBeenCalledWith('Gui', undefined);
+    expect(api.listExtensionVersions).not.toHaveBeenCalled();
+    await click('Next page');
+    expect(api.searchExtensionCatalogue).toHaveBeenLastCalledWith('Gui', 'more');
+    await click('REZICS releases for community.tools');
+    expect(api.previewListedExtension).not.toHaveBeenCalled();
+    await click('Report release');
+    expect(text()).toContain('Sign in to REZICS');
+    expect(api.reportExtensionListing).not.toHaveBeenCalled();
+    await click('Review 2.0.0 from GitHub');
+    const selection = { packageId: 'community.tools', releaseId: 'v2.0.0', signature: 'review-signature' };
+    expect(api.previewListedExtension).toHaveBeenCalledWith(selection);
+    expect(api.previewGitHubExtension).not.toHaveBeenCalled();
+    expect(text()).toContain('REZICS publisher · North');
+    expect(text()).toContain('Asset #15');
+    expect(api.installWorkbenchExtension).not.toHaveBeenCalled();
+    await click('Install extension');
+    expect(api.checkExtensionListing).not.toHaveBeenCalled();
+    await click('Check REZICS status');
+    expect(api.checkExtensionListing).toHaveBeenCalledWith(selection);
+    expect(text()).toContain('Compromised key');
+    expect(state.extensions[0]?.enabled).toBe(true);
+    await network(false);
+    expect(button('Check REZICS status')?.disabled).toBe(true);
+    expect(button('Disable')?.disabled).toBe(false);
+    expect(button('Open .rezext file')?.disabled).toBe(false);
   }));

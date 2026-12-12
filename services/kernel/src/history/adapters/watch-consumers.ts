@@ -74,8 +74,30 @@ export function registerWatchHistoryConsumers({ history }: { history: HistoryReg
 
 /** Favorite command copies retain one owner association without a projection or response consumer. */
 export function registerFavoriteHistoryConsumers(history: HistoryRegistry): void {
-  const command = 'content.favorite.change';
-  const notReady = { ready: false, gap: 'content-favorite-owner-association-unavailable' } as const;
+  registerOwnerOnlyChange(
+    history,
+    'content.favorite.change',
+    'com.rezics.content.favorite.changed.v1',
+    'content-favorite-owner-association-unavailable',
+  );
+}
+
+export function registerPrivateFileHistoryConsumers(history: HistoryRegistry): void {
+  registerOwnerOnlyChange(
+    history,
+    'access.private_file.change',
+    'com.rezics.access.private-file.changed.v1',
+    'private-file-owner-association-unavailable',
+  );
+}
+
+function registerOwnerOnlyChange(
+  history: HistoryRegistry,
+  command: 'content.favorite.change' | 'access.private_file.change',
+  event: string,
+  gap: string,
+): void {
+  const notReady = { ready: false, gap } as const;
   history.registerOwner({
     name: command,
     artifactType: 'command-receipt/v1',
@@ -92,7 +114,7 @@ export function registerFavoriteHistoryConsumers(history: HistoryRegistry): void
     },
   });
   history.registerOwner({
-    name: 'com.rezics.content.favorite.changed.v1',
+    name: event,
     artifactType: 'outbox-event/v1',
     version: 1,
     async readiness(_tx, artifact, barrier) {

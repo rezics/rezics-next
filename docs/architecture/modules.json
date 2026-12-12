@@ -1090,11 +1090,13 @@
         "services/kernel/src/request/**",
         "services/kernel/src/database/**",
         "services/kernel/src/imports/**",
+        "services/kernel/src/application-data/**",
         "services/kernel/src/launcher/**",
         "services/kernel/src/route/**",
         "services/kernel/src/clock.ts",
         "services/kernel/src/memoized.ts",
         "services/kernel/db/migrations/**",
+        "services/kernel/db/application_data/**",
         "services/kernel/db/launcher/**",
         "services/kernel/db/schema.sql"
       ],
@@ -1214,6 +1216,7 @@
         "services/kernel/src/request/**",
         "services/kernel/src/database/**",
         "services/kernel/src/imports/**",
+        "services/kernel/src/application-data/**",
         "services/kernel/src/launcher/**",
         "services/kernel/src/route/**",
         "services/kernel/src/clock.ts"

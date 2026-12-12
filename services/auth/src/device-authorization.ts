@@ -2,12 +2,13 @@ import {
   DEVICE_AUTHORIZATION_CLIENT_ID as clientId,
   DEVICE_AUTHORIZATION_SCOPES as deviceScopes,
   type SessionProof,
-  type TrustedAccessPorts,
+  DEVICE_STATUS_PATH,
+  isDeviceName,
+  isLauncherScopeSet,
 } from '@rezics/auth-contract';
-import { AsyncLocalStorage } from 'node:async_hooks';
+import { deviceGrants, deviceIdleSeconds, type DeviceGrantOptions, type DeviceTokens } from './device-grants.ts';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createLocalJWKSet, errors, jwtVerify } from 'jose';
-import type { Pool } from 'pg';
 import type { PublicJwks } from './index.ts';
 import { chargeAccountAttempt, chargeTransportAttempt } from './rate-limit.ts';
 
@@ -22,14 +23,13 @@ const interval = 5;
 type Evidence = { id: string; proof: SessionProof };
 type Attempt = {
   device_hash: string;
+  device_name: string | null;
+  requested_scope: string;
   status: 'pending' | 'approved' | 'denied' | 'consumed';
   expires_at: Date;
   source_session_id: string | null;
   source_binding: string | null;
 };
-type Invalidation = Parameters<NonNullable<TrustedAccessPorts['invalidateAccount']>>[0];
-type Access = Pick<TrustedAccessPorts, 'canUseDeviceAuthorization' | 'invalidateAccount' | 'readAccount'>;
-
 class DeviceError extends Error {
   constructor(
     readonly status: number,
@@ -50,36 +50,33 @@ function json(value: unknown, status = 200) {
 function compare(expected: string, received: string): boolean {
   return expected.length === received.length && timingSafeEqual(Buffer.from(expected), Buffer.from(received));
 }
-function invalidated(current: Awaited<ReturnType<Access['readAccount']>>, accountId: string, epoch: number) {
-  return current?.accountId === accountId && current.authnEpoch > epoch;
-}
-
-export function deviceAuthorization(input: {
-  issuer: string;
-  audience: string;
-  secret: string;
-  database: Pool;
-  access: Access;
-  readForm(request: Request): Promise<URLSearchParams>;
-  readJson(request: Request): Promise<Record<string, unknown>>;
-  readClient(): Promise<{ displayName: string } | null>;
-  browserEvidence(headers: Headers): Promise<Evidence>;
-  browserLabel(evidence: Evidence): Promise<string>;
-  sourceEvidence(sessionId: string): Promise<Evidence>;
-  mint(
-    evidence: Evidence,
-    recheckPlatform: () => Promise<void>,
-    consume: () => Promise<void>,
-  ): Promise<{ accessToken: string; expiresIn: number }>;
-  getJwks(): Promise<PublicJwks>;
-}) {
+export function deviceAuthorization(
+  input: DeviceGrantOptions & {
+    readForm(request: Request): Promise<URLSearchParams>;
+    readJson(request: Request): Promise<Record<string, unknown>>;
+    readClient(): Promise<{ displayName: string } | null>;
+    browserEvidence(headers: Headers): Promise<Evidence>;
+    browserLabel(evidence: Evidence): Promise<string>;
+    sourceEvidence(sessionId: string): Promise<Evidence>;
+    mint(
+      evidence: Evidence,
+      recheckPlatform: () => Promise<void>,
+      consume: () => Promise<void>,
+      scopes: string[],
+      lifetime: number,
+      establish: (id: string) => Promise<DeviceTokens>,
+    ): Promise<DeviceTokens>;
+    getJwks(): Promise<PublicJwks>;
+  },
+) {
   const { database, secret, issuer, access } = input;
-  const invalidation = new AsyncLocalStorage<{ input: Invalidation; live: boolean }>();
+  const grants = deviceGrants(input, deny);
   const seal = (purpose: string, ...values: unknown[]) =>
     createHmac('sha256', secret)
       .update(JSON.stringify(['device-authorization-v1', issuer, purpose, ...values]))
       .digest('base64url');
-  const evidenceBinding = (evidence: Evidence) => seal('source', evidence.id, evidence.proof);
+  const evidenceBinding = (evidence: Evidence, row: Pick<Attempt, 'device_name' | 'requested_scope'>) =>
+    seal('source', evidence.id, evidence.proof, row.device_name, row.requested_scope);
 
   async function answer(work: () => Promise<Response>) {
     try {
@@ -117,12 +114,17 @@ export function deviceAuthorization(input: {
   }
   async function start(request: Request) {
     const fields = await input.readForm(request);
-    clientFields(fields, ['scope']);
-    if (fields.has('scope')) {
-      const scopes = fields.get('scope')!.split(' ');
-      if (scopes.length !== deviceScopes.length || !deviceScopes.every((scope) => scopes.includes(scope)))
-        deny(400, 'invalid_scope');
-    }
+    clientFields(fields, ['scope', 'device_name']);
+    const name = fields.get('device_name');
+    if (name !== null && !isDeviceName(name)) deny(400, 'invalid_request');
+    const scopes = fields.get('scope')?.split(' ') ?? (name === null ? [...deviceScopes] : []);
+    if (
+      !isLauncherScopeSet(scopes) ||
+      (name === null &&
+        (scopes.length !== deviceScopes.length || !deviceScopes.every((scope) => scopes.includes(scope))))
+    )
+      deny(400, 'invalid_scope');
+    const requestedScope = scopes.sort().join(' ');
     if (!access.canUseDeviceAuthorization) deny(503, 'temporarily_unavailable');
     if (!(await chargeTransportAttempt(database, secret, issuer, 'device-issue', 60, 30, 300))) deny(429, 'slow_down');
     await currentClient();
@@ -130,10 +132,10 @@ export function deviceAuthorization(input: {
       const deviceCode = randomBytes(32).toString('base64url');
       const userCode = Array.from(randomBytes(10), (byte) => alphabet[byte & 31]).join('');
       const result = await database.query(
-        `INSERT INTO auth_device_authorization(device_hash,user_hash,expires_at,next_poll_at)
-         VALUES ($1,$2,statement_timestamp()+$3*interval '1 second',statement_timestamp()+$4*interval '1 second')
+        `INSERT INTO auth_device_authorization(device_hash,user_hash,expires_at,next_poll_at,device_name,requested_scope)
+         VALUES ($1,$2,statement_timestamp()+$3*interval '1 second',statement_timestamp()+$4*interval '1 second',$5,$6)
          ON CONFLICT DO NOTHING`,
-        [seal('device', deviceCode), seal('user', userCode), expiresIn, interval],
+        [seal('device', deviceCode), seal('user', userCode), expiresIn, interval, name, requestedScope],
       );
       if (result.rowCount) {
         return json({
@@ -157,20 +159,21 @@ export function deviceAuthorization(input: {
     const code = body.user_code.toUpperCase().replace(/[\t -]/g, '');
     if (!codePattern.test(code)) deny(400, 'invalid_request');
     const row = (
-      await database.query<Pick<Attempt, 'device_hash'>>(
-        `SELECT device_hash FROM auth_device_authorization
+      await database.query<Pick<Attempt, 'device_hash' | 'device_name' | 'requested_scope'>>(
+        `SELECT device_hash,device_name,requested_scope FROM auth_device_authorization
          WHERE user_hash=$1 AND status='pending' AND expires_at>statement_timestamp()`,
         [seal('user', code)],
       )
     ).rows[0];
     if (!row) deny(404, 'invalid_grant');
     const client = await currentClient(403);
-    const review = `${row.device_hash}.${seal('review', row.device_hash, evidenceBinding(browser), client.displayName)}`;
+    const review = `${row.device_hash}.${seal('review', row.device_hash, evidenceBinding(browser, row), client.displayName)}`;
     return json({
       review,
       clientName: client.displayName,
       accountLabel: await input.browserLabel(browser),
-      scopes: deviceScopes,
+      scopes: row.requested_scope.split(' '),
+      deviceName: row.device_name,
     });
   }
   async function decide(body: Record<string, unknown>, browser: Evidence, deadline: number) {
@@ -184,7 +187,15 @@ export function deviceAuthorization(input: {
       deny(400, 'invalid_request');
     const [deviceHash, signature] = review.split('.') as [string, string];
     const client = await currentClient(403);
-    const sourceBinding = evidenceBinding(browser);
+    const row = (
+      await database.query<Pick<Attempt, 'device_name' | 'requested_scope'>>(
+        `SELECT device_name,requested_scope FROM auth_device_authorization
+         WHERE device_hash=$1 AND status='pending' AND expires_at>statement_timestamp()`,
+        [deviceHash],
+      )
+    ).rows[0];
+    if (!row) deny(409, 'stale_review');
+    const sourceBinding = evidenceBinding(browser, row);
     if (!compare(seal('review', deviceHash, sourceBinding, client.displayName), signature)) deny(409, 'stale_review');
     await platform(browser, deadline, 403);
     const approved = decision === 'approve';
@@ -211,12 +222,14 @@ export function deviceAuthorization(input: {
            ) ORDER BY slot LIMIT 1
          )
          UPDATE auth_device_authorization SET status=$2,
+           device_name=CASE WHEN $2='approved' THEN device_name END,
            source_session_id=CASE WHEN $2='approved' THEN $3 END,
            source_binding=CASE WHEN $2='approved' THEN $4 END,
            source_slot=CASE WHEN $2='approved' THEN (SELECT slot FROM free_slot) END
          WHERE device_hash=$1 AND status='pending' AND expires_at>clock_timestamp()
+           AND device_name IS NOT DISTINCT FROM $5 AND requested_scope=$6
            AND ($2='denied' OR EXISTS (SELECT 1 FROM free_slot))`,
-        [deviceHash, approved ? 'approved' : 'denied', browser.id, sourceBinding],
+        [deviceHash, approved ? 'approved' : 'denied', browser.id, sourceBinding, row.device_name, row.requested_scope],
       );
       if (!result.rowCount) deny(409, 'stale_review');
       await connection.query('COMMIT');
@@ -263,63 +276,35 @@ export function deviceAuthorization(input: {
     if (row.status !== 'approved' || !row.source_session_id || !row.source_binding) deny(400, 'invalid_grant');
 
     const browser = await input.sourceEvidence(row.source_session_id);
-    if (!compare(row.source_binding, evidenceBinding(browser))) deny(400, 'access_denied');
+    if (!compare(row.source_binding, evidenceBinding(browser, row))) deny(400, 'access_denied');
     const recheckPlatform = () => platform(browser, deadline, 400);
     await recheckPlatform();
-    const token = await input.mint(browser, recheckPlatform, async () => {
-      const result = await database.query(
-        `UPDATE auth_device_authorization SET status='consumed', source_session_id=NULL, source_binding=NULL, source_slot=NULL
-         WHERE device_hash=$1 AND status='approved' AND source_session_id=$2 AND source_binding=$3
-         AND expires_at>clock_timestamp()`,
-        [deviceHash, browser.id, row.source_binding],
-      );
-      if (!result.rowCount) deny(400, 'invalid_grant');
-    });
-    return json({
-      access_token: token.accessToken,
-      token_type: 'Bearer',
-      expires_in: token.expiresIn,
-      scope: deviceScopes.join(' '),
-    });
+    const token = await input.mint(
+      browser,
+      recheckPlatform,
+      async () => {
+        const result = await database.query(
+          `UPDATE auth_device_authorization SET status='consumed',source_session_id=NULL,source_binding=NULL,
+             source_slot=NULL,device_name=NULL
+           WHERE device_hash=$1 AND status='approved' AND source_session_id=$2 AND source_binding=$3
+             AND expires_at>clock_timestamp()`,
+          [deviceHash, browser.id, row.source_binding],
+        );
+        if (!result.rowCount) deny(400, 'invalid_grant');
+      },
+      row.requested_scope.split(' '),
+      row.device_name === null ? 300 : deviceIdleSeconds,
+      (id) => grants.establish(id, row.device_name),
+    );
+    return json(token);
   }
 
-  async function revokeSession(accountId: string, epoch: number, sessionId: string) {
-    if (!access.invalidateAccount) deny(503, 'temporarily_unavailable');
-    const current = await access.readAccount(accountId);
-    if (!current || current.accountId !== accountId || current.authnEpoch < epoch) return;
-    if (!invalidated(current, accountId, epoch)) {
-      const proof = {
-        input: Object.freeze({
-          accountId,
-          previousEpoch: epoch,
-          reason: 'session-revocation' as const,
-          deviceSessionId: sessionId,
-        }),
-        live: true,
-      };
-      try {
-        const receipt = await invalidation.run(proof, () => access.invalidateAccount!(proof.input));
-        if (receipt.accountId !== accountId || !receipt.receiptId || receipt.minimumAuthnEpoch <= epoch)
-          deny(503, 'temporarily_unavailable');
-      } catch (error) {
-        if (!invalidated(await access.readAccount(accountId), accountId, epoch)) throw error;
-      } finally {
-        proof.live = false;
-      }
-      if (!invalidated(await access.readAccount(accountId), accountId, epoch)) deny(503, 'temporarily_unavailable');
-    }
-    await database.query('DELETE FROM session WHERE id=$1 AND "userId"=$2 AND "clientId"=$3', [
-      sessionId,
-      accountId,
-      clientId,
-    ]);
-  }
   async function revoke(fields: URLSearchParams) {
     clientFields(fields, ['token', 'token_type_hint']);
     const token = fields.get('token');
     if (!token) deny(400, 'invalid_request');
-    const hint = fields.get('token_type_hint');
-    if (hint && hint !== 'access_token' && hint !== 'refresh_token') deny(400, 'invalid_request');
+    // RFC 7009 hints do not override the authenticated token type.
+    if (await grants.revokeRefresh(token)) return json(null);
     const keys = createLocalJWKSet(await input.getJwks());
     let claims;
     try {
@@ -328,7 +313,7 @@ export function deviceAuthorization(input: {
         audience: input.audience,
         algorithms: ['ES256'],
         typ: 'at+jwt',
-        requiredClaims: ['sub', 'iat', 'exp', 'sid', 'authn_epoch'],
+        requiredClaims: ['sub', 'iat', 'exp', 'sid', 'authn_epoch', 'grant_id'],
       }));
     } catch (error) {
       if (!(error instanceof errors.JOSEError)) throw error;
@@ -340,30 +325,40 @@ export function deviceAuthorization(input: {
       typeof claims.sid === 'string' &&
       claims.sid.length > 0 &&
       claims.sid.length <= 1024 &&
+      typeof claims.grant_id === 'string' &&
+      digestPattern.test(claims.grant_id) &&
       typeof claims.authn_epoch === 'number' &&
       Number.isSafeInteger(claims.authn_epoch) &&
       claims.authn_epoch > 0
     ) {
-      await revokeSession(claims.sub, claims.authn_epoch, claims.sid);
+      await database.query(
+        'DELETE FROM session WHERE id=$1 AND "userId"=$2 AND "clientId"=$3 AND "authnEpoch"=$4 AND device_grant_id=$5',
+        [claims.sid, claims.sub, clientId, claims.authn_epoch, claims.grant_id],
+      );
     }
     return json(null);
   }
 
   return {
     async handler(request: Request, url: URL, deadline: number) {
-      const browserPath = url.pathname === '/device/verify/inspect' || url.pathname === '/device/verify/decide';
-      if (url.pathname !== '/device_authorization' && !browserPath) return;
+      const browserPath = ['/device/verify/inspect', '/device/verify/decide', '/device/reduce'].includes(url.pathname);
+      if (url.pathname !== '/device_authorization' && url.pathname !== DEVICE_STATUS_PATH && !browserPath) return;
       return answer(async () => {
         if (request.method !== 'POST' || url.origin !== issuer || url.search || request.headers.has('authorization'))
           deny(400, 'invalid_request');
         if (!browserPath) {
           if (request.headers.has('cookie') || request.headers.has('origin')) deny(400, 'invalid_request');
+          if (url.pathname === DEVICE_STATUS_PATH) return grants.status(await input.readJson(request), deadline);
           return start(request);
         }
         if (request.headers.get('origin') !== issuer || request.headers.get('sec-fetch-site') === 'cross-site')
           deny(403, 'access_denied');
         const body = await input.readJson(request);
         const browser = await input.browserEvidence(request.headers);
+        if (url.pathname === '/device/reduce') {
+          await grants.reduce(body, browser);
+          return json({ status: 'reduced' });
+        }
         return url.pathname.endsWith('/inspect') ? inspect(body, browser, deadline) : decide(body, browser, deadline);
       });
     },
@@ -373,17 +368,17 @@ export function deviceAuthorization(input: {
       return answer(async () => {
         if (request.headers.has('cookie') || request.headers.has('authorization') || request.headers.has('origin'))
           deny(400, 'invalid_request');
-        return path === '/token' ? poll(fields, deadline) : revoke(fields);
+        if (path === '/revoke') return revoke(fields);
+        if (fields.get('grant_type') === 'refresh_token') {
+          clientFields(fields, ['grant_type', 'refresh_token', 'scope']);
+          return json(await grants.refresh(fields.get('refresh_token') ?? '', fields.get('scope'), deadline));
+        }
+        return poll(fields, deadline);
       });
     },
     async discovery() {
       if (!access.canUseDeviceAuthorization || !(await input.readClient())) return;
       return { endpoint: `${issuer}/device_authorization`, grantType };
-    },
-    revokeSession,
-    verifyInvalidation(opaque: unknown) {
-      const proof = invalidation.getStore();
-      return proof?.live === true && proof.input === opaque;
     },
   };
 }

@@ -9,6 +9,7 @@ import { loadSecurity, type SecurityLoadResult } from '../src/security';
 import * as inventory from '../src/security-inventory';
 import { m } from '../src/paraglide/messages.js';
 import { securityEnvelope } from './security-page-fixture';
+import { permissionRemovalLabel } from '../src/permission-description';
 
 creationFixture();
 const old = Object.getOwnPropertyDescriptor(globalThis, 'PublicKeyCredential');
@@ -182,4 +183,55 @@ test('session controls keep the selected native advice and do not dispatch an un
     if (disabled) await flush(() => control.click());
   }
   expect(act).not.toHaveBeenCalled();
+});
+
+test('a named Launcher session reviews a single removal and binds it to this viewer and the displayed scopes', async () => {
+  const page = envelope();
+  if (page.sessions.kind !== 'ready') throw new Error('fixture');
+  const name = 'Living room';
+  const scopes = ['app_data:read', 'app_data:write'];
+  page.sessions.rows.push({
+    ...page.sessions.rows[0]!,
+    id: 'named',
+    current: false,
+    client_id: 'rezics-launcher',
+    client_display_name: 'REZICS Launcher',
+    device: { name, scopes },
+  });
+  expect(parseSecurityPage(page)).toEqual(page);
+  const malformed = structuredClone(page.sessions.rows);
+  Object.assign(malformed.at(-1)!.device!, { refresh_token: 'unexpected' });
+  expect(parseSecurityPage({ ...page, sessions: { ...page.sessions, rows: malformed } })).toBeNull();
+  const view = await open(createElement(SecurityPage, { ...props, initial: ready(page) }), {});
+  const labelled = (label: string) =>
+    [...view.host.querySelectorAll<HTMLButtonElement>('button')].find(
+      (node) => node.getAttribute('aria-label') === label,
+    )!;
+  await flush(() => labelled(m.auth_inventory_review_named({ name })).click());
+  await flush(() => labelled(permissionRemovalLabel('app_data:write')).click());
+  const dialog = view.host.querySelector('[role="dialog"]')!;
+  expect(dialog.textContent).toContain(name);
+  expect(dialog.textContent).toContain('app_data:write');
+  expect(view.calls).toHaveLength(0);
+  await flush(() => button(view.host, m.auth_inventory_reduce())!.click());
+  expect(view.calls).toHaveLength(1);
+  expect(view.calls[0]).toMatchObject({
+    path: '/device/reduce',
+    body: {
+      reviewed_session_id: page.viewer.session_id,
+      session_id: 'named',
+      reviewed_scopes: scopes,
+      scopes: ['app_data:read'],
+    },
+  });
+  await flush(() => view.calls[0]!.resolve(Response.json({ status: 'reduced' })));
+  expect(view.host.textContent).toContain(m.auth_device_reduced());
+  await flush(() => labelled(m.auth_inventory_review_named({ name })).click());
+  expect(view.host.textContent).toContain('app_data:read');
+  expect(view.host.textContent).not.toContain('app_data:write');
+  await flush(() => labelled(m.auth_security_sign_out_session({ device: name })).click());
+  expect(view.host.querySelector('[role="dialog"]')?.textContent).toContain(
+    m.auth_security_launcher_session_consequence(),
+  );
+  expect(view.calls).toHaveLength(1);
 });

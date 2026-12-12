@@ -1,4 +1,11 @@
-import { isPortableFilename, type ExtensionLoader, type ModFile } from '@rezics/launcher-contract';
+import {
+  isPortableFilename,
+  loaderDestination,
+  loaderRoots,
+  type ExtensionLoader,
+  type LoaderRoot,
+  type ModFile,
+} from '@rezics/launcher-contract';
 import { link, lstat, mkdir, opendir, realpath, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import * as v from 'valibot';
@@ -14,23 +21,29 @@ export function filenameKey(name: string) {
   return name.normalize('NFC').toLowerCase();
 }
 
-export function supported(name: string, loader: ExtensionLoader) {
+type Scope = LoaderRoot & { strategy: ExtensionLoader['strategy']; stateFile?: string };
+
+function scopes(loader: ExtensionLoader): Scope[] {
+  return [loader, ...(loader.additionalRoots ?? []).map((root) => ({ ...root, strategy: loader.strategy }))];
+}
+
+function supported(name: string, loader: LoaderRoot) {
   return isPortableFilename(name) && loader.extensions.some((ext) => name.toLowerCase().endsWith(ext));
 }
 
-function claims(loader: ExtensionLoader, name: string) {
-  if (loader.strategy !== 'rename' && filenameKey(loader.stateFile) === name) return true;
+function claims(loader: Scope, name: string) {
+  if (loader.stateFile && filenameKey(loader.stateFile) === name) return true;
   return supported(loader.strategy === 'rename' ? name.replace(/\.disabled$/u, '') : name, loader);
 }
 
-function conflict(left: ExtensionLoader, right: ExtensionLoader) {
+function conflict(left: Scope, right: Scope) {
   const a = filenameKey(left.directory);
   const b = filenameKey(right.directory);
   if (a === b) {
     return (
       left.extensions.some((ext) => right.extensions.includes(ext)) ||
-      (left.strategy !== 'rename' && claims(right, filenameKey(left.stateFile))) ||
-      (right.strategy !== 'rename' && claims(left, filenameKey(right.stateFile)))
+      (left.stateFile && claims(right, filenameKey(left.stateFile))) ||
+      (right.stateFile && claims(left, filenameKey(right.stateFile)))
     );
   }
   // A child directory may occupy a path another loader would create as a file.
@@ -40,8 +53,20 @@ function conflict(left: ExtensionLoader, right: ExtensionLoader) {
   );
 }
 
-export function checkLoaderScopes({ loader, peers }: LoaderAccess, selected: string) {
-  const other = peers?.find((peer) => peer.id !== selected && conflict(loader, peer.loader));
+export function checkLoaderScopes({ loader, peers, evidence }: LoaderAccess, selected: string) {
+  const roots = scopes(loader);
+  for (const root of roots) {
+    const prefix = filenameKey(root.directory) + '/';
+    for (const file of evidence ?? []) {
+      const marker = filenameKey(file);
+      if (marker.startsWith(prefix) && claims(root, marker.slice(prefix.length).split('/')[0]!)) {
+        throw new Error('Keep game recognition files separate from managed mod and configuration files.');
+      }
+    }
+  }
+  const other = peers?.find(
+    (peer) => peer.id !== selected && scopes(peer.loader).some((other) => roots.some((root) => conflict(root, other))),
+  );
   if (other) {
     throw new Error(
       selected +
@@ -52,21 +77,26 @@ export function checkLoaderScopes({ loader, peers }: LoaderAccess, selected: str
   }
 }
 
-export async function modDirectory({ instance, loader, profile }: LoaderAccess, create = false) {
+export async function modDirectory(
+  { instance, loader, profile }: LoaderAccess,
+  create = false,
+  root: LoaderRoot = loader,
+) {
   const game = dirname(instance.executable);
   if (relative(game, await realpath(game)) !== '' || !(await fileInfo(instance.executable))?.isFile()) {
     throw new Error('Locate the original game executable before managing its mods.');
   }
-  const target = join(game, loader.directory);
-  const save = instance.saveDirectory;
+  const target = join(game, root.directory);
+  const save = instance.saveDirectory ?? join(instance.workingDirectory, 'saves');
   if (
     pathOverlaps(target, await realpath(profile)) ||
-    (save && (pathOverlaps(target, save) || pathOverlaps(target, await storagePath(save))))
+    pathOverlaps(target, save) ||
+    pathOverlaps(target, await storagePath(save))
   ) {
     throw new Error('Keep mods separate from the Launcher profile and the save folder.');
   }
   let directory = game;
-  for (const segment of loader.directory.split('/')) {
+  for (const segment of root.directory.split('/')) {
     directory = join(directory, segment);
     await checkLocalDirectory(directory, 'mod');
     if (create && !(await fileInfo(directory))) await mkdir(directory);
@@ -78,11 +108,33 @@ export async function modDirectory({ instance, loader, profile }: LoaderAccess, 
   return directory;
 }
 
+// Destinations always come from the validated manifest. Receipts and ZIPs contain bare names only.
+export function destination(access: LoaderAccess, name: string, create = false) {
+  const root = loaderDestination(access.loader, name);
+  if (!root || !isPortableFilename(name)) throw new Error(stale);
+  return modDirectory(access, create, root);
+}
+
 export function sortMods(files: ModFile[]) {
   return files.sort((a, b) => (a.name < b.name ? -1 : 1));
 }
 
-export async function scan(directory: string, loader: ExtensionLoader) {
+export async function scan(access: LoaderAccess) {
+  const files: ModFile[] = [];
+  const fingerprints: string[] = [];
+  const identities: (string | undefined)[] = [];
+  for (const scope of scopes(access.loader)) {
+    const directory = await modDirectory(access, false, scope);
+    const result = await scanRoot(directory, scope);
+    files.push(...result.files);
+    if (files.length > maxMods) throw new Error('This loader exceeds 1024 files.');
+    fingerprints.push(result.fingerprint);
+    identities.push(result.identity);
+  }
+  return { files: sortMods(files), fingerprint: revisionOf(fingerprints), identities };
+}
+
+async function scanRoot(directory: string, loader: Scope) {
   const files: ModFile[] = [];
   const seen = new Map<string, string>();
   const folder = await fileInfo(directory);
@@ -121,7 +173,7 @@ export async function scan(directory: string, loader: ExtensionLoader) {
     files,
     files.map(({ name }) => seen.get(filenameKey(name))),
   );
-  return { files, fingerprint };
+  return { files, fingerprint, identity: folder && identityOf(await lstat(directory, { bigint: true })) };
 }
 
 export const importLimit = 1024 ** 3;
@@ -171,16 +223,23 @@ async function receiptPaths(access: LoaderAccess) {
   return { folder, before: path + '.before.json', after: path + '.after.json', key };
 }
 
-async function importScope(access: LoaderAccess, key: string, directory: string) {
+async function importScope(access: LoaderAccess, key: string, directory: string, entries: ImportStage[]) {
   const { loader } = access;
-  const parent = await lstat(directory, { bigint: true });
-  if (!parent.isDirectory()) throw new Error(stale);
+  if (directory !== (await modDirectory(access))) throw new Error(stale);
+  const roots = loaderRoots(loader);
+  const identities = [];
+  for (const root of roots) {
+    if (!entries.some(({ name }) => supported(name, root))) continue;
+    const parent = await lstat(await modDirectory(access, false, root), { bigint: true });
+    if (!parent.isDirectory()) throw new Error(stale);
+    identities.push([root.directory, identityOf(parent)]);
+  }
+  // An installation moved intact on this volume retains its directory identities. A copy does not.
   return revisionOf(
     key,
-    directory,
-    identityOf(parent),
+    identities,
     loader.game,
-    loader.extensions,
+    roots.map(({ directory, extensions }) => [directory, extensions]),
     loader.strategy,
     loader.strategy === 'rename' ? null : loader.stateFile,
   );
@@ -198,7 +257,7 @@ function receiptChecksum(scope: string, entries: ImportStage[]) {
 
 export async function beginImport(access: LoaderAccess, directory: string, entries: ImportStage[]) {
   const { key, folder, before, after } = await receiptPaths(access);
-  const scope = await importScope(access, key, directory);
+  const scope = await importScope(access, key, directory, entries);
   const checksum = receiptChecksum(scope, entries);
   await mkdir(folder, { recursive: true });
   if (await fileInfo(after)) throw new Error(recoveryError);
@@ -226,7 +285,7 @@ export async function readImport(access: LoaderAccess, directory: string) {
     const bytes = await readBounded(done ? after : before, 512 * 1024);
     const receipt = v.parse(receiptSchema, JSON.parse(bytes.toString()));
     const { scope, entries, checksum } = receipt;
-    if (scope !== (await importScope(access, key, directory)) || checksum !== receiptChecksum(scope, entries))
+    if (scope !== (await importScope(access, key, directory, entries)) || checksum !== receiptChecksum(scope, entries))
       throw new Error(stale);
     const names = new Set<string>();
     const tokens = new Set<string>();
@@ -237,7 +296,8 @@ export async function readImport(access: LoaderAccess, directory: string) {
       names.add(filenameKey(entry.name));
       tokens.add(entry.token);
       identities.add(entry.identity);
-      if (!supported(entry.name, access.loader) || total > importLimit) throw new Error(stale);
+      if (!isPortableFilename(entry.name) || !loaderDestination(access.loader, entry.name) || total > importLimit)
+        throw new Error(stale);
     }
     if ([names, tokens, identities].some((set) => set.size !== entries.length)) throw new Error(stale);
     return { entries, checksum, identity: record.identity, committed: !!done, pending: !!pending };

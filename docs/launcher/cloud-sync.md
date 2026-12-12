@@ -1,107 +1,88 @@
 # Launcher cloud sync
 
-Players can use every local profile without an account. A player who wants the same settings on two PCs
-can choose which settings to transfer through their REZICS account. Signing in, switching profiles,
-reconnecting and starting a game never grant consent to upload. [GitHub Releases](github-releases.md)
-distribute extension packages. Private player data stays outside the author's repository.
+A player can play, back up and restore games on an offline computer. To move selected data to a second
+computer, connect a [device](../accounts.md#launcher-device-authorization) and open **REZICS online**.
+Use **Profile and sync** in a game's details to start from that installation. Check the account on each
+computer. The external browser can be using a different account.
 
 ## Moving settings between two PCs
 
-The [Host command](../../apps/launcher/README.md#native-preference-sync) uses the native
-[account preferences API](../../services/kernel/src/access/README.md#viewer-preferences).
-It needs a credential supplied by the caller on standard input. The development mock identity cannot
-authorize cloud operations. The [Library device grant](../accounts.md#launcher-device-authorization)
-has only shelf and progress scopes.
+1. Grant the first computer permission to read and write Launcher data. In **Data and sync**, compare the
+   device and cloud values. Select the Overlay settings, favorite extensions or both. Review the queued
+   change and send it. A failed read cannot establish an empty cloud profile.
+2. Give the second computer read permission. Compare the current values and pull one field. Preview again
+   before changing another. An absent field leaves the local choice intact. A favorite is a hint to find a
+   package. The player still selects the source and reviews installation and permissions on this computer.
+3. For offline changes, use a previously reviewed copy. Review pending changes under the original account.
+   A reconnect, app start or game launch alone never authorizes an upload.
+4. A conflict keeps both copies. Compare again and decide whether to discard the pending change or submit
+   a new reviewed edit. Clearing a namespace invalidates old reviews, even for a record whose ID is reused.
 
-1. On the first PC, preview the local and cloud settings for the selected account. Check the account,
-   both values and whether writing is allowed. An empty cloud object means no settings were saved.
-2. Choose `push` with the preview revision and a fresh UUID. This replaces the portable settings
-   in the cloud. Reading, editor, shelf and notification settings keep their current values.
-3. On the second PC, preview again and choose `pull-favorites` or `pull-overlay`. Each pull changes
-   only the selected local field. Preview again before applying another change. Missing cloud values
-   leave existing local choices alone.
-4. To remove the cloud copy, preview and choose `clear` with that revision and a new UUID. Other
-   devices keep their local data. A later upload requires a fresh review.
-
-Favorites are ordered extension IDs. A missing favorite can remain on the list until the user finds
-its package. A favorite does not select a repository, install a package, start code, enable an extension
-or grant access. Review provenance and permissions on each device.
+Use [sync-preferences](../../apps/launcher/README.md#native-preference-sync) with `--device` to approve
+one settings command. A short Library grant cannot write preferences. A disconnected desktop with a
+known device account can still review its pending settings in **Settings**. Signing out closes that view.
 
 ## Wire contract
 
-The authenticated owner reads `GET /v1/accounts/{accountId}/preferences` with `account:read`.
-The shared client exposes `version`, `launcher` and `writable` to Launcher. A malformed or absent
-Launcher section is unavailable. Only the confirmed empty object represents an empty cloud profile.
-The owner can send this body with `PATCH`, `account:update` and a structured `Idempotency-Key`.
+The [application data service](../../services/kernel/src/application-data/README.md) owns the record
+envelope, limits, generation, incremental cursor, idempotent writes, export and deletion. Launcher owns
+its registered record shapes. The selected account needs the application data gate and the appropriate
+`app_data:read` or `app_data:write` scope. Record IDs are stable within their account, namespace and kind.
+A settings write changes the `settings/default` record independently of account preferences.
 
-```json
-{
-  "expectedVersion": 12,
-  "launcher": {
-    "overlay": { "enabled": true, "shortcut": "ctrl-shift-f9" },
-    "favoriteExtensions": ["community.loader", "studio.worlds"]
-  }
-}
-```
-
-The two fields inside `launcher` are optional. An Overlay preference includes both fields, with
-`ctrl-shift-space`, `ctrl-shift-f9` or `ctrl-shift-f10` as its shortcut. Favorites contain at most
-100 distinct `publisher.name` IDs. The [shared validator](../../services/kernel/src/access/launcher-preferences.ts)
-defines their exact spelling. Sending `"launcher": null` clears the section. Omitting `launcher` keeps
-its current value. Resetting a setting leaves the account's ordinary private command receipts subject
-to the existing [account erasure rules](../../services/kernel/src/access/lifecycle-fence.sql).
-
-Any changed account preference advances one shared version. A host review also covers the API origin,
-account ID and both device and remote values. If the review no longer matches or PATCH returns 409,
-fetch a fresh preview and let the player decide. Preserve both copies during a conflict. A lost response
-can hide a successful write. Read current state before another decision. For a retry of exactly the
-same API command, send the identical body and key. A replay returns the original receipt, which can
-predate later changes. Reusing that key with changed input returns 422. A 401 or 403 leaves local play
-available. A network failure never substitutes defaults for remote data.
+The [main process](../../apps/launcher/src/main/cloud-rpc.ts) binds each operation to the account displayed
+by the [desktop](../../apps/launcher/src/renderer/cloud-workspace.tsx). It validates the command and
+rechecks the session before delivering a result. Replacing or disconnecting the session aborts its work
+and expires its reviews. Credentials stay in the host. Local protection follows the operating system user:
+people who must keep their local data separate should use separate OS profiles.
 
 ## Coverage and remaining work
 
-| Player goal                         | Available in source                                                                                                | Missing capability and next proof                                                                                                                                                                                   |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Use the same preferences on two PCs | Explicit host review, push, field pull and clear for Overlay and favorites.                                        | Add desktop review, real account consent and revocation for preference scopes. Verify sign-out and account switching with two independent sessions.                                                                 |
-| Reconnect after offline changes     | Local play continues. Manual review compares the two copies and detects intervening writes.                        | Add an opt-in queue per account with base revisions, visible retry state and explicit resolution for simultaneous edits. Demonstrate restart while queued without cross-account delivery.                           |
-| Find a game from another device     | The online Library can join local installations by Subject. Unlinked local games remain private.                   | Add reviewed associations and portable instance metadata. Demonstrate two installations of one Subject without collapsing their identities.                                                                         |
-| Carry collections and reading progress | [Local groups](library.md) and [portable journals](visual-novel-journal.md) keep installations distinct. The existing [device grant](rezics-shelf.md) only reads shelves. | Define an opt-in device association for editions and portable collection rules, independent progress revisions and conflict choices. Keep notes and covers private by default. Prove that two editions of one Subject stay separate across devices. |
-| Reproduce a modded installation     | Local extension management, game adapters and Minecraft pack tools. Favorites provide hints only.                  | Define portable game, loader, dependency and mod selections with exact versions and digests. Resolve licenses and review each missing artifact before downloading. Test a withdrawn source and a missing loader.    |
-| Restore extension preferences       | Ordered favorites can be pulled without installing code.                                                           | Require an opt-in schema per extension, versioned data, quotas, removal and a preview. Validate that unknown fields and grants cannot enter the profile.                                                            |
-| Resume a save or Minecraft world    | Local backups, export, import and restore preview.                                                                 | Build private, quota-limited save storage with checksums, generations, retention and deletion. Keep diverging saves until reviewed. Prove interruption recovery and a restore that leaves sibling worlds untouched. |
-| Carry play history across devices   | [Game Footprints](../footprint.md#local-game-capture) records opted-in runs and supports manual export and import. | Integrate a separately opted-in uploader. Prove idempotent retries, private runs and account erasure.                                                                                                               |
+| Where to go | What moves | What stays separate |
+| --- | --- | --- |
+| Library sources | An ordered selection of Collection IDs and typed shelves. | Each source decides current access. A new name preserves the selection. Losing a source never selects a substitute. |
+| Game profiles | A portable profile ID, game kind, optional Subject, edition and patch details. | Each computer explicitly links its installation. The Subject alone cannot select a destination. |
+| Game profiles, collections | Manual membership by portable IDs or a supported rule. | Missing links need review. Local files, artwork and executable paths stay on the device. |
+| Game profiles, journal | Reviewed status, rating and optional routes or notes. | An installation keeps its own [journal](visual-novel-journal.md). Changing it never publishes a rating. |
+| Game profiles, mods | Version, source, loader, dependencies and artifact digests for supported selections. | Obtaining code, enabling an extension and granting permissions require separate local decisions. |
+| Cloud saves | A reviewed VN backup or one selected Minecraft world. | The player chooses a branch and reviews the imported local backup before restoring it. Other worlds and installations stay intact. |
+| Activity | Selected completed [Footprints](../footprint.md#local-game-capture) and separate Library, progress and rating decisions. | Recording a run does not assert completion, publish a rating or upload notes. |
+| Agent review | A limited offer, a proposed match and selected operations. | The desktop approves each plan. An agent receives neither the device token nor unrestricted access to cloud data. |
+| Data and sync | Settings, pending edits, incremental changes and a reviewed export or clear. | Clearing small records leaves local games, local saves and private file snapshots untouched. |
 
-Executable paths, device roots, JVM paths, local process IDs, tokens, credentials, author signing keys,
-extension grants and enabled states stay on the device. Sync never uploads an entire profile, game
-directory, plugin folder or log. A future save transfer must enumerate only the player's reviewed save
-roots. Deleting a cloud copy must never delete a local game or save.
+## Recover a backup after clearing profiles
+
+Open **Cloud saves** and choose **Show all backups**. The list also covers interrupted uploads,
+unfinished deletions and games no longer installed. A player with private file access can finish
+deleting a backup without first recreating its profile. Removing a cloud copy leaves local saves intact.
+
+To keep a backup, copy its profile ID. Select the correct installation and **Game profiles** →
+**Recover a profile from a cloud backup**. If an existing link survived the clear, check its prefilled
+ID against the backup. Otherwise paste the ID. Review the name, edition and patch before confirming.
+Check the game type and the save branch again before importing and restoring. Recovery does not bring
+back deleted journals or settings. New uploads require read access to the current profile and a fresh
+review when the profile changes.
 
 ## REZICS service responsibilities
 
-The [account preference contract](#wire-contract) already stores portable account settings. The desktop
-needs an account grant for the chosen preference operations, with expiry, revocation and account switching.
-Reusing a Library grant or the development mock for writes would exceed its scope. A user can give the
-standalone host an authorized credential for a single operation today.
+Auth issues and revokes the device grant. Access and each destination still check the caller, action and
+feature admission. Private file storage has its own quota, retention and permissions. Review and delete
+unwanted cloud saves separately before detaching a profile. Deleting a cloud copy must never delete a
+local game or save. Account erasure covers both server stores. A disconnected computer can still hold
+local data, including exports.
 
-The [Subject and shelf join](rezics-shelf.md) can identify a work. It cannot determine which edition,
-mod set or local save should receive an update. Keep an explicit mapping and a separate revision for
-that choice. The first conflict test needs two installations under one Subject on two devices.
-Only private file storage needs binary transfer. Reuse the preference API for settings within its declared
-schema. The proposed mapping and save objects need owner authorization, bounded writes and erasure tests.
-
-Plugin packages stay independently downloadable. [Community listing and withdrawal](marketplace.md#rezics-catalogue-boundary)
-are separate from both the account preferences service and the private file store. GitHub does not need
-any player data for these operations.
+GitHub and the [package catalogue](marketplace.md) distribute public releases. Never send player data to
+a publisher. Credentials, executable paths, runtime paths, device grants, signing keys, local process IDs
+and logs have no field in a portable profile. Review any private material you choose to include in a note
+or save archive.
 
 ## Acceptance
 
-- [Native account tests](../../services/kernel/test/access/preferences.test.ts) exercise two clients,
-  stale and duplicate commands, account boundaries, input limits, unrelated settings and reset.
-  [Erasure tests](../../services/kernel/test/access/preferences-erasure.test.ts) cover the account lifecycle.
-- [Client tests](../../packages/client/tests/launcher-preferences.test.ts) verify request contents,
-  refusal handling and the closed response projection. [Host tests](../../apps/launcher/src/main/automation-workbench.test.ts)
-  use two disposable profiles and a loopback transport fixture.
-- Release evidence still requires the packaged command against an admitted REZICS service. Test an
-  offline edit, a concurrent update from a second device, revocation, recovery and clearing. Confirm
-  that no executable, grant, device path or bearer appears in the other profile or command output.
+On two independent computers, select two of three Collections and rename one. Link two editions of a
+novel to the same Subject on the first computer. Transfer only the second edition's journal and a save.
+Link the second computer to that profile, verify the correct routes and restore the chosen backup.
+Confirm the other edition, unselected Collection, notes omitted from transfer and sibling saves are
+unchanged. Interrupt a transfer, retry a lost acknowledgement and edit both copies while disconnected.
+Revoke only one computer. Check its old requests and queued changes cannot affect another account,
+the other computer still works and both remain playable offline. Repeat with two diverging Minecraft
+world snapshots. Keep licensed play and real service qualification separate from fixture evidence.
