@@ -76,7 +76,9 @@ that version and Book without granting access or preparing a release.
 
 Only the Post author can grant or revoke permission. Revoking can make that version unavailable to
 readers of this Book. It leaves the original Post and other Books unchanged. If the result is unknown,
-stay on the page and retry the same action. After leaving, reopen the exact version and check again.
+stay on the page and retry the same action. Once the retry succeeds, Studio checks the current permission
+for that version and Book again. Another tab may have revoked or replaced it since the original action.
+After leaving, reopen the exact version and check again.
 
 ## Opening visibility and publication
 
