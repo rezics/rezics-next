@@ -224,6 +224,7 @@ export declare function CONTENT_EVENTS(): {
     }>;
     readonly 'com.rezics.content.thread.reading-position.changed.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.thread.read-frontier.changed.v1': Type.TObject<{}>;
+    readonly 'com.rezics.content.discussion-list.changed.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.favorite.changed.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.own-drafts.repaired.v1': Type.TObject<{}>;
     readonly 'com.rezics.content.hosted-catalogue.locator-repaired.v1': Type.TObject<{}>;

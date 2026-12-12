@@ -14,6 +14,7 @@ export declare const COMMAND_HISTORY_KINDS: Readonly<{
     'content.watch.remove': 9;
     'content.thread.reading_position.set': 10;
     'content.thread.read_frontier.set': 11;
+    'content.discussion_list.set': 12;
     'commerce.offer.create': 1000;
     'commerce.offer.delist': 1001;
     'commerce.offer.revise': 1002;

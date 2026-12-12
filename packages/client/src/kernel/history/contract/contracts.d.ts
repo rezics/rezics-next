@@ -97,6 +97,7 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.content.watch.removed.v1': EventClassification;
     'com.rezics.content.thread.reading-position.changed.v1': EventClassification;
     'com.rezics.content.thread.read-frontier.changed.v1': EventClassification;
+    'com.rezics.content.discussion-list.changed.v1': EventClassification;
     'com.rezics.content.favorite.changed.v1': EventClassification;
     'com.rezics.access.account-display-name-changed.v1': EventClassification;
     'com.rezics.access.account-handle-published.v1': EventClassification;
