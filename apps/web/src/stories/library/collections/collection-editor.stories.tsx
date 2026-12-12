@@ -31,7 +31,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Open the editor from the owner’s Collection page. The workbench keeps loaded occurrences before metadata and presentation. Add, note, reorder and transfer stories use recorded reads and contract-shaped local commands. Publication has its own review and confirmation.',
+          'Open the editor from the owner’s Collection page. Collection details open above the ordered items. Use the workspace menu to reach the list or review the draft. Add, note, reorder and transfer stories use recorded reads and contract-shaped local commands. Publication has its own review and confirmation.',
       },
     },
   },
@@ -191,14 +191,37 @@ export const OwnerEdit: Story = {
     const menu = await menuForTrigger(trigger, m.library_collection_actions());
     await userEvent.click(menu.getByText(m.library_collection_edit(), { exact: true }));
     await main.findByRole('button', { name: m.library_collection_save() });
+    await expect(canvasElement.querySelector('[data-slot="collection-hero"]')).toBeNull();
+    await expect(canvasElement.querySelector('[data-slot="collection-toolbar"]')).toBeNull();
+    await expect(main.queryByRole('button', { name: m.library_collection_add_items() })).toBeNull();
+    await expect(main.getByRole('heading', { level: 1 })).toHaveFocus();
     await userEvent.click(main.getByText(m.library_collection_details(), { selector: 'summary' }));
-    await main.findByRole('textbox', { name: m.library_collection_title() });
+    const title = await main.findByRole('textbox', { name: m.library_collection_title() });
     await expect(main.getAllByRole('checkbox')).toHaveLength(4);
+    await userEvent.type(title, ' — 冬の読書会');
+    const first = firstRow(canvasElement);
+    const move = rowAction(first, m.rw_collections_move());
+    await userEvent.click(move);
+    const position = within(first).getByRole('spinbutton');
+    await expect(position).toHaveFocus();
+    await userEvent.clear(position);
+    await userEvent.type(position, '4{Enter}');
+    await waitFor(() => expect(first.parentElement?.lastElementChild).toBe(first));
+    await expect(title).toHaveValue('Books I come back to — 冬の読書会');
+    const review = within(canvasElement.querySelector<HTMLElement>('[data-collection-save-actions-slot]')!).getByRole(
+      'button',
+      { name: m.rw_collections_review() },
+    );
+    await userEvent.click(review);
+    await waitFor(() => expect(canvasElement.querySelector('[data-collection-edit-review] summary')).toHaveFocus());
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
     const cancel = main.getByRole('button', { name: m.library_collection_cancel() });
     cancel.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(main.queryByRole('button', { name: m.library_collection_save() })).toBeNull());
-    await expect(main.getByRole('heading', { level: 1, name: 'Books I come back to' })).toBeVisible();
+    await expect(main.getByRole('heading', { level: 1, name: 'Books I come back to' })).toHaveFocus();
+    await expect(canvasElement.querySelector('[data-slot="collection-toolbar"]')).toBeVisible();
+    await expect(firstRow(canvasElement)).toHaveTextContent('Snow Country');
   },
 };
 export const Details: Story = {
@@ -214,7 +237,7 @@ export const Members: Story = {
     await expect(canvas.getAllByRole('checkbox')).toHaveLength(4);
     const members = canvasElement.querySelector('[data-collection-member-canvas]')!;
     const metadata = canvasElement.querySelector('[data-collection-authoring-details]')!;
-    await expect(members.compareDocumentPosition(metadata) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(metadata.compareDocumentPosition(members) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await expect(canvasElement.querySelector('[data-collection-details]')).not.toHaveAttribute('open');
     await userEvent.click(canvas.getByRole('button', { name: m.collection_workbench_select_page() }));
     for (const checkbox of canvas.getAllByRole('checkbox')) await expect(checkbox).toBeChecked();
@@ -295,7 +318,10 @@ export const Selection: Story = {
     const canvas = await openEditor(canvasElement, false);
     await userEvent.click(canvas.getAllByRole('checkbox')[0]!);
     await userEvent.click(canvas.getAllByRole('checkbox')[1]!);
-    await expect(canvas.getByText(m.library_collection_selection_count({ count: 2 }))).toBeVisible();
+    const selected = m.library_collection_selection_count({ count: 2 });
+    await userEvent.click(canvas.getByRole('button', { name: selected }));
+    await waitFor(() => expect(canvas.getByRole('heading', { name: selected })).toHaveFocus());
+    await expect(canvas.getAllByRole('checkbox', { checked: true })).toHaveLength(2);
   },
 };
 export const Reordering: Story = {
@@ -544,6 +570,7 @@ export const LaterPageBoundaries: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await openEditor(canvasElement, false);
     await expect(rowAction(firstRow(canvasElement), m.library_member_move_down())).toBeDisabled();
+    await expect(rowAction(firstRow(canvasElement), m.rw_collections_move())).toBeDisabled();
     const menu = await boundaryMenu(canvasElement);
     await expect(menu.getByText(m.library_collection_boundary_start(), { exact: true })).toBeVisible();
     await expect(menu.getByText(m.library_collection_boundary_end(), { exact: true })).toBeVisible();

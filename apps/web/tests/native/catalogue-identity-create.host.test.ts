@@ -18,7 +18,8 @@ afterAll(async () => {
 }, 180_000);
 
 async function chooseFood(page: Page) {
-  await page.locator('#create-type-search-mode').selectOption('id');
+  await page.locator('#create-type-search-mode').click();
+  await page.getByRole('option', { name: 'Exact Type ID' }).click();
   const query = page.locator('#create-type-query');
   await query.fill('wd:Q2095');
   await query.press('Enter');
@@ -68,7 +69,7 @@ test('eligible create, revoked authority, unknown delivery, and exact-id recover
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/new' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(30_000);
-  await page.locator('form').waitFor({ state: 'visible' });
+  await page.locator('#create-type-query').waitFor({ state: 'visible' });
   await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
   await chooseFood(page);
   const label = `Native identity ${crypto.randomUUID()}`;
@@ -100,8 +101,8 @@ test('eligible create, revoked authority, unknown delivery, and exact-id recover
   expect([200, 201, 204, 409]).toContain(revoked.status);
 
   await page.goto(`${stack.web}/en/catalogue/new`, { waitUntil: 'domcontentloaded' });
-  await page.locator('form').waitFor({ state: 'visible' });
-  await page.getByText(/does not allow creating a catalogue identity/i).waitFor({ state: 'visible' });
+  await page.locator('#create-type-query').waitFor({ state: 'visible' });
+  await page.getByText(/do not have permission to create a catalogue identity/i).waitFor({ state: 'visible' });
   const refusedLabel = `Refused identity ${crypto.randomUUID()}`;
   await chooseFood(page);
   await confirmIdentity(page, refusedLabel);
@@ -184,7 +185,7 @@ test('temporarily unknown eligibility and a failed suggestion keep creation sepa
   });
   await page.goto(`${stack.web}/en/catalogue/new`, { waitUntil: 'domcontentloaded' });
   await page.getByText(/required service is unavailable/i).waitFor({ state: 'visible' });
-  await page.getByRole('button', { name: /retry creation eligibility/i }).click();
+  await page.getByRole('button', { name: /retry creation check/i }).click();
   await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
 
   await stack.injectKernelFailureOnce({

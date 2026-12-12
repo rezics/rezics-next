@@ -161,6 +161,11 @@ the declaration, so drawer and collapse changes cannot discard an editor draft. 
 router Links for selection, with their existing blocked-departure behavior. Menu owns dismissal and opener focus
 return, including physical DOM capture for links rendered through a portal.
 
+Use `WorkspaceSectionButton` for a phone section selector inside an admitted workspace. It opens the same
+navigation Menu as the header. Escape and Done return focus to the actual opener if the visit remains current.
+A selection moves focus to its destination. Keep the editor outside the panel and keep the section title in
+the main page hierarchy even while the selector is visible.
+
 Decision: button consumers call `useShellContextNavigationSelection(lifetime)` only for an admitted document choice
 or an existing dirty-switch review. It signals the physical Menu host through UI's `dismissMenuForNavigation`;
 navigation dismissal cancels opener restoration, while Escape/Done retain ordinary return focus. An optional

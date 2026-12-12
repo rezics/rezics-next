@@ -97,6 +97,7 @@ export function ConversationBranches({
   pollReturn?: string | undefined;
   subjectReturn?: string | undefined;
 }) {
+  const returnNavigation = useRef<HTMLElement>(null);
   const [stored, setVisit] = useState(() => initialVisit(scope));
   // Reset presentation in place: keying the region would discard mounted post editors.
   const visit = stored.scope === scope ? stored : initialVisit(scope);
@@ -126,12 +127,16 @@ export function ConversationBranches({
     const target = conversationPostElement(listRef.current, row.anchorId);
     if (!target) return;
     const origin = visit.focus.element;
+    const wrapper = target.closest<HTMLElement>('[data-conversation-row]');
     // On a long opening the originating answer link may be several screens below the post's start.
-    if (origin?.isConnected && target.closest('[data-conversation-row]')?.contains(origin)) {
+    if (origin?.isConnected && wrapper?.contains(origin)) {
       origin.scrollIntoView?.({ block: 'center' });
       origin.focus({ preventScroll: true });
     } else {
-      target.scrollIntoView?.({ block: 'start' });
+      // Include the relationship controls and answer marker. A localized return bar may wrap on phones.
+      const destination = wrapper ?? target;
+      destination.style.setProperty('--conversation-return-height', `${returnNavigation.current?.offsetHeight ?? 0}px`);
+      destination.scrollIntoView?.({ block: 'start' });
       target.focus({ preventScroll: true });
     }
   }, [visit.focus, scope]);
@@ -162,9 +167,9 @@ export function ConversationBranches({
     if (!ownsVisit()) return;
     const constructor = event.currentTarget.ownerDocument.defaultView?.Element;
     if (!constructor || !(event.target instanceof constructor)) return;
-    const link = (event.target as Element).closest('a');
+    const link = event.target.closest('a');
     const href = link?.getAttribute('href');
-    if (!href?.startsWith('#post-')) return;
+    if (!link || !href?.startsWith('#post-')) return;
     let id: string;
     try {
       id = decodeURIComponent(href.slice('#post-'.length));
@@ -174,14 +179,13 @@ export function ConversationBranches({
     const destination = model.byId.get(id);
     if (!destination || destination.index === origin?.index) return;
     event.preventDefault();
-    const source = link as HTMLElement;
     setVisit((previous) => {
       if (previous.scope !== scope || !ownsVisit()) return previous;
       return {
         ...previous,
         collapsed: reveal(previous.collapsed, destination),
         returns: origin
-          ? [...previous.returns.slice(-(conversationDepth - 1)), { index: origin.index, element: source }]
+          ? [...previous.returns.slice(-(conversationDepth - 1)), { index: origin.index, element: link }]
           : [],
         focus: { index: destination.index, element: null },
       };
@@ -231,7 +235,10 @@ export function ConversationBranches({
             <nav
               aria-label={m.thread_posts_heading()}
               data-slot="conversation-jumps"
-              className="flex min-w-0 flex-wrap items-center gap-x-4"
+              className={cn(
+                'flex min-w-0 items-center gap-x-2 text-balance sm:flex-wrap sm:gap-x-4',
+                last !== first && 'max-sm:grid max-sm:grid-cols-2',
+              )}
             >
               <a href={`#${first.anchorId}`} onClick={(event) => follow(event)} className={jumpClass}>
                 <ArrowDownIcon aria-hidden="true" className="size-4 shrink-0" />
@@ -251,6 +258,7 @@ export function ConversationBranches({
         </div>
         {current && returnPoint ? (
           <nav
+            ref={returnNavigation}
             data-slot="conversation-return-navigation"
             aria-label={m.thread_branch_return_navigation()}
             className="sticky top-[var(--shell-header-height,4rem)] z-10 flex min-w-0 flex-wrap items-center gap-1 border-b bg-background py-1"
@@ -284,7 +292,11 @@ export function ConversationBranches({
                 data-slot={opening ? 'conversation-opening' : 'conversation-reply'}
                 hidden={conversationRowHidden(row, visit.collapsed)}
                 onClickCapture={(event) => follow(event, row)}
-                className={cn('min-w-0 pt-2', opening && 'pb-2', row.ancestors.length > 0 && 'border-s-2 ps-2 sm:ps-3')}
+                className={cn(
+                  'min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+var(--conversation-return-height,0px))] pt-2',
+                  opening && 'pb-2',
+                  row.ancestors.length > 0 && 'border-s-2 ps-2 sm:ps-3',
+                )}
                 style={{ marginInlineStart: `min(${Math.min(Math.max(row.ancestors.length - 1, 0), 3)}rem, 5vw)` }}
               >
                 <div

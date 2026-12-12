@@ -319,9 +319,11 @@ try {
         const headers = { authorization: `Bearer ${bearer}` };
         const created = data(await client.threads({ id: threadId }).get({ headers }), 'independent created thread');
         assert.equal(created.thread.placeId, placeId);
-        assert(created.thread.firstPost.subjectIds.includes(subjectId));
+        const { firstPost } = created.thread;
+        assert(firstPost.availability === 'available', 'The newly published opening post must be readable');
+        assert(firstPost.subjectIds.includes(subjectId));
         assert.equal(created.thread.title, title);
-        const postId = created.thread.firstPost.id;
+        const postId = firstPost.id;
         report.identities = { subjectId, placeId, threadId, postId };
         await expect(page.locator('[data-slot="thread-subject-return"]')).toHaveAttribute('href', regionReturn);
         await capture(page, 'acknowledged-thread');

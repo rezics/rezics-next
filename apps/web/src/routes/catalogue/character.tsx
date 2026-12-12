@@ -1,3 +1,4 @@
+import { CatalogueCreatePage } from '../../features/catalogue/create-subject-layout';
 import { createFileRoute } from '@tanstack/react-router';
 import { CharacterProfileSession } from '../../features/catalogue/character-profile-session';
 import { classificationHandoffSearch } from '../../features/catalogue/classification-create-return';
@@ -16,10 +17,12 @@ export const Route = createFileRoute('/catalogue/character')({
 function CharacterRoute() {
   const { work, classificationHandoff } = Route.useSearch();
   return (
-    <CharacterProfileSession
-      locale={getLocale()}
-      work={work}
-      {...(classificationHandoff ? { classificationHandoffToken: classificationHandoff } : {})}
-    />
+    <CatalogueCreatePage locale={getLocale()} contextual={work !== undefined || !!classificationHandoff}>
+      <CharacterProfileSession
+        locale={getLocale()}
+        work={work}
+        {...(classificationHandoff ? { classificationHandoffToken: classificationHandoff } : {})}
+      />
+    </CatalogueCreatePage>
   );
 }

@@ -1,4 +1,4 @@
-import { createFileRoute, isNotFound } from '@tanstack/react-router';
+import { createFileRoute, isNotFound, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import * as v from 'valibot';
@@ -395,6 +395,7 @@ function CollectionResultLifetime({
   windowBase: string;
   navigateWindow: (cursor: string | undefined) => Promise<void>;
 }) {
+  const router = useRouter();
   const active = useRef(false);
   useLayoutEffect(() => {
     active.current = true;
@@ -529,6 +530,10 @@ function CollectionResultLifetime({
       layout={layout}
       {...(input.search ? { search: input.search } : {})}
       queryKey={queryKey}
+      returnTo={returnTo}
+      navigateReading={(href) => {
+        if (active.current) void router.navigate({ href });
+      }}
       isCurrent={() => active.current && mode === 'session' && canRead}
       refreshPage={() => refreshPage()}
       readEditorPage={() => refreshPage(true)}
