@@ -289,6 +289,12 @@ export function threadPostSelectionWitness(page: Page<PostEntry>): string | unde
   return threadPostSelectionWitnesses.get(page);
 }
 
+export class InvalidThreadPostCursorError extends TypeError {
+  constructor() {
+    super('Invalid content cursor');
+  }
+}
+
 export class ContentNotFoundError extends Error {
   constructor() {
     super('Content not found');
@@ -3596,7 +3602,7 @@ async function list(
       typeof decoded.after[0] !== 'string' ||
       typeof decoded.after[1] !== 'string'
     )
-      throw new TypeError('Invalid content cursor');
+      throw new InvalidThreadPostCursorError();
     after = { at: decoded.after[0], id: decoded.after[1] };
   }
   const entries: PostEntry[] = [];

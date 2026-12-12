@@ -16,6 +16,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { replaceReadingFragment } from '../shell/reading-history';
 import { acceptedAnswerLabel } from './accepted-answer-card';
 import { ConversationFind, type ConversationFindPage } from './conversation-find';
+import { ReplySearch } from './reply-search';
 import { ConversationInspection } from './conversation-presentation';
 import { threadLocation, threadPostsHeadingId } from './thread-href';
 import {
@@ -80,6 +81,7 @@ export function ConversationBranches({
   model,
   findPage,
   findKey,
+  replySearchViewer,
   thread,
   scope,
   current,
@@ -97,6 +99,7 @@ export function ConversationBranches({
   model: ConversationPageModel;
   findPage?: ConversationFindPage | undefined;
   findKey?: string | undefined;
+  replySearchViewer?: string | null | undefined;
   thread: { id: string; title: string | null };
   scope: object;
   current: boolean;
@@ -323,6 +326,18 @@ export function ConversationBranches({
               page={findPage}
               inputRef={findInput}
               onJump={(event) => follow(event, 'matches')}
+            />
+          ) : null}
+          {current && replySearchViewer !== undefined ? (
+            <ReplySearch
+              key={JSON.stringify([visit.generation, findKey, replySearchViewer])}
+              thread={thread}
+              viewerId={replySearchViewer}
+              locale={getLocale()}
+              isCurrent={ownsVisit}
+              placeReturn={placeReturn}
+              pollReturn={pollReturn}
+              subjectReturn={subjectReturn}
             />
           ) : null}
           <ConversationInspection label={m.conversation_scope()} className="max-w-full open:basis-full">

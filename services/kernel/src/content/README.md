@@ -5007,7 +5007,9 @@ the original command identity. The bounded account cleanup includes both tables 
 `GET /v1/threads/{id}/reading-page` composes the existing `readThread` and encrypted-cursor `listThreadPosts` readers.
 It returns the opening plus at most 20 raw replies, excluding the opening from the reply list. The first native list
 request selects 21 rows to account for the opening's list slot; each continuation selects 20 after its original
-cursor. It never concatenates pages or accepts a client-selected post-ID batch. `target` carries the board's current
+cursor. A refused reply position returns `400 invalid_cursor` on the reading page. Restart from the first
+page without changing the requested thread. The raw Post list keeps its separate `invalid_request` contract.
+The reading page never concatenates pages or accepts a client-selected post-ID batch. `target` carries the board's current
 security revision, and each available post action reference carries the exact disclosed source revision.
 The mounted `thread.reading_page` composer is `readContentReadingPage(dependencies, threadId, actor, deadline, cursor?)`;
 Web consumes its generated response. Native/rendered acceptance stays with the controller.

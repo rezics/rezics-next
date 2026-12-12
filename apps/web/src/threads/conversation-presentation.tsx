@@ -28,13 +28,19 @@ export function ConversationInspection({
   label,
   children,
   className,
+  onOpenChange,
 }: {
   label: string;
   children: ReactNode;
   className?: string;
+  onOpenChange?: ((open: boolean) => void) | undefined;
 }) {
   return (
-    <details data-slot="conversation-inspection" className={cn('min-w-0 text-sm', className)}>
+    <details
+      data-slot="conversation-inspection"
+      className={cn('min-w-0 text-sm', className)}
+      onToggle={onOpenChange ? (event) => onOpenChange(event.currentTarget.open) : undefined}
+    >
       <NativeDisclosureSummary className="min-w-0 cursor-pointer whitespace-normal rounded-md text-muted-foreground [overflow-wrap:anywhere] underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         {label}
       </NativeDisclosureSummary>

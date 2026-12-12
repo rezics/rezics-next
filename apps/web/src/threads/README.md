@@ -712,6 +712,25 @@ Find on this page matches readable post text outside spoilers and can narrow it 
 It includes collapsed replies on the loaded page, with numbered jumps and a return to matches. It never searches
 the editor, another page or private drafts. It makes no network request and writes no query into the URL.
 
+### Search replies in this discussion
+
+This separate search starts at the first reply, even when the reader opened a later post. Each explicit
+submission sends the text in a private Web POST. Next and Previous request one native reading page each.
+The reader can revisit the last eight steps or restart at the beginning. An empty page can have another page.
+A failed request can be retried at its original position. An expired position offers a restart.
+
+The server verifies the current reader, locale, discussion and page position. It searches at most twenty
+readable replies in native order. It excludes the opening, drafts, removed posts, spoiler text and media.
+The search compares normalized text within one visible run at a time. It uses NFKC, lowercase and collapsed
+whitespace. The submitted and normalized forms each allow up to 256 UTF-16 code units. A match contributes
+one short excerpt, its Post ID and the revision that matched. The discussion link locates the current Post.
+The version link opens that exact revision. Both use new tabs and repeat the destination's access checks.
+
+Page history holds positions only. The query and results stay out of browser storage and links. Editing
+the query or closing the panel cancels the read and drops its results and history. A changed reader,
+lost access or a retired visit cannot restore a previous result. Searching leaves drafts, unread markers
+and saved positions untouched.
+
 ## Local writing files
 
 Admitted signed-in new-thread and reply composers expose **Writing files** in the existing editor action row.

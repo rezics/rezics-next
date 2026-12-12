@@ -119,6 +119,7 @@ import type { ReadingPageViewerActionRuntime } from './reading-page.ts';
 import { sourceFenceGovernanceRoutes } from './source-fence-governance-routes.ts';
 import {
   ContentNotFoundError as ReadNotFoundError,
+  InvalidThreadPostCursorError,
   listThreadPosts,
   readPost,
   readThread,
@@ -1115,7 +1116,14 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         if (actor.kind === 'account') set.headers['cache-control'] = 'private, no-store';
         return contentOperation(() =>
           admission.run('normal', job, async () => {
-            const result = await readContentReadingPage(dependencies, id, actor, job.deadline, query.cursor);
+            // Only the composed reader advertises the restartable cursor problem. The raw Post list
+            // keeps its own invalid_request response for a rejected continuation.
+            const result = await readContentReadingPage(dependencies, id, actor, job.deadline, query.cursor).catch(
+              (error: unknown) => {
+                if (error instanceof InvalidThreadPostCursorError) throw new ProblemError('invalid_cursor');
+                throw error;
+              },
+            );
             set.headers['cache-control'] = 'private, no-store';
             for (const anchor of result.anchors) session.record(sessionComponent(anchor));
             return result.value;
