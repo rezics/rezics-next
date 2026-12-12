@@ -14813,6 +14813,7 @@
   "thread_recovery_target": "원래 대상: {target}",
   "thread_recovery_unknown": "이 요청의 결과를 알 수 없습니다. 로컬에서 계속 작성할 수 있습니다. 재시도하면 원래 요청만 전송하며, 결과가 확인될 때까지 다른 명령은 전송할 수 없습니다.",
   "thread_recovery_working": "로컬에서 계속 작성",
+  "thread_related_browse": "이곳의 전체 토론 검색",
   "thread_related_check": "관련 토론 찾기",
   "thread_related_continue": "계속 작성하기",
   "thread_related_empty": "확인한 공개 토론 중 일치하는 항목이 없습니다.",

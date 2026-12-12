@@ -14813,6 +14813,7 @@
   "thread_recovery_target": "Destination initiale : {target}",
   "thread_recovery_unknown": "Le résultat de cette demande est inconnu. Vous pouvez continuer à écrire localement. Réessayer envoie uniquement la demande initiale ; aucune autre action ne peut être envoyée tant que son résultat reste inconnu.",
   "thread_recovery_working": "Continuer à écrire localement",
+  "thread_related_browse": "Rechercher dans toutes les discussions de cet espace",
   "thread_related_check": "Rechercher des discussions similaires",
   "thread_related_continue": "Reprendre la rédaction",
   "thread_related_empty": "Aucun résultat parmi les discussions publiques consultées.",

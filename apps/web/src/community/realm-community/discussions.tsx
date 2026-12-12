@@ -14,7 +14,7 @@ import { PageHeading } from '../../shell/page-heading';
 import { Byline } from '../../threads/byline';
 import { discussionFilters } from '../../threads/discussion-filter-values';
 import { DiscussionFilters } from '../../threads/discussion-filters';
-import { QuestionStatus } from '../../threads/discussion-rows';
+import { QuestionStatus } from '../../threads/question-status';
 import { threadLocation } from '../../threads/thread-href';
 import { realmDiscussionsHref, realmPlace, type RealmDiscussionSearch } from './discussion-address';
 import { useDiscoveryNavigation } from './discovery-navigation';
@@ -282,8 +282,12 @@ export function RealmDiscussions({ realmId, search }: { realmId: string; search:
                   href={href()}
                   data-history-return-key="first"
                   data-discovery-focus="discussions"
-                  className={buttonVariants({ variant: 'ghost' })}
+                  className={buttonVariants({
+                    variant: 'outline',
+                    className: 'h-auto min-h-11 max-w-full whitespace-normal',
+                  })}
                 >
+                  <ArrowLeft aria-hidden="true" className="rtl:rotate-180" />
                   {m.realms_first_page()}
                 </a>
               ) : null}

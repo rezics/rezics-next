@@ -5,7 +5,7 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useLinkProps, useLocation } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
-import { ActivityIcon, ArrowRightIcon, ClockIcon, FlameIcon, GlobeIcon, HistoryIcon, PlusIcon } from 'lucide-react';
+import { ActivityIcon, ArrowLeftIcon, ArrowRightIcon, ClockIcon, FlameIcon, GlobeIcon, HistoryIcon, PlusIcon } from 'lucide-react';
 import { useContext, useEffect, useRef } from 'react';
 import { kernelClient } from '../kernel/client';
 import { m } from '../paraglide/messages.js';
@@ -266,10 +266,11 @@ function GlobalDiscussions() {
                     search={firstPage}
                     activeOptions={{ exact: true }}
                     className={buttonVariants({
-                      variant: 'ghost',
+                      variant: 'outline',
                       className: 'min-h-11 h-auto whitespace-normal max-w-full',
                     })}
                   >
+                    <ArrowLeftIcon aria-hidden="true" className="rtl:rotate-180" />
                     {m.board_directory_restart()}
                   </Link>
                 ) : null}

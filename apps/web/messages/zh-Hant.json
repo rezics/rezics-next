@@ -14813,6 +14813,7 @@
   "thread_recovery_target": "原始目標：{target}",
   "thread_recovery_unknown": "此請求的結果未知。你可以繼續在本機寫作。重試只會傳送原始請求；結果明確前，不能傳送其他操作。",
   "thread_recovery_working": "繼續本機寫作",
+  "thread_related_browse": "搜尋這裡的所有討論",
   "thread_related_check": "找相似討論",
   "thread_related_continue": "繼續撰寫",
   "thread_related_empty": "這批公開討論裡沒有相似的內容。",

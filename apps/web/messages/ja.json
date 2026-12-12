@@ -14813,6 +14813,7 @@
   "thread_recovery_target": "元の送信先：{target}",
   "thread_recovery_unknown": "このリクエストの結果は不明です。手元で執筆を続けられます。再試行では元のリクエストだけを送信します。結果が判明するまで、別の操作は送信できません。",
   "thread_recovery_working": "手元で執筆を続ける",
+  "thread_related_browse": "この場所のすべての議論を検索",
   "thread_related_check": "関連する議論を探す",
   "thread_related_continue": "執筆に戻る",
   "thread_related_empty": "今回確認した公開の議論に一致するものはありません。",

@@ -14813,6 +14813,7 @@
   "thread_recovery_target": "Ursprüngliches Ziel: {target}",
   "thread_recovery_unknown": "Das Ergebnis dieser Anfrage ist unbekannt. Du kannst lokal weiterschreiben. Ein erneuter Versuch sendet nur die ursprüngliche Anfrage; eine weitere Aktion bleibt gesperrt, bis das Ergebnis feststeht.",
   "thread_recovery_working": "Lokal weiterschreiben",
+  "thread_related_browse": "Alle Diskussionen hier durchsuchen",
   "thread_related_check": "Ähnliche Diskussionen finden",
   "thread_related_continue": "Weiterschreiben",
   "thread_related_empty": "Unter den geprüften öffentlichen Diskussionen gab es keine Treffer.",

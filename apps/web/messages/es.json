@@ -14813,6 +14813,7 @@
   "thread_recovery_target": "Destino original: {target}",
   "thread_recovery_unknown": "Se desconoce el resultado de esta solicitud. Puedes seguir escribiendo localmente. Reintentar envía solo la solicitud original; no se permite otra acción hasta conocer el resultado.",
   "thread_recovery_working": "Seguir escribiendo localmente",
+  "thread_related_browse": "Buscar en todas las conversaciones de este espacio",
   "thread_related_check": "Buscar debates similares",
   "thread_related_continue": "Seguir escribiendo",
   "thread_related_empty": "No hay coincidencias en esta muestra de debates públicos.",

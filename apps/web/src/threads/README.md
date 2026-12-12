@@ -61,7 +61,8 @@ An author can check for related discussions before publishing an ordinary discus
 explicit request supplies only the publication place ID and reads one anonymous Active window of up to twenty
 openings and five pins. The browser compares the draft title and selected Subjects locally and shows up to four
 readable public matches. An empty sample cannot rule out duplicates. Opening a result in a new tab keeps the
-draft in place. Continue writing returns focus to the title. Changing the comparison inputs retires the result.
+draft in place. The author can also open this place's full discussion search with no draft terms, even if
+the sample failed. Continue writing returns focus to the title. Changing the comparison inputs retires the result.
 
 ## Browser reader integration
 
