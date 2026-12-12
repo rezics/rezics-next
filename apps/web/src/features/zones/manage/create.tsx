@@ -125,6 +125,13 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
   const sourceNeedsReview =
     isDuplicate && (result?.kind === 'missing' || (result?.kind === 'conflict' && !!result.sourceLayout));
   const frozen = busy || command !== null || sourceNeedsReview;
+  const selectedStarter = starterChoices.find((choice) => choice.id === starter);
+  const rejectedNames =
+    !duplicate && result?.kind === 'invalid'
+      ? result.fields?.filter((field) => field.startsWith('/configuration/labels/'))
+      : undefined;
+  const nameErrors = rejectedNames?.length ? rejectedNames : labels ? invalidLabels(labels, primaryLanguage) : [];
+  const needsName = !duplicate && nameErrors.length > 0;
   const returnTo = duplicate?.returnTo ?? zonePaths(locale).list;
   const signInReturnTo = duplicate?.returnTo ?? zonePaths(locale).create;
   useEffect(() => {
@@ -185,7 +192,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
     event.preventDefault();
     submitActivation.current = null;
     if (frozen || !canWrite || !isCurrent(capture)) return;
-    if ((!duplicate && !starter) || !labels) {
+    if ((!duplicate && !selectedStarter) || !labels) {
       setResult({ kind: 'invalid' });
       settlementFocus.focusResult(
         () => choose.current,
@@ -194,9 +201,8 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
       );
       return;
     }
-    const fields = invalidLabels(labels, primaryLanguage);
-    if (fields.length) {
-      setResult({ kind: 'invalid', fields });
+    if (nameErrors.length) {
+      setResult({ kind: 'invalid', fields: nameErrors });
       settlementFocus.focusResult(
         () => alert.current,
         activation,
@@ -217,13 +223,10 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
       <p role="status">{m.zones_owner_loading({}, options)}</p>
     );
   const invalid = result?.kind === 'invalid';
-  const hasEffectiveDraft =
-    starter !== '' ||
-    primaryLanguage !== initialLanguage ||
-    Object.values(labels ?? {}).some((name) => name.length > 0);
+  const hasAuthoredNames = Object.values(labels ?? {}).some((name) => name.length > 0);
+  const hasEffectiveDraft = starter !== '' || primaryLanguage !== initialLanguage || hasAuthoredNames;
   const requestMayComplete = busy || inFlight.current || result?.kind === 'unavailable';
   const createdName = result?.kind === 'saved' ? pickZoneName(result.zone, locale) : null;
-  const selectedStarter = starterChoices.find((choice) => choice.id === starter);
   const requestStarter =
     command && 'starter' in command ? starterChoices.find((choice) => choice.id === command.starter) : undefined;
   return (
@@ -356,7 +359,8 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                         ref={choose}
                         aria-invalid={invalid && !starter}
                         aria-describedby={`${starterId}-zone-starter-help`}
-                        className="min-h-11 w-full whitespace-normal data-[size=default]:h-auto [&_[data-slot=select-value]]:line-clamp-none"
+                        aria-required="true"
+                        className="min-h-11 w-full scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] whitespace-normal data-[size=default]:h-auto [&_[data-slot=select-value]]:line-clamp-none"
                       >
                         <SharedSelect.SelectValue />
                       </SharedSelect.SelectTrigger>
@@ -381,9 +385,9 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                   </Field>
                   <div aria-live="polite" aria-atomic="true">
                     {selectedStarter ? (
-                      <div className="min-w-0 space-y-2">
+                      <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-2">
                         <h2 className="text-sm font-medium">{m.rw_curation_starter_pages({}, options)}</h2>
-                        <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm" dir="ltr">
+                        <ul className="flex min-w-0 flex-wrap gap-x-4 gap-y-2 text-sm" dir="ltr">
                           {selectedStarter.routes.map((route) => (
                             <li key={route} className="flex min-w-0 items-start gap-1.5">
                               <FileText aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
@@ -394,7 +398,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                       </div>
                     ) : (
                       <p className="text-sm leading-relaxed text-muted-foreground">
-                        {m.zones_create_intro({}, options)}
+                        {hasAuthoredNames ? m.rwzonestart_resume({}, options) : m.rwzonestart_guide({}, options)}
                       </p>
                     )}
                   </div>
@@ -402,8 +406,14 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
               ) : null}
               {labels ? (
                 <section
-                  {...(duplicate ? { ref: namesSection, tabIndex: -1 } : {})}
-                  className={cn('min-w-0', !duplicate && 'border-t border-border pt-5')}
+                  ref={namesSection}
+                  hidden={!duplicate && !selectedStarter}
+                  tabIndex={duplicate ? -1 : undefined}
+                  className={cn(
+                    'min-w-0',
+                    !duplicate &&
+                      'border-t border-border pt-5 [&_input]:scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]',
+                  )}
                 >
                   <ZoneNameFields
                     locale={locale}
@@ -433,7 +443,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
               </section>
             ) : null}
           </div>
-          <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-end">
+          <div className="flex min-w-0 flex-col gap-3 empty:hidden @min-[32rem]/create-zone:flex-row @min-[32rem]/create-zone:flex-wrap @min-[32rem]/create-zone:items-start @min-[32rem]/create-zone:justify-end">
             {result ? (
               <section
                 ref={alert}
@@ -470,7 +480,11 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                     className={actionClassName}
                     onClick={(event) => {
                       if (!isCurrent(capture)) return;
-                      const activation = settlementFocus.captureActivation(event, event.currentTarget);
+                      // Explicit review returns to the retained draft, including from the bottom of a phone page.
+                      const activation = settlementFocus.captureActivation(
+                        duplicate ? event : undefined,
+                        event.currentTarget,
+                      );
                       retained.current = null;
                       setCommand(null);
                       setResult(null);
@@ -486,17 +500,39 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                 ) : null}
               </section>
             ) : null}
-            <Button
-              className={actionClassName}
-              size="lg"
-              type="submit"
-              disabled={frozen || !canWrite}
-              onClick={(event) => {
-                submitActivation.current = settlementFocus.captureActivation(event, event.currentTarget);
-              }}
-            >
-              {busy ? m.zones_owner_working({}, options) : m.zones_create_submit({}, options)}
-            </Button>
+            {selectedStarter && needsName && labels && Object.keys(labels).length > 0 && !frozen ? (
+              <Button
+                type="button"
+                variant="outline"
+                className={actionClassName}
+                onClick={(event) => {
+                  if (!isCurrent(capture)) return;
+                  const activation = settlementFocus.captureActivation(undefined, event.currentTarget);
+                  setResult({ kind: 'invalid', fields: nameErrors });
+                  settlementFocus.focusResult(
+                    () => namesSection.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]') ?? null,
+                    activation,
+                    () => isCurrent(capture),
+                  );
+                }}
+              >
+                {m.rwzonestart_review({}, options)}
+              </Button>
+            ) : null}
+            {duplicate || selectedStarter ? (
+              <Button
+                className={actionClassName}
+                size="lg"
+                type="submit"
+                variant={needsName ? 'secondary' : 'default'}
+                disabled={frozen || !canWrite || needsName}
+                onClick={(event) => {
+                  submitActivation.current = settlementFocus.captureActivation(event, event.currentTarget);
+                }}
+              >
+                {busy ? m.zones_owner_working({}, options) : m.zones_create_submit({}, options)}
+              </Button>
+            ) : null}
           </div>
         </form>
       )}
