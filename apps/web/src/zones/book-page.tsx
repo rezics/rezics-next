@@ -14,13 +14,7 @@ import { TypeList, TypeListContext } from '../features/pages/type-list';
 import { OverviewContext } from '../features/pages/overview';
 import { SectionHeading } from '../library/section-heading';
 import { m } from '../paraglide/messages.js';
-import {
-  bookChapterReader,
-  BookChapterTarget,
-  BookReviewTarget,
-  chapterSource,
-  type BookChapterDestination,
-} from './book-targets';
+import { bookChapterReader, BookChapterTarget, BookReviewTarget } from './book-targets';
 import { isLocale, type Locale } from '../paraglide/runtime.js';
 import { Check, X } from 'lucide-react';
 import { bookFeedCaption } from './book-feed-caption';
@@ -389,14 +383,13 @@ function BookEditorial(props: Record<string, unknown>) {
       collection.title.trim();
     if ((entry.workId && !work) || (entry.collectionId && !hasList)) return null;
     if (entry.chapterId) {
-      const target = chapterDestination(row);
-      if (!work || !target || target.workId !== work.workId) return null;
-      if (target.occurrenceId !== entry.chapterId || target.catalogueId !== entry.catalogueId) return null;
+      if (!work || row.occurrenceId !== entry.chapterId) return null;
+      const reader = bookChapterReader(row, visit.locale as Locale);
+      if (!reader) return null;
       return (
         <li key={entry.id} data-book-row={entry.id} className="min-w-0">
           <BookChapterTarget
-            locale={visit.locale as Locale}
-            target={target}
+            reader={reader}
             workTitle={work.title}
             workHref={workHref(context, node, work.workId, entry.id)}
           >
@@ -485,57 +478,6 @@ function BookEditorial(props: Record<string, unknown>) {
   );
 }
 
-function chapterDestination(input: unknown): BookChapterDestination | undefined {
-  if (!isRecord(input)) return;
-  const source = chapterSource(input);
-  if (!source) return;
-  const {
-    workId,
-    title,
-    catalogueId,
-    editionId,
-    releaseRevisionId,
-    occurrenceId,
-    language,
-    targetRevisionId,
-    targetSha256,
-  } = input;
-  if (
-    typeof workId !== 'string' ||
-    typeof title !== 'string' ||
-    !title.trim() ||
-    typeof catalogueId !== 'string' ||
-    (editionId != null && typeof editionId !== 'string') ||
-    typeof releaseRevisionId !== 'string' ||
-    typeof occurrenceId !== 'string' ||
-    (language !== null && typeof language !== 'string') ||
-    typeof targetRevisionId !== 'string' ||
-    typeof targetSha256 !== 'string'
-  )
-    return;
-  return {
-    workId,
-    title,
-    catalogueId,
-    ...(editionId !== undefined ? { editionId } : {}),
-    releaseRevisionId,
-    occurrenceId,
-    language,
-    ...source,
-    targetRevisionId,
-    targetSha256,
-  };
-}
-
-function postedAt(value: unknown, locale: string) {
-  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) return null;
-  return (
-    <time dateTime={value} className="text-sm text-muted-foreground">
-      {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value))}
-    </time>
-  );
-}
-
 function serialOpening(row: Record<string, unknown>, workId: string, locale: Locale) {
   const chapter = row.startChapter;
   if (
@@ -546,11 +488,10 @@ function serialOpening(row: Record<string, unknown>, workId: string, locale: Loc
     chapter.releasedAt !== row.startedAt
   )
     return;
-  const target = chapterDestination(chapter);
-  const reader = target && bookChapterReader(target, locale);
-  if (!target || !reader) return;
+  const reader = bookChapterReader(chapter, locale);
+  if (!reader) return;
   return {
-    occurrence: target.occurrenceId,
+    occurrence: reader.selection.occurrenceId,
     link: (
       <a
         href={reader.href}
@@ -558,7 +499,7 @@ function serialOpening(row: Record<string, unknown>, workId: string, locale: Loc
         className="mt-1 min-h-11 flex-col justify-center gap-0.5 rounded-sm text-primary underline-offset-4 hover:underline"
       >
         <span className="text-xs font-medium">{m.book_reader_open_chapter({}, { locale })}</span>
-        <bdi className="line-clamp-2 max-w-full">{target.title}</bdi>
+        <bdi className="line-clamp-2 max-w-full">{reader.title}</bdi>
       </a>
     ),
   };
@@ -578,15 +519,14 @@ function BookFeed(props: Record<string, unknown>) {
   const { read } = slot;
   if (read.kind !== 'bookFeed' || read.order !== props.order || !Array.isArray(entries) || entries.length > read.limit)
     return <PageReadState failure={{}} locale={locale} href={zoneVisitHref(visit)} />;
-  const caption =
-    read.order === 'recentReviews' || read.order === 'updated' || read.order === 'latestChapters'
-      ? undefined
-      : bookFeedCaption(read.order, locale);
+  const caption = bookFeedCaption(read.order, locale);
   const rows = entries
     .map((row) => {
       if (!isRecord(row)) return null;
+      const evidence = caption(row);
+      if (!evidence) return null;
       if (read.order === 'recentReviews') {
-        const { workId, workTitle, threadId, author, excerpt, publishedAt } = row;
+        const { workId, workTitle, threadId, author, excerpt } = row;
         if (
           typeof workId !== 'string' ||
           !isZoneSubjectId(workId) ||
@@ -610,7 +550,7 @@ function BookFeed(props: Record<string, unknown>) {
               excerpt={excerpt}
               threadId={threadId}
             >
-              {postedAt(publishedAt, locale)}
+              {evidence}
             </BookReviewTarget>
           </li>
         );
@@ -618,23 +558,21 @@ function BookFeed(props: Record<string, unknown>) {
       const work = admittedWork({ workId: row.id, summary: row.summary });
       if (!work) return null;
       if (read.order === 'latestChapters' || read.order === 'updated') {
-        const target = chapterDestination(row.chapter);
-        if (!target || target.workId !== work.workId) return null;
+        const reader = bookChapterReader(row.chapter, locale);
+        if (!reader || reader.workId !== work.workId) return null;
+        const { occurrenceId } = reader.selection;
         return (
-          <li key={target.occurrenceId} data-book-row={target.occurrenceId} className="min-w-0">
+          <li key={occurrenceId} data-book-row={occurrenceId} className="min-w-0">
             <BookChapterTarget
-              locale={locale}
+              reader={reader}
               workTitle={work.title}
-              workHref={workHref(context, node, work.workId, target.occurrenceId)}
-              target={target}
+              workHref={workHref(context, node, work.workId, occurrenceId)}
             >
-              {postedAt(row.publishedAt, locale)}
+              {evidence}
             </BookChapterTarget>
           </li>
         );
       }
-      const evidence = caption?.(row);
-      if (!evidence) return null;
       const opening = read.order === 'newSerials' ? serialOpening(row, work.workId, locale) : undefined;
       if (read.order === 'newSerials' && !opening) return null;
       return (

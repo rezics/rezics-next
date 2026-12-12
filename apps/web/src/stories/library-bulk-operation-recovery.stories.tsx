@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fn, expect, within } from 'storybook/test';
 import { PatternStory } from './page';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import { LibraryBulkOperationRecoveryView } from '../library/bulk-operation-recovery-view';
 import type { BulkOperation } from '../library/bulk-operation-recovery-native';
 import type { LibraryBulkOutcome, LibraryBulkRecoveryRead } from '../library/bulk-operation-recovery';
@@ -15,6 +16,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const operationId = '01b5b3de-6ad2-7fc8-a604-e058df922001';
+const sourceId = '01b5b3de-6ad2-7fc8-a604-e058df922002';
 const retiredAddressId = '01b5b3de-6ad2-7fc8-a604-e058df922099';
 
 const workingCounts: BulkOperation['counts'] = {
@@ -64,7 +66,7 @@ function operation(phase: BulkOperation['phase'], counts: BulkOperation['counts'
     id: operationId,
     route: 1,
     action: 'set_status',
-    state: null,
+    state: 'planned',
     collectionId: null,
     selectionKind: 'explicit',
     selectionSource: null,
@@ -219,7 +221,23 @@ export const RemovalReport: Story = {
         authorized
         read={{
           state: 'available',
-          operation: { ...operation('completed_with_errors', mixedCounts), action: 'remove_from_library' },
+          operation: {
+            ...operation('completed_with_errors', mixedCounts),
+            action: 'remove_from_library',
+            state: null,
+            selectionKind: 'query',
+            selectionSource: {
+              id: sourceId,
+              revision: 12,
+              membershipKind: 'curated',
+              exposure: 'private',
+              sourceDigest: 'a'.repeat(64),
+              filter: JSON.stringify({ statement: { property: 'P31', in: ['book'] } }),
+              sort: 'id',
+              scannedCandidates: 3,
+              selectedSubjects: 3,
+            },
+          },
           next: null,
           outcomes: [
             outcome('applied', '0', '0192f3a0-6c1e-7b2a-9d4e-00000000aaaa'),
@@ -234,6 +252,9 @@ export const RemovalReport: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await expect(await canvas.findByText(operationId)).toBeVisible();
+    const source = canvas.getByRole('link', { name: m.library_filtered_add_source({ id: sourceId }) });
+    await expect(source).toHaveAttribute('href', `/${getLocale()}/collections/${sourceId}`);
     await expect(await canvas.findByRole('link', { name: m.library_filtered_entry_remove_restore() })).toHaveAttribute(
       'href',
       expect.stringContaining(`/library/operations/${operationId}/undo`),

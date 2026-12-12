@@ -3,6 +3,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { ChevronRight, Globe2, Plus, Users } from 'lucide-react';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { ContextReturnLink } from './return-link';
+import { openSubjectReview, restoreSubjectChooser } from './subject-return';
 import { ShellPathLink } from '../../shell/path-link';
 import { pickText } from '@rezics/composition';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -791,9 +792,26 @@ function ServerDate({ value, locale }: { value: string; locale: string }) {
     </time>
   );
 }
-function SubjectJourney({ id, locale, search }: { id: string; locale: string; search?: EntityPickerSearch }) {
+function SubjectJourney({
+  id,
+  locale,
+  search,
+  directoryScope,
+}: {
+  id: string;
+  locale: string;
+  search?: EntityPickerSearch;
+  directoryScope?: DirectoryScope;
+}) {
   const current = useContextCurrent();
   const router = useRouter({ warn: false });
+  const section = useRef<HTMLElement>(null);
+  const reviewLink = useRef<HTMLAnchorElement>(null);
+  const detail = detailHref(locale, id);
+  useLayoutEffect(() => {
+    if (current() && router && directoryScope && search && section.current)
+      restoreSubjectChooser(router, directoryScope, detail, section.current);
+  }, [current, router, directoryScope, search, detail]);
   const selected = useId();
   const [subjects, setSubjects] = useState<EntityPickerSubject[]>([]);
   const o = options(locale);
@@ -807,7 +825,7 @@ function SubjectJourney({ id, locale, search }: { id: string; locale: string; se
       `?${new URLSearchParams({ context: id })}`,
     );
   return (
-    <section className="min-w-0 max-w-xl space-y-3">
+    <section ref={section} className="min-w-0 max-w-xl space-y-3">
       <h2 className="text-xl font-semibold">{m.rw_curation_review_subject({}, o)}</h2>
       <p className="text-sm text-muted-foreground">{m.ctxw_subjects_help({}, o)}</p>
       {search ? (
@@ -834,17 +852,22 @@ function SubjectJourney({ id, locale, search }: { id: string; locale: string; se
             </p>
           </div>
           <a
+            ref={reviewLink}
             className={cn(buttonVariants(), actionClassName, 'w-full @min-[24rem]/contexts:w-auto')}
             aria-describedby={selected}
             href={review}
             onClick={(event) => {
-              if (!current()) {
+              if (
+                !current() ||
+                reviewLink.current !== event.currentTarget ||
+                event.currentTarget.getAttribute('href') !== review
+              ) {
                 event.preventDefault();
                 return;
               }
               if (!router || !ordinaryContextClick(event, event.currentTarget)) return;
               event.preventDefault();
-              void router.navigate({ href: review });
+              void openSubjectReview(router, directoryScope, detail, subject.id, review, event.detail === 0);
             }}
           >
             {m.ctxw_review_subject({}, o)}
@@ -967,7 +990,13 @@ export function ContextDetailView({
           ) : null}
           {current.context ? (
             <div className="grid min-w-0 gap-6 @min-[42rem]/contexts:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] @min-[42rem]/contexts:gap-8">
-              <SubjectJourney key={`${id}:${locale}`} id={id} locale={locale} {...(search ? { search } : {})} />
+              <SubjectJourney
+                key={`${id}:${locale}`}
+                id={id}
+                locale={locale}
+                {...(search && current.context.id === id && current.lifecycle?.state !== 'deleted' ? { search } : {})}
+                {...(directoryScope ? { directoryScope } : {})}
+              />
               <div className="min-w-0 border-t border-border pt-5 @min-[42rem]/contexts:border-s @min-[42rem]/contexts:border-t-0 @min-[42rem]/contexts:ps-6 @min-[42rem]/contexts:pt-0">
                 <CapturedSettings
                   locale={locale}

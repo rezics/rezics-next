@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { cn } from '@rezics/ui/utils';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
+import { sourceObservationHref } from './contract';
+import { ObservationFigures } from './figures';
 import type {
   SourceObservationInspection,
   SourceObservationItem,
@@ -26,10 +29,10 @@ type State =
       request: SourceObservationRequest;
     };
 const controlClass =
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
+  'h-auto min-h-11 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere] md:pointer-fine:min-h-8';
 const linkClass = cn(
   buttonVariants({ variant: 'link' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+  controlClass,
   'underline',
 );
 
@@ -37,13 +40,15 @@ function ObservationDetails({
   item,
   source,
   locale,
+  compared = false,
 }: {
   item: SourceObservationItem;
   source: SourceObservationProvider;
   locale: string;
+  compared?: boolean;
 }) {
   const options = { locale: locale as never };
-  const number = (value: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 4 }).format(value);
+  const number = new Intl.NumberFormat(locale, { maximumSignificantDigits: 17 }).format;
   const payload = item.payload;
   const distributionLabel =
     'scale' in payload && payload.figures?.distribution
@@ -58,15 +63,25 @@ function ObservationDetails({
         )
       : undefined;
   return (
-    <div data-slot="source-observation-item" className="min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]">
-      <dl className="grid min-w-0 gap-x-3 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]">
+    <details
+      key={item.digest}
+      open={!compared}
+      data-slot="source-observation-item"
+      className="min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]"
+    >
+      <NativeDisclosureSummary className="min-h-11 cursor-pointer py-2 font-medium md:pointer-fine:min-h-8">
+        {m.rating_source_details({}, options)} · <bdi>{item.asOf}</bdi>
+      </NativeDisclosureSummary>
+      <dl className="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1">
         <dt className="font-medium">{m.source_observation_provider({}, options)}</dt>
         <dd>{source === 'vndb' ? 'VNDB' : 'Bangumi'}</dd>
         <dt className="font-medium">{m.source_observation_alias({}, options)}</dt>
         <dd>{item.sourceAlias}</dd>
         <dt className="font-medium">{m.source_observation_record({}, options)}</dt>
-        <dd>{item.sourceRecordId}</dd>
-        <dt className="font-medium">{m.source_observation_as_of({ date: item.asOf }, options)}</dt>
+        <dd>
+          <bdi>{item.sourceRecordId}</bdi>
+        </dd>
+        <dt className="font-medium">{m.rwsourcechange_date({}, options)}</dt>
         <dd>{item.asOf}</dd>
         <dt className="font-medium">{m.source_observation_digest({}, options)}</dt>
         <dd className="break-all font-mono text-xs">{item.digest}</dd>
@@ -83,17 +98,14 @@ function ObservationDetails({
             : `${item.nativeOrder} · ${m.source_observation_native_order_note({}, options)}`}
         </dd>
       </dl>
-      {!('scale' in payload) ? (
-        <p role="status">{m.source_observation_cleared({}, options)}</p>
-      ) : (
+      {!('scale' in payload) && <p role="status">{m.source_observation_cleared({}, options)}</p>}
+      {'scale' in payload && !compared && (
         <>
           <p>
             {m.source_observation_units({ min: number(payload.scale.min), max: number(payload.scale.max) }, options)}
           </p>
           <p>{m.source_observation_mean({ mean: number(payload.mean) }, options)}</p>
           <p>{m.source_observation_count({ count: number(payload.count) }, options)}</p>
-          <p>{m.rating_import_licence({ licence: payload.licence }, options)}</p>
-          <p>{m.source_observation_attribution({ attribution: payload.attribution }, options)}</p>
           {payload.figures?.distribution && (
             <div className="space-y-1">
               <p>{distributionLabel}</p>
@@ -109,13 +121,21 @@ function ObservationDetails({
           {payload.figures?.rank && (
             <p>
               {m.source_observation_rank({ position: number(payload.figures.rank.position) }, options)}
-              {payload.figures.rank.population !== undefined &&
-                ` · ${m.source_observation_population({ population: number(payload.figures.rank.population) }, options)}`}
+              {' · '}
+              {payload.figures.rank.population === undefined
+                ? `${m.rwsourcechange_population({}, options)} · ${m.rwsourcechange_unknown({}, options)}`
+                : m.source_observation_population({ population: number(payload.figures.rank.population) }, options)}
             </p>
           )}
         </>
       )}
-    </div>
+      {'scale' in payload && (
+        <>
+          <p>{m.rating_import_licence({ licence: payload.licence }, options)}</p>
+          <p>{m.source_observation_attribution({ attribution: payload.attribution }, options)}</p>
+        </>
+      )}
+    </details>
   );
 }
 
@@ -149,6 +169,9 @@ export function SourceObservationReader({
   inspect: SourceObservationInspect;
 }) {
   const titleId = useId();
+  const comparison = useRef<HTMLHeadingElement>(null);
+  const history = useRef<HTMLHeadingElement>(null);
+  const focusComparison = useRef(false);
   const initialRequest = useMemo<SourceObservationRequest>(
     () => ({ subjectId, source, digest }),
     [digest, source, subjectId],
@@ -213,8 +236,15 @@ export function SourceObservationReader({
       void run(state.request, { selected: state.selected });
   };
   const chooseHistory = (item: SourceObservationItem) => {
+    if (state.kind !== 'ready') return;
+    focusComparison.current = true;
     setState((current) => (current.kind === 'ready' ? { ...current, selected: item } : current));
   };
+  useLayoutEffect(() => {
+    if (!focusComparison.current) return;
+    focusComparison.current = false;
+    if (state.kind === 'ready') comparison.current?.focus();
+  }, [state]);
   const loadHistory = () => {
     if (state.kind !== 'ready') return;
     const cursor = state.inspection.history?.nextCursor;
@@ -224,6 +254,14 @@ export function SourceObservationReader({
     void run(request, { inspection: state.inspection, selected: state.selected });
   };
   const retained = state.kind === 'ready' ? state : state.kind === 'loading' ? state.previous : undefined;
+  const current = retained?.inspection?.head.observation;
+  const selected = retained?.selected;
+  const same = !!selected && current?.digest === selected.digest;
+  const compared = !!current && !!selected && !same && 'scale' in current.payload && 'scale' in selected.payload;
+  const sourcePath = sourcesHref.split('#', 1)[0]!;
+  const selectedHref =
+    selected && selected.digest !== digest && sourceObservationHref(sourcePath, source, selected.digest);
+  const originalHref = selectedHref && sourceObservationHref(sourcePath, source, digest);
 
   return (
     <section
@@ -233,7 +271,12 @@ export function SourceObservationReader({
       className="min-w-0 space-y-4 border-t border-border pt-4 [overflow-wrap:anywhere]"
     >
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-        <h2 id={titleId} className="min-w-0 text-xl font-semibold">
+        <h2
+          id={titleId}
+          ref={comparison}
+          tabIndex={-1}
+          className="min-w-0 scroll-mt-24 text-xl font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+        >
           {m.source_observation_title({}, options)}
         </h2>
         <a className={linkClass} href={sourcesHref}>
@@ -260,37 +303,65 @@ export function SourceObservationReader({
       {retained && (
         <div className="min-w-0 space-y-5" data-slot="source-observation-snapshot">
           {retained.inspection && (
-            <section aria-labelledby={`${titleId}-current`} className="min-w-0 space-y-2">
-              <h3 id={`${titleId}-current`} className="text-lg font-semibold">
-                {m.source_observation_current({}, options)}
-              </h3>
-              {retained.inspection.head.state === 'empty' ? (
-                <p role="status">{m.source_observation_head_empty({}, options)}</p>
-              ) : retained.inspection.head.state === 'cleared' ? (
-                <div className="space-y-2">
-                  <p role="status">{m.source_observation_head_cleared({}, options)}</p>
-                  {retained.inspection.head.observation && (
-                    <ObservationDetails item={retained.inspection.head.observation} source={source} locale={locale} />
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+              <Button
+                type="button"
+                variant="link"
+                className={linkClass}
+                aria-controls={`${titleId}-history`}
+                onClick={() => history.current?.focus()}
+              >
+                {m.source_observation_history({}, options)}
+              </Button>
+              {selectedHref && (
+                <a className={linkClass} href={selectedHref}>
+                  {m.rwsourcechange_open({}, options)}
+                </a>
+              )}
+              {originalHref && (
+                <a className={linkClass} href={originalHref}>
+                  {m.rwsourcechange_return({}, options)}
+                </a>
+              )}
+            </div>
+          )}
+          <div id={`${titleId}-comparison`} className="min-w-0 space-y-4">
+            {same && <p role="status">{m.rwsourcechange_same({}, options)}</p>}
+            {compared && <ObservationFigures current={current} selected={selected} source={source} locale={locale} />}
+            <div className={cn('grid min-w-0 gap-x-6 gap-y-4', selected && !same && 'sm:grid-cols-2')}>
+              {selected && !same && (
+                <section aria-labelledby={`${titleId}-selected`} className="min-w-0 space-y-1">
+                  <h3 id={`${titleId}-selected`} className="text-base font-semibold">
+                    {m.source_observation_selected({}, options)}
+                  </h3>
+                  <ObservationDetails item={selected} source={source} locale={locale} compared={compared} />
+                </section>
+              )}
+              {retained.inspection && (
+                <section aria-labelledby={`${titleId}-current`} className="min-w-0 space-y-1">
+                  <h3 id={`${titleId}-current`} className="text-base font-semibold">
+                    {m.source_observation_current({}, options)}
+                  </h3>
+                  {retained.inspection.head.state === 'empty' && (
+                    <p role="status">{m.source_observation_head_empty({}, options)}</p>
                   )}
-                </div>
-              ) : retained.inspection.head.observation ? (
-                <ObservationDetails item={retained.inspection.head.observation} source={source} locale={locale} />
-              ) : null}
-            </section>
-          )}
-
-          {retained.selected && (
-            <section aria-labelledby={`${titleId}-selected`} className="min-w-0 space-y-2">
-              <h3 id={`${titleId}-selected`} className="text-lg font-semibold">
-                {m.source_observation_selected({}, options)}
-              </h3>
-              <ObservationDetails item={retained.selected} source={source} locale={locale} />
-            </section>
-          )}
+                  {retained.inspection.head.state === 'cleared' && (
+                    <p role="status">{m.source_observation_head_cleared({}, options)}</p>
+                  )}
+                  {current && <ObservationDetails item={current} source={source} locale={locale} compared={compared} />}
+                </section>
+              )}
+            </div>
+          </div>
 
           {retained.inspection && (
             <section aria-labelledby={`${titleId}-history`} className="min-w-0 space-y-3">
-              <h3 id={`${titleId}-history`} className="text-lg font-semibold">
+              <h3
+                id={`${titleId}-history`}
+                ref={history}
+                tabIndex={-1}
+                className="scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+              >
                 {m.source_observation_history({}, options)}
               </h3>
               {!retained.inspection.history ? (
@@ -322,6 +393,7 @@ export function SourceObservationReader({
                             className={controlClass}
                             variant={retained.selected?.digest === item.digest ? 'default' : 'outline'}
                             aria-pressed={retained.selected?.digest === item.digest}
+                            aria-controls={`${titleId}-comparison`}
                             disabled={state.kind !== 'ready'}
                             onClick={() => chooseHistory(item)}
                           >

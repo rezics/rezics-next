@@ -8,8 +8,6 @@ import type { Locale } from '../paraglide/runtime.js';
 import { PUBLIC_RATING_SCALE } from '../ratings/question-contract';
 import { releaseDateText } from '../search/release-search-date';
 
-type CardOrder = Exclude<BookFeedRead['order'], 'recentReviews' | 'updated' | 'latestChapters'>;
-
 function positiveInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 }
@@ -51,20 +49,31 @@ function completionDate(value: unknown, locale: Locale) {
   return <time dateTime={date.join('-')}>{text}</time>;
 }
 
-function ownerStamp(value: unknown, date: Intl.DateTimeFormat) {
+function ownerStamp(value: unknown, date: Intl.DateTimeFormat, className?: string) {
   if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(value)) return;
   const instant = new Date(value);
   if (!Number.isFinite(instant.getTime()) || instant.toISOString().slice(0, 19) !== value.slice(0, 19)) return;
-  return <time dateTime={value}>{date.format(instant)}</time>;
+  return (
+    <time dateTime={value} className={className}>
+      {date.format(instant)}
+    </time>
+  );
 }
 
 /** Format only the active order's native facts. Never derive a rank or a date from the visible page. */
-export function bookFeedCaption(order: CardOrder, locale: Locale) {
+export function bookFeedCaption(order: BookFeedRead['order'], locale: Locale) {
   const options = { locale };
   if (order === 'recentlyCompleted') {
     return (row: Record<string, unknown>) => {
       const day = completionDate(row.completionDay, locale);
       return day && <MetaLine items={[m.book_feed_completed({}, options), day]} />;
+    };
+  }
+  if (order === 'latestChapters' || order === 'updated' || order === 'recentReviews') {
+    const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
+    return (row: Record<string, unknown>) => {
+      if (order !== 'recentReviews' && (!isRecord(row.chapter) || row.chapter.releasedAt !== row.publishedAt)) return;
+      return ownerStamp(row.publishedAt, date, 'text-sm text-muted-foreground');
     };
   }
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 4 });

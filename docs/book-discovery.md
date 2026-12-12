@@ -327,7 +327,7 @@ private and uncached.
 
 The [read planner](../packages/composition/src/reads.ts) allows 16 distinct reads and 128 output
 slots. It walks the selected child of each tab group. A feed references a Book TypeList outside
-the tabs and accepts 1–12 rows. Updated, Latest Chapters and Recent Reviews each charge two slots
+the tabs and accepts 1–12 rows. New Serials, Updated, Latest Chapters and Recent Reviews each charge two slots
 per row. The [Zone reader](../services/kernel/src/zones/page-runtime.ts) also reserves 16 slots for
 the count-free classification menu when a catalogue is present.
 

@@ -60,6 +60,8 @@ import { ProgressCorrectionReview } from './progress-actions';
 import { progressIndexSelectionLocationState, type ProgressReturnContext } from './progress-start-draft-navigation';
 import { subjectProgressEntryLocationState, subjectSlotReturnTo } from './subject-slot-return-context';
 import { PrivateOccurrenceControls } from './private-diary/occurrence-detail';
+import { historyReturn } from './private-diary/address';
+import { recordedDay, recordedDayLabel } from './private-diary/timeline';
 import { isPlatformClosedError } from '../session/reading-policy';
 import {
   IndependentMeasuresReadout,
@@ -846,6 +848,8 @@ function ProgressSessionReturnControls({
   originating?: ProgressDetailOrigin | undefined;
 }) {
   const locale = getLocale();
+  const diary = historyReturn(useLocation().search.history);
+  const listable = exposure.useOperation('progress_session.list');
   const chapterHref = session.hostedSource
     ? hostedCheckpointHref({ ...session.hostedSource, subjectId: session.subjectId }, locale, hostedBookHref)
     : undefined;
@@ -905,6 +909,19 @@ function ProgressSessionReturnControls({
       className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1"
       aria-label={m.library_progress_return_to_progress()}
     >
+      {listable && diary?.focus === session.id ? (
+        <Link
+          to="/library/history"
+          search={diary}
+          preload={false}
+          className={returnLink}
+          onClick={(event) => {
+            if (originating && !originating.isCurrent()) event.preventDefault();
+          }}
+        >
+          {m.rwdiaryspot_back({ date: recordedDayLabel(recordedDay(session.startedAt), locale) })}
+        </Link>
+      ) : null}
       <Link
         to="/library/progress"
         search={context ? context.indexSearch : {}}

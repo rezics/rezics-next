@@ -326,78 +326,149 @@ export function messagingRequestCopy() {
     decline: m.messaging_request_decline(),
     withdraw: m.messaging_page_withdraw_request(),
     working: m.messaging_request_working(),
-    failed: m.messaging_request_failed(),
+    uncertain: m.rwinviteresult_uncertain(),
+    check: m.rwinviteresult_check(),
+    checkFailed: m.rwinviteresult_check_failed(),
+    checking: m.rwinviteresult_checking(),
+    groupHint: m.rwinviteresult_group_hint(),
+    directHint: m.rwinviteresult_direct_hint(),
   };
 }
 
 export type RequestCopy = ReturnType<typeof messagingRequestCopy>;
+type Decision = 'accept' | 'reject' | 'leave';
+const requestControl = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
 
 export function MessagingRequest({
   conversation,
   copy = messagingRequestCopy(),
   resolve,
+  checkStatus,
 }: {
   conversation: Conversation;
   copy?: RequestCopy;
-  resolve: (decision: 'accept' | 'reject' | 'leave') => Promise<boolean>;
+  resolve: (decision: Decision) => Promise<boolean>;
+  checkStatus: () => Promise<boolean>;
 }) {
   const headingId = useId();
-  const pending = useRef<'accept' | 'reject' | 'leave' | null>(null);
-  const [choice, setChoice] = useState<typeof pending.current>(null);
-  const [failed, setFailed] = useState(false);
+  const controls = useRef<HTMLDivElement>(null);
+  const pending = useRef(false);
+  const [choice, setChoice] = useState<Decision | 'check' | null>(null);
+  const [step, setStep] = useState<'ready' | 'uncertain' | 'confirmed'>('ready');
+  const [checkFailed, setCheckFailed] = useState(false);
   const incoming = conversation.membership === 'invited';
   const group = conversation.kind === 'group';
+  const restore = useRef<HTMLButtonElement | null>(null);
 
-  async function decide(decision: 'accept' | 'reject' | 'leave') {
-    if (pending.current) return;
-    pending.current = decision;
+  useLayoutEffect(() => {
+    if (choice) return;
+    const source = restore.current;
+    restore.current = null;
+    if (source && !source.isConnected && source.ownerDocument.activeElement === source.ownerDocument.body) {
+      controls.current?.querySelector('button')?.focus();
+    }
+  }, [step, choice]);
+
+  async function decide(decision: Decision | 'check', source: HTMLButtonElement) {
+    if (pending.current || (decision !== 'check' && step !== 'ready')) return;
+    pending.current = true;
+    restore.current = source.ownerDocument.activeElement === source ? source : null;
     setChoice(decision);
-    setFailed(false);
+    setCheckFailed(false);
     try {
-      setFailed(!(await resolve(decision)));
+      if (decision === 'check') {
+        // Only a fresh observation of this same pending membership can offer another decision.
+        const stillPending = await checkStatus();
+        if (!stillPending) setCheckFailed(true);
+        else if (step === 'uncertain') setStep('ready');
+      } else {
+        setStep((await resolve(decision)) ? 'confirmed' : 'uncertain');
+      }
     } catch {
-      setFailed(true);
+      if (decision === 'check') setCheckFailed(true);
+      else setStep('uncertain');
     } finally {
-      pending.current = null;
+      pending.current = false;
       setChoice(null);
     }
   }
 
   if (conversation.membership === 'active') return null;
   return (
-    <section aria-labelledby={headingId} className="space-y-4">
-      <div>
+    <section aria-labelledby={headingId} className="mx-auto w-full min-w-0 max-w-2xl space-y-5 py-3 wrap-anywhere">
+      <header className="space-y-1 border-b pb-4">
+        {step === 'ready' ? (
+          <p className="text-sm font-medium text-muted-foreground">
+            {incoming ? (group ? copy.invitation : copy.messageRequest) : group ? copy.invitationSent : copy.requestSent}
+          </p>
+        ) : null}
         <h1 id={headingId} className="text-2xl font-semibold tracking-tight wrap-anywhere">
           <bdi>{conversation.title}</bdi>
         </h1>
-        <div role="status" className="text-sm text-muted-foreground">
-          {incoming ? (group ? copy.invitation : copy.messageRequest) : group ? copy.invitationSent : copy.requestSent}
-        </div>
-      </div>
-      {conversation.requestBody ? (
-        <p dir="auto" className="whitespace-pre-wrap rounded-lg bg-muted p-4 text-sm leading-relaxed wrap-anywhere">
+      </header>
+      {step === 'ready' && !group && conversation.requestBody ? (
+        <blockquote dir="auto" className="border-s-2 ps-4 leading-7 whitespace-pre-wrap wrap-anywhere">
           {conversation.requestBody}
-        </p>
+        </blockquote>
       ) : null}
-      {incoming ? (
-        <div className="flex flex-wrap gap-2 pointer-coarse:[&_button]:min-h-11">
-          <Button type="button" disabled={choice !== null} onClick={() => void decide('accept')}>
-            {choice === 'accept' ? copy.working : group ? copy.acceptInvitation : copy.accept}
+      <div ref={controls} aria-busy={!!choice} className="sticky bottom-0 space-y-3 bg-background py-3">
+        {step !== 'ready' ? (
+          <>
+            {checkFailed || step === 'uncertain' ? (
+              <p role="alert" className="text-sm leading-6">
+                {checkFailed ? copy.checkFailed : copy.uncertain}
+              </p>
+            ) : null}
+            <Button
+              key="check"
+              type="button"
+              className={requestControl}
+              variant="outline"
+              disabled={!!choice}
+              focusableWhenDisabled
+              onClick={(event) => void decide('check', event.currentTarget)}
+            >
+              {choice === 'check' ? copy.checking : copy.check}
+            </Button>
+          </>
+        ) : incoming ? (
+          <>
+            <p className="text-sm leading-6 text-muted-foreground">{group ? copy.groupHint : copy.directHint}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                className={requestControl}
+                disabled={!!choice}
+                focusableWhenDisabled
+                onClick={(event) => void decide('accept', event.currentTarget)}
+              >
+                {choice === 'accept' ? copy.working : group ? copy.acceptInvitation : copy.accept}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className={requestControl}
+                disabled={!!choice}
+                focusableWhenDisabled
+                onClick={(event) => void decide('reject', event.currentTarget)}
+              >
+                {choice === 'reject' ? copy.working : copy.decline}
+              </Button>
+            </div>
+          </>
+        ) : !group ? (
+          <Button
+            type="button"
+            variant="outline"
+            className={requestControl}
+            disabled={!!choice}
+            focusableWhenDisabled
+            onClick={(event) => void decide('leave', event.currentTarget)}
+          >
+            {choice === 'leave' ? copy.working : copy.withdraw}
           </Button>
-          <Button type="button" variant="outline" disabled={choice !== null} onClick={() => void decide('reject')}>
-            {choice === 'reject' ? copy.working : copy.decline}
-          </Button>
-        </div>
-      ) : !group ? (
-        <Button type="button" variant="outline" disabled={choice !== null} onClick={() => void decide('leave')}>
-          {choice === 'leave' ? copy.working : copy.withdraw}
-        </Button>
-      ) : null}
-      {failed ? (
-        <p role="alert" className="text-sm text-destructive">
-          {copy.failed}
-        </p>
-      ) : null}
+        ) : null}
+      </div>
     </section>
   );
 }

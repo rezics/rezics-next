@@ -6,9 +6,11 @@ import { zoneEditorFixture } from '../src/features/zones/editor/fixture';
 import {
   configurationErrors,
   readerHref,
+  savedReaderHref,
   ZoneEditorSession,
   type ZoneConfigureInput,
 } from '../src/features/zones/editor/model';
+import { previewSources } from '../src/features/zones/editor/preview-sources';
 import { EditorFailure, EditorLoading, ZoneConfigurationEditor } from '../src/features/zones/editor/view';
 import { m } from '../src/paraglide/messages.js';
 
@@ -17,6 +19,52 @@ function draft(session: ZoneEditorSession): ZoneConfigureInput {
   if (!value) throw new Error('Expected a loaded draft');
   return structuredClone(value);
 }
+
+test('reader links require the exact saved path and preview cannot bind a newer head to the open draft', async () => {
+  const fixture = zoneEditorFixture();
+  const session = new ZoneEditorSession(fixture.transport, fixture.initial);
+  const saved = fixture.current();
+  const local = draft(session);
+  local.configuration.pages.push({ route: 'notes/tides', document: { root: { props: {} }, content: [] } });
+  session.edit(local);
+  expect(savedReaderHref(saved, 'notes/tides', 'ja')).toBeUndefined();
+  expect(savedReaderHref(saved, '', 'ja')).toBe(`/ja/zones/${fixture.id}`);
+  await session.preview('notes/tides');
+  expect(fixture.calls).toHaveLength(0);
+  await session.save();
+  expect(savedReaderHref(fixture.current(), 'notes/tides', 'ja')).toBe(`/ja/zones/${fixture.id}/notes/tides`);
+  fixture.externalChange();
+  await session.preview('notes/tides');
+  expect(session.snapshot().preview).toEqual({ kind: 'changed' });
+  expect(session.snapshot().draft).toEqual(local);
+  expect(session.snapshot().busy).toBe(false);
+  expect(fixture.calls.filter((call) => call.method === 'PUT')).toHaveLength(1);
+});
+
+test('preview maps shared list reads to their own blocks without exposing response bodies', () => {
+  const props = { title: 'Books', types: ['schema:Book'], sort: 'name', limit: 12 };
+  const sources = previewSources(
+    {
+      root: { props: {} },
+      content: [
+        { type: 'TypeList', props: { ...props, id: 'first' } },
+        { type: 'TypeList', props: { ...props, id: 'second' } },
+        {
+          type: 'Members',
+          props: { id: 'shelf', title: 'Shelf', source: { kind: 'everything' }, limit: 8 },
+        },
+      ],
+    },
+    { r0: { status: 200, body: { next: 'private-cursor' } }, r1: { status: 404 } },
+  );
+  expect(sources.map(({ id, key, available }) => [id, key, available])).toEqual([
+    ['first', 'r0', true],
+    ['second', 'r0', true],
+    ['shelf', 'r1', false],
+  ]);
+  expect(sources[1]?.filter).toEqual({ type: { in: ['schema:Book'] } });
+  expect(JSON.stringify(sources)).not.toContain('private-cursor');
+});
 
 test('A Zone owner configures saves previews publishes and resolves conflicts through the actual persisted resource', async () => {
   const fixture = zoneEditorFixture();
