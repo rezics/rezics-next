@@ -23,7 +23,7 @@ const displays = new Map([
 ]);
 const visible = (row: GeoFeature) => ({
   ...row,
-  location: { ...row.location, subject: displays.get(row.location.subjectId) },
+  location: { ...row.location, subject: displays.get(row.location.subjectId)! },
 });
 const viewport: GeoQuery = { window: { kind: 'viewport', bbox: [139, 35, 140, 36] }, limit: 1 };
 

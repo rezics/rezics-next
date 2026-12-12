@@ -1,3 +1,4 @@
+import { settingsMediaFailure } from '../../src/settings/adapters/content';
 import { expect, spyOn, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { withManagedReadDeadline } from '../../src/settings/managed-read-deadline';
@@ -6,9 +7,13 @@ import {
   loadManagedAccounts,
   type ManagedAccountsResult,
 } from '../../src/settings/managed-accounts-read';
-import { ManagedAccountReader, loadManagedAccountDetail } from '../../src/settings/managed-account-detail-read';
-import { ManagedAccountActionsRead, loadManagedAccountActions } from '../../src/settings/managed-account-actions-read';
-import { readAccountRenameContextResult } from '../../src/settings/account-rename-data';
+import { ManagedAccountReader } from '../../src/settings/managed-account-detail-read';
+import { ManagedAccountActionsRead } from '../../src/settings/managed-account-actions-read';
+import {
+  loadManagedAccountActions,
+  loadManagedAccountDetail,
+  readAccountRenameContextResult,
+} from '../../src/settings/adapters/accounts';
 import { AccountRenameRegion } from '../../src/settings/account-safety';
 import { createBrowserSettingsAmbient } from '../../src/settings/adapters/ambient';
 
@@ -16,8 +21,10 @@ const settingsAmbient = createBrowserSettingsAmbient();
 
 const viewerId = '019a0000-0000-7000-8000-000000000001';
 const target = { viewerId, accountId: viewerId };
+const account = { id: viewerId, kind: 'actor' as const, handle: null, displayName: null };
 const page = {
-  account: { id: viewerId, kind: 'actor' as const, handle: null, displayName: null },
+  account,
+  viewer: { state: 'current' as const, account },
   organizations: { state: 'ready' as const, items: [], next: 'opaque/+=' },
   responsibilities: { items: [], next: null },
 };
@@ -122,6 +129,7 @@ test('inventory timeout preserves its cursor, independent actions recover, and l
       target,
       async () => (++actionCalls === 1 ? never() : { state: 'denied', status: 403, code: null }),
       settingsAmbient,
+      settingsMediaFailure,
     );
     await inventory.load();
     await Promise.all([inventory.more('organizations'), actions.load()]);

@@ -346,6 +346,8 @@ test('native review draft retains original Subject, root language, licence and c
     // A still-readable Subject is not the same identity observation. Change its
     // real producer while private list/resume are between their observations.
     for (const mode of ['list', 'resume']) {
+      const current = await r.call('GET', `/v1/subjects/${r.subjectId}`, { bearer: r.author.bearer });
+      expect(current.response.status, current.text).toBe(200);
       const prepare = subjects.prepareEditionSubjectIdentities;
       const hook = spyOn(subjects, 'prepareEditionSubjectIdentities').mockImplementation(async (...args) => {
         const read = await prepare(...args);
@@ -354,6 +356,7 @@ test('native review draft retains original Subject, root language, licence and c
           if (++observations === 2) {
             const renamed = await r.call('PATCH', `/v1/subjects/${r.subjectId}/terms`, {
               bearer: r.author.bearer,
+              ifMatch: String(current.value.subject.revision),
               body: { labels: { en: `Changed during ${mode}` } },
             });
             expect(renamed.response.status, renamed.text).toBe(200);

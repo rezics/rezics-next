@@ -25,8 +25,7 @@ function setup(kind: RealmAuthorKind, mode: 'ok' | 'denied' | 'retired' | 'stale
             { state: mode === 'retired' ? 'retired' : 'active', handle: 'Alice', id: author },
           ],
         });
-      if (url.pathname === '/v1/spaceAddresses/reader-club') return Response.json({ spaceId: 'space' });
-      if (url.pathname === '/v1/spaces/space') return Response.json({ space: { realmId: realm } });
+      if (url.pathname === '/v1/realmAddresses/reader-club') return Response.json({ realmId: realm });
       if (url.pathname === '/v1/realms/' + realm)
         return mode === 'denied'
           ? Response.json({}, { status: 404 })
@@ -95,7 +94,7 @@ test.each(['denied', 'retired'] as const)('%s selection reads no author contribu
   );
   expect(result.state).toBe(mode === 'retired' ? 'missing-author' : 'missing-realm');
   expect(requests.some((url) => url.pathname.endsWith('/posts'))).toBeFalse();
-  expect(requests.some((url) => url.pathname.includes('/space'))).toBeFalse();
+  expect(requests.some((url) => url.pathname.startsWith('/v1/realmAddresses/'))).toBeFalse();
 });
 
 test('sparse and invalid continuations retain the chosen Realm, author and kind', async () => {

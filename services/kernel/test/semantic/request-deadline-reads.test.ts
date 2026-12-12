@@ -1,7 +1,6 @@
-import { afterAll, expect, spyOn, test } from 'bun:test';
-import pg, { type QueryConfig } from 'pg';
+import { expect, spyOn, test } from 'bun:test';
+import type { QueryConfig } from 'pg';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../../src/command/command.ts';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { withRequestDeadline } from '../../src/request/deadline.ts';
 import { newId } from '../../src/route/route.ts';
@@ -9,11 +8,9 @@ import { withReadTransaction } from '../../src/semantic/read.ts';
 import { readSubject } from '../../src/semantic/subject.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const timeouts: number[] = [];
 let readDelayMs = 0;
 let delayedReads = 0;
@@ -30,11 +27,6 @@ pool.on('connect', (client) => {
     }
     return query(statement, ...args);
   }) as typeof client.query;
-});
-
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
 });
 
 const id = newId(0x0042);

@@ -1,11 +1,11 @@
 import type { MinecraftPreparation, MinecraftSelection } from '@rezics/launcher-contract';
 import { afterEach, expect, mock, spyOn, test } from 'bun:test';
+import { fixtureDirectories } from './fixtures/directories.ts';
 import { createWriteStream } from 'node:fs';
-import { mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
 import { ZipFile } from 'yazl';
 import { createLauncher, type Launcher } from '../src/index.ts';
 import { Instances } from '../src/instances.ts';
@@ -14,8 +14,11 @@ import { Saves } from '../src/saves.ts';
 import { fileInfo, writeJson } from '../src/storage.ts';
 import { levelSavedIn } from './fixtures/minecraft-level.ts';
 
-const temporary = fileURLToPath(new URL('../.temp/', import.meta.url));
-const directories: string[] = [];
+const directories = fixtureDirectories('minecraft-upgrade-');
+afterEach(async () => {
+  mock.restore();
+  await directories.cleanup();
+});
 const original = { version: '1.21.1', loader: 'fabric', fabricVersion: '0.16.14' } as const;
 const upgrade = { version: '1.21.2', loader: 'vanilla' } as const;
 const downgrade = { version: '1.20.1', loader: 'vanilla' } as const;
@@ -29,9 +32,7 @@ async function put(path: string, data: string) {
 }
 
 async function fixture() {
-  await mkdir(temporary, { recursive: true });
-  const dataDir = await mkdtemp(join(temporary, 'minecraft-upgrade-'));
-  directories.push(dataDir);
+  const dataDir = await directories.create();
   const restart = () =>
     createLauncher({
       dataDir,
@@ -97,11 +98,6 @@ async function pack(path: string) {
   zip.end();
   await output;
 }
-
-afterEach(async () => {
-  mock.restore();
-  await Promise.all(directories.splice(0).map((path) => rm(path, { force: true, recursive: true })));
-});
 
 test('uses the selected Java for the destination and retains the original instance on a copy', async () => {
   const { launcher, restart, instances, initial, game, world } = await fixture();

@@ -1,5 +1,6 @@
 import { websiteSignInHref } from '../../session/return-target';
 import { focusEvidence, returnToFieldIndex, SourceFieldIndex, useEvidenceFocus } from './source-field-index';
+import { ValueExplanationEntry } from './value-explanation-entry';
 import { useEvidenceReturn } from './value-evidence';
 import { useId, useMemo, useRef, useState, type MouseEventHandler, type Ref } from 'react';
 import { ContextNavigation, contextHref } from '../pages/context-navigation';
@@ -138,6 +139,10 @@ export function SubjectSourcesPage({
       </article>
     );
   const { page } = result;
+  const factContext =
+    page.realm && page.context?.population.kind === 'realm' && page.context.population.id === page.realm
+      ? { realm: page.realm, context: page.context.id }
+      : undefined;
   const sourcesReturnHref = `${contextHref(page.sourcesHref, page.realm)}#subject-sources-heading`;
   const signInReturn = new URL(page.sourcesHref, 'https://rezics.invalid');
   if (returnTo) signInReturn.searchParams.set('via', returnTo);
@@ -409,6 +414,16 @@ export function SubjectSourcesPage({
                           <p className="text-sm text-muted-foreground">{m.sources_no_citations({}, o)}</p>
                         )}
                       </div>
+                      {factContext && !fact.display && fact.statement && fact.snak.property.id === field.property && (
+                        <ValueExplanationEntry
+                          id={page.id}
+                          title={page.title.text}
+                          property={field.property}
+                          statement={fact.statement}
+                          locale={locale}
+                          {...factContext}
+                        />
+                      )}
                       {fact.correctionHref && mayProposeCorrection && (
                         <a className={`${linkClassName} text-sm text-primary`} href={fact.correctionHref}>
                           {m.correction_title({}, o)}

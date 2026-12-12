@@ -10,7 +10,8 @@ import { createAccess, INTERNAL_ACTIONS } from '../../src/access/index.ts';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
 import { CONTENT_EVENTS } from '../../src/content/events.ts';
 import { setupContent } from '../../src/content/setup.ts';
-import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { createContentPostBuyerFactReader } from '../../src/commerce/content-post-buyer-fact.ts';
+import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import type { Actor } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
@@ -30,8 +31,7 @@ export async function reactionFixture() {
   await bootstrapRelease(db.pool, bundledRelease);
   await setupContent(db.pool);
   const home = 0x7131,
-    targetRoute = 0x4231,
-    boardRoute = 0x5231;
+    targetRoute = 0x4231;
   const accountId = newId(home),
     managerId = newId(0x8131);
   const authName = `reactions_auth_${process.pid}`;
@@ -84,6 +84,7 @@ export async function reactionFixture() {
   });
   await auth.internal.registerClient({ clientId: 'web', firstParty: true, scopes: actions });
   const access = createAccess({
+    contentPostBuyerFactReader: createContentPostBuyerFactReader({ pool: db.pool, clock: () => new Date() }),
     actions: new Map(
       actions.map((action) => [action, INTERNAL_ACTIONS.get(action) ?? { anonymous: action.endsWith(':read') }]),
     ),
@@ -170,21 +171,22 @@ export async function reactionFixture() {
     );
   }
   async function target() {
-    const board = newId(boardRoute),
-      thread = newId(targetRoute),
+    const board = (
+      await db.admin.query<{ board_id: string }>(
+        "SELECT board_id FROM content.publication_policy WHERE realm_id IS NULL AND purpose='discussion'",
+      )
+    ).rows[0]!.board_id;
+    const thread = newId(targetRoute),
       post = newId(targetRoute),
       revision = newId(targetRoute);
     const client = await db.admin.connect();
     try {
       await client.query('BEGIN');
       await client.query(
-        `INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id) VALUES ($1,$2,$3,'Reactions','published',1,$3)`,
-        [boardRoute, board, managerId],
-      );
-      await client.query(
-        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id, publication_audience_id) VALUES ($1,$2,$3,$4,'Reactions','published',1,$3,$5,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-        [targetRoute, thread, managerId, board, post],
+        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,
+          recorded_transaction_id,first_post_id,publication_place_id)
+         VALUES ($1,$2,$3,$4,'Reactions','published',1,$3,$5,$6)`,
+        [targetRoute, thread, managerId, board, post, GLOBAL_CONTEXT],
       );
       await client.query(
         `INSERT INTO content.post(route,thread_id,post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id) VALUES ($1,$2,$3,$4,$5,'published',1,$4)`,
@@ -315,8 +317,13 @@ if (Bun.main === import.meta.path) {
     }
     await denied({ kind: 'anonymous' });
     await denied(actor, { ...input, targetId: newId(f.targetRoute) });
+    await expect(
+      f.db.admin.query(
+        "UPDATE content.publication_policy SET visibility='protected',security_revision=security_revision+1 WHERE board_id=$1",
+        [target.board],
+      ),
+    ).rejects.toMatchObject({ code: '23514', constraint: 'publication_policy_active' });
     for (const [table, idColumn, id] of [
-      ['board', 'board_id', target.board],
       ['thread', 'thread_id', target.thread],
       ['post', 'post_id', target.post],
     ]) {

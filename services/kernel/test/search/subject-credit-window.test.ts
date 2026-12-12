@@ -148,7 +148,7 @@ test('ordinary native Subject relay indexes a full home window with empty credit
       const indexed = new Map(body.hits.hits.map((hit) => [hit._id, hit]));
       expect(indexed.size).toBe(64);
       for (const [n, id] of actions.entries())
-        expect(indexed.get(id)).toEqual({ ...indexed.get(id), _version: version, _source: docs[n] });
+        expect(indexed.get(id)).toEqual({ ...indexed.get(id)!, _version: version, _source: docs[n] });
       return docs;
     }
     const serial = await measure('serial');

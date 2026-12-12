@@ -31,6 +31,16 @@ test('same-identity reload retires the old page observation and keeps its privat
   const { storyArcProfileFixture, storyArcProfileId } = await import('../src/kernel/fake/catalogue-story-arc-profile');
   const { m } = await import('../src/paraglide/messages.js');
   const fixture = storyArcProfileFixture('reader-unavailable');
+  // Edit an already sourced URL so the sealed retry carries its original evidence.
+  const cited = fixture.arc.subject.statements['schema:keywords']![0]!;
+  fixture.arc.subject.statements['schema:url'] = [
+    {
+      ...structuredClone(cited),
+      id: '00000000-0000-4000-8000-00000000b263',
+      property: { id: 'schema:url', data_type: fixture.release.properties['schema:url']!.datatype },
+      value: { type: 'value', content: 'https://original.test' },
+    },
+  ];
   const client = new QueryClient();
   const host = window.document.createElement('main');
   window.document.body.append(host);
@@ -113,7 +123,8 @@ test('same-identity reload retires the old page observation and keeps its privat
     expect(workHeading?.closest('section')?.getAttribute('aria-label')).toBe(m.story_arc_work());
     expect(draft.value).toBe('https://draft.test');
     const form = draft.closest('form')!;
-    const propsKey = Object.keys(form).find((key) => key.startsWith('__reactProps'))!;
+    // The DOM form proxy enumerates named controls. Read the renderer key from a mounted child.
+    const propsKey = Object.getOwnPropertyNames(draft).find((key) => key.startsWith('__reactProps$'))!;
     const oldSubmit = Reflect.get(form, propsKey).onSubmit as (event: { preventDefault(): void }) => void;
 
     deferRead();
@@ -123,15 +134,19 @@ test('same-identity reload retires the old page observation and keeps its privat
     expect(visible('a').some((link) => link.getAttribute('href')?.includes(`/subjects/${storyArcProfileId}/`))).toBe(
       false,
     );
-    expect(host.querySelector<HTMLInputElement>('input[type="url"]')?.value).toBe('https://draft.test');
+    expect(visible('input[type="url"]')).toHaveLength(0);
     await settle(() => oldSubmit({ preventDefault() {} }));
     expect(proposals).toHaveLength(0);
     await refreshRead();
 
     const restoredDraft = host.querySelector<HTMLInputElement>('input[type="url"]')!;
     expect(restoredDraft.value).toBe('https://draft.test');
+    await settle(() => button(m.facts_review()).click());
+    expect(button(m.facts_submit()).disabled).toBe(false);
     await settle(() =>
-      restoredDraft.closest('form')!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })),
+      button(m.facts_submit())
+        .closest('form')!
+        .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })),
     );
     expect(proposals).toHaveLength(1);
 
@@ -145,8 +160,12 @@ test('same-identity reload retires the old page observation and keeps its privat
     expect(host.innerHTML).not.toContain('retired-result');
     const retryDraft = host.querySelector<HTMLInputElement>('input[type="url"]')!;
     expect(retryDraft.value).toBe('https://draft.test');
+    await settle(() => button(m.facts_review()).click());
+    expect(button(m.facts_submit()).disabled).toBe(false);
     await settle(() =>
-      retryDraft.closest('form')!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })),
+      button(m.facts_submit())
+        .closest('form')!
+        .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })),
     );
     expect(proposals).toHaveLength(2);
     expect(proposals[1]).toBe(proposals[0]);

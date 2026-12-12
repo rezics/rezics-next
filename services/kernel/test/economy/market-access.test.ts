@@ -200,7 +200,7 @@ test('private market trades a separately eligible published release and recovers
     kind: 'not_eligible',
   });
   const register = () => intake.item.registerReleaseItem(registration);
-  const accepted = { kind: 'ok', value: { itemId: registration.itemId } };
+  const accepted = { kind: 'ok' as const, value: { itemId: registration.itemId } };
   expect(await Promise.all([register(), register()])).toEqual([accepted, accepted]);
   policyVersion = '2';
   expect(await register()).toEqual({ kind: 'conflict' });

@@ -218,7 +218,7 @@ export declare function contentDeclaredEvents(): Readonly<{
     }>;
     'com.rezics.content.watch.removed.v1': Type.TObject<{
         accountId: Type.TString;
-        kind: Type.TUnion<[Type.TLiteral<"thread">, Type.TLiteral<"board">]>;
+        kind: Type.TUnion<[Type.TLiteral<"thread">, Type.TLiteral<"publication">]>;
         watchId: Type.TString;
     }>;
     'com.rezics.content.thread.reading-position.changed.v1': Type.TObject<{}>;

@@ -1,5 +1,5 @@
 {
-  "profile": "sha256:88be000e568c303cfffdf9e0a063b6d84eca85454b903ff95bc89880b4d5d943",
+  "profile": "sha256:29e81db7b75b43b913f62ddc4e5c662db56cbf530703b821c3bfd281377e7772",
   "template": { "scope": "route", "key": "/" },
   "document": {
     "root": { "props": {} },

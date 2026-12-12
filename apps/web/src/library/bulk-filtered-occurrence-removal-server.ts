@@ -55,7 +55,9 @@ async function originalHeaders(call: RemovalCall) {
   const request = await currentRequest(call);
   if (!request || !call.credential) return null;
   const authorization = await originalEntryRestoreCredential(request, env as Partial<SessionEnv>, call.credential);
-  return authorization ? { ...call.headers, authorization, 'idempotency-key': call.idempotencyKey } : null;
+  return authorization
+    ? { ...call.headers, authorization, 'idempotency-key': JSON.stringify(call.idempotencyKey) }
+    : null;
 }
 
 const preview = createServerFn({ method: 'POST', strict: false })

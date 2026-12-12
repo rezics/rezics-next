@@ -25,7 +25,7 @@ test('Discovery recovers both original homes after interruption following native
     return child;
   };
   try {
-    const books = [];
+    const books: { id: string; home: number; receipt: string; before: bigint; through: bigint; wireId: string }[] = [];
     for (let i = 0; i < 2; i++) {
       let receipt: string;
       let home: number;

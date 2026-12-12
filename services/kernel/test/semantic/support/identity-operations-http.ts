@@ -148,7 +148,7 @@ export async function seedGroup(d: SemanticOutcomeDriver, root: string, members:
 
 /** Revoke through native Accounts grant administration, using the driver's actual governor. */
 export async function revokeMerge(d: SemanticOutcomeDriver) {
-  const governor = await d.fixtures.person('governor');
+  const { governor } = d.fixtures;
   const acceptor = await d.fixtures.person('acceptor');
   const result = await d.fixtures.send(
     governor,
@@ -165,8 +165,12 @@ export async function revokeMerge(d: SemanticOutcomeDriver) {
   expect(result.status, JSON.stringify(result.body)).toBe(200);
 }
 
-export async function savePersonalOriginal(d: SemanticOutcomeDriver, original: string) {
-  const governor = await d.fixtures.person('governor');
+export async function savePersonalOriginal(
+  d: SemanticOutcomeDriver,
+  original: string,
+  type: 'schema:Book' | 'schema:Person' = 'schema:Book',
+) {
+  const { governor } = d.fixtures;
   const opened = await d.fixtures.send(governor, 'POST', '/v1/platform/exposure/personal_library:open', undefined, {
     'Idempotency-Key': quotedKey(),
   });
@@ -182,7 +186,11 @@ export async function savePersonalOriginal(d: SemanticOutcomeDriver, original: s
     { state: 'planned' },
     { 'Idempotency-Key': quotedKey() },
   );
-  expect(entry.status, JSON.stringify(entry.body)).toBe(201);
+  // People can be followed and collected but have no reading-state profile.
+  if (type === 'schema:Person') {
+    expect(entry.status).toBe(422);
+    expect(entry.body.code).toBe('unsupported_library_profile');
+  } else expect(entry.status, JSON.stringify(entry.body)).toBe(201);
   const collection = await d.request(
     'editor',
     'POST',
@@ -204,7 +212,7 @@ export async function savePersonalOriginal(d: SemanticOutcomeDriver, original: s
   }
   const stored = await personalSnapshot(d);
   expect(stored.filter((r) => r.kind === 'follow')).toHaveLength(1);
-  expect(stored.filter((r) => r.kind === 'entry')).toHaveLength(1);
+  expect(stored.filter((r) => r.kind === 'entry')).toHaveLength(type === 'schema:Book' ? 1 : 0);
   expect(stored.filter((r) => r.kind === 'occurrence')).toHaveLength(2);
   return stored;
 }

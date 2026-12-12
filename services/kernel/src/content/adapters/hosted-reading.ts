@@ -1,6 +1,7 @@
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import type { Actor } from '../../request/access.ts';
 import { ContentNotFoundError } from '../reads.ts';
+import { RevisionPreconditionError } from '../commands.ts';
 import { validateHostedTarget } from '../hosted-target.ts';
 import {
   InvalidHostedStructureError,
@@ -150,7 +151,12 @@ export function createNativeHostedReadingPort(deps: HostedDependencies): HostedR
           targetSha256: occurrence.target.sha256,
         };
       } catch (error) {
-        if (error instanceof ContentNotFoundError || error instanceof InvalidHostedStructureError) return null;
+        if (
+          error instanceof ContentNotFoundError ||
+          error instanceof InvalidHostedStructureError ||
+          error instanceof RevisionPreconditionError
+        )
+          return null;
         throw error;
       }
     },

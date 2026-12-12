@@ -249,3 +249,83 @@ test('documents use only the current authorized representation and the existing 
   expect(revoked).toEqual({ kind: 'denied' });
   expect(html(revoked)).not.toContain('Authorized original words');
 });
+
+test('Realm inspection reacquires the exact selection and emits no other candidate or Global controls', async () => {
+  const { readRealmValue } = await import('../src/features/catalogue/value-explanation-realm');
+  const { valueRequest } = await import('../src/features/catalogue/value-explanation');
+  const { candidateContext } = await import('../src/features/catalogue/candidate-context');
+  const { defaultReader } = await import('../src/subject/reader');
+  const {
+    identifierVisitExample,
+    identifierExampleAddress,
+    identifierExampleRealm: realm,
+    identifierExampleContext: context,
+  } = await import('../src/features/catalogue/identifier-current-visit-examples');
+  const { page, read } = identifierVisitExample();
+  const address = { id: read.subject.id, ...identifierExampleAddress, context, realm, locale: 'en', expectedReader: null };
+  for (const extra of [{ context: candidateContext }, { context: undefined }, { cursor: 'other' }, { session: 'other' }])
+    expect(() => valueRequest({ ...address, ...extra })).toThrow();
+  const payload = { ...page, catalogue: undefined };
+  let response: unknown = payload;
+  let status = 200;
+  const calls: unknown[] = [];
+  const client = createKernelClient('https://example.invalid', {
+    fetch: (async (input, init) => {
+      const request = input instanceof Request ? input : new Request(String(input), init);
+      const body = (await request.json()) as { target: unknown };
+      calls.push([request.method, new URL(request.url).pathname, body.target, request.headers.has('authorization')]);
+      return Response.json(response, { status });
+    }) as typeof fetch,
+  });
+  const visit = () => readRealmValue(client, address, undefined, Promise.resolve(defaultReader), new AbortController().signal);
+  const first = await visit();
+  if (first.kind !== 'ready') throw new Error('The selected citation is missing');
+  expect(first.page.statement?.id).toBe(address.statement);
+  expect(first.page.context).toBe(context);
+  expect(first.page.realm).toBe(realm);
+  expect(html(first)).toContain(m.subject_context_selected({ title: 'Example Realm' }));
+  expect(first.page.publicFactHref).toBeUndefined();
+  expect(first.page.reviewHref).toBeUndefined();
+  expect(first.page.competition).toBeUndefined();
+  expect(first.page.change).toBeUndefined();
+  expect(html(first)).toContain(`/sources?realm=${realm}`);
+  expect(html(first)).not.toContain('/changes');
+  expect(JSON.stringify(first)).not.toContain('https://catalogue.example/second');
+  const member = await readRealmValue(
+    client,
+    { ...address, expectedReader: '00000000-0000-4000-8000-00000000d243' },
+    'Bearer example',
+    Promise.resolve(defaultReader),
+    new AbortController().signal,
+  );
+  expect(member).toEqual(first);
+  const requested = ['POST', '/v1/pages:read', { subject: address.id, realm }];
+  expect(calls).toEqual([[...requested, false], [...requested, true]]);
+
+  for (const change of [
+    { id: context, population: { kind: 'global' } },
+    { id: context, population: { kind: 'realm', id: address.id, title: 'Other' } },
+    { id: address.id, population: { kind: 'realm', id: realm, title: 'Changed' } },
+  ]) {
+    response = { ...payload, context: change };
+    expect(await visit()).toEqual({ kind: 'unavailable' });
+  }
+  response = payload;
+  read.subject.context = address.id;
+  expect(await visit()).toEqual({ kind: 'unavailable' });
+  read.subject.context = context;
+  const statements = read.subject.statements[address.property]!;
+  statements[1]!.rank = 'preferred';
+  const changed = await visit();
+  expect(changed).toMatchObject({ kind: 'ready', page: { absence: 'not-selected' } });
+  expect(JSON.stringify(changed)).not.toContain('catalogue.example');
+  statements.length = 0;
+  expect(await visit()).toMatchObject({ kind: 'ready', page: { absence: 'not-selected' } });
+  status = 403;
+  response = { code: 'permission_denied' };
+  expect(await visit()).toEqual({ kind: 'denied' });
+  status = 404;
+  expect(await visit()).toEqual({ kind: 'missing' });
+  expect(calls).toHaveLength(10);
+  expect(calls.slice(2).every((call) => JSON.stringify(call) === JSON.stringify([...requested, false]))).toBe(true);
+});

@@ -238,7 +238,7 @@ export const captureBulkOperationCancel = createServerFn({ method: 'GET' })
           locale,
           headers: {
             authorization,
-            'idempotency-key': idempotencyKey,
+            'idempotency-key': JSON.stringify(idempotencyKey),
             'accept-language': acceptLanguage(locale),
             'content-type': 'application/json',
           },

@@ -1,24 +1,17 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { createRealAccess } from './real-access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
+import { semanticRequests } from './support/http.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const projection = linkProjection(pool);
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
-});
 
 const accounts = {
   editor: '019a1b2c-3d4e-7f00-8a00-ed170e000001',
@@ -36,25 +29,7 @@ const kernel = createKernel({
   writeRate: realAccess.writeRate,
 });
 
-async function call(method: string, path: string, options: { token?: string; key?: string; body?: unknown } = {}) {
-  const headers: Record<string, string> = {};
-  if (options.token) {
-    const credential = Object.hasOwn(accounts, options.token)
-      ? realAccess.bearer(options.token as keyof typeof accounts)
-      : options.token;
-    headers.authorization = `Bearer ${credential}`;
-  }
-  if (options.key !== undefined) headers['idempotency-key'] = options.key;
-  if (options.body !== undefined) headers['content-type'] = 'application/json';
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method,
-      headers,
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-    }),
-  );
-  return { response, body: (await response.json()) as Record<string, any> };
-}
+const call = semanticRequests(kernel, accounts, realAccess);
 const GREGORIAN = 'http://www.wikidata.org/entity/Q1985727';
 const MINUTE = 'http://www.wikidata.org/entity/Q7727';
 const value = (content: unknown) => ({ type: 'value', content });

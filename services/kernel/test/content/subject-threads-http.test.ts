@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { documentText, fromMarkdown, fromPlainText, type DocumentSnapshot } from '@rezics/document';
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import type { ReviewVoteCitation } from '../../src/content/model.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/standard-question.ts';
 import { composeContentFeed } from '../../src/composition/content.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { newId } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
@@ -14,7 +15,6 @@ import { TEST_REQUEST_DEADLINE_MS } from '../support/test-kernel.ts';
 
 const routeKey = new Uint8Array(32).fill(7);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(8)]]) };
-const boardRoute = 0x4321;
 const threadRoute = 0x1234;
 const subjectRoute = 0x6789;
 const authorId = newId(0x9abc);
@@ -49,31 +49,20 @@ async function subject(visibility = 'visible') {
   return id;
 }
 
-async function board(
-  conceptId: string,
-  visibility = 'published',
-  realmId: string | null = null,
-  purpose = 'discussion',
-) {
-  const id = newId(boardRoute);
-  await db.admin.query(
-    `INSERT INTO content.board
-     (route,board_id,realm_id,subject_id,title,visibility,security_revision,recorded_transaction_id,purpose)
-     VALUES ($1,$2,$3,$4,'Subject thread board',$5,1,$2,$6)`,
-    [boardRoute, id, realmId, conceptId, visibility, purpose],
-  );
+async function globalPolicy(kind: 'discussion' | 'review' = 'discussion') {
+  const id = await readPublicationPolicy(db.pool, { placeId: GLOBAL_CONTEXT, kind }, Date.now() + 10000);
+  if (!id) throw new Error(`Missing Global publication policy for ${kind}`);
   return id;
 }
 
 async function thread(
   subjectId: string,
-  boardId: string,
+  policyId: string,
   options: {
     activityAt: string;
     kind?: 'discussion' | 'review';
     visibility?: string;
     openingVisibility?: string;
-    inheritedAudience?: boolean;
     placeId?: string;
     title?: string;
     document?: DocumentSnapshot;
@@ -90,21 +79,20 @@ async function thread(
   try {
     await db.admin.query(
       `INSERT INTO content.thread
-       (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at,kind,review_subject_id, publication_place_id, publication_audience_id)
-       VALUES ($1,$2,$3,$4,$10,$5,1,$2,$6,$7,$8,$9,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $11)`,
+       (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at,kind,review_subject_id, publication_place_id)
+       VALUES ($1,$2,$3,$4,$10,$5,1,$2,$6,$7,$8,$9,$11)`,
       [
         threadRoute,
         id,
         threadAuthorId,
-        boardId,
+        policyId,
         options.visibility ?? 'published',
         postId,
         options.activityAt,
         options.kind ?? 'discussion',
         options.kind === 'review' ? subjectId : null,
         options.title ?? 'Thread title',
-        options.inheritedAudience === false ? null : boardId,
+        GLOBAL_CONTEXT,
       ],
     );
     await db.admin.query(
@@ -125,7 +113,7 @@ async function thread(
         body,
         documentText(document),
         [subjectId],
-        boardId,
+        policyId,
         options.citations === undefined ? null : JSON.stringify(options.citations),
       ],
     );
@@ -175,7 +163,7 @@ test('subject thread listing is mounted as a subject read and conceals unknown o
   const operation = openApiDocument(app).paths['/v1/subjects/{id}/threads']?.get;
   expect(operation?.operationId).toBe('subject_threads.list');
   expect(operation?.['x-action']).toBe('subject:read');
-  for (const name of ['board', 'q', 'ratingQuestionId', 'stars', 'reviewTotal'])
+  for (const name of ['place', 'kind', 'q', 'ratingQuestionId', 'stars', 'reviewTotal'])
     expect(operation?.parameters).toContainEqual(expect.objectContaining({ name, in: 'query' }));
   expect(app.routes.filter((route) => route.path === '/v1/subjects/:id/threads')).toHaveLength(1);
 
@@ -191,7 +179,7 @@ test('subject thread listing is mounted as a subject read and conceals unknown o
   expect(empty.body).toMatchObject({
     threads: [],
     next: null,
-    entry: { state: 'not_selected', request: { subjectId: readable, placeId: GLOBAL_CONTEXT, kind: 'review' } },
+    entry: { state: 'current', request: { subjectId: readable, placeId: GLOBAL_CONTEXT, kind: 'review' } },
     context: {
       subject: { id: readable, label: null, source: { partition: subjectRoute >> 4 } },
       place: { kind: 'global', id: GLOBAL_CONTEXT },
@@ -224,68 +212,56 @@ test('subject thread listing is mounted as a subject read and conceals unknown o
     await invalid(path(readable, values));
 });
 
-test('explicit Subject Board entry requires the exact current Subject, place and purpose', async () => {
+test('Subject entry resolves its place and purpose without exposing or accepting private policy IDs', async () => {
   const subjectId = await subject();
-  const boardId = await board(subjectId);
-  const otherSubject = await subject();
-  const unrelatedBoard = await board(otherSubject);
-  const hiddenBoard = await board(subjectId, 'taken_down');
-  const firstThread = await thread(subjectId, boardId, { activityAt: '2026-10-27T02:00:00.000Z' });
-  await thread(subjectId, boardId, { activityAt: '2026-10-27T01:59:00.000Z' });
-
+  const policyId = await globalPolicy();
+  const first = await thread(subjectId, policyId, { activityAt: '2026-10-27T02:00:00.000Z' });
+  await thread(subjectId, policyId, { activityAt: '2026-10-27T01:59:00.000Z' });
   const query = { place: GLOBAL_CONTEXT, kind: 'discussion', limit: '1' };
-  const plain = await get(path(subjectId, query));
-  const selected = await get(path(subjectId, { ...query, board: boardId }));
-  expect(selected.response.status).toBe(200);
-  expect(selected.body.entry).toMatchObject({
+  const page = await get(path(subjectId, query));
+  expect(page.response.status, JSON.stringify(page.body)).toBe(200);
+  expect(page.body.entry).toMatchObject({
     state: 'current',
-    request: { subjectId, placeId: GLOBAL_CONTEXT, kind: 'discussion', selectedBoardId: boardId },
-    board: { id: boardId, realmId: null, purpose: 'discussion' },
+    request: { subjectId, placeId: GLOBAL_CONTEXT, kind: 'discussion' },
     actions: { createThread: 'sign-in' },
     observations: {
       subject: { partition: subjectRoute >> 4, epoch: expect.any(Number), position: expect.any(String) },
       place: { kind: 'global', id: GLOBAL_CONTEXT },
-      board: { initial: { position: expect.any(String) }, final: { position: expect.any(String) } },
+      policy: { initial: { position: expect.any(String) }, final: { position: expect.any(String) } },
       access: { initial: [expect.objectContaining({ position: expect.any(String) })] },
     },
   });
-  expect(selected.body.threads).toEqual(plain.body.threads);
-  expect(selected.body.threads[0].id).toBe(firstThread);
-  expect(selected.body.context).toEqual(plain.body.context);
-
-  for (const selectedBoard of [unrelatedBoard, hiddenBoard]) {
-    const concealed = await get(path(subjectId, { ...query, board: selectedBoard }));
-    expect(concealed.response.status).toBe(200);
-    expect(concealed.body.entry).toMatchObject({ state: 'concealed' });
-    expect(concealed.body.entry).not.toHaveProperty('board');
-    expect(concealed.body.threads).toEqual(plain.body.threads);
+  expect(page.body.threads[0].id).toBe(first);
+  expect(JSON.stringify(page.body.entry)).not.toContain(policyId);
+  expect(page.body.next).toBeString();
+  for (const board of [policyId, await globalPolicy('review'), newId(0x789a), 'not-an-id']) {
+    await invalid(path(subjectId, { ...query, board }));
+    await invalid(path(subjectId, { ...query, cursor: page.body.next, board }));
   }
-  const wrongPurpose = await get(path(subjectId, { place: GLOBAL_CONTEXT, kind: 'review', board: boardId }));
-  expect(wrongPurpose.body.entry).toMatchObject({ state: 'concealed' });
-  await invalid(path(subjectId, { ...query, board: 'not-a-content-id' }));
-  await invalid(path(subjectId, { ...query, cursor: plain.body.next, board: boardId }));
 });
 
 test('subject thread pages sort by activity, bind signed cursors, and skip hidden or out-of-place candidates', async () => {
   const subjectId = await subject();
-  const visibleBoard = await board(subjectId);
-  const hiddenBoard = await board(subjectId, 'taken_down');
+  const discussionPolicy = await globalPolicy();
   const otherPlace = newId(0x789a);
-  const topHidden = await thread(subjectId, visibleBoard, {
+  const topHidden = await thread(subjectId, discussionPolicy, {
     activityAt: '2026-10-27T00:04:00.000Z',
     visibility: 'taken_down',
   });
-  const containerHidden = await thread(subjectId, hiddenBoard, { activityAt: '2026-10-27T00:03:00.000Z' });
-  const outOfPlace = await thread(subjectId, visibleBoard, {
+  const openingHidden = await thread(subjectId, discussionPolicy, {
+    openingVisibility: 'taken_down',
+    activityAt: '2026-10-27T00:03:00.000Z',
+  });
+  const outOfPlace = await thread(subjectId, discussionPolicy, {
     activityAt: '2026-10-27T00:02:30.000Z',
     placeId: otherPlace,
   });
-  const review = await thread(subjectId, visibleBoard, {
+  const review = await thread(subjectId, await globalPolicy('review'), {
     activityAt: '2026-10-26T23:59:00.000Z',
     kind: 'review',
   });
-  const newest = await thread(subjectId, visibleBoard, { activityAt: '2026-10-27T00:01:00.000Z' });
-  const nextNewest = await thread(subjectId, visibleBoard, { activityAt: '2026-10-27T00:00:00.000Z' });
+  const newest = await thread(subjectId, discussionPolicy, { activityAt: '2026-10-27T00:01:00.000Z' });
+  const nextNewest = await thread(subjectId, discussionPolicy, { activityAt: '2026-10-27T00:00:00.000Z' });
 
   const first = await get(path(subjectId, { place: GLOBAL_CONTEXT, kind: 'discussion', limit: '1' }));
   expect(first.response.status).toBe(200);
@@ -322,7 +298,7 @@ test('subject thread pages sort by activity, bind signed cursors, and skip hidde
   expect(second.body.context).toEqual(first.body.context);
   expect(second.body.threads.map((value: { id: string }) => value.id)).toEqual([nextNewest]);
   expect(second.body.threads.map((value: { id: string }) => value.id)).not.toContain(topHidden);
-  expect(second.body.threads.map((value: { id: string }) => value.id)).not.toContain(containerHidden);
+  expect(second.body.threads.map((value: { id: string }) => value.id)).not.toContain(openingHidden);
   expect(second.body.threads.map((value: { id: string }) => value.id)).not.toContain(outOfPlace);
   expect(second.body.threads.map((value: { id: string }) => value.id)).not.toContain(review);
 
@@ -335,15 +311,15 @@ test('subject thread pages sort by activity, bind signed cursors, and skip hidde
 
 test('thread disclosure changes take effect before the next page is returned', async () => {
   const subjectId = await subject();
-  const boardId = await board(subjectId);
-  const firstId = await thread(subjectId, boardId, { activityAt: '2026-10-27T01:00:00.000Z' });
-  const secondId = await thread(subjectId, boardId, { activityAt: '2026-10-27T00:59:00.000Z' });
+  const policyId = await globalPolicy();
+  const firstId = await thread(subjectId, policyId, { activityAt: '2026-10-27T01:00:00.000Z' });
+  const secondId = await thread(subjectId, policyId, { activityAt: '2026-10-27T00:59:00.000Z' });
 
   const first = await get(path(subjectId, { place: GLOBAL_CONTEXT, kind: 'discussion', limit: '1' }));
   expect(first.body.threads.map((value: { id: string }) => value.id)).toEqual([firstId]);
   await db.admin.query(
-    `UPDATE content.board SET visibility='taken_down',security_revision=security_revision+1 WHERE route=$1 AND board_id=$2`,
-    [routeOf(boardId), boardId],
+    `UPDATE content.thread SET visibility='taken_down',security_revision=security_revision+1 WHERE route=$1 AND thread_id=$2`,
+    [threadRoute, secondId],
   );
   const next = await get(
     path(subjectId, { place: GLOBAL_CONTEXT, kind: 'discussion', limit: '1', cursor: first.body.next }),
@@ -354,14 +330,13 @@ test('thread disclosure changes take effect before the next page is returned', a
   expect(next.body.threads.map((value: { id: string }) => value.id)).not.toContain(secondId);
 });
 
-test('publication place reads remain independent of a retained audience on the same policy', async () => {
+test('withdrawing one thread conceals its revisions without hiding other threads in the same place', async () => {
   const subjectId = await subject();
-  const policyId = await board(subjectId);
+  const policyId = await globalPolicy();
   const direct = await thread(subjectId, policyId, {
     activityAt: '2026-10-27T01:00:00.000Z',
-    inheritedAudience: false,
   });
-  const inherited = await thread(subjectId, policyId, { activityAt: '2026-10-27T00:59:00.000Z' });
+  const withdrawn = await thread(subjectId, policyId, { activityAt: '2026-10-27T00:59:00.000Z' });
   const list = path(subjectId, { place: GLOBAL_CONTEXT, kind: 'discussion' });
   const revisionUrl = async (threadId: string) => {
     const result = await db.admin.query<{ post_id: string; revision_id: string }>(
@@ -372,18 +347,18 @@ test('publication place reads remain independent of a retained audience on the s
     return `/v1/posts/${revision.post_id}/revisions/${revision.revision_id}`;
   };
   const directRevision = await revisionUrl(direct);
-  const inheritedRevision = await revisionUrl(inherited);
+  const withdrawnRevision = await revisionUrl(withdrawn);
   const initial = await get(list);
   expect(initial.response.status, JSON.stringify(initial.body)).toBe(200);
   expect(initial.body.threads).toMatchObject([
-    { id: direct, placeId: GLOBAL_CONTEXT, audienceId: null },
-    { id: inherited, placeId: GLOBAL_CONTEXT, audienceId: policyId },
+    { id: direct, placeId: GLOBAL_CONTEXT },
+    { id: withdrawn, placeId: GLOBAL_CONTEXT },
   ]);
-  expect((await get(inheritedRevision)).response.status).toBe(200);
+  expect((await get(withdrawnRevision)).response.status).toBe(200);
 
   await db.admin.query(
-    "UPDATE content.board SET visibility='taken_down',security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
-    [routeOf(policyId), policyId],
+    "UPDATE content.thread SET visibility='taken_down',security_revision=security_revision+1 WHERE route=$1 AND thread_id=$2",
+    [threadRoute, withdrawn],
   );
 
   const current = await get(list);
@@ -391,25 +366,24 @@ test('publication place reads remain independent of a retained audience on the s
   expect(current.body.threads).toMatchObject([{ id: direct, placeId: GLOBAL_CONTEXT }]);
   const point = await get(`/v1/threads/${direct}`);
   expect(point.response.status).toBe(200);
-  expect(point.body.thread).toMatchObject({ id: direct, placeId: GLOBAL_CONTEXT, audienceId: null });
+  expect(point.body.thread).toMatchObject({ id: direct, placeId: GLOBAL_CONTEXT });
   expect((await get(directRevision)).response.status).toBe(200);
   const history = await get(directRevision.slice(0, directRevision.lastIndexOf('/')));
   expect(history.response.status, JSON.stringify(history.body)).toBe(200);
   expect(history.body.page).toMatchObject({
-    conversation: { id: direct, placeId: GLOBAL_CONTEXT, audienceId: null },
+    conversation: { id: direct, placeId: GLOBAL_CONTEXT },
     place: { kind: 'global', id: GLOBAL_CONTEXT },
-    board: null,
   });
-  expect((await get(`/v1/threads/${inherited}`)).response.status).toBe(404);
-  expect((await get(inheritedRevision)).response.status).toBe(404);
+  expect((await get(`/v1/threads/${withdrawn}`)).response.status).toBe(404);
+  expect((await get(withdrawnRevision)).response.status).toBe(404);
 });
 
 test('anonymous six-review previews use the production deadline and retain their continuation', async () => {
   const subjectId = await subject();
-  const boardId = await board(subjectId, 'published', null, 'reviews');
+  const policyId = await globalPolicy('review');
   const ids: string[] = [];
   for (let index = 0; index < 7; index++)
-    ids.push(await thread(subjectId, boardId, { kind: 'review', activityAt: `2026-10-27T01:00:0${6 - index}.000Z` }));
+    ids.push(await thread(subjectId, policyId, { kind: 'review', activityAt: `2026-10-27T01:00:0${6 - index}.000Z` }));
   const production = createKernel({ pool: db.pool, routeKey, tokens, receiptKeys: testReceiptKeys() });
   composeContentFeed();
   production.compile();
@@ -443,9 +417,7 @@ test('anonymous six-review previews use the production deadline and retain their
 
 test('review text and cited criteria retain the bounded Subject frontier and current disclosure', async () => {
   const subjectId = await subject();
-  const selectedBoard = await board(subjectId, 'published', null, 'reviews');
-  const otherBoard = await board(subjectId, 'published', null, 'reviews');
-  const privateBoard = await board(subjectId, 'taken_down', null, 'reviews');
+  const reviewPolicy = await globalPolicy('review');
   const ratingQuestionId = newId(0x2201);
   await db.admin.query(
     `INSERT INTO rating.question (id, revision, label, grain, minimum_units, maximum_units, step_units)
@@ -457,30 +429,29 @@ test('review text and cited criteria retain the bounded Subject frontier and cur
   const title = 'Café [afterword]';
   const standard = { questionId: STANDARD_QUESTION_ID, revision: 1, units: 10 };
   const criterion = { questionId: ratingQuestionId, revision: 1, units: 10 };
-  const add = (boardId: string, second: number, fields: Partial<Parameters<typeof thread>[2]>) =>
-    thread(subjectId, boardId, { kind, activityAt: `2026-10-27T02:00:0${second}.000Z`, title, ...fields });
-  const bodyOnly = await add(selectedBoard, 8, {
+  const add = (policyId: string, second: number, fields: Partial<Parameters<typeof thread>[2]>) =>
+    thread(subjectId, policyId, { kind, activityAt: `2026-10-27T02:00:0${second}.000Z`, title, ...fields });
+  const bodyOnly = await add(reviewPolicy, 8, {
     title: 'Another title',
     document: fromMarkdown('A **unique passage** >!concealed passage!< about an inlet.'),
     citations: [criterion],
   });
-  const concealedBoard = await add(privateBoard, 7, { citations: [criterion] });
-  const concealedOpening = await add(selectedBoard, 6, { openingVisibility: 'taken_down', citations: [criterion] });
-  await add(selectedBoard, 5, { citations: [standard] });
-  const match = await add(otherBoard, 4, { citations: [standard, criterion] });
+  const concealedThread = await add(reviewPolicy, 7, { visibility: 'taken_down', citations: [criterion] });
+  const concealedOpening = await add(reviewPolicy, 6, { openingVisibility: 'taken_down', citations: [criterion] });
+  await add(reviewPolicy, 5, { citations: [standard] });
+  const match = await add(reviewPolicy, 4, { citations: [standard, criterion] });
 
   const query = {
     place: GLOBAL_CONTEXT,
     kind,
     limit: '1',
-    board: selectedBoard,
     q: '  CAFÉ [  ',
     ratingQuestionId,
     reviewTotal: '1',
   };
   const first = await get(path(subjectId, query));
   expect(first.response.status).toBe(200);
-  expect(first.body).toMatchObject({ threads: [], next: expect.any(String), entry: { board: { id: selectedBoard } } });
+  expect(first.body).toMatchObject({ threads: [], next: expect.any(String), entry: { state: 'current' } });
   expect(first.body.reviewTotal).toEqual({ state: 'exact', value: 1 });
 
   const cursor = first.body.next as string;
@@ -500,7 +471,7 @@ test('review text and cited criteria retain the bounded Subject frontier and cur
   expect(body.response.status).toBe(200);
   expect(body.body.threads.map((row: { id: string }) => row.id)).toEqual([bodyOnly]);
   expect(body.body.reviewTotal).toEqual({ state: 'exact', value: 1 });
-  for (const hidden of ['concealed passage', 'passage about an inlet', concealedBoard, concealedOpening]) {
+  for (const hidden of ['concealed passage', 'passage about an inlet', concealedThread, concealedOpening]) {
     const result = await get(path(subjectId, { place: GLOBAL_CONTEXT, kind, q: hidden, reviewTotal: '1' }));
     expect(result.response.status).toBe(200);
     expect(result.body).toMatchObject({ threads: [], next: null, reviewTotal: { state: 'exact', value: 0 } });
@@ -514,8 +485,7 @@ test('review text and cited criteria retain the bounded Subject frontier and cur
 
 test('star bands read only disclosed standard citations and bind continuation', async () => {
   const subjectId = await subject();
-  const publicBoard = await board(subjectId, 'published', null, 'reviews');
-  const hiddenBoard = await board(subjectId, 'taken_down', null, 'reviews');
+  const reviewPolicy = await globalPolicy('review');
   const custom = newId(0x2201);
   await db.admin.query(
     `INSERT INTO rating.question (id, revision, label, grain, minimum_units, maximum_units, step_units)
@@ -524,15 +494,16 @@ test('star bands read only disclosed standard citations and bind continuation', 
   );
   const standard = (units: number) => ({ questionId: STANDARD_QUESTION_ID, units, revision: 7 });
   const customOnly = { questionId: custom, units: 16, revision: 3 };
-  const add = (second: number, citations?: ReviewVoteCitation[], boardId = publicBoard) =>
-    thread(subjectId, boardId, {
+  const add = (second: number, citations?: ReviewVoteCitation[], visibility = 'published') =>
+    thread(subjectId, reviewPolicy, {
+      visibility,
       kind: 'review',
       activityAt: `2026-10-27T02:30:0${second}.000Z`,
       title: 'Lantern',
       ...(citations ? { citations } : {}),
     });
 
-  await add(8, [standard(16)], hiddenBoard);
+  await add(8, [standard(16)], 'taken_down');
   const five = await add(7, [standard(17)]);
   await add(6, [customOnly]);
   await add(5);

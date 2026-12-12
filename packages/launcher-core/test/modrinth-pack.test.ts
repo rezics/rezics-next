@@ -1,8 +1,9 @@
 import { afterEach, expect, test } from 'bun:test';
+import { fixtureDirectories } from './fixtures/directories.ts';
 import { Buffer } from 'node:buffer';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { link, mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { PackResource } from '../src/plugins/modrinth-pack-format.ts';
@@ -11,8 +12,8 @@ import { ModrinthPacks } from '../src/plugins/modrinth-pack.ts';
 import { fileInfo, writeJson } from '../src/storage.ts';
 import { writeModrinthPack } from './fixtures/modrinth-pack.ts';
 
-const temporary = fileURLToPath(new URL('../.temp/', import.meta.url));
-const directories: string[] = [];
+const directories = fixtureDirectories('modrinth-pack-');
+afterEach(directories.cleanup);
 const dependencies = { minecraft: '1.21.1', 'fabric-loader': '0.16.14' };
 const cdn = 'https://cdn.modrinth.com/data/fixture/versions/1/';
 const original = 'original artifact';
@@ -46,9 +47,7 @@ async function archive(
 }
 
 async function setup() {
-  await mkdir(temporary, { recursive: true });
-  const directory = await mkdtemp(join(temporary, 'modrinth-pack-'));
-  directories.push(directory);
+  const directory = await directories.create();
   const instance = join(directory, 'instances', 'first');
   const game = join(instance, 'game');
   const peer = join(directory, 'instances', 'peer');
@@ -74,10 +73,6 @@ async function setup() {
 async function contents(root: string, path: string) {
   return readFile(join(root, path), 'utf8');
 }
-
-afterEach(async () => {
-  await Promise.all(directories.splice(0).map((path) => rm(path, { force: true, recursive: true })));
-});
 
 test('previews required files from verified manifests and rejects an outdated pack comparison', async () => {
   const { directory, instance, game, pack, responses, downloaded, put } = await setup();

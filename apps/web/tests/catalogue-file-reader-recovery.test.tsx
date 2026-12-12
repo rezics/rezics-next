@@ -299,7 +299,12 @@ test('current public return focus yields to connected visitor focus, interaction
       outside.blur();
       if (cancel === 'connected') outside.focus();
       await render(
-        createElement(CatalogueFileReader, { key: cancel, visit: visit(), currentHref: parsed.origin.returnHref }),
+        createElement(CatalogueFileReader, {
+          key: cancel,
+          visit: visit(),
+          readerSpoiler: 0,
+          currentHref: parsed.origin.returnHref,
+        }),
       );
       const heading = host.querySelector('[data-slot="catalogue-file-inspection"] h2');
       expect(heading).not.toBeNull();

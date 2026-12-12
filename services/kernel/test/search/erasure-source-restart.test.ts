@@ -50,9 +50,14 @@ test('the native Search consumer resumes from a cleared Source cursor only after
        ON CONFLICT (partition_no,account_id) DO UPDATE SET phase='source',frontier=EXCLUDED.frontier`,
       [home, accountId, barrier!.version, barrier!.at, stale],
     );
-    const source = createSubjectErasureSource({ pool, routeKey: testRouteKey(), access: f.native.access });
+    const source = createSubjectErasureSource({
+      pool,
+      routeKey: testRouteKey(),
+      access: f.native.access,
+      clock: () => new Date(),
+    });
     const context = () => ({ deadline: Date.now() + 5_000 });
-    const request = { barrier: barrier!, frontier: stale, inputLimit: 100, coalesceEmptyHomes: true };
+    const request = { barrier: barrier!, frontier: stale, inputLimit: 100, coalesceEmptyHomes: true as const };
     await admin.query(
       `INSERT INTO semantic.erasure_source_page(route,account_id,version,at,id,complete)
        VALUES ($1,$2,$3,$4,$5,false)`,

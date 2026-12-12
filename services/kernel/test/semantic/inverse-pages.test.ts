@@ -1,21 +1,18 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
-import pg from 'pg';
+import { beforeAll, expect, test } from 'bun:test';
 import { valueSchema, type Release } from '@rezics/definitions';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess, subjectIdentityEditor } from './real-access.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
+import { editorRequests } from './support/http.ts';
 
-const url = process.env.DATABASE_URL;
-if (!url) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(url);
-const admin = new pg.Pool({ connectionString: url, max: 2 });
-const access = await createRealAccess(admin, { editor: newId(32000) }, [
+const { pool, admin } = openSemanticTestDatabase();
+const accounts = { editor: newId(32000) };
+const access = await createRealAccess(admin, accounts, [
   'definitions:publish',
   'definitions:activate',
   'subject:create',
@@ -80,22 +77,7 @@ const release: Release = {
     'schema:datePublished': property('time', { iri: 'http://schema.org/datePublished' }),
   },
 };
-async function call(method: string, path: string, body?: unknown) {
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method,
-      headers: {
-        authorization: `Bearer ${access.bearer('editor')}`,
-        ...(body === undefined ? {} : { 'content-type': 'application/json', 'idempotency-key': `"${randomUUID()}"` }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    }),
-  );
-  const result = (await response.json()) as any;
-  if (response.status !== 200 && response.status !== 201)
-    throw new Error(`${method} ${path}: ${response.status} ${JSON.stringify(result)}`);
-  return result;
-}
+const call = editorRequests(kernel, accounts, access);
 const snak = (id: string, content: unknown) => ({ property: { id }, value: { type: 'value', content } });
 const statement = (id: string, content: unknown, qualifiers: unknown[] = []) => ({
   ...snak(id, content),
@@ -134,10 +116,6 @@ beforeAll(async () => {
   anchor = await create('Anchor', {}, 'ex:Person');
   roleA = await create('Role A', {}, 'ex:Person');
   roleB = await create('Role B', {}, 'ex:Person');
-});
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
 });
 
 test("an inverse page is ordered by the property's declared key and continues where it stopped", async () => {

@@ -350,7 +350,32 @@ test('the actual Members workflow fails closed before undeclared Source and rele
     const selectedEpisode = result.episodes[0];
     if (!selectedEpisode) throw new Error('The retained episode result is missing');
     expect(outcome.rows[0]!.result).toEqual(selectedEpisode);
-    expect(outcome.rows[0]!.result).toMatchObject({ kind: 'failure' });
+    // A settled failure cannot be rewritten, erased or made to authorize a continuation.
+    const identity = [episode.locator.route >> 4, episode.workflowId];
+    await expect(
+      native.db.admin.query(
+        `UPDATE core.operational_work_selection SET result='{"kind":"complete"}'
+       WHERE partition_no=$1 AND workflow_id=$2`,
+        identity,
+      ),
+    ).rejects.toThrow('selected operational association is immutable');
+    await expect(
+      native.db.admin.query(
+        'DELETE FROM core.operational_work_selection WHERE partition_no=$1 AND workflow_id=$2',
+        identity,
+      ),
+    ).rejects.toThrow('selected operational association is permanent');
+    await expect(
+      native.db.admin.query(
+        `INSERT INTO core.operational_work_selected_continuation
+         (partition_no, workflow_id, custody_id, parent_workflow_id, parent_function_id,
+          route, owner_account_id, collection_id, episode_id, sdk_input_digest, sdk_creator)
+       SELECT partition_no, $3, custody_id, workflow_id, function_id,
+              route, owner_account_id, collection_id, episode_id, original_digest, 'retry'
+       FROM core.operational_work_selection WHERE partition_no=$1 AND workflow_id=$2`,
+        [...identity, newId(episode.locator.route)],
+      ),
+    ).rejects.toThrow('selected continuation lacks atomic parent result');
   } finally {
     await worker.close();
   }

@@ -382,10 +382,33 @@ export async function deleteExpiredNoticesPage(pool: Pool, route: number, cutoff
   });
 }
 
+// A delivery that already observed the pre-deletion account must commit before
+// the final recipient cleanup. Later replays recheck eligibility under this lock.
+export async function lockReportNoticeRecipient(client: QueryClient, recipientId: string) {
+  await client.query("SELECT pg_advisory_xact_lock(hashtextextended('content.report-notice:' || $1::text, 0))", [
+    recipientId,
+  ]);
+}
+
+async function deleteReportDeliveryPage(client: QueryClient, route: number, recipientId: string, limit: number) {
+  if (limit === 0) return 0;
+  const deleted = await client.query(
+    `WITH page AS MATERIALIZED (
+       SELECT report_id FROM content.report_outcome_delivery
+       WHERE route=$1 AND recipient_id=$2 ORDER BY report_id LIMIT $3 FOR UPDATE
+     )
+     DELETE FROM content.report_outcome_delivery AS delivery USING page
+     WHERE delivery.route=$1 AND delivery.recipient_id=$2 AND delivery.report_id=page.report_id`,
+    [route, recipientId, limit],
+  );
+  return deleted.rowCount ?? 0;
+}
+
 /** Delete one recipient-index page for the account being erased. */
 export async function deleteAccountNoticePage(pool: Pool, accountId: string): Promise<number> {
   const route = requiredRoute(accountId, 'notice account');
   return withWritableNoticeRoute(pool, route, async (client) => {
+    await lockReportNoticeRecipient(client, accountId);
     const deleted = (
       await deleteAccountNoticePageSql.run(client, {
         route,
@@ -413,7 +436,9 @@ export async function deleteAccountNoticePage(pool: Pool, accountId: string): Pr
       NOTICE_PAGE_SIZE - deleted - finalized - watches,
     );
     const removed = deleted + finalized + watches + boards;
-    return removed + (await deleteAccountConversationMutes(client, route, accountId, NOTICE_PAGE_SIZE - removed));
+    const total =
+      removed + (await deleteAccountConversationMutes(client, route, accountId, NOTICE_PAGE_SIZE - removed));
+    return total + (await deleteReportDeliveryPage(client, route, accountId, NOTICE_PAGE_SIZE - total));
   });
 }
 
@@ -529,6 +554,7 @@ export async function eraseAccountNoticesPage(
   const route = requiredRoute(accountId, 'notice account');
   const cursor = readNoticeErasureCursor(after, accountId);
   return withWritableNoticeRoute(deps.pool, route, async (client) => {
+    if (cursor.stage === 'notices' && cursor.noticeAfter === null) await lockReportNoticeRecipient(client, accountId);
     if (cursor.stage === 'discussion-positions') {
       const result = await client.query(
         `WITH page AS MATERIALIZED (
@@ -560,7 +586,9 @@ export async function eraseAccountNoticesPage(
         [route, accountId, 50 - removed],
       );
       const total = removed + (lists.rowCount ?? 0);
-      const found = total + (await deleteAccountConversationMutes(client, route, accountId, 50 - total));
+      const removedWithMutes = total + (await deleteAccountConversationMutes(client, route, accountId, 50 - total));
+      const found =
+        removedWithMutes + (await deleteReportDeliveryPage(client, route, accountId, 50 - removedWithMutes));
       return { found, pending: found === 50 ? 1 : 0, next: found === 50 ? JSON.stringify(cursor) : null };
     }
     if (cursor.stage === 'board-watches') {

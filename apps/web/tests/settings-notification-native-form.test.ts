@@ -40,7 +40,7 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 
-function native(version: number, writable = true, includeDigest = false) {
+function native(version: number, writable = true, includeGeoSubscription = false) {
   return {
     spoilerLevel: 1,
     suitability: 'blur',
@@ -62,7 +62,9 @@ function native(version: number, writable = true, includeDigest = false) {
       version,
       kinds: [
         { kind: 'reply', optional: true, default: true, enabled: false },
-        ...(includeDigest ? [{ kind: 'digest', optional: true, default: false, enabled: false }] : []),
+        ...(includeGeoSubscription
+          ? [{ kind: 'geo_subscription', optional: true, default: false, enabled: false }]
+          : []),
         { kind: 'moderation_decision', optional: false, default: true, enabled: true },
       ],
       actions: writable ? [{ name: 'edit', expectedVersion: version }] : [],
@@ -102,7 +104,7 @@ async function recovery(response: Response) {
 
 test('form review retains every choice across missing kinds and denied advice before a deliberate whole-patch save', async () => {
   calls.length = 0;
-  const patch = { reply: false, digest: null };
+  const patch = { reply: false, geo_subscription: null };
   let current = native(9);
   respond = () => Response.json(current);
   let result = await recovery(await post(original('review', patch)));

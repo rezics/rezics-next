@@ -1,12 +1,25 @@
 import { expect, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { NativeCheckbox } from '../src/components/native-checkbox.tsx';
 
-const root = join(import.meta.dir, '..');
-const components = join(root, 'src', 'components');
-
-test('useFormValue is a hook beside the other hooks, not a component module', async () => {
-  expect(existsSync(join(components, 'form-value.tsx'))).toBe(false);
-  const hook = await import(join(root, 'src', 'hooks', 'use-form-value.tsx'));
-  expect(typeof hook.useFormValue).toBe('function');
+test('a checkbox outside its form keeps its label, submission fields and state before hydration', () => {
+  const html = renderToStaticMarkup(
+    createElement(NativeCheckbox, {
+      'aria-label': 'Fiction',
+      name: 'f.genre',
+      value: 'fiction',
+      form: 'facet-form',
+      defaultChecked: true,
+      disabled: true,
+    }),
+  );
+  const input = html.match(/<input\b[^>]*>/)?.[0];
+  expect(input).toContain('type="checkbox"');
+  expect(input).toContain('aria-label="Fiction"');
+  expect(input).toContain('form="facet-form"');
+  expect(input).toContain('name="f.genre"');
+  expect(input).toContain('value="fiction"');
+  expect(input).toContain('checked=""');
+  expect(input).toContain('disabled=""');
 });

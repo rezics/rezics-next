@@ -1,3 +1,4 @@
+import { steamResponse } from './steam-response.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -22,13 +23,16 @@ let providerCalls = 0;
 
 beforeAll(async () => {
   growth = await openGrowthDatabase();
-  const steamPlaytime = createSteamPlaytimeLookup('fixture-key', async () => {
-    providerCalls++;
-    expect(growth.pool.totalCount).toBe(growth.pool.idleCount);
-    await Bun.sleep(25);
-    expect(growth.pool.totalCount).toBe(growth.pool.idleCount);
-    return Response.json({ response: { games: [{ appid: 123, playtime_forever: 60 }] } });
-  });
+  const steamPlaytime = createSteamPlaytimeLookup(
+    'fixture-key',
+    steamResponse(async () => {
+      providerCalls++;
+      expect(growth.pool.totalCount).toBe(growth.pool.idleCount);
+      await Bun.sleep(25);
+      expect(growth.pool.totalCount).toBe(growth.pool.idleCount);
+      return Response.json({ response: { games: [{ appid: 123, playtime_forever: 60 }] } });
+    }),
+  );
   native = await createProfileEntryFixture({ projectLinks: false, pool: growth.pool, steamPlaytime });
   [owner, other] = await Promise.all([native.identity(scopes), native.identity(scopes)]);
 }, 120_000);

@@ -458,8 +458,8 @@ test('rank transport can release the normal lane only after outside-view owner r
   const reachedRank = Promise.withResolvers<void>();
   const search = createDiscoverySearch({
     ...f.config,
-    async resolve(request) {
-      const scope = await f.config.resolve(request);
+    async resolve() {
+      const scope = await f.config.resolve();
       return {
         ...scope,
         async observeOmittedKinds() {

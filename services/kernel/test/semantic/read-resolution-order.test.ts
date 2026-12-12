@@ -1,6 +1,5 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createAccess } from '../../src/access/index.ts';
 import { termDetailSql } from '../../src/semantic/term-detail-snapshot.ts';
@@ -36,6 +35,7 @@ import readPropertySources from '../../src/semantic/read-subject-property-source
 import readSummaries from '../../src/semantic/summaries-read.sql';
 import readPermissionTimeEmptyInverse from '../../src/access/permission-time-empty-inverse.sql';
 import readPermissionTime from '../../src/access/permission-time.sql';
+import { openSemanticTestDatabase } from './support/database.ts';
 
 const checkpointSql = readLinkCheckpoint['~standard'].query.text;
 const pendingMemberSql = readPendingMember['~standard'].query.text;
@@ -47,11 +47,7 @@ const partitionBatchSql = readPartitionBatch['~standard'].query.text;
 const referenceSql = readSubjectReference['~standard'].query.text;
 const summarySql = readSummaries['~standard'].query.text;
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 3 });
+const { pool, admin, databaseUrl } = openSemanticTestDatabase(3);
 const projection = linkProjection(pool);
 const tokens: KeyRing = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(29)]]) };
 const routeKey = new Uint8Array(32).fill(43);
@@ -79,11 +75,6 @@ beforeAll(async () => {
   await realAccess.grant(globalSubjectResource, 'writer', 'subject:merge');
   await realAccess.grant(globalSubjectResource, 'writer', 'statement:propose');
   await realAccess.grant({ route: 0, id: GLOBAL_CONTEXT }, 'moderator', 'moderation:hide');
-});
-
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
 });
 
 async function libraryActor(persona: keyof typeof accounts, authPool: typeof pool = pool): Promise<AccountActor> {

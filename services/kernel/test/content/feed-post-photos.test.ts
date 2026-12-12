@@ -11,9 +11,21 @@ function entry(id: string, mediaIds: string[], nodes: DocumentNode[]) {
     id,
     threadId: 'thread',
     revisionId: id + '-rev',
+    route: 1,
+    authorId: 'author',
+    parentId: null,
+    licence: 'CC0-1.0',
+    subjectIds: [],
+    boardId: 'publication-policy',
+    visibility: 'published',
+    securityRevision: '1',
+    createdAt: '2026-01-02T03:04:05.000Z',
+    revisedAt: null,
+    sha256: 'a'.repeat(64),
+    voteCitation: null,
     mediaIds,
     body: { ...body, doc: { type: 'doc', content: nodes } },
-  } as PostEntry;
+  } satisfies PostEntry;
 }
 const photo = (id: string): DocumentNode => ({ type: 'image', attrs: { src: id, alt: 'Caption ' + id } });
 const image = (id: string, containerId: string): DocumentImagePresentation => ({

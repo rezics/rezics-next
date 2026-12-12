@@ -393,7 +393,7 @@ test('a Discovery bulk waiting peer returns its grant without advancing either h
     },
     (result) => awaitRelayTransport(workers, () => result),
   );
-  const members = new Map([leaderHome, peerHome].map((home) => [home, admit(home)]));
+  const members = new Map<number, ReturnType<typeof admit>>([leaderHome, peerHome].map((home) => [home, admit(home)]));
   let prepared = 0;
   let refused = false;
   const group = startRelays(

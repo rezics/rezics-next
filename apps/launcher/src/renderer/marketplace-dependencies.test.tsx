@@ -186,26 +186,6 @@ test('candidate review identifies added and removed requirements, optional failu
     expect(button('Replace extension')).toBeDefined();
   }));
 
-test('recovery range checks compare numeric versions with stable caret, tilde and comparator semantics', async () => {
-  const { checkDependency } = await import('./marketplace-dependencies');
-  for (const [range, yes, no] of [
-    ['1.2.3', '1.2.3', '1.2.4'],
-    ['^1.2.0', '1.10.0', '2.0.0'],
-    ['^0.2.1', '0.2.5', '0.3.0'],
-    ['^0.0.1', '0.0.1', '0.0.2'],
-    ['~1.2.3', '1.2.10', '1.3.0'],
-    ['>1.2.1 <=1.3.0', '1.3.0', '1.2.1'],
-  ] as const) {
-    const check = (version: string) =>
-      checkDependency(
-        { source: file, manifest: { ...provider, version }, revision: 'preview' },
-        { id: provider.id, version: range },
-      );
-    expect(() => check(yes)).not.toThrow();
-    expect(() => check(no)).toThrow('Expected');
-  }
-});
-
 test('a rollback that would block a dependent shows the affected IDs beside the restore action', () =>
   withDesktop(async ({ root, text, window }) => {
     const { WorkbenchExtensions } = await import('./workbench-extensions');

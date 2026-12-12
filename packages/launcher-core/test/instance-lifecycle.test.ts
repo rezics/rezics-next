@@ -1,26 +1,24 @@
 import { afterEach, expect, test } from 'bun:test';
+import { fixtureDirectories } from './fixtures/directories.ts';
 import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
 import { createWriteStream, mkdirSync, readFileSync, statSync } from 'node:fs';
-import { link, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
-import { fileURLToPath } from 'node:url';
 import { ZipFile } from 'yazl';
 import { InstalledStore } from '../src/installed.ts';
 import { Instances, type MinecraftInstance } from '../src/instances.ts';
 import { ModrinthPacks } from '../src/plugins/modrinth-pack.ts';
 import { fileInfo, writeJson } from '../src/storage.ts';
 
-const temporary = fileURLToPath(new URL('../.temp/', import.meta.url));
-const directories: string[] = [];
+const directories = fixtureDirectories('instance-lifecycle-');
+afterEach(directories.cleanup);
 const selection = { version: '1.21.1', loader: 'fabric', fabricVersion: '0.16.14' } as const;
 const world = 'saves/Original world/level.dat';
 
 async function fixture() {
-  await mkdir(temporary, { recursive: true });
-  const directory = await mkdtemp(join(temporary, 'instance-lifecycle-'));
-  directories.push(directory);
+  const directory = await directories.create();
   const data = join(directory, 'launcher-data');
   return { directory, data, instances: new Instances(data) };
 }
@@ -56,10 +54,6 @@ async function packFixture(directory: string) {
   await output;
   return path;
 }
-
-afterEach(async () => {
-  await Promise.all(directories.splice(0).map((path) => rm(path, { force: true, recursive: true })));
-});
 
 test('preserves an instance destination created while a version copy was staging', async () => {
   const { data, instances } = await fixture();

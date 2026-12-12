@@ -1,3 +1,4 @@
+import { settingsMediaFailure } from '../src/settings/adapters/content';
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { idempotencyKeyOf } from '../../../services/kernel/src/http/request.ts';
@@ -267,7 +268,9 @@ test('the strict owner decoder preserves curated, saved dynamic and logical iden
   const wrongOwner = createKernelClient('https://kernel.example.test', {
     fetch: (async () => Response.json({ ...ownerPage([], null), ownerAccountId: 'someone-else' })) as typeof fetch,
   });
-  expect(await collectionPrivacyRead(() => readOwnedCollections(wrongOwner, request(), env, null))).toEqual({
+  expect(
+    await collectionPrivacyRead(() => readOwnedCollections(wrongOwner, request(), env, null), settingsMediaFailure),
+  ).toEqual({
     ok: false,
     reason: 'unavailable',
   });
@@ -299,7 +302,8 @@ test('A current native read refusal removes retained private Collection row deta
       }) as typeof fetch,
     });
     const pager = new CollectionPrivacyPager(
-      (cursor) => collectionPrivacyRead(() => readOwnedCollections(client, request(), env, cursor)),
+      (cursor) =>
+        collectionPrivacyRead(() => readOwnedCollections(client, request(), env, cursor), settingsMediaFailure),
       settingsAmbient,
     );
     await pager.load();
@@ -319,9 +323,7 @@ test('A current native read refusal removes retained private Collection row deta
       'opaque+/cursor==',
       denied ? null : 'opaque+/cursor==',
     ]);
-    expect(pager.snapshot().collections.map((row) => row.id)).toEqual(
-      denied ? [refreshed.id] : [original.id, refreshed.id],
-    );
+    expect(pager.snapshot().collections.map((row) => row.id)).toEqual([refreshed.id]);
     expect(pager.snapshot()).toMatchObject({ loaded: true, next: null, failure: null });
   }
   let nativeReads = 0;
@@ -333,10 +335,16 @@ test('A current native read refusal removes retained private Collection row deta
   });
   const signedOutRequest = () => new Request('https://site.example.test/en/settings');
   expect(
-    await collectionPrivacyRead(() => readOwnedCollections(signedOutClient, signedOutRequest(), env, null)),
+    await collectionPrivacyRead(
+      () => readOwnedCollections(signedOutClient, signedOutRequest(), env, null),
+      settingsMediaFailure,
+    ),
   ).toEqual({ ok: false, reason: 'forbidden' });
   expect(
-    await collectionPrivacyRead(() => reloadOwnedCollection(signedOutClient, signedOutRequest(), env, original.id)),
+    await collectionPrivacyRead(
+      () => reloadOwnedCollection(signedOutClient, signedOutRequest(), env, original.id),
+      settingsMediaFailure,
+    ),
   ).toEqual({ ok: false, reason: 'forbidden' });
   expect(nativeReads).toBe(0);
 });
@@ -371,7 +379,8 @@ test('native row read refusal withholds presentation without resolving or replac
               ? { ok: false, reason: 'unavailable' }
               : { ok: true, collection: { ...original, visibility: 'public', revision: 8 } };
           },
-          read: (id) => collectionPrivacyRead(() => reloadOwnedCollection(client, request(), env, id)),
+          read: (id) =>
+            collectionPrivacyRead(() => reloadOwnedCollection(client, request(), env, id), settingsMediaFailure),
         },
         settingsAmbient,
       );
@@ -381,9 +390,9 @@ test('native row read refusal withholds presentation without resolving or replac
       if (recovery === 'reload') await editor.reload();
       else await editor.retry();
       expect(editor.snapshot()).toMatchObject({
-        current: original,
+        current: null,
         desired: 'unlisted',
-        phase: 'uncertain',
+        phase: recovery === 'reload' ? 'uncertain' : 'readback',
         failure: reason,
         readRefusal: reason,
       });
@@ -398,17 +407,26 @@ test('native row read refusal withholds presentation without resolving or replac
 
       response = () => Response.json({ code: 'dependency_unavailable' }, { status: 503 });
       await editor.reload();
-      expect(editor.snapshot()).toMatchObject({ readRefusal: reason, phase: 'uncertain', failure: 'unavailable' });
+      expect(editor.snapshot()).toMatchObject({
+        readRefusal: reason,
+        phase: recovery === 'reload' ? 'uncertain' : 'readback',
+        failure: 'unavailable',
+      });
       expect(editor.snapshot().attempt).toBe(attempt);
       // Neither a different row nor an impossible same-version observation can reopen presentation.
       for (const value of [
         { ...original, id: 'other-row', revision: 9 },
-        { ...original, visibility: 'public' },
+        collection(original.id, 'Inconsistent title', 'public', original.revision),
         { ...original, revision: 6 },
       ]) {
         response = () => Response.json({ collection: value });
         await editor.reload();
-        expect(editor.snapshot()).toMatchObject({ readRefusal: reason, phase: 'uncertain', desired: 'unlisted' });
+        expect(editor.snapshot()).toMatchObject({
+          current: null,
+          readRefusal: reason,
+          phase: recovery === 'reload' ? 'uncertain' : 'readback',
+          desired: 'unlisted',
+        });
         expect(editor.snapshot().attempt).toBe(attempt);
       }
       const current: OwnedCollection = {
@@ -424,10 +442,10 @@ test('native row read refusal withholds presentation without resolving or replac
       await editor.reload();
       expect(editor.snapshot()).toMatchObject({
         current,
-        desired: 'public',
-        phase: 'idle',
+        desired: 'unlisted',
+        phase: recovery === 'reload' ? 'uncertain' : 'review',
         readRefusal: null,
-        attempt: null,
+        attempt: recovery === 'reload' ? attempt : null,
         failure: undefined,
       });
     }
@@ -537,10 +555,15 @@ test('native Collection privacy failures retain actual retry metadata across pag
       reason: 'unavailable',
       failure: { status, code, retryable: true, requestId: 'native-request', retryAfter },
     };
-    expect(await collectionPrivacyRead(() => readOwnedCollections(client, request(), env, 'exact+/cursor=='))).toEqual(
-      expected,
-    );
-    expect(await collectionPrivacyRead(() => reloadOwnedCollection(client, request(), env, 'c1'))).toEqual(expected);
+    expect(
+      await collectionPrivacyRead(
+        () => readOwnedCollections(client, request(), env, 'exact+/cursor=='),
+        settingsMediaFailure,
+      ),
+    ).toEqual(expected);
+    expect(
+      await collectionPrivacyRead(() => reloadOwnedCollection(client, request(), env, 'c1'), settingsMediaFailure),
+    ).toEqual(expected);
     expect(
       await changeCollectionVisibility(client, request('POST'), env, {
         collectionId: 'c1',
@@ -552,7 +575,7 @@ test('native Collection privacy failures retain actual retry metadata across pag
     expect(calls).toHaveLength(3);
     expect(calls.every((call) => call.headers.get('authorization') === 'Bearer page-token')).toBe(true);
     expect(new URL(calls[0]!.url).searchParams.get('cursor')).toBe('exact+/cursor==');
-    expect(calls[2]!.headers.get('idempotency-key')).toBe('123e4567-e89b-42d3-a456-426614174000');
+    expect(idempotencyKeyOf(calls[2]!.headers.get('idempotency-key'))).toBe('123e4567-e89b-42d3-a456-426614174000');
     expect(await calls[2]!.json()).toEqual({ revision: 7, visibility: 'private' });
   }
 });
@@ -587,20 +610,29 @@ test('thrown native problems retain metadata and invalid, past or absent retry h
     expect(
       await collectionPrivacyRead(async () => {
         throw error;
-      }),
+      }, settingsMediaFailure),
     ).toEqual({ ok: false, reason: 'unavailable', failure });
-    const client = createKernelClient('https://kernel.example.test', {
-      fetch: (async () => {
-        throw error;
-      }) as typeof fetch,
-    });
-    expect(
-      await changeCollectionVisibility(client, request('POST'), env, {
-        collectionId: 'c1',
-        revision: 7,
-        visibility: 'private',
-        idempotencyKey: '123e4567-e89b-42d3-a456-426614174000',
+    // Inject the classified exception at the adapter boundary. Transport failures have no native problem.
+    const client = {
+      collections: () => ({
+        patch: async () => {
+          throw error;
+        },
       }),
+    } as unknown as ReturnType<typeof createKernelClient>;
+    expect(
+      await changeCollectionVisibility(
+        client,
+        request('POST'),
+        env,
+        {
+          collectionId: 'c1',
+          revision: 7,
+          visibility: 'private',
+          idempotencyKey: '123e4567-e89b-42d3-a456-426614174000',
+        },
+        settingsMediaFailure,
+      ),
     ).toEqual({ ok: false, reason: 'unavailable', failure });
     expect(preferenceRetryDeadline(failure.retryAfter, now)).toBe(
       retryAfter === '9' ? now + 9000 : retryAfter === 'Sat, 31 Oct 2026 11:00:12 GMT' ? now + 12000 : 0,
@@ -609,6 +641,8 @@ test('thrown native problems retain metadata and invalid, past or absent retry h
 });
 
 test('Respect native retry delays during Collection privacy recovery without weakening native identity, exact recovery or draft invariants', async () => {
+  let now = Date.parse('2026-10-31T11:00:00Z');
+  const settingsAmbient = createBrowserSettingsAmbient({ now: () => now });
   const first = collection('first', 'First collection', 'public');
   const second = collection('second', 'Second collection', 'public');
   const originalFailure = { status: 429, code: 'rate_limited', retryAfter: '17' };
@@ -663,10 +697,11 @@ test('Respect native retry delays during Collection privacy recovery without wea
   expect(other.snapshot()).toMatchObject({ phase: 'saved', nativeFailure: undefined });
   expect(commands).toHaveLength(1);
   expect(reads).toBe(0);
-  const now = Date.parse('2026-10-31T11:00:00Z');
   expect(preferenceRetryDeadline(editor.snapshot().nativeFailure?.retryAfter, now)).toBe(now + 17_000);
   expect(preferenceRetryDeadline(pager.snapshot().nativeFailure?.retryAfter, now)).toBe(now + 47_000);
-  // The component's canonical hook enables these deliberate actions only after its own delay expires.
+  await editor.retry();
+  expect(commands).toHaveLength(1);
+  now += 17_000;
   await editor.retry();
   expect(editor.snapshot()).toMatchObject({
     nativeFailure: readbackFailure,
@@ -681,7 +716,11 @@ test('Respect native retry delays during Collection privacy recovery without wea
   expect(editor.snapshot().nativeFailure).toBe(readbackFailure);
   expect(commands).toHaveLength(2);
   await editor.retry();
-  expect(commands[2]).toBe(attempt);
+  await editor.reload();
+  expect(reads).toBe(1);
+  now += 31_000;
+  await editor.reload();
+  expect(commands).toHaveLength(2);
   expect(editor.snapshot()).toMatchObject({
     phase: 'review',
     attempt: null,
@@ -696,6 +735,8 @@ test('Respect native retry delays during Collection privacy recovery without wea
 });
 
 test('Recover the Collection privacy list from a rejected cursor with original request/privacy/recovery bounds intact', async () => {
+  let now = 0;
+  const settingsAmbient = createBrowserSettingsAmbient({ now: () => now });
   const calls: Request[] = [];
   const original = collection('old-page', 'Old private page', 'private');
   const current = collection('current-page', 'Current native page', 'unlisted', 11);
@@ -714,7 +755,7 @@ test('Recover the Collection privacy list from a rejected cursor with original r
     }) as typeof fetch,
   });
   const pager = new CollectionPrivacyPager(
-    (next) => collectionPrivacyRead(() => readOwnedCollections(client, request(), env, next)),
+    (next) => collectionPrivacyRead(() => readOwnedCollections(client, request(), env, next), settingsMediaFailure),
     settingsAmbient,
   );
   await pager.load();
@@ -735,6 +776,9 @@ test('Recover the Collection privacy list from a rejected cursor with original r
     nativeFailure: { status: 503, retryAfter: '17', requestId: 'refresh-failure' },
   });
   expect(calls).toHaveLength(4);
+  await pager.load();
+  expect(calls).toHaveLength(4);
+  now += 17_000;
   await pager.load(); // Deliberate retry of the failed refresh uses null, not the old continuation.
   expect(pager.snapshot()).toMatchObject({
     collections: [expect.objectContaining({ id: current.id })],
@@ -753,7 +797,9 @@ test('Recover the Collection privacy list from a rejected cursor with original r
   ]);
   for (const call of calls) {
     expect(call.method).toBe('GET');
-    expect(new URL(call.url).pathname).toBe('/v1/accounts/alice/collections');
+    expect(new URL(call.url).pathname).toBe('/v1/collections');
+    expect(new URL(call.url).searchParams.get('curatorAccountId')).toBe('alice');
+    expect(new URL(call.url).searchParams.get('ownerManagement')).toBe('true');
     expect(new URL(call.url).searchParams.get('limit')).toBe('20');
     expect(call.headers.get('authorization')).toBe('Bearer page-token');
   }

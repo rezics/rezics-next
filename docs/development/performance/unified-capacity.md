@@ -584,6 +584,93 @@ Reproduce the counterfactual with `python3 models/home_pages.py`. Supply the
 four-arm artifacts directory to recover the separate lock samples and the total
 installed index bytes of the home table at both ends.
 
+#### Wider spacing does not reliably improve visits
+
+In A `mxkjqzyh-78da3090`, the [four restored copies](models/layout_writers.csv)
+used the same native History path, projection, publishers and 4,096 homes.
+Each received 900 Detail, 180 Search and 120 Create offers over 20 s. These
+are **45/9/6 per second**, well below the separate 750/150/100 control.
+Point and change plans retained the primary index. Main fork sizes include
+internal blocks. The observations cover neither exact leaf occupancy nor the
+specific blocks used by any conflicting transaction.
+
+| Fill / blocks | Detail / Search / Create on time | Within 100 ms | Create late / failed | Create 40001 | Normal ms per timely birth | CPU s / peak MiB / WAL MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 90 / 14 | 899 / 44 / 116 | 886 / 0 / 61 | 0 / 4 | 242 | 260 | 18.3 / 729 / 86 |
+| 10 / 110 | 899 / 68 / 112 | 841 / 0 / 41 | 0 / 8 | 257 | 384 | 20.2 / 751 / 77 |
+| 10 / 110 | 899 / 63 / 114 | 864 / 0 / 59 | 0 / 6 | 182 | 298 | 19.6 / 701 / 72 |
+| 90 / 14 | 899 / 56 / 99 | 678 / 0 / 28 | 1 / 20 | 412 | 778 | 21.6 / 714 / 113 |
+
+Each Detail remainder was late. [Search](models/layout_routes.csv) had
+1 / 1 / 0 / 0 late and 135 / 111 / 117 / 124 failed originals. Its complete
+successes increased in both directions, but none met 100 ms. [Both publishers](models/layout_stages.csv)
+caught up with every durable birth by the end, including the one late success.
+The [lock samples](models/layout_homes.csv) give lower bounds of 6/20, 4/20,
+4/20 and 12/19 for shared pages. The last arm missed one sample. The index
+grew 7.86 times. Create retries and cost changed sign on reversal. Reject the
+layout change. Keep [resource samples](models/layout_resources.csv) and the
+[publication and Search intervals](models/layout_births.csv) with their own arms.
+
+##### Who detects the retry?
+
+The [native error census](models/layout_conflicts.csv) found 1,093 Create
+serialization failures on 480 original opportunities. A command can retry
+several times. The server named an adjacent transaction in 373 cases. Of
+those, 169 matched a certified Create, 20 matched a worker sample, two
+only matched the HTTP process and 182 remained unmatched. The other 720
+reports have no named peer. A match identifies neither the other edge of
+a dependency nor the responsible table.
+
+For a request, intersect each interval from entry or the previous detection
+through the next detection with its held Normal permits. The disjoint
+intervals total 136.52 of 184.07 permit-seconds across the four runs.
+[The exposure screen](models/layout_exposure.csv) prices each category at
+full and half recovery and keeps the worse direction. Dimensions overlap.
+Removing every interval attributed to a certified Create would recover at
+most 4.74% on the denser pair and 10.46% on the wider pair by that measure.
+This is an optimistic charge. A successful retry still has to do the work.
+
+Count [other detections](models/layout_victims.csv) separately. HTTP phase is
+by original listener start, worker phase by detection. Search saw 160, including
+133 in the source-change repair trigger. Workers saw 4,064, of which 3,320
+were outside arrivals. Across worker phases 1,082 detections occurred in the
+freshness-home trigger and 356 in deferred position retention. Check advances
+and effective writes independently before changing any trigger. For readers,
+time the rank samples around one Search and distinguish advancing unrelated
+work from actual changes to eligibility, order or projection completeness.
+
+Reproduce with the four writer directories in A/B/Br/Ar order using the
+[command reducers](shared-subject-journeys.md#can-a-reader-find-a-book-as-soon-as-the-catalogue-appears).
+Pass the frozen run directory to `writer_conflicts.py RUN --out DIRECTORY`.
+It verifies the source manifest, listener reconciliation, both transaction
+observers, plan choice and physical size contrast. It releases counts and
+schema labels only. No actor, transaction or row identifiers are necessary.
+
+##### Which Search requests retried?
+
+[Match](models/search_probe_attribution.py) a scheduled first or second page
+to a distinct listener interval with the same status, allowing 1 ms at each
+end of the issuer interval. Keep all 720 first pages and 491 issued second
+pages. The 229 absent second pages remain charged to the original visit.
+[A complete matching](models/layout_search.csv) exists in every arm. That
+leaves exactly 55 additional listener calls after the start, equal to the
+recorded post-create visibility polls. Matching alone does not identify a
+specific call. Exclude a callback from scheduled traffic only when **no**
+same-status issuer interval can contain it.
+
+All 160 Search serialization failures occurred in six such callbacks, five
+HTTP 200 and one HTTP 503. The minimum required clock expansion was over
+350 ms in every affected arm. These six polls consumed 5,867 of 56,693
+in-window Search submissions, including 353 witness and 199 installation
+attempts. The polling cost is real interference. Removing every one of
+those retries would not directly recover any scheduled Search. Price prefix
+work separately under the same freshness, replay and placement rules. Keep
+the ordinary first-page readiness and subsequent restart losses visible.
+
+Run `python3 search_probe_attribution.py RUN --out DIRECTORY` with the same
+frozen input as the writer census. The clock argument depends on a common
+host. A cross-host run needs independent synchronization bounds.
+
 ### When two search attempts see a pending copy
 
 A visitor searches for *海風航誌*, turns the page and opens the first returned Book.

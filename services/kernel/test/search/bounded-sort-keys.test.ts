@@ -365,8 +365,8 @@ test('each physical writer retains only ambiguous native identities supported by
   delete historical.mappings._meta.match_atom_format;
   delete historical.mappings.properties.match_atoms;
   const expected = [
-    { field: 'title', language: 'en', value: 'Harbor' },
-    { field: 'alias', language: 'fr', value: 'Harbor' },
+    { field: 'title' as const, language: 'en', value: 'Harbor' },
+    { field: 'alias' as const, language: 'fr', value: 'Harbor' },
   ];
   try {
     for (const [name, mapping, attributed] of [

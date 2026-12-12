@@ -1,23 +1,19 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import canonicalize from 'canonicalize';
-import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { documentVersion, normalizeDocument, serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { readAuthoredField } from '../../src/content/authored-fields.ts';
 import { readImportedField } from '../../src/content/imported-fields.ts';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { createRealAccess } from './real-access.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const actions = ['subject:create', 'subject:read', 'statement:propose', 'subject:batch_write'];
 const access = await createRealAccess(admin, { editor: newId(0x5100) }, actions);
 const kernel = createKernel({
@@ -84,10 +80,6 @@ let ingredients: ReturnType<typeof statement>[];
 beforeAll(async () => {
   expect(await bootstrapRelease(pool, bundledRelease)).toBe(bundledDigest);
   for (const action of actions) await access.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', action);
-});
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
 });
 
 async function structuredRecipe() {

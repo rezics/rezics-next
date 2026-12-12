@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { act, StrictMode, type RefObject } from 'react';
 import type { VerificationConfig } from '../src/report/turnstile';
 
-// UNRUN: the real lazy Verification component with only the configured script and vendor API supplied by the test.
+// Exercise the real lazy Verification component with only the configured script and vendor API supplied by the test.
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
@@ -142,8 +142,9 @@ beforeEach(() => {
   scriptsLoaded = [];
   const append = window.document.head.appendChild.bind(window.document.head);
   window.document.head.appendChild = ((node: Node) => {
-    const result = append(node);
-    return result;
+    // Keep script delivery under test control, including load and error order.
+    if (node instanceof window.HTMLScriptElement) node.type = 'application/x-test-script';
+    return append(node);
   }) as typeof window.document.head.appendChild;
 });
 

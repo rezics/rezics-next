@@ -164,7 +164,7 @@ test('all response families detach nested identity and profile values from later
         if (summary.value.author) Reflect.set(summary.value.author, 'displayName', 'Changed');
         break;
       case 'realm':
-        if (summary.value.realm) Reflect.set(summary.value.realm, 'title', 'Changed');
+        if ('realm' in summary.value && summary.value.realm) Reflect.set(summary.value.realm, 'title', 'Changed');
         break;
     }
   }

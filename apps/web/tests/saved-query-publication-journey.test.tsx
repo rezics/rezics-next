@@ -135,7 +135,7 @@ test('generated publishSelected keeps revision, unique IDs, credentials and key'
   expect(calls).toHaveLength(1);
   expect(new URL(calls[0]!.url).pathname).toBe('/v1/collections/saved-dynamic:publishSelected');
   expect(calls[0]!.headers.get('authorization')).toBe('Bearer owner-token');
-  expect(calls[0]!.headers.get('idempotency-key')).toBe(key);
+  expect(calls[0]!.headers.get('idempotency-key')).toBe(JSON.stringify(key));
   expect(await calls[0]!.json()).toEqual({ revision: 7, subjectIds: [] });
 });
 
@@ -173,7 +173,13 @@ test('generated owner directory retains a sparse frontier and retries the attemp
     },
   });
   const address = { cursor: 'attempted+/frontier==', layout: 'previews' as const };
-  const read = () => loadMineCollectionsPage(client, write(), sessionEnv, address);
+  const read = () =>
+    loadMineCollectionsPage(
+      client,
+      new Request('https://site.test/en/library/collections', { headers: { cookie: write().headers.get('cookie')! } }),
+      sessionEnv,
+      address,
+    );
   expect(await read()).toMatchObject({ state: 'loaded', collections: [], next: 'sparse+/next==' });
   unavailable = true;
   expect(await read()).toMatchObject({ state: 'unavailable', collections: [], next: null });

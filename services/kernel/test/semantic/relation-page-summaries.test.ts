@@ -475,7 +475,7 @@ for (const { name, withCards, scales } of [
         ),
       }),
     );
-    expect(report.samples.map((sample) => sample.scale)).toEqual(scales);
+    expect(report.samples.map((sample) => sample.scale)).toEqual([...scales]);
     expect(new Set(pageSources.map((id) => partitionOf(routeOf(id)!))).size).toBe(4);
   });
 }

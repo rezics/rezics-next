@@ -432,7 +432,7 @@ test('an admitted tester trades earned credit once after a partial fill, cancell
   const recovered = await work.claimFill(fillId);
   if (recovered.kind !== 'ok') throw new Error(`Claim takeover failed: ${recovered.kind}`);
   expect(await work.settleFill(fillId, oldClaim.value.token)).toEqual({ kind: 'stale_claim' });
-  const result = { kind: 'ok', value: { operationId: fillId } };
+  const result = { kind: 'ok' as const, value: { operationId: fillId } };
   expect(await work.settleFill(fillId, recovered.value.token)).toEqual(result);
   expect(await work.settleFill(fillId, recovered.value.token)).toEqual(result);
   expect(await work.readyFills()).toEqual({ kind: 'ok', value: [] });

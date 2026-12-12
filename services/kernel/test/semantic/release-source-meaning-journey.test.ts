@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import type { HttpResponse, Statement, StatementInput, Subject } from '../../../../specs/semantic-driver.ts';
 import {
   createReleasedDiscoveryFixture,
@@ -177,16 +178,16 @@ test('sourced release status, directed release targets and episode kinds keep th
       .sort(),
   ).toEqual([mainStory.id, special.id].sort());
 
-  const book = await fixture.createSubject('schema:Book', 'Work-only holder');
+  const person = await fixture.createSubject('schema:Person', 'Non-work holder');
   const wrongHolder = await fixture.request(
     'alice',
     'POST',
-    `/v1/subjects/${book.id}/candidates`,
+    `/v1/subjects/${person.id}/candidates`,
     { statement: discoveryStatement('schema:creativeWorkStatus', inDevelopment.id) },
     discoveryKey(),
   );
   expect(wrongHolder.status, JSON.stringify(wrongHolder.body)).toBeGreaterThanOrEqual(400);
-  expect(facts(subject(await fixture.read(book)), 'schema:creativeWorkStatus')).toEqual([]);
+  expect(facts(subject(await fixture.read(person)), 'schema:creativeWorkStatus')).toEqual([]);
 
   const wrongQualifier = discoveryStatement('schema:exampleOfWork', work.id);
   wrongQualifier.qualifiers = [snak('schema:position', '1')];
@@ -224,13 +225,22 @@ test('sourced release status, directed release targets and episode kinds keep th
   };
   const editorPage = ok(await fixture.request('alice', 'POST', '/v1/pages:read', { target: { subject: current.id } }));
   expect(editorPage.subject).toBe(current.id);
-  expect(editorPage.viewer).toEqual({ kind: 'account', account: fixture.personas.alice.accountId });
+  expect(editorPage.viewer).toEqual({
+    state: 'account',
+    account: fixture.personas.alice.accountId,
+    context: GLOBAL_CONTEXT,
+    actions: { statementPropose: 'allowed' },
+  });
   expect(['ready', 'withheld', 'unavailable', 'denied']).toContain(actionStatus(editorPage));
   expect(editorPage.reads).toBeDefined();
   const readerPage = ok(
     await fixture.request('anonymous', 'POST', '/v1/pages:read', { target: { subject: current.id } }),
   );
-  expect(readerPage.viewer).toEqual({ kind: 'anonymous' });
+  expect(readerPage.viewer).toEqual({
+    state: 'anonymous',
+    context: GLOBAL_CONTEXT,
+    actions: { statementPropose: 'denied' },
+  });
   expect(['ready', 'withheld', 'unavailable', 'denied']).toContain(actionStatus(readerPage));
   expect(readerPage.actions).not.toEqual(editorPage.actions);
   expect(readerPage.subject).toBe(current.id);

@@ -1,18 +1,17 @@
 import { afterEach, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { fixtureDirectories } from './fixtures/directories.ts';
+import { readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { probeJavaRuntime } from '../src/java-runtime.ts';
 
 const posixTest = test.skipIf(process.platform === 'win32');
-const tempRoot = join(import.meta.dir, '../../../.temp');
-const directories: string[] = [];
+const directories = fixtureDirectories('java-runtime-');
+afterEach(directories.cleanup);
 const architecture = process.arch === 'x64' ? 'amd64' : process.arch === 'arm64' ? 'aarch64' : process.arch;
 
 async function fixture(script: string, mode = 0o755) {
-  await mkdir(tempRoot, { recursive: true });
-  const directory = await mkdtemp(join(tempRoot, 'java-runtime-'));
-  directories.push(directory);
+  const directory = await directories.create();
   const file = join(directory, 'java');
   await writeFile(file, `#!/bin/sh\n${script}\n`, { mode });
   return { directory, file };
@@ -21,10 +20,6 @@ async function fixture(script: string, mode = 0o755) {
 function metadata(version: string, arch = architecture): string {
   return `printf 'Property settings:\\r\\n    java.version = ${version}\\r\\n    os.arch = ${arch}\\r\\n' >&2`;
 }
-
-afterEach(async () => {
-  await Promise.all(directories.splice(0).map((path) => rm(path, { recursive: true, force: true })));
-});
 
 posixTest(
   'probes a canonical executable without Java environment overrides and reads modern and legacy versions',

@@ -1,7 +1,6 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import pg, { type PoolClient, type QueryConfig, type QueryResult } from 'pg';
-import { createPool } from '../../src/database/pool.ts';
+import type { PoolClient, QueryConfig, QueryResult } from 'pg';
 import { readPartition } from '../../src/partition/partition.ts';
 import { withRequestDeadline } from '../../src/request/deadline.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -12,21 +11,15 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createSubject, readItemTypes, updateSubjectIdentity } from '../../src/semantic/subject.ts';
 import { createRealAccess, subjectIdentityEditor } from './real-access.ts';
 import { readItemIdentityVersion } from '../../src/semantic/item-identity.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const editor = await createRealAccess(admin, { editor: '019a1b2c-3d4e-7f00-8a00-beef00000001' }, ['subject:create']);
 const release = { digest: bundledDigest, release: bundledRelease };
 
 beforeAll(async () => {
   await bootstrapRelease(pool, bundledRelease);
   await editor.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'subject:create');
-});
-
-afterAll(async () => {
-  await Promise.all([pool.end(), admin.end()]);
 });
 
 async function person(label: string, route = 34112): Promise<string> {

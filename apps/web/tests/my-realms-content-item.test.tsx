@@ -1,9 +1,16 @@
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from '@tanstack/react-router';
 import { m } from '../src/paraglide/messages.js';
-import { deLocalizeUrl, localizeUrl, setLocale } from '../src/paraglide/runtime.js';
+import { deLocalizeUrl, localizeUrl, overwriteGetLocale, getLocale } from '../src/paraglide/runtime.js';
 import { MyRealmsPageView } from '../src/community/my-realms-page';
 import type { MyRealmsPage } from '../src/community/realm-page-model';
 import type { MyRealmsNativeItem } from '../src/community/my-realms-current/contract';
@@ -49,19 +56,30 @@ const page: MyRealmsPage = {
   next: cursor,
 };
 
-async function renderPage(locale: Locale) {
-  await setLocale(locale, { reload: false });
-  const root = createRootRoute({ component: () => createElement(MyRealmsPageView, { page }) });
-  const router = createRouter({
-    routeTree: root,
-    history: createMemoryHistory({ initialEntries: [`/${locale}/realms`] }),
-    rewrite: {
-      input: ({ url }) => deLocalizeUrl(url).href,
-      output: ({ url }) => localizeUrl(url).href,
-    },
-  });
-  await router.load();
-  return renderToString(createElement(RouterProvider, { router }));
+async function renderPage(locale: Locale, source: MyRealmsPage = page) {
+  const previous = getLocale;
+  overwriteGetLocale(() => locale);
+  try {
+    const root = createRootRoute({ component: Outlet });
+    const route = createRoute({
+      getParentRoute: () => root,
+      path: '/realms',
+      component: () => createElement(MyRealmsPageView, { page: source }),
+    });
+    const router = createRouter({
+      routeTree: root.addChildren([route]),
+      isServer: true,
+      history: createMemoryHistory({ initialEntries: [`/${locale}/realms`] }),
+      rewrite: {
+        input: ({ url }) => deLocalizeUrl(url).href,
+        output: ({ url }) => localizeUrl(url, { locale }).href,
+      },
+    });
+    await router.load();
+    return renderToString(createElement(RouterProvider, { router }));
+  } finally {
+    overwriteGetLocale(previous);
+  }
 }
 
 function listItems(markup: string) {
@@ -127,10 +145,7 @@ test('My Realms keeps a terminal empty page distinct from an empty sparse page',
     [empty, m.realms_empty({}, { locale: 'en' }), m.realm_list_details_sparse_page_empty({}, { locale: 'en' })],
     [sparse, m.realm_list_details_sparse_page_empty({}, { locale: 'en' }), m.realms_empty({}, { locale: 'en' })],
   ] as const) {
-    const root = createRootRoute({ component: () => createElement(MyRealmsPageView, { page: value }) });
-    const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/en/realms'] }) });
-    await router.load();
-    const markup = renderToString(createElement(RouterProvider, { router }));
+    const markup = await renderPage('en', value);
     expect(markup).toContain(expected);
     expect(markup).not.toContain(absent);
   }

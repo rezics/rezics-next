@@ -26,7 +26,7 @@ test('closed ordering API imports the canonical native ordinal key and raw row c
   type Order = ReturnType<typeof createSearchScopeOrder>;
   type ScopedObservations = Omit<
     ReturnType<typeof createIdentityScopedObservations>,
-    'advanceFrozenLibrarySourceRetirement'
+    'advanceFrozenLibrarySourceRetirement' | 'advanceTerminalEverythingRetirement'
   >;
   expectTypeOf<Parameters<Order['rawOrdinal']>[1]>().toEqualTypeOf<NativeOrdinalKey | null>();
   expectTypeOf<Awaited<ReturnType<Order['rawOrdinal']>>>().toEqualTypeOf<RawOrdinalCollectionPrefix>();
@@ -87,7 +87,7 @@ test('native leaves cap remaining raw keys at 101 and never infer them from ID c
   expect(work.leafBudget()).toBeNull();
 });
 
-test('the actual missing native leaf remains unknown through NOT and returns no invented evidence', async () => {
+test('a native leaf without witness capacity remains unknown through NOT and returns no invented evidence', async () => {
   const forbiddenPool = new Proxy({} as Pool, {
     get() {
       throw new Error('Native producer performed unexpected I/O');
@@ -98,7 +98,8 @@ test('the actual missing native leaf remains unknown through NOT and returns no 
       throw new Error('Missing producer inspected authority');
     },
   });
-  const work = new ScopeWork(scopeAllowance(256, 'root'));
+  const allocation = scopeAllowance(256, 'root');
+  const work = new ScopeWork({ ...allocation, remaining: { ...allocation.remaining, witnessKeys: 0 } });
   const result = await evaluateScopeSubjects({
     pool: forbiddenPool,
     options,

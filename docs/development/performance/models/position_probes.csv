@@ -1,0 +1,9 @@
+clone,delta,opened,callbacks,markers,delegated,checked,inserted,missed,errors,sqlMs,sqlMaxMs,commandsMs,commits,paired,plain,repairs,replayed,aborted,mismatched,sql40001,sql40P01,additional_callbacks,returned_without_confirmed_pair
+1-control,present,66,71,71,0,0,0,0,0,0,0,1402.85,66,0,66,0,0,0,0,0,0,5,0
+1-control,removed,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+2-inline,present,66,73,73,0,73,73,0,0,52.662,1.624,1229.618,66,66,0,0,0,0,0,0,0,7,7
+2-inline,removed,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+3-inline,present,66,71,71,0,71,71,0,0,52.946,1.98,1306.054,66,66,0,0,0,0,0,0,0,5,5
+3-inline,removed,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+4-control,present,66,71,71,0,0,0,0,0,0,0,1469.088,66,0,66,0,0,0,0,0,0,5,0
+4-control,removed,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0

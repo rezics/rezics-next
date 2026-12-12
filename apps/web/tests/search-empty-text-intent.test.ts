@@ -6,20 +6,24 @@ import { discoverySearchHref, searchLoaderDeps, searchParams } from '../src/sear
 import { discoveryRequest } from '../src/search/search-request';
 import { readSearchOutcome } from '../src/search/search-recovery';
 
-test('empty/default controls browse Realms; every explicit result predicate starts search', () => {
+test('empty controls browse Realms while explicit predicates start search and invalid input stays correctable', () => {
   for (const input of [{}, { q: '', sort: '', language: [], kinds: [] }]) {
     const state = searchLoaderDeps(v.parse(searchParams, input));
     expect(hasResultSearchIntent(state)).toBe(false);
     expect(isRealmDiscoverySearch(state)).toBe(true);
   }
+  for (const input of [{ q: ' ' }, { filter: '{}' }]) {
+    const state = searchLoaderDeps(v.parse(searchParams, input));
+    expect(state.invalidInput?.key).toBe(Object.keys(input)[0]);
+    expect(isRealmDiscoverySearch(state)).toBe(false);
+  }
   for (const input of [
     { sort: 'rating' },
     { language: ['ja', 'en'] },
-    { q: ' ' },
     { type: 'schema:Book' },
     { cursor: 'opaque' },
     { kinds: ['account'] },
-    { filter: '{}' },
+    { filter: '{"type":{"in":["schema:Book"]}}' },
     { condition: '{"type":{"in":["schema:Book"]}}' },
     { 'f.schema:genre': ['fiction'] },
     { 'r.schema:wordCount': '{"gte":10}' },
@@ -34,7 +38,7 @@ test('empty-text controls retain bounded native requests, ordered languages and 
   for (const input of [{ sort: 'rating' }, { language: ['ja', 'zh-Hant', 'en'] }]) {
     const state = searchLoaderDeps(v.parse(searchParams, input));
     const request = discoveryRequest(state, ['en']);
-    expect(request).toMatchObject({ limit: 100, languages: state.languages ?? ['en'] });
+    expect(request).toMatchObject({ limit: 10, kindPage: { limit: 8 }, languages: state.languages ?? ['en'] });
     expect(request.text).toBeUndefined();
     expect(request.sort).toBe(state.sort);
     const href = new URL(discoverySearchHref('en', { ...state, cursor: 'next+/=' }), 'https://rezics.test');

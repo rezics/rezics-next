@@ -11,7 +11,7 @@ import { arcStreams } from '../src/features/catalogue/story-arc-reader/model';
 
 test('directed arc memberships retain native order, distinct slots, qualifiers and sources without target hydration', async () => {
   const fixture = arcExample();
-  const page = await fixture.read();
+  const page = await fixture.read({ ...arcAddress, stream: 'inverse:rezics:storyArc' });
   if (!page.ok || !page.stream) throw new Error('Expected admitted arc');
   expect(page.stream.key).toBe('inverse:rezics:storyArc');
   expect(page.rows.map((row) => row.holder)).toEqual([workId, otherWorkId]);

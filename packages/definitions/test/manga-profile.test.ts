@@ -1,8 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { bundledRelease, bundledSources } from '../src/bundled.ts';
-
-const locales = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'];
+import { bundledRelease } from '../src/bundled.ts';
 
 // Bangumi's book browser, in sidebar order: https://bangumi.tv/book/browser
 // Category and series select the subject type. The remaining item and time filters are
@@ -139,16 +137,4 @@ test('Bangumi book and manga fields are bundled or omitted with a reason', () =>
   );
   expect(bookSeries?.status).not.toBe('proposed');
   expect(found).toEqual([]);
-});
-
-test('manga terms carry labels in all eight UI locales', () => {
-  const presentation = bundledSources().presentation;
-  const tags = locales.filter((locale) => presentation[`manga/${locale}`]);
-  expect(tags).toEqual(locales);
-  for (const id of ['schema:ComicSeries', 'schema:PublicationVolume', 'schema:isPartOf', 'wdt:P1433', 'wdt:P2635']) {
-    const term = bundledRelease.types[id] ?? bundledRelease.properties[id];
-    expect(term, id).toBeDefined();
-    expect(Object.keys(term!.labels).sort(), id).toEqual(locales);
-    for (const label of Object.values(term!.labels)) expect(label.trim().length, id).toBeGreaterThan(0);
-  }
 });

@@ -1,19 +1,17 @@
 import type { LocalGameSettingsPatch } from '@rezics/launcher-contract';
 import { afterEach, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
+import { fixtureDirectories } from './fixtures/directories.ts';
+import { mkdir, readFile, realpath, rename, writeFile } from 'node:fs/promises';
 import { join, parse } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { createLauncher } from '../src/index.ts';
 import { Instances } from '../src/instances.ts';
 import { createLocalGamePlugin } from '../src/plugins/local-game-plugin.ts';
 
-const temp = fileURLToPath(new URL('../../../.temp/', import.meta.url));
-const directories: string[] = [];
+const directories = fixtureDirectories('local-game-');
+afterEach(directories.cleanup);
 
 async function fixture() {
-  await mkdir(temp, { recursive: true });
-  const root = await realpath(await mkdtemp(join(temp, 'local-game-')));
-  directories.push(root);
+  const root = await realpath(await directories.create());
   const dataDir = join(root, 'profile');
   const launcher = createLauncher({
     dataDir,
@@ -35,10 +33,6 @@ async function fixture() {
   const settings = () => launcher.readLocalGameSettings(instance.id);
   return { launcher, store: new Instances(dataDir), dataDir, root, game, executable, instance, settings };
 }
-
-afterEach(async () => {
-  for (const path of directories.splice(0)) await rm(path, { recursive: true, force: true });
-});
 
 test('rename keeps the Subject, backup and unrelated stored fields and rejects a stale draft', async () => {
   const { launcher, store, instance, game, settings } = await fixture();

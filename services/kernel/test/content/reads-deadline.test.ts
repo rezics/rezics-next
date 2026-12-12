@@ -24,7 +24,7 @@ function connection(run: (sql: string) => Promise<unknown> = async () => ({ rows
       statements.push(sql);
       return sql.includes('FROM core.partition')
         ? Promise.resolve({
-            rows: [{ partitionNo, node: 'local', writeState: 'active', movedTo: null, epoch: 4, position: '27' }],
+            rows: [[String(partitionNo), 'local', 'active', null, '4', '27']],
           })
         : run(sql);
     }) as PoolClient['query'],

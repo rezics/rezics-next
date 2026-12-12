@@ -91,7 +91,7 @@ test('shared route errors preserve native failures, conceal missing targets and 
       error: { problem: { status: 503 }, headers: { 'retry-after': '7', 'x-private-cause': 'secret' } },
     },
   ]);
-  expect(unavailable).toEqual({ status: 503, closed: false, missing: false, retryAfter: '7' });
+  expect(unavailable).toEqual({ status: 503, closed: false, missing: false, unavailable: false, retryAfter: '7' });
   for (const status of [200, 302, 600, NaN]) {
     expect(routeFailure([root, { status: 'error', error: { status } }])?.status).toBe(500);
   }

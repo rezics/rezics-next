@@ -99,6 +99,7 @@ test('a stale writable receipt cannot restore edit authority after the viewer re
   const owner = new SettingsSessionOwner(client, identity.csrfToken, identity.subject);
   const release = owner.mount();
   let current = true;
+  let reads = 0;
   const input = readingMutation(
     {
       spoilerLevel: 0,
@@ -124,16 +125,24 @@ test('a stale writable receipt cannot restore edit authority after the viewer re
       };
     },
     async read(): Promise<SettingsPage> {
+      reads++;
       throw new Error('stale read');
     },
   };
-  const result = await sendReading(io, input, false, () => 0, settingsAmbient.timer);
-  expect(result.kind).toBe('confirmed');
+  const result = await sendReading(
+    io,
+    input,
+    false,
+    () => 0,
+    settingsAmbient.timer,
+    () => owner.readCurrent(),
+  );
+  expect(result.kind).toBe('confirmed-read-failed');
+  expect(reads).toBe(0);
   expect(current).toBe(false);
+  if (result.kind !== 'confirmed-read-failed') throw new Error('Missing stale receipt');
+  expect(ownerMayChangeReading(result.receipt.advice)).toBe(true);
   expect(owner.isCurrent()).toBe(false);
-  expect(
-    ownerMayChangeReading(result.kind === 'confirmed' ? result.preferences.advice : undefined) && owner.isCurrent(),
-  ).toBe(false);
   release();
   client.clear();
 });

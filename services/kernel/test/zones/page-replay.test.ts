@@ -172,27 +172,27 @@ test('a configured Members cursor replays page B after a Subject visit and keeps
   const site = await fixture(['Replay A', 'Replay B', 'Replay C']);
   const [a, b, c] = site.ids;
   const first = await site.window();
-  expect(first.ids).toEqual([a]);
+  expect(first.ids).toEqual([a!]);
   expect(first.next).toEqual(expect.any(String));
   const second = await site.window(first.next!);
-  expect(second.ids).toEqual([b]);
+  expect(second.ids).toEqual([b!]);
   expect(second.next).toEqual(expect.any(String));
   const visit = await site.visit(b!);
   expect(visit.status, JSON.stringify(visit.body)).toBe(200);
   expect(visit.body.subject).toBe(b!);
   expect(await site.window(first.next!)).toEqual(second);
   expect(await site.window(first.next!)).toEqual(second);
-  expect(await site.window(second.next!)).toEqual({ ids: [c], next: null });
+  expect(await site.window(second.next!)).toEqual({ ids: [c!], next: null });
 }, 120_000);
 
 test('terminal replay keeps page B and rechecks both the source and Zone grants', async () => {
   const site = await fixture(['Terminal A', 'Terminal B']);
   const [a, b] = site.ids;
   const first = await site.window();
-  expect(first.ids).toEqual([a]);
+  expect(first.ids).toEqual([a!]);
   expect(first.next).toEqual(expect.any(String));
   const second = await site.window(first.next!);
-  expect(second).toEqual({ ids: [b], next: null });
+  expect(second).toEqual({ ids: [b!], next: null });
   expect(await site.window(first.next!)).toEqual(second);
 
   expect((await site.revokeSource()).status).toBe(200);

@@ -1,0 +1,5 @@
+arm,interval_ms,sampled_ms,max_gap_ms,cpu_s,cores,peak_mib,cluster_wal_mib
+writerA,20000,19925,161,18.267,0.917,729.12,86.04
+writerB,20000,19850,162,20.194,1.017,751.18,76.92
+writerBr,20000,19904,135,19.6,0.985,701.4,72.07
+writerAr,20000,19910,164,21.56,1.083,714.46,112.66

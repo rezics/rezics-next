@@ -307,7 +307,7 @@ test('an admitted account finds a recipient, transfers exact units once and each
   const match = await lookUp(nativeReceiverHandle.toUpperCase());
   expect(match.status).toBe(200);
   expect(match.headers.get('cache-control')).toBe('private, no-store');
-  const recipient = (await match.json()) as { id: string };
+  const recipient = (await match.json()) as { id: string; handle: string; displayName: string };
   expect(recipient).toEqual({ id: nativeReceiver, handle: nativeReceiverHandle, displayName: 'Native Receiver' });
   expect((await lookUp(nativeReceiverHandle, ordinaryToken)).status).toBe(403);
   expect((await lookUp(nativeSenderHandle, nativeReceiverToken)).status).toBe(403);
@@ -322,7 +322,7 @@ test('an admitted account finds a recipient, transfers exact units once and each
   const send = (amount?: string) => request(transferPath, nativeSenderToken, recipient.id, nativeApp, amount);
   const transfer = await send();
   expect(transfer.status).toBe(200);
-  const receipt = (await transfer.json()) as { transactionId: string };
+  const receipt = (await transfer.json()) as { operationId: string; transactionId: string };
   expect(receipt).toEqual({ operationId: 'economy-transfer', transactionId: expect.any(String) });
   const replay = await send();
   expect(replay.status).toBe(200);

@@ -171,10 +171,12 @@ test('a failed foreign batch keeps the origin pending and replay uses only the n
     events: [{ type: 'com.rezics.definitions.activated.v1', data: { digest: release, head: 1 } }],
   }));
   const checkpoint = async () =>
-    (await pool.query('SELECT position::text FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=$2', [
-      consumer,
-      partition,
-    ])).rows;
+    (
+      await pool.query('SELECT position::text FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=$2', [
+        consumer,
+        partition,
+      ])
+    ).rows;
   try {
     await expect(relay.run(partition)).rejects.toThrow('Foreign batch unavailable');
     expect(await checkpoint()).toEqual([{ position: '0' }]);
@@ -258,7 +260,7 @@ test('Discovery checkpoints an identity-writer notification without applying a p
     expect(projected).toEqual([mixed]);
     expect(await relay.run(partition)).toMatchObject({ status: 'read', position: nextEffect, envelopes: 1 });
     expect(staleReleases).toEqual([release, release]);
-    expect(projected).toEqual([mixed, nextEffect]);
+    expect(projected).toEqual([mixed, nextEffect!]);
   } finally {
     await pool.query('DELETE FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=$2', [
       consumer,

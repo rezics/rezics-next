@@ -1,10 +1,9 @@
 import type { ExtensionManifest } from '@rezics/launcher-contract';
 import { afterEach, expect, test } from 'bun:test';
-import { createWriteStream } from 'node:fs';
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { writeResourceZip } from './fixtures/minecraft-resources.ts';
+import { fixtureDirectories } from './fixtures/directories.ts';
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { pipeline } from 'node:stream/promises';
-import { ZipFile } from 'yazl';
 import { Workbench } from '../src/extensions/workbench.ts';
 import { Instances } from '../src/instances.ts';
 import { GameLibraryStore } from '../src/library.ts';
@@ -85,16 +84,11 @@ const tools: ExtensionManifest = {
   },
 };
 
-const roots: string[] = [];
-afterEach(async () => {
-  for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
-});
+const directories = fixtureDirectories('dependency-activation-');
+afterEach(directories.cleanup);
 
 async function fixture() {
-  const parent = join(import.meta.dir, '../../../.temp');
-  await mkdir(parent, { recursive: true });
-  const root = await mkdtemp(join(parent, 'dependency-activation-'));
-  roots.push(root);
+  const root = await directories.create();
   const profile = join(root, 'profile');
   const game = join(root, 'orbit');
   await mkdir(game);
@@ -245,10 +239,7 @@ test('transitive upgrades and suspension invalidate real import approvals for ga
   await mkdir(join(mcGame, 'mods'), { recursive: true });
   await writeFile(join(mcGame, 'mods', 'wardrobe.jar'), fabricModJar('wardrobe', '1.0.0'));
   const zip = join(root, 'Costume.zip');
-  const archive = new ZipFile();
-  archive.addBuffer(Buffer.from('{}'), 'costumes/blue.json');
-  archive.end();
-  await pipeline(archive.outputStream, createWriteStream(zip));
+  await writeResourceZip(zip, { 'costumes/blue.json': '{}' });
   const signal = new AbortController().signal;
   async function review() {
     const mods = await Promise.all(

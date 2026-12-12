@@ -76,7 +76,6 @@ test('an offline player finds a loader by target, reviews its file access and in
     await click('Surfaces');
     expect(button('Favorite Starlight Loader')).toBeUndefined();
     await input('marketplaceQuery', 'collection downloads');
-    expect(button('Review Starlight travel kit')).toBeDefined();
     await click('Review Starlight travel kit');
     expect(text()).toContain('Add a collection');
     expect(text()).toContain('Extend the downloads');

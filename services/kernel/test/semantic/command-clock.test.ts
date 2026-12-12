@@ -1,19 +1,15 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { BatchCommand, Source } from '@rezics/definitions/bulk';
-import pg from 'pg';
 import { installResourceRoleCatalogue, resolveResourceRoles } from '../../src/access/resource-roles.ts';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { activeRelease, bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { contextTarget } from '../../src/semantic/context.ts';
 import { createRealAccess } from './real-access.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const accounts = {
   configuredWriter: '019a1b2c-3d4e-7f00-8a00-1a0000000071',
   realTimeWriter: '019a1b2c-3d4e-7f00-8a00-1a0000000072',
@@ -83,10 +79,6 @@ beforeAll(async () => {
   }
   await realAccess.grant({ route: 0, id: GLOBAL_CONTEXT }, 'seedWriter', 'subject:create');
   await bootstrapRelease(pool, bundledRelease);
-});
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
 });
 
 async function call(

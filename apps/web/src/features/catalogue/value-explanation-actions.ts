@@ -22,6 +22,17 @@ export const loadValueExplanation = createServerFn({ method: 'POST', strict: fal
     )
       return { kind: 'denied' };
     const client = kernelClient(data.locale);
+    if (data.realm !== undefined) {
+      if (data.expectedReader === undefined) return { kind: 'denied' };
+      const { readRealmValue } = await import('./value-explanation-realm');
+      return readRealmValue(
+        client,
+        data,
+        authorization ?? undefined,
+        loadReader(client, request, env as Partial<import('../../session/client').SessionEnv>),
+        request.signal,
+      );
+    }
     return readValueExplanation(client, data, {
       ...(authorization ? { authorization } : {}),
       ...(data.expectedReader !== undefined && {

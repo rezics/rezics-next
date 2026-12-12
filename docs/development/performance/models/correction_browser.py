@@ -64,7 +64,9 @@ def decode(log):
         else:
             key = row['phase'], row['step'], row['view']['phone'], row['view']['member']
             table = slots if tag == 'slot' else visits
-            check(key in SLOTS and key not in table and row['supported'] is (row['step'] != 'local-value'))
+            check(plan is not None)
+            supported = row['step'] != 'local-value' or plan.get('localExplanation') is True
+            check(key in SLOTS and key not in table and row['supported'] is supported)
             check(type(row['ok']) is bool)
             if tag == 'visit':
                 check(row['stage'] in ('document', 'explanation', 'reader', 'complete') and valid(row['elapsed']))
@@ -76,6 +78,9 @@ def decode(log):
                               for k in ('started', 'aborted', 'pending', 'lost', 'missing', 'unfinished')))
                     check(row['aborted'] + row['pending'] <= row['started'])
                     check(row['lost'] + row['missing'] + row['unfinished'] <= row['unread'])
+                    if 'snapshotRestarts' in row:
+                        check(all(type(row[k]) is int and row[k] >= 0 for k in ('snapshotRestarts', 'unattributed')))
+                        check(not row['ok'] or row['unattributed'] == 0)
                     if row['ok']:
                         check(row['quiet'] and not row['pending'])
                 if row['ok']:
@@ -97,7 +102,7 @@ def decode(log):
     for key, row in slots.items():
         check(row['issued'] or key not in visits)
         check(row['ok'] is visits.get(key, {}).get('ok', False))
-    return visits, slots, requests, total
+    return visits, slots, requests, total, bool(plan and plan.get('localExplanation') is True)
 
 
 def commands(requests):
@@ -107,12 +112,12 @@ def commands(requests):
                    matched_http=int(r.get('actual') == expected), elapsed_ms=round(r['ms'], 3) if r else None)
 
 
-def details(visits, slots):
+def details(visits, slots, local):
     for key in SLOTS:
         phase, step, phone, member = key
         visit = visits.get(key, {})
         slot = slots.get(key, {})
-        gap = step == 'local-value'
+        gap = step == 'local-value' and not local
         ok = bool(slot.get('ok') and visit.get('ok'))
         yield dict(phase=phase, step=step, device='phone' if phone else 'desktop',
                    viewer='member' if member else 'guest', supported=int(not gap),
@@ -124,7 +129,8 @@ def details(visits, slots):
                    bodies=visit.get('bodies'), exposed=visit.get('exposed'), unread=visit.get('unread'),
                    drain_ms=visit.get('drainMs'), client_started=visit.get('started'), aborted=visit.get('aborted'),
                    client_open=visit.get('pending'), lost=visit.get('lost'), missing=visit.get('missing'),
-                   unfinished=visit.get('unfinished'),
+                   unfinished=visit.get('unfinished'), snapshot_restarts=visit.get('snapshotRestarts'),
+                   unattributed=visit.get('unattributed'),
                    dom_leak=int(visit['domLeak']) if visit else None)
 
 
@@ -140,7 +146,8 @@ def groups(rows, total):
                     timely250=sum(ms <= 250 for ms in times), **timings(times, len(group)),
                     **{k: sum(r[k] for r in group) if all(r[k] is not None for r in group) else None
                        for k in ('requests', 'refused', 'pending', 'bodies', 'exposed', 'unread', 'dom_leak',
-                                 'drain_ms', 'client_started', 'aborted', 'client_open', 'lost', 'missing', 'unfinished')},
+                                 'drain_ms', 'client_started', 'aborted', 'client_open', 'lost', 'missing', 'unfinished',
+                                 'snapshot_restarts', 'unattributed')},
                     all_requests=total['total'] if total and phase == 'all' else None,
                     all_pending=total['pending'] if total and phase == 'all' else None,
                     all_refused=total['refused'] if total and phase == 'all' else None,
@@ -156,8 +163,8 @@ if __name__ == '__main__':
     parser.add_argument('log', type=Path)
     parser.add_argument('--table', choices=['summary', 'visits', 'commands'], default='summary')
     args = parser.parse_args()
-    visits, slots, requests, total = decode(args.log)
-    rows = list(details(visits, slots))
+    visits, slots, requests, total, local = decode(args.log)
+    rows = list(details(visits, slots, local))
     if args.table == 'commands':
         rows = list(commands(requests))
     elif args.table == 'summary':

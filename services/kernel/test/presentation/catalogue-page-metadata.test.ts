@@ -113,6 +113,7 @@ test('agent metadata follows the selected release and type without sharing respo
     return release === bundledRelease && digest === bundledDigest;
   });
   const expected = cataloguePageMetadata(bundledRelease, bundledDigest, type);
+  if (!expected) throw new Error('The bundled release lacks person metadata');
   const first = read(bundledRelease, bundledDigest, type)!;
   expect(first).toEqual(expected);
   first.definitions!.types[type]!.labels.en = 'Only this response';

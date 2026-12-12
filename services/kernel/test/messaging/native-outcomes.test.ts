@@ -92,6 +92,7 @@ test('native direct request, outsider denial, commit order, offline replay and s
     const direct = { accountId: target, body: 'First, privately', clientMessageId: crypto.randomUUID() };
     await request(ada, `${base}/direct?accountId=${target}`, 404);
     const opened = await request<Conversation>(ada, `${base}/direct`, 200, 'POST', direct);
+    if (!opened.initialMessageId) throw new Error('Missing initial direct message');
     const path = `${base}/${opened.id}`;
     expect(opened).toMatchObject({ state: 'pending', membership: 'active', initialMessageId: expect.any(String) });
     expect(await request(ada, `${base}/direct`, 200, 'POST', direct)).toMatchObject({
@@ -233,6 +234,7 @@ test('the Account terminal point redacts history before bounded native cleanup',
     await grant(recipient);
     const original = { accountId: recipient, body: 'Private authored text', clientMessageId: crypto.randomUUID() };
     const started = await request<Conversation>(departing, `${base}/direct`, 200, 'POST', original);
+    if (!started.initialMessageId) throw new Error('Missing initial direct message');
     const path = `${base}/${started.id}`;
     const invite = await request<Conversation>(bea, path);
     await request(bea, `${path}/accept`, 200, 'POST', { membershipId: invite.membershipId });

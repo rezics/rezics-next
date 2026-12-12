@@ -396,6 +396,7 @@ type Counts = ReturnType<typeof observe>;
 
 function paid(rows: readonly NativeKernelRequest[], f: Fixture, chapter: Chapter, version: string) {
   const cost = {
+    openingHead: 0, closingHead: 0, openingPinned: 0, closingPinned: 0,
     all: 0, catalogue: 0, title: 0, metadata: 0, exactBody: 0, otherBody: 0, previous: 0, next: 0,
     path: 0, languages: 0, privateRead: 0, ownerRead: 0, writes: 0, unexpectedActor: 0, outstanding: 0, refusals: 0,
   };
@@ -416,6 +417,20 @@ function paid(rows: readonly NativeKernelRequest[], f: Fixture, chapter: Chapter
     if (pathname === base) {
       cost.catalogue++;
       if (query.get('includeTitle') === '1') cost.title++;
+      if (row.method === 'GET' && row.responseStatus === 200 && query.get('kind') === 'publication' &&
+          !query.has('includeTitle')) {
+        // Bracket the exact body in the ordered request ledger. Exclude loader
+        // descriptors before occurrence admission and control traffic before the path.
+        const opening = cost.metadata > 0 && cost.exactBody === 0;
+        const closing = cost.exactBody === 1 && cost.previous > 0 && cost.next > 0 && cost.path > 0;
+        if (!query.has('revisionId')) {
+          if (opening) cost.openingHead++;
+          if (closing) cost.closingHead++;
+        } else if (query.get('revisionId') === version) {
+          if (opening) cost.openingPinned++;
+          if (closing) cost.closingPinned++;
+        }
+      }
     }
     if (!pathname.startsWith(base + '/occurrences/')) continue;
     if (pathname.endsWith('/partPath')) cost.path++;
@@ -529,10 +544,16 @@ async function turn(
     const browser = Object.fromEntries(Object.keys(counts).map((k) =>
       [k, counts[k as keyof Counts] - prior[k as keyof Counts]]));
     const oldRelease = action === 'old-next' || action === 'old-previous' || action === 'denied';
+    // Only this treatment can discharge both publication roles with one fresh
+    // head at each cut. Language and current-next can have other, independently paid controls.
+    const ordinary = !oldRelease && action !== 'language' && action !== 'current-next';
+    const cuts = cost.openingHead > 0 && cost.closingHead > 0 &&
+      (oldRelease ? cost.openingPinned > 0 && cost.closingPinned > 0 && cost.catalogue >= 6 :
+        ordinary ? cost.catalogue === 3 : cost.catalogue >= 3);
     const paidBody = action === 'denied'
       ? cost.exactBody === 0 && cost.otherBody === 0 && cost.metadata > 0 && cost.title > 0 && cost.catalogue >= 2
-      : cost.exactBody > 0 && cost.path > 0 && cost.previous > 0 && cost.next > 0 && cost.privateRead > 0 &&
-        cost.title > 0 && cost.catalogue >= (oldRelease ? 6 : 5) && cost.metadata >= (oldRelease ? 2 : 1);
+      : cost.exactBody === 1 && cost.path > 0 && cost.previous > 0 && cost.next > 0 && cost.privateRead > 0 &&
+        cost.title > 0 && cuts && cost.metadata >= (oldRelease ? 2 : 1);
     const safe = flushed && paidBody && cost.unexpectedActor === 0 && cost.writes === 0 &&
       cost.outstanding === 0 && counts.errors === prior.errors && counts.documents === prior.documents &&
       cost.otherBody === 0 && (action === 'denied' || cost.ownerRead > 0);

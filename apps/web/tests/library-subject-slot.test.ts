@@ -1,203 +1,12 @@
-import { startDevServer } from './support/dev-server.ts';
+import { libraryBrowserSuite } from './support/library-browser.ts';
 import { afterAll, expect, test as bunTest } from 'bun:test';
-import { cleanupAll, withCleanup } from './support/server-custody.ts';
-import { createHash, randomUUID } from 'node:crypto';
-import { join } from 'node:path';
-import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
-import {
-  chromium,
-  type Browser,
-  type BrowserContext,
-  type BrowserContextOptions,
-  type Locator,
-  type Page,
-} from 'playwright';
+import { randomUUID } from 'node:crypto';
+import { sessionCookieName as session, websiteIssuer } from './support/website-issuer.ts';
+import type { Locator, Page } from 'playwright';
 import fixtures from '../src/kernel/fixtures.json';
 import { createFakeKernelFetch } from '../src/kernel/fake.ts';
 
-const app = join(import.meta.dir, '..');
-let serverStartupAbort: AbortController | undefined;
-const pendingServerStartups = new Set<Promise<string>>();
-let browser: Browser | undefined;
-let browserLaunch: Promise<Browser> | undefined;
-let browserClosing: Promise<void> | undefined;
-let teardownStarted = false;
-let cleanupPromise: Promise<void> | undefined;
-const ownedContexts = new Set<BrowserContext>();
-const pendingContextSetups = new Set<Promise<unknown>>();
-const contextClosures = new WeakMap<BrowserContext, Promise<void>>();
-const failedContextSetups = new WeakSet<BrowserContext>();
-
-function ensureSiteStartupActive(output = '', cause?: unknown): void {
-  if (teardownStarted) {
-    const message = `dev server startup retired after suite teardown began${output ? `:\n${output}` : ''}`;
-    if (cause !== undefined) throw new Error(message, { cause });
-    throw new Error(message);
-  }
-}
-
-function siteStartupRequestSignal(): { signal: AbortSignal; dispose: () => void } {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60_000);
-  const parentSignal = serverStartupAbort?.signal;
-  const abort = () => controller.abort();
-  parentSignal?.addEventListener('abort', abort, { once: true });
-  if (parentSignal?.aborted) abort();
-  return {
-    signal: controller.signal,
-    dispose: () => {
-      clearTimeout(timeout);
-      parentSignal?.removeEventListener('abort', abort);
-    },
-  };
-}
-
-type LifetimeTestOperation = () => unknown | PromiseLike<unknown>;
-
-function test(name: string, operation: LifetimeTestOperation, timeoutMs?: number) {
-  return bunTest(
-    name,
-    async () => {
-      const contextsBefore = new Set(ownedContexts);
-      let primary: unknown;
-      let failed = false;
-      try {
-        await operation();
-      } catch (error) {
-        primary = error;
-        failed = true;
-      }
-      const contexts = [...ownedContexts].filter(
-        (context) => !contextsBefore.has(context) && !failedContextSetups.has(context),
-      );
-      const results = await Promise.allSettled(contexts.map(closeContextAttempt));
-      const cleanupErrors = results.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
-      if (failed && cleanupErrors.length > 0)
-        throw new AggregateError([primary, ...cleanupErrors], `${name} and browser context cleanup both failed`, {
-          cause: primary,
-        });
-      if (failed) throw primary;
-      if (cleanupErrors.length > 0) throw new AggregateError(cleanupErrors, `${name} browser context cleanup failed`);
-    },
-    timeoutMs,
-  );
-}
-
-function closeContextAttempt(context: BrowserContext): Promise<void> {
-  let closing = contextClosures.get(context);
-  if (!closing) {
-    closing = cleanupAll([{ label: 'browser context', run: () => context.close(), timeoutMs: 5000 }]);
-    contextClosures.set(context, closing);
-    void closing.catch(() => {});
-  }
-  return closing;
-}
-
-async function closeContext(context: BrowserContext): Promise<void> {
-  // The owning test wrapper reports this cached failure together with its primary assertion failure.
-  await closeContextAttempt(context).catch(() => {});
-}
-
-function closeBrowserHandle(instance: Browser): Promise<void> {
-  browserClosing ??= cleanupAll([{ label: 'Playwright browser', run: () => instance.close(), timeoutMs: 5000 }]);
-  void browserClosing.catch(() => {});
-  return browserClosing;
-}
-
-function launchBrowser(): Promise<Browser> {
-  if (teardownStarted) return Promise.reject(new Error('Browser launch requested after suite teardown began'));
-  browserLaunch ??= chromium.launch().then(async (instance) => {
-    browser = instance;
-    if (teardownStarted) {
-      await closeBrowserHandle(instance);
-      throw new Error('Browser launch completed after suite teardown began');
-    }
-    return instance;
-  });
-  void browserLaunch.catch(() => {});
-  return browserLaunch;
-}
-
-async function withBrowserContext<T>(
-  options: BrowserContextOptions,
-  prepare: (context: BrowserContext) => Promise<T>,
-): Promise<{ context: BrowserContext; value: T }> {
-  let context: BrowserContext | undefined;
-  let complete = false;
-  const operation = withCleanup(async () => {
-    const instance = await launchBrowser();
-    context = await instance.newContext(options);
-    ownedContexts.add(context);
-    if (teardownStarted) throw new Error('Browser context opened after suite teardown began');
-    const value = await prepare(context);
-    if (teardownStarted) throw new Error('Browser context setup completed after suite teardown began');
-    complete = true;
-    return { context, value };
-  }, [
-    {
-      label: 'partial browser context setup',
-      run: () => (complete || !context ? undefined : closeContextAttempt(context)),
-      timeoutMs: 6000,
-    },
-  ]);
-  pendingContextSetups.add(operation);
-  try {
-    return await operation;
-  } catch (error) {
-    if (context) failedContextSetups.add(context);
-    throw error;
-  } finally {
-    pendingContextSetups.delete(operation);
-  }
-}
-
-async function closeBrowser(): Promise<void> {
-  let instance = browser;
-  if (!instance && browserLaunch) {
-    try {
-      instance = await browserLaunch;
-    } catch {
-      instance = browser;
-    }
-  }
-  if (instance) await closeBrowserHandle(instance);
-}
-
-function cleanupSuite(): Promise<void> {
-  return (cleanupPromise ??= (async () => {
-    teardownStarted = true;
-    serverStartupAbort?.abort();
-    const contextActions = [...ownedContexts].map((context, index) => ({
-      label: `browser context ${index + 1}`,
-      run: () => closeContextAttempt(context),
-      timeoutMs: 6000,
-    }));
-    const setupActions = [...pendingContextSetups].map((setup, index) => ({
-      label: `pending browser context setup ${index + 1}`,
-      run: () => setup,
-      timeoutMs: 7000,
-    }));
-    const startupActions = [...pendingServerStartups].map((startup, index) => ({
-      label: `pending Vite startup ${index + 1}`,
-      run: () => startup,
-      timeoutMs: 15_000,
-    }));
-    await withCleanup(
-      () => cleanupAll([...contextActions, ...setupActions, ...startupActions]),
-      [
-        { label: 'Playwright browser', run: closeBrowser, timeoutMs: 7000 },
-        { label: 'fake API listener', run: () => fake.stop(true), timeoutMs: 7000 },
-        { label: 'Vite process group', run: () => server?.stop(), timeoutMs: 8000 },
-      ],
-    );
-  })());
-}
-
 const timeout = 300_000;
-const clientId = 'rezics-website';
-const session = '__Host-rezics_session';
-const login = '__Host-rezics_login';
-const resource = 'https://api.rezics.test';
 const scopes = ['openid'];
 const subject = fixtures.subjects[0]!;
 const subjectId = subject.id;
@@ -206,17 +15,7 @@ const shelfId = '0192f3a0-6c1e-7b2a-9d4e-000000000101';
 const fullShelfId = '0192f3a0-6c1e-7b2a-9d4e-000000000102';
 const publicShelfId = '0192f3a0-6c1e-7b2a-9d4e-000000000103';
 
-const clientKeys = await generateKeyPair('ES256', { extractable: true });
-const clientJwk = { ...(await exportJWK(clientKeys.privateKey)), alg: 'ES256', kid: 'website-1' };
-const issuerKeys = await generateKeyPair('ES256', { extractable: true });
-const issuerJwk = { ...(await exportJWK(issuerKeys.publicKey)), alg: 'ES256', kid: 'issuer-1', use: 'sig' };
-
-type Grant = { challenge: string; nonce: string; redirectUri: string; scope: string; sub: string; expiresIn: number };
-type Family = { sub: string; current: string; expiresIn: number; revoked: boolean };
-const codes = new Map<string, Grant>();
-const families = new Map<string, Family>();
-const assertions = new Set<string>();
-let counter = 0;
+const website = await websiteIssuer(scopes);
 let libraryEntry: {
   subjectId: string;
   state: string;
@@ -276,100 +75,7 @@ const fake = Bun.serve({
     const url = new URL(request.url);
     if (url.pathname === '/v1/platform/exposure')
       return json({ admitted: ['personal_library', 'library_entry.delete', 'reading_progress', 'collections'] });
-    const issuer = `${url.origin}/auth`;
-    const tokenEndpoint = `${issuer}/token`;
-    const client = async (form: URLSearchParams) => {
-      if (form.get('client_assertion_type') !== 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer') return false;
-      try {
-        const { payload, protectedHeader } = await jwtVerify(form.get('client_assertion') ?? '', clientKeys.publicKey, {
-          issuer: clientId,
-          subject: clientId,
-          audience: issuer,
-          algorithms: ['ES256'],
-          maxTokenAge: '120s',
-        });
-        if (
-          protectedHeader.kid !== clientJwk.kid ||
-          payload.aud !== issuer ||
-          !payload.jti ||
-          assertions.has(payload.jti) ||
-          !payload.exp ||
-          !payload.iat ||
-          payload.exp - payload.iat > 120
-        )
-          return false;
-        assertions.add(payload.jti);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    const issue = async (family: Family, nonce?: string) => {
-      counter += 1;
-      const access = `access-${counter}`;
-      const refresh = `refresh-${counter}`;
-      family.current = refresh;
-      families.set(refresh, family);
-      const body: Record<string, unknown> = {
-        access_token: access,
-        token_type: 'Bearer',
-        expires_in: family.expiresIn,
-        refresh_token: refresh,
-        scope: ['openid', 'offline_access', ...scopes].join(' '),
-      };
-      if (nonce !== undefined) {
-        body.id_token = await new SignJWT({ nonce })
-          .setProtectedHeader({ alg: 'ES256', kid: 'issuer-1' })
-          .setIssuer(issuer)
-          .setSubject(family.sub)
-          .setAudience(clientId)
-          .setIssuedAt()
-          .setExpirationTime('5m')
-          .sign(issuerKeys.privateKey);
-      }
-      return json(body);
-    };
-    if (url.pathname === '/auth/.well-known/openid-configuration')
-      return json({
-        issuer,
-        authorization_endpoint: `${issuer}/authorize`,
-        token_endpoint: tokenEndpoint,
-        jwks_uri: `${issuer}/jwks`,
-        revocation_endpoint: `${issuer}/revoke`,
-        end_session_endpoint: `${issuer}/end-session`,
-        response_types_supported: ['code'],
-        code_challenge_methods_supported: ['S256'],
-        id_token_signing_alg_values_supported: ['ES256'],
-        token_endpoint_auth_methods_supported: ['private_key_jwt'],
-        token_endpoint_auth_signing_alg_values_supported: ['ES256'],
-      });
-    if (url.pathname === '/auth/jwks') return json({ keys: [issuerJwk] });
-    if (url.pathname === '/auth/token' && request.method === 'POST') {
-      const form = new URLSearchParams(await request.text());
-      if (!(await client(form))) return json({ error: 'invalid_client' }, 401);
-      if (form.get('grant_type') === 'authorization_code') {
-        const code = form.get('code') ?? '';
-        const grant = codes.get(code);
-        codes.delete(code);
-        if (
-          !grant ||
-          form.get('redirect_uri') !== grant.redirectUri ||
-          createHash('sha256')
-            .update(form.get('code_verifier') ?? '')
-            .digest('base64url') !== grant.challenge
-        )
-          return json({ error: 'invalid_grant' }, 400);
-        return issue({ sub: grant.sub, current: '', expiresIn: grant.expiresIn, revoked: false }, grant.nonce);
-      }
-      if (form.get('grant_type') === 'refresh_token') {
-        const family = families.get(form.get('refresh_token') ?? '');
-        if (!family || family.revoked || family.current !== form.get('refresh_token'))
-          return json({ error: 'invalid_grant' }, 400);
-        return issue(family);
-      }
-      return json({ error: 'unsupported_grant_type' }, 400);
-    }
-    if (url.pathname === '/auth/revoke' && request.method === 'POST') return new Response(null, { status: 200 });
+    if (url.pathname.startsWith('/auth/')) return website.handle(request, url);
     if (!url.pathname.startsWith('/v1/')) return new Response(null, { status: 404 });
     const body =
       request.method === 'GET' || request.method === 'DELETE'
@@ -507,56 +213,14 @@ const fake = Bun.serve({
   },
 });
 
-let server: Awaited<ReturnType<typeof startDevServer>> | undefined;
-let started: Promise<string> | undefined;
+const { test, site, withBrowserContext, closeContext, cleanupSuite } = libraryBrowserSuite(
+  bunTest,
+  fake,
+  website.clientEnv,
+);
 
-function site(): Promise<string> {
-  started ??= startDevServer({
-    env: {
-      KERNEL_ORIGIN: fake.url.origin,
-      AUTH_ISSUER: `${fake.url.origin}/auth`,
-      WEBSITE_CLIENT_ID: clientId,
-      WEBSITE_CLIENT_KEY: JSON.stringify(clientJwk),
-      API_RESOURCE: resource,
-      WEBSITE_SCOPES: scopes.join(' '),
-    },
-    warmUpPaths: [],
-  }).then((running) => {
-    server = running;
-    return running.origin;
-  });
-  return started;
-}
-const cookieValue = (response: Response, name: string) =>
-  response.headers
-    .getSetCookie()
-    .find((line) => line.startsWith(`${name}=`))
-    ?.split(';')[0]
-    ?.slice(name.length + 1);
-async function signIn(returnTo = `/en/subjects/${subjectId}`) {
-  const origin = await site();
-  const start = await fetch(`${origin}/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`, { redirect: 'manual' });
-  const location = new URL(start.headers.get('location')!);
-  const params = location.searchParams;
-  const code = `code-${randomUUID()}`;
-  codes.set(code, {
-    challenge: params.get('code_challenge')!,
-    nonce: params.get('nonce')!,
-    redirectUri: params.get('redirect_uri')!,
-    scope: params.get('scope')!,
-    sub: 'alice',
-    expiresIn: 3600,
-  });
-  const loginCookie = cookieValue(start, login);
-  const answer = await fetch(`${params.get('redirect_uri')}?code=${code}&state=${params.get('state')}`, {
-    redirect: 'manual',
-    headers: loginCookie ? { cookie: `${login}=${loginCookie}` } : {},
-  });
-  expect([302, 303]).toContain(answer.status);
-  return cookieValue(answer, session)!;
-}
 async function open(path: string, signedIn = true): Promise<{ page: Page; origin: string }> {
-  const sessionCookie = signedIn ? await signIn(path) : undefined;
+  const sessionCookie = signedIn ? (await website.signIn(await site(), path)).session : undefined;
   const origin = await site();
   const { value } = await withBrowserContext(
     {
@@ -619,9 +283,7 @@ async function pick(page: Page, select: Locator, name: string) {
   await select.click();
   await page.getByRole('option', { name, exact: true }).click();
 }
-afterAll(async () => {
-  await cleanupSuite();
-});
+afterAll(cleanupSuite);
 
 test(
   'a signed-in person without an entry reviews the supplied state before saving it once',
@@ -976,15 +638,6 @@ test(
     } finally {
       await closeContext(page.context());
     }
-  },
-  timeout,
-);
-
-test(
-  'suite teardown refuses a new Vite startup',
-  async () => {
-    await cleanupSuite();
-    await expect(site()).rejects.toThrow('Site startup requested after suite teardown began');
   },
   timeout,
 );

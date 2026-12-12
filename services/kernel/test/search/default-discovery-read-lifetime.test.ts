@@ -58,7 +58,7 @@ test('independent public figure observations use one statement and reobserve the
   expect(initial).toMatchObject({ revision: '3', figure: { mean: 7.5, score: 6.25, state: 'ready' } });
   revision = '4';
   const current = await readSubjectPublicFigure(database, id, deadline);
-  expect(current).toEqual({ ...initial, revision: '4' });
+  expect(current).toEqual({ ...initial!, revision: '4' });
   expect([checkouts, released, statements.length]).toEqual([2, 2, 2]);
 });
 

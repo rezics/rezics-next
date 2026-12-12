@@ -256,6 +256,33 @@ async function settleIntervals() {
   });
   for (let start = 0; start < settled.length; start += 32)
     console.info('linked-reading-settled', JSON.stringify({ start, windows: settled.slice(start, start + 32) }));
+  // Attribute the final response to the request's original window without retaining the URL or credential.
+  const feed = new Map<string, number>();
+  for (const [index, request] of requests.entries()) {
+    if (request.fixtureRequest || request.method !== 'GET' || request.url.split('?')[0] !== '/v1/feedItems') continue;
+    const params = new URL(request.url, stack.kernelOrigin).searchParams;
+    const streams = params.getAll('stream');
+    const [selected] = streams;
+    const known = selected === 'following' || selected === 'home';
+    const stream = !streams.length ? 'default' : streams.length === 1 && known ? selected : 'other';
+    const window = intervals.findIndex(({ start, stop }) => index >= start && index < stop);
+    const observation = {
+      window,
+      stream,
+      member: Boolean(request.authorization),
+      continuation: params.has('cursor'),
+      status: request.responseStatus ?? null,
+      pendingAtSample: window < 0 ? null : intervals[window]!.pending.includes(index),
+    };
+    const group = JSON.stringify(observation);
+    feed.set(group, (feed.get(group) ?? 0) + 1);
+  }
+  for (const [group, count] of feed)
+    console.info('linked-reading-feed', JSON.stringify({ ...JSON.parse(group), count }));
+  console.info(
+    'linked-reading-feed-total',
+    JSON.stringify({ groups: feed.size, calls: [...feed.values()].reduce((total, n) => total + n, 0) }),
+  );
   const outside = requests.filter((r, index) => !r.fixtureRequest && !covered.has(index));
   console.info(
     'linked-reading-outside',
@@ -573,7 +600,10 @@ async function readReply(page: Page, view: View, visit: number, window: ReplyWin
   const memberReady = (row: Locator) =>
     visible(row.locator('button[data-slot="reaction-vote-button"]:enabled:not([aria-disabled="true"])'));
   let documentStart: number | undefined;
-  const nextTrial = { ...trial, memberWaitBeforeNext: view.member ? -1 : 0 };
+  // Keep the original signed control requirement. Also price time to exact
+  // text from the navigation itself, including the actionability wait.
+  const navigation = () => ({ ...trial, textMs: -1, controlsAfterTextMs: view.member ? -1 : 0 });
+  const nextTrial = { ...navigation(), memberWaitBeforeNext: view.member ? -1 : 0 };
   await timed(page, nextTrial, 'next-window', async () => {
     if (view.member) {
       const waitStart = performance.now();
@@ -581,21 +611,30 @@ async function readReply(page: Page, view: View, visit: number, window: ReplyWin
       nextTrial.memberWaitBeforeNext = performance.now() - waitStart;
       documentStart = await page.evaluate(() => performance.timeOrigin);
     }
+    const start = performance.now();
     await page.getByRole('link', { name: 'Next page', exact: true }).click();
     const next = page.locator(`#post-${window.expected[20]}`);
-    await visible(next);
+    await visible(next.getByText(window.nextText, { exact: true }));
+    const seen = performance.now();
+    nextTrial.textMs = seen - start;
     if (view.member) {
       await memberReady(next);
+      nextTrial.controlsAfterTextMs = performance.now() - seen;
       expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
     }
     expect(await post.count()).toBe(0);
   });
-  await timed(page, trial, 'return-to-reply', async () => {
+  const back = navigation();
+  await timed(page, back, 'return-to-reply', async () => {
+    const start = performance.now();
     await page.goBack({ waitUntil: 'commit' });
     await page.waitForURL((url) => url.searchParams.get('post') === window.target.id);
     await visible(post.getByText(window.targetText, { exact: true }));
+    const seen = performance.now();
+    back.textMs = seen - start;
     if (view.member) {
       await memberReady(post);
+      back.controlsAfterTextMs = performance.now() - seen;
       expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
     }
   });

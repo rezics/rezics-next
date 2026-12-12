@@ -1,3 +1,5 @@
+import { provisionNativeDiscussionPlace } from './support/native-board-host.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { normalizeDocument } from '@rezics/document';
@@ -30,7 +32,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
   let fixture: Awaited<ReturnType<typeof standingFixture>>;
   let app: ReturnType<typeof createKernel>;
   const credentials = new Map<string, string>();
-  const boardId = newId(0x4321);
+  const placeId = GLOBAL_CONTEXT;
   let now = new Date();
   const reason = { reason: 'Policy violation' };
 
@@ -43,7 +45,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
       'realm:publish',
       'realm:participate',
       'realm:join',
-      'board:create',
+      'realm:create',
       'account:read',
       'moderation:read_reports',
     ]);
@@ -83,14 +85,8 @@ describe('minimal appeals through HTTP and committed effects', () => {
         overrides: JSON.stringify({ 'new-account': { write: { maximum: 10000, seconds: 60 } } }),
       }),
     });
-    await db.admin.query(
-      `INSERT INTO content.board
-       (route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-       VALUES ($1,$2,$3,'Moderation board','published',1,$4)`,
-      [routeOf(boardId), boardId, newId(0x6789), randomUUID()],
-    );
-    await fixture.grant(fixture.actor, 'thread:create', { route: routeOf(boardId)!, id: boardId });
-    await fixture.grant(fixture.actor, 'board:read', { route: routeOf(boardId)!, id: boardId });
+    await fixture.grant(fixture.actor, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
+    await fixture.grant(fixture.actor, 'realm:create', { route: 0, id: GLOBAL_CONTEXT });
     // Author erasure initiation requires the initiator's own account read as well as post:erase.
     await fixture.grant(fixture.actor, 'account:read', { route: routeOf(fixture.actor)!, id: fixture.actor });
   });
@@ -119,24 +115,25 @@ describe('minimal appeals through HTTP and committed effects', () => {
     );
     return { response, body: await response.json() };
   }
-  async function create(text = 'Authored erasure sentinel', targetBoard = boardId) {
+  async function create(text = 'Authored erasure sentinel', targetPlace: string = placeId) {
+    now = new Date();
     const result = await call('POST', '/v1/threads', {
       title: 'Erasure title sentinel',
       body: snapshot(text),
       licence: 'MIT',
       subjectIds: [],
-      boardId: targetBoard,
+      placeId: targetPlace,
       visibility: 'published',
     });
-    expect(result.response.status).toBe(201);
+    expect(result.response.status, JSON.stringify(result.body)).toBe(201);
     return result.body.thread;
   }
 
-  async function decide(kind: 'thread' | 'post' = 'thread', targetBoard = boardId) {
+  async function decide(kind: 'thread' | 'post' = 'thread', targetPlace: string = placeId) {
     let thread: Awaited<ReturnType<typeof create>> | undefined;
     for (let attempt = 0; attempt < 8; attempt++) {
-      const candidate = await create('Appealable thread', targetBoard);
-      if (routeOf(candidate.id) !== routeOf(targetBoard)) {
+      const candidate = await create('Appealable thread', targetPlace);
+      if (routeOf(candidate.id) !== routeOf(targetPlace)) {
         thread = candidate;
         break;
       }
@@ -171,6 +168,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
         time: new Date(row.recorded_at).toISOString(),
         datacontenttype: 'application/json',
         sequence: String(row.position).padStart(19, '0'),
+        subject: row.subject,
         data: row.data,
       };
       for (const effect of effects.filter((e) => e.types.includes(event.type))) {
@@ -183,7 +181,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
   const resolvePath = (id: string) => `/v1/moderation-appeals/${id}:resolve`;
   async function appeal(id: string) {
     const result = await call('POST', appealPath(id), { statement: 'Please reconsider' });
-    expect(result.response.status).toBe(201);
+    expect(result.response.status, JSON.stringify(result.body)).toBe(201);
     return result.body;
   }
   async function resolve(id: string, outcome: 'uphold' | 'reverse', account = fixture.recipient, key?: string) {
@@ -266,6 +264,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
     let threadId = '';
     let visibleThread = '';
     let visibleAppeal = '';
+    let visibleTarget: { kind: 'thread' | 'post'; id: string } | undefined;
 
     for (const kind of ['thread', 'post', 'thread'] as const) {
       const { id, thread, decision } = await decide(kind);
@@ -274,6 +273,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
       if (ids.length < 3) {
         await fixture.grant(fixture.recipient, 'moderation:takedown', { route: routeOf(id)!, id });
         visibleThread = thread.id;
+        visibleTarget = { kind, id };
         visibleAppeal = ids.at(-1)!;
         await fixture.grant(fixture.recipient, 'moderation:read_reports', {
           route: routeOf(thread.id)!,
@@ -281,16 +281,16 @@ describe('minimal appeals through HTTP and committed effects', () => {
         });
       }
     }
-    await fixture.grant(fixture.recipient, 'moderation:read_reports', { route: routeOf(boardId)!, id: boardId });
+    await fixture.grant(fixture.recipient, 'moderation:read_reports', { route: routeOf(placeId)!, id: placeId });
     await fixture.grant(fixture.recipient, 'moderation:read_reports', { route: routeOf(threadId)!, id: threadId });
     await deliver();
-    const path = `/v1/audiences/${boardId}/appeals`;
+    const path = `/v1/publication-places/${placeId}/appeals?kind=discussion`;
     const seen: string[] = [];
     let next: string | null = null;
     do {
       const page = await call(
         'GET',
-        `${path}?limit=1${next ? `&cursor=${encodeURIComponent(next)}` : ''}`,
+        `${path}&limit=1${next ? `&cursor=${encodeURIComponent(next)}` : ''}`,
         undefined,
         undefined,
         fixture.recipient,
@@ -317,7 +317,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
       id: visibleAppeal,
       decision: {
         statement: 'Policy violation',
-        target: { kind: 'thread', id: visibleThread },
+        target: visibleTarget,
       },
       canResolve: true,
     });
@@ -327,10 +327,10 @@ describe('minimal appeals through HTTP and committed effects', () => {
     await deliver();
     const page = await call('GET', path, undefined, undefined, fixture.recipient);
     expect(page.body.appeals.map((a: { id: string }) => a.id)).not.toContain(ids[0]);
-    const badCursor = await call('GET', `${path}?cursor=invalid`, undefined, undefined, fixture.recipient);
+    const badCursor = await call('GET', `${path}&cursor=invalid`, undefined, undefined, fixture.recipient);
     expect(badCursor.response.status).toBe(400);
   });
-  test('board and thread appeal reads expose current context and exact resolved readback without disclosing the decider', async () => {
+  test('publication place and thread appeal reads expose current context and exact resolved readback without disclosing the decider', async () => {
     const cases: Array<{
       kind: 'thread' | 'post';
       id: string;
@@ -352,19 +352,21 @@ describe('minimal appeals through HTTP and committed effects', () => {
         id: thread.id,
       });
     }
-    await fixture.grant(fixture.recipient, 'moderation:read_reports', { route: routeOf(boardId)!, id: boardId });
-    await fixture.grant(fixture.principal, 'moderation:read_reports', { route: routeOf(boardId)!, id: boardId });
+    await fixture.grant(fixture.recipient, 'moderation:read_reports', { route: routeOf(placeId)!, id: placeId });
+    await fixture.grant(fixture.principal, 'moderation:read_reports', { route: routeOf(placeId)!, id: placeId });
     await deliver();
 
-    const boardPath = `/v1/audiences/${boardId}/appeals?limit=100`;
+    const boardPath = `/v1/publication-places/${placeId}/appeals?kind=discussion&limit=100`;
     const reviewerBoard = await call('GET', boardPath, undefined, undefined, fixture.recipient);
     const deciderBoard = await call('GET', boardPath, undefined, undefined, fixture.principal);
     expect(reviewerBoard.response.status).toBe(200);
     expect(deciderBoard.response.status).toBe(200);
     expect(reviewerBoard.response.headers.get('cache-control')).toBe('private, no-store');
-    const rawResponses = [JSON.stringify(reviewerBoard.body), JSON.stringify(deciderBoard.body)];
+    const { actorId, ...provenance } = deciderBoard.body.provenance;
+    expect(actorId).toBe(fixture.principal);
+    const rawResponses = [JSON.stringify(reviewerBoard.body), JSON.stringify({ ...deciderBoard.body, provenance })];
     for (const [index, item] of cases.entries()) {
-      expect(routeOf(item.thread.id)).not.toBe(routeOf(boardId));
+      expect(routeOf(item.thread.id)).not.toBe(routeOf(placeId));
       const projected = {
         id: item.appealId,
         decisionId: item.decision.decision_id,
@@ -411,20 +413,37 @@ describe('minimal appeals through HTTP and committed effects', () => {
       expect((await resolve(item.appealId, outcome)).response.status).toBe(200);
       const pageBeforeSelection = await call(
         'GET',
-        `/v1/audiences/${boardId}/appeals?limit=1`,
+        `/v1/publication-places/${placeId}/appeals?kind=discussion&limit=1`,
         undefined,
         undefined,
         fixture.recipient,
       );
       const exact = await call(
         'GET',
-        `/v1/audiences/${boardId}/appeals?limit=1&inspect=${item.appealId}`,
+        `/v1/publication-places/${placeId}/appeals?kind=discussion&limit=1&inspect=${item.appealId}`,
         undefined,
         undefined,
         fixture.recipient,
       );
       expect(exact.response.status).toBe(200);
-      expect(exact.body.next).toBe(pageBeforeSelection.body.next);
+      rawResponses.push(JSON.stringify(exact.body));
+      expect(exact.body.appeals).toEqual(pageBeforeSelection.body.appeals);
+      expect(Boolean(exact.body.next)).toBe(Boolean(pageBeforeSelection.body.next));
+      if (exact.body.next) {
+        const continuePage = (cursor: string) =>
+          call(
+            'GET',
+            `/v1/publication-places/${placeId}/appeals?kind=discussion&limit=1&cursor=${encodeURIComponent(cursor)}`,
+            undefined,
+            undefined,
+            fixture.recipient,
+          );
+        const before = await continuePage(pageBeforeSelection.body.next);
+        const selected = await continuePage(exact.body.next);
+        expect(before.response.status).toBe(200);
+        expect(selected.response.status).toBe(200);
+        expect(selected.body.appeals).toEqual(before.body.appeals);
+      }
       expect(exact.body.selectedAppeal).toMatchObject({
         id: item.appealId,
         targetContext:
@@ -445,7 +464,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
     await deliver();
     const resolvedInspection = await call(
       'GET',
-      `/v1/audiences/${boardId}/appeals?limit=1&inspect=${cases[0]!.appealId}`,
+      `/v1/publication-places/${placeId}/appeals?kind=discussion&limit=1&inspect=${cases[0]!.appealId}`,
       undefined,
       undefined,
       fixture.recipient,
@@ -462,7 +481,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
     });
     const concealedInspection = await call(
       'GET',
-      `/v1/audiences/${boardId}/appeals?inspect=${newId(routeOf(boardId)!)}`,
+      `/v1/publication-places/${placeId}/appeals?kind=discussion&inspect=${newId(routeOf(placeId)!)}`,
       undefined,
       undefined,
       fixture.recipient,
@@ -477,12 +496,12 @@ describe('minimal appeals through HTTP and committed effects', () => {
   test('appeal list retains queue-visible items when target resolution authority is revoked', async () => {
     const { id, thread, decision } = await decide('post');
     const created = await appeal(decision.decision_id);
-    await fixture.grant(fixture.recipient, 'moderation:read_reports', { route: routeOf(boardId)!, id: boardId });
+    await fixture.grant(fixture.recipient, 'moderation:read_reports', { route: routeOf(placeId)!, id: placeId });
     await fixture.grant(fixture.recipient, 'moderation:read_reports', { route: routeOf(thread.id)!, id: thread.id });
     await fixture.grant(fixture.recipient, 'moderation:takedown', { route: routeOf(id)!, id });
     await deliver();
 
-    const path = `/v1/audiences/${boardId}/appeals`;
+    const path = `/v1/publication-places/${placeId}/appeals?kind=discussion`;
     const before = await call('GET', path, undefined, undefined, fixture.recipient);
     expect(before.response.status).toBe(200);
     expect(before.body.appeals.find((item: { id: string }) => item.id === created.id)).toMatchObject({
@@ -506,7 +525,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
   test('appeal list preserves a moved source partition as a native unavailable response', async () => {
     const { id, decision } = await decide('thread');
     await appeal(decision.decision_id);
-    await fixture.grant(fixture.recipient, 'moderation:read_reports', { route: routeOf(boardId)!, id: boardId });
+    await fixture.grant(fixture.recipient, 'moderation:read_reports', { route: routeOf(placeId)!, id: placeId });
     await fixture.grant(fixture.recipient, 'moderation:takedown', { route: routeOf(id)!, id });
     await deliver();
 
@@ -522,7 +541,13 @@ describe('minimal appeals through HTTP and committed effects', () => {
     );
     let result: Awaited<ReturnType<typeof call>> | undefined;
     try {
-      result = await call('GET', `/v1/audiences/${boardId}/appeals`, undefined, undefined, fixture.recipient);
+      result = await call(
+        'GET',
+        `/v1/publication-places/${placeId}/appeals?kind=discussion`,
+        undefined,
+        undefined,
+        fixture.recipient,
+      );
     } finally {
       await db.admin.query('UPDATE core.partition SET write_state=$2,moved_to=$3 WHERE partition_no=$1', [
         sourcePartition,
@@ -536,20 +561,17 @@ describe('minimal appeals through HTTP and committed effects', () => {
   });
   test('appeals per board', async () => {
     for (const operation of ['list', 'appeal', 'resolve'] as const) {
-      const growthBoard = newId(0x5432);
-      await db.admin.query(
-        `INSERT INTO content.board
-      (route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-      VALUES ($1,$2,$3,'Appeal growth','published',1,$4)`,
-        [routeOf(growthBoard), growthBoard, newId(0x6789), randomUUID()],
+      const { realmId: growthPlace, policyId: growthBoard } = await provisionNativeDiscussionPlace(
+        app,
+        db.pool,
+        { bearer: credentials.get(fixture.actor)! },
+        { label: 'Appeal growth ' + operation },
       );
-      await fixture.grant(fixture.actor, 'thread:create', { route: routeOf(growthBoard)!, id: growthBoard });
-      await fixture.grant(fixture.actor, 'board:read', { route: routeOf(growthBoard)!, id: growthBoard });
-      const { id, thread } = await decide('thread', growthBoard);
+      const { id, thread } = await decide('thread', growthPlace);
       const route = routeOf(id)!;
       await fixture.grant(fixture.recipient, 'moderation:read_reports', {
-        route: routeOf(growthBoard)!,
-        id: growthBoard,
+        route: routeOf(growthPlace)!,
+        id: growthPlace,
       });
       await fixture.grant(fixture.recipient, 'moderation:takedown', { route, id });
       const appealIds: string[] = [];
@@ -612,7 +634,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
           if (operation === 'list') {
             const result = await call(
               'GET',
-              `/v1/audiences/${growthBoard}/appeals?limit=2`,
+              `/v1/publication-places/${growthPlace}/appeals?kind=discussion&limit=2`,
               undefined,
               undefined,
               fixture.recipient,
@@ -623,7 +645,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
             expect((await resolve(appealIds[consumed++]!, 'uphold')).response.status).toBe(200);
           } else {
             const result = await call('POST', appealPath(spareDecisions[appealed++]!), { statement: 'Growth appeal' });
-            expect(result.response.status).toBe(201);
+            expect(result.response.status, JSON.stringify(result.body)).toBe(201);
           }
         },
       });

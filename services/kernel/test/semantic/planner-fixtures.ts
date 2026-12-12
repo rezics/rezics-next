@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import type { MediaImportRequest } from '@rezics/definitions/media-import';
+import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
 import { itemFacts } from '../../src/semantic/item.ts';
 import { labelOrderKey } from '../../src/semantic/link-keys.ts';
 import readTimeout from '../../src/semantic/read-statement-timeout.sql';
@@ -31,12 +33,15 @@ const NIL = '00000000-0000-0000-0000-000000000000';
 export function unrelatedSemanticPopulation(
   name: string,
   hotPartition: number,
+  otherPartitions: readonly number[] = [],
 ): {
   readonly target: string;
   readonly population: Population;
 } {
+  const partitions = [hotPartition, ...otherPartitions];
   const baseRoute = hotPartition * 16;
   const target = newId(baseRoute);
+  const targetOrder = labelOrderKey({ en: `Unrelated target ${name}` });
   const filters = [NIL];
   return {
     target,
@@ -44,7 +49,8 @@ export function unrelatedSemanticPopulation(
       name,
       hotPartition,
       hotShare: 1,
-      rows: ({ ordinal, route }) => {
+      rows: ({ ordinal, route: placedRoute }) => {
+        const route = partitions[ordinal % partitions.length]! * 16 + (placedRoute % 16);
         const source = newId(route);
         const transaction = randomUUID();
         const label = `Unrelated ${name} ${String(ordinal).padStart(7, '0')}`;
@@ -101,11 +107,12 @@ export function unrelatedSemanticPopulation(
             relation: fact.kind === 'statement',
           })),
           'semantic.outbound_link': filters.map((filter_value) => ({
+            context_id: GLOBAL_CONTEXT,
             route,
             subject_id: source,
             property: 'schema:author',
             filter_value,
-            order_key: orderKey,
+            order_key: targetOrder,
             target_subject_id: target,
             statement_id: relation.statement_id,
             slot_id: relation.slot_id,
@@ -123,6 +130,7 @@ export function unrelatedSemanticPopulation(
             recorded_transaction_id: transaction,
           })),
           'semantic.inbound_link': filters.map((filter_value) => ({
+            context_id: GLOBAL_CONTEXT,
             route: baseRoute,
             subject_id: target,
             property: 'schema:author',
@@ -137,6 +145,7 @@ export function unrelatedSemanticPopulation(
             filter_value,
           })),
           'semantic.outbound_link_count': filters.map((filter_value) => ({
+            context_id: GLOBAL_CONTEXT,
             route,
             subject_id: source,
             property: 'schema:author',
@@ -188,17 +197,77 @@ export function unrelatedSemanticPopulation(
       },
       finish: async (admin, range) => {
         await admin.query(
-          `INSERT INTO semantic.inbound_link_count(route,subject_id,property,filter_value,value)
-           VALUES($1,$2,'schema:author',$3,$4)
+          `INSERT INTO semantic.inbound_link_count(route,subject_id,context_id,property,filter_value,value)
+           VALUES($1,$2,$5,'schema:author',$3,$4)
            ON CONFLICT(route,subject_id,property,filter_value) DO UPDATE SET value=EXCLUDED.value`,
-          [baseRoute, target, NIL, range.to],
+          [baseRoute, target, NIL, range.to, GLOBAL_CONTEXT],
         );
-        await admin.query(
-          `INSERT INTO semantic.partition_subjects(partition_no,visible) VALUES($1,$2)
-           ON CONFLICT(partition_no) DO UPDATE SET visible=semantic.partition_subjects.visible+EXCLUDED.visible`,
-          [hotPartition, range.to - range.from + (range.from === 0 && range.to > 0 ? 1 : 0)],
-        );
+        for (const [index, partition] of partitions.entries()) {
+          const count = (end: number) => Math.floor((end + partitions.length - 1 - index) / partitions.length);
+          await admin.query(
+            `INSERT INTO semantic.partition_subjects(partition_no,visible) VALUES($1,$2)
+             ON CONFLICT(partition_no) DO UPDATE SET visible=semantic.partition_subjects.visible+EXCLUDED.visible`,
+            [
+              partition,
+              count(range.to) - count(range.from) + (index === 0 && range.from === 0 && range.to > 0 ? 1 : 0),
+            ],
+          );
+        }
       },
+    },
+  };
+}
+
+export function unrelatedMediaPopulation(
+  name: string,
+  hotPartition: number,
+  uploader: string,
+  metadata: Pick<MediaImportRequest, 'credit' | 'provenance'>,
+): Population {
+  return {
+    name,
+    hotPartition,
+    hotShare: 1,
+    rows: ({ route }) => {
+      const media = newId(route);
+      const transaction = randomUUID();
+      return {
+        'content.media': [
+          {
+            route,
+            media_id: media,
+            container_id: newId(route),
+            uploader_id: uploader,
+            reservation_request_id: media,
+            purpose: 'cover',
+            media_type: 'image/jpeg',
+            byte_count: 256,
+            actual_byte_count: 256,
+            sha256: 'a'.repeat(64),
+            state: 'available',
+            key: `m/${media}/original`,
+            transaction_id: transaction,
+            source_url: 'https://images.example.test/cover.jpg',
+            ...metadata,
+            width: 1200,
+            height: 1800,
+            thumbhash: new Uint8Array([1, 2, 3]),
+            average_color: '#5a4632',
+          },
+        ],
+        'content.media_variant': ['avif', 'webp'].map((format) => ({
+          route,
+          media_id: media,
+          format,
+          width: 320,
+          height: 533,
+          media_type: `image/${format}`,
+          byte_count: 1,
+          sha256: 'c'.repeat(64),
+          key: `m/${media}/${format}-320`,
+          transaction_id: transaction,
+        })),
+      };
     },
   };
 }
@@ -288,7 +357,13 @@ export function largestSemanticReads(capture: Capture | CostFoldedCapture, cost:
   return { relations, reads };
 }
 
-export function assertUnforcedIndexes(name: string, scale: number, raw: Capture, required: IndexRequirement): void {
+export function assertUnforcedIndexes(
+  name: string,
+  scale: number,
+  raw: Capture,
+  required: IndexRequirement,
+  evidence: 'graph' | 'links' = 'links',
+): void {
   const { plannerSettings, deadlineControls } = semanticPlannerControls([
     ...raw.statements,
     ...(raw.backgroundStatements ?? []),
@@ -306,6 +381,26 @@ export function assertUnforcedIndexes(name: string, scale: number, raw: Capture,
   console.info(
     `Unforced semantic plans ${JSON.stringify({ name, scale, plannerSettings, deadlineControls, indexes, scans, rows: cost.rows, blocks: cost.blocks, statements: cost.statements, controlStatements: cost.controlStatements, largest: largestSemanticReads(raw, cost) })}`,
   );
+  if (evidence === 'graph') {
+    // Keep all statements and plans together: a failing growth bound needs every scale's evidence.
+    console.info(`UNFORCED_RAW_PLANS ${JSON.stringify({ name, scale, ...raw })}`);
+    if (process.env.DUMP_SEMANTIC_PLANS === '1') {
+      const directory = resolve(process.cwd(), '../..', '.temp');
+      mkdirSync(directory, { recursive: true });
+      appendFileSync(
+        resolve(directory, 'semantic-unforced-plans.jsonl'),
+        `${JSON.stringify({ name, scale, ...raw })}\n`,
+      );
+    }
+    expect(deadlineControls).toEqual({ bound: 0, restored: 0 });
+  } else {
+    logLinkPlans(name, scale, raw);
+  }
+  expect(plannerSettings, `${name} at ${scale} used planner method settings`).toEqual([]);
+  expect(missing, `${name} at ${scale} missed intended indexes`).toEqual([]);
+}
+
+function logLinkPlans(name: string, scale: number, raw: Capture): void {
   // Keep complete covering and re-emission page plans even when remote runs do not forward dump flags.
   // Aggregate operation costs cannot identify a sort that consumes an entire ordered range before LIMIT.
   for (const entry of entries(raw)) {
@@ -380,8 +475,6 @@ export function assertUnforcedIndexes(name: string, scale: number, raw: Capture,
       }
     }
   }
-  expect(plannerSettings, `${name} at ${scale} used planner method settings`).toEqual([]);
-  expect(missing, `${name} at ${scale} missed intended indexes`).toEqual([]);
 }
 
 export async function captureUnforcedIndexes<T>(
@@ -390,6 +483,7 @@ export async function captureUnforcedIndexes<T>(
   scale: number,
   operation: () => Promise<T>,
   required: IndexRequirement,
+  evidence: 'graph' | 'links' = 'links',
 ): Promise<T> {
   const measured = await capture(db, async () => {
     try {
@@ -405,7 +499,7 @@ export async function captureUnforcedIndexes<T>(
     );
     throw measured.value.error;
   }
-  assertUnforcedIndexes(name, scale, measured.capture, required);
+  assertUnforcedIndexes(name, scale, measured.capture, required, evidence);
   return measured.value.value;
 }
 

@@ -115,7 +115,7 @@ test('custody owns the same canonical data without a persisted round trip', () =
   expect(reads).toBe(2);
   row.id = 'changed';
   row.after[0] = 18n;
-  expect(copy).toStrictEqual(expected);
+  expect<unknown>(copy).toStrictEqual(expected);
   expect(Object.keys(copy)).toEqual(['a', 'ownKey', 'z']);
   expect(Object.is(copy.a.after[2], 0)).toBe(true);
   expect(copy.a).not.toBe(copy.z);

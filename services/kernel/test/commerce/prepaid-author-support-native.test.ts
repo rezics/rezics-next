@@ -131,10 +131,10 @@ test('captures admitted prepaid terms once and erases them separately from the o
         releaseOperationalTime(time);
       }
     };
-    const inactive = { state: 'inactive' };
+    const inactive = { state: 'inactive' } as const;
     const paidAt = '2026-08-02T12:00:00.000Z';
     const confirmedAt = '2026-08-06T12:00:00.000Z';
-    const active = { state: 'active', startsAt: paidAt, expiresAt: '2026-09-01T12:00:00.000Z' };
+    const active = { state: 'active', startsAt: paidAt, expiresAt: '2026-09-01T12:00:00.000Z' } as const;
     expect(await status(confirmedAt)).toEqual(inactive);
     const paidTransaction = Bun.randomUUIDv7();
     // Provision the payment owner's original verified transition, with no external payment call.

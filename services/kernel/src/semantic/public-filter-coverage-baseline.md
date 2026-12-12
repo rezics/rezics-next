@@ -352,6 +352,13 @@ and receiver generation. Start and final recheck their current owners and visibi
 in the raw candidate window. A Subject born at an already advanced privacy position requires its original creation
 command. Other reductions keep ordinary preparation and the catalogue receiver keeps its outstanding obligations.
 
+A [complete Books window](../search/zone-book-window.ts) has no retained snapshot. Only the exhaustive
+type-only NAME read can prove one direct Book withdrawal. Its [opening and final observations](public-filter-terminal-population.ts)
+check the same generation, complete original keys, one-step privacy interval and refresh-visible physical
+settlement. The withdrawn key must be absent from the rank and the matching raw hits. A second outstanding
+position, another home, an unproved writer or a changed proof prevents release. Zone refinements use the
+surviving originals under current access. The receiver still owes the catalogue ACK.
+
 ## Preparation cost
 
 Each home reserves 15 Access inputs, three committed-receipt inputs, nine coverage adoption inputs and seven

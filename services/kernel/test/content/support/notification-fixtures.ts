@@ -200,13 +200,7 @@ export async function createNotificationFixture(options: { growth?: boolean } = 
     const realmOwnerCredential = await registerPersona(
       system,
       'realmowner',
-      personaScopes(
-
-        'realm:create',
-        'realm:manage',
-        'realm:participate',
-        'subject:create',
-      ),
+      personaScopes('realm:create', 'realm:manage', 'realm:participate', 'subject:create'),
     );
     const readerCredentials = await Promise.all(
       Array.from({ length: 11 }, (_, index) => registerPersona(system, `reader${index}`, personaScopes())),
@@ -268,6 +262,7 @@ export async function createNotificationFixture(options: { growth?: boolean } = 
       realmMembers.map(async (account) => {
         await Promise.all([
           setMemberRecord(system, protectedPlace.realmId, account, fixture.now, true),
+          installGrant(system, protectedPlace.realmId, account.id, ['realm:read']),
           installGrant(system, protectedPlace.policyId, account.id, ['board:read']),
         ]);
       }),
@@ -362,6 +357,16 @@ export async function createNotificationFixture(options: { growth?: boolean } = 
       },
       async realmMember(account, member) {
         await setMemberRecord(system, protectedPlace.realmId, account, currentNow, member);
+        if (member) {
+          await installGrant(system, protectedPlace.realmId, account.id, ['realm:read']);
+        } else {
+          await system.database.pool.query(
+            `DELETE FROM access.resource_grant
+             WHERE route=$1 AND resource_id=$2 AND subject_kind='identity'
+               AND subject_id=$3 AND action='realm:read'`,
+            [route(protectedPlace.realmId), protectedPlace.realmId, account.id],
+          );
+        }
       },
       async setPreference(account, kind, allowed) {
         const path = `/v1/accounts/${account.id}/preferences`;

@@ -165,3 +165,32 @@ test('node admission and published profiles still agree on closed multilingual s
   expect(Value.Check(exported.CoreSnapshotSchema, snapshot([line]))).toBe(true);
   for (const key of ['choice', 'closed', 'wireRules']) expect(Object.hasOwn(exported, key)).toBe(false);
 });
+
+test('both profiles preserve the declared document language without changing untagged bytes', () => {
+  for (const profile of ['text', 'blocks'] as const) {
+    const plain = fromPlainText('Original', profile);
+    const before = serializeDocument(plain);
+    const schema = exported.schemaForProfile(profile);
+    const root = schema.nodeFromJSON(plain.doc);
+    expect(serializeDocument({ ...plain, doc: root.toJSON() })).toBe(before);
+    const attrs = { lang: 'zh-Hant' };
+    const tagged = { ...plain, doc: { ...plain.doc, attrs } };
+    const edited = schema.nodeFromJSON(tagged.doc).toJSON();
+    expect(edited.attrs).toEqual(attrs);
+    const normalized = normalizeDocument({ ...plain, doc: edited });
+    const stored = serializeDocument(tagged);
+    expect(stored).toBe(canonicalize(normalized)!);
+    expect(stored).not.toBe(before);
+    expect(Object.isFrozen(normalized.doc.attrs)).toBe(true);
+    expect(parseDocument(JSON.parse(stored)).doc.attrs).toEqual(attrs);
+    expect(serializeDocument({ ...plain, doc: { ...plain.doc, attrs: { lang: null } } })).toBe(before);
+    const published = profile === 'text' ? exported.TextSnapshotSchema : exported.BlocksSnapshotSchema;
+    expect(Value.Check(published, tagged)).toBe(true);
+    expect(Value.Check(exported.CoreSnapshotSchema, tagged)).toBe(true);
+    for (const attrs of [{ lang: 'en us' }, { lang: '' }, { lang: 42 }, { lang: 'de', unexpected: true }, {}, null]) {
+      const invalid = { ...tagged, doc: { ...tagged.doc, attrs } };
+      expect(checkDocument(invalid)).toBe(false);
+      expect(Value.Check(published, invalid)).toBe(false);
+    }
+  }
+});

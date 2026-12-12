@@ -1,26 +1,22 @@
 import { afterEach, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { fixtureDirectories } from './fixtures/directories.ts';
+import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { createLauncher } from '../src/index.ts';
 import { Instances } from '../src/instances.ts';
 import { createVisualNovelPresets } from '../src/plugins/visual-novel-presets.ts';
 import { Locks } from '../src/storage.ts';
 
-const temporary: string[] = [];
+const directories = fixtureDirectories('vn-presets-');
+afterEach(directories.cleanup);
 const native = process.platform === 'win32' ? '.exe' : '';
 const signature = Buffer.from(
   process.platform === 'win32' ? '4d5a0000' : process.platform === 'darwin' ? 'cffaedfe' : '7f454c46',
   'hex',
 );
-afterEach(async () => {
-  for (const path of temporary.splice(0)) await rm(path, { force: true, recursive: true });
-});
 
 async function fixture() {
-  const base = resolve(import.meta.dir, '../../../.temp');
-  await mkdir(base, { recursive: true });
-  const folder = await mkdtemp(join(base, 'vn-presets-'));
-  temporary.push(folder);
+  const folder = await directories.create();
   const data = join(folder, 'profile');
   const game = join(folder, '星の物語 Game');
   const work = join(game, 'patch data');

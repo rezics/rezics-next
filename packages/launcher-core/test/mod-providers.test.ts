@@ -1,8 +1,9 @@
 import type { ExtensionLoader, ModAction } from '@rezics/launcher-contract';
 import { afterEach, expect, test } from 'bun:test';
+import { fixtureDirectories } from './fixtures/directories.ts';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { link, mkdir, mkdtemp, readFile, readdir, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, readdir, symlink, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { ZipFile } from 'yazl';
@@ -11,7 +12,8 @@ import { inspectImport, prepareImport, publishImport } from '../src/extensions/m
 import { planModChange, readLoader, type LoaderAccess } from '../src/extensions/mods.ts';
 import { Workbench } from '../src/extensions/workbench.ts';
 
-const roots: string[] = [];
+const directories = fixtureDirectories('launcher-mod-');
+afterEach(directories.cleanup);
 const selection = { instanceId: 'orbit', loader: 'local.orbit/packs' };
 const loader: ExtensionLoader = {
   id: 'packs',
@@ -25,15 +27,8 @@ const loader: ExtensionLoader = {
 const text = (path: string) => readFile(path, 'utf8');
 const sha = (bytes: string) => createHash('sha256').update(bytes).digest('hex');
 
-afterEach(async () => {
-  for (const path of roots.splice(0)) await rm(path, { recursive: true, force: true });
-});
-
 async function fixture() {
-  const temp = join(import.meta.dir, '../../../.temp');
-  await mkdir(temp, { recursive: true });
-  const root = await mkdtemp(join(temp, 'launcher-mod-'));
-  roots.push(root);
+  const root = await directories.create();
   const game = join(root, 'orbit');
   const directory = join(game, loader.directory);
   const profile = join(root, 'profile');

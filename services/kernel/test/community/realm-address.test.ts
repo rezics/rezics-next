@@ -1,3 +1,4 @@
+import { realmRequests, realmTokens } from './support/realm-http.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createAuthService } from '@rezics/auth';
@@ -10,7 +11,7 @@ import { createAccess } from '../../src/access/index.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { actionCatalogue, IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
+import { actionCatalogue } from '../../src/http/request.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { trustedAccessPorts } from '../support/trusted-access.ts';
@@ -23,7 +24,6 @@ const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(92)]]) }
 const password = 'realm address test password with enough entropy';
 
 type Person = { accountId: string; bearer: string };
-type Call = { bearer?: string; body?: unknown; key?: string; headers?: Record<string, string> };
 
 let admin: Pool;
 let pool: ReturnType<typeof createPool>;
@@ -39,45 +39,9 @@ let governance: Person;
 let suspendedOwner: Person;
 let organizationId: string;
 
-async function issue(email: string, scopes: string[]) {
-  const signin = await auth.handler(
-    new Request(`${issuer}/signin`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json' },
-      body: JSON.stringify({ email, password, client_id: 'realm-address-test', scope: scopes }),
-    }),
-  );
-  expect(signin.status).toBe(200);
-  const cookie = signin.headers
-    .getSetCookie()
-    .map((value) => value.split(';')[0])
-    .join('; ');
-  const token = await auth.handler(
-    new Request(`${issuer}/token`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json', cookie },
-      body: '{}',
-    }),
-  );
-  expect(token.status).toBe(200);
-  return ((await token.json()) as { access_token: string }).access_token;
-}
+const issue = realmTokens(() => auth, issuer, 'realm-address-test', password);
 
-async function call(method: string, path: string, options: Call = {}) {
-  const headers = new Headers(options.headers);
-  if (options.bearer) headers.set('authorization', `Bearer ${options.bearer}`);
-  if (options.body !== undefined) headers.set('content-type', 'application/json');
-  if (options.key !== undefined) headers.set(IDEMPOTENCY_HEADER, JSON.stringify(options.key));
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method,
-      headers,
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-    }),
-  );
-  const text = await response.text();
-  return { response, value: text ? (JSON.parse(text) as Record<string, unknown>) : {} };
-}
+const call = realmRequests(() => kernel);
 
 async function createRealm(owner: Person) {
   const result = await call('POST', '/v1/realms', {

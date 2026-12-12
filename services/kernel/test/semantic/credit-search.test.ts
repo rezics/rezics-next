@@ -1,10 +1,9 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
+import { beforeAll, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { runCommand } from '../../src/command/command.ts';
-import { createPool, withoutQueryAccounting, withQueryAccounting } from '../../src/database/pool.ts';
+import { withoutQueryAccounting, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { accessCommandAuthorization } from '../../src/request/access.ts';
 import { createKernelCreditSearchSource, createKernelRuntimeDefaults } from '../../src/composition/runtime-defaults.ts';
@@ -34,19 +33,13 @@ import { newId, routeOf } from '../../src/route/route.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
 // Each test drives the real HTTP command path and several native projections against the migrated database.
 setDefaultTimeout(120_000);
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const routeKey = new Uint8Array(32).fill(91);
 const adapter = createCreditSearchSource(pool, routeKey);
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
-});
 
 const tokens: KeyRing = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(92)]]) };
 const ACTIONS = [

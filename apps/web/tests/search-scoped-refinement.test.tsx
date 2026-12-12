@@ -47,17 +47,26 @@ describe('scoped Search refinement', () => {
         'ex:Film',
       ])
         expect(serialized).toContain(value);
+      const filter = {
+        and: [
+          { statement: { property: 'ex:series', in: ['atlas'] } },
+          current.condition,
+          { type: { in: ['ex:Book'] } },
+          { statement: { property: 'ex:language', in: ['en'] } },
+          { statement: { property: 'ex:pages', range: { gte: 100, unit: 'page' } } },
+        ],
+      };
       expect(first.facets).toEqual({
         text: first.search.text,
-        filter: first.search.filter,
+        filter,
+        conditions: filter,
+        scope: resourceScope,
+        kinds: current.kinds,
         languages: first.search.languages,
         facets: [{ property: 'ex:author', size: 2 }],
       });
 
-      const continuation = facetRequest(
-        { text: first.search.text, filter: first.search.filter, languages: first.search.languages },
-        [{ property: 'ex:author', size: 2, cursor: 'native-next' }],
-      );
+      const continuation = facetRequest(first.facets!, [{ property: 'ex:author', size: 2, cursor: 'native-next' }]);
       const calls: unknown[] = [];
       const state = await readFacetPage(continuation, async (body) => {
         calls.push(body);

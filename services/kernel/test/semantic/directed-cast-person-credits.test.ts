@@ -1,8 +1,6 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import { createPool } from '../../src/database/pool.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { createRealAccess } from './real-access.ts';
@@ -11,11 +9,9 @@ import { disclosedRelationStatement, linkProjection } from '../../src/semantic/l
 import { createReleasedRelationDirectionResolver } from '../../src/semantic/released-relation-direction.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const accounts = { editor: '019a1b2c-3d4e-7f00-8a00-ed170e000001' };
 const actions = ['subject:create', 'subject:read', 'statement:propose'];
 const realAccess = await createRealAccess(admin, accounts, actions);
@@ -29,10 +25,6 @@ const kernel = createKernel({
   writeRate: realAccess.writeRate,
 });
 
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
-});
 beforeAll(async () => {
   await realAccess.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'subject:create');
   await realAccess.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'statement:propose');

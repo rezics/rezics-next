@@ -1,10 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import {
-  InvalidHostedCursorError,
-  InvalidHostedStructureError,
-  type HostedDependencies,
-} from '../../src/content/hosted-chapters-model.ts';
+import { InvalidHostedCursorError, InvalidHostedStructureError } from '../../src/content/hosted-chapters-model.ts';
 import {
   listHostedChapterReleases,
   readHostedBookSerialStarts,
@@ -24,19 +20,10 @@ afterAll(async () => {
   await f?.close();
 });
 
-function dependencies(): HostedDependencies {
-  return {
-    pool: f.native.pool,
-    access: f.native.system.access,
-    tokens: f.native.system.tokenKeys,
-    clock: () => new Date(),
-  };
-}
-
 async function page(works: readonly HostedChapterStream[], options: Partial<HostedChapterReleaseQuery> = {}) {
   return (
     await listHostedChapterReleases(
-      dependencies(),
+      f.readDependencies(),
       {
         source: 'books',
         works,
@@ -49,7 +36,7 @@ async function page(works: readonly HostedChapterStream[], options: Partial<Host
 }
 
 async function start(work: HostedChapterStream) {
-  const results = await readHostedBookSerialStarts(dependencies(), [work], {
+  const results = await readHostedBookSerialStarts(f.readDependencies(), [work], {
     actor: { kind: 'anonymous' },
     deadline: Date.now() + 60_000,
   });
@@ -173,7 +160,7 @@ test('Latest Chapters retains two rows where Updated selects one Work and resele
   expect(initial.items.map((row) => row.occurrenceId)).toEqual([two, b.first.occurrenceId, one]);
   expect(initial.items[0]!.releaseRevisionId).toBe(secondPublication);
   const clocks = initial.items.map((row) => row.releasedAt);
-  expect(await start(a.work)).toEqual({ startedAt: initial.items[0]!.releasedAt, startChapter: initial.items[0] });
+  expect(await start(a.work)).toEqual({ startedAt: initial.items[0]!.releasedAt, startChapter: initial.items[0]! });
   expect(initial.items[2]).not.toHaveProperty('chapterRole');
   expect((await page([a.work])).items).toHaveLength(2);
   expect((await page([a.work], { order: 'updated' })).items).toEqual([initial.items[0]!]);
@@ -211,7 +198,7 @@ test('Latest Chapters retains two rows where Updated selects one Work and resele
   const current = await page(works);
   expect(current.items.map((row) => row.releasedAt)).toEqual(clocks);
   expect(current.items[0]!.releaseRevisionId).toBe(restored);
-  expect(await start(a.work)).toEqual({ startedAt: initial.items[0]!.releasedAt, startChapter: current.items[0] });
+  expect(await start(a.work)).toEqual({ startedAt: initial.items[0]!.releasedAt, startChapter: current.items[0]! });
 });
 
 test('ambiguous streams withhold activity and a tied publication continues by occurrence', async () => {

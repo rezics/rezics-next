@@ -1,12 +1,12 @@
 import { afterEach, expect, test } from 'bun:test';
+import { fixtureDirectories } from './fixtures/directories.ts';
 import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
-import { mkdir, mkdtemp, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, realpath, rename, symlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
 import { ZipFile } from 'yazl';
 import { createLauncher } from '../src/index.ts';
 import { Instances } from '../src/instances.ts';
@@ -14,8 +14,8 @@ import { packIndexName } from '../src/plugins/modrinth-pack-format.ts';
 import { fileInfo, writeJson } from '../src/storage.ts';
 import { levelSavedIn } from './fixtures/minecraft-level.ts';
 
-const temporary = fileURLToPath(new URL('../.temp/', import.meta.url));
-const cleanup: string[] = [];
+const directories = fixtureDirectories('modrinth-pack-migration-');
+afterEach(directories.cleanup);
 const worldId = 'My world 村';
 const secondWorldId = 'Other World';
 const oldSelection = { version: '1.21.1', loader: 'fabric', fabricVersion: '0.16.14' } as const;
@@ -65,9 +65,7 @@ async function archive(directory: string, file: string, index: ReturnType<typeof
 }
 
 async function setup() {
-  await mkdir(temporary, { recursive: true });
-  const directory = await mkdtemp(join(temporary, 'modrinth-pack-migration-'));
-  cleanup.push(directory);
+  const directory = await directories.create();
   const data = join(directory, 'launcher-data');
   const instances = new Instances(data);
   let download = () => Promise.resolve(new Response(resourceBytes));
@@ -163,10 +161,6 @@ async function setup() {
     },
   };
 }
-
-afterEach(async () => {
-  await Promise.all(cleanup.splice(0).map((path) => rm(path, { force: true, recursive: true })));
-});
 
 test.skipIf(process.platform === 'win32')('checks the chosen Java before publishing a new pack instance', async () => {
   const { directory, launcher, instances, source, next, incoming, staging, setDownload } = await setup();

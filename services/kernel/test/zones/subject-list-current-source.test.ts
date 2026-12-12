@@ -92,6 +92,7 @@ test('Zone subject list rechecks source membership after the subject summary is 
   const page: ZoneResourceRuntime['reads']['page'] = async () => ({
     zone: { id: zoneId, visibility: 'public', revision: '1', labels: { en: 'Books' }, navigation: [], appearance: {} },
     document: null,
+    bookContinuation: undefined,
     sources: { scopes: [], mounts: ['0193c100-0002-7000-8000-000000000002'], revision: '1:1', releaseDigest: 'unused' },
     time: {} as Awaited<ReturnType<ZoneResourceRuntime['reads']['page']>>['time'],
     component: { partition: 0, epoch: 1, position: 0n },
@@ -100,13 +101,20 @@ test('Zone subject list rechecks source membership after the subject summary is 
   const priorCollection = peekZoneCollectionPort();
   bindZoneResourceApplication({
     runtime: () => ({ reads: { page } }) as ZoneResourceRuntime,
-  } as ZoneResourceApplication);
+  } as unknown as ZoneResourceApplication);
   bindZoneCollectionPort(createZoneCollectionAdapter());
   try {
     const result = await readZoneSubjects(
       {
         pool,
-        access: {},
+        access: {
+          authenticate() {
+            throw Error('Unexpected authentication');
+          },
+          authorize() {
+            throw Error('Unexpected authorization');
+          },
+        },
         clock: () => new Date(at),
         tokens: { current: 1, keys: new Map([[1, new Uint8Array(32)]]) },
         routeKey: new Uint8Array(32),
