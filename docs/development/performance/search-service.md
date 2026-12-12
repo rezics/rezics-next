@@ -177,9 +177,69 @@ rosters, writer retry work, publisher lag and physical retirement before spendin
 full mixed offer. Reject changed relevance, a stale continuation, lost or duplicated
 originals, weaker authorization or an exhausted independent allowance.
 
+### Can a reader wait for a group of new Books to settle?
+
+Keep [dispatch on the first ready turn](indexing-and-relays.md#close-ordinary-book-copies-under-the-current-index-allocation).
+In the [four role controls](unified-capacity.md#when-two-search-attempts-see-a-pending-copy),
+457 of 720 visits returned a correct first page. On page two, 109 found the index
+unavailable and 120 required restart. Waiting for publication cannot guarantee the
+same results. A new title with no matching hit can still change BM25 collection
+statistics. [Fresh Search and retained order](../../../services/kernel/src/search/README.md#L2452-L2459)
+require a current scorer for a new search and the original scores and ties for a
+continuation. Both need current visibility and [immediate withdrawal](../../../services/kernel/src/search/README.md#L654-L658).
+The measured births overlap the keyword and word-count bounds. A planned title or
+missing live hit cannot prove which version will become visible.
+Keep the [exact attempt and physical copy checks](../../../services/kernel/src/search/discovery-copy-intent.ts#L206-L298).
+
+**Independent arrivals.** [Publisher timings](models/search-service/publication/exposure.csv)
+show 44.34 ms on average from the intent reply to physical readback.
+Even if readback instantly resolved every uncertainty, at 100 independent Poisson
+starts/s a random instant would be clear with probability exp(−100 × 0.04434) ≈ 1.19%.
+The current [scoped proof](../../../services/kernel/db/search/schema.sql#L1212-L1227)
+also examines at most two pending candidates. With the full 60.75 ms inner duration,
+even perfect classification after that limit could cover only
+exp(−6.075) × (1 + 6.075 + 6.075²/2) ≈ 5.87% of instants.
+Separately, 107 listener continuations ended with no scoped cut and HTTP 503.
+Padding their final SQL intervals by 2 ms per side, 91 overlapped exactly one outer
+writer interval. Just six lay entirely after its readback and before settlement
+submission. Clocks cannot establish causation or identify the failed visits.
+
+**Regular arrivals.** Give m distinct homes one simultaneous publication every
+T = 1,000m / r ms at r births/s. The 416 singleton writes used 406 distinct refresh
+send times across the arms. Remove all 15.15 ms of mean refresh queue time and let
+every bulk finish together at the inner singleton price D = 45.60 ms. Grant perfect
+knowledge of future gaps and free admission. In a 100 ms diagnostic the proposed
+26 + 14 ms pages can wait 60 ms. When T − D ≥ 40, the fraction of possible arrival
+phases fitting one quiet interval is min(1, (T − D − 40 + 60) / T).
+
+| Births/s | Homes | Both pages together | Free crossing between pages | Best crossing phase | Together plus 9 ms Detail |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 6 | 1 | 84.64% | 93.04% | 100.00% | 79.24% |
+| 100 | 10 | 74.40% | 88.40% | 93.33% | 65.40% |
+| 105 | 11 | 75.56% | 88.92% | 90.91% | 66.97% |
+
+The [periodic calculation](models/search-service/publication/phases.csv) rotates the
+[exact Search slots](../../../scripts/performance/mixed-api.js#L128-L134) together
+through a common lag. Only the best column selects a favourable lag. Crossing assumes
+every between-page change settles and passes the [bounded comparison](../../../services/kernel/src/search/discovery-book-rank-delta.ts#L104-L168)
+at no extra cost. Only the last column charges linked Detail. These opportunities
+omit enrollment, grant waits, competing writers, skew and failures. Actual protected
+spans and group costs remain unknown.
+
+At 100/s even this schedule needs three [four-home sends](../../../services/kernel/src/search/discovery-book-dispatch.ts#L17-L45)
+per [100 ms refresh interval](../../../services/kernel/src/search/discovery-book-visibility.ts#L4-L35).
+Ten prepared homes exceed the [nine shared grants](unified-capacity.md#L959-L963)
+and [ordinary admission limit](../../../services/kernel/src/search/runner.ts#L702-L722).
+Extra visibility places apply after dispatch. A [fill threshold can block its own progress](indexing-and-relays.md#cross-home-batching-must-make-progress-under-its-own-grant-limit).
+With 9 ms Detail, 95% continuous opportunity at 100/s requires D ≤ 16 ms if both
+pages need 40 ms protected. Measure the actual protected span and shorten the
+uncertain physical work before adding a wait.
+
 To reproduce from `models/search-service`, run `python3 first/price.py CONTROL` and
 `python3 continuation/cohorts.py CONTROL` on the retained `32c29d0` archives. Run
 `python3 first/screen.py` before `python3 continuation/hurdles.py` for the conditional
 tables. Run `python3 opening/ledger.py CONTROL` for the archived intervals and
-`python3 opening/frontier.py` for the group calculation. These reductions write only
-aggregates beside the scripts.
+`python3 opening/frontier.py` for the group calculation. Run
+`python3 publication/phases.py CONTROL` for the four writer arms in
+`CONTROL/role-32c29d0/artifacts`. These reductions write only aggregates beside
+the scripts.
