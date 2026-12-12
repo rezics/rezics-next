@@ -2724,8 +2724,9 @@ For two to twenty distinct threads about that Subject in one publication place, 
 reopens current thread disclosures together and then reads the viewer's edges by route, viewer and the
 disclosed IDs. Each query seeks the unique route, thread and account key once per disclosed ID, so no
 viewer history or hot subscriber list is scanned. The confirmation uses a fresh disclosure and a fresh
-edge query. Only a successful query can confirm an unwatched thread. A changed edge or failed check makes watch advice retryable while the
-authorized opening remains readable. Withdrawing a thread never exposes its earlier card or actions.
+edge query. Only a successful query can confirm an unwatched thread. A changed edge or failed check makes
+watch advice retryable while the authorized opening remains readable. Withdrawing a thread never
+exposes its earlier card or actions.
 A changed public activity witness fails the page and cursor. A fresh request re-evaluates the candidate
 interval. Guests need no personal query. Single-thread and mixed source reads keep their existing point checks.
 
