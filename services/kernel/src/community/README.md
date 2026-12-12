@@ -193,6 +193,13 @@ Anonymous, denied and unknown selections use the same `not_found` response. Mana
 membership and public-read success confer no publication authority. Both ordinary Realm and host disclosure remain
 required. Orphaned, removed, erased or unreadable sources cannot supply preparation.
 
+A Realm must have a selected Context before it can adopt, withdraw or reject a Subject. Both preparation
+observations require that choice. Without it, preparation returns `not_found` before Subject inspection.
+Viewer actions omit `realm:publish` while the choice is absent or governance is read-only. The existing
+batched Realm and head lookup supplies that restriction. Commands and cross-home intents require a
+configured active Realm at authorization, including replay. They still enforce the governance lock,
+current publication grant, Subject readability and exact decision head.
+
 The resource never consults receipts, creates keys, writes state or repairs projections. `current:null` means the
 selected native slot has no decision; an unavailable partition or required Subject reference is an error instead.
 An existing head returns only `publicationId`, actual `adopt|withdraw|reject` and `decidedAt`, without its author,
@@ -254,16 +261,16 @@ unchanged; terminal decisions remain absent there.
 
 ## Realm home publication shelf
 
-Decision: `GET /v1/realms/:realmId/publicationShelf` exposes the fixed twelve-item native summary continuation;
-the initial Realm-home envelope will reuse its reader, and Web retains every interface and consumer integration.
+`GET /v1/realms/:realmId/publicationShelf` continues a window of twelve adopted heads.
+A configured [Realm home](#realm-home-page) uses the same reader for its first window.
 
 `createRealmHomePublicationReader` in `realm-home-publications.ts` composes one ordinary publication raw window
 with Semantic's actual `readSubjectSummaryObservation`. Each item keeps its exact `publication` alongside its
 current `summary`, including the native language choice and cover reference. It accepts `cursor` and optional
 `languages` (at most sixteen preferences), never a client-selected page size. It returns `{items,next}`;
 `next` is the unchanged publication cursor bound to this Realm, viewer, raw limit12 and native placement epoch.
-It also accepts ordinary publication cursors issued with that same limit. It reads no boards and cannot advance
-their shelf. Existing publication commands, list/point reads and their revision decision inputs remain available.
+It also accepts ordinary publication cursors issued with that same limit. The publication cursor
+is independent of the discussion place and its thread list.
 Responses use `Cache-Control: private, no-store`; neither an account's cursor nor its disclosure can be shared.
 
 Publication selects once and releases its connection before Semantic runs. `preparePublicationPage` retains the
@@ -277,9 +284,12 @@ Changed evidence produces a retryable failure with the caller's original cursor;
 
 Concealed/missing Subjects are omitted with the raw frontier retained, without refill or an unavailable-row count.
 Failed hydration propagates its native failure rather than a successful empty page. An absent active Semantic
-release is failed preparation for this composed shelf. A genuinely empty raw window needs no Semantic data hydration; final observation still dispatches Semantic BEGIN, SET LOCAL and COMMIT.
-Shelf exhaustion never certifies the complete Realm population. The existing Web reader still issues per-cover
-Subject calls until its owner binds this mounted transport; this shelf alone is not the complete Realm-home journey.
+release fails preparation when summaries are needed. A window with no admitted Subjects skips Semantic
+entirely and still rechecks the original Realm binding. A readable Realm without a Context returns
+`{items: [], next: null}` for the ordinary list and shelf without seeking publication heads. An explicit
+Characters request requires a configured Realm and its stored category. An empty configured category
+retains its identity and followers.
+Shelf exhaustion never certifies the complete Realm population.
 
 ### Cost
 
@@ -294,8 +304,9 @@ Subject calls until its owner binds this mounted transport; this shelf alone is 
   the supplied Kernel pool, including Access preparation/verification and partition dispatch; there is no HTTP or
   direct membership, ban, member-count, board or presentation reader in this shelf. Nested Access membership/ban
   work remains chargeable. Native executor/Access
-  retries retain their own controls and the original deadline. Empty selection skips Semantic data hydration but still dispatches final BEGIN/SET/COMMIT; denial conceals;
-  missing preparation, failed dependencies and changed sources propagate failure without another raw selection.
+  retries retain their own controls and the original deadline. Empty selection skips both Semantic rounds.
+  Denial conceals the source. Missing preparation, failed dependencies and changed sources propagate
+  failure without another raw selection.
 - **Bound:** Twelve limits selected keys, not examined rows or bytes. Publication seeks use
   `(route,realm_id,published_at,subject_id)` and exact heads `(route,realm_id,subject_id)`; Semantic uses its native
   per-home requested full keys and slot/source protocols. Source-specific histories, label-language aggregation,
@@ -309,7 +320,7 @@ Subject calls until its owner binds this mounted transport; this shelf alone is 
   disclosure, exact-head replacement, changed source witnesses and dependency failure/retry. Physical-prefix
   evidence, all participating pool/runner costs at256/1024/4096, independent history/label/media growth and nested
   Performance review remain required for the complete home. No measured constant-work or byte ceiling is claimed
-  by a small emitted page. Compare the real batch calls with Web's current one-Subject-request-per-cover pattern.
+  by a small emitted page.
 
 ## Realm home page
 
@@ -319,7 +330,12 @@ Anonymous readers receive anonymous viewer state and sign-in advice. Authenticat
 Realm readability, exact membership episode and participation, and enter/manage/leave advice. Only an independently
 authorized command can change membership or publication.
 
-The initial home selects bounded recent discussion and publication windows. Its observation retains the admitted
+A discussion-only Realm carries `contextId: null` on the Realm and its presentation. Home reads its
+discussion place and returns an empty publication page without selecting publications, a category or
+Semantic summaries. A first Context selection changes the head and invalidates an in-flight Home read.
+An explicitly selected reading schedule checks the referenced editions independently.
+
+The initial home selects bounded recent discussions and, when configured, a publication window. It retains the admitted
 Realm revision and lifecycle, native membership and owner source, and exact original publication and discussion
 sources. After optional presentation and summaries hydrate, the owner reauthorizes and checks the original
 observations before disclosure. Source changes produce the retryable native problem. Required permission denial
@@ -328,7 +344,9 @@ The address belongs to the Realm revision, so an address write changes the same 
 
 Native source phases release their connections before separately preparing Access or visiting another owner. One
 viewer observation has two Realm snapshot rounds, with one exact membership query per authenticated round and
-conditional owner-source reads for leave advice. Publication and recent discussions retain their own selected key
+conditional owner-source reads for leave advice. Home and My Realms omit the separate presentation join
+advice query and decision. The viewer observation still checks the exact membership episode, participation,
+management and leave authority. Publication and recent discussions retain their own selected key
 limits, exact currentness checks and continuation protocols. Native growth evidence remains separate from the
 focused mounted behavior. The response uses `Cache-Control: private, no-store`.
 
@@ -1036,21 +1054,20 @@ community, rating and notice data; no step scans unrelated Realms or account his
 
 ## Realm home shelf
 
-The Realm home adopts the reach-every-item and curate-existing-subject slices from
-[the community design](../../../../docs/research/content-realms-spaces-design.md). Boards and publications retain
-separate native cursors and explicit Load more actions, with fixed windows of 20 boards and 12 publications.
-An empty window with a continuation is not an empty directory. Continuation denial, dependency failure and expired
-cursors have distinct visible states; only an explicit reload restarts a list. Cursors retain their original
-credential mode and native viewer binding. The existing bounded subject-summary reads are reused without an
-additional publication-head read per card.
+[Realm home](#realm-home-page) shows a preview of three discussions. The full list at
+`GET /v1/publication-places/{realmId}/threads?kind=discussion` has its own cursor. Configured Realms
+also have a [publication shelf](#realm-home-publication-shelf). An empty window with a continuation
+may have more results. Continuation denial, dependency failure and expired cursors have distinct
+visible states. Only an explicit reload restarts a list. Cursors retain their original credential
+mode and native viewer binding.
 
 A transient read failure retains the admitted window and cursor. Retry repeats the failed request, including a
 first-page refresh when the retained window is exhausted; only its successful response replaces that window.
-Denial clears the old disclosure, and Realm or session retirement hides it. Supplied board descriptions are retained
-on every page from the bounded list response, without per-board reads.
+Denial clears the old disclosure, and Realm or session retirement hides it.
 
-Curation uses `POST /v1/realms/{realmId}/publications` with `{subjectId}`, or the existing `:withdraw` and `:reject`
-commands. Native `realm:publish` and subject readability authorize each command, including receipt replay.
+Curation in a configured Realm uses `POST /v1/realms/{realmId}/publications` with `{subjectId}`,
+or the existing `:withdraw` and `:reject` commands. Native `realm:publish` and Subject readability
+authorize each command, including receipt replay.
 Membership, `realm:manage`, ownership elsewhere and Context editorial authority never substitute for that check.
 Loaded publication IDs supply current-head CAS; returned decision heads permit an explicit republish during the
 visit. An uncertain reply retains the exact action, subject, expected head and request key for retry. A native
@@ -1059,9 +1076,8 @@ key. A withdrawn, rejected or unreadable head is not exposed by the existing poi
 truthful reload state instead of inventing a head or silently overwriting another curator's decision.
 
 A confirmed decision updates the same subject on this Realm shelf. It never changes Global identity, ownership,
-facts or Context grants. Subject links retain their canonical Global destination and explain that fallback until
-the actual [Semantic Realm-page binding](../../../../docs/subject-pages.md#realm-context) is delivered. A Realm query
-parameter or a raw Context override is not a substitute for that binding.
+facts or Context grants. A selected Subject page follows the
+[Realm Context rules](../../../../docs/subject-pages.md#realm-context).
 
 ## Following Realm destinations
 
@@ -1311,7 +1327,8 @@ role admission, removal or creator authority.
 ### Cost: Realm home presentation read
 
 - Touches: one full routed Realm key, its exact head, lifecycle and placement
-  anchors, native Access decisions, at most one current self-membership interval and two protected-ban identities.
+  anchors, native Access decisions and two protected-ban identities. Callers requesting join advice also
+  read at most one current self-membership interval per Realm per round.
 - Bound: one invocation of `readCommunityPresentations` with one Realm and two fixed Realm REPEATABLE READ
   rounds, with one native member-count point helper per round. At most one exact rules pin uses its original two
   native source rounds (at most 33 post keys per ancestry chain and 65,536 canonical bytes per document).
