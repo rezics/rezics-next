@@ -165,16 +165,18 @@ function CollectionContent({ initialPage }: { initialPage?: CollectionPageResult
     initialPage !== undefined &&
     !('preparing' in initialPage) &&
     collectionResultMatches(initialPage, request, 'anonymous', null);
+  // A healthy credential rotation keeps the editor and its sealed commands.
+  // The window and each dispatch still require their own current observation.
   const readerIdentity = anonymousVisit
     ? ['anonymous-loader']
-    : [state, viewerId, csrfToken ?? null, getAdmission, membersAdmission];
-  const identity = JSON.stringify([collectionRequestVariant(request), readerIdentity]);
+    : [state, viewerId, Boolean(csrfToken), getAdmission, membersAdmission];
+  const identity = JSON.stringify([collectionRequestVariant(request), getLocale(), readerIdentity]);
   const windowIdentity = JSON.stringify([
     id,
     search.filters ?? null,
     getLocale(),
     readerIdentity,
-    ...(anonymousVisit ? [] : [sessionUpdateCount, exposureUpdateCount]),
+    ...(anonymousVisit ? [] : [csrfToken ?? null, sessionUpdateCount, exposureUpdateCount]),
   ]);
   const [observed, setObserved] = useState({
     identity,
@@ -183,9 +185,10 @@ function CollectionContent({ initialPage }: { initialPage?: CollectionPageResult
     generation: 0,
     windowGeneration: 0,
   });
+  const readerChanged = observed.identity !== identity || observed.queryClient !== queryClient;
   const windowChanged = observed.windowIdentity !== windowIdentity || observed.queryClient !== queryClient;
   // Retire replacement visits before they reach children; only a staged cursor destination continues this visit.
-  if (observed.identity !== identity || windowChanged) {
+  if (readerChanged || windowChanged) {
     if (windowChanged) {
       retireSavedQueryResultsWindows(observed.queryClient);
       retireSavedQueryResultsWindows(queryClient);
@@ -205,7 +208,7 @@ function CollectionContent({ initialPage }: { initialPage?: CollectionPageResult
       identity,
       windowIdentity,
       queryClient,
-      generation: observed.generation + 1,
+      generation: observed.generation + (readerChanged ? 1 : 0),
       windowGeneration: observed.windowGeneration + (windowChanged ? 1 : 0),
     });
   }
@@ -347,7 +350,7 @@ function CollectionContentLifetime({
         ];
   return (
     <CollectionResultLifetime
-      key={JSON.stringify([mode, authority])}
+      key={JSON.stringify([mode, authority, 'preparing' in page ? windowBase : null])}
       page={page}
       {...(publicPage ? { publicPage } : {})}
       input={input}
