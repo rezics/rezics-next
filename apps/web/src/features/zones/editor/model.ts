@@ -4,6 +4,7 @@ import {
   type CompositionViolation,
   type ZoneLanguage,
 } from '@rezics/composition';
+import type { ConditionMetadata } from '../../../search/contracts/condition-metadata';
 import type {
   ZoneConfigurationResponse,
   ZoneConfigureInput,
@@ -26,7 +27,7 @@ export type Failure = {
 export type Result<T> = { kind: 'ready'; value: T; ownerObservation?: OwnerReadObservation } | Failure;
 export type Permissions = { configure: boolean; publish: boolean; available: boolean; failure?: Failure };
 export type Options = {
-  scopes: Result<{ release: string; ids: string[] }>;
+  scopes: Result<{ metadata: ConditionMetadata; ids: string[] }>;
   collections: Result<{ items: { id: string; title: string }[]; next: string | null }>;
 };
 export type Loaded = {

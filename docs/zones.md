@@ -561,9 +561,21 @@ groups descendants under their shallowest admitted configured parent into a seco
 missing parents, and opens the active branch. This is not yet a separate editable navigation tree, taxonomy
 or ordering store. The first route segment `subjects` remains reserved. Saved filters come from the actual
 active definitions release and mounted Collection choices come from the current viewer's common Collection API,
-including pagination. Existing unavailable selections remain identifiable and removable. No filter expression,
-query, source member data, or executable page configuration is authored by this interface. Saving selects the
-server's active compatible release; the UI does not submit a fabricated release pin.
+including pagination. Existing unavailable selections remain identifiable and removable. Saving selects the
+server's active compatible release. The editor does not submit a release pin.
+
+In **Edit page composition**, select a TypeList and open **List conditions**. Choose an item property
+from the selected types’ released facets, then choose an exact Subject. For example, filter Games
+by a distribution platform, Book works by the Light Novel form Concept, or editions by a publisher
+Organization. The picker uses Search’s released target types. Only the chosen Subject ID enters the
+statement. Opening the control again resolves current labels by ID. An unavailable label leaves the
+selection intact for retry, replacement or removal.
+
+Each addition requires another match alongside the existing criteria, list types and Zone sources.
+Replace and Remove affect one direct, single-item condition at a time. Groups, multiple values, qualifiers
+and other expressions remain in the advanced filter. A malformed expression must be corrected there
+before adding a condition. Each choice is one undoable field edit. Save the configuration before
+previewing it. Under **Saved lists and filters**, Edit returns to that block’s list conditions.
 
 Edits live only in the mounted page. Save sends the full configuration and mount IDs with the opaque decimal
 revision quoted in `If-Match` and a quoted idempotency key. It replaces the current head immediately, including

@@ -689,6 +689,7 @@ export function ZoneConfigurationEditor({
                     <CompositionEditor
                       key={`${state.generation}:${selected}:${route}:${locale}`}
                       document={page.document}
+                      metadata={scopeOptions.kind === 'ready' ? scopeOptions.value.metadata : undefined}
                       locale={locale}
                       block={block?.document === page.document ? block : null}
                       onChange={changeDocument}
