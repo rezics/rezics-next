@@ -471,6 +471,74 @@ directory and optional `--historic` pointing to the prior retirement ledger.
 retirement ledger, a new directory and `--overlay` pointing to the captured change.
 It emits per-phase charges in addition to the published tables.
 
+#### What a concurrent writer actually loses
+
+C `mxkvw6ew-8dd1839e` started all [66 positions](models/private/mxkvw6ew/trials.csv)
+in eleven 300-row layouts. Within each layout use scalar, complete runs, capped, capped,
+complete runs and scalar. All 54 clean, mixed, lost reply and competition positions
+completed. All twelve positions requiring a late erasure item failed after registration,
+including the scalar control. They stopped at 149 of 300. The recorded fence and
+unresolved item remained present. Keep that [failed offer](models/private/mxkvw6ew/manifest.csv)
+separate from any recovery. Do not extrapolate an erasure rate from the other 54.
+
+Bound a mixed statement to 16 exact non-Account keys. A run of length 17 ends with 15 and
+2 to avoid creating a blocking single-key tail. The [prior work](models/private/mxkvw6ew/work.csv)
+charges one statement per Account plus the sum of ceiling(run length / 16) across nonempty
+runs. Price a retry from the surviving prefix. A lost reply or skipped group can change the
+next page and the number of later runs. With a competing locator holder, all six scalar
+deletes waited. All twelve grouped deletes at the contested position returned zero rows
+before release, then recovered in ordinary turns. The previous groups stayed committed.
+[Separate peers](models/private/mxkvw6ew/occupancy.csv) observed the exact locked set
+and confirmed a free unrelated writer in all thirty competition positions.
+
+| Layout and worker time in ms, both orders | Scalar | Full run | Cap 16 |
+| --- | ---: | ---: | ---: |
+| Sparse Account, mixed statements | 100 | 3 | 9 |
+| Sparse Account, worker | 835 / 1,428 | 127 / 106 | 158 / 145 |
+| Blocked maintenance lane, 49-key prefix | 865 / 898 | 196 / 195 | 259 / 236 |
+| Blocked maintenance lane, 99-key prefix | 929 / 852 | 194 / 172 | 259 / 239 |
+
+The lane owner held a conflict for a further 80 ms after contact. On the wide prefix the
+second peer observed 99 locked tuples together for both complete runs and 16 in both capped
+ones. During the measured statement the upper bound on locked row time fell from
+9,467 / 8,588 to 1,387 / 1,392 row-ms. A scalar held just one row. The cap deliberately
+pays for six more commits than the full run on the sparse page. The evidence supports
+a smaller simultaneous footprint under contention. It does not prove shorter end-to-end
+rotation in every layout or an upper bound on waiting time under a permanent conflict.
+
+Rebuild the [two price estimates](models/private/mxkvw6ew/sensitivity.csv) and planned
+work using [retirement_lock.py](models/retirement_lock.py) with the earlier mixed trials
+and a fresh directory. Use [retirement_lock_receipt.py](models/retirement_lock_receipt.py)
+on the original JSONL and a new directory with `--overlay` pointing at its change.
+The reducer preserves [unmatched pairs](models/private/mxkvw6ew/pairs.csv) and exits
+unsuccessfully on the incomplete offer.
+
+#### An erased Account among other locators
+
+For C `mxkw5bfk-4970b236`, all [12 isolated positions](models/private/mxkw5bfk/trials.csv)
+reached the same missing receipt configuration before the second command checked out
+a connection. The worker normally installs the ring during composition. The isolated
+fixture had created its own pool without the native test setup. Preserve the failure
+and the durable pending locator. The correction configures that pool only.
+
+C `mxkw9u0l-d5bd4a17` repeated [those twelve positions](models/private/mxkw9u0l/trials.csv).
+All 12 finished. Six deliberately interrupted the resolution after the update, before
+commit. Independent reads observed the unresolved item and the remaining 151 old keys
+after the rollback. On the next turn registration was idempotent. The peer saw resolution
+commit before the Account deletion and every rotation kept all 300 live copies.
+The [complete turns](models/private/mxkw9u0l/pairs.csv) include the 100 ms dispatch gaps.
+The two trials using a cap of 16 took 483 and 489 ms versus 1,142 and 1,212 ms scalar.
+After interruption they took 639 and 781 versus 1,791 and 1,519 ms. The full-run
+comparison took 553 and 975 after interruption. Two observations cannot resolve its tail.
+
+The [regression](../../../services/kernel/test/search/discovery-retirement-page.test.ts)
+keeps the real Access and database steps with a scripted physical engine. The separate
+[configured offer](models/private/mxkw9u0l/manifest.csv) used the native search engine.
+Its 39.63 s also includes database creation, setup, inspection and closeout, of which
+24.48 s was clone release. Do not charge that release to a foreground request or count
+the partial earlier offer as passing. The same reducer recognizes the separate pins for
+the diagnosis and correction and expects exactly twelve positions in each.
+
 ## Locality and catch-up
 
 For each of four additional Detail paths, put 128 bytes for each Subject on 8 KiB pages.

@@ -1,0 +1,13 @@
+shape,reference,treatment,refSlot,treatmentSlot,matched,full,workerMs,mixedMs,mixedDeleteMs,elapsed,idle,watchMs,totalMs,cpuMs,mixedCpuMs,sql,checkouts,turns,pages,gets,heldMs,longestHoldMs,upperHoldMs,rowBudgetMs,longestDmlMs,access,accessMs,pageSqlMs,walBytes,armMs,extraPeerMs,peerSql,peerSqlMs,forcedMs,holderUpperMs,witnessMs,observedLocked,upperKeyMs,lowerKeyMs,attemptedRows,deferred,positive,registrationSqlMs,resolutionSqlMs,longestMixedTurnMs
+late,scalar,runs,0,1,False,False,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+late,scalar,runs,5,4,False,False,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+late,scalar,short,0,2,False,False,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+late,scalar,short,5,3,False,False,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+late,runs,short,1,2,False,False,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+late,runs,short,4,3,False,False,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+late-retry,scalar,runs,0,1,False,False,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+late-retry,scalar,runs,5,4,False,False,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+late-retry,scalar,short,0,2,False,False,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+late-retry,scalar,short,5,3,False,False,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+late-retry,runs,short,1,2,False,False,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+late-retry,runs,short,4,3,False,False,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,

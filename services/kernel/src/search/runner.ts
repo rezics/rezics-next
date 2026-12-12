@@ -928,6 +928,7 @@ const discoveryRetirementDue = `SELECT (activated_at IS NULL OR EXISTS (
     AND NOT search.discovery_book_view_bound(prefix,generation,index_uuid,incarnation)`;
 
 const RETIREMENT_PAGE_SIZE = 100;
+const MIXED_RETIREMENT_LIMIT = 16;
 const RETIREMENT_PAGES_PER_TURN = 24;
 const RETIREMENT_DISPATCH_MS = 100;
 type RetirementPage = {
@@ -1090,7 +1091,16 @@ export async function retireDiscovery(
           }
         } else {
           let end = start + 1;
-          while (end < copies.length && copies[end]!.kind !== 'account') end++;
+          const cap = Math.min(copies.length, start + MIXED_RETIREMENT_LIMIT);
+          while (end < cap && copies[end]!.kind !== 'account') end++;
+          // Avoid an extra scalar tail that would wait on an otherwise skippable final key.
+          if (
+            end - start === MIXED_RETIREMENT_LIMIT &&
+            end < copies.length &&
+            copies[end]!.kind !== 'account' &&
+            (end + 1 === copies.length || copies[end + 1]!.kind === 'account')
+          )
+            end--;
           if (end > start + 1) {
             const run = copies.slice(start, end);
             const removed = await withSearchConnection(pool, (client) =>

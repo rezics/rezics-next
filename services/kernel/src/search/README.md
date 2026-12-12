@@ -2370,9 +2370,10 @@ join. A page with any Account vetoes this clean delete. Release physical custody
 the selected keys in their original order.
 
 Every Account retains its own erasure-status observation, required late-item registration and resolution
-before its own deletion. Between Accounts a contiguous run of other kinds can commit together. A single
-key still uses its scalar operation. For a larger run lock only the exact tuples in page order. A missing
-or locked tuple withholds the whole run. Leave the suffix for an ordinary retry with a fresh observation.
+before its own deletion. Split contiguous runs between Accounts into groups of at most 16. A 17-key
+tail uses 15 and 2 so only a genuine singleton needs the scalar operation. For a larger group lock only
+the exact tuples in page order. A missing or locked tuple withholds that whole group. Keep the committed
+prefix. Leave the group and later keys for an ordinary retry with a fresh observation.
 No row lock spans an Access operation. A lost response resumes on the next remaining page. Neither a
 partial claim nor a fully consumed mixed page proves retirement. Retirement still needs a new empty
 observation and a final transaction that proves no copies remain.

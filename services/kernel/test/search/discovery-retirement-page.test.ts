@@ -8,6 +8,7 @@ import { discoveryIndexName } from '../../src/search/indices.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 import { retireDiscovery } from '../../src/search/runner.ts';
 import { openIsolatedDatabase } from '../support/isolated-database.ts';
+import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 
 // Only physical identity and loss of the engine reply are scripted. The generation,
 // advisory lock, owner checks, per-row triggers and cleanup use the native database.
@@ -388,6 +389,7 @@ test('a missing response after a contiguous run consumes neither its Account nor
     await f.seed(100, [49, 50, 98]);
     const before = await f.snapshot();
     let opened = 0;
+    const committed: number[] = [];
     let unlocked = false;
     await expect(
       withQueryAccounting(
@@ -399,8 +401,8 @@ test('a missing response after a contiguous run consumes neither its Account nor
             if (sql.includes('pg_advisory_unlock(')) unlocked = true;
             if (sql.includes('USING mixed_keys p')) {
               expect(unlocked).toBe(true);
-              expect(args[5]).toBe(49);
-              throw new Error('lost mixed commit');
+              committed.push(Number(args[5]));
+              if (committed.length === 4) throw new Error('lost mixed commit');
             }
             return result;
           },
@@ -409,6 +411,7 @@ test('a missing response after a contiguous run consumes neither its Account nor
       ),
     ).rejects.toThrow('lost mixed commit');
     expect(opened).toBe(0);
+    expect(committed).toEqual([16, 16, 15, 2]);
     expect(await f.snapshot()).toEqual({ ...before, old: 51, revisions: before.revisions + 49 });
 
     const order: string[] = [];
@@ -440,7 +443,7 @@ test('a missing response after a contiguous run consumes neither its Account nor
   }
 });
 
-test('a locked key withholds the whole run before Access, even after the physical writer is released', async () => {
+test('a locked key withholds the whole first chunk before Access, even after the physical writer is released', async () => {
   composeSearchNativePorts();
   const f = fixture();
   try {
@@ -452,7 +455,7 @@ test('a locked key withholds the whole run before Access, even after the physica
     try {
       await other.query('BEGIN');
       await other.query(
-        'SELECT FROM search.discovery_copy WHERE prefix=$1 AND generation=1 AND route=70 FOR UPDATE',
+        'SELECT FROM search.discovery_copy WHERE prefix=$1 AND generation=1 AND route=15 FOR UPDATE',
         [f.prefix],
       );
       await withQueryAccounting(
@@ -500,7 +503,7 @@ test('a new kind inside the claimed range survives, including at a shared route 
                 await other.query(
                   `INSERT INTO search.discovery_copy(prefix,generation,route,source_id,kind,settled)
                    SELECT prefix,generation,route,source_id,'schema:Person',true FROM search.discovery_copy
-                   WHERE prefix=$1 AND generation=1 AND route=17 AND kind='schema:Book'`,
+                   WHERE prefix=$1 AND generation=1 AND route=7 AND kind='schema:Book'`,
                   [f.prefix],
                 );
               }
@@ -514,13 +517,13 @@ test('a new kind inside the claimed range survives, including at a shared route 
     } finally {
       other.release();
     }
-    expect(sizes).toEqual([49, 50]);
+    expect(sizes).toEqual([16, 16, 15, 2, 16, 16, 16, 2]);
     expect(await f.snapshot()).toEqual({ ...before, old: 1, revisions: before.revisions + 101 });
     const tail = await f.pool.query(
       'SELECT route,kind FROM search.discovery_copy WHERE prefix=$1 AND generation=1',
       [f.prefix],
     );
-    expect(tail.rows).toEqual([{ route: 17, kind: 'schema:Person' }]);
+    expect(tail.rows).toEqual([{ route: 7, kind: 'schema:Person' }]);
   } finally {
     await f.close();
   }
@@ -532,44 +535,85 @@ test('real late-item resolution must commit before its Account or the next run c
   const db = await openIsolatedDatabase();
   const f = fixture(undefined, db.url);
   try {
-    await f.seed(10, 4);
+    // startWorker provides the ring for the attributed Access resolution command.
+    configureTestReceiptKeys(f.pool);
+    await f.seed(300, 149);
     const account = (await f.pool.query<{ source_id: string }>(
       "SELECT source_id FROM search.discovery_copy WHERE prefix=$1 AND generation=1 AND kind='account'",
       [f.prefix],
     )).rows[0]!.source_id;
     await f.pool.query(
-      "INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES(4,$1,'actor','deleted',$1)",
+      "INSERT INTO access.account(route,account_id,kind,state,transaction_id) VALUES(149,$1,'actor','deleted',$1)",
       [account],
     );
-    await f.pool.query('INSERT INTO access.erasure(route,account_id,version,at) VALUES(4,$1,1,now())', [account]);
-    const late = async () => (await f.pool.query(
-      `SELECT resolved_at IS NOT NULL AS resolved FROM access.erasure_late_item
-       WHERE route=4 AND account_id=$1 AND participant='search' AND locator=$2`,
-      [account, `discovery:${f.prefix}:1:${f.engine.uuid}`],
-    )).rows;
+    await f.pool.query('INSERT INTO access.erasure(route,account_id,version,at) VALUES(149,$1,1,now())', [account]);
     const before = await f.snapshot();
-    let attempted = false;
-    await expect(
-      withQueryAccounting(
-        {
-          connection: (dispatch) => dispatch(),
-          query(sql, _args, dispatch) {
-            if (sql.includes('UPDATE access.erasure_late_item')) {
-              attempted = true;
-              throw new Error('late resolution unavailable');
-            }
-            return dispatch();
-          },
-        },
-        f.step,
-      ),
-    ).rejects.toThrow('late resolution unavailable');
-    expect(attempted).toBe(true);
-    expect(await late()).toEqual([{ resolved: false }]);
-    expect(await f.snapshot()).toEqual({ ...before, old: 6, revisions: before.revisions + 4 });
     await f.step();
-    expect(await late()).toEqual([{ resolved: true }]);
-    expect(await f.snapshot()).toEqual({ ...before, old: 0, revisions: before.revisions + 10 });
+    expect(await f.snapshot()).toEqual({ ...before, old: 200, revisions: before.revisions + 100 });
+
+    const witness = await f.pool.connect();
+    try {
+      // An independent checkout must see the committed resolution before the Account delete is sent.
+      const barrier = async () =>
+        (await witness.query(
+          `SELECT resolved_at IS NOT NULL AS resolved,
+             EXISTS (SELECT FROM search.discovery_erasure WHERE route=149 AND account_id=$1) AS fenced,
+             EXISTS (SELECT FROM search.discovery_copy WHERE prefix=$3 AND generation=1 AND route=149
+                     AND source_id=$1 AND kind='account') AS present,
+             (SELECT count(*)::int FROM search.discovery_copy
+              WHERE prefix=$3 AND generation=1 AND route>149) AS tail
+           FROM access.erasure_late_item
+           WHERE route=149 AND account_id=$1 AND participant='search' AND locator=$2`,
+          [account, `discovery:${f.prefix}:1:${f.engine.uuid}`, f.prefix],
+        )).rows;
+      const runs: number[] = [];
+      let statuses = 0;
+      let registered = 0;
+      let updated = 0;
+      let deleted = 0;
+      const step = () =>
+        withQueryAccounting(
+          {
+            connection: (dispatch) => dispatch(),
+            async query(sql, args, dispatch) {
+              if (sql.includes('FROM access.erasure e') && sql.includes('access.erasure_late_item')) statuses++;
+              if (sql.includes('USING mixed_keys p')) runs.push(Number(args[5]));
+              if (sql.includes('DELETE FROM search.discovery_copy WHERE route=$1')) {
+                expect(args).toEqual([149, account, f.prefix, 1, 'account']);
+                expect(await barrier()).toEqual([{ resolved: true, fenced: true, present: true, tail: 150 }]);
+                deleted++;
+              }
+              const result = await dispatch();
+              if (sql.includes('INSERT INTO access.erasure_late_item')) {
+                expect((result as { rowCount: number }).rowCount).toBe(registered === 0 ? 1 : 0);
+                registered++;
+              }
+              if (sql.includes('UPDATE access.erasure_late_item')) {
+                expect((result as { rows: unknown[] }).rows).toEqual([{ changed: true }]);
+                updated++;
+                if (updated === 1) throw new Error('interrupted after late update');
+              }
+              return result;
+            },
+          },
+          f.step,
+        );
+      await expect(step()).rejects.toThrow('interrupted after late update');
+      expect([statuses, registered, updated, deleted]).toEqual([1, 1, 1, 0]);
+      expect(runs).toEqual([16, 16, 15, 2]);
+      expect(await barrier()).toEqual([{ resolved: false, fenced: true, present: true, tail: 150 }]);
+      expect(await f.snapshot()).toEqual({ ...before, old: 151, revisions: before.revisions + 149 });
+
+      await step();
+      expect([statuses, registered, updated, deleted]).toEqual([2, 2, 2, 1]);
+      expect(runs.slice(4)).toEqual([16, 16, 16, 16, 16, 16, 3]);
+      expect(await barrier()).toEqual([{ resolved: true, fenced: true, present: false, tail: 51 }]);
+      expect(await f.snapshot()).toEqual({ ...before, old: 51, revisions: before.revisions + 249 });
+    } finally {
+      witness.release();
+    }
+    await f.step();
+    expect(await f.snapshot()).toEqual({ ...before, old: 0, revisions: before.revisions + 300 });
     await f.step();
     expect(await f.snapshot()).toMatchObject({ state: 'retired', live: 1, population: 0, checkpoints: 0 });
   } finally {
@@ -580,3 +624,55 @@ test('real late-item resolution must commit before its Account or the next run c
     }
   }
 }, 30_000);
+
+test('a held seventeenth key vetoes its pair, and the fresh retry keeps the Account behind both', async () => {
+  composeSearchNativePorts();
+  const f = fixture();
+  try {
+    await f.seed(67, 17);
+    const before = await f.snapshot();
+    const sizes: number[] = [];
+    let status = 0;
+    const step = () =>
+      withQueryAccounting(
+        {
+          connection: (dispatch) => dispatch(),
+          query(sql, args, dispatch) {
+            if (sql.includes('USING mixed_keys p')) sizes.push(Number(args[5]));
+            if (sql.includes('access.erasure_late_item')) {
+              expect(sizes).toEqual([15, 2, 2]);
+              status++;
+            }
+            return dispatch();
+          },
+        },
+        f.step,
+      );
+    const competitor = await f.pool.connect();
+    try {
+      await competitor.query('BEGIN');
+      await competitor.query(
+        'SELECT FROM search.discovery_copy WHERE prefix=$1 AND generation=1 AND route=16 FOR UPDATE',
+        [f.prefix],
+      );
+      await step();
+      expect(status).toBe(0);
+      expect(sizes).toEqual([15, 2]);
+      expect(await f.snapshot()).toEqual({ ...before, old: 52, revisions: before.revisions + 15 });
+    } finally {
+      try {
+        await competitor.query('ROLLBACK');
+      } finally {
+        competitor.release();
+      }
+    }
+    await step();
+    expect(status).toBe(1);
+    expect(sizes).toEqual([15, 2, 2, 16, 16, 15, 2]);
+    expect(await f.snapshot()).toEqual({ ...before, old: 0, revisions: before.revisions + 67 });
+    await f.step();
+    expect(await f.snapshot()).toMatchObject({ state: 'retired', live: 1, checkpoints: 0, population: 0 });
+  } finally {
+    await f.close();
+  }
+});
