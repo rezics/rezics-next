@@ -227,7 +227,7 @@ export function createCatalogueReportsJourney({
     if (!owner.isCurrent() || actionState.state === 'sending' || actionState.state === 'uncertain') return;
     const attempt = ++pageGeneration;
     const ticket = owner.ticket();
-    const retainedReportId = targetKind === 'account' ? selectedId : null;
+    const retainedReportId = selectedId;
     selectionGeneration++;
     selectedId = null;
     subject = { state: 'idle' };
