@@ -258,6 +258,23 @@ missed one second by 453 and 474 ms. Only 19 and 4 ms came after the chapter hea
 Even eliminating all of that alignment work would leave 1,434 and 1,470 ms. Focus on work
 before the heading while retaining an exact current read for the signed-in person.
 
+### Holding the same release through a long session
+
+A signed phone reader on A was due to cross five chapters below 15 Parts five times in
+both directions, then exercise the keyboard, history, a translation, a saved block, a replaced
+release and immediate denial. The plan covers 50 moves plus a separate save. The first
+production run at `923d2ba421eb7` emitted the plan and exceeded the 900 s case deadline during
+setup. All 50 moves and the save lack usable observations. Keep this attempt out of successful
+latency distributions and in the offer count.
+
+A local reproduction with the installed Eden client and an in-memory transport showed why.
+Returning the scoped `.v1` proxy from an async credential helper invoked its generated
+`THEN` method. It never called the promise resolver. The same client inside a plain record
+resolved immediately. The setup also discarded its paragraphs before the first text comparison.
+Keep the record, retain the paragraphs and emit elapsed phase times without addresses or
+content. The setup timeout measures neither chapter access nor the time to readable text.
+Require a completed control before pricing a shorter loading indicator.
+
 ## J5 and J6 · Author and guest observations
 
 B `mxjmtyg6-68d36905` completed three of seven mounted cases. Keep four Studio and prepublished
