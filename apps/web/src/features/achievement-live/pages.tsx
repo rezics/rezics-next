@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { AchievementOperatorPage, AchievementsPage } from '../achievements';
+import { m } from '../../paraglide/messages.js';
 import { useSession } from '../../session';
 import {
   compareAchievementVersions,
@@ -41,7 +42,7 @@ function PageState({
       </p>
       {retry && !denied && (
         <Button className="justify-self-start" variant="outline" onClick={retry}>
-          Try again
+          {m.sources_retry()}
         </Button>
       )}
       {!denied && navigation}
@@ -130,7 +131,7 @@ function MemberPage({ viewer }: { viewer: AchievementViewer }) {
   if (!rows || denied(query.error))
     return (
       <PageState
-        title="Achievements"
+        title={m.rwearned_title()}
         error={query.error}
         retry={query.error ? () => void query.refetch() : undefined}
         navigation={navigation}
@@ -194,5 +195,5 @@ export function LiveAchievementsPage({ operator = false }: { operator?: boolean 
     session.state === 'signed-out' || session.state === 'unavailable'
       ? new AchievementReadError(session.state === 'signed-out' ? 'denied' : 'unavailable')
       : undefined;
-  return <PageState title={operator ? 'Manage achievements' : 'Achievements'} error={error} />;
+  return <PageState title={operator ? 'Manage achievements' : m.rwearned_title()} error={error} />;
 }
