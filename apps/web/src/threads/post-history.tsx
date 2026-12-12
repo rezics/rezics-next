@@ -38,7 +38,7 @@ type PostHistoryProps = {
   viewerId?: string;
   readAuthority?: object;
   review?: boolean;
-  /** Allows the same producer's control and expanded region to participate in the post footer. */
+  /** The control and expanded region can share the post details layout. */
   className?: string;
 };
 
@@ -230,9 +230,20 @@ function HistoryDisclosure({
     };
   }, []);
 
+  function isInitialDialogFocus() {
+    const dialog = region.current?.closest('[role="dialog"]');
+    const active = document.activeElement;
+    return (
+      !!dialog &&
+      (active === dialog || active === dialog.querySelector('[data-responsive-control-id="responsive-dialog-close"]'))
+    );
+  }
+
   useLayoutEffect(() => {
     if (!returnIntent) return;
-    const cancelFocus = () => {
+    const cancelFocus = (event: Event) => {
+      // The dialog takes initial focus while the selected revision is still loading.
+      if (event.type === 'focusin' && isInitialDialogFocus()) return;
       returnFocusOwned.current = false;
     };
     document.addEventListener('pointerdown', cancelFocus, true);
@@ -411,7 +422,8 @@ function HistoryDisclosure({
             postId,
             revisionId: pendingReturn.revisionId,
             pageGeneration: request.read,
-            focusOwned: () => returnFocusOwned.current,
+            focusOwned: () =>
+              returnFocusOwned.current && (document.activeElement === document.body || isInitialDialogFocus()),
           });
           setReturnState('none');
         }
@@ -443,9 +455,6 @@ function HistoryDisclosure({
         pathname,
         search: locationSearch,
       });
-      // Reveal the selected post's history or its local recovery message inside post details.
-      const inspection = region.current?.closest<HTMLDetailsElement>('details[data-slot="conversation-inspection"]');
-      if (inspection) inspection.open = true;
       if (!command) {
         setReturnState('lost');
         return;

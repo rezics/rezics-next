@@ -1,3 +1,4 @@
+import { openPostPanel } from './support/post-inspection';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act, useState } from 'react';
@@ -36,6 +37,7 @@ test('complete multilingual post, deliberate spoiler, exact revision and return 
     MutationObserver: window.MutationObserver,
     ResizeObserver: window.ResizeObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
+    matchMedia: window.matchMedia.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
@@ -142,13 +144,14 @@ test('complete multilingual post, deliberate spoiler, exact revision and return 
     });
     expect(host.querySelector('.document-spoiler-revealed')!.textContent).toBe(readingSecret);
     expect(window.document.activeElement).toBe(host.querySelector('.document-spoiler-revealed'));
-    const details = item.querySelector('[data-slot="post-reading-inspection"] details') as HTMLDetailsElement;
-    await act(async () => user.click(details.querySelector('summary')!));
-    expect(details.open).toBe(true);
     const exactHref = exactRevisionHref(identity, 'en');
-    expect(host.querySelector(`a[href="${exactHref}"]`)!.textContent).toBe(m.exact_revision_heading());
+    expect(item.querySelector(`a[href="${exactHref}"]`)).toBeNull();
+    expect(item.textContent).not.toContain(m.conversation_post_details());
+    const details = await openPostPanel(item, m.conversation_post_details());
+    expect(details.querySelector(`a[href="${exactHref}"]`)!.textContent).toBe(m.exact_revision_heading());
+    expect(details.textContent).toContain(`${m.thread_history_licence()}: ${supplied.post.licence}`);
+    expect(details.textContent).toContain(m.thread_history_show());
     expect(host.querySelector('[data-slot="feed-action-bar"]')).not.toBeNull();
-    expect(findButton(m.thread_history_show())).toBeDefined();
     await act(async () => update({ page: supplied.page, current: true, exact: true }));
     expect(host.textContent).toContain(readingEnding);
     expect(host.querySelector('.document-spoiler-revealed')).toBeNull();

@@ -18,6 +18,7 @@ import {
   useSyncExternalStore,
   type KeyboardEvent as ReactKeyboardEvent,
   type MutableRefObject,
+  type RefObject,
 } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
@@ -230,6 +231,7 @@ export function ResourceMoreActions({
   manuscript: selection,
   verification: reportVerification,
   extraEntries,
+  triggerRef,
   reportEntry,
   canonicalHref,
   shareTitle,
@@ -247,6 +249,7 @@ export function ResourceMoreActions({
   manuscript?: ManuscriptSelection;
   verification?: VerificationConfig | undefined;
   extraEntries?: MenuEntry[];
+  triggerRef?: RefObject<HTMLButtonElement | null>;
   /** An additional report with fixed evidence about the exact resource shown. */
   reportEntry?: ReportEntry;
   /** The admitted share destination for this target. */
@@ -324,6 +327,7 @@ export function ResourceMoreActions({
       sourceIsCurrent={sourceIsCurrent}
       {...(commandLease ? { commandLease } : {})}
       {...(extraEntries ? { extraEntries } : {})}
+      {...(triggerRef ? { triggerRef } : {})}
       {...(reportEntry ? { reportEntry } : {})}
       {...(canonicalHref ? { canonicalHref } : {})}
     />
@@ -343,6 +347,7 @@ function ReportActionsVisit({
   verification,
   canStartReport,
   extraEntries,
+  triggerRef,
   reportEntry,
   canonicalHref,
   shareTitle,
@@ -367,6 +372,7 @@ function ReportActionsVisit({
   favoriteThreadId: string | undefined;
   sourceIsCurrent: (() => boolean) | undefined;
   extraEntries?: MenuEntry[];
+  triggerRef?: RefObject<HTMLButtonElement | null>;
   reportEntry?: ReportEntry;
   canonicalHref?: string;
   shareTitle?: string | undefined;
@@ -398,7 +404,8 @@ function ReportActionsVisit({
   const [retryError, setRetryError] = useState<string | null>(null);
   const reset = useRef<(() => void) | null>(null);
   const mounted = useRef(false);
-  const copyTrigger = useRef<HTMLButtonElement>(null);
+  const localTrigger = useRef<HTMLButtonElement>(null);
+  const copyTrigger = triggerRef ?? localTrigger;
   const copyField = useRef<HTMLInputElement>(null);
   const copyAttempt = useRef(0);
   const keyboardCopyActivation = useRef<CopyFocusIntent | null>(null);

@@ -14,7 +14,8 @@ import {
 } from '@tanstack/react-router';
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import { ConversationInspection } from '../../../threads/conversation-presentation';
+import { ContentActionMenu } from '@rezics/ui/content-actions';
+import { PostInspection } from '../../../threads/post-inspection';
 import { threadLocation, threadSearch } from '../../../threads/thread-href';
 import { PostHistory } from '../../../threads/post-history';
 import { ExactRevisionView } from '../../../threads/exact-revision-view';
@@ -22,6 +23,7 @@ import { exactRevisionHref, exactRevisionRoute } from '../../../threads/exact-re
 import { historicalReaderSource } from '../../../threads/historical-reader-provenance';
 import { parseHistoryReturnToken, resolveHistoryReturnTarget } from '../../../threads/revision-return/history-return';
 import { m } from '../../../paraglide/messages.js';
+import { openPostDetails } from '../post-details-interaction';
 import { deLocalizeUrl, getLocale, localizeUrl } from '../../../paraglide/runtime.js';
 import { currentHistoryEnvelope } from './post-history-current-fixture';
 import { current, selected, exactRevisionViewports } from './exact-revision/fixture';
@@ -38,17 +40,25 @@ function ThreadHistoryRoute() {
   const router = useRouter();
   return (
     <main className="mx-auto min-w-0 max-w-3xl space-y-4 p-4 sm:p-8">
-      <ConversationInspection label={m.conversation_post_details()}>
-        <PostHistory
-          postId={selected.id}
-          threadId={selected.threadId}
-          review
-          returnOrigin={{ pathname: origin.pathname, search: origin.search }}
-          navigateToExactRevision={(identity, historyReturn) => {
-            void router.navigate(exactRevisionRoute(identity, historyReturn));
-          }}
-        />
-      </ConversationInspection>
+      <PostInspection
+        postId={selected.id}
+        search={origin.search}
+        details={
+          <PostHistory
+            postId={selected.id}
+            threadId={selected.threadId}
+            review
+            returnOrigin={{ pathname: origin.pathname, search: origin.search }}
+            navigateToExactRevision={(identity, historyReturn) => {
+              void router.navigate(exactRevisionRoute(identity, historyReturn));
+            }}
+          />
+        }
+      >
+        {(entries, triggerRef) => (
+          <ContentActionMenu title={m.report_more()} entries={entries} triggerRef={triggerRef} closeOnNavigation />
+        )}
+      </PostInspection>
     </main>
   );
 }
@@ -167,8 +177,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 async function inspectFirstRevision(canvasElement: HTMLElement) {
-  const canvas = within(canvasElement);
-  await userEvent.click(await canvas.findByText(m.conversation_post_details()));
+  const canvas = await openPostDetails(canvasElement);
   const show = await canvas.findByRole('button', { name: m.thread_history_show() });
   show.focus();
   await userEvent.keyboard('{Enter}');
@@ -193,7 +202,7 @@ async function inspectFirstRevision(canvasElement: HTMLElement) {
   await expect(inspector).toBeVisible();
   const openHere = within(inspector).getByRole('button', { name: m.revision_return_open_here() });
   await expect(openHere).toBeVisible();
-  return { canvas, version, openHere };
+  return { canvas: within(canvasElement.ownerDocument.body), version, openHere };
 }
 
 export const CurrentSlice: Story = {

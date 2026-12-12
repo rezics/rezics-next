@@ -121,11 +121,12 @@ async function createGrowthThreads(fixture: NativeDocumentAuthoringFixture, from
 }
 
 async function revealHistoryControl(post: ReturnType<Page['locator']>) {
-  const details = post.locator('[data-slot="post-reading-inspection"] > details');
-  const summary = details.locator(':scope > summary').filter({ hasText: /^Post details$/ });
-  await expect(summary).toBeVisible();
-  if ((await details.getAttribute('open')) === null) await summary.click();
-  return post.getByRole('button', { name: 'Revision history', exact: true, expanded: false });
+  const page = post.page();
+  await post.getByRole('button', { name: 'More actions', exact: true }).click();
+  await page.getByText('Post details', { exact: true }).click();
+  return page
+    .getByRole('dialog', { name: 'Post details', exact: true })
+    .getByRole('button', { name: 'Revision history', exact: true, expanded: false });
 }
 
 function isMountedRevisionRead(request: NativeKernelRequest, postId: string): boolean {
@@ -159,13 +160,13 @@ async function observeMountedHistory(
       page.evaluate(
         ({ postId, controlId }) => {
           const post = document.getElementById(`post-${postId}`);
-          const control = post?.querySelector('button[aria-controls^="post-history-"]');
+          const control = document.querySelector('[role="dialog"] button[aria-controls^="post-history-"]');
           const currentId = control?.getAttribute('aria-controls');
           const region = currentId ? document.getElementById(currentId) : null;
           return {
             hydrated: document.documentElement.hasAttribute('data-hydrated'),
             postFound: !!post,
-            detailsOpen: control?.closest('details')?.open ?? null,
+            detailsOpen: !!control?.closest('[role="dialog"]'),
             sameControl: currentId ? currentId === controlId : null,
             expanded: control?.getAttribute('aria-expanded') ?? null,
             region: region && {
@@ -248,7 +249,7 @@ async function measureHistoryReads(
     // Browser traffic only appears in the test process after sampling the stack host.
     const before = (await fixture.stack.sampleKernelRequests()).length;
     await button.click();
-    const panel = post.getByRole('region', { name: 'Revision history', exact: true });
+    const panel = historyPage.getByRole('region', { name: 'Revision history', exact: true });
     try {
       await expect(panel.getByRole('link', { name: 'Version 2', exact: true })).toBeVisible();
       expect(await panel.getAttribute('id')).toBe(controlId);
@@ -653,7 +654,7 @@ describe('native document authoring', () => {
     const history = await revealHistoryControl(editedPost);
     const historyControlId = await history.getAttribute('aria-controls');
     await history.click();
-    const historyPanel = editedPost.getByRole('region', { name: 'Revision history', exact: true });
+    const historyPanel = page.getByRole('region', { name: 'Revision history', exact: true });
     const historyVersions = historyPanel
       .getByRole('list', { name: 'Revision history', exact: true })
       .locator(':scope > li');

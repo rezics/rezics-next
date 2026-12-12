@@ -99,7 +99,7 @@ export function RevisionHistoryNavigation(props: RevisionHistoryNavigationProps)
     setRestored(true);
     setSelected(index);
     setDestination(String(index));
-    if (returnSelection.focusOwned() && document.activeElement === document.body) {
+    if (returnSelection.focusOwned()) {
       document.getElementById(`${prefix}-inspect-${index}-heading`)?.focus();
     }
   }, [

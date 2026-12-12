@@ -1,3 +1,4 @@
+import { openPostPanel } from './support/post-inspection';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act, StrictMode } from 'react';
 import type { ExactRevisionState } from '../src/threads/exact-revision';
@@ -96,7 +97,8 @@ const {
   useRouter,
 } = await import('@tanstack/react-router');
 const { createRoot } = await import('react-dom/client');
-const { ConversationInspection } = await import('../src/threads/conversation-presentation');
+const { ContentActionMenu } = await import('@rezics/ui/content-actions');
+const { PostInspection } = await import('../src/threads/post-inspection');
 const { threadSearch } = await import('../src/threads/thread-href');
 const { PostHistory } = await import('../src/threads/post-history');
 const { exactRevisionRoute } = await import('../src/threads/exact-revision-href');
@@ -158,7 +160,7 @@ function waitForHistoryRead(count: number) {
   });
 }
 async function openExactFromLaterSlice(view: Awaited<ReturnType<typeof mount>>) {
-  await click(view.host.querySelector('summary')!);
+  await openPostPanel(view.host, m.conversation_post_details());
   await click(button(view.host, m.thread_history_show()));
   await click(button(view.host, m.thread_history_more()));
   await click(button(view.host, m.revision_history_inspect({ number: '2' })));
@@ -187,16 +189,24 @@ async function mount(initialUrl: string) {
       const origin = new URL(useLocation().publicHref, 'https://site.test');
       const navigate = useRouter();
       return (
-        <ConversationInspection label={m.conversation_post_details()}>
-          <PostHistory
-            postId={selected.id}
-            threadId={selected.threadId}
-            returnOrigin={{ pathname: origin.pathname, search: origin.search }}
-            navigateToExactRevision={(identity, historyReturn) => {
-              void navigate.navigate(exactRevisionRoute(identity, historyReturn));
-            }}
-          />
-        </ConversationInspection>
+        <PostInspection
+          postId={selected.id}
+          search={origin.search}
+          details={
+            <PostHistory
+              postId={selected.id}
+              threadId={selected.threadId}
+              returnOrigin={{ pathname: origin.pathname, search: origin.search }}
+              navigateToExactRevision={(identity, historyReturn) => {
+                void navigate.navigate(exactRevisionRoute(identity, historyReturn));
+              }}
+            />
+          }
+        >
+          {(entries, triggerRef) => (
+            <ContentActionMenu title={m.report_more()} entries={entries} triggerRef={triggerRef} closeOnNavigation />
+          )}
+        </PostInspection>
       );
     },
     validateSearch: threadSearch,
@@ -232,7 +242,7 @@ async function mount(initialUrl: string) {
   });
   return {
     client,
-    host,
+    host: document.body,
     router,
     async dispose() {
       await act(async () => root.unmount());
@@ -258,7 +268,7 @@ test('a later admitted slice opens a fresh exact read and returns through re-adm
     `/en/threads/${selected.threadId}/prepared?cursor=thread-page&post=${selected.id}&placeReturn=${encodeURIComponent(placeReturn)}`,
   );
   try {
-    await click(view.host.querySelector('summary')!);
+    await openPostPanel(view.host, m.conversation_post_details());
     await click(button(view.host, m.thread_history_show()));
     expect(historyReads.map(({ cursor: value }) => value)).toEqual([undefined]);
     const binding = historyReads[0]!.binding;
@@ -325,7 +335,7 @@ test('a later admitted slice opens a fresh exact read and returns through re-adm
     expect(view.host.textContent).toContain(m.revision_return_restored());
     const focusedHeading = view.host.querySelector<HTMLElement>('[data-history-focus-boundary][tabindex="-1"]');
     expect(focusedHeading).not.toBeNull();
-    expect(focusedHeading?.closest('details')?.open).toBe(true);
+    expect(focusedHeading?.closest('[role="dialog"]')).not.toBeNull();
     expect(document.activeElement).toBe(focusedHeading);
     expect(focusedHeading?.textContent).toContain(m.thread_history_version({ number: '2' }));
   } finally {
@@ -373,7 +383,7 @@ test('a return without its one-shot local receipt is legible and restarts at the
   );
   try {
     expect(view.host.textContent).toContain(m.revision_return_lost());
-    expect(view.host.querySelector('details')?.open).toBe(true);
+    expect(view.host.querySelector('[role="dialog"]')?.textContent).toContain(m.conversation_post_details());
     expect(historyReads).toHaveLength(0);
     await click(button(view.host, m.revision_return_restart()));
     expect(historyReads).toHaveLength(1);

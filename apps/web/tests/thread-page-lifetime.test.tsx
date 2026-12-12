@@ -1,3 +1,4 @@
+import { openPostPanel } from './support/post-inspection';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode, useReducer } from 'react';
@@ -782,9 +783,11 @@ test('a public thread rereads reply advice for the signed-in browser viewer', as
     await page.settlePage(0, publicPage);
     expect(page.host.textContent).toContain('Public page before session preparation');
     expect(page.host.querySelector('input[name="idempotency_key"]')).toBeNull();
-    const historyControl = () => page.host.querySelector<HTMLButtonElement>('button[aria-controls^="post-history-"]');
-    const details = page.host.querySelector<HTMLDetailsElement>('[data-slot="post-reading-inspection"] > details')!;
-    details.open = true;
+    const details = await openPostPanel(
+      page.host.querySelector('[data-slot="post-reading-frame"]')!,
+      m.conversation_post_details(),
+    );
+    const historyControl = () => details.querySelector<HTMLButtonElement>('button[aria-controls^="post-history-"]');
     expect(historyControl()).toBeNull();
     await act(async () => session.resolve(signedIn()));
     expect(page.host.textContent).toContain('Public page before session preparation');
@@ -798,7 +801,7 @@ test('a public thread rereads reply advice for the signed-in browser viewer', as
 
     const post = publicPage.posts.posts[0]!;
     if (post.availability !== 'available') throw new Error('Expected a published Post fixture');
-    expect(details.open && details.isConnected).toBe(true);
+    expect(details.isConnected).toBe(true);
     const control = historyControl()!;
     await act(async () => control.click());
     expect(control.getAttribute('aria-expanded')).toBe('true');
@@ -845,7 +848,7 @@ test('a public thread rereads reply advice for the signed-in browser viewer', as
     expect(historyPanel?.querySelectorAll('[data-history-summary]')).toHaveLength(2);
     await act(async () => page.client.setQueryData(sessionQuery.queryKey, signedIn()));
     expect(control.isConnected).toBe(false);
-    expect(page.host.querySelectorAll('[data-history-summary]')).toHaveLength(0);
+    expect(document.body.querySelectorAll('[data-history-summary]')).toHaveLength(0);
     expect(historyReader).toHaveBeenCalledTimes(1);
   } finally {
     historyResult.resolve({ available: false });
@@ -2417,7 +2420,7 @@ test('mounted composed advice keeps denied actions inert, seeds watch and slow m
       });
       await route.settlePersonal(0, personalFor(threadId, id(41)));
       expect(route.host.textContent).toContain('Composed private author');
-      expect(route.host.textContent).toContain(m.thread_watch_watching());
+      expect(route.host.textContent).not.toContain(m.thread_watch_watching());
       await until(
         () => route.host.textContent?.includes(m.slow_mode_preparing()) ?? false,
         'composed slow-mode preparing',
@@ -2432,9 +2435,14 @@ test('mounted composed advice keeps denied actions inert, seeds watch and slow m
       const votes = [...reactionGroup!.querySelectorAll<HTMLButtonElement>('button')];
       expect(votes.length).toBeGreaterThan(0);
       expect(votes.some((button) => !button.disabled)).toBe(allowed);
+      const tools = await openPostPanel(
+        route.host.querySelector('[data-slot="post-reading-frame"]')!,
+        m.conversation_reader_tools(),
+      );
+      expect(tools.textContent).toContain(m.thread_watch_watching());
       await act(async () => route.client.setQueryData(sessionQuery.queryKey, signedIn('replaced-composed-csrf')));
       expect(route.host.textContent).not.toContain('Composed private author');
-      expect(route.host.textContent).not.toContain(m.thread_watch_watching());
+      expect(document.body.textContent).not.toContain(m.thread_watch_watching());
     } finally {
       await route.dispose();
     }
