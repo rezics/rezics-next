@@ -7,15 +7,25 @@ neither. Record specified, implemented, exposed, tested and promoted status sepa
 
 ## Test value
 
-Name the defect a test detects. Prefer the smallest reliable boundary that observes it. Cover shared rules at
-their owner. Add a caller case only for a distinct integration risk. Protect privacy, money, permissions,
-integrity, retry, accessibility and resource bounds through observable outcomes.
+Before writing a test, find the nearest case and fixture at the behavior's owner. Name a change that would
+break the behavior while that case still passes. Reuse existing coverage when it catches the same defect.
+Extend the smallest reliable case for a missing outcome. Add a caller test only for a distinct integration
+risk. Protect privacy, money, permissions, integrity, retry, accessibility and resource bounds.
 
-A behavior-preserving refactor should usually leave tests intact. Remove obsolete and duplicate cases. Replace
-checks for source spelling, CSS, ordinary prose or fixture order only where a real risk remains. Use semantic
-queries for UI and dependency rules for architectural boundaries. Preserve explicit contract checks, including
-required notices. When behavior changes, update affected selectors and manifests. Tests do not define product
-requirements. Judge reductions by defects caught, reliability, maintenance and feedback time.
+During ordinary source review, trace the changed assertions against that failure. For example, if the retry
+never fires, does the check fail? Check the expected count and identity before inspecting a collection. Tie
+writes to this actor and command. Exercise the production decision, including a positive control for a denial.
+Use semantic UI queries and dependency rules for architecture. Drop checks for incidental source spelling,
+CSS, prose or fixture order. Where a real risk remains, assert the observable result. Keep contract checks
+such as required notices. Product requirements come from the owning contract.
+
+Compare parallel changes before merging. Share setup through a fixture, keeping mutable state isolated.
+Importing another test file can register its cases again. Check which runner selects the file and which
+resources it already prepares before adding a browser, database or subprocess. Retire obsolete cases, helpers
+and selectors with the behavior they covered. Keep unrelated assertions intact during refactors.
+
+Apply this review to the diff in the existing handoff. It adds no test run, report or merge gate. Judge the
+result by defects caught, reliability, maintenance and feedback time.
 
 [Change detectors](https://testing.googleblog.com/2015/01/testing-on-toilet-change-detector-tests.html) ·
 [UI checks](https://playwright.dev/docs/best-practices) · [Duplication](https://martinfowler.com/articles/practical-test-pyramid.html)
