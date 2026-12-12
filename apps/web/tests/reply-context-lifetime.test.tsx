@@ -361,11 +361,16 @@ test('the first vote on a linked reply needs its current slot and revision advic
     composed.currentness = { ...composed.currentness, actions: 'current', reactions: 'unavailable' };
     await paint({ page: { ...current, viewerId: readerId, composed }, readAuthority: {} });
     const vote = host.querySelector<HTMLButtonElement>(`#post-${reply.id} button[data-slot="reaction-vote-button"]`);
-    expect(vote?.disabled).toBe(!enabled);
+    expect(requests).toHaveLength(0);
+    if (!enabled) {
+      // Without either admitted counts or an authorized private slot, there is no reaction to display.
+      expect(vote).toBeNull();
+      continue;
+    }
+    expect(vote?.disabled).toBe(false);
     expect(vote?.getAttribute('aria-label')).toBe(m.reaction_upvote());
     expect(vote?.getAttribute('aria-pressed')).toBe(String(slot === 'upvote'));
     expect(vote?.closest('[data-slot="reactions"]')?.querySelector('output')?.textContent).not.toBe('0');
-    expect(requests).toHaveLength(0);
   }
 });
 
