@@ -33,9 +33,15 @@ function time(at: string) {
   return label + ' UTC';
 }
 
-type Controls = { filters: Filters; onFilter: (filters: Filters) => void };
+type Controls = { filters: Filters; onFilter: (filters: Filters) => void; replacing?: boolean };
 
-function DiscussionList({ page, filters, onFilter, busy }: Controls & { page: Observation; busy: boolean }) {
+function plainClick(event: MouseEvent) {
+  return (
+    !event.defaultPrevented && !event.button && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+  );
+}
+
+function DiscussionList({ page, filters, onFilter, busy, replacing }: Controls & { page: Observation; busy: boolean }) {
   const listId = useId();
   const { days, window } = filters;
   const { realmId, locale, cursor } = page.selection;
@@ -45,16 +51,7 @@ function DiscussionList({ page, filters, onFilter, busy }: Controls & { page: Ob
   const paged = !!cursor || !!page.next;
 
   function change(event: MouseEvent, next: Filters) {
-    if (
-      busy ||
-      event.defaultPrevented ||
-      event.button ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey
-    )
-      return;
+    if (busy || !plainClick(event)) return;
     if (next.days !== days || next.window !== window) onFilter(next);
   }
 
@@ -116,7 +113,14 @@ function DiscussionList({ page, filters, onFilter, busy }: Controls & { page: Ob
       </div>
       <div id={listId} className="min-w-0">
         {selected.rows.length ? (
-          <FeedRows aria-label={dates(selected.period, locale)}>
+          <FeedRows
+            aria-label={dates(selected.period, locale)}
+            aria-disabled={replacing || undefined}
+            className="aria-disabled:opacity-60 aria-disabled:[&_a]:cursor-wait"
+            onClick={(event) => {
+              if (replacing && plainClick(event)) event.preventDefault();
+            }}
+          >
             {selected.rows.map((row) => (
               <ContentItem
                 key={row.id}
@@ -182,7 +186,17 @@ type Props = Controls & {
   onRead?: () => void;
 };
 
-export function ParticipationView({ owner, realmId, result, busy, current, filters, onRead, onFilter }: Props) {
+export function ParticipationView({
+  owner,
+  realmId,
+  result,
+  busy,
+  replacing = false,
+  current,
+  filters,
+  onRead,
+  onFilter,
+}: Props) {
   const locale = getLocale();
   const page = result?.kind === 'ready' ? result : null;
   const origin = page && managementOrigin(filters.from, { id: realmId, address: page.address }, locale);
@@ -263,6 +277,7 @@ export function ParticipationView({ owner, realmId, result, busy, current, filte
             <DiscussionList
               page={page}
               busy={busy}
+              replacing={replacing}
               filters={applied}
               onFilter={(next) => {
                 if (current()) onFilter(next);
