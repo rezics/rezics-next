@@ -6,14 +6,18 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { PrivateFollowCountsPage } from '../../../library/private-follow-counts-page';
 import { readFollowCounts, type FollowCountsReader } from '../../../library/private-follow-counts';
 import { setLibraryFollowingStoryMode } from '../../../kernel/fake/library-following-story';
+import { realmSettingsOwnerId } from '../../../kernel/fake/realm-home-interface-settings';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { sessionQuery } from '../../../session/query';
 import { viewerExposureLifetime, viewerExposureQuery } from '../../../kernel/viewer-exposure';
 
 import {
+  prepareRealmCountStory,
   privateFollowCountsStoryTarget,
+  realmCountTarget,
   setPrivateFollowCountsStoryMode,
   type PrivateFollowCountsStoryMode,
+  type RealmCountStory,
 } from '../../../kernel/fake/private-follow-counts-stories';
 import { m } from '../../../paraglide/messages.js';
 import { selectSharedOption } from '../../shared-select-interaction';
@@ -21,6 +25,7 @@ import { PageStory, PatternStory, pageReady } from '../../page';
 
 const countsPath = '/library/follow-counts';
 const contextPath = `${countsPath}?targetType=${privateFollowCountsStoryTarget.targetType}&targetId=${privateFollowCountsStoryTarget.targetId}`;
+const realmPath = `${countsPath}?targetType=realm&targetId=${realmCountTarget.targetId}`;
 
 const meta = {
   title: 'Library/Following/Private Follow Counts',
@@ -63,6 +68,8 @@ export const ContextualZero: Story = {
     await expect(canvas.getByText('24', { exact: true })).toBeVisible();
     await expect(canvas.queryByText(m.library_follow_counts_context_help())).toBeNull();
     const region = canvas.getByRole('region', { name: m.library_follow_counts_target() });
+    await expect(canvas.getByRole('link', { name: m.rw_collections_back() })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: m.rw_realm_manage() })).toBeNull();
     const summary = region.querySelector('summary')!;
     summary.focus();
     await userEvent.keyboard('{Enter}');
@@ -82,6 +89,65 @@ export const DeniedContext: Story = {
     await expect(canvas.getByText('24', { exact: true })).toBeVisible();
   },
 };
+function realmCounts(outcome: RealmCountStory) {
+  const prepareFixture = () => prepareRealmCountStory(outcome);
+  return () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={realmSettingsOwnerId}
+      credentialMode="session"
+      path={realmPath}
+      prepareFixture={prepareFixture}
+    />
+  );
+}
+
+async function realmReport(canvasElement: HTMLElement) {
+  await pageReady({ canvasElement });
+  const canvas = within(canvasElement);
+  const outgoing = await canvas.findByRole('region', { name: m.library_follow_counts_outgoing() });
+  await expect(await within(outgoing).findByText(new Intl.NumberFormat(getLocale()).format(24))).toBeVisible();
+  return canvas;
+}
+
+export const RealmContext: Story = {
+  render: realmCounts('ready'),
+  play: async ({ canvasElement }) => {
+    const canvas = await realmReport(canvasElement);
+    const incoming = canvas.getByRole('region', { name: m.rwrealmcounts_followers() });
+    await expect(within(incoming).getByText(new Intl.NumberFormat(getLocale()).format(0))).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: m.rw_collections_back() })).toBeNull();
+    const manage = canvas.getByRole('link', { name: m.rw_realm_manage() });
+    await expect(manage).toHaveAttribute('href', `/${getLocale()}/realms/${realmCountTarget.targetId}/manage`);
+    await expect(manage.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    await expect(incoming.scrollWidth).toBeLessThanOrEqual(incoming.clientWidth + 1);
+    manage.focus();
+    await expect(manage).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('heading', { level: 1, name: m.rw_realm_overview() })).toBeVisible();
+  },
+};
+
+async function withheldRealmReport(canvasElement: HTMLElement, message: string) {
+  const canvas = await realmReport(canvasElement);
+  const incoming = canvas.getByRole('region', { name: m.library_follow_counts_target() });
+  await expect(within(incoming).getByRole('alert')).toHaveTextContent(message);
+  await expect(incoming.querySelector('[data-follow-count]')).toBeNull();
+  await expect(canvas.queryByText(realmCountTarget.targetId)).toBeNull();
+  await expect(canvas.queryByRole('link', { name: m.rw_realm_manage() })).toBeNull();
+  await expect(canvas.queryByRole('link', { name: m.rw_collections_back() })).toBeNull();
+}
+
+export const DeniedRealmContext: Story = {
+  render: realmCounts('denied'),
+  play: ({ canvasElement }) => withheldRealmReport(canvasElement, m.library_follow_counts_denied()),
+};
+
+export const MismatchedRealmContext: Story = {
+  render: realmCounts('mismatched'),
+  play: ({ canvasElement }) => withheldRealmReport(canvasElement, m.library_follow_counts_unavailable()),
+};
+
 export const Unavailable: Story = {
   render: () => <CountsStory mode="unavailable" />,
   play: async ({ canvasElement }) => {
