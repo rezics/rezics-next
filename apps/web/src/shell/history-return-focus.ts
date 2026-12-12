@@ -2,7 +2,7 @@ import type { AnyRouter } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
 
 type Location = Pick<AnyRouter['state']['location'], 'state' | 'publicHref'>;
-type ReturnScope = 'zone-directory' | 'my-realms' | 'profile-activity' | 'home-feed' | 'realm-discovery';
+type ReturnScope = 'zone-directory' | 'my-realms' | 'profile-activity' | 'realm-discovery' | 'home-feed';
 type Origin = {
   key: string;
   href: string;
@@ -86,6 +86,7 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
   document.addEventListener('pointerdown', cancel, true);
   if (origin.viewportTop !== undefined) document.addEventListener('wheel', cancel, { capture: true, passive: true });
 
+  const { owner: originalOwner, linkKey, viewportTop } = origin;
   const arrival = { origin, restore };
   arrivals.set(router, arrival);
 
@@ -99,13 +100,13 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
 
   function restore(page: HTMLElement, owner: string | undefined, resolve?: ReturnTarget) {
     dispose();
-    if (origin.owner !== owner) return;
+    if (originalOwner !== owner) return;
     if (resolve) {
-      const target = resolve(origin.linkKey);
+      const target = resolve(linkKey);
       if (!moved && target && resting(document.activeElement)) {
         target.focus({ preventScroll: true });
-        if (origin.viewportTop !== undefined && target === document.activeElement) {
-          const delta = target.getBoundingClientRect().top - origin.viewportTop;
+        if (viewportTop !== undefined && target === document.activeElement) {
+          const delta = target.getBoundingClientRect().top - viewportTop;
           document.defaultView?.scrollBy({ top: delta, behavior: 'instant' });
         }
       }
@@ -113,7 +114,7 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
     }
     if (moved || !resting(document.activeElement)) return;
     const opener = Array.from(page.querySelectorAll<HTMLAnchorElement>('a[data-history-return-key][href]')).find(
-      (link) => link.dataset.historyReturnKey === origin.linkKey,
+      (link) => link.dataset.historyReturnKey === linkKey,
     );
     (opener ?? page.querySelector<HTMLElement>('[data-history-return-heading]'))?.focus();
   }

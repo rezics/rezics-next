@@ -21,6 +21,14 @@ token returned by the kernel. Use `onSession` to observe token changes, for exam
 The declarations in `src/kernel/` are generated through managed compiler placement by
 `bun run --cwd services/kernel typecheck --emit-client`.
 
+Use [Launcher preferences](../../docs/launcher/cloud-sync.md) through `readLauncherPreferences(client, accountId)`
+and `writeLauncherPreferences(client, accountId, { expectedVersion, launcher, key })`. Both accept an optional
+final abort signal. Supply an authorized client per viewer and a raw UUID for each new change. The helper quotes
+the key, sends only the reviewed Launcher section, returns `{ version, launcher, writable }` and reports
+`LauncherPreferenceError.status` for HTTP refusals. Transport errors can leave delivery unknown. Retry the same
+change and key, then read again for current state. Access ships its pure settings validator through the same
+runtime generator as the rating schemas.
+
 Knowledge portability uses the mounted notebook and account methods. The client type binding fills the exact
 paths while declarations are pending and prefers the generated methods after publication.
 

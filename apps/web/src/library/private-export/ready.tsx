@@ -53,12 +53,12 @@ export function ExportReady({
   return (
     <div className="space-y-5" data-export-stage={saveFailed ? 'save-failed' : empty ? 'empty' : 'ready'}>
       {!bytesLost ? <p>{empty ? m.library_export_empty() : m.library_export_ready()}</p> : null}
-      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
+      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium tabular-nums">
         <p>{m.library_export_manifest_rows({ rows: manifest.rows })}</p>
         <p>{m.library_export_manifest_bytes({ bytes: manifest.recordBytes })}</p>
       </div>
-      <div className="space-y-3">
-        <div id={warningId} className="space-y-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-4 border-y py-4">
+        <div id={warningId} className="min-w-0 flex-1 basis-72 space-y-2 text-sm">
           {bytesLost ? (
             <p>{m.library_export_bytes_lost()}</p>
           ) : saveFailed ? (
@@ -89,7 +89,7 @@ export function ExportReady({
         </h3>
         <p>{m.library_export_full_false()}</p>
         <p className="text-sm">{m.library_export_no_reimport()}</p>
-        <dl className="space-y-3 text-sm">
+        <dl className="grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
           {Object.entries(manifest.omissions).map(([key, value]) => (
             <div key={key} className="h-auto space-y-1 [overflow-wrap:anywhere]">
               <dt className="font-medium">{omissionLabel(key as ExportOmissionKey)}</dt>
@@ -120,7 +120,7 @@ export function ExportReady({
           </ul>
           <section className="space-y-3" aria-label={m.library_export_sections_heading()}>
             <h3 className="font-semibold">{m.library_export_sections_heading()}</h3>
-            <ul className="list-disc space-y-3 pl-5">
+            <ul className="grid min-w-0 gap-x-6 gap-y-3 sm:grid-cols-2">
               {sections.map(({ section, total }) => (
                 <li key={section}>
                   <p>{exportSectionLabel(section)}</p>

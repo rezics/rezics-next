@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { ListRowLink } from '@rezics/ui/list-row';
+import { ListRowControl, ListRowLink } from '@rezics/ui/list-row';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { CandidateValue } from '../../pages/data';
 import { ViewHeading } from '../../pages/view-heading';
@@ -175,6 +175,8 @@ function ReleaseFidelityLive({
   readerRef.current = reader;
   const returnFocus = useRef<ReleaseReturnReceipt | undefined>(undefined);
   const clearFocus = useRef(false);
+  const closedOccurrence = useRef<string | undefined>(undefined);
+  const rowsRef = useRef<HTMLUListElement>(null);
   const readFocus = useConsentFocus();
   const sliceKey = (() => {
     if (reader.kind === 'loading-page')
@@ -404,6 +406,7 @@ function ReleaseFidelityLive({
     readSequence.current++;
     slice.retire();
     setReader({ kind: 'page', admitted: { ...current.admitted, address: { ...current.admitted.address, revision } } });
+    closedOccurrence.current = selection?.key;
     clearFocus.current = true;
   }
   function inspect(row: ReleaseRow, event: MouseEvent<HTMLButtonElement>) {
@@ -467,7 +470,17 @@ function ReleaseFidelityLive({
   useLayoutEffect(() => {
     if (clearFocus.current) {
       clearFocus.current = false;
-      if (lifetime.active() && !draft) listHeading.current?.focus();
+      const key = closedOccurrence.current;
+      closedOccurrence.current = undefined;
+      if (lifetime.active() && !draft) {
+        const row =
+          key && rowsRef.current
+            ? [...rowsRef.current.querySelectorAll<HTMLElement>('[data-release-occurrence]')].find(
+                (node) => node.dataset.releaseOccurrence === key,
+              )
+            : undefined;
+        (row?.querySelector<HTMLButtonElement>('[data-release-inspect]') ?? listHeading.current)?.focus();
+      }
     }
     const receipt = returnFocus.current;
     if (receipt) {
@@ -585,6 +598,7 @@ function ReleaseFidelityLive({
     : undefined;
   const datePresentation = dateStatement ? timePresentation(dateStatement.value, locale) : undefined;
   const href = subjectHref({ id, label: title.text }, locale).href;
+  const subjectDestination = read ? destination(href, 'subject', 'related') : undefined;
   const workHref =
     read?.work.id && read.work.readability === 'readable'
       ? destination(
@@ -595,10 +609,28 @@ function ReleaseFidelityLive({
       : undefined;
   const selectedSlot =
     detailRow && read?.stream ? relationSlot(detailRow, read.stream, read.public.subject.context) : undefined;
+  const selectedPanel = selection && selectionState && admitted && (
+    <ReleaseStatementGate statement={detailRow?.statement} locale={locale}>
+      <ReleaseSelectedDetail
+        page={admitted}
+        occurrence={selection}
+        row={detailRow}
+        locale={locale}
+        state={selectionState}
+        detail={selectedDetail}
+        onRetry={(event) => retryCurrent(event)}
+        onClose={clearSelection}
+        onCorrect={() => correctSelected(selection)}
+        canCorrect={detailRow?.readability === 'readable' && !!detailRow.statement && !!selectedSlot}
+        disabled={!!draft}
+        headingRef={detailHeading}
+      />
+    </ReleaseStatementGate>
+  );
   return (
     <ReleaseDestination.Provider value={(base) => destination(base, 'subject', 'related')}>
       <section
-        className="flex flex-col gap-4"
+        className="mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-4 px-4 py-5 [overflow-wrap:anywhere] sm:px-6"
         data-slot="release-fidelity"
         aria-busy={busy}
         onClickCapture={(event) => {
@@ -607,21 +639,23 @@ function ReleaseFidelityLive({
           if (target && anchor?.hasAttribute('href')) rememberDeparture(target);
         }}
       >
-        <p className="px-6 pt-4 break-words" data-slot="release-context">
-          {m.context_title({}, o)}: {context === candidateContext ? m.subject_context_global({}, o) : context}
-        </p>
-        {returnTo && (
-          <a className={linkClass} href={subjectVisitReturn(returnTo, locale)}>
-            {m.release_fidelity_origin({}, o)}
-          </a>
-        )}
+        <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2 text-sm">
+          <p className="min-w-0 text-muted-foreground" data-slot="release-context">
+            {m.context_title({}, o)}: {context === candidateContext ? m.subject_context_global({}, o) : context}
+          </p>
+          {returnTo && (
+            <a className={linkClass} href={subjectVisitReturn(returnTo, locale)}>
+              {m.release_fidelity_origin({}, o)}
+            </a>
+          )}
+        </div>
         {returnNotice && (
-          <p role="status" className="px-6">
+          <p role="status" className="text-sm">
             {m.release_fidelity_visit_changed({}, o)}
           </p>
         )}
         {!readable && (
-          <div className="flex flex-col gap-4 p-6">
+          <div className="flex min-w-0 flex-col items-start gap-4">
             <ViewHeading label={m.release_fidelity_title({}, o)} headingClassName="font-sans" headingRef={heading} />
             {reader.kind === 'failed' ? (
               reader.failure.reason === 'unavailable' ? (
@@ -710,178 +744,140 @@ function ReleaseFidelityLive({
             ready={readable}
             revision={`${lifetime.generation}:${read.digest}`}
           >
-            <div hidden={!readable} className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-6 p-4 sm:p-6">
-              <ViewHeading
-                label={m.release_fidelity_title({}, o)}
-                headingClassName="font-sans"
-                headingRef={heading}
-                headingTabIndex={-1}
-              />
-              <p className="text-muted-foreground">{m.release_fidelity_intro({}, o)}</p>
-              <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <span lang={title.lang ?? undefined}>
-                  <a href={destination(href, 'subject', 'related')} className={linkClass}>
-                    {title.text || m.subject_value_unlabelled({}, o)}
-                  </a>
-                </span>
-                <span
-                  lang={pickText(read.release.types[read.public.subject.type]?.labels ?? {}, locale).lang ?? undefined}
-                >
-                  {pickText(read.release.types[read.public.subject.type]?.labels ?? {}, locale).text}
-                </span>
-              </p>
-              {readable && acquisition}
-              <ReleaseStatementGate
-                statement={selectedStatements(read.public.subject.statements['schema:exampleOfWork'])[0]}
-                locale={locale}
-              >
-                <section className="space-y-2" data-slot="release-work">
-                  <h2 ref={workHeading} tabIndex={-1} className="text-lg font-semibold">
-                    {m.release_fidelity_work({}, o)}
-                  </h2>
-                  {read.work.readability === 'absent' && <p>{m.release_fidelity_work_absent({}, o)}</p>}
-                  {read.work.readability === 'unreadable' && <p>{m.release_fidelity_work_unreadable({}, o)}</p>}
-                  {read.work.readability === 'concealed' && <p>{m.release_fidelity_work_concealed({}, o)}</p>}
-                  {workHref && (
-                    <a href={workHref} className={linkClass} lang={read.work.label?.lang ?? undefined}>
-                      {read.work.label?.text || m.subject_value_unlabelled({}, o)}
+            <div hidden={!readable} className="flex min-w-0 flex-col gap-6">
+              <header className="min-w-0 space-y-2">
+                <p className="flex flex-wrap items-center gap-x-3 text-sm font-medium text-muted-foreground">
+                  <span
+                    lang={
+                      pickText(read.release.types[read.public.subject.type]?.labels ?? {}, locale).lang ?? undefined
+                    }
+                  >
+                    {pickText(read.release.types[read.public.subject.type]?.labels ?? {}, locale).text ||
+                      m.release_fidelity_title({}, o)}
+                  </span>
+                  {subjectDestination && (
+                    <a href={subjectDestination} className={linkClass}>
+                      {m.candidate_view_public({}, o)}
                     </a>
                   )}
-                  {read.work.readability === 'readable' && !workHref && (
-                    <p lang={read.work.label?.lang ?? undefined}>{read.work.label?.text}</p>
-                  )}
-                  {read.work.historical && (
+                </p>
+                <div lang={title.lang ?? undefined}>
+                  <ViewHeading
+                    label={title.text || m.subject_value_unlabelled({}, o)}
+                    headingRef={heading}
+                    headingTabIndex={-1}
+                  />
+                </div>
+                <p className="max-w-prose text-sm text-muted-foreground">{m.release_fidelity_intro({}, o)}</p>
+              </header>
+              {readable && acquisition}
+              <div className="grid min-w-0 gap-4 border-y border-border py-4 sm:grid-cols-2 sm:gap-x-8">
+                <ReleaseStatementGate
+                  statement={selectedStatements(read.public.subject.statements['schema:exampleOfWork'])[0]}
+                  locale={locale}
+                >
+                  <section className="min-w-0 space-y-1" data-slot="release-work">
+                    <h2 ref={workHeading} tabIndex={-1} className="text-sm font-medium text-muted-foreground">
+                      {m.release_fidelity_work({}, o)}
+                    </h2>
+                    {read.work.readability === 'absent' && <p>{m.release_fidelity_work_absent({}, o)}</p>}
+                    {read.work.readability === 'unreadable' && <p>{m.release_fidelity_work_unreadable({}, o)}</p>}
+                    {read.work.readability === 'concealed' && <p>{m.release_fidelity_work_concealed({}, o)}</p>}
+                    {workHref && (
+                      <a href={workHref} className={linkClass} lang={read.work.label?.lang ?? undefined}>
+                        {read.work.label?.text || m.subject_value_unlabelled({}, o)}
+                      </a>
+                    )}
+                    {read.work.readability === 'readable' && !workHref && (
+                      <p lang={read.work.label?.lang ?? undefined}>{read.work.label?.text}</p>
+                    )}
+                    {read.work.historical && (
+                      <p className="text-sm text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>
+                    )}
+                    {read.work.completeness && (
+                      <p data-slot="release-completeness" lang={read.work.completeness.label?.lang ?? undefined}>
+                        {read.work.completeness.label?.text || m.release_fidelity_related_unreadable({}, o)}
+                      </p>
+                    )}
+                    {read.work.readability === 'readable' && !workHref && (
+                      <p role="status">{m.release_fidelity_visit_unsupported({}, o)}</p>
+                    )}
+                    {read.work.readability === 'readable' &&
+                      selectedStatements(read.public.subject.statements['schema:exampleOfWork']).map((statement) => (
+                        <ReleaseStatementGate key={statement.id} statement={statement} locale={locale}>
+                          <details className="text-sm">
+                            <NativeDisclosureSummary className={summaryClass}>
+                              {m.sources_citations({}, o)}
+                            </NativeDisclosureSummary>
+                            <ReleaseStatementEvidence
+                              statement={statement}
+                              read={{ release: read.release, public: { related: read.public.related } }}
+                              locale={locale}
+                            />
+                          </details>
+                        </ReleaseStatementGate>
+                      ))}
+                  </section>
+                </ReleaseStatementGate>
+                <section className="min-w-0 space-y-1" data-slot="release-date">
+                  <ContentItemHeading level={2} className="text-sm font-medium text-muted-foreground">
+                    {m.release_fidelity_date({}, o)}
+                  </ContentItemHeading>
+                  <p>
+                    {read.date.kind === 'tba' ? (
+                      m.release_fidelity_date_tba({}, o)
+                    ) : read.date.kind === 'absent' ? (
+                      m.release_fidelity_date_absent({}, o)
+                    ) : datePresentation?.state === 'supported' ? (
+                      datePresentation.structuredDate ? (
+                        <time dateTime={datePresentation.structuredDate}>{datePresentation.text}</time>
+                      ) : (
+                        datePresentation.text
+                      )
+                    ) : datePresentation ? (
+                      datePresentation.text
+                    ) : read.date.kind === 'none' ? (
+                      m.release_fidelity_date_none({}, o)
+                    ) : read.date.kind === 'invalid' ? (
+                      m.release_fidelity_date_invalid({}, o)
+                    ) : read.date.kind === 'unsupported' ? (
+                      m.release_fidelity_date_unsupported({}, o)
+                    ) : (
+                      (read.date.text ?? m.release_fidelity_date_absent({}, o))
+                    )}
+                  </p>
+                  {read.date.historical && (
                     <p className="text-sm text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>
                   )}
-                  {read.work.completeness && (
-                    <p data-slot="release-completeness" lang={read.work.completeness.label?.lang ?? undefined}>
-                      {read.work.completeness.label?.text || m.release_fidelity_related_unreadable({}, o)}
-                    </p>
+                  {dateStatement && (
+                    <details className="space-y-2 text-sm">
+                      <NativeDisclosureSummary className={summaryClass}>
+                        {m.release_fidelity_date_evidence({}, o)}
+                      </NativeDisclosureSummary>
+                      <PartValue part={dateStatement} read={read} locale={locale} />
+                      {dateStatement.qualifiers.map((part, index) => (
+                        <div key={index}>
+                          <PartValue part={part} read={read} locale={locale} />
+                        </div>
+                      ))}
+                      {dateStatement.references.map((reference, index) => (
+                        <div key={index} className="space-y-1 text-sm">
+                          {reference.parts.map((part, at) => (
+                            <PartValue key={at} part={part} read={read} locale={locale} />
+                          ))}
+                        </div>
+                      ))}
+                    </details>
                   )}
-                  {read.work.readability === 'readable' && !workHref && (
-                    <p role="status">{m.release_fidelity_visit_unsupported({}, o)}</p>
-                  )}
-                  {read.work.readability === 'readable' &&
-                    selectedStatements(read.public.subject.statements['schema:exampleOfWork']).map((statement) => (
-                      <ReleaseStatementGate key={statement.id} statement={statement} locale={locale}>
-                        <ReleaseStatementEvidence
-                          statement={statement}
-                          read={{ release: read.release, public: { related: read.public.related } }}
-                          locale={locale}
-                        />
-                      </ReleaseStatementGate>
-                    ))}
+                  {!read.statusProperty && <p>{m.release_fidelity_status_unavailable({}, o)}</p>}
+                  {!read.regionProperty && <p>{m.release_fidelity_region_unavailable({}, o)}</p>}
                 </section>
-              </ReleaseStatementGate>
-              <section className="space-y-2" data-slot="release-date">
-                <ContentItemHeading level={2} className="text-lg font-semibold">
-                  {m.release_fidelity_date({}, o)}
-                </ContentItemHeading>
-                <p>
-                  {read.date.kind === 'tba' ? (
-                    m.release_fidelity_date_tba({}, o)
-                  ) : read.date.kind === 'absent' ? (
-                    m.release_fidelity_date_absent({}, o)
-                  ) : datePresentation?.state === 'supported' ? (
-                    datePresentation.structuredDate ? (
-                      <time dateTime={datePresentation.structuredDate}>{datePresentation.text}</time>
-                    ) : (
-                      datePresentation.text
-                    )
-                  ) : datePresentation ? (
-                    datePresentation.text
-                  ) : read.date.kind === 'none' ? (
-                    m.release_fidelity_date_none({}, o)
-                  ) : read.date.kind === 'invalid' ? (
-                    m.release_fidelity_date_invalid({}, o)
-                  ) : read.date.kind === 'unsupported' ? (
-                    m.release_fidelity_date_unsupported({}, o)
-                  ) : (
-                    (read.date.text ?? m.release_fidelity_date_absent({}, o))
-                  )}
-                </p>
-                {read.date.historical && (
-                  <p className="text-sm text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>
-                )}
-                {dateStatement && (
-                  <details className="space-y-2">
-                    <NativeDisclosureSummary className={summaryClass}>
-                      {m.release_fidelity_date_evidence({}, o)}
-                    </NativeDisclosureSummary>
-                    <PartValue part={dateStatement} read={read} locale={locale} />
-                    {dateStatement.qualifiers.map((part, index) => (
-                      <div key={index}>
-                        <PartValue part={part} read={read} locale={locale} />
-                      </div>
-                    ))}
-                    {dateStatement.references.map((reference, index) => (
-                      <div key={index} className="space-y-1 text-sm">
-                        {reference.parts.map((part, at) => (
-                          <PartValue key={at} part={part} read={read} locale={locale} />
-                        ))}
-                      </div>
-                    ))}
-                  </details>
-                )}
-                {!read.statusProperty && <p>{m.release_fidelity_status_unavailable({}, o)}</p>}
-                {!read.regionProperty && <p>{m.release_fidelity_region_unavailable({}, o)}</p>}
-              </section>
-              {(['classification', 'credits', 'identifiers', 'facts'] as const).map((group) =>
-                read.facts[group]?.length ? (
-                  <section key={group} className="space-y-3" data-slot={`release-${group}`}>
-                    <ContentItemHeading level={2} className="text-lg font-semibold">
-                      {group === 'classification'
-                        ? m.release_fidelity_classification({}, o)
-                        : group === 'credits'
-                          ? m.release_fidelity_credits({}, o)
-                          : group === 'identifiers'
-                            ? m.release_fidelity_identifiers({}, o)
-                            : m.release_fidelity_facts({}, o)}
-                    </ContentItemHeading>
-                    {read.facts[group]!.map((fact) => (
-                      <ContentItemFrame key={fact.property} as="div" className="min-w-0 space-y-2 p-4">
-                        <p lang={fact.label.lang ?? undefined} className="text-sm text-muted-foreground">
-                          {fact.label.text}
-                        </p>
-                        {fact.statements.map((statement) => (
-                          <div key={statement.id} className="space-y-2">
-                            <PartValue part={statement} read={read} locale={locale} />
-                            {statement.qualifiers.map((part, index) => (
-                              <div key={index} className="text-sm">
-                                <PartValue part={part} read={read} locale={locale} />
-                              </div>
-                            ))}
-                            {historicalNote(statement.rezics.release !== read.digest, o)}
-                          </div>
-                        ))}
-                      </ContentItemFrame>
-                    ))}
-                  </section>
-                ) : null,
-              )}
-              <OverviewSection
-                data-slot="release-sources"
-                headingId={`${headingId}-sources-title`}
-                title={m.release_fidelity_sources({}, o)}
-                headingClassName="text-lg"
-                className="space-y-2"
+              </div>
+              <section
+                className="min-w-0 space-y-3 [&_[data-slot=select-trigger]]:max-w-full [&_[data-slot=select-value]]:min-w-0"
+                data-slot="release-related"
               >
-                <SourceRecordList sources={read.sources} empty={m.sources_no_citations({}, o)} rel="nofollow" />
-                <h3 ref={sourcesHeading} tabIndex={-1} className="sr-only">
-                  {m.subject_sources({}, o)}
-                </h3>
-                {destination(`${href}/sources`, 'sources', 'sources') ? (
-                  <a href={destination(`${href}/sources`, 'sources', 'sources')} className={linkClass}>
-                    {m.subject_sources({}, o)}
-                  </a>
-                ) : (
-                  <p>
-                    {m.subject_sources({}, o)}: {m.release_fidelity_visit_unsupported({}, o)}
-                  </p>
-                )}
-              </OverviewSection>
-              <section className="min-w-0 space-y-3" data-slot="release-related">
-                <h2 ref={listHeading} tabIndex={-1} className="text-lg font-semibold ">
+                <h2 ref={listHeading} tabIndex={-1} className="text-xl font-semibold">
                   {m.release_fidelity_related({}, o)}
                 </h2>
                 {read.streamState === 'unsupported' && <p>{m.release_fidelity_related_unsupported({}, o)}</p>}
@@ -892,7 +888,7 @@ function ReleaseFidelityLive({
                 {read.streams.length > 0 && (
                   <RelatedCatalogueStreamPicker
                     id={`${headingId}-stream`}
-                    label={m.release_fidelity_related({}, o)}
+                    label={m.work_parts_relation({}, o)}
                     streams={read.streams}
                     selected={
                       reader.kind === 'loading-page' ? (reader.intent.stream ?? read.stream?.key) : read.stream?.key
@@ -916,7 +912,7 @@ function ReleaseFidelityLive({
                 </p>
                 {reader.kind === 'loading-page' && <p role="status">{m.candidate_loading({}, o)}</p>}
                 {read.streamState === 'empty' && <p>{m.release_fidelity_related_empty({}, o)}</p>}
-                <ul className="space-y-3">
+                <ul ref={rowsRef} className="min-w-0 divide-y divide-border">
                   {read.rows.map((row) => {
                     const target = read.stream ? releaseRowCompanion(read.release, row, read.stream) : undefined;
                     const occurrence = read.stream ? occurrenceFor(row, read.stream) : undefined;
@@ -953,73 +949,87 @@ function ReleaseFidelityLive({
                         >
                           <ContentItemFrame
                             as="div"
-                            className="min-w-0 space-y-3 p-4"
+                            className="grid min-w-0 items-center gap-x-4 gap-y-2 py-3 sm:grid-cols-[minmax(0,1fr)_fit-content(38%)]"
                             data-release-occurrence={row.readability === 'readable' ? occurrence?.key : undefined}
                           >
-                            <p className="break-words text-sm">
-                              {read.stream?.label.text || read.stream?.property} ·{' '}
-                              {read.stream?.direction === 'inverse' ? '←' : '→'}
-                            </p>
-                            {row.summary && companion && (
-                              <ListRowLink href={companion} lang={row.summary.label?.language}>
-                                {summaryLabel}
-                              </ListRowLink>
-                            )}
-                            <p>
-                              {row.readability === 'concealed'
-                                ? m.release_fidelity_related_concealed({}, o)
-                                : row.readability === 'unreadable'
-                                  ? m.release_fidelity_related_unreadable({}, o)
-                                  : summaryLabel}
-                            </p>
-                            {row.statement && row.readability === 'readable' ? (
-                              <CandidateValue
-                                snak={row.statement}
-                                related={row.related}
-                                locale={locale}
-                                link={ReleaseValueLink}
-                              />
-                            ) : null}
-                            {row.statement && target?.kind === 'file' && (
-                              <details className="min-w-0 space-y-3" data-slot="release-occurrence-evidence">
-                                <NativeDisclosureSummary className={summaryClass}>
-                                  {m.release_fidelity_select_detail({}, o)}
-                                </NativeDisclosureSummary>
-                                <ReleaseStatementEvidence
-                                  statement={row.statement}
-                                  read={{ release: read.release, public: { related: row.related } }}
-                                  locale={locale}
-                                />
-                              </details>
-                            )}
-                            {row.readability === 'readable' && !companion && (
-                              <p>{m.release_fidelity_visit_unsupported({}, o)}</p>
-                            )}
-                            {row.readability === 'readable' &&
-                              row.provenance.map((code, index) => (
-                                <p key={`${index}:${code}`} className="break-words text-sm text-muted-foreground">
-                                  {m.release_fidelity_related_unknown({ code }, o)}
-                                </p>
-                              ))}
-                            {row.readability === 'readable' && row.historical && (
-                              <p className="text-sm text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>
-                            )}
-                            {occurrence && target?.kind === 'release' && (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                className={actionClass}
-                                disabled={!!draft}
-                                aria-current={isSelected ? 'true' : undefined}
-                                onClick={(event) => inspect(row, event)}
+                            <div className="min-w-0 space-y-1">
+                              <p className="text-sm text-muted-foreground">
+                                {read.stream?.label.text || read.stream?.property} ·{' '}
+                                {read.stream?.direction === 'inverse' ? '←' : '→'}
+                              </p>
+                              {row.summary && companion && (
+                                <ListRowLink href={companion} lang={row.summary.label?.language}>
+                                  {summaryLabel}
+                                </ListRowLink>
+                              )}
+                              <p
+                                className="font-semibold"
+                                lang={row.readability === 'readable' ? row.summary?.label?.language : undefined}
                               >
-                                {isSelected
-                                  ? m.release_fidelity_selected({}, o)
-                                  : m.release_fidelity_select_detail({}, o)}
-                              </Button>
+                                {row.readability === 'concealed'
+                                  ? m.release_fidelity_related_concealed({}, o)
+                                  : row.readability === 'unreadable'
+                                    ? m.release_fidelity_related_unreadable({}, o)
+                                    : summaryLabel}
+                              </p>
+                              {row.statement && row.readability === 'readable' ? (
+                                <ListRowControl className="w-fit max-w-full text-sm text-muted-foreground">
+                                  <CandidateValue
+                                    snak={row.statement}
+                                    related={row.related}
+                                    locale={locale}
+                                    link={ReleaseValueLink}
+                                  />
+                                </ListRowControl>
+                              ) : null}
+                              {row.statement && target?.kind === 'file' && (
+                                <ListRowControl>
+                                  <details className="min-w-0 space-y-3" data-slot="release-occurrence-evidence">
+                                    <NativeDisclosureSummary className={summaryClass}>
+                                      {m.release_fidelity_select_detail({}, o)}
+                                    </NativeDisclosureSummary>
+                                    <ReleaseStatementEvidence
+                                      statement={row.statement}
+                                      read={{ release: read.release, public: { related: row.related } }}
+                                      locale={locale}
+                                    />
+                                  </details>
+                                </ListRowControl>
+                              )}
+                              {row.readability === 'readable' && !companion && (
+                                <p>{m.release_fidelity_visit_unsupported({}, o)}</p>
+                              )}
+                              {row.readability === 'readable' &&
+                                row.provenance.map((code, index) => (
+                                  <p key={`${index}:${code}`} className="break-words text-sm text-muted-foreground">
+                                    {m.release_fidelity_related_unknown({ code }, o)}
+                                  </p>
+                                ))}
+                              {row.readability === 'readable' && row.historical && (
+                                <p className="text-sm text-muted-foreground">{m.release_fidelity_historical({}, o)}</p>
+                              )}
+                            </div>
+                            {occurrence && target?.kind === 'release' && (
+                              <ListRowControl className="min-w-0 justify-self-start sm:justify-self-end">
+                                <Button
+                                  data-release-inspect=""
+                                  aria-expanded={isSelected}
+                                  type="button"
+                                  variant="outline"
+                                  className={actionClass}
+                                  disabled={!!draft}
+                                  aria-current={isSelected ? 'true' : undefined}
+                                  onClick={(event) => (isSelected ? clearSelection() : inspect(row, event))}
+                                >
+                                  {isSelected
+                                    ? m.release_fidelity_selected({}, o)
+                                    : m.release_fidelity_select_detail({}, o)}
+                                </Button>
+                              </ListRowControl>
                             )}
                           </ContentItemFrame>
                         </ReleaseAssociationGate>
+                        {row === detailRow && selectedPanel}
                       </li>
                     );
                   })}
@@ -1071,24 +1081,7 @@ function ReleaseFidelityLive({
                     {m.release_fidelity_next({}, o)}
                   </Button>
                 )}
-                {selection && selectionState && admitted && (
-                  <ReleaseStatementGate statement={detailRow?.statement} locale={locale}>
-                    <ReleaseSelectedDetail
-                      page={admitted}
-                      occurrence={selection}
-                      row={detailRow}
-                      locale={locale}
-                      state={selectionState}
-                      detail={selectedDetail}
-                      onRetry={(event) => retryCurrent(event)}
-                      onClose={clearSelection}
-                      onCorrect={() => correctSelected(selection)}
-                      canCorrect={detailRow?.readability === 'readable' && !!detailRow.statement && !!selectedSlot}
-                      disabled={!!draft}
-                      headingRef={detailHeading}
-                    />
-                  </ReleaseStatementGate>
-                )}
+                {!detailRow && selectedPanel}
               </section>
               {!fileProfileReleased(read.release) && (
                 <p data-slot="release-files-unavailable">{m.release_fidelity_files_unavailable({}, o)}</p>
@@ -1108,6 +1101,64 @@ function ReleaseFidelityLive({
                   onClose={closeCorrection}
                 />
               )}
+              {(['classification', 'credits', 'identifiers', 'facts'] as const).map((group) =>
+                read.facts[group]?.length ? (
+                  <section key={group} className="space-y-3" data-slot={`release-${group}`}>
+                    <ContentItemHeading level={2} className="text-lg font-semibold">
+                      {group === 'classification'
+                        ? m.release_fidelity_classification({}, o)
+                        : group === 'credits'
+                          ? m.release_fidelity_credits({}, o)
+                          : group === 'identifiers'
+                            ? m.release_fidelity_identifiers({}, o)
+                            : m.release_fidelity_facts({}, o)}
+                    </ContentItemHeading>
+                    {read.facts[group]!.map((fact) => (
+                      <ContentItemFrame
+                        key={fact.property}
+                        as="div"
+                        className="grid min-w-0 gap-x-5 gap-y-1 border-t border-border py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+                      >
+                        <p lang={fact.label.lang ?? undefined} className="text-sm text-muted-foreground">
+                          {fact.label.text}
+                        </p>
+                        {fact.statements.map((statement) => (
+                          <div key={statement.id} className="min-w-0 space-y-2 sm:col-start-2">
+                            <PartValue part={statement} read={read} locale={locale} />
+                            {statement.qualifiers.map((part, index) => (
+                              <div key={index} className="text-sm">
+                                <PartValue part={part} read={read} locale={locale} />
+                              </div>
+                            ))}
+                            {historicalNote(statement.rezics.release !== read.digest, o)}
+                          </div>
+                        ))}
+                      </ContentItemFrame>
+                    ))}
+                  </section>
+                ) : null,
+              )}
+              <OverviewSection
+                data-slot="release-sources"
+                headingId={`${headingId}-sources-title`}
+                title={m.release_fidelity_sources({}, o)}
+                headingClassName="text-lg"
+                className="space-y-2"
+              >
+                <SourceRecordList sources={read.sources} empty={m.sources_no_citations({}, o)} rel="nofollow" />
+                <h3 ref={sourcesHeading} tabIndex={-1} className="sr-only">
+                  {m.subject_sources({}, o)}
+                </h3>
+                {destination(`${href}/sources`, 'sources', 'sources') ? (
+                  <a href={destination(`${href}/sources`, 'sources', 'sources')} className={linkClass}>
+                    {m.subject_sources({}, o)}
+                  </a>
+                ) : (
+                  <p>
+                    {m.subject_sources({}, o)}: {m.release_fidelity_visit_unsupported({}, o)}
+                  </p>
+                )}
+              </OverviewSection>
               <CatalogueNavigationDecision
                 open={blocker.status === 'blocked'}
                 locale={locale}

@@ -17,7 +17,10 @@ import { PageStory, PatternStory } from './page';
 const meta = {
   title: 'Library/Personal Library/Archive Recovery',
   id: 'pages-library-archive-recovery',
-  parameters: { layout: 'fullscreen' },
+  parameters: {
+    layout: 'fullscreen',
+    admitted: ['personal_library', 'library_portability', 'reading_progress', 'collections'],
+  },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -28,11 +31,14 @@ export const UploadReady: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('heading', { name: m.library_archive_title() })).toBeVisible();
     const main = within(canvas.getByRole('main'));
-    await expect(main.getByLabelText(m.library_archive_choose_file())).toBeEnabled();
+    await expect(await main.findByLabelText(m.library_archive_choose_file())).toBeEnabled();
     await expect(main.getByText(m.library_archive_entry_upload_help())).toBeVisible();
     await expect(main.getByRole('link', { name: m.library_archive_return() })).toBeVisible();
-    await expect(main.getByRole('link', { name: m.library_archive_export() })).toBeVisible();
-    await expect(main.getByRole('button', { name: `2. ${m.library_archive_entry_map_step()}` })).toBeDisabled();
+    await expect(await main.findByRole('link', { name: m.library_export_title() })).toBeVisible();
+    await expect(
+      main.getByRole('list', { name: m.library_archive_steps() }).querySelector('[aria-current=step]'),
+    ).toHaveTextContent(m.library_archive_upload_step());
+    await expect(main.queryByRole('button', { name: `2. ${m.library_archive_entry_map_step()}` })).toBeNull();
     const scope = main.getByText(m.library_archive_scope_title());
     await userEvent.click(scope);
     await expect(main.getByText(m.library_archive_deliberate())).toBeVisible();
@@ -251,6 +257,8 @@ function EntryStory({ stage }: { stage: EntryStage }) {
         sessionId: labelId,
         fields: { startDate: 'preserve', finishDate: 'preserve', reflection: 'set', assessment: 'preserve' },
       });
+      if (stage === 'review') mounted.inspect(rows[3]!);
+      await mounted.preflight();
       await mounted.review();
       if (stage === 'unknown' || stage === 'complete') await mounted.apply();
     })();
@@ -271,6 +279,8 @@ export const PopulatedReview: Story = {
     const canvas = within(canvasElement);
     const apply = await canvas.findByRole('button', { name: m.library_archive_entry_apply() });
     await expect(apply).toBeDisabled();
+    await expect(canvas.getByText(m.rw_portability_eligible_count({ count: 3, total: 4 }))).toBeVisible();
+    await expect(canvas.getByText(m.rw_portability_preview_only())).toBeVisible();
     await expect(canvas.getByText(m.library_archive_present_clear_warning())).toBeVisible();
     await userEvent.click(canvas.getByRole('checkbox', { name: m.library_archive_entry_confirm() }));
     await expect(apply).toBeEnabled();
@@ -315,7 +325,11 @@ export const SparseContinuation: Story = {
     await expect(incarnation).toHaveValue(labelId);
     await userEvent.click(select);
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_entry_selected({ count: 1 }) }));
-    await userEvent.click(canvas.getByRole('button', { name: m.library_archive_entry_review() }));
+    const reviewButton = canvas.getByRole('button', { name: m.library_archive_entry_review() });
+    await expect(reviewButton).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: m.library_archive_preflight_run() }));
+    await expect(await canvas.findByText(m.rw_portability_eligible_count({ count: 1, total: 1 }))).toBeVisible();
+    await userEvent.click(reviewButton);
     await expect(await canvas.findByRole('button', { name: m.library_archive_entry_apply() })).toBeDisabled();
   },
 };

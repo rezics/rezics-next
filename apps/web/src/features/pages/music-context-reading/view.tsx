@@ -1,5 +1,6 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
@@ -17,6 +18,7 @@ import {
   MUSIC_CONTEXT_ADDRESS_BYTE_CAP,
   type MusicContextAddress,
 } from '../../catalogue/music-context-profile/navigation';
+import { useConsentFocus } from '../../catalogue/statement-consent-focus';
 import { ViewHeading } from '../view-heading';
 
 const actionClass = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
@@ -496,19 +498,68 @@ function MusicContextReadingBound({
     : correction;
   const correctionHref = fitsRetainedAddress(correctionCandidate) ? correctionCandidate : undefined;
   const nextCursor = page?.streamUnavailable || relationshipFailure ? null : page?.next;
+  const pageFocus = useConsentFocus();
+  const results = useRef<HTMLOListElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const movePage = (event: MouseEvent<HTMLButtonElement>, address: MusicContextAddress, commit: HistoryCommit) => {
+    if (busyRef.current || !lifetime.active()) return;
+    void dispatch(address, commit);
+    const sequence = requestSequence.current;
+    pageFocus.begin(
+      event,
+      () => sequence === requestSequence.current && lifetime.active(),
+      () => results.current ?? heading.current,
+      () => !busyRef.current,
+    );
+  };
 
   return (
     <article
-      className="mx-auto w-full min-w-0 max-w-4xl space-y-6 [overflow-wrap:anywhere]"
+      className="mx-auto w-full min-w-0 max-w-4xl space-y-5 py-5 [overflow-wrap:anywhere]"
       aria-busy={busy}
       data-slot="music-context-reading"
     >
-      <ViewHeading label={m.music_context_title({}, o)} headingClassName="font-sans" />
-      <p className="max-w-prose text-muted-foreground">{m.music_context_intro({}, o)}</p>
-      {(!realm || context !== undefined) && (
-        <p data-context={selectedContext}>{m.music_context_selected_context({ context: selectedContext }, o)}</p>
-      )}
-      {title && <h2 className="text-xl font-semibold">{title}</h2>}
+      <header className="min-w-0 space-y-3 border-b border-border pb-4">
+        <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2 text-sm">
+          {routeAddressMatches && currentReturn ? (
+            <a className={linkClass} href={currentReturn}>
+              {m.music_context_return_source({}, o)}
+            </a>
+          ) : routeAddressMatches ? (
+            <div className="space-y-2">
+              <p role="status">{m.music_context_exact_return_unsupported({}, o)}</p>
+              <a className={linkClass} href={subjectHref({ id, label: title }, locale).href}>
+                {m.music_context_open_general_subject({}, o)}
+              </a>
+            </div>
+          ) : null}
+
+          {(!realm || context !== undefined) && (
+            <p className="min-w-0 text-muted-foreground" data-context={selectedContext}>
+              {m.music_context_selected_context(
+                { context: selectedContext === candidateContext ? m.subject_context_global({}, o) : selectedContext },
+                o,
+              )}
+            </p>
+          )}
+        </div>
+        <ViewHeading
+          headingRef={heading}
+          headingTabIndex={-1}
+          label={title || m.music_context_title({}, o)}
+          count={
+            profile && profile.kind !== 'unsupported' ? (
+              <span className="text-muted-foreground">{kindLabel(profile.kind, locale)}</span>
+            ) : null
+          }
+        />
+        {title && (
+          <details className="text-sm text-muted-foreground">
+            <NativeDisclosureSummary className="cursor-pointer">{m.music_context_title({}, o)}</NativeDisclosureSummary>
+            <p className="mt-2 max-w-prose">{m.music_context_intro({}, o)}</p>
+          </details>
+        )}
+      </header>
       {realm && <p role="status">{m.music_context_realm_unsupported({}, o)}</p>}
       {realm && (
         <a className={linkClass} href={catalogueEntries.musicContext({ id, label: title, locale }).href}>
@@ -524,8 +575,7 @@ function MusicContextReadingBound({
       {pageHasRetainedData && <p role="status">{m.music_context_last_good({}, o)}</p>}
       {profile?.kind === 'unsupported' && <p role="status">{kindLabel(profile.kind, locale)}</p>}
       {profile && profile.kind !== 'unsupported' && (
-        <div className="space-y-5">
-          <p>{kindLabel(profile.kind, locale)}</p>
+        <div className="min-w-0 space-y-4">
           {profile.facts.length > 0 && (
             <dl className="grid min-w-0 gap-x-5 gap-y-3 sm:grid-cols-[minmax(8rem,0.35fr)_minmax(0,1fr)]">
               {profile.facts.map((fact, index) => (
@@ -559,8 +609,8 @@ function MusicContextReadingBound({
           )}
 
           {profile.streams.length > 0 && (
-            <div className="max-w-xl space-y-2">
-              <label className="block font-medium" htmlFor="music-context-stream">
+            <div className="grid min-w-0 items-center gap-2 border-t border-border pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+              <label className="text-lg font-semibold" htmlFor="music-context-stream">
                 {m.music_context_stream_label({}, o)}
               </label>
               <SharedSelect.Select
@@ -574,7 +624,10 @@ function MusicContextReadingBound({
                 ]}
                 onValueChange={(value) => selectStream(value ?? '')}
               >
-                <SharedSelect.SelectTrigger id="music-context-stream" className="w-full min-w-0 px-3 text-foreground">
+                <SharedSelect.SelectTrigger
+                  id="music-context-stream"
+                  className="w-full min-w-0 max-w-full px-3 text-foreground data-[size=default]:h-auto [&_[data-slot=select-value]]:line-clamp-none [&_[data-slot=select-value]]:whitespace-normal"
+                >
                   <SharedSelect.SelectValue />
                 </SharedSelect.SelectTrigger>
                 <SharedSelect.SelectContent>
@@ -590,7 +643,11 @@ function MusicContextReadingBound({
                       </SharedSelect.SelectItem>
                     )}
                     {profile.streams.map((stream) => (
-                      <SharedSelect.SelectItem key={stream.id} value={stream.id}>
+                      <SharedSelect.SelectItem
+                        key={stream.id}
+                        value={stream.id}
+                        className="[&>span]:min-w-0 [&>span]:whitespace-normal [overflow-wrap:anywhere]"
+                      >
                         {stream.label}
                       </SharedSelect.SelectItem>
                     ))}
@@ -613,7 +670,7 @@ function MusicContextReadingBound({
                   variant="outline"
                   className={actionClass}
                   disabled={busy}
-                  onClick={() => void dispatch(failedAddress, failedCommit)}
+                  onClick={(event) => movePage(event, failedAddress, failedCommit)}
                 >
                   {m.music_context_retry_page({}, o)}
                 </Button>
@@ -624,146 +681,160 @@ function MusicContextReadingBound({
             <p role="status">{m.music_context_empty_page({}, o)}</p>
           )}
           {!!page?.links.length && (
-            <ol className="space-y-2" aria-label={profile.streams.find((stream) => stream.id === page.stream)?.label}>
+            <ol
+              ref={results}
+              tabIndex={-1}
+              className="min-w-0 divide-y divide-border focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+              aria-label={profile.streams.find((stream) => stream.id === page.stream)?.label}
+            >
               {page.links.map((link, index) => (
                 <li
                   key={link.occurrence ?? `${link.property}:${link.id}:${link.position ?? index + 1}`}
-                  className="min-w-0 [overflow-wrap:anywhere]"
+                  className="grid min-w-0 items-baseline gap-x-6 gap-y-1 py-3 [overflow-wrap:anywhere] sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
                   data-occurrence={link.occurrence ?? link.position ?? index + 1}
                 >
-                  <span className="text-muted-foreground">{link.position ?? index + 1}. </span>
-                  {link.unreadable ? (
-                    <span>{m.music_context_unreadable_endpoint({}, o)}</span>
-                  ) : (
-                    (() => {
-                      const target = subjectHref({ id: link.id, label: link.label }, locale).href;
-                      const exactMusicTarget = !!link.targetKind && !realm;
-                      const targetBase = exactMusicTarget
-                        ? catalogueEntries.musicContext({
-                            id: link.id,
-                            label: link.label,
-                            locale,
-                            context: selectedContext,
-                          }).href
-                        : target;
-                      const exactTargetWithReturn =
-                        exactMusicTarget && link.id !== id && visibleAddress
-                          ? musicContextTargetHref(targetBase, visibleAddress, locale, link.id)
-                          : undefined;
-                      const generalTargetWithReturn =
-                        !exactMusicTarget && !realm && visibleAddress
-                          ? withSubjectVisitReturn(target, visibleAddress, locale)
+                  <div className="min-w-0 font-medium">
+                    {link.unreadable ? (
+                      <span>{m.music_context_unreadable_endpoint({}, o)}</span>
+                    ) : (
+                      (() => {
+                        const target = subjectHref({ id: link.id, label: link.label }, locale).href;
+                        const exactMusicTarget = !!link.targetKind && !realm;
+                        const targetBase = exactMusicTarget
+                          ? catalogueEntries.musicContext({
+                              id: link.id,
+                              label: link.label,
+                              locale,
+                              context: selectedContext,
+                            }).href
                           : target;
-                      const generalTargetFits = fitsRetainedAddress(generalTargetWithReturn);
-                      const href = exactMusicTarget
-                        ? link.id === id || !visibleAddress
-                          ? targetBase
-                          : (exactTargetWithReturn ?? targetBase)
-                        : realm || !visibleAddress
-                          ? target
-                          : generalTargetFits
-                            ? generalTargetWithReturn
+                        const exactTargetWithReturn =
+                          exactMusicTarget && link.id !== id && visibleAddress
+                            ? musicContextTargetHref(targetBase, visibleAddress, locale, link.id)
+                            : undefined;
+                        const generalTargetWithReturn =
+                          !exactMusicTarget && !realm && visibleAddress
+                            ? withSubjectVisitReturn(target, visibleAddress, locale)
                             : target;
-                      const needsExactNotice = !!realm || (selectedContext !== candidateContext && !link.targetKind);
-                      const needsReturnNotice =
-                        (exactMusicTarget && link.id !== id && !!visibleAddress && !exactTargetWithReturn) ||
-                        (!exactMusicTarget && !realm && !!visibleAddress && !generalTargetFits);
-                      return (
-                        <>
-                          <a className={linkClass} href={href}>
-                            {exactMusicTarget
-                              ? link.label || m.subject_value_unlabelled({}, o)
-                              : needsExactNotice
-                                ? m.music_context_open_general_target({}, o)
-                                : link.label || m.subject_value_unlabelled({}, o)}
-                          </a>
-                          {needsExactNotice && (
-                            <span className="ms-2 text-muted-foreground">
-                              {m.music_context_exact_target_unsupported({}, o)}
-                            </span>
+                        const generalTargetFits = fitsRetainedAddress(generalTargetWithReturn);
+                        const href = exactMusicTarget
+                          ? link.id === id || !visibleAddress
+                            ? targetBase
+                            : (exactTargetWithReturn ?? targetBase)
+                          : realm || !visibleAddress
+                            ? target
+                            : generalTargetFits
+                              ? generalTargetWithReturn
+                              : target;
+                        const needsExactNotice = !!realm || (selectedContext !== candidateContext && !link.targetKind);
+                        const needsReturnNotice =
+                          (exactMusicTarget && link.id !== id && !!visibleAddress && !exactTargetWithReturn) ||
+                          (!exactMusicTarget && !realm && !!visibleAddress && !generalTargetFits);
+                        return (
+                          <>
+                            {needsExactNotice && link.label && <p>{link.label}</p>}
+                            <a className={linkClass} href={href}>
+                              {exactMusicTarget
+                                ? link.label || m.subject_value_unlabelled({}, o)
+                                : needsExactNotice
+                                  ? m.music_context_open_general_target({}, o)
+                                  : link.label || m.subject_value_unlabelled({}, o)}
+                            </a>
+                            {needsExactNotice && (
+                              <span className="ms-2 text-muted-foreground">
+                                {m.music_context_exact_target_unsupported({}, o)}
+                              </span>
+                            )}
+                            {needsReturnNotice && (
+                              <span className="ms-2 text-muted-foreground">
+                                {m.music_context_visit_return_unavailable({}, o)}
+                              </span>
+                            )}
+                          </>
+                        );
+                      })()
+                    )}
+                  </div>
+                  {!link.unreadable && (link.date || link.role) && (
+                    <div className="min-w-0 space-y-1 text-sm text-muted-foreground">
+                      {link.date && (
+                        <span className="block">
+                          {link.date.label}:{' '}
+                          {link.date.time.state === 'supported' && link.date.time.structuredDate ? (
+                            <time dateTime={link.date.time.structuredDate}>{link.date.time.text}</time>
+                          ) : (
+                            link.date.time.text
                           )}
-                          {needsReturnNotice && (
-                            <span className="ms-2 text-muted-foreground">
-                              {m.music_context_visit_return_unavailable({}, o)}
-                            </span>
-                          )}
-                        </>
-                      );
-                    })()
-                  )}
-                  {!link.unreadable && link.date && (
-                    <span className="ms-2">
-                      {link.date.label}:{' '}
-                      {link.date.time.state === 'supported' && link.date.time.structuredDate ? (
-                        <time dateTime={link.date.time.structuredDate}>{link.date.time.text}</time>
-                      ) : (
-                        link.date.time.text
+                        </span>
                       )}
-                    </span>
-                  )}
-                  {!link.unreadable && link.role && (
-                    <span className="ms-2">
-                      {link.role.label}:{' '}
-                      {link.role.target
-                        ? (() => {
-                            const target = link.role!.target!;
-                            const targetBase =
-                              target.targetKind && !realm
-                                ? catalogueEntries.musicContext({
-                                    id: target.id,
-                                    label: target.label,
-                                    locale,
-                                    context: selectedContext,
-                                  }).href
-                                : subjectHref({ id: target.id, label: target.label }, locale).href;
-                            const exact = !!target.targetKind && !realm;
-                            const exactWithReturn =
-                              exact && target.id !== id && visibleAddress
-                                ? musicContextTargetHref(targetBase, visibleAddress, locale, target.id)
-                                : undefined;
-                            const generalWithReturn =
-                              !exact && !realm && visibleAddress
-                                ? withSubjectVisitReturn(targetBase, visibleAddress, locale)
-                                : targetBase;
-                            const generalFits = fitsRetainedAddress(generalWithReturn);
-                            const href = exact
-                              ? target.id === id || !visibleAddress
-                                ? targetBase
-                                : (exactWithReturn ?? targetBase)
-                              : generalFits
-                                ? generalWithReturn
-                                : targetBase;
-                            const returnUnavailable =
-                              !!visibleAddress &&
-                              ((exact && target.id !== id && !exactWithReturn) || (!exact && !realm && !generalFits));
-                            return (
-                              <>
-                                <a className={linkClass} href={href}>
-                                  {exact || (selectedContext === candidateContext && !realm)
-                                    ? target.label || m.subject_value_unlabelled({}, o)
-                                    : m.music_context_open_general_target({}, o)}
-                                </a>
-                                {(realm || (selectedContext !== candidateContext && !target.targetKind)) && (
-                                  <span className="ms-2 text-muted-foreground">
-                                    {m.music_context_exact_target_unsupported({}, o)}
-                                  </span>
-                                )}
-                                {returnUnavailable && (
-                                  <span className="ms-2 text-muted-foreground">
-                                    {m.music_context_visit_return_unavailable({}, o)}
-                                  </span>
-                                )}
-                              </>
-                            );
-                          })()
-                        : link.role.unknown === 'novalue'
-                          ? m.subject_value_none({}, o)
-                          : link.role.unknown === 'somevalue'
-                            ? m.subject_value_unknown({}, o)
-                            : link.role.unknown
-                              ? m.music_context_unknown_value({}, o)
-                              : link.role.text}
-                    </span>
+                      {link.role && (
+                        <span className="block">
+                          {link.role.label}:{' '}
+                          {link.role.target
+                            ? (() => {
+                                const target = link.role!.target!;
+                                const targetBase =
+                                  target.targetKind && !realm
+                                    ? catalogueEntries.musicContext({
+                                        id: target.id,
+                                        label: target.label,
+                                        locale,
+                                        context: selectedContext,
+                                      }).href
+                                    : subjectHref({ id: target.id, label: target.label }, locale).href;
+                                const exact = !!target.targetKind && !realm;
+                                const exactWithReturn =
+                                  exact && target.id !== id && visibleAddress
+                                    ? musicContextTargetHref(targetBase, visibleAddress, locale, target.id)
+                                    : undefined;
+                                const generalWithReturn =
+                                  !exact && !realm && visibleAddress
+                                    ? withSubjectVisitReturn(targetBase, visibleAddress, locale)
+                                    : targetBase;
+                                const generalFits = fitsRetainedAddress(generalWithReturn);
+                                const href = exact
+                                  ? target.id === id || !visibleAddress
+                                    ? targetBase
+                                    : (exactWithReturn ?? targetBase)
+                                  : generalFits
+                                    ? generalWithReturn
+                                    : targetBase;
+                                const returnUnavailable =
+                                  !!visibleAddress &&
+                                  ((exact && target.id !== id && !exactWithReturn) ||
+                                    (!exact && !realm && !generalFits));
+                                return (
+                                  <>
+                                    {(realm || (selectedContext !== candidateContext && !target.targetKind)) &&
+                                      target.label && <span>{target.label} </span>}
+                                    <a className={linkClass} href={href}>
+                                      {exact || (selectedContext === candidateContext && !realm)
+                                        ? target.label || m.subject_value_unlabelled({}, o)
+                                        : m.music_context_open_general_target({}, o)}
+                                    </a>
+                                    {(realm || (selectedContext !== candidateContext && !target.targetKind)) && (
+                                      <span className="ms-2 text-muted-foreground">
+                                        {m.music_context_exact_target_unsupported({}, o)}
+                                      </span>
+                                    )}
+                                    {returnUnavailable && (
+                                      <span className="ms-2 text-muted-foreground">
+                                        {m.music_context_visit_return_unavailable({}, o)}
+                                      </span>
+                                    )}
+                                  </>
+                                );
+                              })()
+                            : link.role.unknown === 'novalue'
+                              ? m.subject_value_none({}, o)
+                              : link.role.unknown === 'somevalue'
+                                ? m.subject_value_unknown({}, o)
+                                : link.role.unknown
+                                  ? m.music_context_unknown_value({}, o)
+                                  : link.role.text}
+                        </span>
+                      )}
+                    </div>
                   )}
                 </li>
               ))}
@@ -777,8 +848,9 @@ function MusicContextReadingBound({
                 variant="outline"
                 className={actionClass}
                 disabled={busy}
-                onClick={() =>
-                  void dispatch(
+                onClick={(event) =>
+                  movePage(
+                    event,
                     { stream: page.stream, cursor: pageAddresses[pageIndex - 1] },
                     { kind: 'index', index: pageIndex - 1 },
                   )
@@ -793,10 +865,11 @@ function MusicContextReadingBound({
                 variant="outline"
                 className={actionClass}
                 disabled={busy}
-                onClick={() => {
+                onClick={(event) => {
                   const nextIndex = pageIndex + 1;
                   const retained = pageAddresses[nextIndex];
-                  void dispatch(
+                  movePage(
+                    event,
                     { stream: page.stream, cursor: retained ?? nextCursor },
                     retained !== undefined ? { kind: 'index', index: nextIndex } : { kind: 'push' },
                   );
@@ -811,7 +884,7 @@ function MusicContextReadingBound({
                 variant="outline"
                 className={actionClass}
                 disabled={busy}
-                onClick={() => void dispatch(failedAddress, failedCommit)}
+                onClick={(event) => movePage(event, failedAddress, failedCommit)}
               >
                 {m.music_context_retry_page({}, o)}
               </Button>
@@ -831,23 +904,11 @@ function MusicContextReadingBound({
           variant="outline"
           className={actionClass}
           disabled={busy}
-          onClick={() => void dispatch(failedAddress, failedCommit)}
+          onClick={(event) => movePage(event, failedAddress, failedCommit)}
         >
           {m.music_context_retry_page({}, o)}
         </Button>
       )}
-      {routeAddressMatches && currentReturn ? (
-        <a className={linkClass} href={currentReturn}>
-          {m.music_context_return_source({}, o)}
-        </a>
-      ) : routeAddressMatches ? (
-        <div className="space-y-2">
-          <p role="status">{m.music_context_exact_return_unsupported({}, o)}</p>
-          <a className={linkClass} href={subjectHref({ id, label: title }, locale).href}>
-            {m.music_context_open_general_subject({}, o)}
-          </a>
-        </div>
-      ) : null}
     </article>
   );
 }

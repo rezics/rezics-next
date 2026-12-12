@@ -225,7 +225,7 @@ async function sealedDraftDigest(page: Page, href: string) {
   }, key);
 }
 
-async function expectRecoveredDraft(context: BrowserContext, href: string, block: string, version: StudioGeneration) {
+async function openRecoveredDraft(context: BrowserContext, href: string, block: string, version: StudioGeneration) {
   const page = await openOffline(context, href);
   await expectStudioController(page, version);
   await expectPage(studioEditor(page)).toHaveCount(0);
@@ -237,7 +237,7 @@ async function expectRecoveredDraft(context: BrowserContext, href: string, block
   const base = page.getByRole('heading', { name: 'Version you started from', exact: true }).locator('xpath=..');
   await expectPage(base.getByText(baseTitle, { exact: true })).toBeVisible();
   await expectPage(base.getByText(baseText, { exact: true })).toBeVisible();
-  await page.close();
+  return page;
 }
 
 nativeTest(
@@ -304,6 +304,7 @@ nativeTest(
       await expectPage(recovery).toHaveCount(0);
       await expectPage(studioTitle(first)).toHaveValue(preparedTitle);
       await update.expectFailed(first);
+      update.restoreEntry();
       await retryPreparation(first).tap();
       await expectPage(announcement(first)).toHaveText('The offline editor is ready.');
       await update.expectReady(first);
@@ -378,7 +379,8 @@ nativeTest(
       await setObservedDeviceViewer(staleEpoch, aliceViewer);
       await staleEpoch.close();
 
-      await expectRecoveredDraft(context, offlineHref, block, update.active);
+      const restored = await openRecoveredDraft(context, offlineHref, block, update.active);
+      await restored.close();
 
       await setStudioTransport(context, origin, false);
       const updating = await openStudio(context, studioHref);
@@ -396,31 +398,59 @@ nativeTest(
       // Refuse new network requests without cancelling the in-flight response that must deliver the 503.
       const disconnected = (route: Route) => route.abort('internetdisconnected');
       await context.route('**/*', disconnected);
+      let held: Page;
       try {
         await expectTransportCut(updating);
-        await expectRecoveredDraft(context, offlineHref, block, update.active);
+        held = await openRecoveredDraft(context, offlineHref, block, update.active);
         await expectPage(status).toHaveText('The offline editor is ready. Downloading an update…');
       } finally {
         await context.unroute('**/*', disconnected);
       }
+      // Refocusing Studio triggers a document session read. Restore transport before returning to that tab.
+      await held.close();
       update.interrupt();
-      await expectPage(status).toHaveText('The offline editor is ready. The update could not be installed.');
+      const failed = 'The offline editor is ready. The update could not be installed.';
+      const retry = retryPreparation(updating);
+      await expectPage(status).toHaveText(failed);
       await update.expectFailed(updating);
       await expectPage(link).toBeVisible();
       await expectPage(link).toHaveAttribute('href', bookmark);
+      await expectPage(retry).toBeVisible();
       await setStudioTransport(context, origin, true);
-      await expectRecoveredDraft(context, offlineHref, block, update.active);
+      await expectTransportCut(updating);
+      await expectPage(devicePanel(updating).getByRole('status')).toContainText('Offline.');
+      const recovered = await openRecoveredDraft(context, offlineHref, block, update.active);
 
-      await setStudioTransport(context, origin, false);
-      await retryPreparation(updating).tap();
+      // Reconnect while the standalone editor is still open. The online event must lock it and recheck
+      // the original Studio visit before the author retries the candidate download.
+      await setStudioConnectivityHint(context, origin, false);
+      const [rechecked] = await Promise.all([
+        expectStudioRead(updating, origin, accountId, postId, 'deviceRecovery'),
+        setStudioTransport(context, origin, false),
+      ]);
+      expect(await rechecked.text()).toContain(original.revisionId);
+      await expectPage(recovered.getByRole('link', { name: 'Open Studio', exact: true })).toBeVisible();
+      await expectNoOfflineUnlock(recovered);
+      await recovered.close();
+      await updating.bringToFront();
+      expect(await updating.evaluate(() => navigator.onLine)).toBe(true);
+      await expectPage(devicePanel(updating).getByRole('status')).toHaveText('Device draft protection is active.');
+      await expectPage(status).toHaveText(failed);
+      await expectPage(link).toHaveAttribute('href', bookmark);
+      await expectPage(retry).toBeVisible();
+      await expectPage(retry).toBeEnabled();
+      update.restoreEntry();
+      await retry.tap();
       await expectPage(status).toHaveText('The offline editor is ready.');
       await update.expectReady(updating);
       await expectPage(link).toHaveAttribute('href', bookmark);
       await expectPage(paragraph(updating)).toHaveText(baseText + localSuffix + offlineSuffix);
       expect(await sealedDraftDigest(updating, offlineHref)).toEqual(sealed);
       await updating.close();
+      await setStudioConnectivityHint(context, origin, true);
       await setStudioTransport(context, origin, true);
-      await expectRecoveredDraft(context, offlineHref, block, update.candidate);
+      const replacement = await openRecoveredDraft(context, offlineHref, block, update.candidate);
+      await replacement.close();
       expect(await readNativePost(writer, postId)).toMatchObject({
         revisionId: original.revisionId,
         sha256: original.sha256,

@@ -67,11 +67,11 @@ export const Catalogue: Story = {
   },
 };
 
-export const ThreadSignedOut: Story = {
+export const ThreadSignedOut = {
   name: 'Discussion · Choosing an edition',
   play: async (context) => void (await discussionReady(context)),
   render: () => <PageStory visitor="Signed Out" path={threadPath} />,
-};
+} satisfies Story;
 
 export const ThreadSignedIn: Story = {
   name: 'Discussion · Signed in',

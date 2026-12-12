@@ -172,7 +172,11 @@ export const DeclaredRecordingRefused: Story = {
     await userEvent.clear(amount);
     await userEvent.type(amount, '3');
     await userEvent.click(dialog.getByRole('button', { name: m.library_progress_record() }));
-    await canvas.findByRole('alert');
+    const review = await dialog.findByRole('region', { name: m.library_progress_review() });
+    await expect(within(review).getByRole('heading')).toHaveFocus();
+    await expect(within(review).getByText('3')).toBeVisible();
+    await userEvent.click(within(review).getByRole('button', { name: m.library_progress_confirm_correction() }));
+    await within(document.body).findByRole('alert');
     await canvas.findByText(m.library_progress_no_longer_offered());
     expect(canvas.queryByRole('button', { name: m.library_progress_update() })).not.toBeInTheDocument();
     expect(canvas.getByText('2.5 / 10 segments at acceptance', { exact: true })).toBeVisible();

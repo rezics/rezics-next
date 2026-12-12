@@ -47,6 +47,17 @@ function markup(value = readingInsightsExample()) {
 test('the complete page preserves scopes, pins, remainder, decimal values and four assessment presences', () => {
   const page = markup();
   expect(page.querySelectorAll('h2')).toHaveLength(5);
+  expect(page.querySelector<HTMLInputElement>('form[method="get"] input[name="year"]')?.value).toBe('2026');
+  expect(page.querySelector('h2')?.textContent).toBe(m.library_insights_reported_year({ year: 2026 }));
+  const months = page.querySelectorAll('[data-reported-months] tbody tr');
+  expect(months).toHaveLength(13);
+  expect(months[2]!.querySelector('td')?.textContent).toBe('7');
+  expect(months[2]!.querySelector<HTMLElement>('[aria-hidden="true"] span')?.style.width).toBe('100%');
+  expect(months[12]!.querySelector('td')?.textContent).toBe('2');
+  expect(months[12]!.querySelector('[aria-hidden="true"]')).toBeNull();
+  for (const state of ['active', 'abandoned']) {
+    expect(page.querySelector(`a[href$="/library/progress?state=${state}"]`)).not.toBeNull();
+  }
   expect(page.textContent).toContain('9007199254740993.250000');
   expect(page.textContent).toContain(m.library_insights_all_time());
   expect(page.textContent).toContain(m.library_insights_within_profile());
@@ -65,12 +76,15 @@ test('the complete page preserves scopes, pins, remainder, decimal values and fo
   const assessments = page.querySelector('[aria-labelledby="insights-assessments"]')!;
   expect(assessments.querySelectorAll('tbody tr th')[0]?.textContent).toBe('0');
   expect(assessments.querySelectorAll('h3')).toHaveLength(2);
-  expect(page.querySelector('a[href$="year=2026&month=unallocated"]')).not.toBeNull();
+  expect(page.querySelector('a[href*="year=2026&month=unallocated"]')).not.toBeNull();
 });
 
 test('healthy zero, unknown installation coverage and independent panel failure remain different', () => {
   const zero = markup(readingInsightsExample(2026, true));
   expect(zero.textContent).toContain(m.library_insights_none());
+  expect(zero.querySelector('[data-reported-months] [aria-hidden="true"]')).toBeNull();
+  expect(zero.querySelectorAll('[data-reported-months] a')).toHaveLength(13);
+  expect(markup(readingInsightsExample(2025)).querySelector('[data-reported-months]')).toBeNull();
   expect(zero.textContent).not.toContain(m.library_insights_not_installed());
   const base = readingInsightsExample();
   const page = markup({
@@ -96,8 +110,8 @@ test('healthy zero, unknown installation coverage and independent panel failure 
     m.library_insights_coverage({ initialized: m.library_insights_unknown(), retained: m.library_insights_unknown() }),
   );
   expect(page.textContent).toContain('9007199254740993.250000');
-  expect(page.querySelector('a[href$="year=2026&month=12"]')).not.toBeNull();
-  expect(page.querySelector('a[href$="year=2026&month=unallocated"]')).not.toBeNull();
+  expect(page.querySelector('a[href*="year=2026&month=12"]')).not.toBeNull();
+  expect(page.querySelector('a[href*="year=2026&month=unallocated"]')).not.toBeNull();
 });
 
 test('Insights is reachable from both navigation models in all eight locales', () => {
@@ -198,22 +212,33 @@ test('reader replacement retires callbacks in-stack, ignores late replies and re
       replies[1]!({ kind: 'received', viewer: 'owner', read: { kind: 'ready', value: readingInsightsExample() } }),
     );
     expect(host.textContent).toContain('9007199254740993.250000');
+    const beforeRefresh = reading.current;
+    await act(async () => reading.refresh());
+    expect(beforeRefresh()).toBe(false);
+    expect(reading.refreshing).toBe(true);
+    expect(host.textContent).toContain('9007199254740993.250000');
     const beforeExposure = reading.current;
     await act(async () => {
       admit();
       expect(beforeExposure()).toBe(false);
     });
     expect(reading.result.kind).toBe('changed');
+    expect(reading.refreshing).toBe(false);
+    expect(host.querySelector('[data-reported-months]')).toBeNull();
     await act(async () => reading.refresh());
     await act(async () =>
       replies[2]!({ kind: 'received', viewer: 'owner', read: { kind: 'ready', value: readingInsightsExample() } }),
+    );
+    expect(host.querySelector('[data-reported-months]')).toBeNull();
+    await act(async () =>
+      replies[3]!({ kind: 'received', viewer: 'owner', read: { kind: 'ready', value: readingInsightsExample() } }),
     );
     const retained = reading.current;
     await act(async () => render(async () => ({ kind: 'unavailable' })));
     expect(retained()).toBe(false);
     await act(async () => render());
     expect(reading.result.kind).toBe('changed');
-    expect(replies).toHaveLength(3);
+    expect(replies).toHaveLength(4);
     await act(async () => {
       address = '/en/library/history?year=2026';
       listeners.forEach((notify) => notify());

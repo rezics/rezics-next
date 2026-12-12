@@ -662,9 +662,10 @@ test('expired evidence retires score controls before a replacement upload', asyn
       if (command.uploadId === replacement)
         return {
           kind: 'page',
-          page: pageOf([
-            row(0, { evidence: { ...evidence(0), source: { subject_id: 1, subject: { name: 'Replacement' } } } }),
-          ]),
+          page: pageOf(
+            [row(0, { evidence: { ...evidence(0), source: { subject_id: 1, subject: { name: 'Replacement' } } } })],
+            { uploadId: replacement },
+          ),
         };
       return base.port.page(command);
     },
@@ -674,10 +675,14 @@ test('expired evidence retires score controls before a replacement upload', asyn
   await journey.review(0, subject, { action: 'set', units: 8 });
   const removed = await journey.refresh();
   expect(removed.stage).toBe('removed');
+  expect(removed.uploadId).toBeNull();
+  expect(removed.notice?.kind).toBe('not-found');
+  expect(removed.pageReadFailed).toBe(false);
   expect(removed.page).toEqual([]);
   expect(removed.meta).toEqual([]);
   const next = await journey.preview(envelope(1));
   expect(base.deletions).toEqual([]);
+  expect(next.uploadId).toBe(replacement);
   expect(next.meta[0]?.title).toBe('Replacement');
   expect(next.meta[0]?.scoreReview).toBeNull();
 });
@@ -1125,4 +1130,28 @@ test('Bangumi retiring the review unmounts label readers before their late respo
   response.resolve({ kind: 'unavailable' });
   await settle();
   expect(updates).toBe(retiredUpdates);
+});
+
+test('Bangumi rejects an unrelated page and drops private evidence when its exact retry is denied', async () => {
+  const fixture = recordingPort(1);
+  const journey = createBangumiJourney({ port: fixture.port, visit: visit() });
+  const original = await journey.preview(envelope(1));
+  fixture.port.page = async () => ({
+    kind: 'page',
+    page: pageOf([], { uploadId: '0192f3a0-6c1e-7b2a-9d4e-00000000ffff' }),
+  });
+  const failed = await journey.refresh();
+  expect(failed.pageReadFailed).toBe(true);
+  expect(failed.uploadId).toBe(id);
+  expect(failed.page).toEqual(original.page);
+  fixture.port.page = async (command) => {
+    expect(command).toMatchObject({ uploadId: id, after: -1 });
+    return { kind: 'denied' };
+  };
+  const denied = await journey.retryPage();
+  expect(denied.notice?.kind).toBe('denied');
+  expect(denied.uploadId).toBeNull();
+  expect(denied.meta).toHaveLength(0);
+  expect(denied.page).toHaveLength(0);
+  expect(denied.pageReadFailed).toBe(false);
 });

@@ -1,4 +1,4 @@
-import { chooseSelectValue } from '../../select-option';
+import { chooseSelectOptionByName } from '../../select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
@@ -42,8 +42,7 @@ function ReleaseFidelityReadingStory({ scenario = 'admitted' }: { scenario?: Rea
       createRootRoute({
         component: () => (
           <AppShell>
-            <main className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
-              <h1 className="text-3xl font-semibold">Japanese paperback</h1>
+            <main className="min-w-0">
               <ReleaseFidelityPage
                 id={releaseSubject}
                 context={candidateContext}
@@ -92,21 +91,23 @@ type Story = StoryObj<typeof meta>;
 export const AdmittedLaterPage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await chooseSelectValue(
-      await canvas.findByRole('combobox', { name: m.release_fidelity_related() }),
-      `forward:schema:isBasedOn`,
-    );
+    await chooseSelectOptionByName(await canvas.findByRole('combobox', { name: m.work_parts_relation() }), 'based on');
     await canvas.findByRole('button', { name: m.release_fidelity_next() });
     await userEvent.click(await canvas.findByRole('button', { name: m.release_fidelity_next() }));
     const repeated = await canvas.findAllByRole('button', { name: m.release_fidelity_select_detail() });
     await expect(repeated).toHaveLength(2);
+    const chosen = repeated[0]!.closest('li');
     await userEvent.click(repeated[0]!);
     await canvas.findByText('978-1-11-000020-0');
     await expect(canvas.getByText('2019-11', { exact: false })).toBeInTheDocument();
+    await expect(canvasElement.querySelector('[data-slot="release-detail"]')?.closest('li')).toBe(chosen);
     await userEvent.click(canvas.getByRole('button', { name: m.correction_title() }));
     await canvas.findByRole('region', { name: m.relation_title() });
     await userEvent.click(canvas.getByRole('button', { name: m.work_parts_draft_close() }));
     await canvas.findByText('978-1-11-000020-0');
+    await userEvent.keyboard('{Escape}');
+    const restored = await canvas.findAllByRole('button', { name: m.release_fidelity_select_detail() });
+    await expect(restored[0]).toHaveFocus();
   },
 };
 
@@ -117,6 +118,6 @@ export const DetailUnavailable: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: m.release_fidelity_next() }));
     await userEvent.click((await canvas.findAllByRole('button', { name: m.release_fidelity_select_detail() }))[0]!);
     await canvas.findByText(m.release_fidelity_detail_unavailable());
-    await expect(canvas.getAllByRole('listitem')).toHaveLength(2);
+    await expect(canvasElement.querySelectorAll('[data-slot="release-related"] > ul > li')).toHaveLength(2);
   },
 };

@@ -1,3 +1,4 @@
+import { chooseSelect } from './select-interaction';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -56,7 +57,7 @@ for (const boundary of ['handle', 'kind', 'cancel', 'resource', 'actor'] as cons
       const old = pending;
       if (boundary === 'handle') await act(async () => user.clear(canvas.getByLabelText(m.access_handle())));
       else if (boundary === 'kind')
-        await act(async () => user.selectOptions(canvas.getByLabelText(m.access_recipient()), 'organization'));
+        await chooseSelect(canvas.getByLabelText(m.access_recipient()), m.access_organization_group());
       else {
         if (boundary === 'cancel') {
           await click(m.access_cancel());
@@ -65,16 +66,16 @@ for (const boundary of ['handle', 'kind', 'cancel', 'resource', 'actor'] as cons
         } else {
           if (boundary === 'resource') page.resource.id = '0192f3a0-6c1e-7b2a-a001-000100000099';
           else page.authority.accountId = page.identities[1]!.id;
-          await click(m.access_reload());
-          const prompt = within(window.document.body as unknown as HTMLElement).getByRole('alertdialog');
-          await act(async () => user.click(within(prompt).getAllByRole('button')[1]!));
+          await act(async () => root.render(<ResourceAccessPage initial={{ status: 'ready', page }} io={io} />));
+          expect(canvas.queryByLabelText(m.access_handle())).toBeNull();
+          expect(within(document.body).queryByRole('alertdialog')).toBeNull();
         }
         await click(m.access_add_grant());
       }
       await act(async () => user.clear(canvas.getByLabelText(m.access_handle())));
       await act(async () => user.type(canvas.getByLabelText(m.access_handle()), 'current'));
-      await act(async () => user.selectOptions(canvas.getByLabelText(m.access_grant_kind()), 'direct'));
-      await act(async () => user.selectOptions(canvas.getByLabelText(m.access_action()), 'collection:update'));
+      await chooseSelect(canvas.getByLabelText(m.access_grant_kind()), m.access_direct_action());
+      await chooseSelect(canvas.getByLabelText(m.access_action()), /collection:update/);
       await act(async () =>
         fireEvent.change(canvas.getByLabelText(m.access_ends()), { target: { value: '2027-01-01T12:30' } }),
       );
@@ -100,9 +101,10 @@ for (const boundary of ['handle', 'kind', 'cancel', 'resource', 'actor'] as cons
         subject: { kind: boundary === 'kind' ? 'organization' : 'account', id: current.id },
       });
       await click(m.access_grant_actions());
-      await act(async () =>
-        user.click(within(window.document.body as unknown as HTMLElement).getByText(m.access_edit_grant())),
-      );
+      const command = await within(document.body).findByText(m.access_edit_grant(), {
+        selector: '[role="menuitem"], button',
+      });
+      await act(async () => user.click(command));
       await click(m.access_review_title());
       expect(save).toHaveBeenCalledTimes(1);
       await click(m.access_review_confirm());

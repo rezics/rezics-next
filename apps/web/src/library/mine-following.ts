@@ -4,7 +4,6 @@ import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import {
   LibraryReadForbiddenError,
-  libraryLabel,
   readLibraryResult,
   StaleCursorError,
   subjectOf,
@@ -18,23 +17,21 @@ import {
   getFollowList,
   type FollowEdge,
   type FollowListPage,
+  type FollowPointPage,
 } from './follow-transport';
 
 type FollowRead = FollowListPage;
 type RawFollow = FollowEdge;
-/** Agent-subject FULL target: kernel contribution attribution, omitted from the Eden list union. */
-type AccountFollowTarget = {
-  id: string;
-  kind: string;
-  displayName: string | null;
-};
+/** FULL can carry live or deleted agent attribution from the point contract. */
+type AccountFollowTarget = Extract<NonNullable<FollowPointPage['follow']>['target'], { displayName: string | null }>;
+type FollowingSummary = LibrarySubject & { accountKind?: 'actor' | 'organization' };
 
 export type MineFollow = {
   targetId: string;
   targetType: RawFollow['targetType'];
   state: RawFollow['state'];
   reason: RawFollow['reason'];
-  target: LibrarySubject | null;
+  target: FollowingSummary | null;
   destination?: RawFollow['destination'];
   actions?: RawFollow['actions'];
   idempotencyKey: string;
@@ -53,7 +50,7 @@ export type MineFollowingPage = {
 };
 
 /** FULL follow targets are a catalogue summary, a live account identity, an id-free deletion, or unavailable. */
-function followSubject(target: RawFollow['target'] | AccountFollowTarget): LibrarySubject | null {
+function followSubject(target: RawFollow['target'] | AccountFollowTarget, follow: RawFollow): FollowingSummary | null {
   if (!target || !('id' in target)) return null;
   if ('type' in target) {
     return subjectOf({
@@ -64,13 +61,14 @@ function followSubject(target: RawFollow['target'] | AccountFollowTarget): Libra
       ...('cover' in target ? { cover: target.cover } : {}),
     });
   }
-  const identity = target as unknown as { id: string; kind?: string; displayName?: string | null };
-  if (typeof identity.kind !== 'string') return null;
+  // A contribution names the account behind the Subject. The account ID is not a catalogue destination.
+  if (follow.targetType !== 'subject' || (target.kind !== 'actor' && target.kind !== 'organization')) return null;
   return {
-    id: identity.id,
-    type: identity.kind,
-    types: [identity.kind],
-    label: libraryLabel(identity.displayName, identity.id),
+    id: follow.targetId,
+    accountKind: target.kind,
+    type: target.kind,
+    types: [target.kind],
+    label: target.displayName ?? '',
     cover: null,
   };
 }
@@ -81,7 +79,7 @@ function present(follow: RawFollow): MineFollow {
     targetType: follow.targetType,
     state: follow.state,
     reason: follow.reason,
-    target: followSubject(follow.target),
+    target: followSubject(follow.target, follow),
     ...(follow.destination ? { destination: follow.destination } : {}),
     ...(follow.actions ? { actions: follow.actions } : {}),
     idempotencyKey: crypto.randomUUID(),

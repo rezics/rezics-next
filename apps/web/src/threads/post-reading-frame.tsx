@@ -28,7 +28,7 @@ export function PostReadingFrame({
       ref={itemRef}
       tabIndex={-1}
       data-slot="post-reading-frame"
-      className="post-reading-frame min-w-0 scroll-mt-32 rounded-xl target:ring-2 target:ring-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="post-reading-frame min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+4rem)] rounded-xl target:ring-2 target:ring-ring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <ContentItemFrame
         as="article"

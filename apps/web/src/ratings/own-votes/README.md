@@ -59,6 +59,11 @@ pair. Order guidance follows the inventory; no page count becomes an inventory t
 remain manually editable. The [Subject rating presentation](../../features/pages/README.md#rating-presentation)
 keeps public measurements and imported evidence separate from these private answers.
 
+Inspect describes the exact work, question and current value to assistive technology. Editing focuses the
+native units field. Its minimum, maximum and step come from the selected question. Enter submits a valid
+answer through the same command as Save. An invalid draft stays editable with an associated error and
+cannot dispatch. Closing the editor restores focus to Edit when the user has no other focused control.
+
 ## Cost
 
 - **Touches**

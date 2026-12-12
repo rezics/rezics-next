@@ -275,7 +275,8 @@ export function ThreadReading({
     now,
     documentMedia,
   } = page;
-  const continuation = cursor || page.composed?.query.cursor;
+  // A native post locator can replace a stale URL cursor, including with the first page.
+  const continuation = page.composed ? page.composed.query.cursor : cursor;
   const postList = useRef<HTMLOListElement>(null);
   const postsRegion = useRef<HTMLElement>(null);
   const permalinkPage = useRef({ posts: posts.posts, threadId: thread.id, pageCurrent, isPageCallbackCurrent });
@@ -654,7 +655,7 @@ export function ThreadReading({
             ref={postsRegion}
             tabIndex={-1}
             aria-labelledby={threadPostsHeadingId}
-            className="min-w-0 scroll-mt-24 focus-visible:outline-2 focus-visible:outline-ring"
+            className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] focus-visible:outline-2 focus-visible:outline-ring"
           >
             <ContentItemHeading level={2} id={threadPostsHeadingId} className="sr-only">
               {m.thread_posts_heading()}
@@ -862,7 +863,7 @@ export function ThreadReading({
             <section
               id="reply"
               aria-label={m.thread_reply_label()}
-              className="min-w-0 scroll-mt-24"
+              className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]"
               hidden={!currentPersonal || !pageCurrent}
               inert={!currentPersonal || !pageCurrent}
             >

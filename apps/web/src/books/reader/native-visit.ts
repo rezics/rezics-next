@@ -9,7 +9,8 @@ import type { SessionEnv } from '../../session/client';
 import { carriesSession } from '../../session/csrf';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { readHostedDiscovery } from './discovery';
-import { hostedBookVisitSchema } from './address';
+import { hostedBookSearch, hostedBookVisitSchema } from './address';
+import { bookCatalogueReturn, withBookCatalogueReturn } from './catalogue-navigation';
 import { createHostedCatalogueApi } from './native-api';
 import type { ChapterPrintBinding } from './chapter-print-offer';
 import { hostedEpubHref, hostedEpubOffer, type HostedEpubBinding } from './epub-offer';
@@ -59,8 +60,14 @@ export const readHostedBookVisit = createServerFn({ method: 'GET' })
       narrataEditions(narrata.NARRATA_BOOKS).some(
         (entry) => entry.catalogueId === data.catalogueId && entry.release === release,
       )
-    )
-      visit = { ...visit, narrataPlayHref: narrataPlayHref(data.catalogueId, release, data.locale) };
+    ) {
+      const play = narrataPlayHref(data.catalogueId, release, data.locale, {
+        ...hostedBookSearch(visit.address, visit.contentsReturn),
+        subject: visit.subjectId,
+        workReturn: data.search.workReturn,
+      });
+      visit = { ...visit, narrataPlayHref: withBookCatalogueReturn(play, bookCatalogueReturn(data.search)) };
+    }
     if (!subject) return visit;
     if (!release || release !== visit.admission.currentReleaseRevisionId) return visit;
     const offer = hostedEpubOffer(env as HostedEpubBinding, { catalogueId: data.catalogueId, release });
