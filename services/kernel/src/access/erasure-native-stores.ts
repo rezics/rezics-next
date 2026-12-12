@@ -83,6 +83,9 @@ export const ADDITIONAL_NATIVE_ERASURE_GROUPS = [
   ['live_copy_business_inventory', 'account_id'],
   ['footprint_entry', 'account_id'],
   ['footprint_provider_total', 'account_id'],
+  ['private_file_chunk', 'account_id'],
+  ['private_file', 'account_id'],
+  ['private_file_identity', 'account_id'],
 ] as const;
 
 export function nativeErasureTable(store: string): string {

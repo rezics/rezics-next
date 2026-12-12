@@ -343,6 +343,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.content.thread.created.v1': personal('actor', 'author'),
   'com.rezics.definitions.activated.v1': nonPersonal,
   'com.rezics.definitions.published.v1': nonPersonal,
+  'com.rezics.access.private-file.changed.v1': personal('owner'),
   'com.rezics.launcher.release.published.v1': nonPersonal,
   'com.rezics.launcher.release.withdrawn.v1': nonPersonal,
   'com.rezics.template.changed.v1': nonPersonal,
