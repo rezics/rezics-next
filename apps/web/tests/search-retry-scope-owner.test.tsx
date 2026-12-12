@@ -15,6 +15,7 @@ const { Window } = await import(
 const window = new Window({ url: 'https://search.test/en/search?q=Mira' });
 const globals = {
   window,
+  Element: window.Element,
   document: window.document,
   HTMLElement: window.HTMLElement,
   Node: window.Node,
@@ -25,6 +26,8 @@ for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 
 const { createRoot } = await import('react-dom/client');
+const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const { SearchPage } = await import('../src/search/search');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
@@ -83,12 +86,16 @@ async function show(data: SearchPageData) {
   root ??= createRoot(host);
   await act(async () =>
     root.render(
-      createElement(SearchPage, {
-        query: data.queryState?.query ?? 'Mira',
-        data,
-        onRetry() {},
-        session: null,
-      }),
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(SearchPage, {
+          query: data.queryState?.query ?? 'Mira',
+          data,
+          onRetry() {},
+          session: null,
+        }),
+      ),
     ),
   );
 }
@@ -96,6 +103,7 @@ async function show(data: SearchPageData) {
 afterEach(async () => {
   if (root) await act(async () => root.unmount());
   root = undefined!;
+  client.clear();
   host.replaceChildren();
   setLocale('en', { reload: false });
 });

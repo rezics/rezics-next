@@ -335,7 +335,11 @@ function AuthenticatorStory({ mode }: { mode: 'setup' | 'enabled' | 'step-up' })
         identitySource={identitySource}
         initial={initial}
         inventorySource={emptyInventory}
-        securitySource={{ authenticator: source }}
+        securitySource={{
+          authenticator: source,
+          read: async () => ({ kind: 'unavailable' }),
+          act: async () => ({ kind: 'unknown' }),
+        }}
       />
     </AuthStory>
   );

@@ -13,6 +13,8 @@ const { Window } = await import(Bun.resolveSync('happy-dom', import.meta.dir));
 const window = new Window({ url: 'https://site.test/en/realms/by-address/quiet-novel-club-appearance' });
 for (const [key, value] of Object.entries({
   window,
+  EventTarget: window.EventTarget,
+  CustomEvent: window.CustomEvent,
   document: window.document,
   navigator: window.navigator,
   HTMLElement: window.HTMLElement,

@@ -89,7 +89,7 @@ function installRequests() {
 
 function installIssuer(scenario: SignupScenario, observation: SignupObservation) {
   const previous = globalThis.fetch;
-  const receive: typeof fetch = async (input, init) => {
+  const handle = async (...[input, init]: Parameters<typeof fetch>) => {
     const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
     if (url.pathname === '/registration-page' && method === 'GET') {
@@ -131,6 +131,7 @@ function installIssuer(scenario: SignupScenario, observation: SignupObservation)
     }
     return previous(input, init);
   };
+  const receive = Object.assign(handle, { preconnect: previous.preconnect });
   globalThis.fetch = receive;
   return () => {
     if (globalThis.fetch === receive) globalThis.fetch = previous;

@@ -33,7 +33,7 @@ export function installDeviceResponses(scenario: DeviceScenario, requests: Devic
     return Response.json({ error: 'invalid_request' }, { status: 400 });
   };
 
-  const receive: typeof fetch = async (input, init) => {
+  const handle = async (...[input, init]: Parameters<typeof fetch>) => {
     const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
     if (!paths.has(url.pathname)) return previous(input, init);
     if (url.origin !== window.location.origin || url.search || url.hash) return invalid();
@@ -88,6 +88,7 @@ export function installDeviceResponses(scenario: DeviceScenario, requests: Devic
     return Response.json({ status: body.decision === 'approve' ? 'approved' : 'denied' });
   };
 
+  const receive = Object.assign(handle, { preconnect: previous.preconnect });
   globalThis.fetch = receive;
   return () => {
     if (globalThis.fetch === receive) globalThis.fetch = previous;

@@ -60,7 +60,7 @@ function deferred<T>() {
 const alice = { subject: 'alice', csrfToken: null as string | null };
 const bob = { subject: 'bob', csrfToken: 'B'.repeat(22) };
 const first = { targetType: 'collection' as const, targetId: '0192f3a0-6c1e-7b2a-9d4e-000000000021' };
-const second = { targetType: 'space' as const, targetId: '0192f3a0-6c1e-7b2a-9d4e-000000000022' };
+const second = { targetType: 'realm' as const, targetId: '0192f3a0-6c1e-7b2a-9d4e-000000000022' };
 type Session = {
   state: 'unknown' | 'signed-in' | 'signed-out' | 'unavailable';
   subject: string | null;
@@ -74,6 +74,7 @@ const read = ({ data }: { data: FollowCountsSearch }) => {
   return call.promise;
 };
 const ready = (viewer: FollowCountsViewer, context: FollowCountsSearch, count: number): FollowCountsPage => ({
+  locale: getLocale(),
   viewer,
   context,
   outgoing: { state: 'ready', count },
