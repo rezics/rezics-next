@@ -506,7 +506,7 @@
   "atlas_studio_at_marker": "Add event at this marker",
   "atlas_studio_bad_calendar": "Name the calendar and use whole numbers from −1,000,000,000 to 1,000,000,000. The opening date must fall between the start and end.",
   "atlas_studio_bad_chapter": "Enter a chapter number from 1 to 1,000,000.",
-  "atlas_studio_bad_event": "Name the event and enter a whole date within its display period.",
+  "atlas_studio_bad_event": "Name the event. Use a whole date in its display period or leave the date blank if unknown.",
   "atlas_studio_bad_link": "Paste up to 64 links to exact Post revisions on REZICS.",
   "atlas_studio_bad_range": "Use whole dates within the calendar. The first date must be on or before the last.",
   "atlas_studio_bad_target": "Use up to 64 letters A–Z or a–z, digits, hyphens or underscores.",

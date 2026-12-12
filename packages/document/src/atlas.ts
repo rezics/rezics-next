@@ -47,11 +47,17 @@ export type AtlasEvent = AtlasWindow & {
   key: string;
   title: string;
   note?: string;
-  at: number;
+  /** An undated event opens at the reader's current time, inside its available window. */
+  at: number | null;
   sheet: string;
   marker?: string;
   subjectId?: string;
 };
+export function compareAtlasEvents(a: AtlasEvent, b: AtlasEvent) {
+  if (a.at === b.at) return 0;
+  if (a.at === null) return 1;
+  return b.at === null ? -1 : a.at - b.at;
+}
 export type AtlasDefinition = {
   format: 1;
   calendar: string;
@@ -75,7 +81,7 @@ export type AtlasCard = Omit<AtlasDraft, 'definition'> & {
   retired: boolean;
   editable: boolean;
   updatedAt: string;
-  source: AtlasSelection | null;
+  source: Required<AtlasSelection> | null;
 };
 export type AtlasDetail = AtlasCard & {
   definition: AtlasDefinition;
@@ -124,7 +130,7 @@ const event = t.Object(
     key,
     title: name,
     note: t.Optional(note),
-    at: time,
+    at: t.Union([time, t.Null()]),
     sheet: key,
     marker: t.Optional(markerKey),
     subjectId: t.Optional(uuid),
@@ -197,8 +203,10 @@ export function unreachableAtlasItem({
     const period = sheet && atlasPeriod(tree, sheet, event.marker);
     if (
       !period ||
-      event.at < period.from ||
-      event.at > period.until ||
+      (event.at === null
+        ? (event.until !== undefined && event.until < period.from) ||
+          (event.from !== undefined && event.from > period.until)
+        : event.at < period.from || event.at > period.until) ||
       (period.branch && event.branch && period.branch !== event.branch)
     )
       return { sheet: event.sheet, event: event.key };
@@ -228,7 +236,10 @@ export function isAtlasDefinition(value: unknown): value is AtlasDefinition {
   }
   return (
     new Set(events.map((e) => e.key)).size === events.length &&
-    events.every((e) => inWindow(e) && trees.has(e.sheet) && e.at >= (e.from ?? start) && e.at <= (e.until ?? end)) &&
+    events.every(
+      (e) =>
+        inWindow(e) && trees.has(e.sheet) && (e.at === null || (e.at >= (e.from ?? start) && e.at <= (e.until ?? end))),
+    ) &&
     !unreachableAtlasItem(value as AtlasDefinition)
   );
 }

@@ -506,7 +506,7 @@
   "atlas_studio_at_marker": "이 표시에 이벤트 추가",
   "atlas_studio_bad_calendar": "달력 이름을 입력하고 −1,000,000,000부터 1,000,000,000까지의 정수를 사용하세요. 처음 표시할 날짜는 시작일과 종료일 사이여야 합니다.",
   "atlas_studio_bad_chapter": "장 번호를 1에서 1,000,000 사이로 입력하세요.",
-  "atlas_studio_bad_event": "이벤트 이름을 입력하고 표시 기간 안의 정수로 날짜를 지정하세요.",
+  "atlas_studio_bad_event": "이벤트 이름을 입력하세요. 날짜는 표시 기간 내의 정수로 입력하고 모르면 비워 두세요.",
   "atlas_studio_bad_link": "REZICS 게시물의 특정 버전 링크를 최대 64개까지 붙여 넣으세요.",
   "atlas_studio_bad_range": "달력 범위 안의 정수로 날짜를 입력하세요. 시작일은 종료일보다 늦을 수 없습니다.",
   "atlas_studio_bad_target": "영문자, 숫자, 하이픈, 밑줄을 조합해 최대 64자로 입력하세요.",

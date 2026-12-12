@@ -155,7 +155,7 @@ export function EventLink({
       aria-current={active ? 'step' : undefined}
       onClick={() => onOpen(event)}
     >
-      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{event.at}</span>
+      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{event.at ?? m.footprint_undated()}</span>
       <span className="min-w-0 flex-1">
         <bdi>{event.title}</bdi>
         {sheet ? <span className="block text-xs font-normal text-muted-foreground">{sheetName(sheet)}</span> : null}
@@ -177,7 +177,7 @@ function Timeline({ visit, index, openSheet, openEvent, reveal }: Navigation) {
       !term ||
       fold(event.title).includes(term) ||
       (event.note && fold(event.note).includes(term)) ||
-      String(event.at).includes(term) ||
+      fold(String(event.at ?? m.footprint_undated())).includes(term) ||
       matches(index.sheets.get(event.sheet)!),
   );
   return (
@@ -252,8 +252,9 @@ export function AtlasCalendar({
   const { visit, index, openEvent } = navigation;
   const { at, branch } = visit;
   const active = index.events.findIndex((item) => item.key === visit.event);
-  const previous = active >= 0 ? index.events[active - 1] : index.events.findLast((item) => item.at < at);
-  const next = active >= 0 ? index.events[active + 1] : index.events.find((item) => item.at >= at);
+  const previous =
+    active >= 0 ? index.events[active - 1] : index.events.findLast((item) => item.at !== null && item.at < at);
+  const next = active >= 0 ? index.events[active + 1] : index.events.find((item) => item.at === null || item.at >= at);
   const change = (value: number) => {
     if (value !== at && Number.isInteger(value) && value >= start && value <= end) setTime(value, branch);
   };

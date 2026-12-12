@@ -69,6 +69,13 @@ test('two portals can form a round trip without turning the structural hierarchy
     }),
   ).toBe(false);
 });
+test('an undated event needs an accessible time even when its destination inherits a window', () => {
+  const sheets = [{ ...city, from: 40 }, station];
+  const event = { ...atlas.events[0]!, at: null, from: 20, until: 40 };
+  expect(isAtlasDefinition({ ...atlas, sheets, events: [event] })).toBe(true);
+  expect(isAtlasDefinition({ ...atlas, sheets, events: [{ ...event, until: 39 }] })).toBe(false);
+  expect(isAtlasDefinition({ ...atlas, sheets, events: [{ ...event, at: 39 }] })).toBe(false);
+});
 test('an embed selects only a view and cannot borrow an attachment or carry private progress', () => {
   const view = {
     id,

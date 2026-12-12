@@ -15,8 +15,9 @@ several links, one per line, and choose individual maps from each Post. A sheet 
 3. Use the same location ID on two markers to combine visits and private notes for that location
    in a reader’s playthrough. Without an ID, each marker has independent progress. Reordering
    sheets or editing titles preserves the identities.
-4. Choose a sheet or a marker, add an event and set its date. Link a Subject or write a note if
-   useful. Moving an event to another sheet clears the old marker. Date ranges include both
+4. Choose a sheet or a marker and add an event. Use a whole date or clear the field for an unknown
+   date. A display period can narrow an undated event to the known era. Link a Subject or write a note.
+   Moving an event to another sheet clears the old marker. Date ranges include both
    endpoints. A blank range spans the calendar. A child sheet also inherits the dates and branch
    of its ancestors. Select a story branch for a specific route.
    Renaming a branch updates every reference. Clear its uses before deleting it.

@@ -321,7 +321,7 @@ function EventDetails({ event, linked }: { event: AtlasEvent; linked: boolean })
   return (
     <div aria-live="polite" className="space-y-1 border-s-2 border-primary ps-3">
       <strong>
-        {event.at} · <bdi>{event.title}</bdi>
+        {event.at ?? m.footprint_undated()} · <bdi>{event.title}</bdi>
       </strong>
       {event.note ? <p className="whitespace-pre-wrap">{event.note}</p> : null}
       {id &&

@@ -11,8 +11,9 @@ Use the calendar slider or enter an integer date. Each sheet and marker binding 
 display interval and optional branch. Every ancestor must also be present on that branch and date.
 A branchless item applies to all branches available to its parent. **Timeline and atlas
 search** finds visible sheets and authored events. It searches event notes and dates too. Events are
-ordered by date, then author order. An event has to be visible now and its destination has to exist on
-the selected branch at the event date. Opening it selects that date, sheet and marker, clears marker
+ordered by date, then author order. Undated events follow in author order and use the reader's current
+date for both eligibility and navigation. An event has to be visible now and its destination has to exist on
+the selected branch at the effective date. Opening it selects that date, sheet and marker, clears marker
 search and shows the event note and current Subject. **Events here** traces a selected marker back to
 its events. Searching the [Post map](../threads/subject-boards/maps.md) uses only that drawing's
 disclosed markers, their notes and current Subject names.

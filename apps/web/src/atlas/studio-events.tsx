@@ -1,4 +1,4 @@
-import type { AtlasEvent, AtlasSheet } from '@rezics/document/atlas';
+import { compareAtlasEvents, type AtlasEvent, type AtlasSheet } from '@rezics/document/atlas';
 import { FormFields } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -40,7 +40,7 @@ export function SheetEvents({
   markers,
 }: ActiveSheet & { markers: Option[] }) {
   const { events, sheets } = definition;
-  const here = events.filter((event) => event.sheet === sheet.key).sort((a, b) => a.at - b.at);
+  const here = events.filter((event) => event.sheet === sheet.key).sort(compareAtlasEvents);
   const current = here.find((event) => event.key === active.event);
   const marker = markers.find((marker) => marker.value === active.marker);
   const options =
@@ -88,7 +88,7 @@ export function SheetEvents({
             label:
               String(i + 1) +
               '. ' +
-              (Number.isFinite(event.at) ? event.at : '…') +
+              (event.at === null ? m.footprint_undated() : Number.isFinite(event.at) ? event.at : '…') +
               ' · ' +
               (event.title.trim() || m.library_collection_title()),
           }))}
@@ -113,8 +113,10 @@ export function SheetEvents({
               label={definition.calendar || m.atlas_studio_calendar()}
               min={current.from ?? definition.start}
               max={current.until ?? definition.end}
-              value={current.at}
-              change={(at) => edit({ ...current, at: at ?? NaN })}
+              optional
+              placeholder={m.footprint_undated()}
+              value={current.at ?? undefined}
+              change={(at) => edit({ ...current, at: at ?? null })}
             />
           </FormFields>
           <FormFields>

@@ -506,7 +506,7 @@
   "atlas_studio_at_marker": "Ajouter un événement sur ce repère",
   "atlas_studio_bad_calendar": "Nommez le calendrier et utilisez des entiers de −1 000 000 000 à 1 000 000 000. La date d’ouverture doit se situer entre le début et la fin.",
   "atlas_studio_bad_chapter": "Saisissez un numéro de chapitre entre 1 et 1 000 000.",
-  "atlas_studio_bad_event": "Nommez l’événement et saisissez une date entière dans sa période d’affichage.",
+  "atlas_studio_bad_event": "Nommez l’événement. Indiquez une date entière dans sa période d’affichage ou laissez le champ vide si elle est inconnue.",
   "atlas_studio_bad_link": "Collez jusqu’à 64 liens vers des versions précises de publications REZICS.",
   "atlas_studio_bad_range": "Utilisez des dates entières dans les limites du calendrier. Le début doit précéder ou égaler la fin.",
   "atlas_studio_bad_target": "Utilisez jusqu’à 64 lettres A–Z ou a–z, chiffres, tirets ou traits de soulignement.",

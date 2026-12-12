@@ -52,7 +52,9 @@ sheet key and marker key identifies a target. A standalone map has a separate id
 Post revision and occurrence. Keep an ID for the same objective and create a new one when its meaning
 changes. A copied atlas starts with a new ID and no playthroughs.
 
-Each atlas names an integer calendar with inclusive bounds. A branchless entry applies across branches.
+Each atlas names an integer calendar with inclusive bounds. Authors can count years in a named era,
+use days relative to a turning point or leave the event date unknown. An undated event follows dated
+events and opens at the reader's current date. A branchless entry applies across branches.
 [Hosted chapters](../apps/web/src/books/reader/atlas.tsx) can disclose the position of the currently
 open chapter in its selected outline. [Narrata](../apps/web/src/narrata/atlas-choices.tsx) supplies
 option keys from the confirmed route. These hints can guide reveals. Explicit spoiler flags still need

@@ -1,5 +1,12 @@
 import type { SubjectMap } from '@rezics/document';
-import type { AtlasDefinition, AtlasEvent, AtlasReference, AtlasSheet, AtlasWindow } from '@rezics/document/atlas';
+import {
+  compareAtlasEvents,
+  type AtlasDefinition,
+  type AtlasEvent,
+  type AtlasReference,
+  type AtlasSheet,
+  type AtlasWindow,
+} from '@rezics/document/atlas';
 import type { MapViewport } from '../threads/subject-boards/map-canvas';
 import { initialLayers, type MapView } from '../threads/subject-boards/map-reading';
 
@@ -143,12 +150,12 @@ export function atlasIndex(definition: AtlasDefinition, time: Time, context: Rea
     .filter((event) => {
       if (!inWindow(event, time) || gates.get(event.sheet)) return false;
       const sheet = sheets.get(event.sheet);
-      const then = { at: event.at, branch: time.branch };
+      const then = { at: event.at ?? time.at, branch: time.branch };
       if (!sheet || !onTimeline(paths.get(sheet.key)!, then)) return false;
       const binding = event.marker && sheet.bindings.find((item) => item.marker === event.marker);
       return !binding || (inWindow(binding, then) && disclosed(binding, context));
     })
-    .sort((a, b) => a.at - b.at);
+    .sort(compareAtlasEvents);
   return {
     sheets,
     paths,

@@ -85,6 +85,7 @@ export function ChoiceField({
 export function NumberField({
   label,
   value,
+  placeholder,
   min = -maxDate,
   max = maxDate,
   optional,
@@ -92,6 +93,7 @@ export function NumberField({
 }: {
   label: string;
   value: number | undefined;
+  placeholder?: string;
   min?: number;
   max?: number;
   optional?: boolean;
@@ -103,6 +105,7 @@ export function NumberField({
       {optional ? '' : ' *'}
       <Input
         type="number"
+        placeholder={placeholder}
         step={1}
         min={Number.isFinite(min) ? min : -maxDate}
         max={Number.isFinite(max) ? max : maxDate}

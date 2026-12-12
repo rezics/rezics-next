@@ -506,7 +506,7 @@
   "atlas_studio_at_marker": "在此標記新增事件",
   "atlas_studio_bad_calendar": "請為曆法命名，並輸入 −1,000,000,000 到 1,000,000,000 之間的整數。開啟時的日期須在起訖日期內。",
   "atlas_studio_bad_chapter": "請輸入 1 到 1,000,000 的章節編號。",
-  "atlas_studio_bad_event": "請為事件命名，並在顯示期間內輸入整數日期。",
+  "atlas_studio_bad_event": "請為事件命名。日期須為顯示期間內的整數，日期不詳時可留空。",
   "atlas_studio_bad_link": "請貼上最多 64 個 REZICS 貼文特定版本的連結。",
   "atlas_studio_bad_range": "請輸入曆法範圍內的整數日期，起日不得晚於迄日。",
   "atlas_studio_bad_target": "請使用英文字母、數字、連字號或底線，最多 64 個字元。",

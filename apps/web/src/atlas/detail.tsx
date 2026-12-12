@@ -67,7 +67,7 @@ function Metadata({ atlas, writable }: { atlas: AtlasDetail; writable: boolean }
         {atlas.source ? (
           <a className={link} href={atlasHref(atlas.source)}>
             {m.atlas_gallery_source()}
-            {atlas.source.revision ? ' · ' + versionLabel(atlas.source.revision) : ''}
+            {' · ' + versionLabel(atlas.source.revision)}
           </a>
         ) : null}
       </div>

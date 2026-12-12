@@ -281,7 +281,9 @@ export function prepareDraft(input: AtlasDraft): { draft: AtlasDraft } | { issue
   for (const event of events) {
     const reason =
       windowProblem(input.definition, event) ??
-      (!event.title.trim() || !dateInRange(event.at, event.from ?? start, event.until ?? end) ? 'event' : null);
+      (!event.title.trim() || (event.at !== null && !dateInRange(event.at, event.from ?? start, event.until ?? end))
+        ? 'event'
+        : null);
     if (reason) return { issue: { reason, sheet: event.sheet, event: event.key } };
   }
   const definition = {

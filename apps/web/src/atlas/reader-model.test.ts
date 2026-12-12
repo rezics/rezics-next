@@ -71,6 +71,17 @@ const map: SubjectMap = {
 };
 const closed: ReadingContext = { revealed: new Set() };
 
+test('undated events keep the current time, respect the marker window and follow dated entries', () => {
+  const entry = { key: 'memory', title: 'A memory', sheet: 'station', marker: 'gate', at: null };
+  const story = { ...atlas, events: [entry, ...atlas.events] };
+  const visit = firstVisit(story, { id, at: 3, sheet: 'platform' });
+  const index = atlasIndex(story, visit, closed);
+  expect(index.events.at(-1)).toEqual(entry);
+  expect(eventVisit(visit, entry)).toMatchObject({ at: 3, sheet: 'station', selection: 'gate' });
+  expect(atlasIndex(story, { ...visit, at: 5 }, closed).events).not.toContain(entry);
+  expect(atlasIndex(story, { ...visit, branch: 'Ferry' }, closed).events).not.toContain(entry);
+});
+
 test('a jump to a descendant of a hidden sheet withholds both sheets and their events until the matching reveal', () => {
   const locked = { ...station, chapter: 3, choice: 'option:left' };
   const gated = { ...atlas, sheets: [locked, platform] };

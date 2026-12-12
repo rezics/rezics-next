@@ -506,7 +506,7 @@
   "atlas_studio_at_marker": "Añadir evento en este marcador",
   "atlas_studio_bad_calendar": "Dale un nombre al calendario y usa enteros de −1.000.000.000 a 1.000.000.000. La fecha de apertura debe estar entre el inicio y el fin.",
   "atlas_studio_bad_chapter": "Escribe un número de capítulo del 1 al 1.000.000.",
-  "atlas_studio_bad_event": "Dale un nombre al evento e indica una fecha entera dentro de su período de visibilidad.",
+  "atlas_studio_bad_event": "Dale un nombre al evento. Usa un número entero dentro del período visible o deja la fecha en blanco si se desconoce.",
   "atlas_studio_bad_link": "Pega hasta 64 enlaces a versiones concretas de publicaciones de REZICS.",
   "atlas_studio_bad_range": "Usa fechas enteras dentro del calendario. La fecha inicial no puede ser posterior a la final.",
   "atlas_studio_bad_target": "Usa hasta 64 letras A–Z o a–z, dígitos, guiones o guiones bajos.",

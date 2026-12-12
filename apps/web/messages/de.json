@@ -506,7 +506,7 @@
   "atlas_studio_at_marker": "Ereignis an dieser Markierung hinzufügen",
   "atlas_studio_bad_calendar": "Benenne den Kalender und verwende ganze Zahlen von −1.000.000.000 bis 1.000.000.000. Das Datum beim Öffnen muss im Zeitraum liegen.",
   "atlas_studio_bad_chapter": "Gib eine Kapitelnummer von 1 bis 1.000.000 ein.",
-  "atlas_studio_bad_event": "Benenne das Ereignis und gib ein Datum als ganze Zahl im Anzeigezeitraum ein.",
+  "atlas_studio_bad_event": "Benenne das Ereignis. Gib das Datum als ganze Zahl im Anzeigezeitraum ein oder lass das Feld bei unbekanntem Datum leer.",
   "atlas_studio_bad_link": "Füge bis zu 64 Links zu bestimmten Beitragsversionen auf REZICS ein.",
   "atlas_studio_bad_range": "Verwende ganze Zahlen im Kalenderzeitraum. Der Anfang darf nicht nach dem Ende liegen.",
   "atlas_studio_bad_target": "Verwende bis zu 64 Zeichen aus A–Z, a–z, Ziffern, Binde- und Unterstrichen.",
