@@ -131,13 +131,15 @@ export function WalletTransferForm({
     setFocus('heading');
   }
 
+  const insufficient = reviewing && !retained && isPositiveUnits(amount) && BigInt(amount) > BigInt(balance.available);
+
   async function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (inFlight.current || (retained && retained.asset !== asset)) return;
     const replaying = !!retained;
     let command = retained;
     if (!command) {
-      if (!reviewing || !recipient) return;
+      if (!reviewing || !recipient || insufficient) return;
       command = { kind: 'transfer', asset, recipientId: recipient.id, amount, key: crypto.randomUUID() };
     }
     if (!storage.retain(command)) {
@@ -189,7 +191,10 @@ export function WalletTransferForm({
     m.economy_amount_and_asset({ amount: formatEconomyAmount(locale, value), asset });
 
   return (
-    <section aria-labelledby={headingId} className="max-w-xl space-y-3 border-y py-3 text-sm">
+    <section
+      aria-labelledby={headingId}
+      className="min-w-0 max-w-xl scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-4 border-t pt-4 text-sm"
+    >
       <h2 id={headingId} ref={heading} tabIndex={-1} className="text-lg font-semibold">
         {title}
       </h2>
@@ -215,7 +220,7 @@ export function WalletTransferForm({
             ]}
           />
           <form className="flex flex-wrap gap-2" onSubmit={(event) => void confirm(event)}>
-            <Button size="sm" disabled={busy} type="submit">
+            <Button size="sm" disabled={busy || insufficient} type="submit">
               {busy
                 ? m.economy_sending()
                 : retained
@@ -237,6 +242,7 @@ export function WalletTransferForm({
               </Button>
             )}
           </form>
+          {insufficient && <p role="alert">{m.economy_wallet_transfer_available()}</p>}
           {transferFeedback}
         </>
       ) : recipient ? (

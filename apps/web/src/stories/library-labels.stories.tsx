@@ -55,6 +55,14 @@ export const SignedIn: Story = {
     await labelsReady(context);
     const view = within(context.canvasElement);
     const link = await view.findByRole('link', { name: 'Winter reads' });
+    const article = link.closest('article')!;
+    const filter = within(article).getByRole('search', { name: m.library_labels_prefix() });
+    await expect(filter).toHaveAttribute('method', 'get');
+    await expect(within(article).getByRole('link', { name: m.nav_library() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library`,
+    );
+    await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
     await expect(link.closest('li')!.querySelector('input')).toBeNull();
     await expect(view.getByRole('button', { name: m.library_label_actions({ name: 'Winter reads' }) })).toBeVisible();
   },
@@ -74,6 +82,19 @@ export const SignedOut: Story = {
   },
   render: () => <PageStory visitor="Signed Out" path={pagePaths['library-labels']} />,
 };
+export const SignedOutLaterPage: Story = {
+  render: () => <PageStory visitor="Signed Out" path="/library/labels?q=Winter%20%2B&cursor=opaque%2F2" />,
+  play: async (context) => {
+    await labelsReady(context);
+    const view = within(context.canvasElement).getByRole('main');
+    const signIn = await within(view).findByRole('link', { name: m.library_sign_in() });
+    const search = new URLSearchParams({ q: 'Winter +', cursor: 'opaque/2' });
+    const destination = new URL(signIn.getAttribute('href')!, window.location.origin);
+    await expect(destination.searchParams.get('return_to')).toBe(`/${getLocale()}/library/labels?${search}`);
+    await expect(view.querySelector('form, [data-library-label-link]')).toBeNull();
+  },
+};
+
 export const Empty: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths['library-labels']} labelsFixture="empty" />,
   play: async (context) => {

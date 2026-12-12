@@ -73,6 +73,14 @@ the same current self, scope and exact platform-grant checks as progress. One hi
 Rows contain the UTC date, signed XP, event kind and, for a correction, its reason. Award, action and contribution
 identities stay private to their owners.
 
+Web leads with the requested Realm for a direct check-in link, after confirming the current membership.
+A visit without a Realm starts with Global. Picking a Realm updates the return address without moving
+the picker or resetting Global work. Each scope keeps its own attendance, task and XP balance.
+The member can open the confirmed Realm directly. Show progress only when the XP read succeeds and
+load history only on expansion. Group adjacent events by their own UTC day, preserving the signed amount
+and correction reason on each line. Check a phone visit with Realm attendance alone and Global XP enabled.
+Changing the account must remove the previous membership, activity and claim form together.
+
 Attendance retains one row per Account and scope. Reads use keyed lookups for the requested scope. A claim scans
 the latest 64 revisions of the exact Subject and considers only sourced candidates still selected in the chosen
 Context. It returns at most 32 qualifying sources internally and checks one current publication head for a Realm.

@@ -1,3 +1,5 @@
+import { ReportedMonths, monthLink } from '../reported-months';
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { Link } from '@tanstack/react-router';
 import type { DiaryAddress } from './address';
 import { m } from '../../paraglide/messages.js';
@@ -8,7 +10,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 
 function CountsView({ presentation }: { presentation: ReportPresentation }) {
   return (
-    <dl className="grid gap-3 sm:grid-cols-3">
+    <dl className="grid grid-cols-2 gap-3">
       {[
         presentation.counts.completed,
         presentation.counts.distinct,
@@ -21,7 +23,7 @@ function CountsView({ presentation }: { presentation: ReportPresentation }) {
         </div>
       ))}
       {presentation.finishPrecision ? (
-        <div className="h-auto sm:col-span-3 min-w-0 text-sm [overflow-wrap:anywhere]">
+        <div className="h-auto col-span-2 min-w-0 text-sm [overflow-wrap:anywhere]">
           <dt>{presentation.finishPrecision.label}</dt>
           <dd>{presentation.finishPrecision.value}</dd>
         </div>
@@ -45,8 +47,6 @@ export function ReportedYearPanel({
   const summary = result.kind === 'ready' && result.value.year === year ? result.value : null;
   const locale = getLocale();
   const presentation = summary ? reportPresentation(summary, summary, locale) : null;
-  const monthName = (month: number) =>
-    new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, month - 1, 1)));
   return (
     <section aria-labelledby="library-diary-year-summary" className="space-y-4">
       <h2 id="library-diary-year-summary" className="text-lg font-semibold">
@@ -54,42 +54,33 @@ export function ReportedYearPanel({
       </h2>
       {summary && presentation ? (
         <>
-          <CountsView presentation={presentation} />
-          <p className="text-sm">{presentation.yearHelp}</p>
-          <p className="text-sm">{presentation.coverageMeaning}</p>
-          {address.month === undefined ? <p className="text-sm">{presentation.coverageScope}</p> : null}
-          <p className="text-sm">{presentation.ownerScope}</p>
-          <p className="text-sm">{presentation.unknownHistory}</p>
-          {presentation.ownerCoverage ? <p className="text-sm">{presentation.ownerCoverage}</p> : null}
-          <p className="min-w-0 break-all text-sm">
-            {presentation.snapshot.label}: <bdi dir="ltr">{presentation.snapshot.revision}</bdi>
-          </p>
-          <ul role="list" className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-            {summary.months.map((bucket) => (
-              <li key={bucket.month} className="min-w-0 border-t border-border pt-3">
-                <Link
-                  to="/library/history"
-                  search={{ year, month: bucket.month, returnTo: address.returnTo }}
-                  aria-current={address.month === bucket.month ? 'page' : undefined}
-                  className="inline-flex items-center text-start font-medium underline"
-                >
-                  {monthName(bucket.month)}
-                </Link>
-                <CountsView presentation={reportPresentation(summary, bucket, locale)} />
-              </li>
-            ))}
-            <li className="min-w-0 border-t border-border pt-3">
+          {address.month === undefined ? <p className="text-sm">{presentation.yearHelp}</p> : null}
+          <ReportedMonths
+            summary={summary}
+            unallocated={m.library_diary_year_unallocated()}
+            link={(month, label) => (
               <Link
                 to="/library/history"
-                search={{ year, month: 'unallocated', returnTo: address.returnTo }}
-                aria-current={address.month === 'unallocated' ? 'page' : undefined}
-                className="inline-flex items-center text-start font-medium underline"
+                search={{ year, month, returnTo: address.returnTo }}
+                aria-current={address.month === month ? 'page' : undefined}
+                className={monthLink}
               >
-                {m.library_diary_year_unallocated()}
+                {label}
               </Link>
-              <CountsView presentation={reportPresentation(summary, summary.monthUnallocated, locale)} />
-            </li>
-          </ul>
+            )}
+          />
+          <details className="space-y-2 text-sm">
+            <LibraryDisclosureSummary>{m.library_diary_year_heading({ year })}</LibraryDisclosureSummary>
+            <CountsView presentation={presentation} />
+            <p>{presentation.coverageMeaning}</p>
+            {address.month === undefined ? <p>{presentation.coverageScope}</p> : null}
+            <p>{presentation.ownerScope}</p>
+            <p>{presentation.unknownHistory}</p>
+            {presentation.ownerCoverage ? <p>{presentation.ownerCoverage}</p> : null}
+            <p>
+              {presentation.snapshot.label} · <bdi dir="ltr">{presentation.snapshot.revision}</bdi>
+            </p>
+          </details>
         </>
       ) : result.kind === 'denied' || result.kind === 'closed' ? (
         <p role="status">{result.kind === 'closed' ? m.platform_closed_message() : m.ctxw_denied()}</p>

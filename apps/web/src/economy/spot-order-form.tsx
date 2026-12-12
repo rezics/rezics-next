@@ -1,3 +1,5 @@
+import { MarketChoice } from './market-choice';
+import { Input } from '@rezics/ui/shadcn/input';
 import { spotOrderAmounts } from '@rezics/money';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
@@ -11,7 +13,6 @@ import type { SpotViewData } from './native';
 export type SubmitEconomyCommand = (command: EconomyCommand) => Promise<CommandOutcome>;
 type FormStatus = CommandOutcome['kind'] | 'storage-unavailable';
 type SpotInstrument = NonNullable<SpotViewData['selected']>['instrument'];
-const controlClass = 'w-full rounded-md border bg-background px-2 py-1.5 text-sm text-foreground';
 
 const commandMessages = {
   denied: m.economy_denied,
@@ -55,7 +56,7 @@ export function SpotOrderForm({
   const [status, setStatus] = useState<FormStatus | null>(sameInstrument ? 'uncertain' : null);
   const inFlight = useRef(false);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
-  const editSide = useRef<HTMLSelectElement>(null);
+  const editSide = useRef<HTMLButtonElement>(null);
   const focusEdit = useRef(false);
   const reviewId = useId();
   const incrementId = useId();
@@ -202,23 +203,20 @@ export function SpotOrderForm({
 
   return (
     <form className="space-y-3" onSubmit={openReview}>
-      <fieldset className="grid gap-3 sm:grid-cols-2">
-        <label className="space-y-1 text-sm">
-          <span>{m.economy_side()}</span>
-          <select
-            ref={editSide}
-            className={controlClass}
-            value={side}
-            onChange={(event) => setSide(event.currentTarget.value === 'sell' ? 'sell' : 'buy')}
-          >
-            <option value="buy">{m.economy_buy()}</option>
-            <option value="sell">{m.economy_sell()}</option>
-          </select>
-        </label>
-        <label className="space-y-1 text-sm">
+      <fieldset className="grid min-w-0 items-end gap-3 sm:grid-cols-2">
+        <MarketChoice<'buy' | 'sell'>
+          label={m.economy_side()}
+          trigger={editSide}
+          value={side}
+          onChange={setSide}
+          choices={[
+            { label: m.economy_buy(), value: 'buy' },
+            { label: m.economy_sell(), value: 'sell' },
+          ]}
+        />
+        <label className="min-w-0 space-y-1.5 text-sm font-medium">
           <span>{m.economy_lots()}</span>
-          <input
-            className={controlClass}
+          <Input
             inputMode="numeric"
             pattern="[1-9][0-9]{0,18}"
             maxLength={20}
@@ -231,8 +229,7 @@ export function SpotOrderForm({
         <div className="space-y-1 sm:col-span-2">
           <label className="block space-y-1 text-sm">
             <span>{m.economy_limit_price()}</span>
-            <input
-              className={controlClass}
+            <Input
               inputMode="numeric"
               pattern="[1-9][0-9]{0,18}"
               maxLength={20}

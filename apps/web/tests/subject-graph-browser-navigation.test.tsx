@@ -1,3 +1,4 @@
+import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createElement as h, StrictMode, useState, type ComponentProps, type ReactNode } from 'react';
@@ -121,6 +122,12 @@ async function mounted() {
     'Node',
     'Document',
     'FormData',
+    'DocumentFragment',
+    'MutationObserver',
+    'ResizeObserver',
+    'getComputedStyle',
+    'requestAnimationFrame',
+    'cancelAnimationFrame',
     'IS_REACT_ACT_ENVIRONMENT',
   ];
   const saved = new Map(keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -175,6 +182,7 @@ async function mounted() {
 
 test('filter, reversed selections and one native truncated expansion keep only the current request', async () => {
   const ui = await mounted();
+  const filterRead = deferred<GraphRead>();
   const firstRead = deferred<GraphRead>();
   const secondRead = deferred<GraphRead>();
   const expansionRead = deferred<GraphRead>();
@@ -185,7 +193,7 @@ test('filter, reversed selections and one native truncated expansion keep only t
       signals.push(signal);
       calls.push({ ...query });
       if (query.expansion) return expansionRead.promise;
-      if (query.property === otherProperty && !query.node && !query.edge) return Promise.resolve(reading(query));
+      if (query.property === otherProperty && !query.node && !query.edge) return filterRead.promise;
       if (query.node === first) return firstRead.promise;
       if (query.node === second) return secondRead.promise;
       return Promise.resolve(reading(query));
@@ -203,16 +211,22 @@ test('filter, reversed selections and one native truncated expansion keep only t
         transport,
       }),
     );
-    const relation = ui.host.querySelector<HTMLSelectElement>('select[name="property"]')!;
-    relation.value = otherProperty;
+    const relation = selectTrigger(ui.host);
+    const originalTable = ui.host.querySelector('table');
+    await chooseSelect(relation, otherProperty);
     await act(async () => {
-      relation.dispatchEvent(new ui.window.Event('change', { bubbles: true }));
       ui.host.querySelector('form')!.dispatchEvent(new ui.window.Event('submit', { bubbles: true, cancelable: true }));
       await Promise.resolve();
     });
     await ui.flush();
     expect(calls[0]?.property).toBe(otherProperty);
-    expect(ui.host.querySelector<HTMLSelectElement>('select[name="property"]')?.value).toBe(otherProperty);
+    expect(ui.host.querySelector('table')).toBe(originalTable);
+    expect(originalTable?.textContent).toContain('Influenced by');
+    expect(ui.host.querySelector('[aria-busy=true]')).toBeTruthy();
+    await act(async () => filterRead.resolve(reading({ property: otherProperty })));
+    await ui.flush();
+    expect(selectValue(selectTrigger(ui.host))).toBe(otherProperty);
+    expect(ui.host.querySelector('table')?.textContent).toContain('Field of work');
 
     await ui.click(ui.host.querySelector<HTMLButtonElement>(`button[data-graph-selection="node:${first}"]`));
     await ui.click(ui.host.querySelector<HTMLButtonElement>(`button[data-graph-selection="node:${second}"]`));
@@ -285,7 +299,7 @@ test('a failed selection offers an exact explicit retry', async () => {
     expect(ui.host.querySelector('[role="alert"]')?.textContent).toContain('graph');
     expect(ui.host.textContent).not.toContain('First selected');
     const retry = [...ui.host.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
-      button.textContent?.includes('Retry this exact read'),
+      button.textContent?.includes('Retry this view'),
     );
     await ui.click(retry ?? null);
     await ui.flush();
@@ -412,9 +426,10 @@ test('quotation navigation offers a fresh visit when the exact graph return exce
       }),
     );
     await ui.flush();
-    expect(ui.host.textContent).toContain('The quotation address exceeds the supported size limit.');
+    const { m } = await import('../src/paraglide/messages.js');
+    expect(ui.host.textContent).toContain(m.quotation_entry_address_unsupported());
     const general = [...ui.host.querySelectorAll<HTMLAnchorElement>('a')].find(
-      (link) => link.textContent === 'Visit general quotations',
+      (link) => link.textContent === m.quotation_entry_general(),
     )!;
     expect(general).toBeDefined();
     expect(new URL(general.href).pathname).toContain(`/subjects/${first}/`);
@@ -541,6 +556,8 @@ test('current relation labels, missing meanings and long node labels share manua
     expect(table.textContent).not.toContain('urn:relation:current-name-unavailable');
     expect(table.textContent).not.toContain(property);
     expect(table.textContent).toContain(longLabel);
+    expect(table.querySelector(`[data-graph-selection="node:${second}"]`)).toBeNull();
+    expect(table.parentElement?.querySelector('ul')).toBeNull();
     const inspect = [...ui.host.querySelectorAll<HTMLButtonElement>('button')].find(
       (button) => button.textContent === 'Selected meaning',
     )!;
@@ -563,14 +580,32 @@ test('current relation labels, missing meanings and long node labels share manua
     expect(diagram.querySelector('foreignObject')).toBeNull();
     expect(calls).toHaveLength(0);
     const anchorControl = diagram.querySelector<HTMLButtonElement>(`[data-graph-selection="node:${anchor}"]`)!;
-    await act(async () =>
-      anchorControl.dispatchEvent(new ui.window.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })),
-    );
+    const press = (button: HTMLButtonElement, key: string) =>
+      act(async () => {
+        button.dispatchEvent(new ui.window.KeyboardEvent('keydown', { key, bubbles: true }));
+      });
+    await press(anchorControl, 'ArrowRight');
+    const statement = diagram.querySelector<HTMLButtonElement>(`[data-graph-selection="edge:${edgeFirst}"]`)!;
+    expect(ui.window.document.activeElement).toBe(statement);
+    expect(diagram.querySelector(`[data-graph-path="${edgeFirst}"]`)?.getAttribute('data-traced')).toBe('true');
+    await press(statement, 'ArrowRight');
+    expect(ui.window.document.activeElement?.getAttribute('data-graph-selection')).toBe(`node:${first}`);
+    await press(statement, 'ArrowLeft');
+    expect(ui.window.document.activeElement).toBe(anchorControl);
+    expect(calls).toHaveLength(0);
+    await press(anchorControl, 'ArrowDown');
     await ui.flush();
     expect(calls).toHaveLength(1);
     expect(calls[0]!.node).toBe(first);
     expect(ui.window.document.activeElement?.getAttribute('data-graph-selection')).toBe(`node:${first}`);
     expect(ui.window.document.activeElement?.closest('[hidden]')).toBeNull();
+    const selectedControl = ui.window.document.activeElement;
+    await ui.click(inspect);
+    await ui.click(
+      [...ui.host.querySelectorAll('button')].find((button) => button.textContent === 'Back to selection') ?? null,
+    );
+    expect(ui.window.document.activeElement).toBe(selectedControl);
+    expect(calls).toHaveLength(1);
   } finally {
     await ui.close();
   }
@@ -684,7 +719,7 @@ test('a sparse native branch stays explicit and retries its exact cursor before 
     expect(ui.host.querySelector('[role="alert"]')).toBeTruthy();
     expect(continuation.disabled).toBe(true);
     const retry = [...ui.host.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
-      button.textContent?.includes('Retry this exact read'),
+      button.textContent?.includes('Retry this view'),
     )!;
     await ui.click(retry);
     await ui.flush();

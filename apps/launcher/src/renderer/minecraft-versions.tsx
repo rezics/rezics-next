@@ -5,11 +5,13 @@ import {
   type MinecraftLoader,
   type MinecraftSelection,
 } from '@rezics/launcher-contract';
+import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useCallback } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pending, useRemote } from './actions';
+import { useOnlineCatalogue } from './launcher-mode';
 
 type VersionFieldProps = {
   id: string;
@@ -30,6 +32,9 @@ const loaders = (['vanilla', 'fabric', 'forge', 'neoforge'] satisfies MinecraftL
   value: loader,
   label: minecraftLoaderNames[loader],
 }));
+
+// The Host can create the built-in Vanilla and Fabric selections without provider metadata.
+const localVersions = async () => [];
 
 export function exactSelection({
   version,
@@ -57,6 +62,7 @@ export function MinecraftSelectionFields({
   change: (selection: MinecraftSelectionDraft) => void;
 }) {
   const { version, loader, loaderVersion } = value;
+  const catalogue = useOnlineCatalogue();
   const list = { fabric: api.listFabricVersions, forge: api.listForgeVersions, neoforge: api.listNeoForgeVersions };
   function select(version: string, loader: MinecraftLoader) {
     const loaderVersion = loader === 'fabric' && version === defaultMinecraftVersion ? defaultFabricVersion : undefined;
@@ -66,11 +72,24 @@ export function MinecraftSelectionFields({
     <>
       <MinecraftVersionField
         id={`${id}-version`}
-        listVersions={api.listMinecraftVersions}
+        listVersions={catalogue.visible ? api.listMinecraftVersions : localVersions}
         value={version}
         disabled={disabled}
         onChange={(version) => select(version, loader)}
       />
+      {!catalogue.visible && (
+        <div className="actions">
+          <p className="muted">
+            Offline creation supports Minecraft {defaultMinecraftVersion} with Vanilla or Fabric. Downloading game files
+            needs a connection.
+          </p>
+          {catalogue.open && (
+            <Button type="button" size="sm" variant="outline" onClick={catalogue.open} disabled={disabled}>
+              Load online versions
+            </Button>
+          )}
+        </div>
+      )}
       <Field data-disabled={disabled || undefined}>
         <FieldLabel htmlFor={`${id}-loader`}>Mod loader</FieldLabel>
         <Select
@@ -88,7 +107,11 @@ export function MinecraftSelectionFields({
           <SelectContent alignItemWithTrigger={false}>
             <SelectGroup>
               {loaders.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
+                <SelectItem
+                  key={item.value}
+                  value={item.value}
+                  disabled={!catalogue.visible && (item.value === 'forge' || item.value === 'neoforge')}
+                >
                   {item.label}
                 </SelectItem>
               ))}
@@ -100,7 +123,7 @@ export function MinecraftSelectionFields({
         <LoaderVersionField
           key={`${version}-${loader}`}
           id={`${id}-loader-version`}
-          listVersions={list[loader]}
+          listVersions={catalogue.visible ? list[loader] : localVersions}
           gameVersion={version}
           loader={loader}
           value={loaderVersion}

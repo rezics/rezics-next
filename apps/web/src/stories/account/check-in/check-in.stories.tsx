@@ -15,7 +15,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The signed-in Check-in page with synthetic Kernel responses. Attendance and the independent Global and Space XP grants follow the installed page workflow.',
+          'The signed-in Check-in page with synthetic Kernel responses. Attendance and the independent Global and Realm XP grants follow the installed page workflow.',
       },
     },
   },
@@ -58,6 +58,7 @@ export const Eligible: Story = {
     await userEvent.click(global.getByRole('button', { name: m.checkin_claim() }));
     await expect(await global.findByText(m.checkin_task_complete())).toBeVisible();
     await expect(global.getByText(m.checkin_xp({ level: 1, xp: 25 }))).toBeVisible();
+    await expect(global.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '25');
   },
 };
 
@@ -90,7 +91,7 @@ export const RecentXpActivity: Story = {
 };
 
 export const SiteAndSpace: Story = {
-  parameters: { admitted: ['checkin_global_xp', 'checkin_space_xp'] },
+  parameters: { admitted: ['checkin_global_xp', 'checkin_realm_xp'] },
   render: route(prepareCheckInFixture('site-and-realm')),
   play: async ({ canvas, userEvent }) => {
     const global = within(await canvas.findByRole('region', { name: m.checkin_global() }));
@@ -138,6 +139,7 @@ export const Denied: Story = {
 };
 
 export const SpaceXpNotGranted: Story = {
+  globals: { viewport: { value: 'phone390' } },
   parameters: { admitted: ['checkin_global_xp'] },
   render: route(prepareCheckInFixture('attendance-only'), `/check-in?realm=${interfaceRealmId}`),
   play: async ({ canvas }) => {
@@ -147,6 +149,11 @@ export const SpaceXpNotGranted: Story = {
     await expect(canvas.getByRole('combobox', { name: m.checkin_realm_label() })).toHaveValue(interfaceRealmId);
     await expect(await canvas.findByRole('button', { name: m.checkin_next_realms() })).toBeVisible();
     await expect(await space.findByRole('button', { name: m.checkin_action() })).toBeEnabled();
+    await expect(space.getByRole('link', { name: m.my_realms_open() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/realms/${interfaceRealmId}`,
+    );
+    await expect(space.queryByRole('progressbar')).toBeNull();
     await expect(space.queryByText(m.checkin_xp({ level: 1, xp: 0 }))).toBeNull();
     await expect(space.queryByRole('button', { name: m.checkin_claim() })).toBeNull();
     await expect(space.queryByRole('button', { name: m.checkin_history() })).toBeNull();

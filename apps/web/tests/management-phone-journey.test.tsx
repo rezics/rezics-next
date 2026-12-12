@@ -221,6 +221,44 @@ test('directory, organization, account and recovery retain independent phone con
     );
     expect(unavailableHolder!.querySelector('a')).toBeNull();
     expect(host.innerHTML).not.toContain('01a1a000-0000-7000-8000-000000000199');
+    expect(host.querySelector('a[href*="/organizations/members"]')).toBeNull();
+    const membersHref = `https://auth.example.test/organizations/members?organizationId=${organization.id}`;
+    const projected = (accountId: string, value: Detail): Page<Detail> => ({
+      ...ready(value),
+      authNavigation: {
+        accountId,
+        viewerId: human.id,
+        actions: {
+          members: { state: 'available', href: membersHref },
+          transfer: { state: 'denied' },
+          rename: { state: 'denied' },
+          delete: { state: 'denied' },
+        },
+      },
+    });
+    const restricted: Detail = {
+      ...detail,
+      role: 'member',
+      responsibilities: null,
+      members: { ...detail.members, state: 'denied' },
+    };
+    await mount(
+      <AccountManagementPage
+        page={projected(organization.id, restricted)}
+        cursors={{ fromOrganizations: 'groups-2', fromOperators: 'ops-2', membersCursor: 'private' }}
+        retry={retry}
+      />,
+    );
+    assertControls();
+    link('/en/accounts?organizationsCursor=groups-2&operatorsCursor=ops-2');
+    const members = host.querySelector('[data-management-feed="membersCursor"]')!;
+    expect(members.contains(link(membersHref))).toBe(true);
+    expect(members.querySelector('input, li, nav')).toBeNull();
+    expect(members.textContent).toContain(m.managed_holders_denied());
+    expect(members.textContent).not.toContain(human.displayName);
+    await mount(<AccountManagementPage page={projected(automation.id, detail)} retry={retry} />);
+    expect(host.querySelector('a[href*="/organizations/members"]')).toBeNull();
+    expect(host.querySelector('[data-management-feed="membersCursor"] input[type="search"]')).toBeTruthy();
     await follow('/en/accounts');
     await follow(managementHref(human, cursors));
     expect(text()).toContain(inventory.account.displayName!);

@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useCallback, useMemo } from 'react';
 import { useGeoAdmission } from '../features/geography/admission';
+import { GeographyLink } from '../geo/controls';
 import { GeoReview } from '../features/geography/review';
 import { geoReviewSearch, type GeoReviewSearch } from '../features/geography/review-model';
 import { createGeoReviewPort } from '../features/geography/review-transport';
@@ -49,8 +50,14 @@ function GeoReviewRoute() {
   }, [client, isCurrent]);
 
   return (
-    <section aria-labelledby="geo-review-heading" className="min-w-0 space-y-4">
-      <PageHeading id="geo-review-heading">{m.geography_review_title()}</PageHeading>
+    <section
+      aria-labelledby="geo-review-heading"
+      className="mx-auto w-full min-w-0 max-w-5xl space-y-5 pb-8 wrap-anywhere"
+    >
+      <header className="space-y-2">
+        <GeographyLink />
+        <PageHeading id="geo-review-heading">{m.geography_review_title()}</PageHeading>
+      </header>
       {admission.state === 'ready' && port ? (
         <GeoReview
           key={JSON.stringify([admission.subject, admission.revision, search.subject, search.candidate])}

@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { fn } from 'storybook/test';
+import { fn, expect, userEvent, within } from 'storybook/test';
+import { useState } from 'react';
+import { PatternStory } from './page';
+import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { BulkOperation } from '../library/bulk-operation-recovery-native';
 import type { BulkUndoOutcome } from '../library/bulk-operation-undo-evidence';
@@ -193,3 +196,61 @@ export const RetiredWriteAdmission = fixture({
   state: readyState({ outcomes: [outcome('0', 'fixture-book-one')] }),
   writeAvailable: false,
 });
+
+function RestoreJourney() {
+  const [attempts, setAttempts] = useState(new Map<string, UndoAttempt>());
+  const state = readyState({
+    outcomes: [
+      outcome('0', 'fixture-book-one'),
+      outcome('1', '0192f3a0-6c1e-7b2a-9d4e-00000000bbbb', null),
+      outcome('2', '0192f3a0-6c1e-7b2a-9d4e-00000000cccc', { ...receipt, restoreUntil: '2020-10-25T02:00:00Z' }),
+    ],
+  });
+  const path = `/library/operations/${operationId}/undo`;
+  return (
+    <PatternStory path={path} visitor="Signed In">
+      <BulkOperationUndoView
+        href={`/${getLocale()}${path}`}
+        authorized
+        state={state}
+        busy={false}
+        writeAvailable
+        csrfToken={fixtureCsrf}
+        attempts={attempts}
+        locale={getLocale()}
+        onRead={fn()}
+        onMore={fn()}
+        onPrevious={fn()}
+        onFirst={fn()}
+        onRetryRead={fn()}
+        onRestore={(ordinal, retry) => {
+          const previous = attempts.get(ordinal);
+          if (ordinal !== '0' || Boolean(previous) !== Boolean(retry)) throw new Error('Unexpected restore');
+          const current: UndoAttempt = previous
+            ? { ...previous, status: 'finished', result: restored }
+            : attempt('uncertain');
+          setAttempts(new Map([[ordinal, current]]));
+        }}
+      />
+    </PatternStory>
+  );
+}
+
+export const ReviewAndRetry: Story = {
+  render: () => <RestoreJourney />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const undo = await canvas.findByRole('button', { name: m.editor_undo() });
+    await expect(canvas.getByText(m.library_bulk_undo_expired())).toBeVisible();
+    await expect(canvas.getByText(m.rw_portability_undo_unavailable())).toBeVisible();
+    await userEvent.click(undo);
+    await expect(await canvas.findByText(m.library_bulk_undo_uncertain())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.editor_undo() })).toBeNull();
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_entry_restore_retry_action() }));
+    await expect(await canvas.findByText(m.library_bulk_undo_restored())).toBeVisible();
+    await expect(canvas.getByRole('link', { name: m.library_bulk_recovery_heading() })).toHaveAttribute(
+      'href',
+      expect.stringContaining(`/library/operations/${operationId}`),
+    );
+  },
+};

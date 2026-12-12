@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./extension.schema.json": "./extension.schema.json"
   },
   "scripts": {
     "check": "oxfmt --check . && tsc --noEmit -p tsconfig.json && bun test",

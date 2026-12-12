@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "example.minecraft-info",
+  "version": "1.0.0",
+  "name": "Minecraft instance details",
+  "description": "Shows the selected Minecraft version and loader from Launcher.",
+  "contributes": {
+    "commands": [
+      {
+        "id": "release",
+        "title": "Show Minecraft version",
+        "game": "rezics.minecraft",
+        "script": "({ instance }) => {\n  const game = instance.minecraft;\n  return game ? instance.name + ': Minecraft ' + game.version + ' (' + game.loader + ')' : 'Select a Minecraft version first.';\n}"
+      }
+    ]
+  }
+}

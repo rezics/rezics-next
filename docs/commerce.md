@@ -55,6 +55,13 @@ brand, last four digits and expiration. A buyer can reload Settings to resume an
 removal. Confirmation uses the current associated SetupIntent and method evidence. A return from the provider
 never confirms setup by itself. Removal ends redisplay before provider detachment.
 
+Open payment methods in its own document and return to the Account section of Settings. The server-rendered
+list and return link work without script. A reader without management access sees no setup or removal controls.
+With management access, show consent immediately for the first card. When cards are saved, open consent from
+Add a card. An interrupted setup takes priority over starting another. Confirm removal against the masked
+card, then reread the list even after an uncertain response. A removing row shows only its state and permitted
+retry. After a confirmed save or removal, return keyboard focus to the saved cards heading.
+
 Payment profiles must be reconciled before provider checkout can use them. Freeze the exact profile binding in
 the original order attempt; do not attach a new profile to a replay or send a browser-supplied customer identifier
 to the provider. Keep provider profile removal and account erasure separate from financial evidence retention.

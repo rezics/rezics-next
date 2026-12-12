@@ -62,10 +62,11 @@ async function openHelp(page: Page, name: string): Promise<Page> {
   return guide;
 }
 
-async function chooseBook(page: Page): Promise<void> {
-  await page.locator('#create-type-search-mode').selectOption('id');
+async function chooseFood(page: Page): Promise<void> {
+  await page.locator('#create-type-search-mode').click();
+  await page.getByRole('option', { name: 'Exact Type ID' }).click();
   const query = page.locator('#create-type-query');
-  await query.fill('schema:Book');
+  await query.fill('wd:Q2095');
   await query.press('Enter');
   const select = page.getByRole('button', { name: /^Select / });
   await select.waitFor({ state: 'visible' });
@@ -81,7 +82,7 @@ nativeTest(
     const create = journey.context.pages().at(-1)!;
     create.setDefaultTimeout(60_000);
     await hydrate(create);
-    await chooseBook(create);
+    await chooseFood(create);
     await create.locator('#create-label-0').fill(draft);
 
     const beforeCreate = fixture.stack.kernelRequests().length;
@@ -90,18 +91,18 @@ nativeTest(
     await fixture.stack.refreshKernelRequests();
     const createHref = new URL(createGuide.url());
     expect(createHref.pathname).toBe('/en/catalogue/definitions');
-    expect(createHref.searchParams.get('type')).toBe('schema:Book');
+    expect(createHref.searchParams.get('type')).toBe('wd:Q2095');
     expect(createHref.searchParams.get('release')).toBeNull();
     expect(createHref.searchParams.get('returnTo')).toBe('/en/catalogue/new');
     await ui(createGuide.getByRole('heading', { name: 'Type and field guide', exact: true })).toBeVisible();
     await ui(createGuide.getByText('Active release', { exact: true })).toBeVisible();
     expect(await createGuide.getByText(fixture.digest).count()).toBeGreaterThan(0);
     expect(await createGuide.getByText(fixture.historicalDigest).count()).toBe(0);
-    await ui(createGuide.getByRole('link', { name: 'author', exact: false }).first()).toBeVisible();
+    await ui(createGuide.getByRole('link', { name: 'URL', exact: false }).first()).toBeVisible();
     const createReturn = createGuide.getByRole('link', { name: 'Return to contribution', exact: true });
     expect(await createReturn.getAttribute('href')).toBe('/en/catalogue/new');
     const createReads = definitionReads(beforeCreate);
-    expect(createReads.some((request) => definitionPath(request) === '/v1/definitionTypes/schema:Book')).toBe(true);
+    expect(createReads.some((request) => definitionPath(request) === '/v1/definitionTypes/wd:Q2095')).toBe(true);
     expect(createReads.every((request) => !definitionPath(request).includes(fixture.historicalDigest))).toBe(true);
     expect(writes(beforeCreate)).toHaveLength(0);
     expect(await create.locator('#create-label-0').inputValue()).toBe(draft);

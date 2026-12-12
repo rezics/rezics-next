@@ -76,7 +76,7 @@ export function ProviderStatement({
   );
   return (
     <div className="space-y-2">
-      {value(statement)}
+      <div className="text-base font-medium text-foreground">{value(statement)}</div>
       {!!statement.qualifiers.length && (
         <div className="space-y-1 text-sm">
           <p className="font-medium">{m.subject_qualifiers({}, o)}</p>
@@ -89,7 +89,7 @@ export function ProviderStatement({
       )}
       {!!statement.references.length && (
         <details className="text-sm">
-          <NativeDisclosureSummary className="cursor-pointer py-2 text-primary">
+          <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center text-primary">
             {m.subject_sources({}, o)}
           </NativeDisclosureSummary>
           <ul className="space-y-2">
@@ -106,16 +106,17 @@ export function ProviderStatement({
           </ul>
         </details>
       )}
-      <p className="break-all text-xs text-muted-foreground">
-        {m.candidate_rank({}, o)}:{' '}
-        {statement.rank === 'preferred'
-          ? m.candidate_rank_preferred({}, o)
-          : statement.rank === 'deprecated'
-            ? m.changes_rank_deprecated({}, o)
-            : m.candidate_rank_normal({}, o)}
-        {' · '}
-        {statement.id}
-      </p>
+      <details className="min-w-0 text-xs text-muted-foreground">
+        <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center">
+          {m.candidate_rank({}, o)}:{' '}
+          {statement.rank === 'preferred'
+            ? m.candidate_rank_preferred({}, o)
+            : statement.rank === 'deprecated'
+              ? m.changes_rank_deprecated({}, o)
+              : m.candidate_rank_normal({}, o)}
+        </NativeDisclosureSummary>
+        <p className="select-all break-all font-mono">{statement.id}</p>
+      </details>
     </div>
   );
 }
@@ -127,7 +128,7 @@ function ProviderProposal({ row, locale }: { row: ProviderDecisionRow; locale: s
     <div className="space-y-2">
       <ProviderStatement statement={row.candidate.statement} row={row} locale={locale} />
       {source && 'source' in source && (
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+        <dl className="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1 text-sm wrap-anywhere [&_dt]:text-muted-foreground">
           <dt>{m.prq_source({}, o)}</dt>
           <dd>{source.source}</dd>
           <dt>{m.prq_record({}, o)}</dt>
@@ -139,7 +140,9 @@ function ProviderProposal({ row, locale }: { row: ProviderDecisionRow; locale: s
         </dl>
       )}
       <details className="text-xs text-muted-foreground">
-        <NativeDisclosureSummary className="cursor-pointer py-2">{m.prq_identifiers({}, o)}</NativeDisclosureSummary>
+        <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center">
+          {m.prq_identifiers({}, o)}
+        </NativeDisclosureSummary>
         <p className="break-all">
           {row.subject} · {row.candidate.id} · {row.candidate.statement.property.id}
         </p>
@@ -220,6 +223,7 @@ export function ProviderReviewActions({
     page: pageAddress,
     ids: [],
   });
+  const selectionHeading = useRef<HTMLDivElement>(null);
   const [batch, setBatch] = useState<ProviderBatch>();
   const [confirmation, setConfirmation] = useState<ProviderBatch>();
   useEffect(() => {
@@ -397,7 +401,7 @@ export function ProviderReviewActions({
   if (!visit.live()) return null;
   return (
     <div
-      className="space-y-5"
+      className="min-w-0 space-y-3 wrap-anywhere"
       onClickCapture={(event) => {
         if (!visit.live()) {
           event.preventDefault();
@@ -409,9 +413,11 @@ export function ProviderReviewActions({
         <>
           {visible.some((row) => !concealed(row)) && (
             <>
-              <ContentItemFrame
-                as="div"
-                className="flex flex-wrap items-center gap-2 p-3"
+              <div
+                ref={selectionHeading}
+                role="group"
+                tabIndex={-1}
+                className="flex min-w-0 scroll-mt-24 flex-wrap items-center gap-2 border-y py-3 focus-visible:outline-2 focus-visible:outline-ring"
                 aria-label={m.provider_selection({}, o)}
               >
                 <ContentItemHeading level={2} className="me-auto text-sm" role="status">
@@ -451,10 +457,10 @@ export function ProviderReviewActions({
                 <p className="w-full text-sm text-muted-foreground">
                   {m.provider_visible_only({ limit: providerSelectionLimit }, o)} {m.prq_selection_help({}, o)}
                 </p>
-              </ContentItemFrame>
+              </div>
             </>
           )}
-          <ul className="space-y-4">
+          <ul className="min-w-0 divide-y">
             {visible.map((row, index) => {
               const key = providerRowKey(row);
               const checked = selected.includes(key);
@@ -468,24 +474,24 @@ export function ProviderReviewActions({
               return (
                 <ContentItem
                   key={key}
-                  className={returned ? 'ring-2 ring-primary ring-offset-2 ring-offset-background' : undefined}
+                  className={
+                    returned ? 'scroll-mt-24 py-5 ring-2 ring-primary ring-offset-2 ring-offset-background' : 'py-5'
+                  }
+                  aria-current={returned ? 'location' : undefined}
                   title={row.label}
                   {...(href ? { href } : {})}
                   context={row.propertyLabel}
                   metadata={
                     <>
-                      <details className="w-full min-w-0 text-sm">
-                        <NativeDisclosureSummary className="cursor-pointer py-2 text-primary">
-                          {m.context_selected_values({}, o)} · {m.candidate_proposed({}, o)}
-                        </NativeDisclosureSummary>
+                      <div className="w-full min-w-0 text-sm text-foreground">
                         <ProviderComparison row={row} locale={locale} />
-                      </details>
+                      </div>
                       {renderDetails?.(row, locked || selected.length > 0)}
                     </>
                   }
                   actions={
                     <Field className="w-auto shrink-0">
-                      <FieldLabel>
+                      <FieldLabel className="min-h-11 min-w-11 justify-center">
                         <Checkbox
                           checked={checked}
                           disabled={
@@ -518,6 +524,17 @@ export function ProviderReviewActions({
               );
             })}
           </ul>
+          {selected.length > 0 && !locked && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                if (visit.live()) selectionHeading.current?.focus();
+              }}
+            >
+              {m.rw_editions_review_selection({}, o)}
+            </Button>
+          )}
         </>
       )}
       <AlertDialog
@@ -533,7 +550,7 @@ export function ProviderReviewActions({
         <AlertDialogContent
           initialFocus={() => (visit.live() ? true : false)}
           finalFocus={() => (visit.live() ? true : false)}
-          className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl"
+          className="max-h-[85dvh] overflow-y-auto wrap-anywhere sm:max-w-2xl"
         >
           <AlertDialogHeader>
             <AlertDialogTitle render={<ContentItemHeading level={2} />} className="text-lg font-medium">

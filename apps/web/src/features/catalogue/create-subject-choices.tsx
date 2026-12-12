@@ -1,0 +1,82 @@
+import { ListRow } from '@rezics/ui/list-row';
+import { BookOpen, ChevronRight, Clapperboard, Library, Music } from 'lucide-react';
+import { m } from '../../paraglide/messages.js';
+import { catalogueEntries } from './catalogue-entry';
+import { storyArcEntry } from './story-arc-profile-entry';
+
+/** Shortcuts describe the job. Only the destination can offer its currently released Types. */
+export function CreateSubjectChoices({ locale }: { locale: string }) {
+  const o = { locale: locale as never };
+  const address = { locale };
+  const groups = [
+    {
+      title: m.rw_catalogue_stories({}, o),
+      icon: BookOpen,
+      links: [
+        [catalogueEntries.literary(address), m.rw_catalogue_book({}, o)],
+        [catalogueEntries.manga(address), m.rw_catalogue_manga({}, o)],
+        [storyArcEntry(address), m.rw_catalogue_arc({}, o)],
+        [catalogueEntries.character(address), m.rw_catalogue_character({}, o)],
+      ],
+    },
+    {
+      title: m.rw_catalogue_screen_games({}, o),
+      icon: Clapperboard,
+      links: [
+        [catalogueEntries.screen(address), m.rw_catalogue_screen({}, o)],
+        [catalogueEntries.gameProfile(address), m.rw_catalogue_game({}, o)],
+        [catalogueEntries.addon(address), m.rw_catalogue_addon({}, o)],
+      ],
+    },
+    {
+      title: m.rw_catalogue_reference({}, o),
+      icon: Library,
+      links: [
+        [catalogueEntries.people(address), m.rw_catalogue_people({}, o)],
+        [catalogueEntries.concept(address), m.rw_catalogue_concept({}, o)],
+        [catalogueEntries.recipe(address), m.rw_catalogue_recipe({}, o)],
+      ],
+    },
+    {
+      title: m.rw_catalogue_media({}, o),
+      icon: Music,
+      links: [
+        [catalogueEntries.album(address), m.rw_catalogue_album({}, o)],
+        [catalogueEntries.musicContextCreate(address), m.rw_catalogue_music({}, o)],
+        [catalogueEntries.catalogueFile(address), m.rw_catalogue_file({}, o)],
+      ],
+    },
+  ] as const;
+
+  return (
+    <nav
+      aria-label={m.rw_catalogue_choices({}, o)}
+      className="grid min-w-0 gap-x-12 gap-y-5 px-1 pt-2 sm:grid-cols-2 sm:gap-y-8"
+    >
+      {groups.map(({ title, links, icon: Icon }) => (
+        <div key={title} className="min-w-0">
+          <h2 className="flex items-center gap-2.5 border-b pb-2.5 text-base font-semibold tracking-tight">
+            <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+            {title}
+          </h2>
+          <ul aria-label={title} className="pt-1">
+            {links.map(
+              ([entry, name]) =>
+                entry && (
+                  <ListRow key={entry.href}>
+                    <a
+                      href={entry.href}
+                      className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-1 py-2 text-sm font-medium leading-snug wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-base"
+                    >
+                      {name}
+                      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+                    </a>
+                  </ListRow>
+                ),
+            )}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}

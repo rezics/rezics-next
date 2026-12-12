@@ -73,6 +73,12 @@ export const ActualCreate: Story = {
     const title = canvas.getByRole('textbox', { name: m.library_collection_title() });
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_create() }));
     await expect(title).toBeInvalid();
+    await expect(title).toHaveFocus();
+    await expect(canvas.getAllByRole('heading', { name: m.library_rule_new() })).toHaveLength(1);
+    await expect(canvas.getByRole('link', { name: m.library_rule_conditions() })).toHaveAttribute(
+      'href',
+      '#rule-conditions',
+    );
     await expect(canvas.queryByRole('link', { name: m.library_rule_members() })).toBeNull();
   },
 };

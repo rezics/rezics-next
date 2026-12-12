@@ -1,4 +1,9 @@
 import {
+  browserWritingSubjectLimit,
+  isPublicationWritingScope,
+  type PublicationWritingScope,
+} from './publication-writing-scope';
+import {
   documentText,
   fromPlainText,
   parseDocument,
@@ -21,14 +26,16 @@ const integer = (value: unknown): value is number => Number.isSafeInteger(value)
 const identity = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= 128;
 
-export type WritingScope = {
-  kind: 'thread' | 'reply';
-  boardId?: string;
-  threadId?: string;
-  parentId?: string;
-  // Only selected Subject ids, never fetched labels, citations, receipts or arbitrary caller DTOs.
-  subjects: string[];
-};
+export type WritingScope =
+  | PublicationWritingScope
+  | {
+      kind: 'thread' | 'reply';
+      boardId?: string;
+      threadId?: string;
+      parentId?: string;
+      // Only selected Subject ids, never fetched labels, citations, receipts or arbitrary caller DTOs.
+      subjects: string[];
+    };
 export type WritingPayload = { title: string; body: DocumentSnapshot; text: string; attachmentRepair: boolean };
 export type WritingMetadata = {
   slot: number;
@@ -52,8 +59,13 @@ export type Replacement = { revision: string; updated: number; expired: boolean 
 export type SaveResult = { saved: SavedWriting } | { replace: Replacement };
 
 function scopeValue(value: unknown): WritingScope {
+  if (record(value) && isPublicationWritingScope(value)) return value;
   if (!record(value) || !['thread', 'reply'].includes(String(value.kind))) throw new WritingError('corrupt');
-  if (!Array.isArray(value.subjects) || value.subjects.length > 16 || !value.subjects.every(identity))
+  if (
+    !Array.isArray(value.subjects) ||
+    value.subjects.length > browserWritingSubjectLimit ||
+    !value.subjects.every(identity)
+  )
     throw new WritingError('corrupt');
   if (Object.keys(value).some((key) => !['kind', 'boardId', 'threadId', 'parentId', 'subjects'].includes(key)))
     throw new WritingError('corrupt');
@@ -70,7 +82,7 @@ export function writingScope(input: {
   containerId?: string | undefined;
   replyTargetId?: string | null | undefined;
   submissionContext?: unknown;
-}): WritingScope | null {
+}): Exclude<WritingScope, PublicationWritingScope> | null {
   const context = input.submissionContext;
   const subjects = record(context)
     ? typeof context.subjectId === 'string'
@@ -91,7 +103,8 @@ export function writingScope(input: {
       : null;
   if (!scope) return null;
   try {
-    return scopeValue(scope);
+    scopeValue(scope);
+    return scope;
   } catch {
     return null;
   }

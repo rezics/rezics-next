@@ -16,6 +16,10 @@ function RecordingReaderStory({ admitted = true }: { admitted?: boolean }) {
   const fixture = useMemo(() => {
     const value = albumFixture('ready', locale);
     value.publicRead.subject.type = recordingType;
+    value.publicRead.subject.labels = {
+      en: 'Harbour at low tide — live at Harbor Stage',
+      ja: '潮のひいた港 — ハーバーステージでのライブ',
+    };
     if (!admitted) delete value.release.types[recordingType];
     if (admitted) {
       const album = value.release.types['schema:MusicAlbum'];
@@ -61,7 +65,7 @@ function RecordingReaderStory({ admitted = true }: { admitted?: boolean }) {
             {title.text}
           </h1>
           <p>
-            <a className="inline-flex items-center underline underline-offset-4" href={returnTo}>
+            <a className="inline-flex min-h-11 items-center underline underline-offset-4" href={returnTo}>
               {m.recording_reader_return({}, { locale: locale as never })}
             </a>
           </p>
@@ -128,7 +132,7 @@ async function inspectQualifiedFact({ canvasElement }: { canvasElement: HTMLElem
     await userEvent.click(within(detail).getByRole('button', { name: m.recording_reader_close_inspection() }));
     await expect(document.activeElement).toBe(opener);
   }
-  for (const control of canvasElement.querySelectorAll('a, button'))
+  for (const control of canvasElement.querySelectorAll('main :is(a, button)'))
     await expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
 }

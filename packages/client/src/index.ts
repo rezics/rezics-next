@@ -109,6 +109,13 @@ export {
   type PreferenceSpoilerLevel,
   type PreferenceSuitability,
 } from './preference-page.ts';
+export { isLauncherPreferences, type LauncherPreferences } from './kernel/access/launcher-preferences.ts';
+export {
+  LauncherPreferenceError,
+  readLauncherPreferences,
+  writeLauncherPreferences,
+  type LauncherPreferenceSnapshot,
+} from './launcher-preferences.ts';
 export type {
   PersonalEntry,
   PersonalEntryAnnotationWrite,

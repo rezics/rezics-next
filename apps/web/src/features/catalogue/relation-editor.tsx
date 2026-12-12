@@ -1,3 +1,4 @@
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { catalogueEditor, useEditorLifetime, useCurrentReadingVisible } from './editor-lifetime';
@@ -58,7 +59,8 @@ import {
 const relationSurface = [
   'min-w-0 space-y-6 [overflow-wrap:anywhere]',
   '[&_button]:h-auto [&_button]:min-h-7 [&_button]:whitespace-normal',
-  '[&_[data-slot=select-trigger]]:w-full',
+  '[&_[data-slot=select-trigger]]:w-full [&_[data-slot=select-trigger]]:min-h-11',
+  '[&_[data-slot=select-value]]:line-clamp-none [&_[data-slot=select-value]]:min-w-0 [&_[data-slot=select-value]]:whitespace-normal',
   '[&_summary]:cursor-pointer',
   '[&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center',
   '[&_label]:whitespace-normal [&_label]:[overflow-wrap:anywhere]',
@@ -210,6 +212,7 @@ function RelationEditorLive({
     qualifierFocus.current = null;
   };
   const [busy, setBusy] = useState(false);
+  useLoadingFeedback(visible && busy);
   const [failure, setFailure] = useState<CandidateFailure | undefined>(initial && !initial.ok ? initial : undefined);
   const [confirmation, setConfirmation] = useState<'propose' | 'accept' | 'reject' | 'adopt'>();
   const [closeConfirmation, setCloseConfirmation] = useState<CompositionCloseDecision>();
@@ -223,6 +226,7 @@ function RelationEditorLive({
   const qualifierIdentities = useRef(new WeakMap<object, number>());
   const nextQualifierIdentity = useRef(0);
   const qualifierRemoveButtons = useRef(new Map<number, HTMLButtonElement>());
+  const draftBoundary = useRef<HTMLFieldSetElement>(null);
   const candidatePageBoundary = useRef<HTMLElement>(null);
   const candidatePageEmpty = useRef<HTMLParagraphElement>(null);
   const candidateReadFailure = useRef<HTMLDivElement>(null);
@@ -1354,12 +1358,12 @@ function RelationEditorLive({
             ref={openingHeading}
             tabIndex={onOpeningFocus ? -1 : undefined}
             data-content-item-slot="title"
-            className="font-sans text-2xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="scroll-mt-24 font-sans text-2xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {m.relation_title({}, options)}
           </h2>
         ) : (
-          <>{!embedded && <h1 className="text-2xl font-semibold">{m.relation_title({}, options)}</h1>}</>
+          <>{!embedded && <h1 className="text-3xl font-semibold tracking-tight">{m.relation_title({}, options)}</h1>}</>
         )}
         <p className="text-sm text-muted-foreground">{m.relation_intro({}, options)}</p>
         {composition && onClose && (
@@ -1501,8 +1505,13 @@ function RelationEditorLive({
               </p>
             ) : (
               <>
-                <ContentItemFrame as="div" className="min-w-0 rounded-xl bg-card p-4 sm:p-5">
-                  <fieldset disabled={frozen} className="min-w-0 space-y-4">
+                <ContentItemFrame as="div" className="min-w-0 border-t pt-5">
+                  <fieldset
+                    ref={draftBoundary}
+                    tabIndex={-1}
+                    disabled={frozen}
+                    className="min-w-0 scroll-mt-24 space-y-5 focus-visible:outline-2 focus-visible:outline-ring"
+                  >
                     <legend className="mb-4 px-1">
                       <ContentItemHeading level={2} className="text-lg font-semibold">
                         {m.relation_draft({}, options)}
@@ -1568,7 +1577,7 @@ function RelationEditorLive({
                                   <ContentItemFrame
                                     key={statement.id}
                                     as="div"
-                                    className="min-w-0 space-y-3 rounded-xl bg-muted/30 p-3 sm:p-4"
+                                    className="grid min-w-0 items-start gap-3 border-b py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:[&>h3]:col-span-2"
                                   >
                                     <ContentItemHeading level={3} className="text-base font-semibold">
                                       {name(statement.property.id)}
@@ -1919,19 +1928,49 @@ function RelationEditorLive({
                   <section
                     ref={candidatePageBoundary}
                     tabIndex={-1}
-                    className="space-y-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="scroll-mt-24 space-y-4 border-t pt-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     aria-label={m.relation_review_slot({}, options)}
                   >
-                    <ContentItemHeading level={2} className="text-lg font-semibold">
-                      {m.relation_review_slot({}, options)}
-                    </ContentItemHeading>
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4">
+                      <ContentItemHeading level={2} className="text-lg font-semibold">
+                        {m.relation_review_slot({}, options)}
+                      </ContentItemHeading>
+                      <Button
+                        type="button"
+                        variant="link"
+                        className="min-h-11 px-0"
+                        onClick={() => draftBoundary.current?.focus()}
+                      >
+                        {m.rw_relations_back_draft({}, options)}
+                      </Button>
+                    </div>
                     {publicRead?.subject.resolution[slot.property] === 'unresolved' && (
                       <p>{m.relation_unresolved_selection({}, options)}</p>
                     )}
                     <p className="text-sm text-muted-foreground">{m.relation_slot_hint({}, options)}</p>
-                    <p className="text-sm [overflow-wrap:anywhere]">
-                      {id} · {slot.property} · {slot.target ?? slot.sameAs} {slot.key ?? ''}
+                    <p className="min-w-0 font-medium">
+                      {field.label} ·{' '}
+                      {slot.target
+                        ? pickText(current.public.related[slot.target]?.labels ?? {}, locale).text ||
+                          m.subject_value_unlabelled({}, options)
+                        : slot.sameAs}
+                      {slot.key && (
+                        <>
+                          {' '}
+                          ·{' '}
+                          {pickText(current.public.related[slot.key]?.labels ?? {}, locale).text ||
+                            m.subject_value_unlabelled({}, options)}
+                        </>
+                      )}
                     </p>
+                    <details className="text-sm">
+                      <NativeDisclosureSummary className="min-h-11 py-3">
+                        {m.catalogue_technical_details({}, options)}
+                      </NativeDisclosureSummary>
+                      <p className="break-all font-mono text-xs">
+                        {id} · {slot.property} · {slot.target ?? slot.sameAs} {slot.key ?? ''}
+                      </p>
+                    </details>
                     {!current.page.candidates.length && (
                       <p
                         ref={candidatePageEmpty}
@@ -1945,7 +1984,7 @@ function RelationEditorLive({
                     <ul className="space-y-3">
                       {current.page.candidates.map((item) => (
                         <li key={item.id}>
-                          <ContentItemFrame as="div" className="min-w-0 space-y-3 rounded-xl bg-card p-4 sm:p-5">
+                          <ContentItemFrame as="div" className="min-w-0 space-y-3 border-t py-4">
                             <ContentItemHeading level={3} className="text-base font-semibold">
                               {pinnedName(item.statement.property.id, item.release)}
                             </ContentItemHeading>

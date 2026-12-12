@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import { Suspense, use } from 'react';
 import { hostedBookAddressHref, hostedBookSubjectHref } from '../../../books/reader/address';
 import {
@@ -62,8 +62,27 @@ export const PublicationSelection: Story = {
     );
     await expect(await canvas.findByText(chapterText(1))).toBeVisible();
 
-    const next = await canvas.findAllByRole('link', { name: (name) => name.startsWith(m.book_reader_next()) });
+    const next = await canvas.findAllByRole('link', { name: `${m.book_reader_next()} ${chapterTitle(2)}` });
     await userEvent.click(next[0]!);
+    await expect(await canvas.findByText(chapterText(2))).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.book_reader_checkpoint_save() })).toBeNull();
+    await expect(canvas.queryByText(m.book_reader_bookmarks())).toBeNull();
+    const contents = canvas.getByRole('link', { name: m.book_reader_contents() });
+    const origin = new URL(contents.getAttribute('href')!, window.location.origin);
+    await expect(origin.searchParams.get('view')).toBe('contents');
+    await expect(origin.searchParams.get('catalogueReturn')).toBe('1');
+    await expect(origin.searchParams.get('bodySha256')).toMatch(/^[0-9a-f]{64}$/);
+    contents.focus();
+    await userEvent.keyboard('{Enter}');
+    const selected = await canvas.findByRole('link', {
+      name: `${m.book_reader_open_chapter()} · ${chapterTitle(2)}`,
+      current: 'location',
+    });
+    await waitFor(() => expect(selected).toHaveFocus());
+    await expect(new URL(selected.getAttribute('href')!, window.location.origin).searchParams.get('occurrence')).toBe(
+      origin.searchParams.get('occurrence'),
+    );
+    await userEvent.click(selected);
     await expect(await canvas.findByText(chapterText(2))).toBeVisible();
   },
 };
@@ -127,6 +146,13 @@ export const WithdrawnEarlierVersion: Story = {
       <ExactRelease edition="earlier" withdrawn />
     </Suspense>
   ),
+  play: async ({ canvas, canvasElement }) => {
+    await expect(await canvas.findByText(m.book_reader_denied())).toBeVisible();
+    await expect(canvas.queryByRole('heading', { name: releaseStoryChapterTitle })).toBeNull();
+    await expect(canvasElement.querySelector('article.book-reading-display')).toBeNull();
+    await expect(canvasElement.querySelector('[data-slot="reading-position"]')).toBeNull();
+    await expect(canvasElement.querySelector('a[href*="/play?"], a[download]')).toBeNull();
+  },
 };
 
 function prepareCompletedProgressChapter() {

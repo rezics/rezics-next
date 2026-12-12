@@ -13,6 +13,10 @@ a sparse successful window offers the native continuation. Current viewer change
 reading before displaying another viewer's cards. Related Realm visibility and feed membership come from Community
 and Content. Editors configure the Realm sources in the Subject's Discussion view.
 
+On reading overviews, show the Questions link only beside a ready Global Discussion preview for the same
+Subject. An empty first window still offers the link. A missing, retired, failed or scoped read supplies no
+Questions link. The Subject navigation keeps Discussion and never marks it current on the Questions page.
+
 The `/questions` route reads the same subject feed with the question filter. The related Realm's Ask link selects
 that exact place for creation. The scoped Content read supplies current creation advice while Questions continues
 to list all directly related questions visible to the reader. Creation carries the canonical Subject and restores

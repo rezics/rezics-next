@@ -17,6 +17,15 @@ const ready = {
 test('reopened Undo uses only disclosed personal removal evidence and its original deadline', () => {
   expect(receiveUndoEvidence({ ...ready, page: { ...ready.page, next: 'x'.repeat(4097) } }).state).toBe('unavailable');
   expect(receiveUndoEvidence({ ...ready, page: { ...ready.page, next: 'x'.repeat(4096) } }).state).toBe('ready');
+  expect(
+    receiveUndoEvidence({
+      ...ready,
+      page: {
+        outcomes: Array.from({ length: 21 }, (_, index) => ({ ...outcome, ordinal: String(index) })),
+        next: null,
+      },
+    }).state,
+  ).toBe('unavailable');
   expect(bulkOperationUndoHref('zh-Hant', id)).toBe(`/zh-Hant/library/operations/${id}/undo`);
   expect(undoOperand(operation, outcome)?.subjectId).toBe('book-one');
   for (const row of [

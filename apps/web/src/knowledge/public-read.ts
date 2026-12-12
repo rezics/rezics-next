@@ -65,10 +65,6 @@ export type KnowledgeCitationClipboard = {
 
 export type KnowledgeCitationCopyResult = 'success' | 'denied' | 'unavailable';
 
-type KnowledgeDocuments = KernelClient['knowledge']['documents'];
-type KnowledgeDocumentGet = ReturnType<KnowledgeDocuments>['get'];
-type KnowledgePublicReadResult = Awaited<ReturnType<KnowledgeDocumentGet>>;
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -323,7 +319,7 @@ export async function readKnowledgePublicDocument(
   request: KnowledgeReadRequest,
 ): Promise<KnowledgeReadState> {
   try {
-    const result: KnowledgePublicReadResult = await client.knowledge.documents({ id: request.documentId }).get({
+    const result = await client.knowledge.documents({ id: request.documentId }).get({
       query: request.revisionId === null ? {} : { revisionId: request.revisionId },
       fetch: publicReadFetch,
     });

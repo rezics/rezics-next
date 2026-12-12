@@ -146,6 +146,8 @@ const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPr
 for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 const { createRoot } = await import('react-dom/client');
+const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
+  await import('@tanstack/react-router');
 const { ProviderQueueJourney } = await import('../src/features/import-review/provider-queue-journey');
 const actions = await import('../src/features/import-review/provider-queue-actions');
 const { sessionQuery } = await import('../src/session/query');
@@ -187,6 +189,10 @@ async function mount(strict = false, csrfToken: string | null = originalToken) {
   const host = window.document.createElement('div');
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: ['/imports/review'] }),
+  });
   let key = 0;
   const render = async () =>
     act(async () =>
@@ -194,7 +200,9 @@ async function mount(strict = false, csrfToken: string | null = originalToken) {
         createElement(
           QueryClientProvider,
           { client },
-          createElement(strict ? StrictMode : 'div', null, createElement(ProviderQueueJourney, { key })),
+          <RouterContextProvider router={router}>
+            {createElement(strict ? StrictMode : 'div', null, createElement(ProviderQueueJourney, { key }))}
+          </RouterContextProvider>,
         ),
       ),
     );
@@ -821,6 +829,32 @@ test('a stale queue finally cannot unlock a newer pending visit or publish over 
     expect(mounted.host.textContent).toContain('Book editors');
     expect(mounted.host.textContent).toContain('1946');
     expect(fixture.calls.length).toBe(count);
+  } finally {
+    gate?.delivered.resolve();
+    await mounted.dispose();
+  }
+});
+
+test('a pending page refresh keeps the comparison readable and retires the previous selection', async () => {
+  const mounted = await mount();
+  try {
+    await chooseNamed(mounted.host);
+    await load(mounted.host);
+    const checkbox = mounted.host.querySelector<HTMLElement>('[role="checkbox"]')!;
+    await act(async () => checkbox.click());
+    await click(mounted.host, m.rw_editions_review_selection());
+    expect(window.document.activeElement?.getAttribute('aria-label')).toBe(m.provider_selection());
+    const waiting = hold('queue');
+    await click(mounted.host, m.prq_retry_page());
+    await waiting.entered.promise;
+    expect(mounted.host.textContent).toContain('1946');
+    expect(mounted.host.textContent).toContain(m.prq_loading());
+    expect(button(mounted.host, m.candidate_accept()).disabled).toBe(true);
+    expect(button(mounted.host, m.candidate_reject()).disabled).toBe(true);
+    await act(async () => waiting.delivered.resolve());
+    await until(() => !mounted.host.textContent!.includes(m.prq_loading()));
+    expect(mounted.host.querySelector('[role="checkbox"][aria-checked="true"]')).toBeNull();
+    expect(envelopes.some((entry) => entry.mode === 'decision')).toBe(false);
   } finally {
     gate?.delivered.resolve();
     await mounted.dispose();

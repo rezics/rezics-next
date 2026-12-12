@@ -110,3 +110,8 @@ current owner admission, page-observation retirement, refused/empty distinction 
 remain unchanged. Isolated editor fixtures supply the production presentation adapter explicitly; their existing
 command, uncertain retry, release, session-replacement and return assertions still apply. Runtime acceptance runs
 after integration; workspace typing does not establish native or browser acceptance.
+
+On the new rule route, in-page links lead to conditions and draft review within the same editor. Invalid
+metadata returns focus to the first affected field. Neither movement replaces the draft or submits a rule.
+Saved-filter review accepts a parsed filter, catalogue geography or both. Distance order requires a radius.
+A geographic rule without a filter discloses its criteria without requiring field or value lookups.

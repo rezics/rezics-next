@@ -79,6 +79,11 @@ const languageOf = (element: Element) =>
   element.getAttributeNS(xmlNamespace, 'lang') ?? element.getAttribute('xml:lang') ?? element.getAttribute('lang');
 const labelPattern = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/u;
 
+// The parsed nodes can belong to a different document realm from the importer.
+function isElement(node: Node): node is Element {
+  return node.nodeType === 1;
+}
+
 function boundedXml(bytes: Uint8Array<ArrayBuffer>, parser: DOMParser): Element {
   let source = readUtf8(bytes);
   // Ignore EPUB 2 external doctypes while keeping markup-shaped text in the document body.
@@ -97,7 +102,7 @@ function boundedXml(bytes: Uint8Array<ArrayBuffer>, parser: DOMParser): Element 
   const visit = (node: Node, depth: number) => {
     if (++count > hostedImportLimits.documentNodes || depth > hostedImportLimits.documentDepth)
       throw new HostedImportError('limit');
-    if (node.nodeType === 1 && (node as Element).localName === 'parsererror') throw new HostedImportError('invalid');
+    if (isElement(node) && node.localName === 'parsererror') throw new HostedImportError('invalid');
     for (let next = node.firstChild; next; next = next.nextSibling) visit(next, depth + 1);
   };
   visit(root, 0);
@@ -162,17 +167,17 @@ function chapterDom(
   }
   const visit = (source: Node, parent: Element) => {
     if (source.nodeType === 3 || source.nodeType === 4) {
-      parent.append(scratch.createTextNode(source.nodeValue ?? ''));
+      parent.appendChild(scratch.createTextNode(source.nodeValue ?? ''));
       return;
     }
-    if (source.nodeType !== 1) return;
-    const element = source as Element;
+    if (!isElement(source)) return;
+    const element = source;
     const tag = element.localName;
     if (mediaTags.has(tag)) {
       notices.add('media', tag);
       const alt =
         element.getAttribute('alt') || element.getAttribute('aria-label') || child(element, 'title')?.textContent;
-      if (alt) parent.append(scratch.createTextNode(alt));
+      if (alt) parent.appendChild(scratch.createTextNode(alt));
       return;
     }
     if (omittedTags.has(tag)) {
@@ -197,9 +202,9 @@ function chapterDom(
       target.setAttribute('data-ruby-reading', reading);
       language(target);
       for (let next = element.firstChild; next; next = next.nextSibling) {
-        if (next.nodeType !== 1 || !['rt', 'rp', 'rtc'].includes((next as Element).localName)) visit(next, target);
+        if (!isElement(next) || !['rt', 'rp', 'rtc'].includes(next.localName)) visit(next, target);
       }
-      parent.append(target);
+      parent.appendChild(target);
       return;
     }
     if (tag === 'a') {
@@ -208,7 +213,7 @@ function chapterDom(
       if (label && noteLabels.has(label) && typeTokens(element).includes('noteref')) {
         const target = scratch.createElement('sup');
         target.setAttribute('data-footnote-reference', label);
-        parent.append(target);
+        parent.appendChild(target);
         return;
       }
       const usable = importHref(href);
@@ -221,7 +226,7 @@ function chapterDom(
       target.setAttribute('href', usable);
       language(target);
       children(target);
-      parent.append(target);
+      parent.appendChild(target);
       return;
     }
     const id = element.getAttribute('id');
@@ -243,14 +248,14 @@ function chapterDom(
         if (Number.isSafeInteger(start) && start > 1) target.setAttribute('start', String(start));
       }
       children(target);
-      parent.append(target);
+      parent.appendChild(target);
     } else {
       notices.add('markup', tag);
       children(parent);
     }
   };
   for (let next = body.firstChild; next; next = next.nextSibling) visit(next, root);
-  root.append(...notes);
+  for (const note of notes) root.appendChild(note);
   return root;
 }
 

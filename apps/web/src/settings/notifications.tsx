@@ -118,6 +118,7 @@ export function NotificationsCard({
   action,
   initialFailed = false,
   focusKind,
+  onOpenWatches,
   onVersionChange,
   io,
 }: {
@@ -127,6 +128,7 @@ export function NotificationsCard({
   action: string;
   initialFailed?: boolean;
   focusKind?: NotificationPreferenceKind | undefined;
+  onOpenWatches?: ((event: MouseEvent<HTMLAnchorElement>) => void) | undefined;
   onVersionChange: (version: number) => void;
   io?: NotificationEditorIO;
 }) {
@@ -308,7 +310,7 @@ export function NotificationsCard({
       </ContentSectionHeader>
       <ContentSectionBody className="min-w-0 space-y-4">
         <div ref={focusRoot} role="group" aria-label={m.settings_notifications_heading()} className="space-y-4">
-          <WatchNotificationGuide />
+          <WatchNotificationGuide onOpenWatches={onOpenWatches} />
           <FieldGroup>
             <div className="flex flex-col gap-3">
               {Object.entries(state.draft).map(([kind, checked]) => {

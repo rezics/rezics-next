@@ -2,9 +2,11 @@ import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { pickText } from '@rezics/composition';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../../../paraglide/messages.js';
+import { getLocale, isLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/load-subject';
 import { catalogueEntries } from '../../catalogue/catalogue-entry';
 import { CandidateValue } from '../scalar-value';
@@ -23,18 +25,18 @@ import {
 } from './index';
 
 const actionClass =
-  'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere] text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const linkClass =
-  'inline-flex max-w-full items-center whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex min-h-11 max-w-full items-center whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const selectClass =
-  'h-auto min-h-7 data-[size=default]:h-auto data-[size=sm]:h-auto data-[size=sm]:min-h-6 w-full min-w-0 max-w-full whitespace-normal *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:whitespace-normal [overflow-wrap:anywhere]';
+  'h-auto min-h-11 data-[size=default]:h-auto data-[size=sm]:h-auto data-[size=sm]:min-h-11 w-full min-w-0 max-w-full whitespace-normal *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:whitespace-normal [overflow-wrap:anywhere]';
 const selectItemClass =
   'min-w-0 whitespace-normal [&_[data-slot=select-item-text]]:whitespace-normal [&>span]:min-w-0 [&>span]:shrink [&>span]:whitespace-normal [overflow-wrap:anywhere]';
 
 export type { GraphBrowserTransport } from './index';
 
 function option(locale: string) {
-  return { locale: locale as never };
+  return { locale: isLocale(locale) ? locale : getLocale() };
 }
 
 function selectedKey(selection: GraphSelection | undefined) {
@@ -51,6 +53,7 @@ type ProjectedEdge = {
   relation: GraphRelation | undefined;
 };
 type GraphProjection = {
+  isolated: ProjectedNode[];
   nodes: ProjectedNode[];
   nodeById: Map<string, ProjectedNode>;
   relationById: Map<string, GraphRelation>;
@@ -70,7 +73,9 @@ export function projectGraph(read: Extract<GraphRead, { ok: true }>): GraphProje
     to: nodeById.get(edge.to),
     relation: relationById.get(edge.property),
   }));
+  const connected = new Set(edges.flatMap(({ edge }) => [edge.from, edge.to]));
   return {
+    isolated: nodes.filter((node) => !connected.has(node.id)),
     nodes,
     nodeById,
     relationById,
@@ -108,19 +113,20 @@ function NodeControl({
   id: string;
   onKeyDown?: ((event: KeyboardEvent<HTMLButtonElement>) => void) | undefined;
 }) {
+  if (!node) return <span className="text-muted-foreground">{nodeLabel(node, locale)}</span>;
   const key = `node:${id}`;
   const confirmed = selectionConfirmed && selected === key;
   return (
     <Button
       type="button"
-      variant={confirmed ? 'default' : 'outline'}
-      className={`${actionClass} w-full justify-start`}
+      variant={confirmed ? 'secondary' : 'ghost'}
+      className={`${actionClass} w-full scroll-mt-36 justify-start px-2 aria-pressed:ring-2 aria-pressed:ring-ring`}
       data-graph-selection={key}
       aria-pressed={confirmed}
       onClick={(event) => onSelect({ kind: 'node', id }, event.currentTarget)}
       onKeyDown={onKeyDown}
     >
-      <span className="min-w-0" dir="auto">
+      <span className="min-w-0 font-semibold" lang={node.summary.label?.language} dir="auto">
         {nodeLabel(node, locale)}
       </span>
     </Button>
@@ -129,25 +135,28 @@ function NodeControl({
 
 function EdgeControl({
   row,
+  onKeyDown,
   selected,
   selectionConfirmed,
   onSelect,
   locale,
 }: Omit<ExplorationProps, 'projection'> & {
   row: ProjectedEdge;
+  onKeyDown?: (event: KeyboardEvent<HTMLButtonElement>) => void;
 }) {
   const key = `edge:${row.edge.statement}`;
   const confirmed = selectionConfirmed && selected === key;
   return (
     <Button
       type="button"
-      variant={confirmed ? 'default' : 'outline'}
-      className={`${actionClass} w-full justify-start gap-2`}
+      variant={confirmed ? 'secondary' : 'ghost'}
+      className={`${actionClass} w-full scroll-mt-36 justify-start px-2 aria-pressed:ring-2 aria-pressed:ring-ring gap-2`}
       data-graph-selection={key}
       aria-pressed={confirmed}
+      onKeyDown={onKeyDown}
       onClick={(event) => onSelect({ kind: 'edge', ...row.edge }, event.currentTarget)}
     >
-      <span className="shrink-0 font-mono text-xs" aria-hidden="true">
+      <span className="hidden shrink-0 font-mono text-xs sm:inline" aria-hidden="true">
         {row.position + 1}
       </span>
       <span className="min-w-0" lang={row.relation?.label.lang ?? undefined} dir="auto">
@@ -165,50 +174,54 @@ function GraphList(props: ExplorationProps) {
   const o = option(locale);
   return (
     <div className="min-w-0 space-y-5">
-      <section aria-label={m.graph_explore_nodes({}, o)} className="space-y-2">
-        <h3 className="text-sm font-medium">{m.graph_explore_nodes({}, o)}</h3>
-        <ul className="grid min-w-0 gap-2 sm:grid-cols-2">
-          {projection.nodes.map((node) => (
-            <li key={node.id} className="min-w-0">
-              <NodeControl {...props} node={node} id={node.id} />
-            </li>
-          ))}
-        </ul>
-      </section>
-      <table className="w-full min-w-0 table-fixed border-collapse text-sm">
-        <caption className="pb-2 text-start font-medium">{m.graph_explore_list({}, o)}</caption>
-        <thead>
-          <tr>
-            <th scope="col" className="border-b p-2 text-start">
-              {m.graph_explore_from({}, o)}
-            </th>
-            <th scope="col" className="border-b p-2 text-start">
-              {m.graph_explore_relation({}, o)}
-            </th>
-            <th scope="col" className="border-b p-2 text-start">
-              {m.graph_explore_to({}, o)}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {projection.edges.map((row) => (
-            <tr
-              key={row.edge.statement}
-              className={selectionConfirmed && selected === `edge:${row.edge.statement}` ? 'bg-muted' : undefined}
-            >
-              <td className="border-b px-1 py-2 align-top">
-                <NodeControl {...props} node={row.from} id={row.edge.from} />
-              </td>
-              <td className="border-b px-1 py-2 align-top">
-                <EdgeControl {...props} row={row} />
-              </td>
-              <td className="border-b px-1 py-2 align-top">
-                <NodeControl {...props} node={row.to} id={row.edge.to} />
-              </td>
+      {projection.isolated.length > 0 && (
+        <section aria-label={m.graph_explore_nodes({}, o)} className="space-y-2">
+          <h3 className="text-sm font-medium">{m.graph_explore_nodes({}, o)}</h3>
+          <ul className="grid min-w-0 gap-2 sm:grid-cols-2">
+            {projection.isolated.map((node) => (
+              <li key={node.id} className="min-w-0">
+                <NodeControl {...props} node={node} id={node.id} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {!!projection.edges.length && (
+        <table className="w-full min-w-0 table-fixed border-collapse text-sm max-sm:[&_button]:px-1 max-sm:[&_td]:px-0">
+          <caption className="sr-only">{m.graph_explore_list({}, o)}</caption>
+          <thead>
+            <tr>
+              <th scope="col" className="border-b px-1 py-2 text-start font-medium text-muted-foreground sm:px-3">
+                {m.graph_explore_from({}, o)}
+              </th>
+              <th scope="col" className="border-b px-1 py-2 text-start font-medium text-muted-foreground sm:px-3">
+                {m.graph_explore_relation({}, o)}
+              </th>
+              <th scope="col" className="border-b px-1 py-2 text-start font-medium text-muted-foreground sm:px-3">
+                {m.graph_explore_to({}, o)}
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {projection.edges.map((row) => (
+              <tr
+                key={row.edge.statement}
+                className={selectionConfirmed && selected === `edge:${row.edge.statement}` ? 'bg-muted' : undefined}
+              >
+                <td className="border-b px-1 py-2 align-top">
+                  <NodeControl {...props} node={row.from} id={row.edge.from} />
+                </td>
+                <td className="border-b px-1 py-2 align-top">
+                  <EdgeControl {...props} row={row} />
+                </td>
+                <td className="border-b px-1 py-2 align-top">
+                  <NodeControl {...props} node={row.to} id={row.edge.to} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }
@@ -223,6 +236,16 @@ function GraphDiagram(props: ExplorationProps & { visible: boolean }) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const nodeRefs = useRef(new Map<string, HTMLDivElement>());
   const edgeRefs = useRef(new Map<string, HTMLDivElement>());
+  const [tracing, setTracing] = useState('');
+  useEffect(() => {
+    if (!visible) setTracing('');
+  }, [visible]);
+  const trace = visible && tracing ? tracing : selectionConfirmed ? selected : '';
+  const highlighted = new Set<string>();
+  for (const { edge } of projection.edges) {
+    const keys = [`edge:${edge.statement}`, `node:${edge.from}`, `node:${edge.to}`];
+    if (keys.includes(trace)) for (const key of keys) highlighted.add(key);
+  }
   const [paths, setPaths] = useState<DiagramPath[]>([]);
   useEffect(() => {
     if (!visible) return;
@@ -240,11 +263,12 @@ function GraphDiagram(props: ExplorationProps & { visible: boolean }) {
           const control = edges.get(edge.statement);
           // Concealed or omitted endpoints have no invented connection geometry.
           if (!from || !to || !control) return [];
-          const x1 = from.right - origin.left;
+          const reverse = from.left > control.left;
+          const x1 = (reverse ? from.left : from.right) - origin.left;
           const y1 = from.top + from.height / 2 - origin.top;
-          const x2 = to.right - origin.left;
+          const x2 = (reverse ? to.left : to.right) - origin.left;
           const y2 = to.top + to.height / 2 - origin.top;
-          const x = control.left - origin.left;
+          const x = (reverse ? control.right : control.left) - origin.left;
           const y = control.top + control.height / 2 - origin.top;
           const middle = (x1 + x) / 2;
           return [
@@ -266,6 +290,13 @@ function GraphDiagram(props: ExplorationProps & { visible: boolean }) {
   }, [projection, visible]);
 
   function move(event: KeyboardEvent<HTMLButtonElement>, node: ProjectedNode) {
+    if (event.key === 'ArrowRight') {
+      const connection = projection.edges.find(({ edge }) => edge.from === node.id || edge.to === node.id);
+      if (!connection) return;
+      event.preventDefault();
+      edgeRefs.current.get(connection.edge.statement)?.querySelector('button')?.focus();
+      return;
+    }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     event.preventDefault();
     const offset = event.key === 'ArrowDown' ? 1 : -1;
@@ -274,12 +305,38 @@ function GraphDiagram(props: ExplorationProps & { visible: boolean }) {
     target?.focus();
     onSelect({ kind: 'node', id: next.id }, target);
   }
+  function follow(event: KeyboardEvent<HTMLButtonElement>, row: ProjectedEdge) {
+    const { key } = event;
+    if (key === 'ArrowLeft' || key === 'ArrowRight') {
+      event.preventDefault();
+      nodeRefs.current
+        .get(key === 'ArrowLeft' ? row.edge.from : row.edge.to)
+        ?.querySelector('button')
+        ?.focus();
+    } else if (key === 'ArrowDown' || key === 'ArrowUp') {
+      event.preventDefault();
+      const count = projection.edges.length;
+      const next = projection.edges[(row.position + (key === 'ArrowDown' ? 1 : -1) + count) % count]!;
+      edgeRefs.current.get(next.edge.statement)?.querySelector('button')?.focus();
+    }
+  }
+
   return (
     <section aria-label={m.graph_explore_diagram({}, o)} className="min-w-0 space-y-3">
-      <p className="text-sm text-muted-foreground">{m.graph_explore_diagram_help({}, o)}</p>
+      <p className="text-sm text-muted-foreground">
+        {m.graph_explore_diagram_help({}, o)} {m.rw_relations_trace_help({}, o)}
+      </p>
       <div
         ref={canvasRef}
-        className="relative grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-x-10"
+        onFocus={(event) => setTracing(event.target.dataset.graphSelection ?? '')}
+        onBlur={() => setTracing('')}
+        onPointerOver={(event) => {
+          const target = event.target;
+          if (target instanceof Element)
+            setTracing(target.closest<HTMLElement>('[data-graph-selection]')?.dataset.graphSelection ?? '');
+        }}
+        onPointerLeave={() => setTracing('')}
+        className="relative grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-start gap-x-12 sm:gap-x-24"
       >
         <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full">
           <defs>
@@ -298,21 +355,27 @@ function GraphDiagram(props: ExplorationProps & { visible: boolean }) {
           {paths.map((path) => (
             <g
               key={path.statement}
+              data-graph-path={path.statement}
+              data-traced={highlighted.has(`edge:${path.statement}`) || undefined}
               className={
-                selectionConfirmed && selected === `edge:${path.statement}` ? 'text-primary' : 'text-muted-foreground'
+                highlighted.has(`edge:${path.statement}`)
+                  ? 'text-primary'
+                  : highlighted.size
+                    ? 'text-muted-foreground opacity-20'
+                    : 'text-muted-foreground'
               }
             >
               <path
                 d={path.from}
                 fill="none"
                 stroke="currentColor"
-                strokeWidth={selectionConfirmed && selected === `edge:${path.statement}` ? 2.5 : 1}
+                strokeWidth={highlighted.has(`edge:${path.statement}`) ? 2.5 : 1}
               />
               <path
                 d={path.to}
                 fill="none"
                 stroke="currentColor"
-                strokeWidth={selectionConfirmed && selected === `edge:${path.statement}` ? 2.5 : 1}
+                strokeWidth={highlighted.has(`edge:${path.statement}`) ? 2.5 : 1}
                 markerEnd={`url(#${marker})`}
               />
             </g>
@@ -327,7 +390,8 @@ function GraphDiagram(props: ExplorationProps & { visible: boolean }) {
                 if (element) nodeRefs.current.set(node.id, element);
                 else nodeRefs.current.delete(node.id);
               }}
-              className="min-w-0 bg-background"
+              data-traced={highlighted.has(`node:${node.id}`) || undefined}
+              className="min-w-0 rounded-md bg-muted/40 data-traced:bg-muted data-traced:ring-1 data-traced:ring-primary"
             >
               <NodeControl {...props} node={node} id={node.id} onKeyDown={(event) => move(event, node)} />
             </div>
@@ -342,10 +406,11 @@ function GraphDiagram(props: ExplorationProps & { visible: boolean }) {
                 if (element) edgeRefs.current.set(row.edge.statement, element);
                 else edgeRefs.current.delete(row.edge.statement);
               }}
-              className="min-w-0 space-y-1 bg-background"
+              data-traced={highlighted.has(`edge:${row.edge.statement}`) || undefined}
+              className="min-w-0 space-y-1 rounded-md data-traced:bg-muted data-traced:ring-1 data-traced:ring-primary"
             >
-              <EdgeControl {...props} row={row} />
-              <p className="text-xs text-muted-foreground">
+              <EdgeControl {...props} row={row} onKeyDown={(event) => follow(event, row)} />
+              <p className="px-2 pb-2 text-xs text-muted-foreground">
                 <span>{nodeLabel(row.from, locale)}</span>
                 <span aria-hidden="true"> → </span>
                 <span className="sr-only"> {m.graph_explore_to({}, o)} </span>
@@ -920,6 +985,7 @@ export function GraphBrowserPage({
   const depthId = useId();
   const workspaceId = useId();
   const inspectorId = useId();
+  const lastSelection = useRef<HTMLElement | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'diagram'>('list');
   const failureRef = useRef<HTMLParagraphElement>(null);
   const relationRef = useRef<HTMLButtonElement>(null);
@@ -992,8 +1058,8 @@ export function GraphBrowserPage({
       status: 'pending',
       kind: record.kind,
       requestId,
-      read: retainRead,
-      readRevision: retainRead ? previous.readRevision : 0,
+      read: record.kind === 'filter' && previous.source === record.source ? previous.read : retainRead,
+      readRevision: previous.readRevision,
       record,
       awaitingRoute,
       localOnly,
@@ -1092,6 +1158,7 @@ export function GraphBrowserPage({
     current.source === source && (current.routeKey === propsRouteKey || !!current.awaitingRoute || !!current.localOnly);
   const active = stateMatchesRoute ? current : undefined;
   const status = active?.status === 'idle' ? 'pending' : (active?.status ?? 'pending');
+  useLoadingFeedback(status === 'pending' && !!active && active.kind !== 'initial');
   const activeRoute = active?.route ?? route;
   const baseRead = active?.read;
   const keepDetail = active?.status === 'success' || active?.kind === 'expansion';
@@ -1103,6 +1170,7 @@ export function GraphBrowserPage({
   const selection = requestedSelection(activeRoute);
   const selected = selectedKey(selection);
   const selectionConfirmed = active?.status === 'success' && !!selection;
+  const applying = status === 'pending' && active?.kind === 'filter';
   const title = pickText(read?.public.subject.labels ?? {}, locale);
   const origin = subjectHref({ id, label: title.text }, locale);
   const returnTo =
@@ -1117,6 +1185,13 @@ export function GraphBrowserPage({
         returnTo,
       })
     : null;
+  const combinedProperty =
+    read && read.query.property.length > 1
+      ? {
+          value: read.query.property.join(','),
+          label: read.query.property.map((key) => relationLabel(projection!.relationById.get(key), locale)).join(' · '),
+        }
+      : undefined;
   const error = active?.status === 'failure' ? active.failure : undefined;
   const failed =
     error?.reason === 'denied'
@@ -1160,17 +1235,35 @@ export function GraphBrowserPage({
           ? { kind: 'selection', key: selectedKey(nextSelection) }
           : { kind: 'relation' }
         : { kind: 'relation' };
-    const activeElement = pageRef.current?.ownerDocument.activeElement as HTMLElement | null | undefined;
+    const activeElement = pageRef.current?.ownerDocument.activeElement;
     runRecord(makeRecord(routeTarget, kind, extra), shouldNavigate, !onNavigate, {
       destination,
-      opener: opener ?? activeElement ?? null,
+      opener: opener ?? (activeElement instanceof HTMLElement ? activeElement : null),
     });
     if (shouldNavigate) void onNavigate?.(routeTarget);
   }
 
   function select(next: GraphSelection, opener?: HTMLElement | null) {
     if (!read) return;
+    lastSelection.current = opener ?? null;
     request(routeForSelection(read.query, next), 'selection', {}, true, opener);
+  }
+
+  function visibleSelection(key: string) {
+    return (
+      [...(pageRef.current?.querySelectorAll<HTMLButtonElement>('[data-graph-selection]') ?? [])].find(
+        (button) => button.dataset.graphSelection === key && !button.closest('[hidden]'),
+      ) ?? null
+    );
+  }
+
+  function returnToSelection() {
+    const opener = lastSelection.current;
+    const target =
+      opener?.isConnected && opener.dataset.graphSelection === selected && !opener.closest('[hidden]')
+        ? opener
+        : visibleSelection(selected);
+    (target ?? relationRef.current)?.focus();
   }
 
   function retry(opener: HTMLElement) {
@@ -1206,9 +1299,9 @@ export function GraphBrowserPage({
     const { destination } = intent;
     if (destination.kind === 'selection') {
       target =
-        [...(pageRef.current?.querySelectorAll<HTMLButtonElement>('[data-graph-selection]') ?? [])].find(
-          (button) => button.dataset.graphSelection === destination.key && isCurrentVisibleTarget(button),
-        ) ?? null;
+        isCurrentVisibleTarget(intent.opener) && intent.opener.dataset.graphSelection === destination.key
+          ? intent.opener
+          : visibleSelection(destination.key);
     } else if (isCurrentVisibleTarget(relationRef.current)) target = relationRef.current;
     if (!target && isCurrentVisibleTarget(detailHeadingRef.current)) target = detailHeadingRef.current;
     if (!target && isCurrentVisibleTarget(relationRef.current)) target = relationRef.current;
@@ -1221,19 +1314,44 @@ export function GraphBrowserPage({
       className="mx-auto w-full min-w-0 max-w-5xl space-y-6 [overflow-wrap:anywhere]"
       aria-busy={status === 'pending'}
     >
-      <ViewHeading label={m.graph_explore_title({}, o)} headingClassName="font-sans" />
-      <p role="status" className="max-w-prose text-sm text-muted-foreground">
-        {m.graph_public_scope({}, o)}
-      </p>
+      <header className="space-y-1">
+        <a className={`${linkClass} gap-2 text-sm font-medium`} href={publicReturnHref ?? origin.href}>
+          <span aria-hidden="true">←</span>
+          {publicReturnHref ? m.graph_public_return({}, o) : m.graph_explore_return({}, o)}
+        </a>
+        <ViewHeading
+          label={m.graph_explore_title({}, o)}
+          count={
+            title.text && (
+              <bdi lang={title.lang ?? undefined} className="min-w-0 text-lg font-medium">
+                {title.text}
+              </bdi>
+            )
+          }
+        />
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.graph_public_scope({}, o)}
+        </p>
+      </header>
       {addressLimit && (
         <p role="status" className="max-w-prose text-sm text-muted-foreground">
           {m.graph_public_address_limit({}, o)}
         </p>
       )}
-      <p className="max-w-prose text-muted-foreground">{m.graph_explore_intro({}, o)}</p>
-      {status === 'pending' && <p role="status">{m.graph_explore_loading({}, o)}</p>}
+      {status === 'pending' && (
+        <p role="status" className={read ? 'sr-only' : 'text-sm text-muted-foreground'}>
+          {m.graph_explore_loading({}, o)}
+        </p>
+      )}
+      {status === 'pending' && !read && (
+        <div aria-hidden="true" className="space-y-4 motion-safe:animate-pulse">
+          <div className="h-11 bg-muted" />
+          <div className="h-5 w-3/4 bg-muted" />
+          <div className="h-5 w-2/3 bg-muted" />
+        </div>
+      )}
       {error && (
-        <div className="space-y-3 rounded-lg border p-4">
+        <div className="space-y-3 border-s-2 border-destructive ps-4">
           <p ref={failureRef} role="alert" tabIndex={-1}>
             {failed}
           </p>
@@ -1244,112 +1362,133 @@ export function GraphBrowserPage({
       )}
       {read && (
         <div className="space-y-6">
-          <form
-            key={active?.readRevision ?? 0}
-            className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const form = new FormData(event.currentTarget);
-              const submitter = (event.nativeEvent as SubmitEvent).submitter;
-              const activeElement = event.currentTarget.ownerDocument.activeElement as HTMLElement | null;
-              request(
-                {
-                  property: String(form.get('property') ?? ''),
-                  direction: String(form.get('direction') ?? 'both'),
-                  depth: Number(form.get('depth') ?? 1),
-                },
-                'filter',
-                {},
-                true,
-                submitter ?? activeElement,
-              );
-            }}
-          >
-            <Field className="min-w-0">
-              <FieldLabel htmlFor={relationId}>{m.graph_explore_relation({}, o)}</FieldLabel>
-              <SharedSelect.Select
-                name="property"
-                defaultValue={read.query.property[0] ?? read.relations[0]?.id ?? null}
-                items={read.relations.map((relation) => ({
-                  value: relation.id,
-                  label: `${relationLabel(relation, locale)}${relation.inverse?.text ? ` / ${relation.inverse.text}` : ''}`,
-                }))}
-              >
-                <SharedSelect.SelectTrigger id={relationId} ref={relationRef} className={selectClass}>
-                  <SharedSelect.SelectValue />
-                </SharedSelect.SelectTrigger>
-                <SharedSelect.SelectContent>
-                  <SharedSelect.SelectGroup>
-                    {read.relations.map((relation) => (
-                      <SharedSelect.SelectItem className={selectItemClass} key={relation.id} value={relation.id}>
-                        {relationLabel(relation, locale)}
-                        {relation.inverse?.text ? ` / ${relation.inverse.text}` : ''}
+          {read.relations.length > 0 && (
+            <form
+              key={active?.readRevision ?? 0}
+              className="grid min-w-0 grid-cols-2 items-end gap-3 border-y py-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] max-lg:[&>*:first-child]:col-span-2 max-lg:[&>button]:col-span-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (applying) return;
+                const form = new FormData(event.currentTarget);
+
+                request(
+                  {
+                    property: String(form.get('property') ?? ''),
+                    direction: String(form.get('direction') ?? 'both'),
+                    depth: Number(form.get('depth') ?? 1),
+                  },
+                  'filter',
+                  {},
+                  true,
+                  event.currentTarget.querySelector<HTMLButtonElement>('button[type="submit"]'),
+                );
+              }}
+            >
+              <Field className="min-w-0">
+                <FieldLabel htmlFor={relationId}>{m.graph_explore_relation({}, o)}</FieldLabel>
+                <SharedSelect.Select
+                  name="property"
+                  defaultValue={combinedProperty?.value ?? read.query.property[0] ?? read.relations[0]?.id ?? null}
+                  items={[
+                    ...(combinedProperty ? [combinedProperty] : []),
+                    ...read.relations.map((relation) => ({
+                      value: relation.id,
+                      label: `${relationLabel(relation, locale)}${relation.inverse?.text ? ` / ${relation.inverse.text}` : ''}`,
+                    })),
+                  ]}
+                >
+                  <SharedSelect.SelectTrigger id={relationId} ref={relationRef} className={selectClass}>
+                    <SharedSelect.SelectValue />
+                  </SharedSelect.SelectTrigger>
+                  <SharedSelect.SelectContent>
+                    <SharedSelect.SelectGroup>
+                      {combinedProperty && (
+                        <SharedSelect.SelectItem className={selectItemClass} value={combinedProperty.value}>
+                          {combinedProperty.label}
+                        </SharedSelect.SelectItem>
+                      )}
+                      {read.relations.map((relation) => (
+                        <SharedSelect.SelectItem className={selectItemClass} key={relation.id} value={relation.id}>
+                          {relationLabel(relation, locale)}
+                          {relation.inverse?.text ? ` / ${relation.inverse.text}` : ''}
+                        </SharedSelect.SelectItem>
+                      ))}
+                    </SharedSelect.SelectGroup>
+                  </SharedSelect.SelectContent>
+                </SharedSelect.Select>
+              </Field>
+              <Field className="min-w-0">
+                <FieldLabel htmlFor={directionId}>{m.graph_explore_direction({}, o)}</FieldLabel>
+                <SharedSelect.Select
+                  name="direction"
+                  defaultValue={read.query.direction}
+                  items={[
+                    { value: 'both', label: m.graph_explore_both({}, o) },
+                    { value: 'out', label: m.graph_explore_out({}, o) },
+                    { value: 'in', label: m.graph_explore_in({}, o) },
+                  ]}
+                >
+                  <SharedSelect.SelectTrigger id={directionId} className={selectClass}>
+                    <SharedSelect.SelectValue />
+                  </SharedSelect.SelectTrigger>
+                  <SharedSelect.SelectContent>
+                    <SharedSelect.SelectGroup>
+                      <SharedSelect.SelectItem className={selectItemClass} value="both">
+                        {m.graph_explore_both({}, o)}
                       </SharedSelect.SelectItem>
-                    ))}
-                  </SharedSelect.SelectGroup>
-                </SharedSelect.SelectContent>
-              </SharedSelect.Select>
-            </Field>
-            <Field className="min-w-0">
-              <FieldLabel htmlFor={directionId}>{m.graph_explore_direction({}, o)}</FieldLabel>
-              <SharedSelect.Select
-                name="direction"
-                defaultValue={read.query.direction}
-                items={[
-                  { value: 'both', label: m.graph_explore_both({}, o) },
-                  { value: 'out', label: m.graph_explore_out({}, o) },
-                  { value: 'in', label: m.graph_explore_in({}, o) },
-                ]}
-              >
-                <SharedSelect.SelectTrigger id={directionId} className={selectClass}>
-                  <SharedSelect.SelectValue />
-                </SharedSelect.SelectTrigger>
-                <SharedSelect.SelectContent>
-                  <SharedSelect.SelectGroup>
-                    <SharedSelect.SelectItem className={selectItemClass} value="both">
-                      {m.graph_explore_both({}, o)}
-                    </SharedSelect.SelectItem>
-                    <SharedSelect.SelectItem className={selectItemClass} value="out">
-                      {m.graph_explore_out({}, o)}
-                    </SharedSelect.SelectItem>
-                    <SharedSelect.SelectItem className={selectItemClass} value="in">
-                      {m.graph_explore_in({}, o)}
-                    </SharedSelect.SelectItem>
-                  </SharedSelect.SelectGroup>
-                </SharedSelect.SelectContent>
-              </SharedSelect.Select>
-            </Field>
-            <Field className="min-w-0">
-              <FieldLabel htmlFor={depthId}>{m.graph_explore_depth({}, o)}</FieldLabel>
-              <SharedSelect.Select
-                name="depth"
-                defaultValue={String(read.query.depth)}
-                items={[
-                  { value: '1', label: m.graph_explore_depth1({}, o) },
-                  { value: '2', label: m.graph_explore_depth2({}, o) },
-                ]}
-              >
-                <SharedSelect.SelectTrigger id={depthId} className={selectClass}>
-                  <SharedSelect.SelectValue />
-                </SharedSelect.SelectTrigger>
-                <SharedSelect.SelectContent>
-                  <SharedSelect.SelectGroup>
-                    <SharedSelect.SelectItem className={selectItemClass} value="1">
-                      {m.graph_explore_depth1({}, o)}
-                    </SharedSelect.SelectItem>
-                    <SharedSelect.SelectItem className={selectItemClass} value="2">
-                      {m.graph_explore_depth2({}, o)}
-                    </SharedSelect.SelectItem>
-                  </SharedSelect.SelectGroup>
-                </SharedSelect.SelectContent>
-              </SharedSelect.Select>
-            </Field>
-            <Button type="submit" className={actionClass}>
-              {m.graph_explore_apply({}, o)}
-            </Button>
-          </form>
+                      <SharedSelect.SelectItem className={selectItemClass} value="out">
+                        {m.graph_explore_out({}, o)}
+                      </SharedSelect.SelectItem>
+                      <SharedSelect.SelectItem className={selectItemClass} value="in">
+                        {m.graph_explore_in({}, o)}
+                      </SharedSelect.SelectItem>
+                    </SharedSelect.SelectGroup>
+                  </SharedSelect.SelectContent>
+                </SharedSelect.Select>
+              </Field>
+              <Field className="min-w-0">
+                <FieldLabel htmlFor={depthId}>{m.graph_explore_depth({}, o)}</FieldLabel>
+                <SharedSelect.Select
+                  name="depth"
+                  defaultValue={String(read.query.depth)}
+                  items={[
+                    { value: '1', label: m.graph_explore_depth1({}, o) },
+                    { value: '2', label: m.graph_explore_depth2({}, o) },
+                  ]}
+                >
+                  <SharedSelect.SelectTrigger id={depthId} className={selectClass}>
+                    <SharedSelect.SelectValue />
+                  </SharedSelect.SelectTrigger>
+                  <SharedSelect.SelectContent>
+                    <SharedSelect.SelectGroup>
+                      <SharedSelect.SelectItem className={selectItemClass} value="1">
+                        {m.graph_explore_depth1({}, o)}
+                      </SharedSelect.SelectItem>
+                      <SharedSelect.SelectItem className={selectItemClass} value="2">
+                        {m.graph_explore_depth2({}, o)}
+                      </SharedSelect.SelectItem>
+                    </SharedSelect.SelectGroup>
+                  </SharedSelect.SelectContent>
+                </SharedSelect.Select>
+              </Field>
+              <Button type="submit" aria-disabled={applying} className={actionClass}>
+                {m.graph_explore_apply({}, o)}
+              </Button>
+            </form>
+          )}
+          {applying && (
+            <p className="text-sm text-muted-foreground">
+              {read.query.property.map((key) => relationLabel(projection!.relationById.get(key), locale)).join(' · ')} ·{' '}
+              {read.query.direction === 'both'
+                ? m.graph_explore_both({}, o)
+                : read.query.direction === 'out'
+                  ? m.graph_explore_out({}, o)
+                  : m.graph_explore_in({}, o)}{' '}
+              · {read.query.depth === 1 ? m.graph_explore_depth1({}, o) : m.graph_explore_depth2({}, o)}
+            </p>
+          )}
           {!read.relations.length && <p>{m.graph_explore_no_relation({}, o)}</p>}
-          {read.graph.edges.length === 0 && (
+          {read.relations.length > 0 && read.graph.edges.length === 0 && (
             <p role="status">
               {read.graph.truncated.length ? m.graph_explore_sparse({}, o) : m.graph_explore_empty({}, o)}
             </p>
@@ -1357,90 +1496,108 @@ export function GraphBrowserPage({
           {read.graph.truncated.length > 0 && (
             <p role="status">{m.graph_explore_incomplete({ limit: String(GRAPH_LIMIT) }, o)}</p>
           )}
-          <div className="flex min-w-0 flex-wrap gap-2" role="group" aria-label={m.graph_explore_view({}, o)}>
-            <Button
-              type="button"
-              variant={viewMode === 'list' ? 'default' : 'outline'}
-              className={actionClass}
-              aria-pressed={viewMode === 'list'}
-              aria-controls={workspaceId}
-              onClick={() => setViewMode('list')}
-            >
-              {m.graph_explore_list({}, o)}
-            </Button>
-            <Button
-              type="button"
-              variant={viewMode === 'diagram' ? 'default' : 'outline'}
-              className={actionClass}
-              aria-pressed={viewMode === 'diagram'}
-              aria-controls={workspaceId}
-              onClick={() => setViewMode('diagram')}
-            >
-              {m.graph_explore_diagram({}, o)}
-            </Button>
-          </div>
-          <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
-            <div id={workspaceId} className="min-w-0 space-y-4">
-              <Button
-                type="button"
-                variant="link"
-                className={actionClass}
-                aria-controls={inspectorId}
-                onClick={() => detailHeadingRef.current?.focus()}
+          {!!(read.graph.nodes.length || read.graph.edges.length) && (
+            <>
+              <div
+                className="sticky top-0 z-10 flex min-w-0 flex-wrap items-center gap-1 border-b bg-background py-1"
+                role="group"
+                aria-label={m.graph_explore_view({}, o)}
               >
-                {m.graph_explore_inspect({}, o)}
-              </Button>
-              <div hidden={viewMode !== 'list'}>
-                <GraphList
-                  projection={projection!}
-                  selected={selected}
-                  selectionConfirmed={selectionConfirmed}
-                  onSelect={select}
-                  locale={locale}
-                />
+                <Button
+                  type="button"
+                  variant={viewMode === 'list' ? 'default' : 'outline'}
+                  className={actionClass}
+                  aria-pressed={viewMode === 'list'}
+                  aria-controls={workspaceId}
+                  onClick={() => setViewMode('list')}
+                >
+                  {m.graph_explore_list({}, o)}
+                </Button>
+                <Button
+                  type="button"
+                  variant={viewMode === 'diagram' ? 'default' : 'outline'}
+                  className={actionClass}
+                  aria-pressed={viewMode === 'diagram'}
+                  aria-controls={workspaceId}
+                  onClick={() => setViewMode('diagram')}
+                >
+                  {m.graph_explore_diagram({}, o)}
+                </Button>
+                <Button
+                  type="button"
+                  variant="link"
+                  className={`${actionClass} ms-auto`}
+                  aria-controls={inspectorId}
+                  onClick={() => detailHeadingRef.current?.focus()}
+                >
+                  {m.graph_explore_inspect({}, o)}
+                </Button>
               </div>
-              <div hidden={viewMode !== 'diagram'}>
-                <GraphDiagram
-                  projection={projection!}
-                  selected={selected}
-                  selectionConfirmed={selectionConfirmed}
-                  onSelect={select}
-                  locale={locale}
-                  visible={viewMode === 'diagram'}
-                />
+              <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
+                <div inert={!!applying} id={workspaceId} className="min-w-0 space-y-4">
+                  <div hidden={viewMode !== 'list'}>
+                    <GraphList
+                      projection={projection!}
+                      selected={selected}
+                      selectionConfirmed={selectionConfirmed}
+                      onSelect={select}
+                      locale={locale}
+                    />
+                  </div>
+                  <div hidden={viewMode !== 'diagram'}>
+                    <GraphDiagram
+                      projection={projection!}
+                      selected={selected}
+                      selectionConfirmed={selectionConfirmed}
+                      onSelect={select}
+                      locale={locale}
+                      visible={viewMode === 'diagram'}
+                    />
+                  </div>
+                </div>
+                <section
+                  className="min-w-0 self-start space-y-4 border-t border-border pt-4 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:border-s lg:border-t-0 lg:px-5 lg:pt-0"
+                  aria-labelledby={inspectorId}
+                  aria-live="polite"
+                >
+                  <h2
+                    id={inspectorId}
+                    ref={detailHeadingRef}
+                    tabIndex={-1}
+                    className="scroll-mt-36 font-sans text-xl font-semibold"
+                  >
+                    {m.graph_explore_inspect({}, o)}
+                  </h2>
+                  {selectionConfirmed && (
+                    <Button type="button" variant="link" className={`${actionClass} px-0`} onClick={returnToSelection}>
+                      {m.rw_relations_back_selection({}, o)}
+                    </Button>
+                  )}
+                  {read.detail ? (
+                    <>
+                      <GraphMeaning read={read} projection={projection!} selection={selection} locale={locale} />
+                      <GraphLinks
+                        detail={read.detail}
+                        projection={projection!}
+                        selection={selection}
+                        locale={locale}
+                        returnTo={returnTo}
+                        quotations={quotations}
+                      />
+                    </>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      {status === 'pending'
+                        ? m.graph_explore_loading({}, o)
+                        : selection
+                          ? m.graph_explore_unconfirmed({}, o)
+                          : m.graph_explore_select({}, o)}
+                    </p>
+                  )}
+                </section>
               </div>
-            </div>
-            <section
-              className="min-w-0 self-start space-y-4 border-t border-border pt-4 lg:sticky lg:top-4 lg:border-s lg:border-t-0 lg:ps-4 lg:pt-0"
-              aria-labelledby={inspectorId}
-              aria-live="polite"
-            >
-              <h2 id={inspectorId} ref={detailHeadingRef} tabIndex={-1} className="font-sans text-xl font-semibold">
-                {m.graph_explore_inspect({}, o)}
-              </h2>
-              {read.detail ? (
-                <>
-                  <GraphMeaning read={read} projection={projection!} selection={selection} locale={locale} />
-                  <GraphLinks
-                    detail={read.detail}
-                    projection={projection!}
-                    selection={selection}
-                    locale={locale}
-                    returnTo={returnTo}
-                    quotations={quotations}
-                  />
-                </>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {status === 'pending'
-                    ? m.graph_explore_loading({}, o)
-                    : selection
-                      ? m.graph_explore_unconfirmed({}, o)
-                      : m.graph_explore_select({}, o)}
-                </p>
-              )}
-            </section>
-          </div>
+            </>
+          )}
           {read.graph.truncated.length > 0 && (
             <GraphBranches
               branches={read.graph.truncated}
@@ -1453,16 +1610,6 @@ export function GraphBrowserPage({
             />
           )}
         </div>
-      )}
-      {!publicReturnHref && (
-        <a className={linkClass} href={origin.href}>
-          {m.graph_explore_return({}, o)}
-        </a>
-      )}
-      {publicReturnHref && (
-        <a className={linkClass} href={publicReturnHref}>
-          {m.graph_public_return({}, o)}
-        </a>
       )}
     </article>
   );

@@ -359,6 +359,13 @@ export const Proposed: Story = {
     const year = field.getByRole('textbox', { name: m.correction_year() });
     await userEvent.clear(year);
     await userEvent.type(year, '2025');
+    const sections = within(canvas.getByRole('navigation', { name: m.album_edit() }));
+    sections.getByRole('button', { name: m.album_credits_parts() }).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('heading', { name: m.album_credits_parts() })).toHaveFocus();
+    await userEvent.click(sections.getByRole('button', { name: m.album_facts() }));
+    await expect(canvas.getByRole('heading', { name: m.album_facts() })).toHaveFocus();
+    await expect(year).toHaveValue('2025');
     const submit = canvas.getByRole('button', { name: m.facts_submit() });
     const review = canvas.getByRole('button', { name: m.facts_review() });
     await expect(submit).toBeDisabled();
