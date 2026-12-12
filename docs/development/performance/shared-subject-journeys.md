@@ -164,6 +164,65 @@ for stage counts. To score, supply `--native-exit` with the recorded exit
 instead. The default output includes growth comparisons, failed positions and
 private and public costs. Require the exit and all slot proofs together.
 
+### Growing a private notebook around a public citation
+
+B `mxkwesn2-e6d6394f` used `cdb3143d4867` and an isolated mounted observer.
+The command exited zero. The transport failed on cleanup. The terminal receipt and
+a byte-identical recovery of the bound artifact established completion. The outer run
+cost 146.84 CPU seconds in 466.37 s with 6,241 MiB peak memory, including preparation.
+Do not charge that interval to a reader.
+
+All [602 original requests](models/private/mxkwesn2/notebook_slots.csv) completed
+correctly within 250 ms at 14.44 / 33.94 / 77.66 ms. This includes 553 reads,
+49 writes and 68 expected concealments. The [request groups](models/private/mxkwesn2/notebook_groups.csv)
+paid 9.85 s foreground service and 4.97 process CPU seconds, 25,945 application
+and 335 Auth submissions. Reweighting the previous A means predicted 11.8 s,
+8.46 CPU seconds, 25,628 and 307 respectively. The submission estimate missed by
+1.22% on the application alone. The CPU price did not transfer.
+[Whole-run counts](models/private/mxkwesn2/notebook_totals.csv) include 26,874
+application, 3,472 Auth, 1,445 worker and 431 diagnostic submissions. The native
+observation took 31.37 s including 18.28 s of setup. Worker time can overlap.
+
+Every one of [144 pairs](models/private/mxkwesn2/notebook_pairs.csv) in both orders
+added 32 submissions and two exact checks with the same single public body lookup.
+The citing minus plain differences were 8.79 / 15.38 / 27.27 ms. Keep the original
+citation, the selected public bytes and the last visibility decision. After withdrawal
+the very next exact access was denied in 3.58 / 3.10 ms and the citation was
+[redacted by 18.65 / 36.28 ms](models/private/mxkwesn2/notebook_withdrawal.csv).
+These serial clocks include intervening reads.
+
+The population fixture adds private rows with constraints active, then uses five
+mounted append commands and six private saves. A synthetic structural baseline
+cannot price thousands of individual edits. At visible limit one, outline still
+requests up to 129 child candidates. Only 65 were available at 64 siblings.
+For the other order hold siblings at 128. Each observation below returned 129
+candidates and paid 11 application submissions. Medians use three visits after a
+separate calibration. The [45 plan probes](models/private/mxkwesn2/notebook_plans.csv)
+replayed observed binds after each cell. Root buffers include descendants. A fresh
+custom plan cannot prove which prepared plan served an earlier request.
+
+| Retained revisions | Median outline ms | Outline blocks | Execution ms | Exact history rows |
+| ---: | ---: | ---: | ---: | ---: |
+| 64 | 5.363 | 670 | 0.386 | 2 |
+| 128 | 5.323 | 803 | 0.444 | 2 |
+| 512 | 6.376 | 1,601 | 1.008 | 2 |
+| 4,096 | 9.249 | 9,045 | 4.094 | 2 |
+
+The opposite order at 128 revisions gave 5.90, 5.94 and 5.82 ms for 128, 512 and
+4,096 siblings. At 4,096 of both, 5.76 ms and 535 blocks. Both 128/128 controls
+matter. History-dependent work can hide behind a fixed query count and zero
+sequential scans. Test an exact current-head lookup per placement while keeping
+the outer page limit after the joins. Reject lost titles, premature truncation,
+incorrect continuation or a similar slope on the new query.
+
+All [28 auxiliary actions](models/private/mxkwesn2/notebook_preparation.csv)
+completed. The small third account took 1,560 ms for deletion and 108 ms for
+Knowledge disposition with 21 pages including a replay and 62 units found. The
+surviving public bytes, detached authors and independent notebook remained correct.
+This covers neither erasure at the largest population nor the full site workflow.
+Reproduce with `python3 notebook_growth.py ARTIFACTS/j8-growth.json OUT`.
+Require the native receipt, teardown and deadlines in addition to capture coverage.
+
 ## Equal-rate interference around a shared Subject
 
 The [mounted schedule](../../../services/kernel/test/performance/shared-subject-http.test.ts)
