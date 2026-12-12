@@ -1,8 +1,7 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
-import { createSearchDriver } from './outcome-driver.ts';
-import { createDriverClient } from './support/driver-client.ts';
+import { createDriverClient, type DriverClient } from './support/driver-client.ts';
 import type { SearchDriver, HttpResponse } from '../../../../specs/search-driver.ts';
 import { createKernelRuntimeDefaults } from '../../src/composition/runtime-defaults.ts';
 import { composeSearchNativePorts } from '../../src/composition/search-native.ts';
@@ -22,15 +21,15 @@ function expectPreparation(response: HttpResponse, code = /^(index_not_ready|sem
 async function currentPage(
   driver: SearchDriver,
   body: Record<string, unknown>,
-  { waitMs = 60_000, retryMs = 100 } = {},
+  { waitMs = 60_000, retryMs = 100, recovery }: { waitMs?: number; retryMs?: number; recovery?: DriverClient } = {},
 ): Promise<HttpResponse> {
-  const deadline = Date.now() + waitMs;
+  const preparing = recoveryWindow(recovery, waitMs, Number(body.limit));
   do {
     const response = await driver.request('anonymous', 'POST', '/v1/subjects:search', body);
     if (response.status === 200) return response;
     expectPreparation(response);
     await Bun.sleep(retryMs);
-  } while (Date.now() < deadline);
+  } while (await preparing());
   throw new Error(
     `The default public Search journey did not finish finite preparation within ${waitMs / 1000} seconds`,
   );
@@ -86,14 +85,62 @@ test('rated sources use each explicitly supplied native application instance', (
   expect(searchNativePorts()).toBe(firstApplication);
 });
 
-async function currentSuggestions(driver: SearchDriver, query: string): Promise<HttpResponse> {
-  const deadline = Date.now() + 60_000;
+// Starting the runner does not wait for checkpoints. Settle only that native
+// prerequisite. The ordinary Search and Suggest responses remain decisive.
+async function waitForSubjectIndex(client: DriverClient, waitMs: number) {
+  const deadline = Date.now() + waitMs;
+  let behind: number | null = null;
+  do {
+    behind = await client.subjectIndexLag();
+    if (behind === 0) return;
+    await Bun.sleep(250);
+  } while (Date.now() < deadline);
+  throw new Error(
+    'Subject indexing did not converge: ' + (behind === null ? 'no active generation' : behind + ' pending homes'),
+  );
+}
+
+// Healthy reads have a fixed deadline. After a deliberate pause only the
+// original capture's committed Source progress can restart the stall clock.
+// A new capture, retry, refreshed lease or new consumer does not count.
+function recoveryWindow(client: DriverClient | undefined, waitMs: number, pageSize: number | null = null) {
+  let deadline = Date.now() + waitMs;
+  let inspectAt = 0;
+  let previous: Awaited<ReturnType<DriverClient['subjectRepair']>>[number] | undefined;
+  return async () => {
+    if (Date.now() >= deadline) return false;
+    if (client && inspectAt <= Date.now()) {
+      inspectAt = Date.now() + 1000;
+      const pending = (await client.subjectRepair()).filter((row) => row.pageSize === pageSize);
+      const current = previous
+        ? pending.find((row) => row.bootstrap === previous!.bootstrap)
+        : pending.length === 1
+          ? pending[0]
+          : undefined;
+      if (current) {
+        if (
+          previous &&
+          (current.home > previous.home ||
+            current.steps > previous.steps ||
+            current.verified > previous.verified ||
+            current.ack > previous.ack)
+        )
+          deadline = Date.now() + waitMs;
+        previous = current;
+      }
+    }
+    return Date.now() < deadline;
+  };
+}
+
+async function currentSuggestions(driver: SearchDriver, query: string, recovery?: DriverClient): Promise<HttpResponse> {
+  const preparing = recoveryWindow(recovery, 60_000);
   do {
     const response = await driver.request('anonymous', 'GET', `/v1/subjects:suggest?q=${encodeURIComponent(query)}`);
     if (response.status === 200) return response;
     expectPreparation(response);
     await Bun.sleep(100);
-  } while (Date.now() < deadline);
+  } while (await preparing());
   throw new Error('The default public suggestion journey did not finish finite preparation within 60 seconds');
 }
 
@@ -191,6 +238,7 @@ test('the default real Search journey provides useful current-authorized filled 
       (n < 24 ? removed : kept).push(subject.id);
     }
     expect(kept).toHaveLength(3);
+    await waitForSubjectIndex(client, 240_000);
     const initial = subjects(await currentPage(driver, { ...request, limit: 100 }));
     expect(initial.map((hit) => hit.id)).toEqual([...removed, ...kept]);
     await driver.indexing('paused');
@@ -199,7 +247,13 @@ test('the default real Search journey provides useful current-authorized filled 
     if (lagged.status === 200) expect(subjects(lagged).map((hit) => hit.id)).toEqual(kept.slice(0, 2));
     else expectPreparation(lagged, /^index_not_ready$/);
     await driver.indexing('running');
-    const first = await currentPage(driver, { ...request, limit: 2 });
+    await waitForSubjectIndex(client, 60_000);
+    // Each pair has distinct page sizes and independent retained frontiers.
+    // Keep cursor, outage and rebuild checks ordered after the owning page.
+    const [first, single] = await Promise.all([
+      currentPage(driver, { ...request, limit: 2 }, { recovery: client }),
+      currentPage(driver, { ...request, limit: 1 }, { recovery: client }),
+    ]);
     const firstHits = subjects(first);
     expect(firstHits.map((hit) => hit.id)).toEqual(kept.slice(0, 2));
     for (const hit of firstHits) {
@@ -212,7 +266,6 @@ test('the default real Search journey provides useful current-authorized filled 
     expect(last.body.next).toBeNull();
 
     // A temporary outage cannot leak a partial page or consume a valid continuation.
-    const single = await currentPage(driver, { ...request, limit: 1 });
     expect(subjects(single).map((hit) => hit.id)).toEqual(kept.slice(0, 1));
     expect(single.body.next).toBeString();
     const continuation = { ...request, limit: 1, cursor: single.body.next };
@@ -228,10 +281,12 @@ test('the default real Search journey provides useful current-authorized filled 
     expect(subjects(resumed).map((hit) => hit.id)).toEqual(kept.slice(1, 2));
     expect(resumed.body.next).toBeString();
 
-    const all = await currentPage(driver, { ...request, limit: 10 });
+    const [all, empty] = await Promise.all([
+      currentPage(driver, { ...request, limit: 10 }, { recovery: client }),
+      currentPage(driver, { ...request, text: marker + 'nomatches', limit: 1 }, { recovery: client }),
+    ]);
     expect(subjects(all).map((hit) => hit.id)).toEqual(kept);
     expect(all.body.next).toBeNull();
-    const empty = await currentPage(driver, { ...request, text: marker + 'nomatches', limit: 1 });
     expect(subjects(empty)).toEqual([]);
     expect(empty.body.next).toBeNull();
 
@@ -258,7 +313,8 @@ test('the default real Search journey provides useful current-authorized filled 
 }, 900_000);
 
 test('the default prefix journey hydrates current suggestions and recovers after privacy repair', async () => {
-  const driver = await createSearchDriver();
+  const client = createDriverClient(undefined, { advancedSearch: true });
+  const driver = await client.init();
   const marker = `suggestjourney${randomUUID().replaceAll('-', '').replace(/[0-9]/g, 'a')}`;
   try {
     const created = await driver.request(
@@ -274,6 +330,7 @@ test('the default prefix journey hydrates current suggestions and recovers after
     expect(created.status).toBe(201);
     const id = (created.body.subject as { id: string }).id;
     const suggestions = () => currentSuggestions(driver, marker + ' encyclop');
+    await waitForSubjectIndex(client, 240_000);
     const first = await suggestions();
     const hits = subjects(first);
     expect(hits.map((hit) => hit.id)).toContain(id);
@@ -284,14 +341,18 @@ test('the default prefix journey hydrates current suggestions and recovers after
     if (delayed.status === 200) expect(subjects(delayed).map((hit) => hit.id)).not.toContain(id);
     else expectPreparation(delayed, /^index_not_ready$/);
     await driver.indexing('running');
-    expect(subjects(await suggestions()).map((hit) => hit.id)).not.toContain(id);
+    await waitForSubjectIndex(client, 60_000);
+    expect(subjects(await currentSuggestions(driver, marker + ' encyclop', client)).map((hit) => hit.id)).not.toContain(
+      id,
+    );
   } finally {
     await driver.close();
   }
 }, 900_000);
 
 test('the default real Search and Suggest recheck corrected native terms while indexing is paused', async () => {
-  const driver = await createSearchDriver();
+  const client = createDriverClient(undefined, { advancedSearch: true });
+  const driver = await client.init();
   const suffix = randomUUID().replaceAll('-', '');
   const marker = `termjourney${suffix}`;
   const oldAlias = `oldalias${suffix}`;
@@ -322,6 +383,7 @@ test('the default real Search and Suggest recheck corrected native terms while i
     const safeId = (safe.body.subject as { id: string }).id;
     const filter = { type: { in: ['schema:Book'] } };
 
+    await waitForSubjectIndex(client, 240_000);
     const initial = subjects(await currentPage(driver, { text: oldAlias, filter, sort: 'id', limit: 100 }));
     expect(new Set(initial.map((hit) => hit.id))).toEqual(new Set([changedId, safeId]));
     expect(new Set(subjects(await currentSuggestions(driver, oldAlias)).map((hit) => hit.id))).toEqual(
@@ -366,6 +428,7 @@ test('the default real Search and Suggest recheck corrected native terms while i
     expect(evidence).not.toContain(oldAlias);
 
     await driver.indexing('running');
+    await waitForSubjectIndex(client, 60_000);
     expect(
       subjects(await currentPage(driver, { text: newAlias, filter, sort: 'id', limit: 100 })).map((hit) => hit.id),
     ).toContain(changedId);
