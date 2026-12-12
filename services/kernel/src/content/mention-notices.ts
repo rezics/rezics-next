@@ -1,39 +1,19 @@
 import { accessClock } from '../access/access-clock.ts';
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
-import { AccessUnavailableError, classifyUnavailability, throwAccessUnavailable } from '../access/unavailable.ts';
-import { CommandUnavailableError } from '../command/command.ts';
-import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
-import { readPartition } from '../partition/partition.ts';
 import type { Access } from '../request/access.ts';
-import { newId, partitionOf, routeOf } from '../route/route.ts';
-import { CONTENT_EVENTS } from './events.ts';
+import { newId, routeOf } from '../route/route.ts';
+import { CONTENT_EVENTS, type ContentEventData } from './events.ts';
 import { finalizeOptionalNotice } from './notices.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import readMentionSource from './read-mention-source.sql';
 import readBoard from './read-board.sql';
-import { postReadableByAccount } from './reads.ts';
+import { postNoticeReadable, readPostNoticeSource } from './post-notice-source.ts';
 
 const postPublished = 'com.rezics.content.post.published.v1';
 const MAX_MENTIONS = 10;
-
-function boundedReadOptions(deadline: number) {
-  return {
-    deadlineError: () => new AccessUnavailableError('deadline'),
-    mapError(error: unknown) {
-      try {
-        throwAccessUnavailable(error, deadline);
-      } catch (mapped) {
-        return mapped;
-      }
-      return error;
-    },
-    isUncertainError: (error: unknown) => classifyUnavailability(error) !== undefined,
-    isUncertainSettledQueryError: () => true,
-  };
-}
 
 type MentionRow = {
   post_id: string;
@@ -82,32 +62,11 @@ function uniqueMentions(body: Buffer | null): string[] {
   return found;
 }
 
-async function readSource(client: PoolClient, route: number, postId: string, revisionId: string) {
-  return readMentionSource.run(client, {
-    route,
-    post_id: postId,
-    revision_id: revisionId,
-  });
-}
-
 async function readBoardMetadata(pool: Pool, boardId: string, deadline: number): Promise<BoardRow | null> {
   const boardRoute = routeOf(boardId);
   if (boardRoute === null) return null;
-  return withBoundedReadOnlyTransaction(
-    pool,
-    deadline,
-    async (client) => {
-      const partitionNo = partitionOf(boardRoute);
-      const partition = await readPartition(client, partitionNo);
-      if (!partition) throw new CommandUnavailableError('deadline', partitionNo);
-      if (partition.writeState === 'moved') throw new CommandUnavailableError('moved', partitionNo, partition.movedTo);
-      const row = await readBoard.run(client, {
-        route: boardRoute,
-        id: boardId,
-      });
-      return (row as BoardRow | null) ?? null;
-    },
-    boundedReadOptions(deadline),
+  return readPostNoticeSource(pool, boardRoute, deadline, (client) =>
+    readBoard.run(client, { route: boardRoute, id: boardId }),
   );
 }
 
@@ -119,21 +78,13 @@ export function createMentionNoticeEffect(pool: Pool, access: Access): Effect {
     async run(event: CloudEvent) {
       if (event.type !== postPublished || !Value.Check(CONTENT_EVENTS()[postPublished], event.data))
         throw new TypeError('Invalid mention source event');
-      const data = event.data as {
-        threadId: string;
-        itemId: string;
-        revisionId: string;
-        actorId: string;
-      };
+      const data = event.data as ContentEventData<typeof postPublished>;
       const route = routeOf(data.itemId);
       if (route === null || routeOf(data.threadId) !== route || routeOf(data.revisionId) !== route) return;
       const deadline = deadlineFor(30_000);
-      const row = await withBoundedReadOnlyTransaction(
-        pool,
-        deadline,
-        async (client) => (await readSource(client, route, data.itemId, data.revisionId)) as MentionRow | null,
-        boundedReadOptions(deadline),
-      );
+      const row = (await readPostNoticeSource(pool, route, deadline, (client) =>
+        readMentionSource.run(client, { route, post_id: data.itemId, revision_id: data.revisionId }),
+      )) as MentionRow | null;
       if (
         !row ||
         row.actor_id !== data.actorId ||
@@ -155,11 +106,7 @@ export function createMentionNoticeEffect(pool: Pool, access: Access): Effect {
       for (const recipientId of recipients) {
         const recipientRoute = routeOf(recipientId);
         if (recipientRoute === null) continue;
-        const readable =
-          sourceReadable &&
-          (await postReadableByAccount({ pool, access }, recipientId, row.thread_id, row.post_id, {
-            deadline,
-          }));
+        const readable = sourceReadable && (await postNoticeReadable(pool, access, recipientId, route, data, deadline));
         await finalizeOptionalNotice(
           pool,
           {
