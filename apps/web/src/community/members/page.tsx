@@ -1,4 +1,8 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { ChevronRight, RefreshCw, Search } from 'lucide-react';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { PageHeading } from '../../shell/page-heading';
+import { GovernanceReturn, GovernanceLoading } from './governance-return';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { FormEvent } from 'react';
@@ -60,8 +64,9 @@ export function RealmMembersPage({
   const heading = useRef<HTMLHeadingElement>(null);
   const inspection = useRef<HTMLHeadingElement>(null);
   const removalNotice = useRef<HTMLDivElement>(null);
-  const [accountIdDraft, setAccountIdDraft] = useState('');
-  const [accountIdInvalid, setAccountIdInvalid] = useState(false);
+  const [lookup, setLookup] = useState({ visit, value: '', invalid: false });
+  if (lookup.visit !== visit) setLookup({ visit, value: '', invalid: false });
+  useLoadingFeedback(Boolean(snapshot.moving));
   const rowButtons = useRef(new Map<string, HTMLButtonElement>());
   const returnFocus = useRef<{ visit: RealmMembersVisit; accountId: string; from: Element | null } | null>(null);
   const movementFocus = useRef<{ visit: RealmMembersVisit; address: MemberAddress; from: Element | null } | null>(null);
@@ -94,7 +99,7 @@ export function RealmMembersPage({
       movementFocus.current = null;
       return;
     }
-    if (snapshot.read.kind === 'loading') return;
+    if (snapshot.moving || snapshot.read.kind === 'loading') return;
     movementFocus.current = null;
     if (
       snapshot.read.kind !== 'ready' ||
@@ -115,12 +120,13 @@ export function RealmMembersPage({
   }
 
   function movePage(address: MemberAddress | null, move: () => Promise<unknown>) {
-    if (!address || !visit.isCurrent()) return;
+    if (snapshot.moving || checkingRemoval || !address || !visit.isCurrent()) return;
     movementFocus.current = { visit, address, from: document.activeElement };
     void move();
   }
 
   const { read, selection, removal } = snapshot;
+  const checkingRemoval = removal?.kind === 'accepted' && removal.status === 'checking';
   const removalResult = removal?.kind === 'accepted' ? removal.receipt.workflowId : removal?.kind;
   useLayoutEffect(() => {
     if (removalResult && document.activeElement === document.body && visit.isCurrent()) removalNotice.current?.focus();
@@ -169,30 +175,46 @@ export function RealmMembersPage({
 
   function inspectAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const accountId = accountIdDraft.trim().toLowerCase();
+    if (snapshot.moving || !visit.isCurrent()) return;
+    const accountId = lookup.value.trim().toLowerCase();
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(accountId)) {
-      setAccountIdInvalid(true);
+      setLookup({ ...lookup, invalid: true });
+      event.currentTarget.querySelector('input')?.focus();
       return;
     }
-    setAccountIdDraft('');
-    setAccountIdInvalid(false);
+    setLookup({ visit, value: '', invalid: false });
     void visit.inspectAccount(accountId);
   }
 
   return (
-    <article className="min-w-0 w-full max-w-5xl space-y-6 text-foreground [overflow-wrap:anywhere]">
-      <header className="space-y-3 border-b pb-5">
-        <h1 id={id} ref={heading} tabIndex={-1} className="text-3xl font-semibold">
-          {m.realm_members_heading()}
-        </h1>
-        <p className="max-w-prose text-muted-foreground">{m.realm_members_management_only()}</p>
+    <article className="mx-auto w-full min-w-0 max-w-4xl space-y-5 px-4 py-4 text-foreground [overflow-wrap:anywhere] sm:px-6 sm:py-6 [&_button]:h-auto [&_button]:min-h-10 [&_button]:max-w-full [&_button]:whitespace-normal">
+      <header className="space-y-2">
+        <GovernanceReturn realmId={realmId} section={read.kind === 'ready' ? 'community' : undefined} />
+        <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
+          <PageHeading
+            id={id}
+            ref={heading}
+            tabIndex={-1}
+            className="scroll-mt-20 text-2xl font-semibold tracking-tight sm:text-3xl"
+          >
+            {m.realm_members_heading()}
+          </PageHeading>
+          {read.kind === 'ready' && !selection && snapshot.address.cursor === null ? (
+            <Button
+              variant="ghost"
+              disabled={checkingRemoval}
+              aria-disabled={snapshot.moving}
+              onClick={() => movePage({ realmId, cursor: null }, visit.refresh)}
+            >
+              <RefreshCw aria-hidden="true" className="size-4" />
+              {m.realm_members_refresh()}
+            </Button>
+          ) : null}
+        </div>
         {read.kind === 'ready' ? (
-          <div className="space-y-1">
-            <p className="text-lg font-medium">
-              <bdi>{read.page.realm.label}</bdi>
-            </p>
-            <p className="text-sm text-muted-foreground">{m.realm_management_bounded_help()}</p>
-          </div>
+          <p className="text-base font-medium text-muted-foreground">
+            <bdi>{read.page.realm.label}</bdi>
+          </p>
         ) : null}
       </header>
       {removal?.kind === 'accepted' ? (
@@ -217,7 +239,7 @@ export function RealmMembersPage({
           {removal.status !== 'ended' && !selection && read.kind === 'ready' ? (
             <Button
               variant="outline"
-              disabled={removal.status === 'checking'}
+              disabled={snapshot.moving || removal.status === 'checking'}
               onClick={() => void visit.checkRemoval()}
             >
               {m.realm_members_check_status()}
@@ -230,29 +252,32 @@ export function RealmMembersPage({
         </ManagementNotice>
       ) : null}
       {read.kind === 'ready' && !selection ? (
-        <form className="flex max-w-2xl flex-wrap items-end gap-3" onSubmit={inspectAccount}>
+        <form className="flex flex-wrap items-end gap-x-3 gap-y-2 border-y py-4" onSubmit={inspectAccount}>
           <div className="min-w-0 flex-1 basis-64 space-y-2">
             <label htmlFor={`${id}-account`} className="text-sm font-medium">
               {m.realm_bans_inspect_account()}
             </label>
             <Input
               id={`${id}-account`}
+              className="h-10 font-mono text-sm"
+              readOnly={snapshot.moving}
               autoComplete="off"
               spellCheck={false}
               maxLength={36}
-              aria-invalid={accountIdInvalid || undefined}
-              aria-describedby={accountIdInvalid ? `${id}-invalid-account` : undefined}
-              value={accountIdDraft}
+              aria-invalid={lookup.invalid || undefined}
+              aria-describedby={lookup.invalid ? `${id}-invalid-account` : undefined}
+              value={lookup.value}
               onChange={(event) => {
-                setAccountIdDraft(event.target.value);
-                setAccountIdInvalid(false);
+                setLookup({ visit, value: event.target.value, invalid: false });
               }}
             />
           </div>
-          <Button type="submit" variant="outline" className="h-auto min-h-7 max-w-full whitespace-normal text-start">
+          <Button type="submit" aria-disabled={snapshot.moving} className="w-full sm:w-auto">
+            <Search aria-hidden="true" className="size-4" />
             {m.realm_members_lookup_account()}
           </Button>
-          {accountIdInvalid ? (
+          <p className="w-full text-sm leading-5 text-muted-foreground">{m.rw_governance_lookup()}</p>
+          {lookup.invalid ? (
             <p id={`${id}-invalid-account`} role="alert" className="w-full text-sm">
               {m.realm_members_invalid_account_id()}
             </p>
@@ -272,13 +297,13 @@ export function RealmMembersPage({
         >
           <header className="flex min-w-0 flex-wrap items-start justify-between gap-x-6 gap-y-4 border-b pb-4">
             <div className="min-w-0 flex-1 basis-64 space-y-3">
-              <h2 id={`${id}-inspection`} ref={inspection} tabIndex={-1} className="text-xl font-semibold">
+              <h2 id={`${id}-inspection`} ref={inspection} tabIndex={-1} className="scroll-mt-20 text-lg font-semibold">
                 {m.realm_members_inspection()}
               </h2>
               {selected.kind === 'ready' ? (
                 <div className="min-w-0 space-y-2">
                   <Identity identity={selected.identity} />
-                  <p className="inline-flex max-w-full rounded-md bg-muted px-3 py-1.5 text-sm font-medium leading-5 [overflow-wrap:anywhere]">
+                  <p className="block text-sm font-medium leading-5">
                     {selected.membership === 'current'
                       ? m.realm_members_current()
                       : selected.membership === 'pending'
@@ -292,20 +317,11 @@ export function RealmMembersPage({
             </div>
             <div className="flex min-w-0 max-w-full flex-wrap gap-2">
               {selected.kind === 'failed' || selected.kind === 'unavailable' ? (
-                <Button
-                  variant="outline"
-                  className="h-auto min-h-7 max-w-full whitespace-normal text-start"
-                  onClick={() => void visit.retrySelected()}
-                >
+                <Button variant="outline" className="text-start" onClick={() => void visit.retrySelected()}>
                   {m.realm_members_retry_selected()}
                 </Button>
               ) : null}
-              <Button
-                variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal text-start"
-                disabled={snapshot.removing}
-                onClick={close}
-              >
+              <Button variant="outline" className="text-start" disabled={snapshot.removing} onClick={close}>
                 {m.realm_members_back()}
               </Button>
             </div>
@@ -388,11 +404,19 @@ export function RealmMembersPage({
           </div>
         </section>
       ) : read.kind === 'ready' ? (
-        <section aria-labelledby={id} className="space-y-5">
+        <section aria-labelledby={id} aria-busy={snapshot.moving} className="space-y-2">
+          {snapshot.moving ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              {m.realm_members_loading()}
+            </p>
+          ) : visit.canFirst() || read.page.next !== null ? (
+            <p className="text-sm text-muted-foreground">{m.realm_management_bounded_help()}</p>
+          ) : null}
           {read.page.rows.length ? (
             <ul role="list" className="min-w-0">
               {read.page.rows.map((row, index) => (
                 <ManagementRow
+                  headingLevel={2}
                   key={row.kind === 'concealed' ? `concealed-${index}` : row.identity.accountId}
                   title={row.kind === 'concealed' ? m.realm_members_concealed() : <bdi>{row.identity.label}</bdi>}
                   metadata={
@@ -404,7 +428,7 @@ export function RealmMembersPage({
                   }
                   state={
                     row.kind === 'disclosed' ? (
-                      <span className="max-w-full rounded-md bg-muted px-2 py-1 text-xs">
+                      <span className="max-w-48 text-sm leading-5 text-muted-foreground">
                         {row.membership === 'current' ? m.realm_members_current() : m.realm_members_pending()}
                       </span>
                     ) : undefined
@@ -417,11 +441,13 @@ export function RealmMembersPage({
                           else rowButtons.current.delete(row.identity.accountId);
                         }}
                         variant="outline"
-                        className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                        className="text-start"
+                        aria-disabled={snapshot.moving}
                         aria-label={m.realm_members_inspect_account({ account: row.identity.reference })}
                         onClick={() => void visit.select(row.identity.accountId)}
                       >
                         {m.realm_members_inspect()}
+                        <ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />
                       </Button>
                     ) : undefined
                   }
@@ -432,11 +458,13 @@ export function RealmMembersPage({
             <p role="status">{read.page.next !== null ? m.realm_members_sparse() : m.realm_members_empty()}</p>
           )}
           {visit.canPrevious() || visit.canFirst() || read.page.next !== null ? (
-            <nav aria-label={m.realm_members_heading()} className="flex flex-wrap gap-3">
+            <nav aria-label={m.realm_members_heading()} className="flex flex-wrap items-center gap-2 border-t pt-4">
               {visit.canPrevious() ? (
                 <Button
                   variant="outline"
-                  className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                  className="text-start"
+                  disabled={checkingRemoval}
+                  aria-disabled={snapshot.moving}
                   onClick={() => movePage(visit.previousAddress(), visit.previous)}
                 >
                   {m.realm_members_previous()}
@@ -445,7 +473,9 @@ export function RealmMembersPage({
               {visit.canFirst() ? (
                 <Button
                   variant="outline"
-                  className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                  className="text-start"
+                  disabled={checkingRemoval}
+                  aria-disabled={snapshot.moving}
                   onClick={() => movePage(visit.firstAddress(), visit.first)}
                 >
                   {m.realm_members_first()}
@@ -454,7 +484,9 @@ export function RealmMembersPage({
               {read.page.next !== null ? (
                 <Button
                   variant="outline"
-                  className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                  className="text-start"
+                  disabled={checkingRemoval}
+                  aria-disabled={snapshot.moving}
                   onClick={() => movePage(visit.moreAddress(), visit.more)}
                 >
                   {m.realm_members_more()}
@@ -464,7 +496,7 @@ export function RealmMembersPage({
           ) : null}
         </section>
       ) : (
-        <section aria-labelledby={id} className="space-y-4">
+        <section aria-labelledby={id} className="space-y-4 border-t pt-5">
           <p role="status">
             {read.kind === 'loading'
               ? m.realm_members_loading()
@@ -478,10 +510,11 @@ export function RealmMembersPage({
                       ? m.realm_members_failed()
                       : m.realm_members_unavailable()}
           </p>
+          {read.kind === 'loading' ? <GovernanceLoading /> : null}
           {read.kind === 'failed' || read.kind === 'unavailable' || read.kind === 'preparing' ? (
             <Button
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+              className="text-start"
               onClick={() => movePage(snapshot.address, visit.retryPage)}
             >
               {m.realm_members_retry_page()}

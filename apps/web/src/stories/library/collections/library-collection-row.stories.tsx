@@ -18,7 +18,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'One Collection, its disclosed native total and a single Open action. The current list source does not yet provide covers or member previews; recorded member data here demonstrates the shared presentation without extra reads.',
+          'The Collection title names the row link. Its count, cover and copy action use the supplied recording.',
       },
     },
   },
@@ -52,7 +52,7 @@ function renderCollection(visibility: 'public' | 'private', empty = false) {
 export const Public: Story = {
   render: () => renderCollection('public'),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('link', { name: m.library_collection_open() })).toBeVisible();
+    await expect(within(canvasElement).getByRole('link', { name: recording.collection.title })).toBeVisible();
     await expect(within(canvasElement).getByText(m.library_collection_item_count({ count: 4 }))).toBeVisible();
   },
 };

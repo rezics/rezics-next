@@ -4,8 +4,8 @@ import { personalRead } from '../kernel/query';
 import { useSession } from '../session/query';
 import { browserObservation } from '../session/observation';
 import { csrfHeaders } from '../threads/composer';
-import { readReviewPage, readAccountVerificationPage, readAccountManagement, decideVerification } from './actions';
-import { AccountManagementPageView, AccountVerificationPageView, ReviewPageView } from './pages';
+import { readReviewPage, readAccountVerificationPage, decideVerification } from './actions';
+import { AccountVerificationPageView, ReviewPageView } from './pages';
 import type { SubmitOperation } from './operation';
 import type { ReadState, ReviewPage } from './transport';
 import { verificationPageTimeout, withVerificationDeadline } from './deadline';
@@ -300,26 +300,6 @@ export function AccountVerificationJourney({ accountId }: { accountId: string })
       viewerId={viewerId}
       canWrite={!!csrfToken && !query.isFetching}
       submit={submit}
-      refresh={() => {
-        void query.refetch();
-      }}
-    />
-  );
-}
-
-export function AccountManagementJourney() {
-  const { state } = useSession();
-  const query = useQuery({
-    ...personalRead,
-    retry: false,
-    queryKey: ['account-verification', 'management'],
-    enabled: personalRead.enabled && state === 'signed-in',
-    queryFn: ({ signal: caller }) =>
-      withVerificationDeadline((signal) => readAccountManagement({ signal }), caller, verificationPageTimeout),
-  });
-  return (
-    <AccountManagementPageView
-      page={query.isError ? { state: 'unavailable' } : (query.data ?? { state: 'loading' })}
       refresh={() => {
         void query.refetch();
       }}

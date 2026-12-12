@@ -46,7 +46,7 @@ import { AuthoringDepartureBoundary, useAuthoringDeparture } from './authoring-d
 import { EditConflictRecovery } from './edit-conflict-recovery';
 import { SlowModeEligibility } from './slow-mode';
 import type { SlowModeVisitOwner } from './slow-mode/contract';
-import { writingScope } from './local-writing-draft';
+import { writingScope, type WritingScope } from './local-writing-draft';
 import { LocalWritingDraftControls, useLocalWritingDraft } from './local-writing-draft-controls';
 import { PortableWritingControls, PortableWritingToolbar, usePortableWriting } from './portable-writing-controls';
 import {
@@ -707,6 +707,13 @@ type PostComposerProps<T, Context> = {
   boardId?: string;
   openingScope?: PublicationScope & { subjectId?: string };
   openingImages?: boolean;
+  opening?: {
+    options: ReactNode;
+    context: string;
+    recovery: WritingScope | null;
+    hasPollDraft: boolean;
+    admitted: boolean;
+  };
   slowModeScopeKey?: string;
   slowModeCredentialMode?: string;
   slowModeSource?: SlowModeVisitOwner;
@@ -746,6 +753,7 @@ function PostComposerContent<T, Context = undefined>({
   boardId,
   openingScope,
   openingImages = true,
+  opening,
   slowModeScopeKey,
   slowModeCredentialMode,
   slowModeSource,
@@ -828,12 +836,13 @@ function PostComposerContent<T, Context = undefined>({
     replyTargetId ?? null,
     commandContext,
   );
+  const writingAdmitted = opening?.admitted ?? canSubmit;
   const ready =
     canStart &&
     canSubmit &&
     snapshotPhase === 'ready' &&
     (bodyCanSend || allowEmptyBody) &&
-    (!titleRequired || Boolean(title.trim())) &&
+    (!titleRequired || (Boolean(title.trim()) && title.length <= threadTitleCodeUnitLimit)) &&
     !draftHasMediaIssues(failure, body) &&
     !replyIntent.current.unresolved &&
     !acknowledged;
@@ -841,6 +850,8 @@ function PostComposerContent<T, Context = undefined>({
     title,
     bodyRef.current,
     submissionContext,
+    opening?.hasPollDraft,
+    snapshotPhase,
     replyTargetId ?? null,
     pendingRef.current,
     submittingRef.current,
@@ -850,6 +861,7 @@ function PostComposerContent<T, Context = undefined>({
   const departure = useAuthoringDeparture(
     departureHeld &&
       (title !== '' ||
+        (opening && (opening.hasPollDraft || snapshotPhase !== 'ready')) ||
         JSON.stringify(bodyRef.current) !== JSON.stringify(initialBodyRef.current) ||
         JSON.stringify(submissionContext) !== initialSubmissionContext.current ||
         (replyTargetId ?? null) !== initialReplyTarget.current ||
@@ -879,8 +891,8 @@ function PostComposerContent<T, Context = undefined>({
 
   const inspection = useWritingInspection({
     signal: lifetime.controller.signal,
-    binding: JSON.stringify([initialKey, containerId, boardId, replyTargetId, submissionContext, canSubmit]),
-    current: () => lifetime.current() && canSubmit,
+    binding: JSON.stringify([initialKey, containerId, boardId, replyTargetId, submissionContext, writingAdmitted]),
+    current: () => lifetime.current() && writingAdmitted,
     revision: () => writingRevision.current,
     snapshot: () => ({ body: bodyRef.current, phase: snapshotPhaseRef.current }),
     title: () => (titleRequired ? title : null),
@@ -908,7 +920,7 @@ function PostComposerContent<T, Context = undefined>({
       revision: () => writingRevision.current,
       replaceable: () =>
         lifetime.current() &&
-        canSubmit &&
+        writingAdmitted &&
         !submittingRef.current &&
         pendingRef.current === 0 &&
         snapshotPhaseRef.current !== 'pending',
@@ -931,7 +943,7 @@ function PostComposerContent<T, Context = undefined>({
           ?.focus();
       },
     },
-    session?.state === 'signed-in' && canSubmit,
+    session?.state === 'signed-in' && writingAdmitted,
   );
 
   function invalidateWriting() {
@@ -956,10 +968,10 @@ function PostComposerContent<T, Context = undefined>({
 
   const localWriting = useLocalWritingDraft({
     actor: localDraft && session?.state === 'signed-in' ? (session.subject ?? null) : null,
-    scope: writingScope({ containerId, boardId, replyTargetId, submissionContext }),
+    scope: opening ? opening.recovery : writingScope({ containerId, boardId, replyTargetId, submissionContext }),
     current: () => lifetime.current(),
     signal: lifetime.controller.signal,
-    admitted: canSubmit,
+    admitted: writingAdmitted,
     title,
     body,
     suspended: submitting || replyIntent.current.unresolved || snapshotPhase !== 'ready',
@@ -1401,24 +1413,40 @@ function PostComposerContent<T, Context = undefined>({
   const editorSize = titleRequired ? 'thread-opening-editor' : 'thread-reply-editor';
   const fallbackSize = titleRequired ? 'thread-opening-fallback' : 'thread-reply-fallback';
   const composerTarget = replyTargetId ?? containerId ?? boardId;
+  const storageChanged = Boolean(opening && localWriting.draft?.signal.aborted);
+  const send = (
+    <Button
+      type="submit"
+      form={formId}
+      className={`${authoringActionClassName} ${opening ? 'min-w-24 flex-1 sm:flex-none' : 'w-full sm:w-auto'}`}
+      disabled={!ready || submitting || pendingUploads > 0 || storageChanged}
+    >
+      {submitting && opening ? <Spinner aria-hidden="true" role="presentation" /> : null}
+      {m.thread_write_send()}
+    </Button>
+  );
   return (
     <div
       data-slot="conversation-composer"
-      className="min-w-0 border-t border-border pt-5 sm:pt-6 [container-type:inline-size] [overflow-wrap:anywhere]"
+      className={`min-w-0 border-t border-border pt-5 sm:pt-6 [container-type:inline-size] [overflow-wrap:anywhere] ${opening ? '[&_[contenteditable]]:scroll-mb-28' : ''}`}
     >
-      <header className="mb-4 min-w-0 [overflow-wrap:anywhere]">
-        {!titleRequired ? (
-          <div className="space-y-1">
-            <h2 className="text-lg font-semibold">{m.conversation_write_reply()}</h2>
-            <p className="max-w-[60ch] text-sm leading-relaxed text-muted-foreground">{m.conversation_write_help()}</p>
-          </div>
-        ) : null}
-        {composerTarget ? (
-          <p className={`${titleRequired ? '' : 'mt-3 '}min-w-0 text-sm font-medium text-muted-foreground`}>
-            {m.thread_inspection_target({ target: composerTarget })}
-          </p>
-        ) : null}
-      </header>
+      {!opening ? (
+        <header className="mb-4 min-w-0 [overflow-wrap:anywhere]">
+          {!titleRequired ? (
+            <div className="space-y-1">
+              <h2 className="text-lg font-semibold">{m.conversation_write_reply()}</h2>
+              <p className="max-w-[60ch] text-sm leading-relaxed text-muted-foreground">
+                {m.conversation_write_help()}
+              </p>
+            </div>
+          ) : null}
+          {composerTarget ? (
+            <p className={`${titleRequired ? '' : 'mt-3 '}min-w-0 text-sm font-medium text-muted-foreground`}>
+              {m.thread_inspection_target({ target: composerTarget })}
+            </p>
+          ) : null}
+        </header>
+      ) : null}
       {replyContext}
       {openingScope?.placeId || boardId ? (
         <SlowModeEligibility
@@ -1444,7 +1472,8 @@ function PostComposerContent<T, Context = undefined>({
             <Input
               ref={titleHost}
               id="thread-title"
-              className="min-w-0 max-w-full"
+              className="h-12 min-w-0 max-w-full text-lg font-medium md:text-xl"
+              aria-invalid={title.length > threadTitleCodeUnitLimit}
               value={title}
               onChange={(event) => {
                 invalidateWriting();
@@ -1452,6 +1481,7 @@ function PostComposerContent<T, Context = undefined>({
               }}
               autoComplete="off"
             />
+            {title.length > threadTitleCodeUnitLimit ? <p role="alert">{m.thread_inspection_title_size()}</p> : null}
             {!submitting && !replyIntent.current.unresolved && !acknowledged
               ? renderTitleSuggestions?.(title, () => titleHost.current?.focus())
               : null}
@@ -1489,20 +1519,26 @@ function PostComposerContent<T, Context = undefined>({
             labels={labels}
             lookupMention={lookupPostMention}
             className={`thread-post-editor ${editorSize}${plainEditorVisible ? ' thread-editor-pending' : ''}`}
-            actions={
-              <Button
-                type="submit"
-                form={formId}
-                className={`${authoringActionClassName} w-full max-w-full sm:w-auto`}
-                disabled={!ready || submitting || pendingUploads > 0}
-              >
-                {m.thread_write_send()}
-              </Button>
-            }
+            actions={opening ? null : send}
             {...(upload ? { upload, renderUpload: mediaUpload.renderUpload, onUploadState: handleUploadState } : {})}
           />
         </div>
       </div>
+      {opening ? (
+        <>
+          <div className="mt-5 [&_:focus]:scroll-mb-28">{opening.options}</div>
+          <div
+            data-slot="publication-actions"
+            className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 mt-5 flex min-w-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-background py-3 md:bottom-0"
+          >
+            {inspection ? <WritingInspectionToolbar inspection={inspection} /> : null}
+            {send}
+          </div>
+          {inspection ? (
+            <WritingInspectionControls readerFirst inspection={inspection} context={<p>{opening.context}</p>} />
+          ) : null}
+        </>
+      ) : null}
       {foreignPendingRef.current > 0 ? (
         <p
           className="mt-4 min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]"
@@ -1540,10 +1576,24 @@ function PostComposerContent<T, Context = undefined>({
           {uploadNotice}
         </p>
       ) : null}
-      {localWriting.draft ? (
+      {storageChanged ? (
+        <div className="mt-4 space-y-2 text-sm" role="alert">
+          <p>{m.thread_draft_storage_error()}</p>
+          <Button
+            type="button"
+            variant="outline"
+            className={authoringActionClassName}
+            disabled={submitting || replyIntent.current.unresolved || snapshotPhase !== 'ready'}
+            onClick={localWriting.retryRead}
+          >
+            {m.thread_write_retry()}
+          </Button>
+        </div>
+      ) : localWriting.draft ? (
         <LocalWritingDraftControls
           key={JSON.stringify(localWriting.draft.scope)}
           draft={localWriting.draft}
+          publication={Boolean(opening)}
           read={localWriting.read}
           live={() => ({ title, body: bodyRef.current })}
           suspended={submitting || replyIntent.current.unresolved || snapshotPhase !== 'ready'}
@@ -1581,19 +1631,24 @@ function PostComposerContent<T, Context = undefined>({
           }}
         />
       ) : null}
-      {writing || inspection ? (
+      {opening && !opening.recovery ? (
+        <p role="status" className="mt-4 text-sm text-muted-foreground">
+          {m.rw_drafts_storage_limit()}
+        </p>
+      ) : null}
+      {writing || (!opening && inspection) ? (
         <details className="mt-4 min-w-0 border-t border-border pt-3 [overflow-wrap:anywhere]">
           <NativeDisclosureSummary className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}>
-            {[writing ? m.thread_portable_heading() : null, inspection ? m.thread_inspection_open() : null]
+            {[writing ? m.thread_portable_heading() : null, !opening && inspection ? m.thread_inspection_open() : null]
               .filter(Boolean)
               .join(' · ')}
           </NativeDisclosureSummary>
           <div className="mt-3 min-w-0 space-y-3">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               {writing ? <PortableWritingToolbar transfer={writing} /> : null}
-              {inspection ? <WritingInspectionToolbar inspection={inspection} /> : null}
+              {!opening && inspection ? <WritingInspectionToolbar inspection={inspection} /> : null}
             </div>
-            {inspection ? (
+            {!opening && inspection ? (
               <WritingInspectionControls
                 inspection={inspection}
                 context={<p>{m.thread_inspection_target({ target: composerTarget ?? '' })}</p>}
@@ -1645,6 +1700,7 @@ type InlinePostEditorProps = {
   initialMediaIds?: readonly string[];
   allowPublish?: boolean;
   ownDraftContext?: Readonly<{
+    previewContext?: string;
     postId: string;
     threadId: string;
     language: string | null;
@@ -2246,7 +2302,9 @@ function InlinePostEditorContent({
             />
           </div>
         )}
-        <p className="text-sm font-medium">{m.thread_reply_body_label()}</p>
+        <p className="text-sm font-medium">
+          {ownDraftContext ? m.own_drafts_body_heading() : m.thread_reply_body_label()}
+        </p>
         <RichTextEditor
           key={JSON.stringify([revisionId, editorGeneration])}
           fallback={<p role="status">{m.curation_loading_editor()}</p>}
@@ -2254,7 +2312,7 @@ function InlinePostEditorContent({
           onChange={updateBody}
           onSnapshotPending={snapshotPending}
           onSnapshotError={snapshotFailed}
-          label={m.thread_reply_body_label()}
+          label={ownDraftContext ? m.own_drafts_body_heading() : m.thread_reply_body_label()}
           labels={labels}
           lookupMention={lookupPostMention}
           className="thread-post-editor"
@@ -2262,12 +2320,20 @@ function InlinePostEditorContent({
           renderUpload={mediaUpload.renderUpload}
           onUploadState={handleUploadState}
           actions={
-            <div className="flex min-w-0 flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
+            <div
+              className={
+                ownDraftContext
+                  ? 'grid w-full min-w-0 grid-cols-2 items-stretch gap-2 wrap-anywhere sm:flex sm:flex-wrap sm:justify-end'
+                  : 'flex min-w-0 flex-wrap items-center gap-2 [overflow-wrap:anywhere]'
+              }
+            >
+              {inspection && ownDraftContext ? <WritingInspectionToolbar inspection={inspection} /> : null}
               <Button
                 type="submit"
                 name="own-draft-action"
                 value="save"
-                className={`${authoringActionClassName} w-full max-w-full sm:w-auto`}
+                variant={ownDraftContext && allowPublish ? 'outline' : 'default'}
+                className={`${authoringActionClassName} ${ownDraftContext ? 'flex-1 sm:flex-none' : 'w-full sm:w-auto'}`}
                 disabled={!ready || submitting || pendingUploads > 0}
               >
                 {submitting ? <Spinner aria-hidden="true" role="presentation" /> : null}
@@ -2278,7 +2344,7 @@ function InlinePostEditorContent({
                   type="submit"
                   name="own-draft-action"
                   value="publish"
-                  className={`${authoringActionClassName} w-full max-w-full sm:w-auto`}
+                  className={`${authoringActionClassName} ${ownDraftContext ? 'flex-1 sm:flex-none' : 'w-full sm:w-auto'}`}
                   disabled={!ready || submitting || pendingUploads > 0}
                 >
                   {m.own_drafts_publish()}
@@ -2286,8 +2352,8 @@ function InlinePostEditorContent({
               ) : null}
               <Button
                 type="button"
-                variant="outline"
-                className={`${authoringActionClassName} w-full max-w-full sm:w-auto`}
+                variant={ownDraftContext ? 'ghost' : 'outline'}
+                className={`${authoringActionClassName} ${ownDraftContext ? 'flex-1 sm:flex-none' : 'w-full sm:w-auto'}`}
                 disabled={submitting}
                 onClick={() => {
                   discardAction.current = onCancel;
@@ -2355,7 +2421,13 @@ function InlinePostEditorContent({
           />
         ) : null}
       </form>
-      {inspection ? (
+      {inspection && ownDraftContext ? (
+        <WritingInspectionControls
+          readerFirst
+          inspection={inspection}
+          context={<p>{ownDraftContext.previewContext}</p>}
+        />
+      ) : inspection ? (
         <details className="min-w-0 border-t border-border pt-3 [overflow-wrap:anywhere]">
           <NativeDisclosureSummary className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}>
             {m.thread_inspection_edit_target({ target: containerId, revision: revisionId })}

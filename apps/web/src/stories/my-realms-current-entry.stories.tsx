@@ -4,6 +4,7 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { PageStory, PatternStory, pageReady, type PageStoryContext } from './page';
 import {
   interfaceCursors,
+  interfaceInventory,
   interfaceRealmId,
   interfaceRealmTitle,
   interfaceRealmAddress,
@@ -237,6 +238,20 @@ export const RoutedMemberEntry: Story = {
     const canvas = within(canvasElement);
     const view = within(canvas.getByRole('main'));
     const row = within(await view.findByRole('article', { name: interfaceRealmTitle }));
+    const source = interfaceInventory(interfaceCursors.member)!.items[0]!.current.viewer.membership;
+    if (source.state !== 'member') throw new Error('Expected an admitted membership.');
+    const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeZone: 'UTC' }).format(
+      new Date(source.since),
+    );
+    await expect(view.getByText(m.rw_directory_joined_on({ date }))).toHaveAttribute('datetime', source.since);
+    await expect(view.getByRole('link', { name: m.realm_directory_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/realms/directory`,
+    );
+    await expect(view.getByRole('link', { name: m.realm_setup_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/realms/new`,
+    );
     const open = row.getByRole('link', { name: m.my_realms_open() });
     const href = `/${getLocale()}/realms/${interfaceRealmId}`;
     await expect(open).toHaveAttribute('href', href);
@@ -248,7 +263,7 @@ export const RoutedMemberEntry: Story = {
     open.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByRole('heading', { level: 1, name: interfaceRealmTitle })).toBeVisible();
-    await expect(canvas.getByRole('heading', { level: 2, name: interfaceRealmTitle })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: m.my_realms_open() })).toBeNull();
     await expect(router.state.location.publicHref).toBe(`/${getLocale()}/realms/by-address/${interfaceRealmAddress}`);
 
     router.history.back();
@@ -271,6 +286,8 @@ export const RoutedWithheldDestination: Story = {
     await expect(await view.findByRole('heading', { level: 2, name: interfaceRealmTitle })).toBeVisible();
     await expect(view.queryByRole('link', { name: m.my_realms_open() })).toBeNull();
     await expect(view.queryByRole('link', { name: m.my_realms_manage() })).toBeNull();
+    await expect(view.getByRole('button', { name: m.realm_leave() })).toBeVisible();
+    await expect(view.getByRole('link', { name: m.realm_directory_heading() })).toBeVisible();
     await expect(view.getByText(m.my_realms_action_prohibited({ action: m.my_realms_open() }))).toBeVisible();
   },
 };

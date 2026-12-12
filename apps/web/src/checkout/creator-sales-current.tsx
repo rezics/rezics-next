@@ -1,3 +1,4 @@
+import { CreatorCommerceAccess } from './creator-commerce-navigation';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { AnyRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -228,23 +229,25 @@ export function CreatorSalesCurrent(props: Props) {
     return <CreatorSalesPage page={{ kind }} locale={locale} {...(cursor === undefined ? {} : { cursor })} />;
   }
   return (
-    <CurrentSalesRead
-      key={`${current.origin.id}:${admittedLoader.version}`}
-      {...props}
-      loadId={loadId}
-      locationKey={locationKey}
-      subject={subject}
-      origin={current.origin}
-      hydrated={current.hydrated}
-      revision={admittedLoader.version}
-      windows={active.windows}
-      settled={() => {
-        if (mounted.current && live.current.windows === active.windows) wake((n) => n + 1);
-      }}
-      seed={
-        active.transfer || current.seed || (admittedLoader.version > 0 && admittedLoader.origin === current.origin.id)
-      }
-    />
+    <CreatorCommerceAccess.Provider value={current.navigation}>
+      <CurrentSalesRead
+        key={`${current.origin.id}:${admittedLoader.version}`}
+        {...props}
+        loadId={loadId}
+        locationKey={locationKey}
+        subject={subject}
+        origin={current.origin}
+        hydrated={current.hydrated}
+        revision={admittedLoader.version}
+        windows={active.windows}
+        settled={() => {
+          if (mounted.current && live.current.windows === active.windows) wake((n) => n + 1);
+        }}
+        seed={
+          active.transfer || current.seed || (admittedLoader.version > 0 && admittedLoader.origin === current.origin.id)
+        }
+      />
+    </CreatorCommerceAccess.Provider>
   );
 }
 

@@ -19,13 +19,12 @@ remains available. Review current shell navigation in [App Shell](https://storyb
 
 ## Global sidebar
 
-Decision: desktop, script-free fallback and phone drawer share the `global-sidebar` placement policy.
-Home is available to every visitor. Personal Library appears when signed in and retains an unavailable state while
-its native operation is closed. The top bar owns the search composer. Inbox stays in the top bar and phone tabs.
-Creation menus and contextual navigation keep their existing
-placement and admission rules. Account tools on Settings receives the remaining registered navigation leaves;
-one link in the existing account menu opens that section. Collections, Orders, Drafts, Studio, management and
-import/editor destinations remain reachable there with their existing operation admission and native route checks.
+The desktop rail, script-free fallback and phone drawer start with Home and a signed-in reader's Library.
+Library indicates when its operation is unavailable. A separate Discover group opens global Discussions,
+the Realm directory and the Zone directory. These public entrances stay useful before a visitor joins
+or follows anything. Render the native discussion contribution once. Keep configured Zones and actual
+subscriptions in their own short groups below the public links. Directories still resolve their assigned
+Zone at the destination. The top bar owns search and Create. Inbox stays in the top bar and phone navigation.
 
 Set `GUEST_SIDEBAR_ZONE_IDS` to an ordered, comma-separated list of saved Zone UUIDs. After session observation
 confirms a signed-out visitor, the shell requests metadata for up to 12 distinct IDs in parallel with a three-second
@@ -138,10 +137,14 @@ The shared navigation pattern is `Patterns/Navigation/Contributions` (public lea
 
 ## Current workspace navigation
 
-Decision: Book, Studio and Knowledge declare `ShellContextNavigation({ label, children })` from
-`shell/contextual-navigation.tsx` inside their existing route, reader and data providers. The shell places that
-one current region after global links and before Following, in the expanded desktop sidebar or the existing open
-phone navigation Menu. Reading and editing stay in the center canvas without another route sidebar.
+Declare `ShellContextNavigation` inside the route's permission, reader and data providers. By default, the
+expanded sidebar and open phone Menu place this region between global links and Following. Set `workspace`
+when the task needs dedicated navigation. The admitted region then takes the full rail or drawer. Include
+a way back to the source page. Leaving the workspace, losing access or placing the contents in the document
+restores browse links. Keep one sidebar and the current form or editor in the main canvas.
+
+The account menu opens Accounts, Settings and Studio directly. Extra destinations appear in its Account tools
+disclosure under their own admission rules. Settings owns personal preferences and has no appended tools index.
 
 The declaration portals its children from the consumer's React tree; the shell stores only live owner identities
 and the admitted host, never navigation elements, callbacks carrying private data or copied reader state. The

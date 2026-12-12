@@ -352,6 +352,7 @@ nativeTest(
     );
 
     fixture.evidence.stage = 'publication';
+    await page.getByText(m.knowledge_workspace_tools(), { exact: true }).click();
     await knowledgeJourneyClick(page, copy.reviewPublication);
     const publicationReview = page.getByRole('region', { name: copy.reviewPublication, exact: true });
     await expect(publicationReview.getByText(text.selectedTitle, { exact: true })).toBeVisible();
@@ -562,6 +563,7 @@ nativeTest(
     page = await newAuthorPage();
     await fixture.open(page, fixture.privateHref(sourceNotebookId, firstHead.documentId));
     await expect(page.getByText(copy.currentHead)).toBeVisible();
+    await page.getByText(m.knowledge_workspace_tools(), { exact: true }).click();
     const reopenedPublication = page.getByRole('region', { name: copy.publicationHeading, exact: true });
     const reopenedRevision = reopenedPublication.getByText(copy.publishedRevision, { exact: true }).locator('xpath=..');
     const exactLink = reopenedPublication.getByRole('link', { name: copy.exactPublic, exact: true });
@@ -732,6 +734,7 @@ nativeTest(
 
     fixture.evidence.stage = 'withdrawal';
     await fixture.open(page, fixture.privateHref(sourceNotebookId, firstHead.documentId));
+    await page.getByText(m.knowledge_workspace_tools(), { exact: true }).click();
     await knowledgeJourneyClick(page, copy.reviewWithdrawal);
     await knowledgeJourneyClick(page, copy.confirmWithdrawal);
     await fixture.waitStatus(page, copy.withdrawn);

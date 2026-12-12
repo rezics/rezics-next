@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { DEFAULT_CODEX_MODEL } from '../src/agents.ts';
 import { loadSettings } from '../src/config.ts';
 import { defaultPolicy } from '../src/policy.ts';
 import { connectPool, textInput } from '../src/app-server.ts';
@@ -22,7 +23,7 @@ try {
   await client.initialize();
   const thread = await client.request('thread/start', {
     cwd,
-    model: 'gpt-6.1-sol',
+    model: DEFAULT_CODEX_MODEL,
     approvalPolicy: 'never',
     sandbox: 'read-only',
     config: { model_reasoning_effort: 'low', model_auto_compact_token_limit: policy.managerSmoke.compactTokens },

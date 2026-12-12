@@ -77,9 +77,9 @@ export function ManagementRow({
   actions?: ReactNode;
   children?: ReactNode;
   preview?: ReactNode;
-  headingLevel?: 3 | 4;
+  headingLevel?: 2 | 3 | 4;
 }) {
-  const Heading = headingLevel === 4 ? 'h4' : 'h3';
+  const Heading = headingLevel === 2 ? 'h2' : headingLevel === 4 ? 'h4' : 'h3';
   return (
     <li className="min-w-0 border-b px-1 py-4 last:border-b-0 sm:px-3 [overflow-wrap:anywhere]">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-5 gap-y-3">

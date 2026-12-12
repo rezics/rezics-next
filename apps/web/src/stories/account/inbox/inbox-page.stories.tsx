@@ -71,7 +71,26 @@ export const Empty: Story = { name: 'Empty', render: () => <InboxStory fixture="
 export const Mixed: Story = {
   name: 'Mixed replies and moderation',
   render: () => <InboxStory fixture="mixed" />,
-  play: readablePostAnchor,
+  play: async ({ canvasElement }) => {
+    await readablePostAnchor({ canvasElement });
+    const list = await inboxNoticeList(canvasElement);
+    const row = noticeLink(list, 'A useful update summary').closest<HTMLElement>('[data-notice-id]')!;
+    const entry = within(row);
+    await expect(entry.getByRole('link', { name: m.inbox_notice_detail_heading() })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/inbox/notice?noticeId='),
+    );
+    const reason = row.querySelector<HTMLDetailsElement>('details[data-inbox-reason]')!;
+    await expect(reason.open).toBe(false);
+    reason.querySelector('summary')!.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(entry.getByText(m.inbox_notice_reason_reply())).toBeVisible();
+    await expect(entry.getByRole('button', { name: m.inbox_conversation_mute_options() })).toBeVisible();
+    await expect(entry.getByRole('button', { name: m.inbox_notice_mark_seen() })).toBeEnabled();
+    await expect(row).toHaveAttribute('data-unread', 'true');
+    await expect(within(await inboxMain(canvasElement)).queryByRole('tab')).toBeNull();
+    await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+  },
 };
 export const NoUnread: Story = {
   name: 'No unread notices',
@@ -228,7 +247,7 @@ export const RowOverlay: Story = {
 async function reportNoticeDestination(list: HTMLElement) {
   const row = within(list).getByRole('listitem');
   const heading = within(row).getByRole('heading', { level: 2 });
-  await expect(within(heading).getByRole('link')).toHaveAttribute(
+  await expect(noticeLink(row, heading.textContent!)).toHaveAttribute(
     'href',
     `/${getLocale()}/moderation/reports/01a17a3b-0884-721b-91ef-d7ffd7bb58f3`,
   );

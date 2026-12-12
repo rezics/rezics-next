@@ -166,8 +166,8 @@ test('all eight locales expose the goal destination, metric, unavailable coverag
     expect(locales).toHaveLength(8);
     for (const locale of locales) {
       overwriteGetLocale(() => locale);
-      const { tabs } = libraryNavigationEntries('goals', { state: 'preparing' }, [], locale);
-      expect(tabs.find((tab) => tab.id === 'goals')).toEqual({
+      const { tools } = libraryNavigationEntries('goals', { state: 'preparing' }, [], locale);
+      expect(tools.find((entry) => entry.id === 'goals')).toEqual({
         id: 'goals',
         label: m.library_yearly_goal_title(),
         href: `/${locale}/library/goals`,

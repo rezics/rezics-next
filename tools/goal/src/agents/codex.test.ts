@@ -6,7 +6,7 @@ import type { Cli, Pool, Profile } from '../types.ts';
 import { codexAdapter, parseCodexSessionUsage } from './codex.ts';
 
 function options(cli: Cli = 'codex'): AgentLaunchOptions {
-  const profile: Profile = { cli, model: 'gpt-6.1-sol', effort: 'high', poolClass: 'implementation' };
+  const profile: Profile = { cli, model: 'gpt-6.3-astra', effort: 'high', poolClass: 'implementation' };
   const pool: Pool = {
     name: 'resolver-test',
     cli,
@@ -106,6 +106,19 @@ test('Codex session usage array and incremental consumers agree at interval boun
     usage: { model: 'gpt-6.1-sol', effort: 'high', serviceTier: 'priority', reasoning: 3, compactions: 1 },
     source: 'codex-session',
   });
+});
+
+test('Astra start and resume use the assigned effort and leave the model context window to Codex', () => {
+  const input = options();
+  const adapter = agentAdapter('codex');
+  for (const [, args] of [adapter.start(input), adapter.resume({ ...input, session: 'existing-session' })]) {
+    expect(args[args.indexOf('-m') + 1]).toBe('gpt-6.3-astra');
+    expect(args).toContain('model_reasoning_effort=high');
+    expect(args).toContain('model_auto_compact_token_limit=160000');
+    expect(args.some((arg) => arg.startsWith('model_context_window='))).toBe(false);
+    expect(args).toContain('features.multi_agent=false');
+    expect(args).toContain('features.multi_agent_v2=false');
+  }
 });
 
 test('the Codex resolver constructs a fresh sandbox command without ordinary worker permissions or schema', () => {

@@ -17,6 +17,8 @@ import { threadCommentsHref, threadLocation } from '../../threads/thread-href';
 import type { RealmHome } from '../realm-page-model';
 import type { RealmBoardRecentThread } from './recent';
 import { realmViewHref } from './views';
+import { realmDiscussionsHref } from './discussion-address';
+import { useDiscoveryNavigation } from './discovery-navigation';
 import { realmDiscussionPinProducer } from './publication-controls';
 
 export type RealmDiscussionOrigin = BoardOpeningReactionOrigin & { signedIn: boolean; publicRealm: boolean };
@@ -96,6 +98,7 @@ export function RealmDiscussionFeed({
   realm,
   locale,
   path,
+  discovery,
   origin,
   onPinsChanged,
   verification,
@@ -103,6 +106,7 @@ export function RealmDiscussionFeed({
   realm: RealmHome;
   locale: string;
   path: string;
+  discovery: ReactNode;
   origin: RealmDiscussionOrigin;
   onPinsChanged?: () => void;
   verification?: VerificationConfig;
@@ -139,9 +143,9 @@ export function RealmDiscussionFeed({
   const rows = preview?.threads ?? [];
   const unavailable = discussion?.state !== 'current';
   const partial = preview?.complete === false;
+  const empty = !rows.length && !partial && !unavailable && origin.publicRealm;
   const home = realmViewHref(path, 'home');
-  const categories = realmViewHref(path, 'categories');
-  const canBrowsePublicDiscussions = !partial && !unavailable && origin.publicRealm;
+  const navigation = useDiscoveryNavigation(JSON.stringify([realm.id, origin.reader]), sourceOrigin.isCurrent);
   const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   const heading = m.realm_board_recent();
   const unavailableMessage = m.realm_board_recent_unavailable();
@@ -184,8 +188,13 @@ export function RealmDiscussionFeed({
   }
 
   return (
-    <div data-slot="realm-discussion-feed" className="min-w-0 space-y-3">
-      <h2 className="text-lg font-semibold">{heading}</h2>
+    <div ref={navigation.root} data-slot="realm-discussion-feed" className="min-w-0 space-y-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-5 border-b border-border pb-1">
+        <h2 tabIndex={-1} data-history-return-heading className="text-lg font-semibold">
+          {heading}
+        </h2>
+        {empty ? null : discovery}
+      </div>
       <FeedResults
         regionLabel={heading}
         listAs="ol"
@@ -201,7 +210,7 @@ export function RealmDiscussionFeed({
           loading: m.home_feed_loading(),
           empty: m.realm_board_recent_empty(),
           partial: unavailableMessage,
-          sparse: unavailableMessage,
+          sparse: m.board_threads_page_empty(),
           retry: m.library_follow_retry(),
           restart: m.home_feed_restart(),
           failure: {
@@ -216,20 +225,18 @@ export function RealmDiscussionFeed({
         }}
         getItemKey={(thread) => thread.id}
         itemPresentation={itemPresentation}
-        emptyActions={
-          canBrowsePublicDiscussions ? (
-            <a href={categories} className={cn(buttonVariants({ variant: 'outline' }), 'pointer-coarse:min-h-11')}>
-              {m.realm_view_categories()}
-            </a>
-          ) : undefined
-        }
+        emptyActions={empty ? discovery : undefined}
         nextControl={
           partial ? (
             <a
-              href={categories}
-              className="inline-flex min-h-10 items-center text-sm font-medium underline underline-offset-4"
+              href={realmDiscussionsHref(locale, realm.id)}
+              data-history-return-key="all-discussions"
+              onClick={navigation.visit}
+              onAuxClick={navigation.guard}
+              onContextMenu={navigation.guard}
+              className={cn(buttonVariants({ variant: 'outline' }), 'w-full pointer-coarse:min-h-11')}
             >
-              {m.realm_view_categories()}
+              {m.rw_discover_all()}
             </a>
           ) : undefined
         }

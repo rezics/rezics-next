@@ -31,8 +31,8 @@ export const realmModerationHome = {
     const view = within(within(context.canvasElement).getByRole('main'));
     const feed = within(await view.findByRole('region', { name: m.realm_board_recent() }));
     const row = within(feed.getByRole('link', { name: interfaceThreadTitle }).closest('li')!);
-    await expect(view.getByRole('link', { name: m.realm_view_settings() })).toBeVisible();
-    await expect(await view.findByRole('link', { name: m.moderation_scope_realm_reports() })).toBeVisible();
+    await expect(view.getByRole('link', { name: m.rw_realm_manage() })).toBeVisible();
+    await expect(await view.findByRole('link', { name: m.rw_realm_moderation() })).toBeVisible();
     const menu = await row.findByRole('button', { name: m.board_pin_controls({ title: interfaceThreadTitle }) });
     const portal = within(context.canvasElement.ownerDocument.body);
     await userEvent.click(menu);

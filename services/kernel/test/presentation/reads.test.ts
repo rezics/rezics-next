@@ -1,6 +1,13 @@
 import { expect, test } from 'bun:test';
 import { SESSION_HEADER } from '../../src/http/request.ts';
-import { MAX_PAGE_READS, PageReadError, readPage } from '../../src/presentation/reads.ts';
+import {
+  MAX_PAGE_READS,
+  PageReadBudget,
+  PageReadError,
+  preparePageRead,
+  readPage,
+  type PageRead,
+} from '../../src/presentation/reads.ts';
 import { decodeSession, encodeSession } from '../../src/tokens/session.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
 
@@ -185,6 +192,36 @@ test("session tokens from every read are merged with the caller's", async () => 
     session: { ring, scope },
   });
   expect(quiet.session).toBeNull();
+});
+
+test('Zone-only Books descriptors refuse the whole standalone page before dispatch or budget charges', async () => {
+  const kernel = fakeKernel();
+  const budget = new PageReadBudget();
+  const feed: PageRead = { kind: 'bookFeed', source: 'works', order: 'latestChapters', limit: 6 };
+  const editorial: PageRead = {
+    kind: 'bookEditorial',
+    section: 'featured',
+    entries: [{ id: 'pick', workId: book, note: { en: 'For the reading group.' } }],
+    limit: 1,
+  };
+  for (const descriptor of [feed, editorial]) expect(() => preparePageRead(descriptor)).toThrow(PageReadError);
+  const operation = readPage({
+    dispatch: kernel.dispatch,
+    incoming: incoming(),
+    reads: { subject: { kind: 'subject', id: book }, works: { kind: 'search', body: search }, feed, editorial },
+    documents: { kind: 'documents', id: book, properties: ['schema:abstract'] },
+    session: { ring, scope },
+    budget,
+  });
+  await expect(operation).rejects.toBeInstanceOf(PageReadError);
+  await operation.catch((error: PageReadError) =>
+    expect(error.errors).toEqual([
+      { pointer: '/reads/editorial/kind', code: 'unsupported' },
+      { pointer: '/reads/feed/kind', code: 'unsupported' },
+    ]),
+  );
+  expect(kernel.seen).toEqual([]);
+  expect([budget.reads, budget.cost]).toEqual([0, 0]);
 });
 
 test('a page holds at most sixteen valid reads, runs at most four at a time and dispatches identical reads once', async () => {

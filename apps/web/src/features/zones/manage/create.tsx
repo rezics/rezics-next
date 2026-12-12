@@ -9,7 +9,8 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import { pickText, pickZoneName, UI_LOCALES, type ZoneConfiguration, type ZoneLanguage } from '@rezics/composition';
-import { ContentItemFrame } from '@rezics/ui/content-item';
+import { FileText, LockKeyhole } from 'lucide-react';
+import { MyZonesLink } from './return-link';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { Field, FieldLabel, FieldDescription } from '@rezics/ui/shadcn/field';
@@ -17,7 +18,7 @@ import { ZoneNameFields } from '../editor/name-fields';
 import { PageHeading } from '../../../shell/page-heading';
 import { m } from '../../../paraglide/messages.js';
 import type { NavigationSession } from '../../../shell/navigation';
-import { copyStarter, starterChoices } from './starters';
+import { starterChoices } from './starters';
 import {
   invalidLabels,
   zonePaths,
@@ -56,7 +57,8 @@ type DraftFormProps<T extends CreateCommand | DuplicateCommand> = DraftProps & {
   onCreate: (command: T, capture?: OwnerCapture) => Promise<CommandOutcome>;
 };
 
-const actionClassName = 'h-auto min-h-7 min-w-0 max-w-full whitespace-normal break-words text-start';
+const actionClassName =
+  'h-auto min-h-9 min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] text-start max-md:min-h-11 pointer-coarse:min-h-11';
 
 const noSubscription = () => () => {};
 const fixtureSnapshot = () => null;
@@ -221,17 +223,18 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
     Object.values(labels ?? {}).some((name) => name.length > 0);
   const requestMayComplete = busy || inFlight.current || result?.kind === 'unavailable';
   const createdName = result?.kind === 'saved' ? pickZoneName(result.zone, locale) : null;
+  const selectedStarter = starterChoices.find((choice) => choice.id === starter);
   const requestStarter =
     command && 'starter' in command ? starterChoices.find((choice) => choice.id === command.starter) : undefined;
   return (
     <article
       onClickCapture={(event) => {
-        if (!isCurrent(capture)) {
+        if (session === 'signed-in' && !isCurrent(capture)) {
           event.preventDefault();
           event.stopPropagation();
         }
       }}
-      className="mx-auto w-full max-w-3xl min-w-0 space-y-6 break-words text-foreground"
+      className="@container/create-zone mx-auto w-full max-w-4xl min-w-0 space-y-5 [overflow-wrap:anywhere] text-foreground"
     >
       <CreateNavigationGuard
         locale={locale}
@@ -245,10 +248,8 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
         }}
         clearBlockedDeparture={clearBlockedDeparture}
       />
-      <a className={cn(buttonVariants({ variant: 'link' }), actionClassName)} href={returnTo}>
-        {m.zones_owner_title({}, options)}
-      </a>
-      <header className="space-y-3">
+      <header className="space-y-2">
+        <MyZonesLink locale={locale} {...(duplicate ? { returnTo } : {})} />
         <PageHeading {...(duplicate ? { ref: heading, tabIndex: -1 } : {})}>
           {duplicate ? m.zones_duplicate_layout({}, options) : m.zones_owner_create({}, options)}
         </PageHeading>
@@ -259,9 +260,11 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
             </strong>
           </p>
         ) : null}
-        <p className="text-muted-foreground">
-          {duplicate ? m.zones_duplicate_intro({}, options) : m.zones_create_intro({}, options)}
-        </p>
+        {duplicate ? (
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+            {m.zones_duplicate_intro({}, options)}
+          </p>
+        ) : null}
       </header>
       {result?.kind === 'saved' ? (
         <section role="status" className="min-w-0 space-y-3">
@@ -313,14 +316,15 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
           }}
           aria-busy={busy}
         >
-          <ContentItemFrame as="div" className="min-w-0 p-3 sm:p-4">
-            <div
-              className={
-                labels && !duplicate
-                  ? 'grid min-w-0 gap-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]'
-                  : 'grid min-w-0 gap-6'
-              }
-            >
+          <div
+            className={cn(
+              'grid min-w-0 gap-6 border-y border-border py-5',
+              duplicate
+                ? 'max-w-2xl'
+                : '@min-[42rem]/create-zone:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] @min-[42rem]/create-zone:gap-8',
+            )}
+          >
+            <div className="min-w-0 space-y-6">
               {!duplicate ? (
                 <section className="min-w-0 space-y-4">
                   <Field data-invalid={invalid && !starter}>
@@ -341,7 +345,9 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                         if (!isCurrent(capture)) return;
                         const id = value ?? '';
                         setStarter(id);
-                        setLabels((current) => current ?? (copyStarter(id) ? {} : null));
+                        setLabels(
+                          (current) => current ?? (starterChoices.some((choice) => choice.id === id) ? {} : null),
+                        );
                         setResult(null);
                       }}
                     >
@@ -350,7 +356,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                         ref={choose}
                         aria-invalid={invalid && !starter}
                         aria-describedby={`${starterId}-zone-starter-help`}
-                        className="w-full"
+                        className="min-h-11 w-full whitespace-normal data-[size=default]:h-auto [&_[data-slot=select-value]]:line-clamp-none"
                       >
                         <SharedSelect.SelectValue />
                       </SharedSelect.SelectTrigger>
@@ -376,16 +382,12 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                       {m.zones_create_starter_help({}, options)}
                     </FieldDescription>
                   </Field>
-                  <p className="text-muted-foreground">{m.zones_create_visibility({}, options)}</p>
                 </section>
               ) : null}
               {labels ? (
                 <section
                   {...(duplicate ? { ref: namesSection, tabIndex: -1 } : {})}
-                  className={cn(
-                    'min-w-0',
-                    !duplicate && 'border-t border-border pt-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0',
-                  )}
+                  className={cn('min-w-0', !duplicate && 'border-t border-border pt-5')}
                 >
                   <ZoneNameFields
                     locale={locale}
@@ -403,8 +405,29 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
                 </section>
               ) : null}
             </div>
-          </ContentItemFrame>
-          <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            {!duplicate ? (
+              <section className="min-w-0 self-start space-y-4 rounded-xl bg-muted/50 p-4 sm:p-5">
+                <div className="flex items-start gap-2 text-sm leading-relaxed">
+                  <LockKeyhole aria-hidden="true" className="mt-1 size-4 shrink-0" />
+                  <p>{m.zones_create_visibility({}, options)}</p>
+                </div>
+                {selectedStarter ? (
+                  <div className="min-w-0 space-y-2 border-t border-border pt-4" aria-live="polite">
+                    <h2 className="font-semibold">{m.rw_curation_starter_pages({}, options)}</h2>
+                    <ul className="space-y-2 text-sm" dir="ltr">
+                      {selectedStarter.routes.map((route) => (
+                        <li key={route} className="flex items-start gap-2">
+                          <FileText aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                          {route ? <code className="select-text">/{route}</code> : m.zone_home({}, options)}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </section>
+            ) : null}
+          </div>
+          <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start sm:justify-end">
             {result ? (
               <section
                 ref={alert}
@@ -459,6 +482,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
             ) : null}
             <Button
               className={actionClassName}
+              size="lg"
               type="submit"
               disabled={frozen || !canWrite}
               onClick={(event) => {

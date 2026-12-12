@@ -172,6 +172,25 @@ test('main navigation limits fixed destinations and groups only the supplied Zon
     expect(visitor).toContain('Home');
     for (const destination of ['/books', '/search', '/zones', '/realms/directory', '/library', '/library/collections'])
       expect(visitor).not.toContain(`href="/en${destination}"`);
+    for (const session of ['unknown', 'signed-out', 'signed-in', 'unavailable'] as const) {
+      const discover = html(
+        <NavigationLinks
+          context={{ locale: 'en', pathname: '/en/realms/directory' }}
+          session={session}
+          placement="discover"
+          label="Discover"
+        />,
+      );
+      expect(discover.match(/href="[^"]+"/g)).toEqual([
+        'href="/en/discussions"',
+        'href="/en/realms/directory"',
+        'href="/en/zones"',
+      ]);
+      expect(discover).toContain('href="/en/realms/directory" aria-current="page"');
+      expect(discover.match(/aria-current/g)).toHaveLength(1);
+    }
+    for (const destination of ['/discussions', '/realms/directory', '/zones'])
+      expect(tools).not.toContain(`href="/en${destination}"`);
     const communities = html(
       <SideNav
         pathname="/en/realms/reading/claims"
@@ -290,7 +309,7 @@ test('separate native FULL pages supply only Zone and Realm navigation without p
       const targetType = url.searchParams.get('targetType');
       paths.push(`${url.pathname}?${targetType}`);
       expect(url.pathname).toBe('/v1/follows');
-      expect(targetType === 'space' || targetType === 'zone').toBe(true);
+      expect(targetType === 'realm' || targetType === 'zone').toBe(true);
       expect(url.searchParams.get('view')).toBe('FULL');
       expect(url.searchParams.get('limit')).toBe(String(SHELL_COMMUNITY_LIMIT));
       expect(request.headers.get('authorization')).toBe('Bearer viewer');
@@ -314,27 +333,28 @@ test('separate native FULL pages supply only Zone and Realm navigation without p
       }
       return Response.json({
         follows: [
-          row('realm-space', { value: '読書会', language: 'ja' }, { kind: 'realm', realmId: 'native-realm' }),
+          row('native-realm', { value: '読書会', language: 'ja' }, { kind: 'realm', realmId: 'native-realm' }),
+          row('wrong-realm', 'Wrong destination', { kind: 'realm', realmId: 'another-realm' }),
           {
-            ...row('wrong-space', 'Mismatched Space', { kind: 'realm', realmId: 'wrong-realm' }),
-            target: { id: 'another-space', type: 'space', label: 'Mismatched Space' },
+            ...row('missing-realm', 'Mismatched target', { kind: 'realm', realmId: 'missing-realm' }),
+            target: { id: 'another-realm', type: 'realm', label: 'Mismatched target' },
           },
           row('ordinary', 'Quiet space', { kind: 'space', spaceId: 'ordinary', address: 'quiet room' }),
           row('misplaced-zone', 'Misplaced Zone', { kind: 'zone', zoneId: 'misplaced-zone' }, 'following', 'zone'),
           row('hidden', null, { kind: 'unavailable' }),
           row('withheld', 'Withheld destination', { kind: 'unavailable' }),
           row('missing-destination', 'No address', undefined),
-          row('removed', 'Removed', { kind: 'space', spaceId: 'removed', address: 'gone' }, 'unfollowed'),
+          row('removed', 'Removed', { kind: 'realm', realmId: 'removed' }, 'unfollowed'),
         ],
-        next: 'next-spaces',
+        next: 'next-realms',
       });
     },
   });
   const result = await loadShellCommunities(client, 'Bearer viewer');
-  expect(paths.toSorted()).toEqual(['/v1/follows?space', '/v1/follows?zone']);
+  expect(paths.toSorted()).toEqual(['/v1/follows?realm', '/v1/follows?zone']);
   expect(result).toEqual({
     items: [
-      { id: 'realm-space', kind: 'realm', title: '読書会', titleLanguage: 'ja', path: '/realms/native-realm' },
+      { id: 'native-realm', kind: 'realm', title: '読書会', titleLanguage: 'ja', path: '/realms/native-realm' },
       { id: 'native-zone', kind: 'zone', title: 'Independent Zone', path: '/zones/native-zone' },
     ],
     more: true,

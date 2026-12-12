@@ -1191,7 +1191,6 @@ export function SubjectPage({
       />
     ) : null;
   const jsonLd = renderJsonLd && overview ? subjectPageJsonLd(page, locale) : undefined;
-  // TODO: Let readers customize the offered tabs here; retain canonical views and return addresses.
   const viewNavigation =
     tabs?.length && tabLabels
       ? {
@@ -1213,6 +1212,7 @@ export function SubjectPage({
     <ViewTabs
       {...viewNavigation}
       active={view}
+      account={!!page.account}
       book={!!literarySubject || !!mangaSubject || read?.subject.type === 'schema:Book'}
       {...(workLanguages.length > 1 && defaultWorkLanguage
         ? {

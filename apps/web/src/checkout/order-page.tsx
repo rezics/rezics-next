@@ -1,8 +1,7 @@
-import { NativeDisclosure, NativeTextDisclosure } from '@rezics/ui/native-disclosure';
+import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { createPurchaseReaderOrigin, purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-return';
 import { Exposure } from '../kernel/exposure';
-import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -10,11 +9,10 @@ import { getLocale } from '../paraglide/runtime.js';
 import type { CurrentEntitlement, OrderPageData, Settlement } from './order';
 import { SubjectCover } from './subject-cover';
 import { useBuyerCurrentOrigin, type BuyerCurrentOrigin } from './buyer-current-origin';
-import { BenefitDetails } from './benefit-details';
+import { BenefitDetails, BenefitReader } from './benefit-details';
 import { OrderAccessRecovery } from './order-access-recovery';
-import { OrderHistoryReceiptFrame } from './order-history-workspace';
-import { formatMinorAmount } from './money';
-import { PurchaseAmountRow } from './purchase-summary';
+import { BuyerLink, BuyerRecord } from './buyer-layout';
+import { ReceiptAmounts } from './purchase-summary';
 import {
   createReconciliationRequest,
   requestOrderReconciliation,
@@ -302,291 +300,181 @@ function OrderLifetime({
   const pending = openSettlement.has(order.settlement);
   const canceled = checkout === 'canceled' && order.settlement !== 'paid';
   const confirming = pending && !canceled;
-  const money = order.money;
-  const charge = order.settlement === 'paid' ? money?.recordedCharge : null;
-  const presentment = order.settlement === 'paid' ? money?.recordedPresentment : null;
-  const customerTotal =
-    presentment && formatMinorAmount(locale, presentment.currency, presentment.amountTotalMinor, presentment.moneyUnit);
-  const price = money && formatMinorAmount(locale, money.currency, money.unitAmountMinor, money.moneyUnit);
-  const total = charge && formatMinorAmount(locale, charge.currency, charge.amountTotalMinor, charge.moneyUnit);
-  const tax =
-    charge?.amountTaxMinor != null
-      ? formatMinorAmount(locale, charge.currency, charge.amountTaxMinor, charge.moneyUnit)
-      : money?.amountTaxMinor != null
-        ? formatMinorAmount(locale, money.currency, money.amountTaxMinor, money.moneyUnit)
-        : null;
-  const heading =
-    order.settlement === 'paid'
-      ? m.order_paid()
-      : canceled
-        ? m.order_canceled()
-        : gaveUp && pending
-          ? m.order_still_processing()
-          : pending
-            ? m.order_pending()
-            : m.order_failed();
-  const hasActions =
-    (order.settlement === 'paid' && order.entitlement.kind === 'unavailable') ||
-    !!order.entitlementId ||
-    (initial.canReconcile && signedIn && canReadOrder) ||
-    (order.settlement === 'failed' && !canceled) ||
-    order.settlement === 'paid' ||
-    canceled ||
-    (gaveUp && pending) ||
-    order.entitlement.kind === 'refresh';
+  const paid = order.settlement === 'paid';
+  const canRetryAccess =
+    paid && order.entitlement.kind === 'unavailable' && !!order.entitlementId && order.benefit?.kind === 'mapped';
+  const heading = gaveUp && confirming ? m.order_still_processing() : orderHeading(order.settlement, canceled);
+  const offerHref = `/${locale}/offers/${order.offerId}`;
   return (
-    <OrderHistoryReceiptFrame
+    <BuyerRecord
+      id="order-heading"
       heading={heading}
-      context={
+      back={
         <Exposure operation="order.list">
-          <p>
-            <a
-              href={purchaseHistoryHref(locale, 'orders', history)}
-              className="inline-flex items-center text-primary underline underline-offset-4"
-            >
-              {m.nav_orders()}
-            </a>
-          </p>
+          <BuyerLink back href={purchaseHistoryHref(locale, 'orders', history)}>
+            {m.nav_orders()}
+          </BuyerLink>
         </Exposure>
       }
-      primary={
-        <>
-          <div className="min-w-0 space-y-5">
-            <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-3 sm:gap-5">
-              <SubjectCover data={order.subject} size="xs" priority />
-              <div className="min-w-0 space-y-2">
-                {order.subject.subject.title.length > 140 ? (
-                  <NativeTextDisclosure
-                    moreLabel={m.literary_reader_read_more()}
-                    lessLabel={m.literary_reader_show_less()}
-                    preview={
-                      <p className="line-clamp-3 min-w-0 break-words font-medium">{order.subject.subject.title}</p>
-                    }
-                  >
-                    <p className="min-w-0 break-words font-medium">{order.subject.subject.title}</p>
-                  </NativeTextDisclosure>
-                ) : (
-                  <p className="min-w-0 break-words text-lg font-medium">{order.subject.subject.title}</p>
+      supporting={paid && order.benefit && <BenefitDetails benefit={order.benefit} creatorName={order.creatorName} />}
+      history={<ReceiptAmounts order={order} locale={locale} />}
+    >
+      <div className="flex min-w-0 items-start gap-4">
+        <SubjectCover data={order.subject} size="xs" priority />
+        <div className="min-w-0 space-y-1.5">
+          <ReceiptTitle title={order.title} primary />
+          {order.subject.subject.title !== order.title && <ReceiptTitle title={order.subject.subject.title} />}
+          <dl className="flex flex-wrap gap-x-2 text-sm text-muted-foreground">
+            <dt className="text-muted-foreground">{m.order_ordered_at()}</dt>
+            <dd className="min-w-0 break-words">
+              <time dateTime={order.createdAt}>
+                {new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' }).format(
+                  new Date(order.createdAt),
                 )}
-                {order.settlement === 'paid' && (
-                  <dl className="min-w-0 text-sm">
-                    <dt className="text-muted-foreground">{m.order_ordered_at()}</dt>
-                    <dd className="min-w-0 break-words">
-                      <time dateTime={order.createdAt}>
-                        {new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' }).format(
-                          new Date(order.createdAt),
-                        )}
-                      </time>
-                    </dd>
-                  </dl>
-                )}
-              </div>
-            </div>
-            <div className="min-w-0 border-t border-border pt-4">
-              {order.settlement === 'paid' && (
-                <h2 id="receipt-heading" className="mb-2 text-lg font-semibold">
-                  {m.order_receipt()}
-                </h2>
-              )}
-              <dl className="min-w-0 divide-y divide-border text-sm">
-                <PurchaseAmountRow
-                  label={m.order_currency()}
-                  value={money?.currency?.toUpperCase() || m.order_currency_unavailable()}
-                />
-                <PurchaseAmountRow
-                  label={
-                    money?.taxBehavior === 'exclusive' ? m.order_recorded_price_exclusive() : m.order_recorded_price()
-                  }
-                  value={price || m.statements_amount_unavailable()}
-                />
-                {order.settlement === 'paid' && (
-                  <>
-                    <PurchaseAmountRow label={m.order_recorded_tax()} value={tax || m.order_tax_unavailable()} />
-                    <PurchaseAmountRow
-                      label={m.order_paid_total()}
-                      value={total || m.order_paid_total_unavailable()}
-                      emphasized
-                    />
-                    <PurchaseAmountRow
-                      label={m.order_presentment_total()}
-                      value={
-                        customerTotal && presentment
-                          ? `${customerTotal} ${presentment.currency.toUpperCase()}`
-                          : m.order_presentment_unavailable()
-                      }
-                    />
-                  </>
-                )}
-              </dl>
-            </div>
-          </div>
-          {confirming && (
-            <Alert role="status">
-              <AlertDescription className="text-foreground">{m.order_confirming()}</AlertDescription>
-            </Alert>
-          )}
-          <section className="min-w-0 space-y-4" aria-labelledby="current-access-heading">
-            <h2 id="current-access-heading" className="text-xl font-semibold">
-              {m.order_current_access()}
-            </h2>
-            <p role="status" className="break-words">
-              {entitlementLabel(order.entitlement)}
-            </p>
-            {order.settlement === 'paid' && order.benefit ? (
-              <div
-                onClickCapture={(event) => {
-                  if (!benefitOrigin?.isCurrent()) event.preventDefault();
-                }}
-              >
-                <BenefitDetails
-                  benefit={order.benefit}
-                  creatorName={order.creatorName}
-                  locale={locale}
-                  active={
-                    canUseBenefit &&
-                    (!hydrated || benefitOrigin?.isCurrent() === true) &&
-                    order.canUseBenefit === true &&
-                    order.entitlement.kind === 'current' &&
-                    order.entitlement.active
-                  }
-                  onOpenReader={openPurchaseReader}
-                />
-              </div>
-            ) : null}
-          </section>
-        </>
-      }
-      actions={
-        hasActions ? (
-          <>
-            {order.entitlementId ? (
-              <p>
-                <a
-                  href={purchaseHistoryHref(locale, `entitlements/${encodeURIComponent(order.entitlementId)}`, history)}
-                  className="inline-flex items-center text-primary underline underline-offset-4"
-                >
-                  {m.entitlements_detail_heading()}
-                </a>
-              </p>
-            ) : null}
-            {order.settlement === 'paid' && order.entitlement.kind === 'unavailable' && (
-              <OrderAccessRecovery
-                key={`${origin.id}:${benefitOrigin?.id ?? 'retired'}`}
-                order={order}
-                locale={locale}
-                origin={origin}
-                benefitOrigin={benefitOrigin}
-                enabled={hydrated && canReadOrder && signedIn}
-                setOrder={setOrder}
-              />
-            )}
-            {initial.canReconcile && signedIn && canReadOrder && (
-              <section className="space-y-3" aria-label={m.order_reconcile_action()}>
-                <Button
-                  variant="outline"
-                  className="w-full sm:w-auto"
-                  disabled={
-                    (!command.operation && !csrfToken) ||
-                    ['refreshing', 'queued', 'denied', 'conflict'].includes(reconciliation)
-                  }
-                  onClick={() => void checkStatus()}
-                >
-                  {reconciliation === 'refreshing'
-                    ? m.order_reconcile_refreshing()
-                    : reconciliation === 'retry' || reconciliation === 'unavailable'
-                      ? m.order_reconcile_retry()
-                      : m.order_reconcile_action()}
-                </Button>
-                <p role="status" className="text-sm text-muted-foreground">
-                  {reconciliation === 'queued'
-                    ? m.order_reconcile_queued()
-                    : reconciliation === 'unavailable'
-                      ? m.order_reconcile_unavailable()
-                      : reconciliation === 'retry'
-                        ? m.order_reconcile_error()
-                        : reconciliation === 'denied' || reconciliation === 'conflict'
-                          ? m.order_reconcile_denied()
-                          : m.order_reconcile_hint()}
-                </p>
-              </section>
-            )}
-            {order.settlement === 'failed' && !canceled && (
-              <Alert role="status">
-                <AlertDescription className="space-y-3 text-foreground">
-                  <p>{m.order_failed_detail()}</p>
-                  <a
-                    href={`/${locale}/offers/${order.offerId}`}
-                    className="inline-flex items-center text-primary underline underline-offset-4"
-                  >
-                    {m.order_back()}
-                  </a>
-                </AlertDescription>
-              </Alert>
-            )}
-            {order.settlement === 'paid' && (
-              <section aria-labelledby="next-step-heading" className="space-y-3">
-                <h2 id="next-step-heading" className="text-xl font-semibold">
-                  {m.order_next_step()}
-                </h2>
-                <div className="flex flex-wrap gap-x-5 gap-y-2">
-                  <a
-                    href={`/${locale}/library`}
-                    className="inline-flex items-center text-primary underline underline-offset-4"
-                  >
-                    {m.order_open_library()}
-                  </a>
-                  <a
-                    href={`/${locale}/offers/${order.offerId}`}
-                    className="inline-flex items-center text-primary underline underline-offset-4"
-                  >
-                    {m.order_back()}
-                  </a>
-                </div>
-              </section>
-            )}
-            {canceled && (
-              <Alert role="status">
-                <AlertDescription className="space-y-3 text-foreground">
-                  <a
-                    href={`/${locale}/offers/${order.offerId}`}
-                    className="inline-flex items-center text-primary underline underline-offset-4"
-                  >
-                    {m.order_back()}
-                  </a>
-                </AlertDescription>
-              </Alert>
-            )}
-            {((gaveUp && pending) || order.entitlement.kind === 'refresh') && (
-              <Button
-                variant="outline"
-                className="w-full sm:w-auto"
-                disabled={!canReadOrder || !signedIn}
-                onClick={() => {
-                  if (current()) window.location.reload();
-                }}
-              >
-                {m.order_refresh()}
-              </Button>
-            )}
-          </>
-        ) : null
-      }
-      evidence={
-        <NativeDisclosure label={m.order_technical_details()}>
-          <dl className="space-y-3">
-            <div>
-              <dt className="text-muted-foreground">{m.order_reference()}</dt>
-              <dd className="mt-1 select-all font-mono">{order.id}</dd>
-            </div>
-            {money?.taxCode ? (
-              <div>
-                <dt className="text-muted-foreground">{m.order_tax_code()}</dt>
-                <dd className="mt-1 select-all font-mono">{money.taxCode}</dd>
-              </div>
-            ) : null}
+              </time>
+            </dd>
           </dl>
-        </NativeDisclosure>
-      }
-    />
+        </div>
+      </div>
+      {confirming && !gaveUp && (
+        <p role="status" className="max-w-prose leading-relaxed">
+          {m.order_confirming()}
+        </p>
+      )}
+      {(canceled || order.settlement === 'failed') && (
+        <div className="space-y-3">
+          {!canceled && <p role="status">{m.order_failed_detail()}</p>}
+          <a href={offerHref} className={buttonVariants({ className: 'h-auto min-h-11 max-w-full whitespace-normal' })}>
+            {m.order_back()}
+          </a>
+        </div>
+      )}
+      <section className="min-w-0 space-y-3 border-t pt-4" aria-labelledby="current-access-heading">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="current-access-heading" className="font-semibold">
+            {m.order_current_access()}
+          </h2>
+          <p role="status" className="text-sm">
+            {entitlementLabel(order.entitlement)}
+          </p>
+        </div>
+        {canRetryAccess && (
+          <OrderAccessRecovery
+            key={`${origin.id}:${benefitOrigin?.id ?? 'retired'}`}
+            order={order}
+            locale={locale}
+            origin={origin}
+            benefitOrigin={benefitOrigin}
+            enabled={hydrated && canReadOrder && signedIn}
+            setOrder={setOrder}
+          />
+        )}
+
+        {((gaveUp && pending) ||
+          order.entitlement.kind === 'refresh' ||
+          (paid && order.entitlement.kind === 'unavailable' && !canRetryAccess)) && (
+          <Button
+            variant="outline"
+            className="h-auto min-h-11 w-full max-w-full whitespace-normal sm:w-auto"
+            disabled={!canReadOrder || !signedIn}
+            onClick={() => {
+              if (current()) window.location.reload();
+            }}
+          >
+            {m.order_refresh()}
+          </Button>
+        )}
+        {paid && order.benefit?.kind === 'mapped' ? (
+          <div
+            onClickCapture={(event) => {
+              if (!benefitOrigin?.isCurrent()) event.preventDefault();
+            }}
+          >
+            <BenefitReader
+              benefit={order.benefit}
+              locale={locale}
+              active={
+                canUseBenefit &&
+                (!hydrated || benefitOrigin?.isCurrent() === true) &&
+                order.canUseBenefit === true &&
+                order.entitlement.kind === 'current' &&
+                order.entitlement.active
+              }
+              onOpenReader={openPurchaseReader}
+            />
+          </div>
+        ) : null}
+
+        {(order.entitlementId || paid) && (
+          <div className="flex flex-wrap gap-x-5">
+            {order.entitlementId && (
+              <BuyerLink
+                href={purchaseHistoryHref(locale, `entitlements/${encodeURIComponent(order.entitlementId)}`, history)}
+              >
+                {m.entitlements_detail_heading()}
+              </BuyerLink>
+            )}
+            {paid && (
+              <>
+                <BuyerLink href={`/${locale}/library`}>{m.order_open_library()}</BuyerLink>
+                <BuyerLink href={offerHref}>{m.order_back()}</BuyerLink>
+              </>
+            )}
+          </div>
+        )}
+      </section>
+      {initial.canReconcile && signedIn && canReadOrder && (
+        <section className="space-y-3" aria-label={m.order_reconcile_action()}>
+          <Button
+            variant="outline"
+            className="h-auto min-h-11 w-full max-w-full whitespace-normal sm:w-auto"
+            disabled={
+              (!command.operation && !csrfToken) ||
+              ['refreshing', 'queued', 'denied', 'conflict'].includes(reconciliation)
+            }
+            onClick={() => void checkStatus()}
+          >
+            {reconciliation === 'refreshing'
+              ? m.order_reconcile_refreshing()
+              : reconciliation === 'retry' || reconciliation === 'unavailable'
+                ? m.order_reconcile_retry()
+                : m.order_reconcile_action()}
+          </Button>
+          <p role="status" className="text-sm text-muted-foreground">
+            {reconciliation === 'queued'
+              ? m.order_reconcile_queued()
+              : reconciliation === 'unavailable'
+                ? m.order_reconcile_unavailable()
+                : reconciliation === 'retry'
+                  ? m.order_reconcile_error()
+                  : reconciliation === 'denied' || reconciliation === 'conflict'
+                    ? m.order_reconcile_denied()
+                    : m.order_reconcile_hint()}
+          </p>
+        </section>
+      )}
+    </BuyerRecord>
+  );
+}
+
+export function orderHeading(settlement: Settlement, canceled: boolean) {
+  if (settlement === 'paid') return m.order_paid();
+  if (canceled) return m.order_canceled();
+  if (settlement === 'unknown') return m.rw_buyer_payment_unknown();
+  return settlement === 'pending' ? m.order_pending() : m.order_failed();
+}
+
+function ReceiptTitle({ title, primary }: { title: string; primary?: boolean }) {
+  const style = primary ? 'text-xl font-semibold leading-snug' : 'text-sm text-muted-foreground';
+  return title.length > 140 ? (
+    <NativeTextDisclosure
+      moreLabel={m.literary_reader_read_more()}
+      lessLabel={m.literary_reader_show_less()}
+      preview={<p className={`line-clamp-3 ${style}`}>{title}</p>}
+    >
+      <p className={style}>{title}</p>
+    </NativeTextDisclosure>
+  ) : (
+    <p className={style}>{title}</p>
   );
 }

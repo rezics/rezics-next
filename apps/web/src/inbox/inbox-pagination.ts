@@ -139,6 +139,8 @@ export function receiveInboxPage(
   }
   if (result && !transient(result))
     return { ...state, history: [], earlier: null, current: null, result, direction: null };
+  // A failed replacement must not leave a different filter looking like the requested one.
+  if (result && state.earlier && state.direction === null) return { ...state, earlier: null, result };
   return { ...state, result };
 }
 
@@ -257,5 +259,5 @@ export function selectInboxPage(
 ): InboxPagination {
   return state.selection === selection && state.kind === kind
     ? state
-    : inboxPaginationFor(selection, state.episode, state.readId + 1, undefined, kind);
+    : { ...inboxPaginationFor(selection, state.episode, state.readId + 1, undefined, kind), earlier: state.current };
 }

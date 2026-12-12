@@ -26,7 +26,14 @@ function currentRecent(board = boardId) {
     complete: true,
     threads: [
       {
-        thread: { id: threadId, title: 'Ordinary thread', firstPost: { availability: 'available' } },
+        thread: {
+          id: threadId,
+          kind: 'discussion',
+          placeId: boardId,
+          boardId,
+          title: 'Ordinary thread',
+          firstPost: { threadId, availability: 'available' },
+        },
         target: { kind: 'thread' as const, id: threadId, boardId: board },
         ...engagement,
         comments: {
@@ -94,6 +101,22 @@ test('native recent discussion prefixes keep exact destinations and never invent
     complete: true,
     threads: [{ id: threadId, title: 'Ordinary thread', comments: { state: 'unavailable' }, engagement }],
   });
+});
+
+test('Latest and the Home preview refuse unrelated places, reviews and foreign openings', () => {
+  const recent = currentRecent();
+  const row = recent.threads[0]!;
+  for (const thread of [
+    { ...row.thread, placeId: threadId },
+    { ...row.thread, kind: 'review' },
+    { ...row.thread, firstPost: { ...row.thread.firstPost, threadId: boardId } },
+  ]) {
+    const value = { ...recent, threads: [{ ...row, thread }] } as Parameters<typeof presentRealmBoardRecent>[0];
+    expect(presentRealmBoardRecent(value, boardId)).toEqual({ state: 'unavailable' });
+  }
+  expect(
+    presentRealmBoardRecent({ state: 'current', complete: false, threads: [], pinRevision: '1' }, boardId),
+  ).toMatchObject({ state: 'current', complete: false, threads: [] });
 });
 
 test('membership completion stays with the header host; only publication receipts restore a shelf region', () => {

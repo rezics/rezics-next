@@ -44,6 +44,10 @@ const sol = { accountId: '01930000-0000-7001-8000-000000000005', name: 'Sol', ha
 const incomingId = '01930000-0000-7002-8000-000000000001';
 const outgoingId = '01930000-0000-7002-8000-000000000002';
 const groupId = '01930000-0000-7002-8000-000000000003';
+const directId = '01930000-0000-7002-8000-000000000004';
+const archivedId = '01930000-0000-7002-8000-000000000005';
+const withdrawnId = '01930000-0000-7002-8000-000000000006';
+const directMessage = 'Do you have a copy of the original Japanese edition?';
 const at = '2026-12-01T11:00:00Z';
 const requestBody = 'Can we talk about the reading notes?';
 const groupMessage = 'Let’s start with chapter three.';
@@ -94,6 +98,7 @@ function fixture(scenario: Scenario): MessagingPort {
             canReadHistory: true,
             kind: 'group',
             title: 'Tuesday readers',
+            preview: groupMessage,
             membership: 'active',
             ownerAccountId: amber.accountId,
             updatedAt: at,
@@ -105,9 +110,63 @@ function fixture(scenario: Scenario): MessagingPort {
               { ...sam, membership: 'invited' },
             ],
           },
+          {
+            id: directId,
+            membershipId: '01930000-0000-7003-8000-000000000004',
+            canSend: true,
+            canReadHistory: true,
+            kind: 'direct',
+            title: sonja.name,
+            membership: 'active',
+            ownerAccountId: null,
+            updatedAt: '2026-11-30T13:20:00Z',
+            unreadCount: 1,
+            readThroughMessageId: null,
+            preview: directMessage,
+            members: [
+              { ...amber, membership: 'active' },
+              { ...sonja, membership: 'active' },
+            ],
+          },
+          {
+            id: archivedId,
+            membershipId: '01930000-0000-7003-8000-000000000005',
+            canSend: false,
+            canReadHistory: true,
+            kind: 'direct',
+            title: sam.name,
+            membership: 'active',
+            ownerAccountId: null,
+            updatedAt: '2026-11-21T10:30:00Z',
+            unreadCount: 0,
+            readThroughMessageId: 'final-message',
+            members: [{ ...amber, membership: 'active' }],
+          },
         ]
       : [];
   const history = new Map<string, Message[]>([
+    [
+      directId,
+      [
+        {
+          id: 'direct-message',
+          senderAccountId: sonja.accountId,
+          body: directMessage,
+          createdAt: '2026-11-30T13:20:00Z',
+        },
+      ],
+    ],
+    [
+      archivedId,
+      [
+        {
+          id: 'final-message',
+          senderAccountId: amber.accountId,
+          body: 'See you at the winter meeting.',
+          createdAt: '2026-11-21T10:30:00Z',
+        },
+      ],
+    ],
     [incomingId, [{ id: 'first-message', senderAccountId: muna.accountId, body: requestBody, createdAt: at }]],
     [
       groupId,
@@ -117,7 +176,13 @@ function fixture(scenario: Scenario): MessagingPort {
           id: 'long-message',
           senderAccountId: amber.accountId,
           body: 'I saved a few passages to compare after we’ve all read the chapter. One is near the beginning and the other is at the end, when the narrator changes their mind.',
-          createdAt: at,
+          createdAt: '2026-11-30T11:00:00Z',
+        },
+        {
+          id: 'notes',
+          senderAccountId: sonja.accountId,
+          body: 'Did anyone else notice the change of narrator? My margin notes say ' + '第十七章'.repeat(22),
+          createdAt: '2026-11-30T09:10:00Z',
         },
       ],
     ],
@@ -137,7 +202,16 @@ function fixture(scenario: Scenario): MessagingPort {
       return thread ? { kind: 'ready', data: structuredClone(thread) } : { kind: 'denied' };
     },
     async direct(accountId) {
-      const id = accountId === muna.accountId ? incomingId : accountId === sol.accountId ? outgoingId : null;
+      const id =
+        accountId === muna.accountId
+          ? incomingId
+          : accountId === sol.accountId
+            ? outgoingId
+            : accountId === sonja.accountId
+              ? directId
+              : accountId === sam.accountId
+                ? archivedId
+                : null;
       return { kind: 'ready', data: id ? structuredClone(read(id) ?? null) : null };
     },
     async history(id) {
@@ -195,6 +269,7 @@ function fixture(scenario: Scenario): MessagingPort {
             body: command.body,
             createdAt: at,
           };
+          thread.preview = message.body;
           history.set(thread.id, [message, ...(history.get(thread.id) ?? [])]);
           return { kind: 'ready', data: {} };
         }
@@ -217,7 +292,7 @@ function MessagingExample({ path, scenario }: { path: string; scenario: Scenario
         const match = messages.useMatch();
         const thread = conversation.useMatch({ shouldThrow: false });
         return (
-          <main>
+          <main className="mx-auto w-full max-w-5xl px-3 py-6">
             <MessagingWorkspace
               port={port}
               locale={getLocale()}
@@ -255,6 +330,10 @@ export const Inbox: Story = {
     await page.findByRole('link', { name: /^Sol/ });
     await page.findByRole('link', { name: /^Tuesday readers/ });
     await expect(page.queryByText(requestBody)).toBeNull();
+    await expect(page.getByRole('link', { name: /^Sonja/ })).toHaveAccessibleName(
+      expect.stringContaining(m.messaging_directory_unread({ count: '1' })),
+    );
+    await expect(page.queryByRole('tab')).toBeNull();
   },
 };
 
@@ -301,12 +380,12 @@ export const RetrySend: Story = {
   render: () => <MessagingExample path={`/messages/${groupId}`} scenario="populated" />,
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    await page.findByText(groupMessage);
+    await within(await page.findByRole('region', { name: m.messaging_chat_history_label() })).findByText(groupMessage);
     await userEvent.type(await page.findByRole('textbox', { name: m.messaging_chat_compose_label() }), retryBody);
     await userEvent.click(page.getByRole('button', { name: m.messaging_chat_send() }));
     await userEvent.click(await page.findByRole('button', { name: m.messaging_chat_retry_message() }));
     await waitFor(() => expect(page.queryByRole('button', { name: m.messaging_chat_retry_message() })).toBeNull());
-    await page.findByText(retryBody);
+    await within(page.getByRole('region', { name: m.messaging_chat_history_label() })).findByText(retryBody);
   },
 };
 
@@ -314,7 +393,7 @@ export const GroupConversation: Story = {
   render: () => <MessagingExample path={`/messages/${groupId}`} scenario="populated" />,
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    await page.findByText(groupMessage);
+    await within(await page.findByRole('region', { name: m.messaging_chat_history_label() })).findByText(groupMessage);
     await userEvent.click(page.getByText(m.messaging_group_details(), { selector: 'summary' }));
     await page.findByRole('button', { name: m.messaging_group_transfer_name({ name: sonja.name }) });
   },
@@ -324,19 +403,21 @@ export const LeaveGroup: Story = {
   render: () => <MessagingExample path={`/messages/${groupId}`} scenario="populated" />,
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    await page.findByText(groupMessage);
+    await within(await page.findByRole('region', { name: m.messaging_chat_history_label() })).findByText(groupMessage);
     await userEvent.click(page.getByText(m.messaging_group_details(), { selector: 'summary' }));
     await userEvent.click(page.getByRole('button', { name: m.messaging_group_withdraw_name({ name: sam.name }) }));
     const doc = within(canvasElement.ownerDocument.body);
     const withdrawing = await doc.findByRole('alertdialog');
     await userEvent.click(within(withdrawing).getByRole('button', { name: m.messaging_group_withdraw() }));
-    await waitFor(() => expect(page.queryByText(sam.name)).toBeNull());
+    await waitFor(() =>
+      expect(page.queryByRole('button', { name: m.messaging_group_withdraw_name({ name: sam.name }) })).toBeNull(),
+    );
     await userEvent.click(page.getByRole('button', { name: m.messaging_group_leave() }));
     const departing = await doc.findByRole('alertdialog');
     await expect(within(departing).getByText(m.messaging_group_owner_leave_detail())).toBeVisible();
     await userEvent.click(within(departing).getByRole('button', { name: m.messaging_group_leave() }));
     await page.findByRole('link', { name: /^Muna/ });
-    await expect(page.queryByText(groupMessage)).toBeNull();
+    await waitFor(() => expect(page.queryAllByText(groupMessage)).toHaveLength(0));
     await expect(page.queryByRole('link', { name: /^Tuesday readers/ })).toBeNull();
   },
 };
@@ -348,5 +429,77 @@ export const ExistingDirectFromProfile: Story = {
     await page.findByText(requestBody);
     await page.findByRole('button', { name: m.messaging_request_accept() });
     await expect(page.queryByText(m.messaging_start_first_message())).toBeNull();
+  },
+};
+
+export const PhoneReturn: Story = {
+  render: () => (
+    <div className="mx-auto max-w-[390px]">
+      <MessagingExample path="/messages" scenario="populated" />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const origin = await page.findByRole('link', { name: /^Tuesday readers/ });
+    origin.focus();
+    await userEvent.keyboard('{Enter}');
+    const input = await page.findByRole('textbox', { name: m.messaging_chat_compose_label() });
+    await waitFor(() => expect(input).toBeEnabled());
+    await expect(page.queryByRole('link', { name: /^Muna/ })).toBeNull();
+    await userEvent.type(input, 'Page 37{Enter}The train arrives.');
+    await expect(input).toHaveValue('Page 37\nThe train arrives.');
+    await userEvent.click(page.getByRole('link', { name: m.messaging_page_back() }));
+    await waitFor(() => expect(origin).toHaveFocus());
+    await expect(page.queryByRole('textbox')).toBeNull();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(page.getByRole('textbox')).toHaveValue('Page 37\nThe train arrives.'));
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+  },
+};
+
+export const SwitchReaders: Story = {
+  render: () => <MessagingExample path={`/messages/${groupId}`} scenario="populated" />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const compose = () => page.getByRole('textbox', { name: m.messaging_chat_compose_label() });
+    await waitFor(() => expect(compose()).toBeEnabled());
+    await userEvent.type(compose(), retryBody);
+    await userEvent.keyboard('{Control>}{Enter}{/Control}');
+    await page.findByRole('button', { name: m.messaging_chat_retry_message() });
+    await expect(compose()).toHaveFocus();
+    const back = () => page.queryByRole('link', { name: m.messaging_page_back() });
+    if (back()) await userEvent.click(back()!);
+    await userEvent.click(await page.findByRole('link', { name: /^Sonja/ }));
+    await page.findByRole('heading', { name: sonja.name });
+    await expect(page.queryByText(retryBody)).toBeNull();
+    await userEvent.click(page.getByRole('button', { name: m.messaging_page_leave() }));
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: m.messaging_group_cancel() }));
+    if (back()) await userEvent.click(back()!);
+    await userEvent.click(await page.findByRole('link', { name: /^Tuesday readers/ }));
+    await userEvent.click(await page.findByRole('button', { name: m.messaging_chat_retry_message() }));
+    await waitFor(() => expect(page.queryByRole('button', { name: m.messaging_chat_retry_message() })).toBeNull());
+    const panel = page.getByRole('region', { name: m.messaging_chat_history_label() });
+    await within(panel).findByText(retryBody);
+  },
+};
+
+export const ReadOnly: Story = {
+  render: () => <MessagingExample path={`/messages/${archivedId}`} scenario="populated" />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await page.findByText('See you at the winter meeting.');
+    await expect(page.queryByRole('textbox')).toBeNull();
+    await expect(page.queryByRole('button', { name: m.messaging_chat_send() })).toBeNull();
+  },
+};
+
+export const NoMembership: Story = {
+  render: () => <MessagingExample path={`/messages/${withdrawnId}`} scenario="populated" />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await page.findByRole('heading', { name: m.messaging_page_denied() });
+    await expect(page.queryByRole('textbox')).toBeNull();
+    await expect(page.queryByRole('button', { name: m.messaging_page_leave() })).toBeNull();
   },
 };

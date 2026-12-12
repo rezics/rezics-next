@@ -11,6 +11,20 @@ checks current `access:grant`, client/principal authority and delegable gate act
 and closing retain tester grants; the operator explicitly revokes a grant through Resource access. A link is
 navigation, not grant advice. Unavailable or denied management retains no tester-grant link or private inventory.
 
+## Reviewing a change
+
+Staff tools is the return destination, including after a refusal. Keep the current observation time, reload and
+page recovery beside the group list. At phone widths stack the group name, public state and permitted actions.
+On a wider screen align these fields across rows. Read-only viewers get the current state and no change buttons.
+
+Selecting Open or Close moves focus to the review under that group. Show the exact group, effect and separate
+confirmation. Cancel or Escape before submission sends nothing and restores focus to the opener when present.
+While a read or command is pending, keep the current rows visible and prevent another send. After a page change,
+focus the group heading. If the selected group is on another page, keep the review above the list and require
+the original group and action to be available again before sending. A failed or refused management read hides
+the private selection, actions and grant link. An unknown result stays distinguishable from a recorded action
+even when its details cannot be shown. Only explicit retry can repeat an uncertain command.
+
 ## Closed native declaration and Accounts owner handoff
 
 Current native source is `services/kernel/src/access/gates/`:
@@ -57,7 +71,6 @@ or oversized responses as unavailable. It preserves installed declaration syntax
 `any`, `open`, `close`); it does not widen declarations to the command's historical hyphen allowance. It lists only
 groups present in the viewer-filtered document and never projects action permissions.
 The session guard also classifies this route as private so the root cannot prepare anonymous exposure during SSR.
-Messages currently use English fallbacks in every supported locale.
 
 The production route uses `readPlatformExposureBound` to return a serializable `{ page, sessionSubject }` envelope.
 `sessionSubject` is captured from the same prepared request that supplied the credential for that read; an absent

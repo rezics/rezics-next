@@ -1,16 +1,24 @@
 import type { HomeQuestion, HomeQuestionPage } from '../../features/pages/home-feed-questions';
 import type { FeedItem, FeedPage } from '../../features/pages/home-feed-read';
 import { interfaceDiscussionFeed } from './realm-home-interface';
+import { book, bookLong, bookShort, bookSummary } from '../fixtures/book-showcase';
+import { littlePrinceRealm } from './little-prince-readers';
+import reviewRecording from '../recorded/subject-review-threads.json';
+import subjectRecording from '../recorded/subject.json';
+import follows from '../recorded/library-follows.json';
 import { discoveryExample } from './search-discovery';
 import type { DiscoveryKinds } from '../../search/discovery';
 import type { FakeRoute } from '../fake-modules';
 import home from '../recorded/home-page.json';
 import thread from '../recorded/thread.json';
 import collection from '../recorded/library-collection.json';
+import entries from '../recorded/library-continue-entries.json';
 import sessions from '../recorded/library-continue-progress-sessions.json';
 
 export type HomeFeedStory =
   | 'mixed'
+  | 'reading'
+  | 'long-reading'
   | 'realm-discussion'
   | 'partial'
   | 'preparing'
@@ -65,6 +73,108 @@ export function selectHomeFeedStory(state: HomeFeedStory = 'mixed', active = tru
   homeActive = active;
 }
 
+/** Home examples reuse the Book, Realm and thread route fixtures, including their real local destinations. */
+function readingPage(locale: string, personal: boolean, long: boolean, continued: FeedItem): FeedPage {
+  function work(id: string): FeedItem {
+    const summary = bookSummary(id, locale);
+    return {
+      id: `discovery:semantic:${id}`,
+      source: 'discovery',
+      occurredAt: null,
+      key: { owner: 'semantic', kind: summary.type, route: 0, id },
+      summary,
+      destination: { kind: 'subject', id, title: summary.label.value },
+    };
+  }
+  const review = reviewRecording.threads[0]!;
+  const realm = littlePrinceRealm;
+  const discovery: FeedItem[] = [
+    work(long ? bookLong.id : book.id),
+    {
+      id: `discovery:content:${review.id}`,
+      source: 'discovery',
+      occurredAt: null,
+      key: { owner: 'content', kind: 'review', route: review.route, id: review.id },
+      summary: {
+        id: review.id,
+        kind: 'review',
+        title: review.title,
+        excerpt: review.firstPost.body.doc.content[0]!.content[0]!.text,
+        subject: { id: subjectRecording.summary.id, title: subjectRecording.summary.label.value },
+      },
+      destination: { kind: 'thread', id: review.id, title: review.title },
+    },
+    {
+      id: `discovery:community:${realm.realmId}`,
+      source: 'discovery',
+      occurredAt: null,
+      key: { owner: 'community', kind: 'realm', route: 0, id: realm.realmId },
+      summary: { id: realm.realmId, title: realm.title, address: realm.address, summary: realm.summary },
+      destination: { kind: 'realm', id: realm.realmId, title: realm.title, address: realm.address },
+    },
+    work(bookShort.id),
+  ];
+  const page = {
+    feedItems: discovery,
+    next: null,
+    asOf: '2026-11-01T00:00:00.000Z',
+    sources: { discovery: 'ready', following: 'not_requested', continue: 'not_requested' },
+  } satisfies FeedPage;
+  if (!personal) return page;
+  const discussion = interfaceDiscussionFeed();
+  const entry = entries.libraryEntries.find((item) => item.subjectId === continued.key.id)!;
+  const shelf = follows.follows.find((follow) => follow.targetType === 'collection')!;
+  const collectionItem: FeedItem = {
+    id: `activity:${shelf.targetId}`,
+    source: 'following',
+    key: { owner: 'library', kind: 'collection', route: 0, id: shelf.targetId },
+    occurredAt: shelf.updatedAt,
+    summary: {
+      id: shelf.targetId,
+      title: shelf.target.label,
+      description: null,
+      curator: { state: 'unavailable', reason: 'native_projection' },
+      presentationKind: null,
+      presentationKindSource: 'mixed',
+      cover: null,
+      coverSource: 'none',
+    },
+    destination: { kind: 'collection', id: shelf.targetId, title: shelf.target.label },
+  };
+  return {
+    ...page,
+    feedItems: [continued, discussion.item, discovery[0]!, collectionItem, ...discovery.slice(1)],
+    sources: { discovery: 'ready', following: 'ready', continue: 'ready' },
+    reactionsAsOf: discussion.reactionsAsOf,
+    // The recording has one matching Entry. It supplies no personal rating or write grant.
+    viewerPersonalActions: {
+      state: 'current',
+      question: null,
+      rows: [
+        {
+          rowKey: continued.id,
+          subjectId: entry.subjectId,
+          entry: { state: 'present', incarnationId: null, entryState: entry.state, revision: entry.revision },
+          vote: { state: 'unavailable', reason: 'question' },
+          actions: { state: 'current', allowed: [] },
+        },
+      ],
+    },
+    viewerFollows: {
+      state: 'current',
+      rows: [
+        {
+          targetType: 'collection',
+          targetId: shelf.targetId,
+          following: true,
+          actions: { follow: false, unfollow: false },
+        },
+        { targetType: 'realm', targetId: realm.realmId, following: false, actions: { follow: false, unfollow: false } },
+      ],
+    },
+  };
+}
+
 /** Illustrative feed envelopes from recorded native owner summaries, NOT native feed acceptance recordings. */
 export function homeFeedStoryPage(
   locale = 'en',
@@ -89,7 +199,8 @@ export function homeFeedStoryPage(
   const labels = first.labels as Record<string, string>;
   const label = { value: labels[locale] ?? labels.en!, language: labels[locale] ? locale : 'en' };
   const session = sessions.progressSessions[0]!;
-  const continuedSummary = { ...session.subject, label };
+  const reading = state === 'reading' || state === 'long-reading';
+  const continuedSummary = reading ? session.subject : { ...session.subject, label };
   const discovery: FeedItem = {
     id: `semantic:${first.id}`,
     source: 'discovery',
@@ -117,7 +228,7 @@ export function homeFeedStoryPage(
     key: { owner: 'semantic', kind: session.subject.type, route: 4660, id: session.subjectId },
     occurredAt: session.startedAt,
     summary: continuedSummary,
-    destination: { kind: 'subject', id: session.subjectId, title: label.value },
+    destination: { kind: 'subject', id: session.subjectId, title: continuedSummary.label.value },
     continue: {
       subjectId: session.subjectId,
       state: null,
@@ -126,6 +237,8 @@ export function homeFeedStoryPage(
       activeProgressSession: { ...session, mode: 'completed_units', state: 'active' },
     },
   };
+  if (reading && !cursor && !kind && !ratingQuestionId && !realmId)
+    return readingPage(locale, personal, state === 'long-reading', continued);
   const curated: FeedItem = {
     id: `activity:${collection.collection.id}`,
     source: 'following',

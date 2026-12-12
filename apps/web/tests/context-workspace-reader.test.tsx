@@ -26,6 +26,8 @@ const globals = {
   HTMLInputElement: window.HTMLInputElement,
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLSelectElement: window.HTMLSelectElement,
+  CSS: window.CSS,
+  FocusEvent: window.FocusEvent,
   Element: window.Element,
   Node: window.Node,
   NodeFilter: window.NodeFilter,
@@ -48,6 +50,7 @@ for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 const { createRoot } = await import('react-dom/client');
 const { userEvent } = await import('storybook/test');
+const { selectSharedOption } = await import('../src/stories/shared-select-interaction');
 const { ContextCreateView, ContextDetailView, ContextDirectoryView } = await import('../src/features/contexts/view');
 const { m } = await import('../src/paraglide/messages.js');
 const o = { locale: 'en' as const };
@@ -357,6 +360,7 @@ test('directory links preserve exact selection, cursor, native form and independ
       expect(list.querySelector('li li')).toBeNull();
       const heading = list.querySelector('h2')!;
       expect(heading.lang).toBe('ja');
+      expect(list.querySelector('time')?.getAttribute('datetime')).toBe(rows.value.contexts[0]!.purgeAfter);
       expect(list.querySelector('a')!.getAttribute('aria-labelledby')).toBe(heading.id);
       const restart = links.at(-1)!;
       links.at(-2)!.focus();
@@ -414,7 +418,7 @@ test('signed-out recovery and detail/create returns remain native exact focused 
     links[0]!.focus();
     await act(async () => userEvent.tab());
     expect(window.document.activeElement).toBe(links[1]);
-    const fields = [...panel.host.querySelectorAll('input, select')];
+    const fields = [...panel.host.querySelectorAll('input[id$="-text"], [role="combobox"]')];
     expect(new Set(fields.map((node) => node.id)).size).toBe(4);
     for (const label of panel.host.querySelectorAll('label')) {
       const field = panel.host.querySelector(`[id="${label.htmlFor}"]`)!;
@@ -439,7 +443,7 @@ test('confirmed creation exposes an explicit exact detail return without automat
     />,
   );
   try {
-    const input = panel.host.querySelector('input')!;
+    const input = panel.host.querySelector<HTMLInputElement>('input[id$="-text"]')!;
     await act(async () => userEvent.type(input, 'Supplied community name'));
     await act(async () => userEvent.click(button(panel.host, m.ctxw_create({}, o))));
     expect(visibleText(panel.host)).toContain(m.ctxw_confirmed({}, o));
@@ -613,24 +617,24 @@ test('personal Context departure keeps creation and delete recovery on Stay and 
   };
   const complete = async (index: number, result: MutationResult) => act(async () => completions[index]!(result));
   try {
-    let label = panel.host.querySelector('input') as HTMLInputElement;
-    let language = panel.host.querySelector('select') as HTMLSelectElement;
+    let label = panel.host.querySelector('input[id$="-text"]') as HTMLInputElement;
+    let language = panel.host.querySelector('[role="combobox"]') as HTMLButtonElement;
     await act(async () => userEvent.type(label, 'temporary'));
     await act(async () => userEvent.clear(label));
-    await act(async () => userEvent.selectOptions(language, 'ja'));
-    await act(async () => userEvent.selectOptions(language, 'en'));
+    await act(async () => selectSharedOption(language, 'Japanese'));
+    await act(async () => selectSharedOption(language, 'English'));
     expect(unloadBlocked()).toBe(false);
     await go('/away');
     expect(router.state.location.pathname).toBe('/away');
     await go('/my/contexts/new');
-    label = panel.host.querySelector('input') as HTMLInputElement;
-    language = panel.host.querySelector('select') as HTMLSelectElement;
+    label = panel.host.querySelector('input[id$="-text"]') as HTMLInputElement;
+    language = panel.host.querySelector('[role="combobox"]') as HTMLButtonElement;
     await act(async () => userEvent.type(label, 'Private Context'));
-    await act(async () => userEvent.selectOptions(language, 'ja'));
+    await act(async () => selectSharedOption(language, 'Japanese'));
     expect(unloadBlocked()).toBe(true);
     await go('/away');
     await click(window.document.body, m.thread_authoring_stay({}, o));
-    expect([label.value, language.value, commands.length]).toEqual(['Private Context', 'ja', 0]);
+    expect([label.value, label.lang, commands.length]).toEqual(['Private Context', 'ja', 0]);
     await click(panel.host, m.ctxw_create({}, o));
     const original = commands[0]!;
     const exact = structuredClone(original);
@@ -669,7 +673,7 @@ test('personal Context departure keeps creation and delete recovery on Stay and 
     await click(window.document.body, m.thread_authoring_leave({}, o));
 
     await go('/my/contexts/new');
-    const completedLabel = panel.host.querySelector('input') as HTMLInputElement;
+    const completedLabel = panel.host.querySelector('input[id$="-text"]') as HTMLInputElement;
     await act(async () => userEvent.type(completedLabel, 'Confirmed Context'));
     await click(panel.host, m.ctxw_create({}, o));
     await complete(3, { kind: 'confirmed', operation: 'create', id: fixtureId, current: { kind: 'unavailable' } });
@@ -751,6 +755,26 @@ test('directory admits three exact windows, retains predecessors on failed Previ
     admit('first', undefined);
     expect(navigation.previous).toBeUndefined();
     navigation.dispose();
+  } finally {
+    await panel.dispose();
+  }
+});
+
+test('directory search recovery drops the page and search while retaining the deleted filter', async () => {
+  const input = directoryInput({ query: 'Unknown', deleted: true, cursor: 'opaque+/==' });
+  const fixture = contextFixture('read-only');
+  const panel = await mount(
+    <ContextDirectoryView locale="en" input={input} data={fixture.initialDirectory(input)} reload={noop} />,
+  );
+  try {
+    const clear = [...panel.host.querySelectorAll('a')].find(
+      (link) => link.textContent === m.library_labels_address_clear({}, o),
+    );
+    expect(clear?.getAttribute('href')).toBe(directoryHref('en', { deleted: true }));
+    expect(button(panel.host, m.ctxw_create({}, o)).disabled).toBe(true);
+    expect(panel.host.textContent).toContain(m.ctxw_denied({}, o));
+    expect(panel.host.textContent).not.toContain(m.ctxw_current_actions({}, o));
+    expect(fixture.calls).toHaveLength(0);
   } finally {
     await panel.dispose();
   }
