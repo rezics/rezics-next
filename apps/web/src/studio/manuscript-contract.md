@@ -32,5 +32,18 @@ reads discussion data. Reader access goes through Book release membership and so
   mismatched receipt leaves the outcome uncertain. Retry that exact command under the current author's
   session. A confirmed save returns only the catalogue, document, revision and digest.
 
+## Confirmed erasure
+
+The [erasure command](manuscript-erase-action.ts) sends the reviewed document head as a quoted `If-Match`
+and uses the caller’s original idempotency key. A chapter targets only that document. Targeting the opening
+uses the catalogue ID as the document ID and covers the entire Book, including unplaced drafts. Editing,
+withdrawing and publishing never send this command.
+
+A stale head requires another review. Only a valid `securityRevision` acknowledges the command. A lost
+response or malformed receipt leaves delivery uncertain. Retry only the same confirmed intent under the same
+author session. The transport performs no automatic retry or document readback. A committed
+[erasure](../../../../services/kernel/src/content/manuscript-protection.md#erasure-and-recovery) closes disclosure
+immediately, including version history.
+
 [Request and response shapes](manuscript-contract.ts) · [Session cases](manuscript-actions.test.ts) ·
 [Transport and recovery cases](manuscript-native.test.ts)
