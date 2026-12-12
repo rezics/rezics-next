@@ -56,27 +56,35 @@ const { loadPublicAccountJourney } = await import('../src/accounts/public-profil
 const requests: URL[] = [];
 let fail = false;
 let publication = 0;
+let listing: 'original' | 'withdrawn' | 'replacement' = 'original';
+let holdRead: Promise<'unavailable' | 'ready'> | undefined;
 let testLocale: 'en' | 'fr' = 'en';
 const native = createKernelClient('https://kernel.test', {
   fetch: (async (input, init) => {
     const request = new Request(input, init);
     expect(request.headers.has('authorization')).toBe(false);
     if (request.method === 'POST') {
-      const { target } = (await request.json()) as { target: { account: string } };
-      const page = contributionPage('collections');
+      const { target } = (await request.json()) as { target: { account: string; view?: 'collections' } };
+      const page = contributionPage(target.view);
       if (target.account !== 'mira') page.account = { id: 'other-account', handle: target.account };
       for (const read of Object.values(page.reads)) {
         const body = read.body as {
-          collections?: unknown[];
+          collections?: Array<{ title: string }>;
           next?: string;
-          accounts?: Array<{ id: string; handle: string; displayName: string }>;
+          accounts?: Array<{ id: string; handle: string; displayName: string; publicViews: { collections: boolean } }>;
         };
         for (const profile of body.accounts ?? []) {
           profile.id = page.account!.id;
           profile.handle = target.account;
           if (publication) profile.displayName = 'Changed publication';
+          if (listing === 'withdrawn') profile.publicViews.collections = false;
         }
-        if (body.collections) body.next = 'second+/=';
+        if (body.collections) {
+          if (listing === 'replacement') {
+            body.collections[0]!.title = 'New public shelf';
+            delete body.next;
+          } else body.next = 'second+/=';
+        }
       }
       return Response.json({ ...page, account: page.account!.id });
     }
@@ -93,30 +101,36 @@ const native = createKernelClient('https://kernel.test', {
   }) as typeof fetch,
 });
 mock.module('../src/features/pages/agent-actions', () => ({
-  readAgentPage: ({ data }: { data: Parameters<typeof loadPublicAccountJourney>[1] }) =>
-    loadPublicAccountJourney(native, data),
+  readAgentPage: async ({ data }: { data: Parameters<typeof loadPublicAccountJourney>[1] }) => {
+    if (holdRead && (await holdRead) === 'unavailable') return { kind: 'state', state: 'unavailable' };
+    return loadPublicAccountJourney(native, data);
+  },
   readAgentReader: () => {
     throw new Error('Unexpected private read');
   },
 }));
 const { Route } = await import('../src/routes/@{$handle}_.$view');
+const { Route: Overview } = await import('../src/routes/@{$handle}');
+const { agentPageQuery, agentViewQuery } = await import('../src/features/pages/agent-queries');
 const { createRoot } = await import('react-dom/client');
 const { m } = await import('../src/paraglide/messages.js');
 const { overwriteGetLocale } = await import('../src/paraglide/runtime.js');
 const { withPageVisitHost } = await import('./helpers/subject-render');
 overwriteGetLocale(() => testLocale);
 
-test('served named Collections route replaces sparse/empty windows, survives cursor remount, retries exact failure and browses back/first', async () => {
+async function mountCollections(href: string, overview = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const rootRoute = createRootRouteWithContext<{ queryClient: QueryClient }>()({
     component: withPageVisitHost(Outlet),
   });
-  const route = Route.update({ getParentRoute: () => rootRoute, path: '/@{$handle}/$view', id: undefined } as never);
+  const route = overview
+    ? Overview.update({ getParentRoute: () => rootRoute, path: '/@{$handle}', id: undefined } as never)
+    : Route.update({ getParentRoute: () => rootRoute, path: '/@{$handle}/$view', id: undefined } as never);
   const router = createRouter({
     routeTree: rootRoute.addChildren([route]),
     context: { queryClient: client },
     rewrite: { input: ({ url }) => url.href, output: ({ url }) => url.href },
-    history: createMemoryHistory({ initialEntries: ['/@mira/collections?keep=a%2fb&keep=2#anchor'] }),
+    history: createMemoryHistory({ initialEntries: [href] }),
   });
   const host = window.document.createElement('div');
   window.document.body.append(host);
@@ -133,6 +147,16 @@ test('served named Collections route replaces sparse/empty windows, survives cur
     );
     await settle();
   });
+  const close = async () => {
+    await act(async () => root.unmount());
+    client.clear();
+    host.remove();
+  };
+  return { client, router, host, settle, close };
+}
+
+test('served named Collections route replaces sparse/empty windows, survives cursor remount, retries exact failure and browses back/first', async () => {
+  const { router, host, settle, close } = await mountCollections('/@mira/collections?keep=a%2fb&keep=2#anchor');
   const link = (slot: string) =>
     host.querySelector<HTMLAnchorElement>(`[data-slot="account-collections"] [data-slot="${slot}"]`);
   const click = async (slot: string) => {
@@ -224,11 +248,116 @@ test('served named Collections route replaces sparse/empty windows, survives cur
     });
     expect(link('previous')).toBeNull();
   } finally {
-    await act(async () => root.unmount());
-    client.clear();
-    host.remove();
+    await close();
   }
 });
+
+// Exercise the handler inputs in happy-dom. Only the native 18C case can certify a browser restore.
+function transition(type: 'pagehide' | 'pageshow', persisted = true, isTrusted = true) {
+  const event = new window.Event(type);
+  Object.defineProperties(event, { isTrusted: { value: isTrusted }, persisted: { value: persisted } });
+  window.dispatchEvent(event);
+}
+
+for (const surface of ['overview', 'named'] as const) {
+  test(`Profile ${surface} withholds the departing listing through a late response, failed refresh and retry`, async () => {
+    const overview = surface === 'overview';
+    const { client, host, settle, close } = await mountCollections(
+      overview ? '/@mira' : '/@mira/collections',
+      overview,
+    );
+    const query = overview ? agentPageQuery('mira', 'en') : agentViewQuery('mira', 'en', 'collections');
+    const rows = () => host.querySelector('[data-slot="account-collections"]');
+    const next = () => host.querySelector('[data-slot="account-collections"] [data-slot="continuation"]');
+    const withheld = () => {
+      expect(rows()).toBeNull();
+      expect(host.textContent).not.toContain('Shelf 1');
+      expect(host.querySelector('a[href*="/collections?cursor="]')).toBeNull();
+    };
+    try {
+      expect(rows()?.textContent).toContain('Shelf 1');
+      if (!overview) expect(next()?.getAttribute('href')).toContain('cursor=');
+      act(() => {
+        transition('pagehide', false);
+        transition('pagehide', true, false);
+        transition('pageshow', true, false);
+      });
+      expect(rows()?.textContent).toContain('Shelf 1');
+
+      // The old request ignores cancellation at the transport. Its result must still be discarded.
+      const original = client.getQueryData(query.queryKey);
+      expect(original).toBeDefined();
+      const late = Promise.withResolvers<void>();
+      let departingSignal: AbortSignal | undefined;
+      const departure = client.fetchQuery({
+        queryKey: query.queryKey,
+        queryFn: async ({ signal }) => {
+          departingSignal = signal;
+          await late.promise;
+          return original!;
+        },
+        staleTime: 0,
+      });
+      expect(departingSignal?.aborted).toBe(false);
+      act(() => {
+        transition('pagehide');
+        withheld();
+      });
+
+      const refresh = Promise.withResolvers<'unavailable' | 'ready'>();
+      holdRead = refresh.promise;
+      await act(async () => {
+        transition('pageshow');
+        await settle();
+      });
+      withheld();
+      await act(async () => {
+        late.resolve();
+        expect(departingSignal?.aborted).toBe(true);
+        await departure;
+        await settle();
+      });
+      withheld();
+      expect(host.textContent).toContain(m.public_account_preparing());
+      await act(async () => {
+        refresh.resolve('unavailable');
+        await settle();
+      });
+      withheld();
+      const retry = [...host.querySelectorAll('button')].find(
+        (button) => button.textContent === m.public_account_retry(),
+      );
+      expect(retry).toBeDefined();
+
+      const retryRead = Promise.withResolvers<'ready'>();
+      holdRead = retryRead.promise;
+      listing = overview ? 'withdrawn' : 'replacement';
+      await act(async () => {
+        retry!.click();
+        await settle();
+      });
+      withheld();
+      await act(async () => {
+        retryRead.resolve('ready');
+        await settle();
+      });
+      expect(host.textContent).not.toContain(m.public_account_preparing());
+      expect(host.textContent).not.toContain(m.public_account_retry());
+      if (overview) {
+        expect(host.querySelector('h1')?.textContent).toContain('Mira');
+        withheld();
+      } else {
+        expect(rows()?.textContent).toContain('New public shelf');
+        expect(rows()?.textContent).not.toContain('Shelf 1');
+        expect(next()).toBeNull();
+      }
+    } finally {
+      holdRead = undefined;
+      listing = 'original';
+      await close();
+    }
+  });
+}
 
 test('admitted coordinates are bounded, direct later entry invents none, failed First retains target, retirement is permanent', () => {
   const visit = new CollectionVisit();

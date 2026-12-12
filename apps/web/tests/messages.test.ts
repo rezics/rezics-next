@@ -14,13 +14,33 @@ function interpolationNames(message: string): string[] {
   return [...new Set(message.match(/\{[A-Za-z_][A-Za-z_0-9]*\}/g))].sort();
 }
 
+// JSON.parse keeps only the final value for a repeated key. Consume whole strings so quoted text
+// inside a translation cannot be confused with a key in these flat message files.
+function readMessages(source: string, locale: string): Record<string, unknown> {
+  const messages = JSON.parse(source) as Record<string, unknown>;
+  const seen = new Set<string>();
+  for (const [, token, colon] of source.matchAll(/("(?:\\.|[^"\\])*")\s*(:)?/g)) {
+    if (!colon) continue;
+    const name = JSON.parse(token!) as string;
+    if (seen.has(name)) throw new Error(locale + ' contains a duplicate message key ' + name);
+    seen.add(name);
+  }
+  return messages;
+}
+
+test('duplicate detection compares decoded keys and skips quoted text in translations', () => {
+  const quoted = JSON.stringify({ title: 'The label "title": Chapter one' });
+  expect(readMessages(quoted, 'en')).toEqual({ title: 'The label "title": Chapter one' });
+  expect(() => readMessages('{"title":"One","titl\\u0065":"Two"}', 'en')).toThrow('duplicate message key title');
+});
+
 test("every locale's site messages have the same keys, sorted by key", () => {
   const files = readdirSync(messagesDirectory)
     .filter((file) => file.endsWith('.json'))
     .sort();
   const locales = files.map((file) => ({
     locale: file.slice(0, -5),
-    messages: JSON.parse(readFileSync(join(messagesDirectory, file), 'utf8')) as Record<string, unknown>,
+    messages: readMessages(readFileSync(join(messagesDirectory, file), 'utf8'), file),
   }));
   const english = locales.find((entry) => entry.locale === 'en');
   expect(english, 'English messages').toBeDefined();
