@@ -10327,6 +10327,8 @@
   "post_history_comparison_close": "Zur ausgewählten Fassung im Verlauf zurückkehren",
   "post_history_comparison_done": "Vergleich schließen",
   "post_history_comparison_from": "Ausgewählte Fassung",
+  "post_history_comparison_links": "Unterschiedliche Linkadressen im sichtbaren Text nur in der ausgewählten Fassung: {selected}. Nur in der Vergleichsfassung: {compared}.",
+  "post_history_comparison_links_limit": "Der sichtbare Text enthält zu viele Links, um alle Adressen zu vergleichen.",
   "post_history_comparison_to": "Vergleichsfassung",
   "post_history_context_failed": "Ein Teil des erforderlichen Kontexts konnte nicht geladen werden. Versuche diese Verlaufsseite erneut.",
   "post_history_current_context": "Aktueller Diskussionskontext",

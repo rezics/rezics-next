@@ -10327,6 +10327,8 @@
   "post_history_comparison_close": "選択した履歴の版に戻る",
   "post_history_comparison_done": "比較を閉じる",
   "post_history_comparison_from": "選択した版",
+  "post_history_comparison_links": "表示中の本文で、選択した版だけにあるリンク先は{selected}件、比較する版だけにあるリンク先は{compared}件です。重複は除いています。",
+  "post_history_comparison_links_limit": "表示中の本文にリンクが多すぎるため、すべてのリンク先を比較できません。",
   "post_history_comparison_to": "比較する版",
   "post_history_context_failed": "必要な文脈の一部を読み込めませんでした。この履歴ページを再試行してください。",
   "post_history_current_context": "現在のディスカッションの文脈",

@@ -10327,6 +10327,8 @@
   "post_history_comparison_close": "Revenir à la révision d’historique sélectionnée",
   "post_history_comparison_done": "Fermer la comparaison",
   "post_history_comparison_from": "Révision sélectionnée",
+  "post_history_comparison_links": "Adresses de liens distinctes dans le texte visible de la seule révision sélectionnée : {selected}. Dans la seule révision comparée : {compared}.",
+  "post_history_comparison_links_limit": "Le texte visible contient trop de liens pour comparer toutes les adresses.",
   "post_history_comparison_to": "Révision de comparaison",
   "post_history_context_failed": "Une partie du contexte requis n’a pas pu être chargée. Réessayez cette page d’historique.",
   "post_history_current_context": "Contexte actuel de la discussion",

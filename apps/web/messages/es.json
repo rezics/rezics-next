@@ -10327,6 +10327,8 @@
   "post_history_comparison_close": "Volver a la revisión del historial seleccionada",
   "post_history_comparison_done": "Cerrar comparación",
   "post_history_comparison_from": "Revisión seleccionada",
+  "post_history_comparison_links": "Direcciones de enlace distintas en el texto visible solo de la revisión seleccionada: {selected}. Solo de la revisión comparada: {compared}.",
+  "post_history_comparison_links_limit": "Hay demasiados enlaces en el texto visible para comparar todas las direcciones.",
   "post_history_comparison_to": "Revisión de comparación",
   "post_history_context_failed": "No se pudo cargar parte del contexto necesario. Reintenta esta página del historial.",
   "post_history_current_context": "Contexto actual de la discusión",

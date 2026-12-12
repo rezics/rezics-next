@@ -10327,6 +10327,8 @@
   "post_history_comparison_close": "Return to selected history revision",
   "post_history_comparison_done": "Close comparison",
   "post_history_comparison_from": "Selected revision",
+  "post_history_comparison_links": "Distinct link addresses in visible text — selected revision only: {selected}. Comparison revision only: {compared}.",
+  "post_history_comparison_links_limit": "Too many visible text links to compare all addresses.",
   "post_history_comparison_to": "Comparison revision",
   "post_history_context_failed": "Some required context could not be loaded. Retry this history page.",
   "post_history_current_context": "Current discussion context",

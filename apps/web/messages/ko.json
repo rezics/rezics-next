@@ -10327,6 +10327,8 @@
   "post_history_comparison_close": "선택한 이력 버전으로 돌아가기",
   "post_history_comparison_done": "비교 닫기",
   "post_history_comparison_from": "선택한 버전",
+  "post_history_comparison_links": "표시된 본문의 링크 주소 중 선택한 버전에만 있는 주소는 {selected}개, 비교 버전에만 있는 주소는 {compared}개입니다. 중복은 제외합니다.",
+  "post_history_comparison_links_limit": "표시된 본문에 링크가 너무 많아 모든 주소를 비교할 수 없습니다.",
   "post_history_comparison_to": "비교 버전",
   "post_history_context_failed": "필요한 맥락 중 일부를 불러오지 못했습니다. 이 이력 페이지를 다시 시도하세요.",
   "post_history_current_context": "현재 토론 맥락",

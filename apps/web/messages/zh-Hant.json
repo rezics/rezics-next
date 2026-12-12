@@ -10327,6 +10327,8 @@
   "post_history_comparison_close": "返回所選的歷史版本",
   "post_history_comparison_done": "關閉比較",
   "post_history_comparison_from": "選取的版本",
+  "post_history_comparison_links": "可見內文中的連結網址排除重複後，僅所選版本有 {selected} 個，僅比較版本有 {compared} 個。",
+  "post_history_comparison_links_limit": "可見內文中的連結過多，無法比較全部網址。",
   "post_history_comparison_to": "比較版本",
   "post_history_context_failed": "部分必要脈絡無法載入。請重試此歷史頁。",
   "post_history_current_context": "目前的討論脈絡",

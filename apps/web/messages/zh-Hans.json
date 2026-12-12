@@ -10327,6 +10327,8 @@
   "post_history_comparison_close": "返回所选的历史修订",
   "post_history_comparison_done": "关闭比较",
   "post_history_comparison_from": "所选修订",
+  "post_history_comparison_links": "可见正文中的链接地址去重后，仅所选修订有 {selected} 个，仅对比修订有 {compared} 个。",
+  "post_history_comparison_links_limit": "可见正文中的链接过多，无法比较全部地址。",
   "post_history_comparison_to": "比较用修订",
   "post_history_context_failed": "部分必要的上下文无法加载。请重试此历史页。",
   "post_history_current_context": "当前讨论上下文",
