@@ -10,6 +10,7 @@ import {
   isReviewedPersonSource,
 } from '../reviewed-person-identity.ts';
 import { correctTerms, termRevision, StaleTermsRevisionError } from '../terms.ts';
+import { claimPublicInverseSet, closePublicInverseVisit } from '../public-inverse.ts';
 import {
   changeStatementDisclosure,
   readStatementConsentActions,
@@ -1599,6 +1600,8 @@ function subjectRoutes(
         for (const anchor of result.anchors) session.record(anchor);
         set.headers.etag = `"${result.revision}"`;
         set.headers['cache-control'] = result.private ? 'private, no-store' : 'no-cache';
+        if (pendingDetails && !ordinary && query.context === undefined)
+          closePublicInverseVisit(request, actor, params.id);
         return result.answer as SubjectReadResponse;
       },
     )
@@ -3052,6 +3055,25 @@ function subjectRoutes(
         if (query.type !== undefined && !Object.hasOwn(active.release.types, query.type))
           throw new ProblemError('invalid_request');
         if (query.context !== undefined && routeOf(query.context) === null) throw new ProblemError('invalid_request');
+        const inverse =
+          pendingDetails &&
+          query.property !== undefined &&
+          query.context === undefined &&
+          query.cursor === undefined &&
+          query.language === undefined &&
+          query.filter === undefined &&
+          query.qualifier === undefined &&
+          query.type === undefined
+            ? claimPublicInverseSet(
+                request,
+                actor,
+                access,
+                params.id,
+                query.property,
+                query.limit ?? 20,
+                active.release.properties,
+              )
+            : undefined;
         const resource = { route, id: params.id };
         const seen = [...session.components];
         const caughtUp = await admission.run('normal', job, () =>
@@ -3064,6 +3086,7 @@ function subjectRoutes(
           const { component, ...result } = await admission.run('normal', job, (permit) =>
             readStatementAs(pool, access(), actor, job.deadline, () =>
               listSubjectLinks(pool, tokens, {
+                ...(inverse ? { inverse } : {}),
                 routeKey,
                 context: query.context ?? GLOBAL_CONTEXT,
                 subject: params.id,

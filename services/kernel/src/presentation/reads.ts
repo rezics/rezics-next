@@ -22,6 +22,8 @@ import type { BookCatalogueReader } from '../search/http/catalogue-search.ts';
 import { runComposedPageReads } from '../search/composed-book-reads.ts';
 import { validateSearchLimit } from '../search/hits.ts';
 import { withPublicStatementReader } from '../semantic/statement-disclosure.ts';
+import type { PublicInverseVisit } from '../semantic/public-inverse.ts';
+export { publicInverseVisit } from '../semantic/public-inverse.ts';
 import { decodeSession, encodeSession, mergeSession } from '../tokens/session.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 
@@ -756,7 +758,58 @@ export function preparePageRead(
   return { descriptor: prepared, canonical: canonicalize(prepared)! };
 }
 
+type PublicInverse = { visit: PublicInverseVisit; unlikely: (property: string) => boolean };
+
+function inverseGroup(reads: readonly PreparedRead[], { visit, unlikely }: PublicInverse) {
+  if (
+    reads.some(
+      ({ descriptor: d }) =>
+        (d.kind !== 'links' && d.kind !== 'subjectThreads' && d.kind !== 'collections') ||
+        d.id !== visit.subject,
+    )
+  )
+    return;
+  const members = reads.filter(
+    ({ descriptor: d }) =>
+      d.kind === 'links' &&
+      d.id === visit.subject &&
+      d.context === undefined &&
+      d.type === undefined &&
+      d.filter === undefined &&
+      d.cursor === undefined &&
+      d.property !== 'schema:exampleOfWork' &&
+      unlikely(d.property),
+  );
+  const first = members[0];
+  if (members.length !== 4 || first?.descriptor.kind !== 'links') return;
+  const limit = first.descriptor.limit;
+  const properties: string[] = [];
+  for (const { descriptor: d } of members) {
+    if (d.kind !== 'links' || d.limit !== limit || properties.includes(d.property)) return;
+    properties.push(d.property);
+  }
+  return { first, peers: members.slice(1), visit, selection: { limit, properties } };
+}
+
+function exactEmpty({ status, body, headers }: PageResult) {
+  return (
+    status === 200 &&
+    !headers &&
+    isObject(body) &&
+    Object.keys(body).length === 3 &&
+    Array.isArray(body.links) &&
+    body.links.length === 0 &&
+    body.next === null &&
+    isObject(body.freshness) &&
+    Object.keys(body.freshness).length === 3 &&
+    body.freshness.consistency === 'eventual' &&
+    body.freshness.target_seconds === 10 &&
+    body.freshness.caught_up === true
+  );
+}
+
 export async function readPage(options: {
+  inverse?: PublicInverse;
   bookCatalogue?: BookCatalogueReader;
   dispatch: (request: Request) => Promise<Response>;
   incoming: Request;
@@ -838,7 +891,7 @@ async function executePageReads(options: Parameters<typeof readPage>[0], lifetim
     credentials.session = session;
   };
   const guards: Array<() => Promise<void>> = [];
-  const execute = async (read: PreparedRead): Promise<DispatchResult> => {
+  const execute = async (read: PreparedRead, dispatch = options.dispatch): Promise<DispatchResult> => {
     lifetime.check();
     const descriptor = read.descriptor;
     if (options.bookCatalogue && descriptor.kind === 'search') {
@@ -922,7 +975,7 @@ async function executePageReads(options: Parameters<typeof readPage>[0], lifetim
       async (request) => {
         lifetime.check();
         budget.charge(nativeCost(read));
-        const response = await lifetime.dispatch(options.dispatch, request);
+        const response = await lifetime.dispatch(dispatch, request);
         forwardToken(response.headers.get(SESSION_HEADER));
         return response;
       },
@@ -979,15 +1032,42 @@ async function executePageReads(options: Parameters<typeof readPage>[0], lifetim
     ) + documentIds.length,
   );
   const completed = new Array<DispatchResult | undefined>(distinctReads.length);
-  await withPublicStatementReader(() =>
-    runComposedPageReads(
-      distinctReads,
-      async (read, index) => {
-        completed[index] = await execute(read);
-      },
-      () => lifetime.check(),
-    ),
-  );
+  // Admit every key first. The native group occupies one of four workers.
+  // Retain the original dispatch and session forwarding for every miss.
+  const group = options.inverse ? inverseGroup(distinctReads, options.inverse) : undefined;
+  await withPublicStatementReader(async () => {
+    const run = (batch: readonly PreparedRead[]) =>
+      runComposedPageReads(
+        batch,
+        async (read, position) => {
+          const index = group ? distinctReads.indexOf(read) : position;
+          if (!group || read !== group.first) {
+            completed[index] = await execute(read);
+            return;
+          }
+          const observed = await execute(read, (request) =>
+            group.visit.dispatch(request, options.dispatch, group.selection),
+          );
+          completed[index] = observed;
+          lifetime.check();
+          const token = observed.tokens[0];
+          if (
+            !exactEmpty(observed.result) ||
+            !token ||
+            !decodeSession(options.session.ring, options.session.scope, token)?.length ||
+            !group.visit.use()
+          )
+            return;
+          for (const peer of group.peers) {
+            budget.charge(nativeCost(peer));
+            completed[distinctReads.indexOf(peer)] = { result: structuredClone(observed.result), tokens: [] };
+          }
+        },
+        () => lifetime.check(),
+      );
+    await run(group ? distinctReads.filter((read) => !group.peers.includes(read)) : distinctReads);
+    if (group && !completed[distinctReads.indexOf(group.peers[0]!)]) await run(group.peers);
+  });
 
   const byCanonical = new Map(observed);
   for (let index = 0; index < distinctReads.length; index++) {

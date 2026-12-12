@@ -69,7 +69,14 @@ import type {
 } from './page-contract.ts';
 import { PAGE_GLOBAL_CONTEXT } from './page-contract.ts';
 import type { PageApplicationPorts, PageSemanticPort } from './page-semantic-port.ts';
-import { PageReadBudget, PageReadError, withPageReadLifetime, type PageRead, type PageReadLifetime } from './reads.ts';
+import {
+  PageReadBudget,
+  PageReadError,
+  publicInverseVisit,
+  withPageReadLifetime,
+  type PageRead,
+  type PageReadLifetime,
+} from './reads.ts';
 
 export type { PageApplicationPorts } from './page-semantic-port.ts';
 export {
@@ -783,7 +790,7 @@ async function answerPage(
     reviewQuery?: SubjectReviewQuery;
     continuation?: ConfiguredPageRequest['continuation'];
     stream?: string;
-    finalGuard?: (session: string | null) => Promise<string | null>;
+    finalGuard?: (session: string | null, dispatch: PageExecution['dispatch']) => Promise<string | null>;
     catalogue?: CataloguePageMetadata;
     overlay?: SemanticPageOverlay;
     viewer?: () => Promise<{
@@ -916,6 +923,38 @@ async function answerPage(
     input.probeSession,
   );
   if (forwarded !== null) incoming.headers.set(SESSION_HEADER, forwarded);
+  const inverse =
+    input.subject &&
+    input.subjectType &&
+    input.finalGuard &&
+    input.execution.includeEligibility &&
+    input.continuationOnlyLists &&
+    !input.continuation &&
+    !input.stream &&
+    !input.draft &&
+    !input.account &&
+    !input.context &&
+    !input.board
+      ? {
+          visit: publicInverseVisit(input.subject, input.execution.actor, input.execution.request),
+          // A type mismatch only predicts an inexpensive probe. Historical
+          // inbound keys remain authoritative, even for unexpected targets.
+          unlikely(property: string) {
+            const entry = input.release?.properties[property];
+            const targets = entry && 'targets' in entry ? entry.targets : undefined;
+            // Released ranges may be abstract names, present only in concrete types' bases.
+            const bases = input.subjectType && input.release?.types[input.subjectType]?.bases;
+            return (
+              Array.isArray(targets) &&
+              targets.length === 1 &&
+              typeof targets[0] === 'string' &&
+              Array.isArray(bases) &&
+              targets[0] !== input.subjectType &&
+              !bases.includes(targets[0])
+            );
+          },
+        }
+      : undefined;
   let page;
   let releaseGuard: (() => void) | undefined;
   try {
@@ -943,6 +982,7 @@ async function answerPage(
       },
       incoming,
       reads: plan.reads as Record<string, PageRead>,
+      ...(inverse ? { inverse } : {}),
       ...(input.includeReviewTotals ? { includeReviewTotals: true } : {}),
       session: input.session,
       observed,
@@ -961,7 +1001,11 @@ async function answerPage(
   let readSession = mergedSession(input.session.ring, input.session.scope, input.probeSession, page.session);
   if (input.finalGuard) {
     lifetime.check();
-    const guarded = await input.finalGuard(readSession);
+    const guarded = await input.finalGuard(
+      readSession,
+      inverse ? (request) => inverse.visit.dispatch(request, input.execution.dispatch) : input.execution.dispatch,
+    );
+    if (inverse && !inverse.visit.complete()) throw new ProblemError('dependency_unavailable');
     lifetime.check();
     readSession = mergedSession(input.session.ring, input.session.scope, readSession, guarded);
   }
@@ -1083,6 +1127,7 @@ async function answerPage(
       : null;
 
   lifetime.check();
+  if (inverse && !inverse.visit.complete()) throw new ProblemError('dependency_unavailable');
   return wire(
     200,
     {
@@ -1448,7 +1493,7 @@ async function readConfiguredPage(
     ...(stream ? { stream } : {}),
     ...(selected || plannedDocuments
       ? {
-          finalGuard: async (readSession: string | null) => {
+          finalGuard: async (readSession: string | null, dispatch: PageExecution['dispatch']) => {
             lifetime.check();
             const incoming = new Request(execution.request, {
               headers: execution.request.headers,
@@ -1461,7 +1506,7 @@ async function readConfiguredPage(
               ...(selected ? { context: selected.context.id } : {}),
             };
             const current = await ports.pageRead.readPage({
-              dispatch: execution.dispatch,
+              dispatch,
               deadline: execution.deadline,
               incoming,
               reads: { guard: descriptor },

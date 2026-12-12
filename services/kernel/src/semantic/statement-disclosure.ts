@@ -63,6 +63,9 @@ export async function refreshStatementReaderAuthorization(): Promise<void> {
 export function withPublicStatementReader<T>(fn: () => T): T {
   return readers.run(PUBLIC_READER, fn);
 }
+export function inPublicStatementScope(): boolean {
+  return readers.getStore() === PUBLIC_READER;
+}
 /** Request-scoped audience; relays, exports and background work always use the public view. */
 export function withStatementReader<T>(reader: StatementReader, read: () => T): T {
   if (readers.getStore() === PUBLIC_READER) return read();

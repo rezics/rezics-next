@@ -1,5 +1,11 @@
 import { afterAll, expect, test } from 'bun:test';
 import type { Account } from '../../../../specs/community-driver.ts';
+import { PageReadBudget, publicInverseVisit, readPage, type PageRead } from '../../src/presentation/reads.ts';
+import globalRanges from '../../src/semantic/global-inbound-links-by-property.sql';
+import emptyPeers from '../../src/semantic/global-empty-inverse-peers.sql';
+import { SESSION_HEADER } from '../../src/http/request.ts';
+import { actorOf } from '../../src/request/access.ts';
+import { closePublicInverseVisit } from '../../src/semantic/public-inverse.ts';
 import readPending from '../../src/semantic/merge-read-projection-pending.sql';
 import readIdentities from '../../src/semantic/read-related-identities.sql';
 import readLabels from '../../src/semantic/read-related.sql';
@@ -46,7 +52,7 @@ test('readers browse a Character’s linked works in both directions and immedia
   };
   const open = async (actor: Account | null, language: string) => {
     const page = await characterRequest<{
-      reads: Record<string, { status: number; body?: { subject?: { id: string } } }>;
+      reads: Record<string, { status: number; body?: Partial<Credits> & { subject?: { id: string } } }>;
     }>(driver, {
       actor,
       method: 'POST',
@@ -72,11 +78,24 @@ test('readers browse a Character’s linked works in both directions and immedia
           started++;
           const offset = observer.records.length;
           const start = performance.now();
-          await browse(actor, language, ids);
+          const direct = await browse(actor, language, ids);
           const linked = performance.now(),
             pageOffset = observer.records.length;
-          await open(actor, language);
+          const overview = await open(actor, language);
           const end = performance.now();
+          const calls = observer.records.slice(pageOffset);
+          const lists = Object.values(overview.reads).filter(
+            (item) => item.status === 200 && Array.isArray(item.body?.links),
+          );
+          expect(lists).toHaveLength(5);
+          expect(lists.filter((item) => item.body!.links!.length === 0 && item.body!.next === null)).toHaveLength(4);
+          expect(lists.find((item) => item.body!.links!.length)?.body?.links).toEqual(direct.links);
+          expect(
+            calls.filter(({ statement }) => statement === emptyPeers.sql || statement === emptyPeers['~standard'].query.text),
+          ).toHaveLength(1);
+          expect(
+            calls.filter(({ statement }) => statement === globalRanges.sql || statement === globalRanges['~standard'].query.text),
+          ).toHaveLength(2);
           const statements = observer.records.slice(offset, pageOffset);
           samples.push([
             linked - start,
@@ -165,3 +184,144 @@ test('readers browse a Character’s linked works in both directions and immedia
     await characterRequest(driver, { actor, method: 'GET', path: path(withdrawn) }, 404);
   }
 }, 180_000);
+
+test('each property needs its own native Global proof and the page still needs a fresh closing reader', async () => {
+  const driver = await createCommunityDriver();
+  const { system, kernel, observer } = communityFixtureRuntime();
+  const { subjectOwner, member, outsider } = await driver.provision();
+  await bootstrapProfile(system.database.pool, platformProfile());
+  const { characterId, workId } = await createCharacterWork(driver, subjectOwner);
+  await settleJourneyEffects();
+  const session = { ring: system.tokenKeys, scope: 'anonymous' };
+  const groups = ['rezics:sideStoryOf', 'wdt:P144', 'rezics:alternativeVersion', 'rezics:bangumiRelatedTo'];
+  for (const mode of ['empty', 'populated', 'unbound', 'missing', 'denied', 'credential', 'detached', 'changed']) {
+    const names = [...groups];
+    // The last peer is a real row on Global, absent on the nil UUID context.
+    if (mode === 'populated') names[3] = 'schema:character';
+    if (mode === 'missing') names[3] = 'test:UnknownProperty';
+    const reads: Record<string, PageRead> = {};
+    for (const [i, property] of names.entries())
+      reads[`g${i}`] = { kind: 'links', id: characterId, limit: 12, property };
+    reads.alias = reads.g0!;
+    const budget = new PageReadBudget();
+    const request = new Request('https://content.test/v1/pages:read');
+    const visit = publicInverseVisit(
+      characterId,
+      mode === 'credential'
+        ? { kind: 'account', accountId: workId, clientId: 'test', authnEpoch: 1, requestedBy: null, scopes: [] }
+        : { kind: 'anonymous' },
+      request,
+    );
+    const offset = observer.records.length;
+    const calls: string[] = [];
+    const page = await readPage({
+      incoming: request,
+      session,
+      budget,
+      reads,
+      inverse: { visit, unlikely: () => true },
+      async dispatch(native) {
+        calls.push(new URL(native.url).searchParams.get('property')!);
+        if (mode === 'denied' && calls.length === 1) return Response.json({ code: 'not_found' }, { status: 404 });
+        return kernel.handle(mode === 'unbound' ? new Request(native) : native);
+      },
+    });
+    const grouped = ['empty', 'detached', 'changed'].includes(mode);
+    expect(calls).toHaveLength(grouped ? 1 : 4);
+    const probes = observer.records.slice(offset).filter(
+      ({ statement }) => statement === emptyPeers.sql || statement === emptyPeers['~standard'].query.text,
+    );
+    expect(probes).toHaveLength(grouped || mode === 'populated' ? 1 : 0);
+    expect(budget.reads).toBe(4);
+    expect(budget.cost).toBe(48);
+    expect(page.results.alias).toBe(page.results.g0);
+    expect(page.results.g0!.status).toBe(mode === 'denied' ? 404 : 200);
+    expect(page.results.g3!.status).toBe(mode === 'missing' ? 400 : 200);
+    if (mode === 'populated')
+      expect(page.results.g3!.body).toMatchObject({ links: [{ subject: workId }], next: null });
+    if (!grouped) {
+      expect(visit.complete()).toBe(mode !== 'credential');
+      continue;
+    }
+    for (const child of Object.values(page.results))
+      expect(child.body).toEqual({
+        links: [],
+        next: null,
+        freshness: { consistency: 'eventual', target_seconds: 10, caught_up: true },
+      });
+    expect(page.results.g0!.body).not.toBe(page.results.g1!.body);
+    expect(visit.complete()).toBeFalse();
+    const incoming = new Request(request);
+    incoming.headers.set(SESSION_HEADER, page.session!);
+    const closed = await readPage({
+      incoming,
+      session,
+      reads: { guard: { kind: 'subject', id: characterId } },
+      dispatch: (native) =>
+        visit.dispatch(native, async (bound) => {
+          if (mode === 'changed') request.headers.set('authorization', 'Bearer replaced');
+          return kernel.handle(mode === 'detached' ? new Request(bound) : bound);
+        }),
+    });
+    expect(closed.results.guard!.status).toBe(200);
+    expect(visit.complete()).toBe(mode === 'empty');
+  }
+
+  // Keep the same genuine bearer and same visible Subject. Model a changed
+  // authenticated identity at the trusted handoff to the closing reader.
+  for (const mode of ['identical', 'account', 'scope', 'client', 'epoch', 'delegation', 'mutated']) {
+    const request = new Request('https://content.test/v1/pages:read', {
+      headers: { authorization: `Bearer ${member.bearer}` },
+    });
+    const actor = await actorOf(system.access, request, {
+      pool: system.database.pool,
+      deadline: Date.now() + 30_000,
+      signal: request.signal,
+    });
+    if (actor.kind !== 'account') throw new Error('Account required');
+    const captured = { ...actor, scopes: [...actor.scopes] };
+    const visit = publicInverseVisit(characterId, captured, request);
+    const reads: Record<string, PageRead> = {};
+    for (const [i, property] of groups.entries())
+      reads[`g${i}`] = { kind: 'links', id: characterId, limit: 12, property };
+    const signed = { ring: system.tokenKeys, scope: `account:${actor.accountId}` };
+    let calls = 0;
+    const page = await readPage({
+      incoming: request, session: signed, reads,
+      inverse: { visit, unlikely: () => true },
+      async dispatch(child) {
+        calls++;
+        return kernel.handle(child);
+      },
+    });
+    expect(calls).toBe(1);
+    expect(visit.complete()).toBeFalse();
+    if (mode === 'mutated') captured.scopes.push('extra:read');
+    const incoming = new Request(request);
+    incoming.headers.set(SESSION_HEADER, page.session!);
+    const closed = await readPage({
+      incoming,
+      session: signed,
+      reads: { guard: { kind: 'subject', id: characterId } },
+      dispatch: (child) =>
+        visit.dispatch(child, async (bound) => {
+          if (mode !== 'identical' && mode !== 'mutated') {
+            const changed = {
+              ...actor,
+              ...(mode === 'account' ? { accountId: outsider.id } : {}),
+              ...(mode === 'scope' ? { scopes: [...actor.scopes, 'extra:read'] } : {}),
+              ...(mode === 'client' ? { clientId: actor.clientId + '-other' } : {}),
+              ...(mode === 'epoch' ? { authnEpoch: actor.authnEpoch + 1 } : {}),
+              ...(mode === 'delegation' ? { requestedBy: actor.requestedBy ? null : outsider.id } : {}),
+            };
+            closePublicInverseVisit(bound, changed, characterId);
+          }
+          return kernel.handle(bound);
+        }),
+    });
+    // Even a subsequent real success on the exact Request cannot repair a
+    // different credential presented at the one-use boundary.
+    expect(closed.results.guard!.status).toBe(200);
+    expect(visit.complete()).toBe(mode === 'identical');
+  }
+}, 120_000);

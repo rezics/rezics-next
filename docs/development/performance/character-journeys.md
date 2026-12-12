@@ -514,6 +514,55 @@ Run [character_positions.py](models/character_positions.py) with the archive
 directory, `--empty` and `--out` followed by a new directory. It emits the
 aggregate tables before returning the failed receipt.
 
+### Four empty relationship sections on a Character
+
+A Character can precede a fandom, a local selection or even the first credit. On the
+fixed Global Overview the three peer sections cost 8,130 calls in the earlier 168
+visits. The proposal adds one query to the fourth section and skips the other three
+requests **only** after proof that all four raw ranges are empty. At full coverage
+the estimate is 8,130 − 168 = 7,962 of 44,462 calls or 17.91%. An unproductive
+probe costs one extra submission. A different release, context, cursor, filter or
+unavailable coverage must not manufacture an empty link list. Retain the budget for
+all four sections and both independent current Subject checks.
+
+The first [C offer](models/private/mxkuur5v/initial_runs.csv), `mxku9os7-35d2dc20`,
+retained 540 of 720 visits under these proof rules, including all direct controls.
+The type prediction treated an abstract CreativeWork range as a concrete release
+entry. No group activated. A subsequent isolated second clone refused to run before
+the first, leaving 180 planned actions unissued. Keep that failure outside the timed
+pairs. Test the actual Subject and its declared bases for this prediction. A type
+mismatch alone never proves absence.
+
+On C, `mxkuur5v-82724db3` used a fresh application for each of four ordered
+[clones](models/private/mxkuur5v/runs.csv) on `cdb3143d4867f`. All 720 slots
+closed. Each clone visited both surfaces 84 times as guest, member and outsider
+in English and Traditional Chinese, stopped the worker and exercised 12 more visits
+after takedown with stale raw credit evidence. Keep these apart from the smaller
+18-call entry. All 180 grouped Overviews used the new observation, including 12
+after takedown. [No paired eligibility changed](models/private/mxkuur5v/pairs.csv).
+
+| Before withdrawal | Visits per arm | SQL control → grouped | Timely at 100 ms | p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Overview, control first | 84 | 22,179 → 18,548 | 65 → 44 | 188 → 262 |
+| Overview, grouped first | 84 | 22,735 → 18,224 | 45 → 71 | 467 → 142 |
+| Both orders | 168 | 44,914 → 36,772 | 110 → 115 | 278 → 237 |
+| Direct comparison | 168 | 8,546 → 8,546 | 161 → 162 | 95 → 86 |
+
+The 8,142 saving is 18.13%, 180 above the fixed estimate. Updating only the
+control's peer term gives 8,359 − 168 = 8,191, 49 above the observation.
+Overview process CPU fell from 13,690 to 11,515 ms. Pooled p50/p95/p99 went from
+79/278/769 to 68/237/370 ms. **The sign of the p95 change depends on order.**
+Neither arm had a timely cold Overview in 24 attempts. Warm guests gained four
+timely visits and warm authenticated readers gained one. The removed work is
+repeatable in this comparison. The timing difference needs independent confirmation.
+
+The [command](models/private/mxkuur5v/command.csv) took 499 s with 497 sampled CPU s
+and 3.44 GiB peak memory, including setup, worker activity and shutdown. Reconcile
+the captured command directory using [character_inverse.py](models/character_inverse.py)
+with `--out` and a new directory. The reader checks the source, selection, four
+ordered seals, worker closure, predeclared offers, subrequests and wire observations.
+It writes the visit and child ledgers as well as the smaller comparison tables.
+
 ## What does an approved correction cost?
 
 The [editor race](../../../services/kernel/test/community/character-edit-race-http.test.ts) offers
