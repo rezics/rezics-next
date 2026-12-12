@@ -939,6 +939,8 @@ test('a social Realm keeps the feed and management without mounting catalogue or
     '?view=catalogue',
     '?view=publications',
     '?node=characters&cursor=stale',
+    '?node=works&cursor=stale',
+    '?node=concepts&cursor=stale',
   ]) {
     router.history.push(path + suffix);
     await router.load();
@@ -960,8 +962,11 @@ test('a social Realm keeps the feed and management without mounting catalogue or
       host.querySelector('a[href*="view=categories"], a[href*="view=publications"], a[href*="view=catalogue"]'),
     ).toBeNull();
     expect(
-      host.querySelector('#realm-published-heading, #realm-catalogue-works, #realm-characters-heading'),
+      host.querySelector(
+        '#realm-published-heading, #realm-catalogue-works, #realm-characters-heading, #realm-works-heading, #realm-concepts-heading',
+      ),
     ).toBeNull();
+    expect(host.querySelector('a[href*="node=characters"], a[href*="node=works"], a[href*="node=concepts"]')).toBeNull();
   }
   expect(calls).toEqual([]);
   expect(new Set(followTargets)).toEqual(new Set([id(1)]));
@@ -1006,9 +1011,27 @@ test('Characters continue through a sparse category page and open Discussion wit
       };
     },
   };
-  router.history.push('/en/realms/by-address/realm?view=categories');
+  const home = '/en/realms/by-address/realm';
+  router.history.push(`${home}?view=categories`);
   await router.load();
   await paint(page, source, undefined, true);
+  const characters = host.querySelector<HTMLAnchorElement>(
+    `a[href="${home}?node=characters#realm-characters-heading"]`,
+  )!;
+  expect(characters).not.toBeNull();
+  const directory = characters.closest('nav')!;
+  expect(directory.querySelectorAll('a[href]')).toHaveLength(3);
+  for (const key of ['works', 'concepts']) {
+    expect(directory.querySelector(`a[href="${home}?node=${key}#realm-${key}-heading"]`)).not.toBeNull();
+  }
+  expect(reads).toEqual([]);
+  expect(followTargets).not.toContain(identity.id);
+  expect(host.querySelector('[data-slot="realm-community-characters"]')).toBeNull();
+  await act(async () => {
+    router.history.push(characters.getAttribute('href')!);
+    await router.load();
+  });
+  await settle(() => {});
   const category = host.querySelector('[data-slot="realm-community-characters"]')!;
   expect(category).not.toBeNull();
   expect(host.querySelector('[data-slot="realm-community-publications"]')).toBeNull();
