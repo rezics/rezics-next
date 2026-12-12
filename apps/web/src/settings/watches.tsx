@@ -3,6 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { Link } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Input } from '@rezics/ui/shadcn/input';
+import { getLocale } from '../paraglide/runtime.js';
 import { AccountConfirmationDialog } from '../accounts/confirmation-dialog';
 import { useWatchSelection } from './watch-selection';
 import {
@@ -109,7 +111,24 @@ function OwnedWatches({
   const reviewButton = useRef<HTMLButtonElement>(null);
   const progress = useRef<HTMLParagraphElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const selection = useWatchSelection(controller, state, heading);
+  const [filter, setFilter] = useState({ kind: state.kind, title: '', unavailable: false });
+  if (filter.kind !== state.kind) setFilter({ kind: state.kind, title: '', unavailable: false });
+  const fold = (value: string) => value.normalize().toLocaleLowerCase(getLocale());
+  const title = fold(filter.title.trim());
+  const filtered = filter.unavailable || !!title;
+  const visible = state.rows.filter((row) => {
+    if (filter.unavailable) return row.target === null;
+    if (!title) return true;
+    if (!row.target) return false;
+    const place = row.kind === 'publication' ? admittedBoardPlace(row.target) : undefined;
+    return fold(row.target.title).includes(title) || (!!place && fold(boardPlaceLabel(place)).includes(title));
+  });
+  const selection = useWatchSelection(controller, state, heading, visible);
+  const changeFilter = (title: string, unavailable: boolean) => {
+    if (controller.snapshot() !== state || state.write === 'sending' || selection.reviewing) return;
+    selection.reset();
+    setFilter({ kind: state.kind, title, unavailable });
+  };
   const pendingStatus = useRef<HTMLParagraphElement>(null);
   const returnStop = useRef<HTMLButtonElement>(null);
   const retryOriginal = useRef<HTMLButtonElement>(null);
@@ -160,7 +179,7 @@ function OwnedWatches({
   const focusRow = (index: number, preferredId?: string) => {
     const current = controller.snapshot();
     if (current.retired) return;
-    const rows = current.rows;
+    const rows = visible;
     const preferred = preferredId ? rows.find((row) => row.subscriptionId === preferredId) : undefined;
     const row = preferred ?? rows[Math.min(index, rows.length - 1)];
     const button = row ? stopButtons.current.get(row.subscriptionId) : undefined;
@@ -183,7 +202,7 @@ function OwnedWatches({
   };
   const rememberStopFocus = (event: MouseEvent<HTMLButtonElement>, subscriptionId: string) => {
     if (event.detail !== 0 || document.activeElement !== event.currentTarget) return;
-    const rows = controller.snapshot().rows;
+    const rows = visible;
     continuation.current = {
       kind: 'stop',
       movement: focusMovement.current,
@@ -464,15 +483,48 @@ function OwnedWatches({
           ) : null}
           {state.read === 'ready' ? (
             <>
-              {selection.available && state.rows.length > 0 ? (
+              {state.rows.length > 0 || filtered ? (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                  <Input
+                    type="search"
+                    className="min-w-0 flex-1 basis-56"
+                    aria-label={m.settings_watches_filter_title()}
+                    placeholder={m.settings_watches_filter_title()}
+                    value={filter.title}
+                    disabled={filter.unavailable || state.write === 'sending'}
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={1024}
+                    onChange={(event) => changeFilter(event.currentTarget.value, false)}
+                  />
+                  <label className="flex min-h-10 items-center gap-2">
+                    <Checkbox
+                      checked={filter.unavailable}
+                      disabled={state.write === 'sending'}
+                      onCheckedChange={(checked) => changeFilter('', checked)}
+                    />
+                    {m.settings_watches_filter_unavailable()}
+                  </label>
+                  {filtered && visible.length > 0 ? (
+                    <p role="status" className="text-muted-foreground">
+                      {m.settings_watches_filter_count({ shown: visible.length, total: state.rows.length })}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+              {selection.available && visible.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-3">
                   <Button
                     type="button"
                     variant="outline"
                     className={controlClass}
-                    onClick={() => selection.choose(selection.selected.length ? [] : state.rows)}
+                    onClick={selection.toggleAll}
                   >
-                    {selection.selected.length ? m.settings_watches_batch_clear() : m.settings_watches_batch_all()}
+                    {selection.selected.length
+                      ? m.settings_watches_batch_clear()
+                      : filtered
+                        ? m.settings_watches_filter_select({ count: visible.length })
+                        : m.settings_watches_batch_all()}
                   </Button>
                   <Button
                     type="button"
@@ -494,9 +546,11 @@ function OwnedWatches({
                       ? m.settings_watches_empty()
                       : m.settings_watches_end()}
                 </p>
+              ) : visible.length === 0 ? (
+                <p role="status">{m.settings_watches_filter_empty()}</p>
               ) : (
                 <ul className="divide-y divide-border">
-                  {state.rows.map((row, index) => {
+                  {visible.map((row, index) => {
                     const target = row.target;
                     const place = row.kind === 'publication' ? admittedBoardPlace(target) : undefined;
                     const placeLabel = place === undefined ? null : boardPlaceLabel(place);
@@ -683,7 +737,7 @@ function OwnedWatches({
               {selection.selected.map((row) => {
                 const place = row.kind === 'publication' ? admittedBoardPlace(row.target) : undefined;
                 return (
-                  <li key={row.subscriptionId} value={state.rows.indexOf(row) + 1}>
+                  <li key={row.subscriptionId} value={visible.indexOf(row) + 1}>
                     <bdi>{row.target?.title || m.settings_watches_target_unavailable()}</bdi>
                     <span className="block text-muted-foreground">
                       {place

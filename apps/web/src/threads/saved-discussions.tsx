@@ -2,6 +2,9 @@ import { QueryClientContext } from '@tanstack/react-query';
 import { useContext, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type SyntheticEvent } from 'react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Input } from '@rezics/ui/shadcn/input';
+import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { browserObservation, browserSessionOwner, sessionCsrfToken, useReaderAddress } from '../reader/lifetime/index';
@@ -18,6 +21,17 @@ type Page = {
   signal: AbortSignal;
   result: Awaited<ReturnType<typeof readSavedDiscussions>> | { state: 'loading' };
 };
+
+type Filters = { title: string; position: SavedDiscussion['position']['state'] | null };
+const unfiltered: Filters = { title: '', position: null };
+
+function displayedTitle(item: SavedDiscussion) {
+  return item.title?.trim() || m.threads_untitled();
+}
+
+function normalizedTitle(title: string) {
+  return title.normalize('NFKC').toLocaleLowerCase(getLocale()).replace(/\s+/gu, ' ').trim();
+}
 
 type ReturnAddress = (threadId: string) => string | undefined;
 
@@ -64,10 +78,12 @@ function SavedDiscussionsDialog({
   const jump = useRef<HTMLElement | null>(null);
   const active = useRef<AbortController | null>(null);
   const [page, setPage] = useState<Page | null>(null);
+  const [filters, setFilters] = useState(unfiltered);
 
   function close() {
     active.current?.abort();
     active.current = null;
+    setFilters(unfiltered);
     setPage(null);
   }
 
@@ -89,6 +105,7 @@ function SavedDiscussionsDialog({
   async function load(address: PageAddress) {
     if (!trigger.current || !current() || document.visibilityState === 'hidden') return;
     if (page?.result.state === 'loading' || active.current?.signal !== page?.signal) return;
+    setFilters(unfiltered);
     jump.current = null;
     active.current?.abort();
     active.current = new AbortController();
@@ -134,6 +151,17 @@ function SavedDiscussionsDialog({
     result?.state === 'ready' && result.next
       ? { cursor: result.next, predecessors: [...address.predecessors, address.cursor].slice(-maxPredecessors) }
       : null;
+  // Only filter the admitted rows. Cursor navigation always belongs to the unfiltered page.
+  const items = result?.state === 'ready' ? result.items : [];
+  const query = normalizedTitle(filters.title);
+  const filtering = Boolean(query || filters.position);
+  const matches = filtering
+    ? items.filter(
+        (item) =>
+          (!filters.position || item.position.state === filters.position) &&
+          (!query || normalizedTitle(displayedTitle(item)).includes(query)),
+      )
+    : items;
   const title = m.thread_saved_discussions_title();
   return (
     <>
@@ -167,12 +195,22 @@ function SavedDiscussionsDialog({
       >
         {page && result ? (
           <div ref={content} tabIndex={-1} className="min-w-0 space-y-3 text-sm outline-none">
-            <p role="status" className={result.state === 'ready' && result.items.length ? 'sr-only' : undefined}>
-              {pageStatus(page)}
+            {items.length > 0 ? (
+              <PageFilters
+                filters={filters}
+                change={(next) => {
+                  if (page.signal.aborted || !current()) return false;
+                  setFilters(next);
+                  return true;
+                }}
+              />
+            ) : null}
+            <p role="status" className={items.length && !filtering ? 'sr-only' : undefined}>
+              {pageStatus(page, filtering ? matches.length : undefined)}
             </p>
-            {result.state === 'ready' && result.items.length > 0 ? (
+            {matches.length > 0 ? (
               <ul className="max-h-[45dvh] divide-y overflow-y-auto overscroll-contain">
-                {result.items.map((item) => (
+                {matches.map((item) => (
                   <SavedDiscussionLink
                     key={item.threadId}
                     item={item}
@@ -222,7 +260,61 @@ function SavedDiscussionsDialog({
   );
 }
 
-function pageStatus({ result, address }: Page) {
+function PageFilters({ filters, change }: { filters: Filters; change: (value: Filters) => boolean }) {
+  const id = useId();
+  const search = useRef<HTMLInputElement>(null);
+  return (
+    <div role="search" aria-label={m.thread_find_title()} className="space-y-2">
+      <Field className="gap-1">
+        <FieldLabel htmlFor={id}>{m.thread_saved_discussions_search()}</FieldLabel>
+        <Input
+          id={id}
+          ref={search}
+          type="search"
+          dir="auto"
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={1024}
+          value={filters.title}
+          onChange={(event) => change({ ...filters, title: event.currentTarget.value })}
+        />
+      </Field>
+      <div className="flex flex-wrap items-center gap-2">
+        <ToggleGroup
+          aria-label={m.thread_saved_discussions_position()}
+          variant="outline"
+          size="sm"
+          className="max-w-full flex-wrap"
+          value={filters.position ? [filters.position] : []}
+          onValueChange={([value]) =>
+            change({ ...filters, position: value === 'saved' || value === 'restart' ? value : null })
+          }
+        >
+          <ToggleGroupItem value="saved" className="h-auto min-h-9 max-w-full whitespace-normal">
+            {m.thread_saved_discussions_resumable()}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="restart" className="h-auto min-h-9 max-w-full whitespace-normal">
+            {m.thread_saved_discussions_missing()}
+          </ToggleGroupItem>
+        </ToggleGroup>
+        {filters.title || filters.position ? (
+          <Button
+            variant="ghost"
+            type="button"
+            size="sm"
+            onClick={() => {
+              if (change(unfiltered)) search.current?.focus();
+            }}
+          >
+            {m.thread_find_clear()}
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function pageStatus({ result, address }: Page, matches: number | undefined) {
   switch (result.state) {
     case 'loading':
       return m.thread_saved_discussions_loading();
@@ -233,7 +325,12 @@ function pageStatus({ result, address }: Page) {
     case 'unavailable':
       return m.thread_saved_discussions_unavailable();
     case 'ready':
-      if (result.items.length) return m.thread_saved_discussions_loaded();
+      if (result.items.length) {
+        if (matches === undefined) return m.thread_saved_discussions_loaded();
+        return matches
+          ? m.thread_saved_discussions_matches({ count: matches, total: result.items.length })
+          : m.thread_saved_discussions_no_matches();
+      }
       if (result.next) return m.public_read_sparse();
       return address.cursor ? m.thread_saved_discussions_end() : m.thread_saved_discussions_empty();
   }
@@ -274,10 +371,11 @@ function SavedDiscussionLink({
           onResume(list?.id === `thread-${item.threadId}` && list.getAttribute('aria-hidden') !== 'true' ? target : null);
         }}
       >
-        <span className="block text-xs text-muted-foreground">
-          {item.kind === 'review' ? m.home_feed_kind_review() : m.home_card_kind_discussion()}
+        <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+          <span>{item.kind === 'review' ? m.home_feed_kind_review() : m.home_card_kind_discussion()}</span>
+          {!post ? <span>{m.thread_saved_discussions_missing()}</span> : null}
         </span>
-        <bdi className="block font-medium">{item.title?.trim() || m.threads_untitled()}</bdi>
+        <bdi className="block font-medium">{displayedTitle(item)}</bdi>
         <span className="block underline underline-offset-4">
           {post ? m.thread_reading_position_resume() : m.thread_reading_position_restart()}
         </span>
