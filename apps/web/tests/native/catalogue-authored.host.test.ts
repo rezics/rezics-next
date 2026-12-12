@@ -119,7 +119,10 @@ test('a contributor submits, retries, reviews and selects an original abstract t
       action: 'context:accept',
       operations: ['subject.accept_candidate', 'subject.reject_candidate'],
     });
-    expect(mountedActions).toContainEqual({ action: 'context:adopt', operations: ['subject.adopt'] });
+    expect(mountedActions).toContainEqual({
+      action: 'context:adopt',
+      operations: ['subject.adopt', 'subject_community.configure_realms', 'subject_community.realm_config'],
+    });
 
     const href = subjectHref({ id: subjectId, label: title }, 'en').href;
     await page.goto(`${stack.web}${href}/authored`, { waitUntil: 'domcontentloaded' });
