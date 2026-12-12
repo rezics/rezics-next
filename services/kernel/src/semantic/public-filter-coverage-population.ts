@@ -398,6 +398,7 @@ type Row = PopulationBinding & {
   fenced: boolean;
   withdrawal_verified: boolean;
   pending_verified: boolean;
+  pending_keys: string[];
   book_rank_checked?: boolean;
   book_rank_verified?: boolean;
   tag_change_keys: number | null;
@@ -660,7 +661,9 @@ function populationResult(
   const bookProofPoints = (row.own_book_baseline_lookup ? 2 : 0) + (row.own_book_head_lookup ? 6 : 0);
   const homePoints = 2 * row.own_homes - sharedBaseline - row.own_book_heads_reused + bookProofPoints;
   const homeKeys = receiverHomes ? 12 + 3 * row.own_homes : row.own_homes ? 3 + homePoints : bookProofPoints;
-  cost.inputKeys += (row.pending_verified ? 0 : row.coverage_keys.length) + homeKeys + 2 * row.own_subjects;
+  // Only a verified withdrawal can cover the complete pending probe. The
+  // child's immutable coverage_keys still bind its own compiled definition.
+  cost.inputKeys += (row.pending_verified ? 0 : row.pending_keys.length) + homeKeys + 2 * row.own_subjects;
   // The baseline stores 4,096 pairs of int4 epoch and int8 position.
   if (row.own_book_baseline_used) cost.bytes += 4096 * 12;
   if (row.own_book_head_lookup) cost.bytes += 2 * 2048;

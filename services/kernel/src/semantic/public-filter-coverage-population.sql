@@ -75,6 +75,15 @@ binding AS MATERIALIZED (
     SELECT d.coverage_keys || coalesce(attached.coverage_keys,'{}'::text[])
       || CASE WHEN (attached.job IS NOT NULL AND r.physical_target !~ 'discovery-g[1-9][0-9]*$') OR '["scope","catalogue-text"]'=ANY(d.coverage_keys)
          THEN i.catalogue_text_keys ELSE '{}'::text[] END AS keys
+  ) pending_inputs
+  CROSS JOIN LATERAL (
+    -- Each immutable definition already has unique keys. Reuse a complete set
+    -- directly, including a broader mixed parent, before merging extra inputs.
+    SELECT CASE
+      WHEN attached.coverage_keys @> pending_inputs.keys THEN attached.coverage_keys
+      WHEN d.coverage_keys @> pending_inputs.keys THEN d.coverage_keys
+      ELSE ARRAY(SELECT DISTINCT k COLLATE "C" FROM unnest(pending_inputs.keys) AS input(k) ORDER BY 1)
+    END AS keys
   ) pending_scope
   /* semantic.population-original */
   JOIN LATERAL (
@@ -169,6 +178,7 @@ binding AS MATERIALIZED (
 ), population AS MATERIALIZED (
   SELECT scope.* FROM scopes scope WHERE (SELECT count(*) FROM scopes)=1
     AND (SELECT count(*) FROM binding)=(SELECT plans FROM width)
+    AND (scope.pending_verified OR 64+cardinality(scope.pending_keys)<=1000)
     -- Book PIT plans retain min(600,6*slots+3), whose integer quotient by six is slots.
     AND ((SELECT plans FROM width)=1 OR (SELECT sum(page_ceiling/6) FROM binding)<=$6::integer)
     -- A withdrawn ID can be completely absent from the PIT. Its original home
@@ -313,7 +323,7 @@ binding AS MATERIALIZED (
         AND NOT EXISTS (SELECT 1 FROM own_keys WHERE source_home IS NULL)
         AND 64 /* semantic.discovery-withdrawal-cost */
           +CASE WHEN withdrawal_verified THEN 0 ELSE 4*coalesce(jsonb_array_length(book_withdrawals),0) END
-          +CASE WHEN pending_verified THEN 0 ELSE cardinality(coverage_keys) END
+          +CASE WHEN pending_verified THEN 0 ELSE cardinality(pending_keys) END
           +(SELECT CASE WHEN count(*)=0 THEN 0 WHEN member.physical_target ~ 'discovery-g[1-9][0-9]*$'
             THEN 3+2*count(*) ELSE 12+3*count(*) END FROM home_keys)
           +2*(SELECT count(*) FROM book_baseline_lookup)

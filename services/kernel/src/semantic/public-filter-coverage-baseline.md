@@ -141,6 +141,17 @@ compares stored log epochs and records the shared interval disposition before cl
 The receiver owns adoption and ACK. The publication owner owns the fence, alias and activation, and
 retirement owns release of the original membership and pages.
 
+A visitor using [another population's proof](public-filter-coverage-population.sql) keeps the exact
+compiler keys for the requested child. Price the live pending check on the distinct union of the
+child, publication and any required catalogue expansion. When the publisher covers all keys,
+reuse its immutable vector directly. Only a verified withdrawal covering the complete set can
+remove this pending charge. The 64 fixed inputs do not include that variable work. An unverified
+ten-key name request on a fourteen-key publication costs at least 78 inputs per role. With
+230 subjects on 230 homes, no baseline shortcuts and no other variable cost, the FINAL gate
+would require 64 + 14 + 3 + 2 × 230 + 2 × 230 = 1,001 inputs. Refuse it before reading the
+selected rows. The [role regression](../../test/semantic/public-filter-population-lifetime.test.ts)
+uses the smaller ordinary request and checks that a changed child is still rejected.
+
 ### Two-home Source preparation cost
 
 The [interrupted Source fixture](../../test/semantic/public-filter-held-subject.test.ts) uses seven compiler keys, one resident Book and one initially empty home.

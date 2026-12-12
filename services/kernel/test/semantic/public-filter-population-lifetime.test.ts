@@ -26,6 +26,7 @@ import type {
   PrivacyReductionObservation,
   PrivacyReductionObservationRequest,
   PrivacyReductionStart,
+  PublicFilterDependencyKey,
 } from '../../src/semantic/public-filter-source-contract.ts';
 import type {
   PublicFilterAccessBindingPort,
@@ -96,7 +97,10 @@ test('one composed START releases only the native page contexts it enrolled', as
   assert.equal(publicFilterCoverageStart(second.context), null);
 });
 
-function populationFixture(capture: Record<string, unknown> = { after: null, bookTypeList: true }) {
+function populationFixture(
+  capture: Record<string, unknown> = { after: null, bookTypeList: true },
+  dependencyKeys: PublicFilterDependencyKey[] = [],
+) {
   const routeKey = Uint8Array.from([7, 11, 13]);
   const startId = randomUUID();
   const executionId = randomUUID();
@@ -131,8 +135,12 @@ function populationFixture(capture: Record<string, unknown> = { after: null, boo
     source: { id: 'source', partition: 0, epoch: 1, configuration: 'configuration' },
     meaning: { digest: 'release', release: { types: { subject: {} } } },
     capture,
-    dependencyKeys: [],
+    dependencyKeys,
   };
+  const coverageKeys = [
+    ...publicFilterCoverageKeys(dependencyKeys),
+    ...('representation' in capture ? ['["domain","accounts"]'] : []),
+  ].sort();
   const row = {
     slot: 0,
     book_withdrawals: null,
@@ -158,8 +166,10 @@ function populationFixture(capture: Record<string, unknown> = { after: null, boo
     release_digest: 'release',
     subject_type: 'subject',
     capture: encode(capture),
-    dependency_keys: [],
-    coverage_keys: publicFilterCoverageKeys([]),
+    dependency_keys: dependencyKeys,
+    coverage_keys: coverageKeys,
+    pending_keys: coverageKeys,
+    pending_verified: false,
     execution: null,
     consumer_window: null,
     start_id: startId,
@@ -267,7 +277,6 @@ test('only the sealed Book page and exact linked transaction can omit the curren
                 consumer: encode(request.queried.consumer),
                 bootstrap_consumer: encode(request.queried.consumer),
                 coverage_bootstrap: randomUUID(),
-                coverage_keys: [...fixture.row.coverage_keys, '["domain","accounts"]'].sort(),
                 inserted_start: fixture.startId,
                 started_page: fixture.startId,
                 book_withdrawals: withWithdrawal ? [{ family: 'discovery-book' }] : null,
@@ -400,6 +409,66 @@ test('only the sealed Book page and exact linked transaction can omit the curren
     'REPEATABLE READ',
     true,
   );
+});
+
+test('mixed START and FINAL charge the pending parent scope without changing the child definition', async () => {
+  const fixture = populationFixture({ representation: 'discovery-v1', after: null, sort: 'name' }, [
+    { kind: 'type' },
+    { kind: 'order', order: 'name' },
+    { kind: 'order', order: 'id' },
+    { kind: 'field', field: 'id' },
+    { kind: 'field', field: 'labels' },
+    { kind: 'field', field: 'aliases' },
+    { kind: 'field', field: 'name_sort' },
+  ]);
+  const queried = {
+    ...fixture.queried,
+    consumer: { ...fixture.queried.consumer, physicalTarget: 'test-discovery-g1' },
+  };
+  const child = fixture.row.coverage_keys;
+  const parent = [
+    ...child,
+    '["order","relevance"]',
+    '["field","descriptions"]',
+    '["property","schema:keywords"]',
+    '["property","schema:wordCount"]',
+  ].sort();
+  assert.equal(child.length, 10);
+  const row = {
+    ...fixture.row,
+    queried: encode(queried),
+    consumer: encode(queried.consumer),
+    bootstrap_consumer: encode(queried.consumer),
+    coverage_bootstrap: randomUUID(),
+    inserted_start: fixture.startId,
+    started_page: fixture.startId,
+    pending_keys: parent,
+  };
+  const backend = client(
+    async ({ text }) => {
+      assert.match(text, /attached\.coverage_keys @> pending_inputs\.keys/);
+      assert.match(text, /scope\.pending_verified OR 64\+cardinality\(scope\.pending_keys\)<=1000/);
+      if (text.includes('semantic.privacy-final'))
+        assert.match(text, /WHEN pending_verified THEN 0 ELSE cardinality\(pending_keys\) END/);
+      return { rows: [row] };
+    },
+    () => {},
+  );
+  const store = pool(async () => backend);
+  const adapter = { ...search, coverageStart: () => fixture.startId };
+  const read = (request: PopulationRequest) =>
+    readPublicFilterPopulation(store, fixture.routeKey, { ...request, queried }, adapter, access);
+  const deadline = Date.now() + 1000;
+  for (const request of [fixture.startRequest(deadline), fixture.request(deadline)]) {
+    const observed = await read(request);
+    assert.equal(observed.status, 'observed');
+    assert.equal(observed.cost.inputKeys, 64 + 14);
+    row.pending_keys = child;
+    assert.equal((await read(request)).cost.inputKeys, 64 + 10);
+    row.pending_keys = parent;
+  }
+  row.coverage_keys = parent;
+  assert.equal((await read(fixture.request(deadline))).status, 'unready');
 });
 
 test('ordinary type page FINAL binds the original receiver homes and charges the examined identities', async () => {
