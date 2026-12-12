@@ -30,13 +30,13 @@ export async function walkWebsiteIdentity(
     if (
       !localOrigin(stack.issuer) ||
       !localOrigin(stack.web) ||
-      (stack.kernel !== undefined && bindings.KERNEL_ORIGIN !== stack.kernel) ||
+      (stack.kernel !== undefined && (!localOrigin(stack.kernel) || bindings.KERNEL_ORIGIN !== stack.kernel)) ||
       bindings.AUTH_ISSUER !== stack.issuer ||
       bindings.SITE_ORIGINS !== stack.web ||
       bindings.WEBSITE_CLIENT_ID !== 'rezics-website' ||
       !bindings.WEBSITE_CLIENT_KEY ||
       !bindings.WEBSITE_SCOPES ||
-      !bindings.API_RESOURCE
+      bindings.API_RESOURCE !== 'https://api.rezics.test'
     )
       throw new Error();
 
@@ -99,7 +99,7 @@ export async function walkWebsiteIdentity(
       code_challenge_method: 'S256',
     });
     const response = await fetch(authorization, {
-      headers: { cookie },
+      headers: { cookie, origin: stack.issuer },
       redirect: 'manual',
       signal: AbortSignal.timeout(60_000),
     });
