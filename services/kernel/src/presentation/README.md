@@ -222,6 +222,14 @@ Context populations grow. It supplies the route-level evidence that the direct p
 
 ## Selected subject pages and continuation
 
+The [catalogue metadata reader](catalogue-page-metadata/model.ts) derives definitions and
+directions from the release selected by each page. For one verified immutable release object
+and digest it keeps the existing Book projection and one other recently used type. A film
+can replace a game in the second slot. A hit requires the exact type. Every return from a
+retained projection uses a detached copy. Neither the selected Subject nor its facts, Context,
+visibility, language or viewer state enters these two slots. A changed or unverified release
+always computes its own projection. Repeated requests still pay to clone the returned closure.
+
 `pages.read` accepts `target.realm` only with a subject target. The native Realm, publication
 and Context readers select one Context for every factual subject/link/relation descriptor.
 A genuine null publication selects independently authorized Global facts and exposes only

@@ -104,3 +104,61 @@ test('ordinary Book metadata reuses only the verified release selected by the cu
   );
   expect(JSON.stringify(read(opening, bundledDigest, type))).toBe(baseline);
 });
+
+test('agent metadata follows the selected release and type without sharing response state', () => {
+  const type = 'schema:Person';
+  let verifications = 0;
+  const read = createCataloguePageMetadataReader((release, digest) => {
+    verifications++;
+    return release === bundledRelease && digest === bundledDigest;
+  });
+  const expected = cataloguePageMetadata(bundledRelease, bundledDigest, type);
+  const first = read(bundledRelease, bundledDigest, type)!;
+  expect(first).toEqual(expected);
+  first.definitions!.types[type]!.labels.en = 'Only this response';
+  first.directions!.length = 0;
+  expect(read(bundledRelease, bundledDigest, type)).toEqual(expected);
+  expect(verifications).toBe(1);
+
+  const book = read(bundledRelease, bundledDigest, 'schema:Book');
+  expect(read(bundledRelease, bundledDigest, type)).toEqual(expected);
+  expect(verifications).toBe(2);
+  expect(read(bundledRelease, bundledDigest, 'schema:SoftwareApplication')).toEqual(
+    cataloguePageMetadata(bundledRelease, bundledDigest, 'schema:SoftwareApplication'),
+  );
+  expect(read(bundledRelease, bundledDigest, 'schema:Book')).toEqual(book);
+  expect(read(bundledRelease, bundledDigest, type)).toEqual(expected);
+  expect(verifications).toBe(4);
+
+  const foreign = structuredClone(bundledRelease);
+  foreign.types[type]!.labels.en = 'Foreign body';
+  const foreignExpected = cataloguePageMetadata(foreign, bundledDigest, type);
+  expect(read(foreign, bundledDigest, type)).toEqual(foreignExpected);
+  expect(read(foreign, bundledDigest, type)).toEqual(foreignExpected);
+  expect(read(bundledRelease, bundledDigest, type)).toEqual(expected);
+  expect(verifications).toBe(6);
+});
+
+test('films and games replace only the last non-Book projection in the same release', () => {
+  let verified = 0;
+  const read = createCataloguePageMetadataReader((release, digest) => {
+    verified++;
+    return release === bundledRelease && digest === bundledDigest;
+  });
+  const visit = (type: string) => {
+    const expected = cataloguePageMetadata(bundledRelease, bundledDigest, type);
+    const first = read(bundledRelease, bundledDigest, type);
+    expect(first).toEqual(expected);
+    const second = read(bundledRelease, bundledDigest, type);
+    expect(second).toEqual(expected);
+    expect(second).not.toBe(first);
+  };
+  visit('schema:Book');
+  visit('schema:Movie');
+  visit('schema:VideoGame');
+  visit('schema:Book');
+  visit('schema:VideoGame');
+  expect(verified).toBe(3);
+  visit('schema:Movie');
+  expect(verified).toBe(4);
+});

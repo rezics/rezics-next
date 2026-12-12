@@ -151,17 +151,25 @@ export function cataloguePageMetadata(
   };
 }
 
-/** Reuse only the exact Book definitions already pinned by the current request. */
+/** Reuse only the verified definitions selected by this page. Keep one Book and one other
+ * projection for a single release, independently of the number of identities or past releases.
+ */
 export function createCataloguePageMetadataReader(
   verified: (release: Release, digest: string) => boolean,
 ): typeof cataloguePageMetadata {
-  let book: { release: Release; digest: string; metadata: CataloguePageMetadata } | undefined;
+  let current:
+    | { release: Release; digest: string; book?: CataloguePageMetadata; other?: CataloguePageMetadata }
+    | undefined;
   return (release, digest, type) => {
-    if (type !== 'schema:Book' || !release || !digest) return cataloguePageMetadata(release, digest, type);
-    if (book?.release === release && book.digest === digest) return structuredClone(book.metadata);
+    if (!release || !digest) return cataloguePageMetadata(release, digest, type);
+    const slot = type === 'schema:Book' ? 'book' : 'other';
+    const selected = current?.release === release && current.digest === digest ? current : undefined;
+    const hit = selected?.[slot];
+    if (hit?.type === type) return structuredClone(hit);
     const metadata = cataloguePageMetadata(release, digest, type);
     if (metadata?.state === 'released' && verified(release, digest)) {
-      book = { release, digest, metadata };
+      current = selected ?? { release, digest };
+      current[slot] = metadata;
       // An assembled response never owns or mutates the retained definition.
       return structuredClone(metadata);
     }
