@@ -12077,6 +12077,7 @@
   "rwclaimvisit_denied": "You can’t request ownership of this Realm right now. Refresh Realm status to check your access again.",
   "rwclaimvisit_lookup": "We couldn’t confirm the current request status. Refresh Realm status to check again.",
   "rwclaimvisit_reference_help": "If you need help, give the request reference and submission date. Keep the receipt link private.",
+  "rwcopyreceipt_loan_id": "Loan ID",
   "rwcriteria_active_questions": "Active questions",
   "rwcriteria_back_to_definition": "Back to definition",
   "rwdraftfind_clear": "Clear draft search",

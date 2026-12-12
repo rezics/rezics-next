@@ -8,7 +8,7 @@ import { LoanCommandIntent, dispatchLoan, type LoanCommand, type LoansOrigin } f
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
-import { LoanFacts, loanFailure } from './loan-reading';
+import { LoanFacts, LoanReferences, loanFailure } from './loan-reading';
 import { loanVoidCopy } from './loans-void-copy';
 
 export type LoanCopyOperand = { id: string; revision: number };
@@ -132,10 +132,12 @@ export function LoanControls({
           ref={receipt}
           tabIndex={-1}
           role="status"
+          aria-describedby={`${id}-receipt-ids`}
           className="font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {m.library_loans_receipt()}
         </p>
+        <LoanReferences id={`${id}-receipt-ids`} loan={state.result.loan} />
         <LoanFacts loan={state.result.loan} today={state.result.boundary.today} />
         <p className="text-sm text-muted-foreground">{exactRefresh?.receiptHelp ?? m.library_loans_read_distinct()}</p>
         <Button
@@ -313,10 +315,12 @@ export function LoanControls({
           <h4
             ref={formHeading}
             tabIndex={-1}
+            aria-describedby={loan && operation === 'return' ? `${id}-return-ids` : undefined}
             className="font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {label}
           </h4>
+          {loan && operation === 'return' ? <LoanReferences id={`${id}-return-ids`} loan={loan} /> : null}
           {operation === 'create' && copy ? (
             <>
               <p className="text-sm [overflow-wrap:anywhere]">
