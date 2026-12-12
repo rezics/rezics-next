@@ -19,6 +19,7 @@ import {
   zoneDigest,
   zoneUnavailable,
   type ZoneSourceDependencies,
+  type ZoneWork,
 } from './membership.ts';
 
 export type BookReviewRow = RecentReviewKey & {
@@ -30,6 +31,7 @@ export type BookReviewRow = RecentReviewKey & {
 type Labels = (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>;
 type BookReviewRead = {
   source: RecentReviewSource;
+  work?: Pick<ZoneWork, 'allowance' | 'bounded'>;
   works: Labels;
   authors: Labels;
   limit: number;
@@ -45,9 +47,33 @@ function precedes(left: RecentReviewKey, right: RecentReviewKey) {
   );
 }
 
+const CANDIDATE_BYTES = 160;
+
+async function seekReviews(source: RecentReviewSource, key: RecentReviewKey | null, work: BookReviewRead['work']) {
+  const maximum = REVIEW_DISCOVERY_MAX_PAGE_CANDIDATES + 1;
+  if (!work) return { candidates: await source.recentCandidates(key, maximum), bound: maximum - 1 };
+  const { remaining } = work.allowance();
+  const statements = key ? 2 : 1;
+  const size = Math.min(
+    maximum,
+    remaining.candidateKeys,
+    remaining.nativeRows,
+    Math.floor(remaining.bytes / CANDIDATE_BYTES),
+  );
+  // One key is lookahead. A smaller reservation must not certify exhaustion or strand the cursor.
+  if (size < 2 || remaining.statements < statements) return zoneUnavailable();
+  const candidates = await work.bounded(
+    { statements, candidateKeys: size, nativeRows: size, bytes: size * CANDIDATE_BYTES },
+    () => source.recentCandidates(key, size),
+    // Dispatched native rows remain charged at the admitted bound, even on an empty tail.
+    (rows) => ({ candidateKeys: rows.length, bytes: rows.length * CANDIDATE_BYTES }),
+  );
+  return { candidates, bound: size - 1 };
+}
+
 /** A seek limit bounds work only. Rejected candidates never occupy a display slot.
  * The private frontier is the last examined key, even if its thread later disappears. */
-export async function readBookReviews({ source, works, authors, limit, after, retained = [] }: BookReviewRead) {
+export async function readBookReviews({ source, work, works, authors, limit, after, retained = [] }: BookReviewRead) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 12) throw new RangeError('Expected one to twelve book reviews');
   if (
     retained.length > limit ||
@@ -84,11 +110,11 @@ export async function readBookReviews({ source, works, authors, limit, after, re
     const current = await disclose(prior);
     selected.push(...prior.filter((row) => current.has(row.threadId)));
   }
-  const candidates =
+  const { candidates, bound: capacity } =
     selected.length === limit
-      ? []
-      : await source.recentCandidates(after ?? prior.at(-1) ?? null, REVIEW_DISCOVERY_MAX_PAGE_CANDIDATES + 1);
-  const bound = Math.min(candidates.length, REVIEW_DISCOVERY_MAX_PAGE_CANDIDATES);
+      ? { candidates: [], bound: 0 }
+      : await seekReviews(source, after ?? prior.at(-1) ?? null, work);
+  const bound = Math.min(candidates.length, capacity);
   let examined = 0;
   while (examined < bound && selected.length < limit) {
     const size = Math.min(bound - examined, (limit - selected.length) * REVIEW_DISCOVERY_CANDIDATE_FACTOR);
@@ -154,20 +180,8 @@ export async function readZoneBookReviews(
   let titlesCurrent: () => Promise<boolean> = async () => false;
   try {
     const page = await readBookReviews({
-      source: {
-        recentCandidates: (key, size) =>
-          work.bounded(
-            { statements: key ? 2 : 1, candidateKeys: size, nativeRows: size, bytes: size * 160 },
-            () => source.recentCandidates(key, size),
-            (rows) => ({
-              statements: key ? 2 : 1,
-              candidateKeys: rows.length,
-              nativeRows: rows.length,
-              bytes: rows.length * 160,
-            }),
-          ),
-        hydrateRecent: source.hydrateRecent,
-      },
+      source,
+      work,
       limit,
       after,
       ...(input.retained ? { retained: input.retained } : {}),

@@ -1,5 +1,6 @@
 import {
   isDestinationId,
+  overlayPanelLimit,
   isEarlierMinecraftRelease,
   minecraftInPlaceUpgradeMessages,
   minecraftLoaderVersion,
@@ -61,6 +62,7 @@ import { ModrinthRequests } from './modrinth-requests.ts';
 import { OpenSourceGames } from './open-source-release/verified-artifact.ts';
 import { overlayExtensionRevision, overlayExtensionViews, Packages, selectOverlayPanels } from './packages.ts';
 import { createRezicsLibraryReader } from './rezics-library.ts';
+import { Workbench } from './extensions/workbench.ts';
 import { createBuiltinPlugins, prepareGameSession } from './plugins/builtin-plugins.ts';
 import { createMinecraftPreparation, type MinecraftPreparationJob } from './plugins/minecraft-preparation.ts';
 import { visualNovelSettingsRevision } from './plugins/visual-novel-plugin.ts';
@@ -101,6 +103,7 @@ export type LauncherOptions = {
 type AutomaticBackupResult = { snapshot: Snapshot } | { snapshot: null; priorFailure: string | null };
 
 export type Launcher = LauncherApi & {
+  workbench: Workbench;
   previewModrinthPackRollback(
     instanceId: string,
   ): Promise<{ current: ModrinthPackPreview; previous: ModrinthPackPreview; revision: string } | null>;
@@ -205,6 +208,9 @@ async function waitForMinecraftExit(child: ChildProcess, signal: AbortSignal) {
 }
 
 export { openOverlayPreferences } from './overlay-preferences.ts';
+export { syncPreferences } from './preference-sync.ts';
+export { packExtension, validateExtensionFile } from './extensions/registry.ts';
+export type { LoaderRequest } from './extensions/mods.ts';
 
 export function createLauncher(options: LauncherOptions): Launcher {
   const root = resolve(options.dataDir);
@@ -287,6 +293,41 @@ export function createLauncher(options: LauncherOptions): Launcher {
   function closed(id: string) {
     if (session?.instanceId === id) throw new Error('Close the game before changing this instance.');
   }
+
+  let contributedPanels: OverlayPanel[] = [];
+  const workbench = new Workbench({
+    profile: root,
+    fetcher,
+    find: (id) => instances.find(id),
+    withClosedGame: (id, run) =>
+      locks.run('session', () =>
+        locks.run(instanceLock(id), () =>
+          locks.run('save-folders', async () => {
+            closed(id);
+            const game = await instances.find(id);
+            if (session && game.kind === 'local') {
+              const active = await instances.find(session.instanceId);
+              if (
+                active.kind !== 'minecraft' &&
+                pathOverlaps(resolve(active.executable, '..'), resolve(game.executable, '..'))
+              ) {
+                throw new Error('Close the game sharing this installation before managing mods.');
+              }
+            }
+            return run(game);
+          }),
+        ),
+      ),
+    refreshPanels: () =>
+      locks.run('session', async () => {
+        const current = session;
+        if (!current) return;
+        const panels = await workbench.panels(await instances.find(current.instanceId));
+        if (session?.sessionId !== current.sessionId) return;
+        contributedPanels = panels;
+        notify({ ...session, panels: [...latestEditedPanels, ...panels].slice(0, overlayPanelLimit) });
+      }),
+  });
 
   function diagnosticInstance(id: string) {
     return instances.find(id).catch(() => {
@@ -709,7 +750,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
       'extensions',
       async () => {
         latestEditedPanels = selectOverlayPanels(await edit(extensions));
-        if (session) notify({ ...session, panels: latestEditedPanels });
+        if (session)
+          notify({ ...session, panels: [...latestEditedPanels, ...contributedPanels].slice(0, overlayPanelLimit) });
       },
       signal,
     );
@@ -825,6 +867,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
         backupObservers.delete(listener);
       };
     },
+    workbench,
     listInstances: () => instances.list(),
     listArchivedInstances: () => instances.listArchivedInstances(),
     setLocalGameArchived: (id, archived) =>
@@ -1316,10 +1359,12 @@ export function createLauncher(options: LauncherOptions): Launcher {
             }
             // Use the latest committed edit if one completed during the startup ledger read.
             const previousPanels = latestEditedPanels;
+            contributedPanels = await workbench.panels(instance);
             const storedPanels = await extensions
               .readCommitted()
               .then(selectOverlayPanels)
               .catch(() => []);
+            if (latestEditedPanels === previousPanels) latestEditedPanels = storedPanels;
             const current: Session = {
               sessionId,
               instanceId: id,
@@ -1331,7 +1376,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
                 { id: 'guide', label: 'Find guides' },
                 { id: 'community', label: 'Community' },
               ],
-              panels: latestEditedPanels === previousPanels ? storedPanels : latestEditedPanels,
+              panels: [...latestEditedPanels, ...contributedPanels].slice(0, overlayPanelLimit),
             };
             if (exited) {
               void automaticBackup(id).catch(() => {});

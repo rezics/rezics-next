@@ -641,6 +641,8 @@
   "book_share_send_failed": "Das Bild konnte nicht geteilt werden. Du kannst es als PNG speichern.",
   "book_share_title": "Buch teilen",
   "book_share_unavailable": "Das Poster konnte nicht erstellt werden. Versuche es erneut.",
+  "rw_reader_account_scope": "Speichere eine Stelle aus diesem Kapitel in deinem Konto.",
+  "rw_reader_device_scope": "Lesezeichen für dieses Buch bleiben auf diesem Gerät.",
   "book_reader_bookmarks": "Lesezeichen für Textstellen",
   "book_reader_bookmarks_device_only": "Auf diesem Gerät gespeichert.",
   "book_reader_bookmarks_empty": "Noch keine Lesezeichen für Textstellen.",

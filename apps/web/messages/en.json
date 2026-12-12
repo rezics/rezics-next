@@ -641,6 +641,8 @@
   "book_share_send_failed": "The image could not be shared. You can save it as a PNG.",
   "book_share_title": "Share book",
   "book_share_unavailable": "The poster could not be created. Try again.",
+  "rw_reader_account_scope": "Save a passage from this chapter to your account.",
+  "rw_reader_device_scope": "Bookmarks for this book stay on this device.",
   "book_reader_bookmarks": "Passage bookmarks",
   "book_reader_bookmarks_device_only": "Saved on this device.",
   "book_reader_bookmarks_empty": "No passage bookmarks yet.",

@@ -641,6 +641,8 @@
   "book_share_send_failed": "無法分享圖片，你可以儲存 PNG。",
   "book_share_title": "分享書籍",
   "book_share_unavailable": "暫時無法產生海報，請重試。",
+  "rw_reader_account_scope": "將本章的段落書籤儲存到你的帳號。",
+  "rw_reader_device_scope": "本書的書籤只會儲存在這部裝置上。",
   "book_reader_bookmarks": "段落書籤",
   "book_reader_bookmarks_device_only": "僅儲存在此裝置。",
   "book_reader_bookmarks_empty": "尚無段落書籤。",

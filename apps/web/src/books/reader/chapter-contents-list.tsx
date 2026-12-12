@@ -51,7 +51,7 @@ export function ChapterContentsRow({
             onKeyDown={(event) => {
               if (
                 event.defaultPrevented ||
-                event.isComposing ||
+                event.nativeEvent.isComposing ||
                 event.repeat ||
                 event.altKey ||
                 event.ctrlKey ||

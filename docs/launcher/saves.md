@@ -1,0 +1,97 @@
+# Local saves
+
+Players can back up an instance or a selected Minecraft world, see the history and choose what to restore.
+The headless command can list worlds and backups, create a checkpoint, and preview and apply a reviewed
+restore through the host that owns the profile. It can also pin or delete snapshots and export or import
+portable bundles. It uses the same version, destination and game-closed checks as desktop. A successful
+change refreshes Save history for the affected instance in an open desktop window.
+[Backup commands](../../apps/launcher/README.md#backups-without-a-window)
+
+With the game closed, players can preview a Minecraft Java world folder or ZIP and import it under an available
+folder name. When the source name is taken, the preview suggests the next available suffix, including when
+the only difference is case or Unicode normalization. An explicit name stays fixed through review. The host
+checks the destination again after staging. A conflict asks the player to choose another name.
+Linux publishes the exact destination with glibc's `renameat2(RENAME_NOREPLACE)`. This claims the name
+and moves the staged world in the same filesystem operation. A filesystem that cannot perform that
+operation returns an error and preserves the destination. The standalone Host uses its bundled Bun
+runtime. The Linux development desktop uses a small helper built with the desktop and run by the
+workspace Bun.
+[Linux rename semantics](https://man7.org/linux/man-pages/man2/rename.2.html#DESCRIPTION)
+Launcher's import staging and the new world location must be separate from the source. The host checks
+these paths again before clearing the staged world. Files alongside the staged world are preserved.
+A folder must contain `level.dat` at its root.
+A ZIP can contain it at the archive root or within one
+world folder. Launcher checks the source again when importing and stages an independent copy before publishing
+it. The preview reads the stable release name recorded in `level.dat` when available. Importing a world saved by
+a newer stable release shows both versions and requires confirmation. The host rechecks the source and the
+destination version before copying. Worlds without a recognized release name can still be imported. Close the
+source game in its launcher before copying an external folder. An imported world is immediately
+available for backup or export as a standard ZIP. The archive and expanded world each have a 2 GiB limit.
+Runtime lock files are skipped. Minecraft and its mods determine whether the world can open in the destination version.
+Desktop offers Cancel transfer while inspecting, importing or exporting. The Host CLI uses Ctrl+C for the
+same operations. A cancellation encountered during reading, staging or compression closes the transfer and
+clears its staged files. A cancelled import keeps its preview for retry. Once publication starts, the
+final rename or link determines the outcome. An earlier completed transfer remains available.
+[Prism world transfer task](https://github.com/PrismLauncher/PrismLauncher/blob/5a52fca7e8e221a678c375775a19d2b311863aa7/launcher/minecraft/WorldTasks.cpp#L31-L68)
+The Host CLI accepts an explicit folder or ZIP and a destination instance. Its review records the local
+source, inspected revision, destination release and requested folder name. The apply command rechecks the
+reviewed source and release without reopening the preview and publishes the world under an available name.
+Imports refresh the world list when the desktop owns the profile. The export command writes the same
+portable ZIP as desktop.
+[Minecraft world commands](../../apps/launcher/README.md#minecraft-worlds-without-a-window)
+
+Game exit schedules an instance backup even when the process reports a failed exit. Launcher shows the
+backup while it runs and provides a retry in Save history if it fails. Manual backups leave the last
+automatic result in place. Play remains available when snapshot storage is obstructed. Launcher recovers
+live restore transactions before starting the game.
+When none of the instance's save folders exists yet, the automatic backup creates no checkpoint. A previous
+storage or read failure remains visible until an automatic backup succeeds. Older records that reported the
+missing-folder message as an automatic failure are read without that warning. An explicit backup or retry
+still reports when it cannot find a save folder. Ludusavi also skips planning a backup when its scan finds
+nothing to process. [Ludusavi backup planning](https://github.com/mtkennerly/ludusavi/blob/c4c2ca9943e841a7c052a59e9757535e77e80e0a/src/scan/layout.rs#L1041-L1059)
+The Host CLI reads automatic backup status for a batch of installed games. A row can report idle, running,
+failed with a recovery message, or an invalid instance. A caller can retry an automatic backup for a closed
+game and read its resulting checkpoint. The retry updates the same status and history shown in Save history.
+Automatic backup reuses the preceding automatic snapshot for that instance when the save roots, their contents
+and the Minecraft version, loader and enabled mods still match. Launcher reads both the live and stored files
+before reusing a snapshot. It creates a new checkpoint when the preceding backup is missing or damaged.
+Manual backups always record a new checkpoint. Automatic backup leaves earlier checkpoints available for restore.
+Restore requires the game to be closed and creates a recovery
+snapshot for any live save roots it will replace. For a world restore, the recovery snapshot keeps that
+world scope. The preview compares the destination with both the recorded instance version and the newest stable
+release found in the backed-up worlds' `level.dat` files. It shows the newer version that requires confirmation.
+Restore checks the versions against the staged backup before creating the recovery snapshot or replacing files.
+The game determines actual world compatibility.
+New local backups and imported backups keep a SHA-256 for each save root. Restore checks the copied files,
+paths and empty directories in staging before it backs up or replaces live saves. Export checks the same
+record before writing a portable backup. Older local backups can still be restored using their recorded file
+and byte counts. If verification fails, the current saves and the backup remain available. Hashing reads each
+file once as it is copied. Listing backups reads only snapshot metadata. New backups retain the world release
+summary for previews. Older Minecraft backups read only the applicable `level.dat` metadata for this comparison.
+Save history validates each local snapshot record independently. An unreadable record keeps its directory
+and appears with its ID and issue alongside the readable backups. Records with file counts and no digest
+remain readable. History reads only metadata and remains available while a live restore journal needs
+attention. The Host CLI's `list-backups` keeps its array of readable records and `backup-history` returns
+both the records and their issues.
+Staging and a journal keep interrupted restore operations recoverable. Recovery checks every
+journal entry against the instance's configured save roots before changing files. New restores record the
+identities of the original and staged directories so a directory replaced outside Launcher is preserved
+for review. Valid journals from earlier builds recover against the same configured save roots.
+On Linux and Windows, restore and recovery move save directories only to vacant destinations. Recovery
+returns a partially applied save to staging before moving the original back. A destination created
+after a check keeps its files and leaves the journal available for retry. Snapshots and portable exports
+use the same exclusive directory operation when they publish their completed data.
+
+Players can pin a backup they want to keep, unpin it and explicitly delete an unpinned backup. An export
+writes a new portable backup folder inside the selected directory. An import validates
+the manifest, payloads and receiving instance before adding a new snapshot to history. It does not write
+live saves. Players can preview and restore the imported backup through the usual save controls. Portable
+data identifies save roots and world scope independently of their machine paths.
+
+Visual novel imports retain each recognized save folder in the portable backup. The restore preview selects
+matching folders and lets the player choose a new destination from the receiving instance's configured folders.
+The player can leave any source folder in the backup and choose a distinct destination for each folder to
+restore. The preview shows the exact targets. The desktop restore requires a current preview for those paths
+and the identities of existing folders. The host rechecks the configured destinations before committing the
+staged files. A changed destination requires another preview. The recovery backup contains the live folders
+the restore will replace.
