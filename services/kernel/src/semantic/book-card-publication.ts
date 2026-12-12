@@ -239,9 +239,8 @@ async function prepareSummaryClose(
         const old = basis.homes.find(({ partition }) => partition === home);
         return old?.revision == null || homes.get(old.partition)?.revision !== old.revision;
       };
-      if (retainedSummary && (advanced(original) || (edition && advanced(edition)))) return false;
-      // A home clock observes unrelated subjects too. Reprove only a card's
-      // actual selections on this same closing snapshot when its home changes.
+      // The home clock also advances for unrelated subjects. Both Detail and list
+      // readers can prove the exact selections again inside this closing snapshot.
       if (advanced(original)) changedBooks.push({ original, languages, label: summary.label, inputs: summaryInputs });
       if (edition && advanced(edition)) changedEditions.push({ id: edition, media: summaryInputs.media });
     }

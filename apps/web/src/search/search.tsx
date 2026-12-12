@@ -60,7 +60,7 @@ import { m } from '../paraglide/messages.js';
 import { kernelClient } from '../kernel/client.ts';
 import { requestLanguages } from '../kernel/languages.ts';
 import { readWithin } from '../kernel/read-deadline';
-import { bundledRelease } from '@rezics/definitions/bundled';
+import { bundledTypeDescriptions } from '@rezics/definitions/bundled-display';
 import { PageHeading } from '../shell/page-heading';
 import { localizedLabel } from './results.tsx';
 
@@ -728,7 +728,7 @@ export function SearchPage({
     const choice =
       discovery?.status === 'ready' ? discovery.page.kinds.values.find((entry) => entry.id === kind) : undefined;
     const kindLabel = choice ? localizedLabel(choice.labels, locale) : undefined;
-    const description = pickText(bundledRelease.types[kind]?.descriptions ?? {}, locale);
+    const description = pickText(bundledTypeDescriptions(kind) ?? {}, locale);
     add(
       `kind:${kind}`,
       `${m.home_kind_label({}, options)}: ${label(

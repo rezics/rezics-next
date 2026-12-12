@@ -15,7 +15,7 @@ import {
 import { flushSync } from 'react-dom';
 import { m } from '../paraglide/messages.js';
 import { getLocale, type Locale } from '../paraglide/runtime.js';
-import { csrfHeaders } from './composer';
+import { sessionCsrfToken } from '../reader/lifetime/index';
 import { changeReaction, readReaction } from './reactions';
 import {
   subjectReactionKinds,
@@ -232,7 +232,7 @@ function ReactionCaller({
   // A later controlled page read replaces the point read; ordinary rerenders retain it.
   if (resolved && (resolved.sourceCounts !== counts || resolved.sourceValue !== value)) setResolved(null);
   const live = useRef(false);
-  const [headers] = useState(() => (csrfToken === null ? csrfHeaders() : { 'X-CSRF-Token': csrfToken }));
+  const [headers] = useState(() => ({ 'X-CSRF-Token': csrfToken ?? sessionCsrfToken() ?? '' }));
   useLayoutEffect(() => {
     live.current = true;
     return () => {

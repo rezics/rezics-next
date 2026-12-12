@@ -1,0 +1,330 @@
+import { expect, test } from 'bun:test';
+import { fromPlainText } from '@rezics/document';
+import { routeOf } from '../../src/route/route.ts';
+import { AccessUnavailableError } from '../../src/access/unavailable.ts';
+import counts from '../../src/content/reaction-count-page.sql';
+import {
+  listThreadPosts,
+  readPostMetadata,
+  type NativePostMetadata,
+  type RetainContentRead,
+} from '../../src/content/reads.ts';
+import chain from '../../src/content/read-chain.sql';
+import posts from '../../src/content/read-post-batch.sql';
+import revisions from '../../src/content/read-revision-batch.sql';
+import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
+import { observeSql } from './support/sql-observer.ts';
+
+test('a reply page rechecks its off-page ancestors and exact buyer evidence before exposing bodies', async () => {
+  const world = await createReactionRelayBase(undefined, { includeRetainedReactionSets: false });
+  const { pool } = world.system.database;
+  const path = `/v1/threads/${world.mainTarget.threadId}/posts`;
+  const member = { bearer: world.other.bearer };
+  const create = async (text: string, parentId?: string) => {
+    const body = fromPlainText(text);
+    const { post } = await world.command<{ post: { id: string; parentId: string | null } }>('POST', path, {
+      body,
+      licence: 'CC0-1.0',
+      subjectIds: [],
+      ...(parentId ? { parentId } : {}),
+    });
+    return { id: post.id, parentId: parentId ?? null, body };
+  };
+  try {
+    const top = await create('Root reply');
+    // The catalogue and chapter metadata readers require the exact opening
+    // revision at both observations, without selecting the document body.
+    const threadId = world.mainTarget.threadId;
+    const openingId = world.mainTarget.postId;
+    const header = await world.call('GET', '/v1/threads/' + threadId);
+    expect(header.response.status, header.text).toBe(200);
+    const revisionId: string = header.value!.thread.firstPost.revisionId;
+    const deps = { pool, clock: () => new Date(), access: world.system.access, tokens: world.system.tokenKeys };
+    const guestContext = { actor: { kind: 'anonymous' as const }, deadline: Date.now() + 30_000 };
+    const metadata = observeSql(pool);
+    try {
+      let finish!: Parameters<RetainContentRead<NativePostMetadata>>[0];
+      const initial = await readPostMetadata(deps, threadId, openingId, guestContext, revisionId, (check) => {
+        finish = check;
+      });
+      expect(initial.value).toMatchObject({ id: openingId, threadId, revisionId, documentKind: 'opening' });
+      expect(initial.value).not.toHaveProperty('body');
+      expect((await finish()).value).toEqual(initial.value);
+      const probes = metadata.records.filter(({ statement }) => statement === chain.sql);
+      const linked = probes.filter(({ parameters }) => parameters[chain.params.indexOf('kind')] === 'thread_post');
+      expect(linked).toHaveLength(3);
+      for (const { parameters } of linked) {
+        expect(parameters[chain.params.indexOf('id')]).toBe(openingId);
+        expect(parameters[chain.params.indexOf('thread_id')]).toBe(threadId);
+      }
+      expect(probes.every(({ parameters }) => parameters[chain.params.indexOf('include_body')] === false)).toBe(true);
+      const revisions = probes.filter(({ parameters }) => parameters[chain.params.indexOf('kind')] === 'revision');
+      expect(revisions).toHaveLength(3);
+      for (const { parameters } of revisions) expect(parameters[chain.params.indexOf('id')]).toBe(revisionId);
+      expect((await readPostMetadata(deps, threadId, top.id, guestContext, revisionId)).value).toBeNull();
+    } finally {
+      await metadata.close();
+    }
+    const parent = await create('Intermediate parent', top.id);
+    const firstChild = await create('First nested reply', parent.id);
+    const secondChild = await create('Second nested reply', parent.id);
+    const free = await create('Still visible');
+    const first = await world.call('GET', path + '?limit=3', member);
+    expect(first.response.status, first.text).toBe(200);
+    expect(first.value?.posts.map((row: { id: string }) => row.id)).toEqual([
+      world.mainTarget.postId,
+      top.id,
+      parent.id,
+    ]);
+    expect(first.value?.next).toBeString();
+    const cursor: string = first.value!.next;
+    const actor = world.system.actors.other.actor;
+    const clientId = `discussion-reader-${crypto.randomUUID()}`;
+    await world.system.nativeAuth.internal.registerClient({
+      clientId,
+      firstParty: true,
+      scopes: [...world.system.auth.ordinaryScopes],
+    });
+    const otherClient = await world.system.auth.issue({
+      accountId: actor.accountId,
+      clientId,
+      scopes: world.system.auth.ordinaryScopes,
+    });
+    for (const switched of [world.system.actors.author.actor, otherClient.actor]) {
+      await expect(
+        listThreadPosts(deps, threadId, { actor: switched, deadline: Date.now() + 30_000 }, cursor, 3),
+      ).rejects.toThrow('Invalid content cursor');
+    }
+    await expect(
+      listThreadPosts(
+        deps,
+        threadId,
+        {
+          actor: { ...actor, authnEpoch: actor.authnEpoch + 1 },
+          deadline: Date.now() + 30_000,
+        },
+        cursor,
+        3,
+      ),
+    ).rejects.toThrow();
+    const next = path + '?limit=3&cursor=' + encodeURIComponent(cursor);
+    const read = () => world.call('GET', next, member);
+    const trace = observeSql(pool);
+    try {
+      const before = await read();
+      expect(before.response.status, before.text).toBe(200);
+      expect(before.value?.posts).toMatchObject([firstChild, secondChild, free]);
+      expect(before.value?.next).toBeNull();
+      const linked = trace.records.filter(
+        ({ statement, parameters }) =>
+          statement === chain.sql &&
+          ['opening', 'thread_post'].includes(String(parameters[chain.params.indexOf('kind')])),
+      );
+      expect(linked.some(({ parameters }) => parameters[chain.params.indexOf('kind')] === 'opening')).toBe(true);
+      expect(linked.some(({ parameters }) => parameters[chain.params.indexOf('kind')] === 'thread_post')).toBe(true);
+      for (const { parameters } of linked) {
+        expect(parameters[chain.params.indexOf('include_body')]).toBe(false);
+        expect(parameters[chain.params.indexOf('thread_id')]).toBe(world.mainTarget.threadId);
+      }
+      const buyers = trace.records.filter(({ statement }) => statement.includes("content_post->'benefit'"));
+      // Only selected posts receive a buyer probe. Both off-page parents need ordinary, independent access.
+      expect(buyers).toHaveLength(6);
+      for (const { id } of [firstChild, secondChild, free])
+        expect(buyers.filter(({ parameters }) => parameters.includes(id))).toHaveLength(2);
+      const pathBatches = trace.records.filter(({ statement }) => statement === posts.sql);
+      expect(pathBatches).toHaveLength(9);
+      for (const offset of [0, 3, 6]) {
+        expect(
+          pathBatches
+            .slice(offset, offset + 3)
+            .map(({ parameters }) => JSON.parse(String(parameters[0])).map((key: { id: string }) => key.id)),
+        ).toEqual([[firstChild.id, secondChild.id, free.id], [parent.id], [top.id]]);
+      }
+      const bodyBatches = trace.records.filter(
+        ({ statement, parameters }) =>
+          statement === revisions.sql && parameters[revisions.params.indexOf('include_body')] === true,
+      );
+      expect(bodyBatches).toHaveLength(2);
+      trace.armFault({
+        match: { statement: buyers[0]!.statement },
+        boundary: 'before',
+        error: new AccessUnavailableError('overloaded'),
+      });
+      const refused = await read();
+      expect(refused.response.status, refused.text).toBe(503);
+      expect(refused.value).not.toHaveProperty('posts');
+      expect((await read()).value?.posts).toMatchObject([firstChild, secondChild, free]);
+
+      const firstGuestPage = await world.call('GET', path + '?limit=3');
+      expect(firstGuestPage.response.status, firstGuestPage.text).toBe(200);
+      expect(firstGuestPage.value?.next).toBeString();
+      const guestNext = path + '?limit=3&cursor=' + encodeURIComponent(firstGuestPage.value!.next);
+      const guestStart = trace.records.length;
+      const available = await world.call('GET', guestNext);
+      expect(available.response.status, available.text).toBe(200);
+      expect(available.value?.posts).toMatchObject([firstChild, secondChild, free]);
+      expect(available.text).not.toContain('viewerReaction');
+      const observed = trace.records.slice(guestStart);
+      expect(observed.filter(({ statement }) => statement === posts.sql)).toHaveLength(9);
+      const selectedIds = new Set([firstChild.id, secondChild.id, free.id, parent.id, top.id]);
+      expect(
+        observed.some(
+          ({ statement, parameters }) =>
+            statement === chain.sql && selectedIds.has(String(parameters[chain.params.indexOf('id')])),
+        ),
+      ).toBe(false);
+      expect(observed.some(({ statement }) => statement.includes("content_post->'benefit'"))).toBe(false);
+
+      // Withdraw the ancestor after both initial authorizations but before either retained read.
+      const hold = trace.hold({ statement: counts.sql }, 'after');
+      const guestHold = trace.hold({ statement: counts.sql, occurrence: 2 }, 'after');
+      const pending = read();
+      const guestPending = world.call('GET', guestNext);
+      try {
+        await Promise.race([
+          Promise.all([hold.entered, guestHold.entered]),
+          Promise.race([pending, guestPending]).then(() => {
+            throw new Error('Post page never reached reaction hydration');
+          }),
+        ]);
+        const key = crypto.randomUUID();
+        const withdraw = () =>
+          world.command(
+            'POST',
+            `/v1/posts/${parent.id}:takeDown`,
+            { reason: 'Withdraw this ancestor' },
+            {
+              key,
+              bearer: world.governance.bearer,
+              expectedStatus: 200,
+            },
+          );
+        const removed = await withdraw();
+        expect(await withdraw()).toEqual(removed);
+        const audit = await pool.query(
+          `SELECT reach.actor_account_id, reach.action, decision.security_revision::text AS revision
+             FROM access.governance_reach reach
+             LEFT JOIN content.moderation_decision decision
+               ON decision.route=reach.route AND decision.target_id=reach.resource_id
+              AND decision.recorded_transaction_id=reach.transaction_id
+            WHERE reach.route=$1 AND reach.resource_id=$2`,
+          [routeOf(parent.id), parent.id],
+        );
+        expect(audit.rows).toEqual([
+          {
+            actor_account_id: world.governance.accountId,
+            action: 'moderation:takedown',
+            revision: removed.securityRevision,
+          },
+        ]);
+        const discovery = await pool.query(
+          'SELECT 1 FROM content.realm_discovery_operation WHERE route=$1 AND target_id=$2',
+          [routeOf(parent.id), parent.id],
+        );
+        expect(discovery.rows).toEqual([]);
+      } finally {
+        hold.release();
+        guestHold.release();
+      }
+      for (const after of await Promise.all([pending, guestPending])) {
+        expect(after.response.status, after.text).toBe(200);
+        expect(after.value?.posts).toMatchObject([free]);
+        expect(after.text).not.toContain(firstChild.id);
+        expect(after.text).not.toContain(secondChild.id);
+      }
+    } finally {
+      await trace.close();
+    }
+    const guest = await world.call('GET', path + '?limit=3');
+    expect(guest.response.status, guest.text).toBe(200);
+    expect(guest.value?.posts[2]).toMatchObject({ id: parent.id, availability: 'withheld', body: null, sha256: null });
+    expect(guest.text).not.toContain('Intermediate parent');
+    expect(guest.text).not.toContain('viewerReaction');
+
+    const erased = await create('Erased reply bytes');
+    await world.command('DELETE', `/v1/posts/${erased.id}`, undefined);
+    const readingPath = `/v1/threads/${threadId}/reading-page`;
+    const concealed = async (personal: boolean) => {
+      const result = await world.call('GET', readingPath, personal ? member : {});
+      expect(result.response.status, result.text).toBe(200);
+      const { replies, actions } = result.value!;
+      for (const id of [parent.id, erased.id]) {
+        const entry = replies.items.find((item: { id: string }) => item.id === id);
+        expect(entry).toMatchObject({ body: null, sha256: null, removed: true });
+        for (const key of ['authorId', 'revisionId', 'decisionId', 'reactions', 'viewerReaction'])
+          expect(entry).not.toHaveProperty(key);
+        expect(actions.references.some((ref: { id: string }) => ref.id === id)).toBe(false);
+      }
+      expect(result.text).not.toContain('Erased reply bytes');
+      expect(result.text).not.toContain('Intermediate parent');
+      expect(result.text).not.toContain('Invisible draft candidate');
+      const visible = replies.items.find((item: { id: string }) => item.id === free.id);
+      expect(visible).toMatchObject(free);
+      if (personal) expect(visible).toHaveProperty('viewerReaction', null);
+      else expect(result.text).not.toContain('viewerReaction');
+    };
+    await concealed(false);
+    await concealed(true);
+
+    // Even a new private draft changes the reader's original candidate
+    // interval. Do not return the acquired slots under a different frontier.
+    const frontier = observeSql(pool);
+    const barrier = frontier.hold({ statement: counts.sql }, 'before');
+    const waiting = world.call('GET', readingPath, member);
+    try {
+      await Promise.race([
+        barrier.entered,
+        waiting.then((result) => {
+          throw new Error(`Reading page returned ${result.response.status} before hydration`);
+        }),
+      ]);
+      await world.command('POST', path, {
+        body: fromPlainText('Invisible draft candidate'),
+        subjectIds: [],
+        licence: 'CC0-1.0',
+        visibility: 'draft',
+      });
+    } finally {
+      barrier.release();
+      await frontier.close();
+    }
+    const changed = await waiting;
+    expect(changed.response.status, changed.text).toBe(503);
+    expect(changed.value?.code).toBe('dependency_unavailable');
+    expect(changed.value).not.toHaveProperty('thread');
+    expect(changed.text).not.toContain('viewerReaction');
+    await concealed(true);
+
+    // Reusing the enclosing root for interval selection cannot carry it across
+    // a reaction read. The second observation must conceal a withdrawn thread.
+    const removal = observeSql(pool);
+    const block = removal.hold({ statement: counts.sql }, 'after');
+    const reading = world.call('GET', `/v1/threads/${threadId}/reading-page`);
+    try {
+      await Promise.race([
+        block.entered,
+        reading.then((result) => {
+          throw new Error(`Reading page returned ${result.response.status} before reaction hydration`);
+        }),
+      ]);
+      await world.command(
+        'POST',
+        `/v1/threads/${threadId}:takeDown`,
+        { reason: 'Withdraw during reading' },
+        {
+          bearer: world.governance.bearer,
+          expectedStatus: 200,
+        },
+      );
+    } finally {
+      block.release();
+      await removal.close();
+    }
+    const hidden = await reading;
+    expect(hidden.response.status, hidden.text).toBe(404);
+    expect(hidden.text).not.toContain('Still visible');
+    expect(hidden.value).not.toHaveProperty('thread');
+  } finally {
+    await world.system.close();
+  }
+}, 180_000);

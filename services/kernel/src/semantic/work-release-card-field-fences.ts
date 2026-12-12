@@ -29,7 +29,9 @@ export async function applyWorkReleaseCardFieldFences(
   clients: ReadonlyMap<number, CommandTransaction>,
   fields: readonly ScalarField[],
 ): Promise<void> {
-  const byHome = new Map<number, ProvenanceEntry[]>();
+  // Every selected Subject still needs its own bound home. The same physical
+  // snapshot can prove several homes with one batch of exact provenance keys.
+  const byClient = new Map<CommandTransaction, ProvenanceEntry[]>();
   for (const field of fields) {
     if (field.field.unavailable || field.field.withheld || !field.field.facts.length) continue;
     const route = routeOf(field.subject);
@@ -46,8 +48,12 @@ export async function applyWorkReleaseCardFieldFences(
       unavailable(field.field);
       continue;
     }
-    const home = partitionOf(route);
-    const entries = byHome.get(home) ?? [];
+    const local = clients.get(partitionOf(route));
+    if (!local) {
+      unavailable(field.field);
+      continue;
+    }
+    const entries = byClient.get(local) ?? [];
     for (const fact of field.field.facts) {
       entries.push({
         subject: field.subject,
@@ -57,17 +63,12 @@ export async function applyWorkReleaseCardFieldFences(
         statement: fact.statement_id!,
       });
     }
-    byHome.set(home, entries);
+    byClient.set(local, entries);
   }
 
   const fenceRows: { id: string; source: CandidateSource | null }[] = [];
   const fieldByFenceId = new Map<string, ScalarField['field']>();
-  for (const [home, entries] of byHome) {
-    const local = clients.get(home);
-    if (!local) {
-      for (const entry of entries) unavailable(entry.field);
-      continue;
-    }
+  for (const [local, entries] of byClient) {
     for (let offset = 0; offset < entries.length; offset += 256) {
       const batch = entries.slice(offset, offset + 256);
       const sources = await candidateSources(

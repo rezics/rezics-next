@@ -4,6 +4,7 @@ import canonicalize from 'canonicalize';
 import { Pool } from 'pg';
 import { GrantDeniedError } from '../../src/access/grant-commands.ts';
 import { principalCommandIdentity, runCommand } from '../../src/command/command.ts';
+import { configureReceiptKeys, receiptKeysFor } from '../../src/command/receipt-key.ts';
 import { accessCommandAuthorization } from '../../src/request/access.ts';
 import { softDeletePost } from '../../src/content/erase-post.ts';
 import { resolveAppeal } from '../../src/content/appeals.ts';
@@ -23,6 +24,7 @@ import { fromPlainText } from '@rezics/document';
 import { readDiscoverySource, prepareDiscoverySourceApply } from '../../src/content/discovery.ts';
 import { DISCOVERY_DELTA, type DiscoveryDelta } from '../../src/content/discovery-events.ts';
 import { lookupEventType } from '../../src/events/catalogue.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createReactionRelayBase } from '../content/reaction-relay-convergence-fixture.ts';
 
@@ -59,7 +61,7 @@ test('only genuinely public discussion starts qualify at authoritative creation 
   const target = await f.createRealmTarget('Original public discovery', 'public');
   const key = randomUUID();
   const body = {
-    boardId: target.boardId,
+    placeId: target.realmId,
     title: 'Qualifying start',
     body: fromPlainText('Opening'),
     licence: 'MIT',
@@ -270,20 +272,17 @@ test('appeal reversal prepares its Realm fence outside the target transaction an
       )
     ).rows,
   ).toEqual(before.rows);
-  const credential = await f.system.auth.issue({
-    accountId: f.governance.accountId,
-    clientId: f.system.auth.ordinaryClient.id,
-    scopes: f.system.auth.ordinaryScopes,
-  });
   // One connection makes an accidental nested source/Realm checkout observable.
   const single = new Pool({ ...f.system.database.pool.options, max: 1 });
   try {
+    configureReceiptKeys(single, receiptKeysFor(f.system.database.pool));
     const input = { outcome: 'reverse' as const, statement: 'Independent review' };
     const context = { idempotencyKey: randomUUID(), deadline: Date.now() + 30_000, requestId: randomUUID() };
     const deps = { clock: () => new Date(), pool: single, access: f.system.access };
-    const resolved = await resolveAppeal(deps, credential.actor, appeal.id, input, context);
+    const reviewer = await deps.access.authenticate(f.governance.bearer, { pool: single, deadline: context.deadline });
+    const resolved = await resolveAppeal(deps, reviewer, appeal.id, input, context);
     expect(resolved.value).toEqual({ id: appeal.id });
-    const replay = await resolveAppeal(deps, credential.actor, appeal.id, input, {
+    const replay = await resolveAppeal(deps, reviewer, appeal.id, input, {
       ...context,
       deadline: Date.now() + 30_000,
     });
@@ -380,6 +379,49 @@ test('committed discovery changes retain native predecessors, fact and gate atom
   } finally {
     await single.end();
   }
+}, 120_000);
+
+test('Realm discovery pages advance through 9, 10 and 100 in native generation order', async () => {
+  const { realm } = await f.command<{ realm: { realmId: string; headRevisionId: string } }>('POST', '/v1/realms', {
+    title: 'Discovery generation boundaries',
+    visibility: 'public',
+    contextId: GLOBAL_CONTEXT,
+  });
+  const { realmId } = realm;
+  let head = realm.headRevisionId;
+  for (let n = 1; n <= 101; n++) {
+    const changed = await f.command<{ realm: { headRevisionId: string } }>(
+      'PATCH',
+      `/v1/realms/${realmId}`,
+      { visibility: n % 2 === 1 ? 'protected' : 'public' },
+      { expectedStatus: 200, headers: { 'if-match': JSON.stringify(head) } },
+    );
+    head = changed.realm.headRevisionId;
+  }
+  const page = (afterGeneration: string, limit = 50) =>
+    readRealmDiscoveryChanges(f.system.database.pool, {
+      realmId,
+      afterGeneration,
+      limit,
+      deadline: Date.now() + 30_000,
+    });
+  for (const start of [8, 98]) {
+    const window = await page(String(start), 3);
+    expect(window.changes.map((row) => row.generation)).toEqual([1, 2, 3].map((n) => String(start + n)));
+  }
+  const first = await page('0');
+  expect(first.next).toBe('50');
+  const second = await page(first.next!);
+  expect(second.next).toBe('100');
+  const last = await page(second.next!);
+  expect(last.next).toBeNull();
+  expect(last.head?.generation).toBe('101');
+  expect(
+    [...first.changes, ...second.changes, ...last.changes].map(({ previousGeneration, generation }) => [
+      previousGeneration,
+      generation,
+    ]),
+  ).toEqual(Array.from({ length: 101 }, (_, i) => [String(i), String(i + 1)]));
 }, 120_000);
 
 test('discovery log rejects invalid internal frontiers and bounds before checking out a home', async () => {

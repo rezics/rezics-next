@@ -2,6 +2,7 @@ import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { bundledTypeDescriptions } from '@rezics/definitions/bundled-display';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
 import { searchLoaderDeps } from '../src/search/search-params';
@@ -423,6 +424,26 @@ test('resource-language refusal, preparation, unavailable and missing-release st
   const missingHtml = renderToStaticMarkup(createElement(SearchPage, { query: 'Mira', data: missing, locale: 'en' }));
   expect(missingHtml).toContain(m.search_resource_language_not_applicable({}, options.en));
   expect(missingHtml).toContain(m.search_resource_language_clear({}, options.en));
+});
+
+test('selected result kinds keep the released description and language in the header and full Search', () => {
+  const data = applicabilityPageData(['schema:Book'], { type: 'all', statement: 'all' });
+  for (const locale of ['en', 'zh-Hant'] as const) {
+    const expected = bundledTypeDescriptions('schema:Book')?.[locale];
+    expect(expected).toBeTruthy();
+    for (const overlay of [false, true]) {
+      const markup = renderToStaticMarkup(createElement(SearchPage, { query: 'Mira', locale, data, overlay }));
+      const panel = window.document.createElement('main');
+      panel.innerHTML = markup;
+      const content = panel.querySelector('[data-search-constraints]');
+      expect(content?.textContent).toContain(expected!);
+      expect(
+        Array.from(content!.querySelectorAll('[lang]')).some(
+          (node) => node.getAttribute('lang') === locale && node.textContent === expected,
+        ),
+      ).toBe(true);
+    }
+  }
 });
 
 test('owner-only, mixed and catalogue populations retain predicates while exposing only applicable refinements', () => {

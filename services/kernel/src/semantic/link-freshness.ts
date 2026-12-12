@@ -11,6 +11,7 @@ import type { SessionComponent } from '../tokens/session.ts';
 import type { MissingCheckpointOwner, SubjectLinkWaitReason } from './contract/subject-errors.ts';
 import readLinkCheckpoint from './read-link-checkpoint.sql';
 import readRelatedCoverage from './links-read-related-coverage.sql';
+import readCardCoverage from './work-release-cards-coverage.sql';
 import readPendingMember from './links-read-pending-member.sql';
 import prioritizeReads from './links-prioritize-reads.sql';
 import readProjectionPending from './merge-read-projection-pending.sql';
@@ -38,25 +39,23 @@ export async function pendingMergeSources(
   members: readonly string[],
   deadline = deadlineFor(FRESHNESS_WAIT_MS),
 ): Promise<string[]> {
-  const groups = new Map<number, string[]>();
+  const routes: number[] = [];
+  const ids: string[] = [];
   for (const id of new Set(members)) {
     const route = routeOf(id);
     if (route === null) continue;
-    const partition = partitionOf(route);
-    const group = groups.get(partition) ?? [];
-    group.push(id);
-    groups.set(partition, group);
+    routes.push(route);
+    ids.push(id);
   }
-  const pending: string[] = [];
-  for (const [partition, group] of groups) {
-    const found = await withReadTransaction(
-      pool,
-      async (client) => readProjectionPending.run(client, { partition_no: partition, members: group }),
-      deadline,
-    );
-    pending.push(...found.map((row) => row.member_id));
-  }
-  return pending;
+  if (!ids.length) return [];
+  // Read all scanned holders on one fresh snapshot per poll. A page can
+  // span as many source homes as rows even when every link has settled.
+  const pending = await withReadTransaction(
+    pool,
+    (client) => readProjectionPending.run(client, { routes, members: ids }),
+    deadline,
+  );
+  return pending.map((row) => row.member_id);
 }
 
 type Behind = Awaited<ReturnType<typeof readLinkCheckpoint.run>>[number];
@@ -234,7 +233,7 @@ export async function readRelatedLinkCoverage(
 async function pollSubjectLinkCoverage(
   pool: Pool,
   seen: readonly SessionComponent[],
-  subject: string,
+  subject: string | readonly string[],
   deadline = deadlineFor(FRESHNESS_WAIT_MS),
   { members = [], yieldAdmission, observeWait, observeMissing = false, anchor, scope = false }: LinkPollOptions = {},
 ): Promise<RelatedLinkCoverage> {
@@ -258,8 +257,16 @@ async function pollSubjectLinkCoverage(
       checkpoint = undefined;
       const covered = await readPoll(
         pool,
-        (client) =>
-          scope
+        async (client) => {
+          if (typeof subject !== 'string') {
+            const result = await readCardCoverage.run(client, {
+              ...linkRequirements(seen, false),
+              routes: subject.map((id) => routeOf(id)!),
+              subjects: [...subject],
+            });
+            return result?.covered === true;
+          }
+          return scope
             ? readRelatedLinkCoverage(client, seen, subject)
             : subjectLinksCovered(
                 client,
@@ -271,7 +278,8 @@ async function pollSubjectLinkCoverage(
                   lastObservation = reason;
                 },
                 observeCheckpoint,
-              ),
+              );
+        },
         deadline,
       );
       const pendingMembers = covered && members.length ? await pendingMergeSources(pool, members, deadline) : [];
@@ -369,4 +377,14 @@ export function waitForRelatedSubjectLinks(
   members: readonly string[] = [],
 ): Promise<RelatedLinkCoverage> {
   return pollSubjectLinkCoverage(pool, seen, subject, subjectLinkWaitDeadline(deadline), { members, scope: true });
+}
+
+/** Poll one session cut and all selected release barriers within the ordinary wait budget. */
+export async function waitForReleaseCardLinks(
+  pool: Pool,
+  seen: readonly SessionComponent[],
+  subjects: readonly string[],
+  deadline: number,
+): Promise<boolean> {
+  return (await pollSubjectLinkCoverage(pool, seen, subjects, subjectLinkWaitDeadline(deadline))) === true;
 }

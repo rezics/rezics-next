@@ -2,10 +2,17 @@ import { expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import initializeResource from '../../src/access/resource-initialization.sql';
 import initializeSubjectBirth from '../../src/access/resource-initialization-subject-birth.sql';
+import { tupleRoute } from '../../src/content/imported-contract.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { revisionResource } from '../../src/semantic/authorship.ts';
 import { GLOBAL_CONTEXT, bootstrapRelease } from '../../src/semantic/definitions.ts';
-import { SUBJECT_PAGE_DEPENDENCIES_CHANGED } from '../../src/semantic/events.ts';
+import { LINKS_CHANGED, SUBJECT_PAGE_DEPENDENCIES_CHANGED } from '../../src/semantic/events.ts';
+import countSubject from '../../src/semantic/change-partition-subject-count.sql';
+import openBookPage from '../../src/semantic/initial-book-page-inputs.sql';
+import readTargets from '../../src/semantic/read-related-identities.sql';
+import sealSource from '../../src/semantic/record-source-set-seal.sql';
+import initializePoint from '../../src/semantic/subject-page-publication-initialize.sql';
+import readPageSources from '../../src/semantic/subject-page-publication-read-source.sql';
 import initializeComponents from '../../src/semantic/subject-page-publication-initial-components.sql';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
@@ -330,7 +337,13 @@ test('authored Book birth confirms one native name and captures its full erasure
       const writes = trace.records.map(({ statement }) => statement);
       expect(writes.filter((sql) => sql.includes('FROM semantic.create_subject_and_revision('))).toHaveLength(1);
       expect(writes.filter((sql) => sql.includes('INSERT INTO semantic.record_source_set('))).toHaveLength(0);
-      expect(writes.filter((sql) => sql.includes('SELECT semantic.seal_record_source_set'))).toHaveLength(1);
+      const opening = openBookPage['~standard'].query.text;
+      expect(writes.filter((sql) => sql === opening)).toHaveLength(1);
+      for (const separate of [countSubject, readTargets, readPageSources, initializePoint, sealSource]) {
+        expect(writes).not.toContain(separate['~standard'].query.text);
+        expect(writes).not.toContain(separate.sql);
+      }
+      expect(writes.indexOf(opening)).toBeLessThan(writes.indexOf(initializeComponents['~standard'].query.text));
       expect(writes.filter(scopedSeal)).toHaveLength(1);
       expect(writes.some((sql) => sql.includes('FROM semantic.record_source_set') && sql.includes('AND sealed'))).toBe(
         false,
@@ -396,9 +409,69 @@ test('authored Book birth confirms one native name and captures its full erasure
       expect(source.rows).toEqual([
         { sealed: true, members: 3, receipts: 1, events: expect.any(Number), exact_positions: true },
       ]);
-      expect(source.rows[0]?.events).toBeGreaterThan(0);
-      expect(await accepted(await request('POST', '/v1/subjects', input, key), 201)).toEqual(body);
+      const committed = await admin.query(
+        `SELECT (SELECT sum(w.visible)::int FROM public.book_birth_partition_writes w
+                 WHERE w.home_no=b.route/16 AND w.xmin=b.xmin) AS counted,
+                ARRAY(SELECT o.type FROM core.outbox o WHERE (o.partition_no,o.position)=(r.partition_no,r.position)
+                      ORDER BY o.event_seq) AS events
+         FROM semantic.subject b JOIN core.receipt r
+           ON (r.partition_no,r.transaction_id)=(b.route/16,b.recorded_transaction_id)
+         WHERE (b.route,b.subject_id)=($1,$2)`,
+        [route, id],
+      );
+      expect(committed.rows[0]?.counted).toBe(1);
+      expect(committed.rows[0]?.events).toEqual([
+        'com.rezics.subject.created.v1',
+        LINKS_CHANGED,
+        SUBJECT_PAGE_DEPENDENCIES_CHANGED,
+      ]);
+      expect(source.rows[0]?.events).toBe(committed.rows[0]?.events.length);
+      const replayTrace = observeSql(pool);
+      const replay = await request('POST', '/v1/subjects', input, key).finally(() => replayTrace.close());
+      expect(await accepted(replay, 201)).toEqual(body);
+      expect(replayTrace.records.some(({ statement }) => statement === opening)).toBe(false);
       expect(await page()).toEqual(published);
+    }
+
+    // A candidate may have acquired an exact Source owner by the end of the Fact write.
+    // Keep its dependency while suppressing the withdrawn component.
+    const owner = tupleRoute(routeKey, 'openlibrary', 'book-page');
+    await admin.query(
+      `INSERT INTO content.source_fences
+         (route, source, external_id, field_group, taken_down, security_revision, taken_down_at, takedown_id)
+       VALUES ($1, 'openlibrary', 'book-page', 'facts', true, 1, clock_timestamp(), $2)`,
+      [owner, crypto.randomUUID()],
+    );
+    await admin.query(`
+      CREATE FUNCTION public.seed_book_fact_source() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        INSERT INTO semantic.subject_page_source(route,subject_id,candidate_id,owner_route,owner_key)
+        VALUES(NEW.route,NEW.subject_id,NEW.statement_id,${owner},'[${owner},"openlibrary","book-page","facts"]');
+        RETURN NULL;
+      END $$;
+      CREATE TRIGGER seed_book_fact_source AFTER INSERT ON semantic.fact
+      FOR EACH ROW WHEN (NEW.property='schema:wordCount') EXECUTE FUNCTION public.seed_book_fact_source()
+    `);
+    const fencedTrace = observeSql(pool);
+    try {
+      const fenced = await accepted(await request('POST', '/v1/subjects', bookWithStatements('Fenced count')), 201);
+      const id = fenced.subject.id as string;
+      const inputs = fencedTrace.records.map(({ statement }) => statement);
+      expect(inputs.filter((sql) => sql === openBookPage['~standard'].query.text)).toHaveLength(1);
+      expect(inputs).toContain(readPageSources['~standard'].query.text);
+      const { rows } = await admin.query(
+        `SELECT c.shown, c.digest, d.owner_route, d.present, p.change_position::int AS changes
+         FROM semantic.subject_page_component c
+         JOIN semantic.subject_page_publication p USING (route,subject_id)
+         JOIN semantic.subject_page_dependency d
+           ON (d.route,d.subject_id,d.component_key)=(c.route,c.subject_id,'fact:' || c.component_key)
+         WHERE (c.route,c.subject_id)=($1,$2) AND c.component_kind='fact' AND d.owner_kind='source-fence'`,
+        [routeOf(id), id],
+      );
+      expect(rows).toEqual([{ shown: false, digest: null, owner_route: owner, present: true, changes: 2 }]);
+    } finally {
+      await fencedTrace.close();
+      await admin.query('DROP TRIGGER seed_book_fact_source ON semantic.fact');
     }
 
     // Suppress the native state change so the History statement must reject an unsealed owner.

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { createReplyNoticeEffect } from '../../src/content/reply-notices.ts';
 import { effectWorkflowId, launchWork, registerEffects, shutdownWork } from '../../src/events/effects.ts';
+import { BATCH_ENVELOPES, readCommittedProjectionEnvelope } from '../../src/events/log.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { replyNoticeFixture } from './support/reply-notice-fixture.ts';
 
@@ -9,17 +10,29 @@ let f: Awaited<ReturnType<typeof replyNoticeFixture>>;
 let effects: ReturnType<typeof registerEffects>;
 beforeAll(async () => {
   f = await replyNoticeFixture();
+  // Native Auth provisioned the accounts and credentials. Release its
+  // in-process executor before registering Content's durable workflows.
+  await DBOS.shutdown({ deregister: true });
   effects = registerEffects([createReplyNoticeEffect(f.db.pool, f.accounts.access)], f.db.pool);
-  await launchWork({ databaseUrl: process.env.DATABASE_URL!, systemDatabasePool: f.db.pool });
+  await launchWork({ databaseUrl: f.db.url, systemDatabasePool: f.db.pool });
 });
 afterAll(async () => {
-  await shutdownWork();
-  await f?.close();
+  try {
+    await shutdownWork();
+  } finally {
+    await f?.close();
+  }
 });
 async function deliver(postId: string) {
-  const envelope = await f.envelope(postId);
+  // The point fixture contains the publication at its original sequence.
+  // DBOS dispatch consumes the complete transaction, including earlier events.
+  const published = await f.envelope(postId);
+  const index = published.events.findIndex(Boolean);
+  const envelope = await readCommittedProjectionEnvelope(f.db.pool, published, BATCH_ENVELOPES, 'projector');
+  if (!envelope || index < 0) throw new Error('Missing committed publication envelope');
+  expect(envelope.events[index]?.id).toBe(published.events[index]!.id);
+  expect(envelope.events[index]?.type).toBe('com.rezics.content.post.published.v1');
   await effects.enqueue([envelope]);
-  const index = envelope.events.findIndex(Boolean);
   await DBOS.retrieveWorkflow(effectWorkflowId(envelope, index, 'content_reply_notice')).getResult();
 }
 
@@ -29,7 +42,30 @@ test("a reply notifies the parent post's author and a top-level post notifies th
   const parent = await f.post(thread.id, f.accounts.principal);
   const reply = await f.post(thread.id, f.accounts.actor, parent.id);
   const self = await f.post(thread.id, f.accounts.recipient);
-  for (const post of [top, reply, self]) await deliver(post.id);
+  // Dispatch and verify each durable notice after the post is already committed.
+  // This includes the native envelope read and the registered DBOS workflow.
+  for (const [recipient, post, count] of [
+    ['thread-author', top, 1],
+    ['parent-author', reply, 1],
+    ['self', self, 0],
+  ] as const) {
+    const started = performance.now();
+    await deliver(post.id);
+    const settled = performance.now();
+    const confirmed = await f.notices(post.id);
+    if (process.env.REZICS_DISCUSSION_TIMING === '1')
+      console.info(
+        'discussion-notice',
+        JSON.stringify({
+          recipient,
+          path: 'registered-workflow',
+          settleMs: settled - started,
+          confirmedMs: performance.now() - started,
+          count: confirmed.length,
+        }),
+      );
+    expect(confirmed).toHaveLength(count);
+  }
   expect(await f.notices(top.id)).toEqual([
     {
       recipient_id: f.accounts.recipient,
@@ -59,7 +95,7 @@ test('a recipient who cannot read the post at send time, who turned replies off,
   await deliver(control.id);
   expect(await f.notices(control.id)).toHaveLength(1);
   for (const denial of [
-    'board',
+    'realm',
     'thread',
     'ancestor',
     'post',
@@ -74,16 +110,20 @@ test('a recipient who cannot read the post at send time, who turned replies off,
     const post = await f.post(thread.id, f.accounts.actor, parent.id);
     const recipient = f.accounts.recipient;
     const target =
-      denial === 'board' ? f.boardId : denial === 'thread' ? thread.id : denial === 'ancestor' ? parent.id : post.id;
-    const action = denial === 'board' ? 'board:read' : denial === 'thread' ? 'thread:read' : 'post:read';
+      denial === 'realm' ? f.placeId : denial === 'thread' ? thread.id : denial === 'ancestor' ? parent.id : post.id;
+    const action = denial === 'realm' ? 'realm:read' : denial === 'thread' ? 'thread:read' : 'post:read';
     // Prove the recipient could read before the send-time change.
     expect((await f.call(recipient, 'GET', `/v1/posts/${post.id}`)).status).toBe(200);
-    if (['board', 'thread', 'ancestor', 'post'].includes(denial)) {
+    if (['realm', 'thread', 'ancestor', 'post'].includes(denial)) {
       await f.db.admin.query(
         `INSERT INTO access.resource_denial (route,resource_id,subject_id,action,reason,valid,transaction_id)
          VALUES ($1,$2,$3,$4,'resource','(,)',$3)`,
         [routeOf(target), target, recipient, action],
       );
+      expect(
+        (await f.call(recipient, 'GET', `/v1/posts/${post.id}`)).status,
+        `${denial} denial must hide the post`,
+      ).toBe(404);
     } else if (denial === 'preference') {
       const result = await f.call(recipient, 'PATCH', `/v1/accounts/${recipient}/preferences`, {
         expectedVersion: 0,
@@ -104,7 +144,7 @@ test('a recipient who cannot read the post at send time, who turned replies off,
       ]);
     }
     await deliver(post.id);
-    expect(await f.notices(post.id)).toEqual([]);
+    expect(await f.notices(post.id), `${denial} at send time`).toEqual([]);
     // Restore the fixture, then replay: a completed negative outcome stays negative.
     await f.db.admin.query('DELETE FROM access.resource_denial WHERE resource_id=$1 AND subject_id=$2', [
       target,
@@ -122,8 +162,15 @@ test('a recipient who cannot read the post at send time, who turned replies off,
       routeOf(thread.id),
       thread.id,
     ]);
+    if (['realm', 'thread', 'ancestor', 'post'].includes(denial)) {
+      expect((await f.call(recipient, 'GET', `/v1/posts/${post.id}`)).status, `restored after ${denial} denial`).toBe(
+        200,
+      );
+    }
     await deliver(post.id);
-    expect(await f.notices(post.id)).toEqual([]);
+    expect(await f.notices(post.id), `${denial} after replay`).toEqual([]);
+    if (process.env.REZICS_DISCUSSION_TIMING === '1')
+      console.info('reply-refusal', JSON.stringify({ denial, replay: true }));
   }
 }, 120_000);
 

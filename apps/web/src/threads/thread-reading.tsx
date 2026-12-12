@@ -226,6 +226,7 @@ export function ThreadReading({
   onMutation,
   onPageRefresh,
   onPostIdsChange,
+  onNextPage,
   Post,
   signedOut,
   authorErasure,
@@ -248,6 +249,7 @@ export function ThreadReading({
   onMutation: () => Promise<void>;
   onPageRefresh: (reason?: ThreadPageRefreshReason) => Promise<ThreadReadingPage | undefined>;
   onPostIdsChange?: (ids: string[]) => void;
+  onNextPage?: (href: string) => void;
   authorErasure?: Omit<ComponentProps<typeof AuthorErasureEntry>, 'threadId'>;
 }) {
   const location = useLocation();
@@ -382,6 +384,8 @@ export function ThreadReading({
   const signedInViewer =
     session === 'signed-in' ? (currentPersonal?.viewerId ?? page.viewerId ?? readerSubject ?? undefined) : undefined;
   const observationMatches = !page.composed || threadPageViewerMatches(page.composed, signedInViewer ?? null);
+  // A public page can stay readable while the signed-in reader gets a cursor of their own.
+  const cursorPending = session === 'signed-in' && page.composed?.viewer.kind === 'anonymous';
   const comments = conversationActivity(page.conversationActivity);
   const replyAvailable =
     !page.composed ||
@@ -842,8 +846,35 @@ export function ThreadReading({
                     {m.board_directory_restart()}
                   </a>
                 ) : null}
-                {posts.next ? (
+                {posts.next && cursorPending ? (
+                  <Button
+                    disabled
+                    aria-busy="true"
+                    variant="outline"
+                    className="ms-auto h-auto min-h-11 whitespace-normal"
+                  >
+                    {m.threads_next_page()}
+                    <ArrowRightIcon aria-hidden="true" className="rtl:rotate-180" />
+                  </Button>
+                ) : posts.next ? (
                   <a
+                    onClick={(event) => {
+                      if (
+                        !onNextPage ||
+                        page.composed?.viewer.kind !== 'account' ||
+                        event.defaultPrevented ||
+                        event.button !== 0 ||
+                        event.metaKey ||
+                        event.ctrlKey ||
+                        event.shiftKey ||
+                        event.altKey
+                      )
+                        return;
+                      // Public SSR cannot redeem a continuation signed for a particular account and client.
+                      event.preventDefault();
+                      const href = event.currentTarget.getAttribute('href');
+                      if (href && observationMatches && isPageCallbackCurrent()) onNextPage(href);
+                    }}
                     href={threadLocation(
                       getLocale(),
                       { id: thread.id, title: displayTitle },

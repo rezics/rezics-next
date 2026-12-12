@@ -1,3 +1,5 @@
+import { expect } from 'bun:test';
+import { nativeGrantor } from './native-system.ts';
 import { fromPlainText } from '@rezics/document';
 import type { CloudEvent } from '../../../src/events/log.ts';
 import { createSubjectThreadEffect } from '../../../src/content/subject-thread-index.ts';
@@ -124,6 +126,39 @@ export async function hostedChaptersFixture() {
       threadId: catalogue.id,
       retained: retainedHostedData({ native, catalogueId: catalogue.firstPost.id, threadId: catalogue.id }),
       newOccurrenceId: () => newId(route),
+      // Platform governance can delegate access:grant. Only the author
+      // already holds all the Post actions needed to revoke this role.
+      async prepareOwnerRevocation(id: string) {
+        const route = routeOf(id)!;
+        const resource = { route, id };
+        const subject = { kind: 'account', id: native.author.actor.accountId };
+        const owner = await native.pool.query<{ valid: string }>(
+          `SELECT valid::text FROM access.resource_role_grant
+          WHERE route=$1 AND resource_id=$2 AND subject_id=$3
+            AND grant_role='content.post.owner' AND upper_inf(valid)`,
+          [route, id, subject.id],
+        );
+        expect(owner.rows).toHaveLength(1);
+        const grant = await native.system.kernel.handle(
+          new Request('https://content.test/v1/grants', {
+            method: 'POST',
+            headers: {
+              authorization: `Bearer ${nativeGrantor(native.system).bearer}`,
+              'content-type': 'application/json',
+              'idempotency-key': JSON.stringify(crypto.randomUUID()),
+            },
+            body: JSON.stringify({ resource, subject, actions: ['access:grant'], valid: '(,)' }),
+          }),
+        );
+        expect(grant.status, await grant.text()).toBe(201);
+        return () =>
+          native.call('POST', '/v1/roleGrants:revoke', {
+            resource,
+            subject,
+            role: 'content.post.owner',
+            valid: owner.rows[0]!.valid,
+          });
+      },
       newOccurrenceIdFor: (id: string) => newId(routeOf(id)!),
       subjectOutsidePartition,
       threadOutsidePartition,

@@ -40,6 +40,72 @@ async function seed(route: number, handle: string | null = null) {
   return id;
 }
 
+test('fresh registration lineage cannot cross a different home writer, a fence, or a reclaimed claim', async () => {
+  const route = 61504;
+  const accountId = newId(route);
+  const handle = `origin_${accountId.replaceAll('-', '')}`;
+  const claimRoute = createHash('sha256').update(handle).digest().readUInt16BE(0);
+  await withConnection(pool, async (client) => {
+    await client.query('BEGIN');
+    try {
+      const before = (
+        await client.query(
+          `SELECT a.revision, c.claim_revision FROM access.account_discovery_population a
+         CROSS JOIN access.account_discovery_population c WHERE a.partition_no=$1 AND c.partition_no=$2`,
+          [partitionOf(route), partitionOf(claimRoute)],
+        )
+      ).rows[0]!;
+      await client.query(
+        `INSERT INTO access.account(route,account_id,kind,state,handle,transaction_id)
+         VALUES ($1,$2,'actor','pending',$3,$2)`,
+        [route, accountId, handle],
+      );
+      await client.query(
+        `INSERT INTO access.handle_claim(route,normalized_handle,account_id,state,transaction_id,expires_at)
+         VALUES ($1,$2,$3,'pending',$3,now()+interval '1 day')`,
+        [claimRoute, handle, accountId],
+      );
+      const account = async (set: string) =>
+        (
+          await client.query(
+            `UPDATE access.account SET ${set} WHERE route=$1 AND account_id=$2
+         RETURNING discovery_registration_parent AS parent,discovery_registration_writes AS writes`,
+            [route, accountId],
+          )
+        ).rows[0]!;
+      const claim = async (set: string) =>
+        (
+          await client.query(
+            `UPDATE access.handle_claim SET ${set} WHERE route=$1 AND normalized_handle=$2
+         RETURNING discovery_registration_parent AS parent,discovery_registration_writes AS writes`,
+            [claimRoute, handle],
+          )
+        ).rows[0]!;
+      expect(await account("state='active'")).toEqual({ parent: before.revision, writes: 2 });
+      expect(await claim("state='active',expires_at=NULL")).toEqual({ parent: before.claim_revision, writes: 2 });
+      await client.query('SAVEPOINT activated');
+      const broken = { parent: null, writes: null };
+      expect(await account('authn_fenced=true')).toEqual(broken);
+      expect(await account('authn_fenced=false')).toEqual(broken);
+      await client.query('ROLLBACK TO activated');
+      expect(await account("state='suspended'")).toEqual(broken);
+      expect(await account("state='active'")).toEqual(broken);
+      await client.query('ROLLBACK TO activated');
+      expect(await claim("state='pending',expires_at=now()+interval '1 day'")).toEqual(broken);
+      expect(await claim("state='active',expires_at=NULL")).toEqual(broken);
+      await client.query('ROLLBACK TO activated');
+      await client.query(
+        `INSERT INTO access.account(route,account_id,kind,state,transaction_id)
+         VALUES ($1,$2,'actor','active',$2)`,
+        [route, newId(route)],
+      );
+      expect(await account('handle=handle')).toEqual(broken);
+    } finally {
+      await client.query('ROLLBACK');
+    }
+  });
+});
+
 test('native repair observes Account keys across homes and rechecks a fenced key', async () => {
   const firstRoute = 61760;
   const secondRoute = 61792;

@@ -5,7 +5,7 @@ import { useFeatureSlots } from '../../shell/feature-slots';
 import { useSession } from '../../session/query';
 import { m } from '../../paraglide/messages.js';
 import { candidateContext } from './visit-host-port';
-import { KnowledgeDiscoverySlot } from '../../knowledge/route';
+import { KnowledgeDiscoverySlot } from '../../knowledge/discovery-panel';
 import { graphPublicSourceReturnHref } from './graph-browser/public-visit';
 import { subjectHref } from '../../subject/subject-href';
 import { subjectVisitReturn } from './subject-visit-navigation';

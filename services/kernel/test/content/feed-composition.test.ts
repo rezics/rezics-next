@@ -10,7 +10,7 @@ import {
   type FeedNativeSuppliers,
   type FeedProducerCapabilities,
 } from '../../src/content/adapters/index.ts';
-import { createNativeFeedPorts } from '../../src/content/adapters/feed-native.ts';
+import { createNativeFeedPorts, selectFollowedActivities } from '../../src/content/adapters/feed-native.ts';
 import { bindContentApplication, tryContentApplication } from '../../src/content/adapters/bind.ts';
 import { AuthenticationError } from '../../src/access/contract/authentication.ts';
 import { createFeedReads } from '../../src/content/feed.ts';
@@ -178,5 +178,67 @@ test('native ports retain one supplied producer set and forward live operands un
   } finally {
     if (previous) bindFeedCapabilities(previous);
     else unbindFeedCapabilities();
+  }
+});
+
+test('support checks batch only exact Realm reasons and fail closed on missing or ambiguous keys', async () => {
+  const reasons = Array.from({ length: 20 }, (_, index) => ({
+    id: `activity-${index}`,
+    target: { type: 'realm' as const, id: `realm-${index}` },
+  }));
+  const repeated = { ...reasons[0]!, id: 'second-opening' };
+  const widths: number[] = [];
+  const supported = await selectFollowedActivities([...reasons, repeated], async (targets) => {
+    widths.push(targets.length);
+    return targets.map((target, index) => ({
+      target,
+      status: index === 3 ? ('not_following' as const) : ('following' as const),
+    }));
+  });
+  expect(widths).toEqual([20]);
+  expect(supported).toEqual(new Set([...reasons, repeated].filter((_, index) => index !== 3).map(({ id }) => id)));
+
+  const split: number[] = [];
+  await selectFollowedActivities(
+    [...reasons, { id: 'overflow', target: { type: 'realm', id: 'realm-20' } }],
+    async (targets) => {
+      split.push(targets.length);
+      return targets.map((target) => ({ target, status: 'following' as const }));
+    },
+  );
+  expect(split).toEqual([20, 1]);
+
+  const mixed = [
+    reasons[0]!,
+    { id: 'other-type', target: { type: 'subject' as const, id: reasons[0]!.target.id } },
+    ...reasons.slice(1, 4),
+    repeated,
+  ];
+  const batches: number[] = [];
+  const selected = await selectFollowedActivities(mixed, async (targets) => {
+    batches.push(targets.length);
+    return targets.map((target) => ({
+      target,
+      status: target.type === 'subject' ? ('not_following' as const) : ('following' as const),
+    }));
+  });
+  expect(batches).toEqual([3, 2]);
+  expect(selected.has('other-type')).toBe(false);
+  expect(selected.has(reasons[0]!.id)).toBe(true);
+  expect(selected.has(repeated.id)).toBe(true);
+
+  const result = reasons.map(({ target }) => ({ target, status: 'following' as const }));
+  for (const invalid of [
+    result.slice(1),
+    [...result, result[0]!],
+    new Array<(typeof result)[number]>(result.length),
+    result.toReversed(),
+    [...result.slice(1), result[0]!],
+    [...result.slice(0, -1), result[0]!],
+    [...result.slice(0, -1), { ...result.at(-1)!, status: 'unavailable' as const }],
+  ]) {
+    await expect(selectFollowedActivities(reasons, async () => invalid)).rejects.toMatchObject({
+      code: 'dependency_unavailable',
+    });
   }
 });

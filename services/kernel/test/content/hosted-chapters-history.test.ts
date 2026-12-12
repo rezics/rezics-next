@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { SESSION_HEADER } from '@rezics/operations/protocol';
-import { nativeGrantor } from './support/native-system.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import type { HostedHistoryItem } from '../../src/content/hosted-chapters-history-model.ts';
 import * as reads from '../../src/content/reads.ts';
@@ -33,7 +32,7 @@ async function page(id: string, cursor?: string, limit = 2) {
   if (response.status === 200) {
     const indexReads = queries.filter((row) => row.statement === historyPage.sql);
     expect(indexReads).toHaveLength(1);
-    expect(indexReads[0]!.parameters[historyPage.params.indexOf('limit')]).toBe(limit + 1);
+    expect(Number(indexReads[0]!.parameters[historyPage.params.indexOf('limit')])).toBe(limit + 1);
     // Both admission and completion close the native metadata observation.
     expect(
       probes.filter((row) => row.parameters[readChain.params.indexOf('kind')] === 'revision').length,
@@ -202,32 +201,9 @@ test('history denies public and non-author traversal and rechecks revoked author
   for (const query of ['limit=0', 'limit=21', 'cursor=bad', 'kind=structure'])
     expect((await f.native.call('GET', `${path}/history?${query}`)).status).toBe(400);
 
-  const route = routeOf(id)!;
-  const authorId = f.native.author.actor.accountId;
-  const ownerValid = (
-    await f.native.pool.query<{ valid: string }>(
-      `SELECT valid::text FROM access.resource_role_grant
-     WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND grant_role='content.post.owner'`,
-      [route, id, authorId],
-    )
-  ).rows[0]!.valid;
-  const revoked = await f.native.system.kernel.handle(
-    new Request('https://content.test/v1/roleGrants:revoke', {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${nativeGrantor(f.native.system).bearer}`,
-        'content-type': 'application/json',
-        'idempotency-key': JSON.stringify(crypto.randomUUID()),
-      },
-      body: JSON.stringify({
-        resource: { route, id },
-        subject: { kind: 'account', id: authorId },
-        role: 'content.post.owner',
-        valid: ownerValid,
-      }),
-    }),
-  );
-  expect(revoked.status, await revoked.text()).toBe(200);
+  const revokeOwner = await f.prepareOwnerRevocation(id);
+  const revoked = await revokeOwner();
+  expect(revoked.status, JSON.stringify(revoked.value)).toBe(200);
   const denied = await page(id, token, 1);
   expect([403, 404]).toContain(denied.status);
   expect(denied.value).not.toHaveProperty('items');

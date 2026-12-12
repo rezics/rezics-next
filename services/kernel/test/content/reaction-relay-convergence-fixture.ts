@@ -1,3 +1,4 @@
+import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
 import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
 import { randomUUID } from 'node:crypto';
@@ -14,7 +15,7 @@ const registerContent = createContentWorkModule({
 });
 import { threadTarget } from '../../src/content/commands.ts';
 import { effectsRelay, effectWorkflowId, type Effect } from '../../src/events/effects.ts';
-import { readBatch, type CloudEvent, type Envelope } from '../../src/events/log.ts';
+import { BATCH_ENVELOPES, readBatch, type CloudEvent, type Envelope } from '../../src/events/log.ts';
 import { startRelays } from '../../src/events/relays.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { composeWork, type WorkModule } from '../../src/work/registry.ts';
@@ -56,7 +57,11 @@ export type ReactionRelayBase = {
   readonly mainTarget: CreatedRealmTarget;
   call(method: string, path: string, options?: CallOptions): Promise<CallResult>;
   command<T = Record<string, any>>(method: string, path: string, body: unknown, options?: CommandOptions): Promise<T>;
-  createThread(boardId: string, title: string, visibility?: 'published' | 'draft' | 'protected'): Promise<ReactionTarget>;
+  createThread(
+    boardId: string,
+    title: string,
+    visibility?: 'published' | 'draft' | 'protected',
+  ): Promise<ReactionTarget>;
   createRealmTarget(
     title: string,
     visibility: 'public' | 'protected',
@@ -105,11 +110,14 @@ export type ReactionEventCapture = Readonly<{
  */
 export async function createReactionRelayBase(
   databaseUrl = process.env.DATABASE_URL,
-  options: Pick<ContentSystemOptions, 'authPoolFactory'> = {},
+  {
+    includeRetainedReactionSets = true,
+    ...options
+  }: Pick<ContentSystemOptions, 'authPoolFactory'> & { includeRetainedReactionSets?: boolean } = {},
 ): Promise<ReactionRelayBase> {
   if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
   const system = await createNativeContentSystemWithWriteRateOverrides(
-    { databaseUrl, includeRetainedReactionSets: true, ...options },
+    { databaseUrl, ...(includeRetainedReactionSets ? { includeRetainedReactionSets: true as const } : {}), ...options },
     writeRateOverrides,
   );
   try {
@@ -622,26 +630,28 @@ export async function captureReactionEventBeforeWrite(pool: PoolType, actorId: s
     before,
     async read() {
       const envelopes: Envelope[] = [];
+      // Pausing admission does not cancel workflows already dispatched. A
+      // shared account partition may gain other envelopes before this vote.
       const result = await readBatch(pool, {
         consumer,
         partition,
-        envelopes: 1,
         apply: async (batch) => {
           envelopes.push(...batch);
         },
       });
-      if (result.status !== 'read' || envelopes.length !== 1)
-        throw new Error(`The reaction command did not append one readable event envelope (${result.status})`);
-      const envelope = envelopes[0]!;
-      const matching = envelope.events.flatMap((event, eventSeq) =>
-        event.type === 'com.rezics.content.reaction.changed.v1' &&
-        (event.data as { actorId?: unknown }).actorId === actorId
-          ? [{ event, eventSeq }]
-          : [],
+      if (result.status !== 'read' || envelopes.length === BATCH_ENVELOPES)
+        throw new Error(`Incomplete reaction capture (${result.status}, ${envelopes.length} envelopes)`);
+      const matching = envelopes.flatMap((envelope) =>
+        envelope.events.flatMap((event, eventSeq) =>
+          event.type === 'com.rezics.content.reaction.changed.v1' &&
+          (event.data as { actorId?: unknown }).actorId === actorId
+            ? [{ envelope, event, eventSeq }]
+            : [],
+        ),
       );
       if (matching.length !== 1)
         throw new Error(`Expected one committed reaction event for ${actorId}; received ${matching.length}`);
-      return { envelope, event: matching[0]!.event, eventSeq: matching[0]!.eventSeq };
+      return matching[0]!;
     },
   };
 }
@@ -735,6 +745,9 @@ export async function snapshotReactionOperation(pool: PoolType, actorId: string,
   const targetRoute = routeOf(targetId);
   if (actorRoute === null || targetRoute === null) throw new TypeError('Reaction snapshots require routed ids');
   const partition = partitionOf(actorRoute);
+  const receiptKeys = ['content.reaction.set', 'content.reaction.clear'].flatMap((kind) =>
+    nativeReceiptKeyCandidates(pool, kind, actorId, key),
+  );
   const [partitionRow, slot, receipt] = await Promise.all([
     pool.query<{ epoch: number; position: string }>(
       'SELECT epoch, position::text AS position FROM core.partition WHERE partition_no=$1',
@@ -750,8 +763,10 @@ export async function snapshotReactionOperation(pool: PoolType, actorId: string,
               encode(request_digest,'hex') AS request_digest, epoch, position::text AS position,
               transaction_id, response
          FROM core.receipt
-        WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2 AND idempotency_key=$3`,
-      [partition, actorId, key],
+        WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
+          AND command_kind IN ('content.reaction.set', 'content.reaction.clear')
+          AND idempotency_key=ANY($3::text[])`,
+      [partition, actorId, receiptKeys],
     ),
   ]);
   const current = partitionRow.rows[0];

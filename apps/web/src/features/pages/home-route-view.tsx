@@ -1,6 +1,9 @@
-import { HomeCatalogue, homeCatalogueObservation } from './home-catalogue';
+import { createIsomorphicFn } from '@tanstack/react-start';
+import { HomeCatalogue as ServerHomeCatalogue } from './home-catalogue';
+import { homeCatalogueObservation } from './home-catalogue-observation';
+import { m } from '../../paraglide/messages.js';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { useCallback, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useSyncExternalStore } from 'react';
 import { readerSessionSource } from '../../reader/lifetime';
 import { useSession } from '../../session/query';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -16,7 +19,14 @@ import { HomeFeedConsumer } from './home-feed';
 import type { HomeRealmRequest } from './home-feed-realms';
 import { homeFeedViewer, type FeedInput } from './home-feed-read';
 
+// Keep recovery links in the initial HTML. A healthy feed never needs the full page composer in the browser.
+const ClientHomeCatalogue = lazy(async () => ({ default: (await import('./home-catalogue')).HomeCatalogue }));
+const homeCatalogue = createIsomorphicFn()
+  .server(() => ServerHomeCatalogue)
+  .client(() => ClientHomeCatalogue);
+
 export function Home() {
+  const HomeCatalogue = homeCatalogue();
   const locale = getLocale();
   const { data: loaded } = useSuspenseQuery(homePageQuery(locale));
   const sessionSource = readerSessionSource(useQueryClient());
@@ -84,7 +94,11 @@ export function Home() {
       key={viewer ? `${locale}:${viewer.scope}:${sessionRevision}` : `${locale}:public`}
       initial={loaded.feed}
       catalogue={
-        loaded.catalogue === undefined ? undefined : <HomeCatalogue result={loaded.catalogue} locale={locale} />
+        loaded.catalogue === undefined ? undefined : (
+          <Suspense fallback={<p role="status">{m.route_loading_page()}</p>}>
+            <HomeCatalogue result={loaded.catalogue} locale={locale} />
+          </Suspense>
+        )
       }
       locale={locale}
       signedIn={viewer !== null}

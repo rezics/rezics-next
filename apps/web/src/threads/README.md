@@ -773,10 +773,28 @@ optional References visit cannot hydrate.
 ## Composed current thread page
 
 The existing visit consumes `KernelClient.threads({id})['reading-page'].get` and derives its page type from that method.
+A canonical opening uses the title on the current reading page. An exact reply first resolves its location, then
+uses the same title check. Both paths validate the returned Thread, target and viewer before disclosing a title or
+reading the publication context. An explicit cursor still requires a title check before consuming the cursor, so a
+renamed discussion keeps its redirect even if the former page has expired.
+
+The post continuation is signed for the reader, client and authentication epoch. Keep a public continuation
+in ordinary anonymous HTML. When the current browser reader becomes known, wait for that reader's admitted
+page before offering Next. Ordinary activation of a member continuation uses the existing router and page
+loader so the public server render does not consume an account cursor. Preserve modified clicks and the
+address, explicit invalid-cursor recovery and the original title check. Retiring an initial private read
+before its first result must leave a closed read state without mounting an empty page.
+
 The opening identity, bounded native reply order and opaque continuation stay intact. The composed author map contains
 only identities disclosed by available posts; unavailable authors remain unknown without a second account batch.
 Erased and withheld rows gain no author, date or document fields. Board/Realm context and unrelated editor adapters
-keep their existing readers; images, mentions, review context and activity come from this page response.
+keep their existing readers. Images, mentions, review context and activity come from this page response.
+
+The personal read still authenticates the current visitor on every request. A composed non-review page
+does not need a second thread read to discover that it has no author revision votes. Review pages and
+uncomposed readings request the existing proof. The server rechecks the thread ID, kind, author and available opening post
+before reading a single vote. Both read flags partition the personal query, along with the exact cursor
+and visible post IDs. A change of account or admission still retires the previous private result.
 
 Decision: the thread reader consumes installed root `ReadingPageResponse` projections `documentMedia`, `mentions`,
 `reviewContext` and `conversationActivity` directly. `receiveThreadDocumentMedia` binds only exact current-document

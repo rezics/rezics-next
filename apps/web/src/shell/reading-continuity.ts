@@ -1,3 +1,4 @@
+import type { SessionReread } from './session-reread';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useRouter, useRouterState, type AnyRouter } from '@tanstack/react-router';
 import { createContext, useCallback, useContext, useState, useSyncExternalStore } from 'react';
@@ -6,7 +7,7 @@ import { normalizeSessionObservation, sessionStateSnapshot, subscribeBrowserSess
 declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
     publicCache?: boolean;
-    sessionReread?: boolean;
+    sessionReread?: SessionReread;
     /** Search fields that select a window without changing the admitted resource. */
     readingWindowSearch?: RegExp;
   }

@@ -32,9 +32,10 @@ test('current Hosted purchase evidence pins public Post and fixed Edition transl
         body: fromPlainText(title),
         licence: 'CC0-1.0',
         subjectIds: [workId],
-        boardId: native.board.id,
+        placeId: native.realm.realmId,
         visibility: 'published',
       });
+      await f.projectSubjectThread(thread.id);
       return f.target(thread);
     }
     const original = await source('Original purchased Post');

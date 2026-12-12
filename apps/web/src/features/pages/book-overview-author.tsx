@@ -14,7 +14,7 @@ import { OverviewSection, useOverview } from './overview-section';
 import { readPublicSubjectDocument, subjectCanonicalQuery } from './subject-queries';
 import { selectedSummary } from './subject-summary-reading/model';
 import { isRecord, spoilerLevel } from './shared';
-import { DocumentValue } from './values';
+import { DocumentValue } from './document-value';
 
 export function BookOverviewAuthor({ node }: { node: string }) {
   const state = useOverview(node);
