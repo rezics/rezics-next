@@ -332,6 +332,10 @@ export class StudioController {
       this.organizeAttempt ||
       this.publishAttempt,
     );
+  pendingLanguageChange = () => {
+    const change = this.organizeAttempt?.change;
+    return change?.kind === 'bind-language' || change?.kind === 'remove-language' ? change : null;
+  };
   hasPendingDraftBlock = (): boolean => this.reapplyAttempt !== null;
   canOrganize = (): boolean => Boolean(this.bookPort && this.state.structure?.canOrganize);
   canBindChapterLanguage = (): boolean => this.canOrganize() && this.bookPort?.canBindChapterLanguage?.() === true;
