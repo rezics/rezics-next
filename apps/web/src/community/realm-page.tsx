@@ -901,7 +901,7 @@ function RealmHome({
             <h2 id="realm-about-heading" className="text-2xl font-semibold">
               {m.realm_view_about()}
             </h2>
-            <RealmHomeDetails realm={page.realm} summary showBanner />
+            <RealmHomeDetails realm={page.realm} summary showBanner rulesTarget />
             {readingSchedule !== undefined && (readingSchedule === null || readingSchedule.length > 0) ? (
               <ReadingScheduleView schedule={readingSchedule} locale={locale} currentHref={localizedHref} />
             ) : null}
