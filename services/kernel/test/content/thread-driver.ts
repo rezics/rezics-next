@@ -243,6 +243,7 @@ function trackDriverOperations<T extends object>(driver: T): () => Promise<void>
 
 function isPermissionCheck(statement: string): boolean {
   return (
+    statement === permissionRead['~standard'].query.text ||
     statement === permissionRead.sql ||
     (statement.includes('FROM access.resource_grant') &&
       statement.includes('FROM access.resource_denial') &&
@@ -714,7 +715,7 @@ function bindDriver(system: NativeContentSystem): ContentThreadDriver {
       realmVisibility: visibility === 'published' ? 'public' : 'protected',
     });
     places.set(policyId, realmId);
-    return { id: policyId, route: routeOf(policyId)! };
+    return { id: policyId, route: routeOf(policyId)!, placeId: realmId };
   }
 
   const driver: ContentThreadDriver = {
