@@ -1,0 +1,38 @@
+# Open an Atlas while playing
+
+Open a game in **Installed** and choose **Atlas**. Each installation keeps one shortcut on this device.
+Two editions of a game can open different revisions, even when both have the same REZICS Subject.
+
+1. Choose **Find atlases for this game** to browse the linked Subject in your browser. Without a
+   Subject, **Browse atlases** opens the gallery. You can also start with a link someone shared.
+2. Open the revision you want in the reader. Choose the sheet, time, branch, marker or visible layers
+   you want to revisit and copy the reader link. Paste it into **Atlas link** and choose **Save link**.
+3. Choose **Open Atlas** on the game page or use the Atlas destination in the active game's
+   [Overlay](../../apps/overlay/README.md). Both open that revision in the browser. Use the reader
+   to choose an account and playthrough. Access depends on the current browser session. If the reader
+   cannot show that revision, check the account and access or choose a different link.
+4. **Edit link** replaces the shortcut after you save. **Forget link** removes it from the game and
+   Overlay. These changes apply during play and leave the map and exploration history alone.
+
+Saving, editing and forgetting work offline. Launching a game never contacts REZICS for this shortcut.
+Opening the browser requires a connection and leaves Launcher mode unchanged. Archiving moves the
+shortcut with the installation. Restore the same installation to get it back. Changing its Subject
+changes the gallery search only.
+
+## What stays on this device
+
+The [host](../../packages/launcher-core/src/game-atlas.ts) keeps the local instance ID and a validated
+reader address in the instance's `atlas.json`. The shortcut is visible to anyone using that local
+Launcher profile. There is no account binding, save inspection, progress upload or device authorization.
+The gallery uses the current Subject ID when linked and never searches by local name or path.
+
+Only exact reader links on `https://rezics.com` are accepted in production. Local development can use
+the configured loopback HTTP site. The host preserves the link language, uses the desktop language
+for discovery, and rejects credentials, fragments, unknown or duplicate fields and links to the latest
+revision. Select a sheet before copying a marker or layer selection.
+
+The host checks the active installation and the saved selection before opening the browser. Overlay
+gets the destination ID and a revision label. It can request that ID only for the live session.
+Launcher resolves the address again from local storage. A damaged link cannot block game startup.
+Replace or forget an invalid link on the Atlas tab. If the link changed elsewhere, reload it before
+editing again.

@@ -47,6 +47,7 @@ pub enum DestinationId {
     Info,
     Guide,
     Community,
+    Atlas,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -323,6 +324,24 @@ mod tests {
             "x".repeat(FRAME_LIMIT)
         );
         assert!(parse_web_command(&command).is_none());
+    }
+
+    #[test]
+    fn atlas_needs_an_explicit_session_destination() {
+        let first = FIXTURE.lines().next().unwrap();
+        let mut session = parse_input(first.as_bytes()).unwrap().unwrap();
+        let frame = r#"{"type":"open-destination","sessionId":"launch-1","interactionId":9,"destination":"atlas"}"#;
+        let Some(WebCommand::OpenDestination { panel, destination }) = parse_web_command(frame)
+        else {
+            panic!("expected an atlas destination command");
+        };
+        assert!(!session.allows_destination(&panel.session_id, destination));
+        session.destinations.push(Destination {
+            id: DestinationId::Atlas,
+            label: "Open atlas".into(),
+        });
+        assert!(session.allows_destination(&panel.session_id, destination));
+        assert!(!session.allows_destination("expired-session", destination));
     }
 
     #[test]
