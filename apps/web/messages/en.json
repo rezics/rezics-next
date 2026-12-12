@@ -12311,6 +12311,7 @@
   "rwqueuechoice_resume": "Resume Context search",
   "rwqueuechoice_unavailable": "Couldn’t check this Context. Search again or choose Global.",
   "rwquoteplace_back": "Back to quotation {number}",
+  "rwrealmcounts_followers": "Realm followers",
   "rwrealmrevision_address": "Revision address",
   "rwrealmrevision_return": "Use your browser’s Back button to return to the saved Realm appearance and rules.",
   "rwreplies_all": "All",

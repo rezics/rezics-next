@@ -254,6 +254,10 @@ Unknown and unauthorized sections stay closed, including on a direct visit.
   a confirmed empty rules selection and the next scheduled reading by UTC date. An available empty schedule
   offers an add action. A missing observation supplies no work count. Managers can inspect
   [discussion openings](../insights/participation/README.md) independently of discussion-report access.
+  The same manager can open the [private follower count](../../../../docs/private-follow-counts.md)
+  from Insights. Pass only the current Realm ID and target type. The link starts no read until opened.
+  Library checks the exact target again. A missing count does not imply zero, and the count does not
+  describe membership or readership.
   The Overview and shell menu expose the same admitted links, including on narrow screens.
 
 The optional `from` coordinate accepts this locale and this Realm's public addresses with validated reading

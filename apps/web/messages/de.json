@@ -12311,6 +12311,7 @@
   "rwqueuechoice_resume": "Kontextsuche fortsetzen",
   "rwqueuechoice_unavailable": "Der Kontext konnte nicht geprüft werden. Suche erneut oder wähle Global.",
   "rwquoteplace_back": "Zurück zu Zitat {number}",
+  "rwrealmcounts_followers": "Follower des Realms",
   "rwrealmrevision_address": "Adresse der Revision",
   "rwrealmrevision_return": "Mit „Zurück“ im Browser gelangst du wieder zum gespeicherten Aussehen und den Regeln des Realms.",
   "rwreplies_all": "Alle",
