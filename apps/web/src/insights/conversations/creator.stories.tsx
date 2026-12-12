@@ -34,16 +34,37 @@ const discussions = [
   { ...withheld, conversationActivity: { state: 'withheld' } },
 ] satisfies AuthorPage['threads'];
 
-// Reuse the review's real destination, without the Subject page's card or viewer state.
-const { card: _card, reactions: _reactions, viewerReaction: _reaction, ...opening } = communityThread('review');
+// Reuse real destinations without the Subject page's card or viewer state.
+function authoredOpening(kind: 'discussion' | 'review') {
+  const { card: _card, reactions: _reactions, viewerReaction: _reaction, ...opening } = communityThread(kind);
+  return { ...opening, authorId: accountId, firstPost: { ...opening.firstPost, authorId: accountId } };
+}
 const review = {
-  ...opening,
-  authorId: accountId,
-  firstPost: { ...opening.firstPost, authorId: accountId },
+  ...authoredOpening('review'),
   conversationActivity: current('exact', 3),
 } satisfies AuthorPage['threads'][number];
 
-type Mode = 'ordinary' | 'sparse' | 'denied';
+const today = authoredOpening('discussion');
+
+function publicationPage(): AuthorPage {
+  // The story server observes this visit just before requesting the author page.
+  const day = 86_400_000;
+  const midnight = Math.floor(Date.now() / day) * day;
+  const start = (daysAgo: number, offset = 0) => new Date(midnight - daysAgo * day + offset).toISOString();
+  return {
+    threads: [
+      { ...today, publishedAt: start(0) },
+      { ...first, publishedAt: start(7), conversationActivity: { ...current('lower-bound', 3), lastActivityAt: null } },
+      { ...zero, publishedAt: start(7, -1), conversationActivity: current('exact', 0) },
+      { ...missing, publishedAt: start(28) },
+      { ...withheld, publishedAt: start(28, -1), conversationActivity: { state: 'withheld' } },
+      older,
+    ],
+    next: null,
+  };
+}
+
+type Mode = 'ordinary' | 'sparse' | 'denied' | 'publication';
 
 function fixture(mode: Mode) {
   let context: PageStoryContext | undefined;
@@ -66,6 +87,8 @@ function fixture(mode: Mode) {
       if (mode === 'denied') return Response.json({ code: 'forbidden' }, { status: 403 });
       if (cursor !== null && cursor !== continuation)
         return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+      if (mode === 'publication' && kind === 'discussion' && cursor === null)
+        return Response.json(publicationPage());
       const sparse = mode === 'sparse' && cursor === null;
       const threads = sparse ? [] : kind === 'review' ? [review] : cursor ? [older] : discussions;
       const next = !cursor && (sparse || kind === 'discussion') ? continuation : null;
@@ -184,6 +207,51 @@ export const FilterThisPage: Story = {
     await expect(page.queryByText(first.title)).toBeNull();
     await expect(page.queryByText(zero.title)).toBeNull();
     await expect((loaded.source as Fixture).reads).toEqual([{ kind: 'discussion', cursor: null }]);
+  },
+};
+
+export const PublicationWindows: Story = {
+  tags: ['!dev', 'interaction'],
+  loaders: [load('publication')],
+  play: async ({ canvasElement, loaded }) => {
+    const page = await creator(canvasElement);
+    const source = loaded.source as Fixture;
+    const date = await page.findByRole('combobox', { name: m.rwcreatedate_filter() });
+    const locale = getLocale();
+    const openings = [today, first, zero, missing, withheld, older];
+    async function visible(...expected: typeof openings) {
+      const links = page
+        .queryAllByRole('link')
+        .map((link) => link.getAttribute('href'))
+        .filter((href) => href?.startsWith('/' + locale + '/threads/'));
+      await expect(links.sort()).toEqual(expected.map((row) => threadLocation(locale, row)).sort());
+      await expect(source.reads).toEqual([{ kind: 'discussion', cursor: null }]);
+    }
+
+    await expect(date).toHaveValue('all');
+    await visible(...openings);
+    await userEvent.selectOptions(date, 'current7');
+    await expect(date).toHaveFocus();
+    await visible(first);
+    await userEvent.selectOptions(date, 'previous7');
+    await visible(zero);
+    await userEvent.selectOptions(date, 'previous28');
+    await visible(withheld);
+    await userEvent.selectOptions(date, 'undated');
+    await visible(older);
+    await userEvent.selectOptions(date, 'current28');
+    await visible(first, zero, missing);
+    await userEvent.click(choice(page, m.rwreplies_with()));
+    await visible(first);
+    await userEvent.click(choice(page, m.rwreplies_zero()));
+    await visible(zero);
+    await userEvent.click(choice(page, m.rwreplies_unknown()));
+    await visible(missing);
+    await expect(date).toHaveValue('current28');
+    await userEvent.click(choice(page, m.rwreplies_all()));
+    await visible(first, zero, missing);
+    await userEvent.selectOptions(date, 'all');
+    await visible(...openings);
   },
 };
 
