@@ -29,6 +29,11 @@ before displaying a title. A missing or unfollowed Realm leaves a numbered posit
 Applying the available subset changes the local checkboxes only. The saved list stays intact until the reader
 explicitly confirms a replacement. Loading discussions remains a separate action.
 
+During this visit the panel remembers previously resolved IDs by list slot, version and position solely to
+withdraw stale results. Refreshing the list directory or opening another name preserves this association.
+Reopening the same version removes old titles and discussions for any source now withheld or renamed.
+Changing versions discards the old association. Only the current response can supply names or choices.
+
 Save as new list picks the first free slot. A replacement uses the visible list version and the checked
 Realms, including when renaming an unchanged selection. Confirm the name and exact membership before saving.
 Deletion keeps follows and the current reading window. A concurrent edit requires a refresh. On an
@@ -51,3 +56,6 @@ envelope is refused or mismatched the panel retires all selected results. A tran
 single retry clears only that source. A change to a title or follow invalidates a previous list preview,
 including a late response from a concurrent open. A retry after an uncertain write retains the original
 intent and key through temporary unavailability. Loss of reader admission clears the entire visit.
+An expired credential, a refused session token, a different follow owner, account suspension or platform
+closure cancels the batch and retires the panel until a fresh Following window arrives. An ordinary refusal
+for one Realm still leaves the other sources available.

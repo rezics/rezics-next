@@ -27,13 +27,15 @@ type Selection = {
   pages: Map<string, MixedSource>;
   loading: string[];
   sourceRevision: number;
-  readerRevision: number;
 };
 const control = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9';
 
 /** A replacement of the enclosing FULL page also replaces this entire visit. */
 export function MixedRealmDesk({ rows, ...props }: PanelProps & { rows: FollowingRow[] }) {
   const [open, setOpen] = useState(false);
+  const [retired, setRetired] = useState(false);
+  // Only a fresh FULL visit can supply choices again after a reader refusal.
+  if (retired) return <p role="status">{m.library_follow_unavailable()}</p>;
   const choices = new Map<string, string>();
   for (const { title, follow, destination } of rows) {
     if (
@@ -59,14 +61,21 @@ export function MixedRealmDesk({ rows, ...props }: PanelProps & { rows: Followin
       </h2>
       {open && (
         <CollapsibleContent>
-          <Picker {...props} choices={choices} />
+          <Picker {...props} choices={choices} retire={() => setRetired(true)} />
         </CollapsibleContent>
       )}
     </Collapsible>
   );
 }
 
-function Picker({ choices, reader, locale, credential, lists: Lists }: PanelProps & { choices: Map<string, string> }) {
+function Picker({
+  choices,
+  reader,
+  locale,
+  credential,
+  lists: Lists,
+  retire,
+}: PanelProps & { choices: Map<string, string>; retire: () => void }) {
   const prefix = useId();
   const [selection, update] = useState<Selection>(() => ({
     ids: [],
@@ -74,7 +83,6 @@ function Picker({ choices, reader, locale, credential, lists: Lists }: PanelProp
     pages: new Map(),
     loading: [],
     sourceRevision: 0,
-    readerRevision: 0,
   }));
   const latest = useRef(selection);
   const loadButton = useRef<HTMLButtonElement>(null);
@@ -116,26 +124,23 @@ function Picker({ choices, reader, locale, credential, lists: Lists }: PanelProp
   // A named-list read can independently lose a follow. An older concurrent board read cannot restore it.
   function withdraw(affected: readonly string[] | null) {
     if (!mounted.current || !credential()) return;
+    if (affected === null) {
+      mounted.current = false;
+      pending.current?.controller.abort();
+      pending.current = null;
+      retire();
+      return;
+    }
     const snapshot = latest.current;
     const names = new Map(snapshot.names);
     const pages = new Map(snapshot.pages);
-    if (affected === null) {
-      pending.current?.controller.abort();
-      pending.current = null;
-    }
-    for (const id of affected ?? names.keys()) {
+    for (const id of affected) {
       if (!names.has(id)) continue;
       pending.current?.withdrawn.add(id);
       names.set(id, null);
       if (snapshot.ids.includes(id)) pages.set(id, { id, state: 'unavailable' });
     }
-    commit({
-      ...snapshot,
-      names,
-      pages,
-      loading: affected === null ? [] : snapshot.loading,
-      readerRevision: snapshot.readerRevision + (affected === null ? 1 : 0),
-    });
+    commit({ ...snapshot, names, pages });
   }
 
   async function read(requested: string[]) {
@@ -186,7 +191,6 @@ function Picker({ choices, reader, locale, credential, lists: Lists }: PanelProp
         pages: refreshed,
         loading: [],
         sourceRevision: snapshot.sourceRevision + (changed ? 1 : 0),
-        readerRevision: snapshot.readerRevision,
       });
     } finally {
       if (pending.current?.controller === controller) pending.current = null;
@@ -220,7 +224,6 @@ function Picker({ choices, reader, locale, credential, lists: Lists }: PanelProp
       </fieldset>
       {Lists && (
         <Lists
-          key={selection.readerRevision}
           selected={ids}
           setSelected={setSelected}
           sourceRevision={selection.sourceRevision}
@@ -229,7 +232,7 @@ function Picker({ choices, reader, locale, credential, lists: Lists }: PanelProp
           busy={busy}
           reader={reader}
           locale={locale}
-          credential={credential}
+          credential={() => (mounted.current ? credential() : null)}
         />
       )}
       <div className="flex flex-wrap items-center gap-3">

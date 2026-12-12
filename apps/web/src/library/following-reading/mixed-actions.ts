@@ -5,11 +5,9 @@ import * as v from 'valibot';
 import { realmPlace } from '../../community/realm-community/discussion-address';
 import { kernelClient, requestLocale } from '../../kernel/client';
 import { operationIsAdmitted } from '../../kernel/exposure';
-import { readWithin } from '../../kernel/read-deadline';
 import { locales } from '../../paraglide/runtime.js';
 import type { SessionEnv } from '../../session/client';
-import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
-import { readMixedSource, type MixedSource } from './mixed-reader';
+import { mixedCredential, mixedSourceReads, readerDenied, readMixedSource, type MixedSource } from './mixed-reader';
 
 const input = v.strictObject({
   ids: v.pipe(
@@ -27,24 +25,24 @@ export const loadMixedDiscussions = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<{ reader: string; locale: string; sources: MixedSource[] } | null> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest();
-    if ((requestLocale(request) ?? 'en') !== data.locale || (await prepareSession(request, env as Partial<SessionEnv>)))
-      return null;
-    const reader = sessionSubject(request);
-    const credential = viewerCredential(request);
-    if (!reader || reader !== data.reader || !credential) return null;
-    const { readAdmitted } = await import('../../kernel/exposure');
-    const admitted = await readAdmitted(credential);
+    const { reader, locale, ids } = data;
+    if ((requestLocale(request) ?? 'en') !== locale) return null;
+    const credential = await mixedCredential(request, env as Partial<SessionEnv>, reader);
+    if (!credential) return null;
+    const { readAdmittedResult } = await import('../../kernel/exposure');
+    const { state, admitted } = await readAdmittedResult(credential);
+    const unavailable = (id: string): MixedSource => ({ state: 'unavailable', id });
+    if (state === 'unavailable') return { reader, locale, sources: ids.map(unavailable) };
     if (!operationIsAdmitted('follow.list', admitted) || !operationIsAdmitted('follow.get', admitted)) return null;
-    const client = kernelClient(data.locale, credential);
-    const sources = await Promise.all(
-      data.ids.map(async (id): Promise<MixedSource> => {
-        try {
-          return await readWithin((signal) => readMixedSource(client, reader, id, signal), request.signal, 5_000);
-        } catch {
-          request.signal.throwIfAborted();
-          return { state: 'unavailable', id };
-        }
-      }),
-    );
-    return { reader, locale: data.locale, sources };
+    const client = kernelClient(locale, credential);
+    const read = mixedSourceReads(request.signal);
+    try {
+      const sources = await Promise.all(
+        ids.map(async (id) => (await read((signal) => readMixedSource(client, reader, id, signal))) ?? unavailable(id)),
+      );
+      return { reader, locale, sources };
+    } catch (error) {
+      if (readerDenied(error)) return null;
+      throw error;
+    }
   });
