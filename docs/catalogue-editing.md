@@ -1362,6 +1362,12 @@ a neighbour. The exact returned UUID is reread before offering the readable publ
 the original work. Unknown delivery retries the sealed body and key; a confirmed unread result retries only the
 read. Returning or changing language after a confirmed result cannot create another publication.
 
+The independent-identity confirmation sits with the selected grain, before the language rows. Review takes
+focus. Editing the work assertion returns focus to that exact holder and keeps evidence on every other holder.
+While the final eligibility read is pending, the reviewed values stay visible and cannot be edited or submitted
+again. A refusal leaves the review intact. Field help keeps the canonical publication return with its exact Work
+and optional validated ISBN.
+
 ### Observe current publication creation authority
 
 - Touches: one disclosed work, independently bounded definitions, one Global Context `subject.create` action observation, and existing target/suggestion readers.
@@ -1439,6 +1445,24 @@ are not definition changes. Comparison does not require the return URL, but the 
 Decision: comparison reads stay bounded to the active pointer and the two exact releases; Type directory
 search is not used. Opening, switching and closing comparison keeps the original editor return, including
 its field and statement.
+
+Keep the selected Type ID beside its meaning. Show label-prefix results and the selected Type together on
+desktop. On phones keep the result list short enough to reach the selection. During paging and prefix changes
+keep the previous rows visible and busy until the new page resolves. A different address retires local choices.
+
+### Publish a definition
+
+A publisher opens a separate visit scoped to the platform or one exact Context. The opening and imported
+preview must both admit each operation. Compare the candidate with its own editorial head. Include additions,
+changes and removals for Types and properties or extension terms, preserving full identifiers. A first extension
+has no prior extension head even when its base release is active.
+
+Publishing and activation are separate decisions. Verify the returned digest or build root before activation.
+A failed verification retries the read alone. An uncertain write retains its original command and key. A stale
+activation requires another comparison and explicit activation. A closed grant removes the file and actions.
+After activation, creating a Subject requires a deliberate Type choice and separate current creation eligibility.
+Only link to the resulting Subject after reading back its exact UUID and Type. These decisions add no scans or
+polling to the bounded import, build and point reads.
 
 ## Browser flow: music-context creation
 
