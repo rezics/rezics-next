@@ -25,7 +25,7 @@ let auth: NativeAuthStack;
 nativeBeforeAll(lifecycle, 360_000, async () => {
   await prepareNativeWebSearch('books-zone');
   await prepareNativeAuthMessages();
-  stack = await startNativeWebStack({ bundledClient: true });
+  stack = await startNativeWebStack({ bundledClient: true, observeZonePage: true });
   auth = await startAuthStack(stack, { preparedMessages: true, useHeadlessShell: true });
 });
 nativeAfterAll(lifecycle, 180_000);
@@ -72,7 +72,8 @@ async function browseBooks(readPath: string, route: string, selection?: BookSele
   let cursor: string | undefined;
   for (let attempt = 0; attempt < 6; attempt++) {
     const response = await readPage(readPath, { route }, 'alice', cursor, selection);
-    if (response.status !== 202) return payload(response, 200, `admitted Books ${route || 'home'}`);
+    if (response.status !== 202)
+      return payload(response, 200, `admitted Books ${route || 'home'} attempt ${attempt + 1}`);
     const progress = await payload<{ next: string }>(response, 202, 'native Books page preparation');
     expect(progress.next).toMatch(/^[A-Za-z0-9_-]{1,4864}$/);
     expect(cursors.has(progress.next), 'native page preparation advances').toBe(false);

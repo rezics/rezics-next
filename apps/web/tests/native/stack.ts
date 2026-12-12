@@ -162,6 +162,8 @@ export type NativeWebStackOptions = {
   externalConsentClient?: { clientId: string; displayName: string; scopes: string[] };
   /** Observe actual Access results for the frozen personal boundary contract. */
   observePersonalAccess?: boolean;
+  /** Report only source locations and failure classes for native Zone page preparation. */
+  observeZonePage?: boolean;
   /** Bind one real private contribution recipient in the isolated Kernel database. */
   contributionProgressTrial?: boolean;
   /** Give the isolated showcase governor the native Global Board-creation grant. */
@@ -2268,6 +2270,40 @@ async function prepareNativeWebCache(
   }
 }
 
+function observeZonePageFailure(line: string) {
+  if (line.length > 32_768 || !line.startsWith('{"event":"internal_error",')) return;
+  let event: Record<string, unknown>;
+  try {
+    event = JSON.parse(line);
+  } catch {
+    return;
+  }
+  if (
+    event.method !== 'POST' ||
+    typeof event.route !== 'string' ||
+    !/^\/v1\/zones\/(?::id|\{id\})(?::readPage|\/\$readPage)$/.test(event.route)
+  )
+    return;
+  // Errors may include SQL, identifiers or request text. Only retain checked-in source coordinates.
+  const frames =
+    typeof event.stack === 'string'
+      ? event.stack
+          .split('\n')
+          .slice(1)
+          .flatMap(
+            (frame) =>
+              frame.match(/(?:services\/kernel\/src|packages\/[a-z-]+\/src)\/[a-zA-Z0-9_./-]+\.tsx?:\d+:\d+/)?.[0] ??
+              [],
+          )
+          .slice(0, 8)
+      : [];
+  console.error('Native Zone page failure', {
+    name: typeof event.name === 'string' && /^[a-zA-Z]{1,60}$/.test(event.name) ? event.name : undefined,
+    code: typeof event.code === 'string' && /^[A-Z0-9_]{1,40}$/.test(event.code) ? event.code : undefined,
+    frames,
+  });
+}
+
 export async function startNativeWebStack(options: NativeWebStackOptions = {}): Promise<NativeWebStack> {
   const lifecycle = currentNativeLifecycle();
   if (!lifecycle) {
@@ -2411,6 +2447,7 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
     });
   if (host.stderr) {
     createInterface({ input: host.stderr }).on('line', (line) => {
+      if (options.observeZonePage) observeZonePageFailure(line);
       if (
         options.observePersonalAccess &&
         line.length <= 256 &&
