@@ -1,4 +1,6 @@
 import { expect, mock, test } from 'bun:test';
+import { act } from 'react';
+import { createPortal } from 'react-dom';
 import { Window } from 'happy-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { receiveZonePage } from '../src/zones/receive';
@@ -6,7 +8,7 @@ import { disclosedZoneListReturn, parseZoneVisit, zoneVisitHref, type ZoneVisit 
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { ZoneComposedPage } = await import('../src/zones/page');
-const { restoreBookFocus } = await import('../src/zones/book-page');
+const { BookPage, bookPageContext, restoreBookFocus } = await import('../src/zones/book-page');
 
 const zoneId = '0192f3a0-6c1e-7b2a-9d4e-000000000040';
 const work = '0192f3a0-6c1e-7b2a-9d4e-000000000041';
@@ -80,6 +82,47 @@ test('a localized Zone term refines its own native list, with a current-page and
   card.remove();
   expect(restoreBookFocus(root, returning)).toBe(true);
   expect(document.activeElement?.getAttribute('data-book-section')).toBe('works');
+});
+
+test('a reader can undo one filter outside the shortcut window without losing the others', () => {
+  const second = { ...tag, scheme: genre.scheme };
+  const current: ZoneVisit = { ...visit, selection: { filters: [genre, tag, second] }, focus: 'works.' + work };
+  const document = render(
+    {
+      ...page,
+      classifications: [{ ...second, label: '家庭' }],
+      reads: { r0: { status: 200, body: { subjects: [], next: null } } },
+    },
+    current,
+  );
+  const filters = document.querySelector('[data-zone-filters]')!;
+  const links = [...filters.querySelectorAll('[role="group"] a')];
+  expect(links.map((link) => link.textContent)).toEqual(['移除標籤篩選條件 1', '家庭', '移除類型篩選條件 1']);
+  for (const value of [tag.scheme, tag.concept, second.scheme]) expect(filters.textContent).not.toContain(value);
+  const remaining = links.map((link) => parseZoneVisit(link.getAttribute('href')!)!);
+  expect(remaining.map(({ selection }) => selection?.filters)).toEqual([
+    [genre, second],
+    [genre, tag],
+    [tag, second],
+  ]);
+  for (const target of remaining) {
+    expect(target.cursor).toBeUndefined();
+    expect(target.focus).toBe('works');
+    expect(target.locale).toBe(visit.locale);
+    expect(target.zoneId).toBe(zoneId);
+  }
+  expect(document.querySelector('[data-slot="next-page"]')).toBeNull();
+});
+
+test('an empty shortcut window keeps separate removal links for two saved tags', () => {
+  const second = { ...tag, scheme: genre.scheme };
+  const document = render({ ...page, classifications: [] }, { ...visit, selection: { filters: [tag, second] } });
+  const links = [...document.querySelectorAll('[data-zone-filters] [role="group"] a')];
+  expect(links.map((link) => link.textContent)).toEqual(['移除標籤篩選條件 1', '移除標籤篩選條件 2']);
+  expect(links.map((link) => parseZoneVisit(link.getAttribute('href')!)?.selection?.filters)).toEqual([
+    [second],
+    [tag],
+  ]);
 });
 
 test('a denied slot cannot advertise terms, row destinations or navigation from an old window', () => {
@@ -255,4 +298,73 @@ test('invalid evidence cannot turn a partial Book order into a successful chart 
   const empty = feedCard('new', []);
   expect(empty.querySelector('[data-page-read-state]')).toBeNull();
   expect(empty.querySelector('p')?.textContent).toBeTruthy();
+});
+
+test('a Books page with no eligible terms retires links and sample portals before a persisted return', async () => {
+  const scoped = receiveZonePage({ ...page, classifications: [] })!;
+  const first: ZoneVisit = { locale: 'zh-Hant', zoneId, target: { kind: 'route', route: '' } };
+  expect(bookPageContext(scoped, first)).toBeDefined();
+  const current = { ...visit, focus: 'works.' + work };
+  const context = bookPageContext(scoped, current)!;
+  const window = new Window({ url: 'https://example.org' + zoneVisitHref(current) });
+  const globals = { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true };
+  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  for (const [key, value] of Object.entries(globals)) {
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  }
+  const host = document.body.appendChild(document.createElement('div'));
+  const portal = document.body.appendChild(document.createElement('div'));
+  const { createRoot } = await import('react-dom/client');
+  const root = createRoot(host);
+  let reloads = 0;
+  Object.defineProperty(window.location, 'reload', { configurable: true, value: () => reloads++ });
+  // Happy-dom supplies the transition inputs. This covers the handler, not Chromium's cache eligibility.
+  const dispatch = (type: 'pagehide' | 'pageshow', persisted: boolean, isTrusted: boolean) => {
+    const event = new window.Event(type);
+    Object.defineProperties(event, { persisted: { value: persisted }, isTrusted: { value: isTrusted } });
+    window.dispatchEvent(event);
+  };
+  try {
+    await act(async () => {
+      root.render(
+        <BookPage context={context}>
+          <a href="/old-review">Old review</a>
+          {createPortal(<p>Old sample</p>, portal)}
+        </BookPage>,
+      );
+    });
+    act(() => {
+      dispatch('pagehide', false, true);
+      dispatch('pageshow', false, true);
+      dispatch('pagehide', true, false);
+      dispatch('pageshow', true, false);
+    });
+    expect(host.textContent).toContain('Old review');
+    expect(portal.textContent).toContain('Old sample');
+    expect(reloads).toBe(0);
+    act(() => {
+      dispatch('pagehide', true, true);
+      expect(host.querySelector('a[href="/old-review"]')).toBeNull();
+      expect(portal.textContent).toBe('');
+    });
+    expect(reloads).toBe(0);
+    act(() => dispatch('pageshow', true, true));
+    expect(reloads).toBe(1);
+    expect(host.textContent).not.toContain('Old review');
+    expect(portal.textContent).toBe('');
+    expect(host.querySelector('[data-slot="retry"]')?.getAttribute('href')).toBe(zoneVisitHref(current));
+
+    // A newly admitted page may show its own rows. The previously frozen children never reappear.
+    const fresh = bookPageContext(receiveZonePage({ ...page, classifications: [] })!, first)!;
+    await act(async () => root.render(<BookPage context={fresh}>Current books</BookPage>));
+    expect(host.textContent).toContain('Current books');
+    expect(portal.textContent).toBe('');
+  } finally {
+    await act(async () => root.unmount());
+    for (const [key, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    await window.happyDOM.close();
+  }
 });

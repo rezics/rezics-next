@@ -629,6 +629,8 @@
   "book_feed_completed": "完結",
   "book_feed_listed": "首次上架",
   "book_feed_started": "開始連載",
+  "book_filter_remove_genre": "移除類型篩選條件 {position}",
+  "book_filter_remove_tag": "移除標籤篩選條件 {position}",
   "book_reader_bookmarks": "段落書籤",
   "book_reader_bookmarks_device_only": "僅儲存在此裝置。",
   "book_reader_bookmarks_empty": "尚無段落書籤。",

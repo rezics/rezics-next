@@ -27,6 +27,28 @@ export const FivePanels: Story = {
       expect.stringContaining('year=2026&month=unallocated'),
     );
     await expect(canvas.getAllByText(m.library_insights_historical_unknown())[0]!).toBeVisible();
+
+    const year = within(canvas.getByRole('region', { name: m.library_insights_reported_year({ year: full.year }) }));
+    const about = year.getByText(m.rw_progress_about_counts(), { selector: 'details > summary' });
+    const precision = year.getByText(m.library_insights_precision());
+    const revision = year.getByText('year-8');
+    year.getByText(m.rw_progress_month_details(), { selector: 'summary' }).focus();
+    await userEvent.tab();
+    await expect(about).toHaveFocus();
+    await expect(precision).not.toBeVisible();
+    await userEvent.click(about);
+    await expect(precision).toBeVisible();
+
+    const exact = year.getByText(m.library_insights_exact_details(), { selector: 'details > summary' });
+    await userEvent.tab();
+    await expect(exact).toHaveFocus();
+    await expect(revision).not.toBeVisible();
+    await userEvent.click(exact);
+    await expect(revision).toBeVisible();
+    await userEvent.click(exact);
+    await expect(revision).not.toBeVisible();
+    await userEvent.click(about);
+    await expect(precision).not.toBeVisible();
   },
 };
 

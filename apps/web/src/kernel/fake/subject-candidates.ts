@@ -90,7 +90,11 @@ export function candidateFixture(
       property: { id: property, data_type: datatype },
       value: {
         type: 'value',
-        content: { time: '+1946-04-06T00:00:00Z', precision: 11, calendar: 'http://www.wikidata.org/entity/Q1985727' },
+        content: {
+          time: '+1946-04-06T00:00:00Z',
+          precision: 11,
+          calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
+        },
       },
       qualifiers: [],
       references: [

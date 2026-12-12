@@ -168,8 +168,9 @@ The curated reader uses its existing actions submenu and the dynamic reader uses
 
 Each Collection identity occurs once within navigation. A state Collection becomes a shortcut only by pinning.
 An unavailable pin keeps its position without a link. The directory owns pin management and pagination.
-Layout sits beside the directory actions unless the first page proves the directory is empty. A sparse
-continuation keeps layout and movement controls. Search remains in the shell.
+An empty first page puts the single admitted New collection action beside its guidance. A populated page
+or sparse continuation keeps creation and layout in the header. Search remains in the shell. Library list
+and preview requests use the FULL view, distinct from the Settings privacy inventory on the same endpoint.
 Each Collection row has one primary link named for its title. A chevron marks the destination. Sign-in rows
 also name the required action and carry the return address. Pin, copy and rule actions stay independent.
 [Saved queries](saved-query-directory.md) share the same window and pager as the ordinary directory rows.
