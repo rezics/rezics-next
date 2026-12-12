@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { createProfileEntryFixture, entryKey, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
 let f: NativeProfileFixture;
 beforeAll(async () => {
@@ -97,17 +98,25 @@ test('native entry DELETE returns receipt-bound undo headers and restore exposes
   expect(occupied.status).toBe(409);
   expect(await occupied.json()).toMatchObject({ code: 'library_entry_restore_occupied', effect_status: 'not_applied' });
 }, 120000);
-test('entry undo OpenAPI publishes both response headers and the closed restore contract', async () => {
-  const document = await Bun.file(new URL('../../../../contracts/openapi.json', import.meta.url)).json();
-  const deleted = document.paths['/v1/libraryEntries/{subjectId}'].delete;
-  expect(deleted.responses['204'].headers).toHaveProperty('Library-Entry-Deletion-Id');
-  expect(deleted.responses['204'].headers).toHaveProperty('Library-Entry-Deletion-Revision');
-  const restored = document.paths['/v1/libraryEntries/{subjectId}:restore'].post;
-  expect(restored['x-exposure']).toBe('gate:personal_library');
-  expect(restored['x-action']).toBe('library_entry:update');
-  const schema = restored.requestBody.content['application/json'].schema;
-  expect(schema.additionalProperties).toBe(false);
-  expect(Object.keys(schema.properties).sort()).toEqual(['deletionId', 'revision']);
-  for (const code of ['library_entry_restore_occupied', 'library_entry_restore_stale', 'library_entry_restore_expired'])
-    expect(JSON.stringify(restored.responses['409'])).toContain(code);
+test('entry undo OpenAPI publishes both response headers and the closed restore contract', () => {
+  const { paths } = committedOpenApi();
+  const headers = paths['/v1/libraryEntries/{subjectId}']?.delete?.responses?.[204]?.headers;
+  expect(headers).toHaveProperty('Library-Entry-Deletion-Id');
+  expect(headers).toHaveProperty('Library-Entry-Deletion-Revision');
+  const restored = paths['/v1/libraryEntries/{subjectId}:restore']?.post;
+  expect(restored).toMatchObject({ 'x-exposure': 'gate:personal_library', 'x-action': 'library_entry:update' });
+  const schema = restored?.requestBody?.content?.['application/json']?.schema;
+  expect(schema).toMatchObject({ additionalProperties: false });
+  expect(Object.keys((schema as { properties: object }).properties).sort()).toEqual(['deletionId', 'revision']);
+  expect(restored?.responses?.[409]?.content?.['application/problem+json']?.schema).toMatchObject({
+    properties: {
+      code: {
+        enum: expect.arrayContaining([
+          'library_entry_restore_occupied',
+          'library_entry_restore_stale',
+          'library_entry_restore_expired',
+        ]),
+      },
+    },
+  });
 });

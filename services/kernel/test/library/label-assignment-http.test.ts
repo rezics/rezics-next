@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { resolve } from 'node:path';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { createProfileEntryFixture, entryKey, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
 let f: NativeProfileFixture;
 beforeAll(async () => {
@@ -89,7 +89,7 @@ test('native label assignment HTTP publishes exact identity pages capacity error
   });
   expect(restoreFull.status).toBe(409);
   expect((await restoreFull.json()).code).toBe('library_label_restore_capacity');
-  const contract = await Bun.file(resolve(import.meta.dir, '../../../../contracts/openapi.json')).json();
+  const contract = committedOpenApi();
   for (const endpoint of [
     '/v1/libraryLabels/{id}:assign',
     '/v1/libraryLabels/{id}:unassign',
@@ -98,7 +98,7 @@ test('native label assignment HTTP publishes exact identity pages capacity error
     expect(contract.paths[endpoint]?.post).toBeDefined();
   expect(contract.paths['/v1/libraryLabelAssignments']?.get).toBeDefined();
   const headerNames = (endpoint: string, method: string) =>
-    Object.keys(contract.paths[endpoint][method].responses['200'].headers ?? {}).map((x) => x.toLowerCase());
+    Object.keys(contract.paths[endpoint]?.[method]?.responses?.[200]?.headers ?? {}).map((x) => x.toLowerCase());
   expect(headerNames('/v1/libraryLabels/{id}', 'delete')).toContain('library-label-revision');
   expect(headerNames('/v1/libraryLabels/{id}:unassign', 'post')).toContain('library-label-assignment-revision');
 }, 120000);

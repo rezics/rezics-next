@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { createKernel } from '../../src/http/kernel.ts';
 import { composeLibraryDomain } from '../../src/composition/library.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { releaseDigest } from '@rezics/definitions';
 import { compileCatalogue } from '@rezics/definitions/compile';
@@ -395,7 +395,7 @@ test('progress HTTP mounts each reading progress operation with its gate exposur
     expect((route.hooks?.detail as Record<string, unknown>)['x-exposure']).toBe('gate:reading_progress');
   }
 
-  const document = openApiDocument(app);
+  const document = committedOpenApi();
   const operations = Object.values(document.paths).flatMap((path) => Object.values(path));
   for (const operation of operations) {
     if (operationIds.includes(operation.operationId as string))

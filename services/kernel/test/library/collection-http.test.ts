@@ -7,7 +7,7 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { actionCatalogue } from '../../src/http/request.ts';
 import type { CollectionView, MemberView } from '../../src/library/collection-reads.ts';
 import { syncSubjectListing } from '../../src/library/listing.ts';
@@ -249,7 +249,7 @@ afterAll(async () => {
 });
 
 test('all Collection routes mount once and declare their exposure, actions and creation resource type in OpenAPI', () => {
-  const document = openApiDocument(app);
+  const document = committedOpenApi();
   const expected = {
     '/v1/collections': ['get', 'post'],
     '/v1/collections/{collectionId}': ['get', 'patch', 'delete', 'post'],
@@ -269,6 +269,12 @@ test('all Collection routes mount once and declare their exposure, actions and c
       expect(document.paths[url]?.[method]?.['x-exposure']).toBe('gate:collections');
     }
   expect(document.paths['/v1/collections']?.post?.['x-resource-types']).toEqual(['library.collection']);
+  expect(document.paths['/v1/subjects/{id}/collections']?.get?.parameters).toContainEqual(
+    expect.objectContaining({ in: 'path', name: 'id' }),
+  );
+  expect(
+    Object.keys(document.paths).filter((path) => path.startsWith('/v1/subjects/') && path.includes('{subjectId}')),
+  ).toEqual([]);
   expect(new Set(app.routes.map((route) => `${route.method} ${route.path}`)).size).toBe(app.routes.length);
   for (const action of scopes.slice(0, 4)) expect(actionCatalogue(app).has(action)).toBe(true);
 });
@@ -903,9 +909,13 @@ test('native Auth suspension rejects the old Collection bearer and sign-in witho
     }
     expect((await call(curatorBearer, 'POST', `/v1/collections/${ids[0]}/members`, { subjectId })).status).toBe(201);
     await syncSubjectListing({ pool: native.pool }, { subjectId, collectionId: ids[0]! });
-    expect((await (await call(null, 'GET', `/v1/subjects/${subjectId}/collections`)).json()).collections).toHaveLength(
-      1,
-    );
+    const listed = await call(null, 'GET', `/v1/subjects/${subjectId}/collections`);
+    expect(listed.status).toBe(200);
+    expect(await listed.json()).toEqual({
+      collections: [expect.objectContaining({ id: ids[0] })],
+      count: { value: 1, exact: true },
+      next: null,
+    });
     expect(
       (
         await call(rootBearer, 'POST', `/v1/accounts/${curator.accountId}:suspend`, {

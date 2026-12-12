@@ -4,7 +4,7 @@ import pg from 'pg';
 import { valueSchema, type Release } from '@rezics/definitions';
 import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { LINKS_CHANGED } from '../../src/semantic/events.ts';
@@ -245,7 +245,7 @@ test('one view-count read omits unproved public aggregates while its stored coun
   expect(access.readChecks).toEqual([
     { persona: 'reader', action: 'subject:read', resource: { route: workRoute, id: work } },
   ]);
-  expect(openApiDocument(kernel).paths['/v1/subjects/{id}/counts']!.get).toMatchObject({
+  expect(committedOpenApi().paths['/v1/subjects/{id}/counts']!.get).toMatchObject({
     operationId: 'subject.counts',
     'x-action': 'subject:read',
     security: [{ bearerAuth: [] }, {}],

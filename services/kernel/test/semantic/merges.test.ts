@@ -5,7 +5,7 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { createRealAccess, subjectIdentityEditor } from './real-access.ts';
 import { actionCatalogue } from '../../src/http/request.ts';
 import { createAccess } from '../../src/access/index.ts';
@@ -523,7 +523,7 @@ test('merging a survivor again repoints every redirect to the final survivor', a
 });
 
 test('the kernel contract documents merges and redirects', () => {
-  const paths = openApiDocument(kernel).paths;
+  const paths = committedOpenApi().paths;
   const operation = paths['/v1/subjects:merge']!.post!;
   expect(operation.operationId).toBe('subject.merge');
   expect(Object.keys(operation.responses!).sort()).toEqual(['202', '400', '401', '403', '404', '409', '422', '503']);
