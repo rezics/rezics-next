@@ -1,9 +1,7 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { DEFAULT_REQUEST_DEADLINE_MS, type CommandAuthorization } from '../../src/command/command.ts';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
 import { fullView } from '../../src/library/views.ts';
@@ -40,6 +38,7 @@ import { capture, openGrowthDatabase } from '../support/growth.ts';
 import { testRouteKey, TEST_REQUEST_DEADLINE_MS } from '../support/test-kernel.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
 const checkpointSql = readCheckpoint['~standard'].query.text;
 const permissionTimeSql = readPermissionTime['~standard'].query.text;
@@ -50,11 +49,8 @@ const sourceSql = readSources['~standard'].query.text;
 const identitySql = readSubjectIdentity['~standard'].query.text;
 const subjectSql = readSubject['~standard'].query.text;
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
+const { pool, admin, databaseUrl } = openSemanticTestDatabase(3);
 configureTestReceiptKeys(pool);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 3 });
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(87)]]) };
 const accounts = {
   owner: newId(randomInt(65536)),
@@ -86,10 +82,6 @@ beforeAll(async () => {
   const owner = await actor('owner');
   agent = (await ensureAccountAgent(pool, { account: owner.accountId, kind: 'person', name: 'Evidence owner' })).subject
     .id;
-});
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
 });
 
 async function actor(persona: keyof typeof accounts) {

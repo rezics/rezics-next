@@ -1,11 +1,9 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { runCommand, type CommandAuthorization } from '../../src/command/command.ts';
 import { createResourceCreationManifest } from '../../src/access/creation-manifest.ts';
 import { parentCreationAuthorization } from '../../src/access/parent-creation.ts';
-import { createPool } from '../../src/database/pool.ts';
 import { deadlineFor } from '../../src/request/deadline.ts';
 import { accessCommandAuthorization, type AccountActor, type Resource } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -25,12 +23,10 @@ import { createSubject, readSubject, updateSubjectIdentity } from '../../src/sem
 import type { KeyRing } from '../../src/tokens/seal.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
+const { pool, admin } = openSemanticTestDatabase();
 configureTestReceiptKeys(pool);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
 const route = 0x2345;
 const catalogueRoute = route + 32;
 const bookRoute = route + 16;
@@ -187,10 +183,6 @@ beforeAll(async () => {
   const context = { pool, deadline: deadlineFor(30_000) };
   owner = await access.authenticate(realAccess.bearer('owner'), context);
   other = await access.authenticate(realAccess.bearer('other'), context);
-});
-
-afterAll(async () => {
-  await Promise.all([pool.end(), admin.end()]);
 });
 
 test("an account's agent has a derived id in the account's partition and is created once", async () => {

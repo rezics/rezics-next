@@ -1,10 +1,8 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { releaseDigest } from '@rezics/definitions';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { CommandAuthorization } from '../../src/command/command.ts';
-import { createPool } from '../../src/database/pool.ts';
 import { accessCheck, type AccountActor, type Resource } from '../../src/request/access.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { accountAgentId, AccountAgentVerificationError } from '../../src/semantic/agents.ts';
@@ -17,12 +15,10 @@ import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import '../support/native-history-composition.ts';
 import { ACCOUNT_ROLE_BITS } from '../../src/history/contract/index.ts';
 import { bindCommandHistoryEvidence } from '../../src/history/application/index.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const url = process.env.DATABASE_URL;
-if (!url) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(url);
+const { pool, admin } = openSemanticTestDatabase();
 configureTestReceiptKeys(pool);
-const admin = new pg.Pool({ connectionString: url, max: 2 });
 const route = 0x3460;
 const accounts = { owner: newId(route), organization: newId(route), software: newId(route) };
 // Software agents may use a release that admits applications; the bundled catalogue does not yet include them.
@@ -92,10 +88,6 @@ beforeAll(async () => {
   await bootstrapRelease(pool, agentRelease);
   await realAccess.grant({ route: 0, id: GLOBAL_CONTEXT }, 'owner', 'subject:create');
   owner = await access.authenticate(realAccess.bearer('owner'), { pool: admin, deadline: requestDeadline() });
-});
-
-afterAll(async () => {
-  await Promise.all([pool.end(), admin.end()]);
 });
 
 test("an erased account's agent keeps no label, current or past, and a later ensure restores it", async () => {

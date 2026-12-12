@@ -1,10 +1,8 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
-import pg from 'pg';
 import '../support/native-history-composition.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
 import { IdempotencyConflictError } from '../../src/command/command.ts';
-import { createPool } from '../../src/database/pool.ts';
 import { accessCommandAuthorization, actorOf } from '../../src/request/access.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { itemFacts, relationSlotId, resolveItem as resolve, SubjectInputError } from '../../src/semantic/item.ts';
@@ -27,16 +25,10 @@ import {
 } from '../../src/semantic/subject.ts';
 import { createRealAccess } from './real-access.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const projection = linkProjection(pool);
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
-});
 
 const routeKey = new Uint8Array(32).fill(7);
 const accountId = newId(0xbeef);

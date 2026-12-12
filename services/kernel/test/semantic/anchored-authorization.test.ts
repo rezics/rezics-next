@@ -1,11 +1,10 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
-import pg, { type QueryConfig } from 'pg';
+import type { QueryConfig } from 'pg';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createAccess, type AccessConfig } from '../../src/access/index.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { batchRoute } from '../../src/semantic/bulk.ts';
@@ -13,12 +12,9 @@ import { subjectTarget } from '../../src/semantic/subject.ts';
 import type { Access, Resource } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 3 });
+const { pool, admin } = openSemanticTestDatabase(3);
 const trackedActions = [
   'subject:create',
   'subject:batch_write',
@@ -137,11 +133,6 @@ beforeAll(async () => {
     );
   }
 }, 60_000);
-
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
-});
 
 const key = () => randomUUID();
 const header = (idempotencyKey: string) => JSON.stringify(idempotencyKey);
