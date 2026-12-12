@@ -1,3 +1,4 @@
+import { isGameDestinationProperty } from '@rezics/definitions/contract';
 import { useContext, type ReactNode } from 'react';
 import { ReadingOverviewContext } from './reading-overview';
 import { ReadingDate } from './reading-date';
@@ -90,6 +91,13 @@ export function inlineValue(
     const name = languageName(content, options.locale);
     return name === undefined ? null : <span>{name}</span>;
   }
+  // Game URLs stay inspectable in drafts and evidence. Only the current holder can offer navigation.
+  if (isGameDestinationProperty(property.id))
+    return (
+      <bdi dir="ltr" className="break-all">
+        {content}
+      </bdi>
+    );
   return property.data_type === 'url' ? <ExternalValue value={content} /> : <span>{content}</span>;
 }
 

@@ -30,7 +30,8 @@ test('the bundled software profiles keep release identity, precise targets and v
   expect(properties[current]!.relation).toBeUndefined();
   expect(properties[version]).toMatchObject({ datatype: 'string', multivalued: false });
   expect(properties[license]).toMatchObject({ datatype: 'string', multivalued: true });
-  for (const id of [membership, current, version, license]) {
+  expect(types['wd:Q20631656']!.properties).toContain(version);
+  for (const id of [membership, current, license]) {
     expect(types['wd:Q20631656']!.properties).not.toContain(id);
   }
 });

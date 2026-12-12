@@ -375,6 +375,18 @@ export const gameReleases = releaseSpecs.map((spec, index) => {
   item.aliases = { en: [spec.name] };
   return item;
 });
+// Synthetic destinations belong to their individual holders. No work URL supplies a release download.
+primary.statements['rezics:gamePlayUrl'] = [
+  gameStatement('rezics:gamePlayUrl', 'https://play.north-quay.example/harbour'),
+];
+gameReleases[0]!.statements['schema:softwareVersion'] = [gameStatement('schema:softwareVersion', '1.0')];
+gameReleases[0]!.statements['schema:downloadUrl'] = [
+  gameStatement('schema:downloadUrl', 'https://files.north-quay.example/harbour/pc/1.0'),
+];
+gameReleases[1]!.statements['schema:softwareVersion'] = [gameStatement('schema:softwareVersion', '1.2')];
+gameReleases[1]!.statements['rezics:gameStoreUrl'] = [
+  gameStatement('rezics:gameStoreUrl', 'https://store.north-quay.example/harbour/card'),
+];
 const sparse = subject(2, 'schema:VideoGame', gameSparse.label);
 export const gameSubjects = [
   primary,

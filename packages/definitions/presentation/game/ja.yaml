@@ -3,6 +3,9 @@ types:
   wd:Q20631656: 'リリース'
   wd:Q209163: '追加コンテンツ'
 properties:
+  rezics:gamePlayUrl: 'ブラウザーで遊べるURL'
+  schema:downloadUrl: 'ダウンロードURL'
+  rezics:gameStoreUrl: 'ストアURL'
   rezics:gameMinimumSystemRequirements: "最低動作環境"
   rezics:gameRecommendedSystemRequirements: "推奨動作環境"
   rezics:gameRequirementOperatingSystem: "オペレーティングシステム"
@@ -102,6 +105,9 @@ libraryProfiles:
       digital:
         owned: '所持'
 propertyDescriptions:
+  rezics:gamePlayUrl: 'このゲームをブラウザーで遊べるHTTPSページ。'
+  schema:downloadUrl: 'このゲームまたはこの版を入手できるHTTPSリンク。'
+  rezics:gameStoreUrl: 'このゲームまたはこの版のストアのHTTPSページ。'
   schema:gamePlatform: 'ゲームやリリースが動作する機種を示す概念。言語の修飾子で機種と言語の対応を保持できます。'
   schema:gtin: 'リリースのGTIN。区切り記号なしの8、12、13、14桁の数字で記録します。'
   wdt:P2899: 'リリースの年齢区分に対応する最低年齢。年（wd:Q577）単位の0以上の整数の数量です。'

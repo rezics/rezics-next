@@ -3,6 +3,9 @@ types:
   wd:Q20631656: '릴리스'
   wd:Q209163: '추가 콘텐츠'
 properties:
+  rezics:gamePlayUrl: '브라우저 플레이 URL'
+  schema:downloadUrl: '다운로드 URL'
+  rezics:gameStoreUrl: '스토어 URL'
   rezics:gameMinimumSystemRequirements: "최소 시스템 요구 사항"
   rezics:gameRecommendedSystemRequirements: "권장 시스템 요구 사항"
   rezics:gameRequirementOperatingSystem: "운영 체제"
@@ -102,6 +105,9 @@ libraryProfiles:
       digital:
         owned: '소장'
 propertyDescriptions:
+  rezics:gamePlayUrl: '브라우저에서 이 게임을 플레이할 수 있는 HTTPS 페이지입니다.'
+  schema:downloadUrl: '이 게임 또는 해당 출시 버전을 받을 수 있는 HTTPS 링크입니다.'
+  rezics:gameStoreUrl: '이 게임 또는 해당 출시 버전의 HTTPS 스토어 페이지입니다.'
   schema:gamePlatform: '게임이나 출시판이 실행되는 플랫폼 개념입니다. 언어 한정자로 플랫폼과 언어의 연결을 보존할 수 있습니다.'
   schema:gtin: '출시판의 GTIN입니다. 구분 기호 없는 8, 12, 13 또는 14자리 숫자를 사용합니다.'
   wdt:P2899: '출시판 등급에 따른 최소 연령입니다. 년(wd:Q577) 단위의 0 이상 정수 수량입니다.'

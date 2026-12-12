@@ -38,20 +38,22 @@ function GameShowcase({
   artwork = 'show',
 }: {
   state?: GameShowcaseState;
-  entry?: 'work' | 'release' | 'short';
+  entry?: 'work' | 'release' | 'download' | 'short';
   view?: View;
   artwork?: 'show' | 'blur';
 }) {
   const locale = getLocale();
 
   const id =
-    entry === 'release'
-      ? gameReleases[1]!.id
-      : entry === 'short'
-        ? gameRelated[0]!.id
-        : state === 'sparse'
-          ? gameSparse.id
-          : game.id;
+    entry === 'download'
+      ? gameReleases[0]!.id
+      : entry === 'release'
+        ? gameReleases[1]!.id
+        : entry === 'short'
+          ? gameRelated[0]!.id
+          : state === 'sparse'
+            ? gameSparse.id
+            : game.id;
   const summary = gameSummary(id, locale);
   const address = subjectHref({ id, label: summary.label.value }, locale);
   const signedIn = state !== 'sparse';
@@ -284,6 +286,20 @@ export const Gallery: Story = { args: { view: 'gallery' } };
 export const GalleryFailure: Story = { args: { view: 'gallery', state: 'gallery-failure' } };
 export const Requirements: Story = { args: { view: 'requirements' } };
 export const SparseReleaseRequirements: Story = { args: { entry: 'release', view: 'requirements' } };
+export const DownloadRelease: Story = {
+  args: { entry: 'download' },
+  play: async ({ canvasElement }) => {
+    const link = await within(canvasElement).findByRole(
+      'link',
+      { name: /files\.north-quay\.example/ },
+      { timeout: 15_000 },
+    );
+    await expect(link).toHaveAttribute('href', 'https://files.north-quay.example/harbour/pc/1.0');
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveTextContent(m.game_reader_external_download());
+    await expect(link.closest('[data-slot="game-external-links"]')).toHaveTextContent('1.0');
+  },
+};
 export const ExactReleaseReturn: Story = {
   args: { entry: 'release' },
   parameters: {

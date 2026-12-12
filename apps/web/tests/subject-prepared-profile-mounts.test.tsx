@@ -407,3 +407,78 @@ test.each(
     }
   },
 );
+
+test('a VN work and its exact release promote only their own destinations and retire on reader replacement', async () => {
+  const fixture = gameExample('visual-novel');
+  const { publicRead, release } = fixture;
+  const work = publicRead.subject;
+  const credit = work.statements['wdt:P178']![0]!;
+  const play = 'https://play.example:8443/novel?locale=ja#start';
+  const download = 'https://files.example/release-1.4';
+  const fact = (id: string, content: string, n: number): typeof credit => ({
+    ...credit,
+    id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+    property: { id, data_type: id === 'schema:softwareVersion' ? 'string' : 'url' },
+    value: { type: 'value', content },
+    qualifiers: [],
+  });
+  work.statements['rezics:gamePlayUrl'] = [fact('rezics:gamePlayUrl', play, 10)];
+  work.statements['schema:url'] = [fact('schema:url', 'https://home.example/', 11)];
+  const page = pageFor(publicRead, release, fixture.first);
+  const mounted = await mount(page);
+  const links = () => mounted.host.querySelector('[data-slot="game-external-links"]');
+  try {
+    const action = links()!.querySelector<HTMLAnchorElement>('a')!;
+    expect(action.href).toBe(play);
+    expect(action.textContent).toContain(m.game_reader_external_play());
+    expect(action.textContent).toContain('play.example:8443');
+    expect(links()!.textContent).not.toContain('home.example');
+    expect(action.target).toBe('_blank');
+    expect(action.rel).toContain('noopener');
+    expect(action.rel).toContain('noreferrer');
+    expect(mounted.host.querySelectorAll(`a[href="${play}"]`)).toHaveLength(1);
+    const editions = await mounted.disclose(m.subject_editions());
+    await mounted.click(m.game_reader_inspect());
+    const inspection = mounted.host.querySelector('[data-slot="game-edition-inspection"]')!;
+    action.focus();
+    action.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    await settle(() => {
+      action.dispatchEvent(new MouseEvent('click', { detail: 0, cancelable: true, bubbles: true }));
+      action.blur();
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(document.activeElement).toBe(action);
+    expect(editions.open && inspection.isConnected).toBe(true);
+
+    const exact: SubjectRead = {
+      ...publicRead,
+      subject: {
+        ...work,
+        id: fixture.first.links[0]!.subject,
+        type: 'wd:Q20631656',
+        labels: { en: 'Festival edition' },
+        statements: {
+          'schema:softwareVersion': [fact('schema:softwareVersion', '1.4', 12)],
+          'schema:downloadUrl': [fact('schema:downloadUrl', download, 13)],
+          'rezics:gameStoreUrl': [fact('rezics:gameStoreUrl', 'https://shop.example/festival', 14)],
+        },
+      },
+    };
+    const edition = pageFor(exact, release);
+    await mounted.render(defaultReader, edition);
+    expect(links()!.textContent).toContain('1.4');
+    expect(links()!.textContent).toContain(m.game_reader_external_download());
+    expect(links()!.textContent).toContain(m.game_reader_external_store());
+    expect(links()!.textContent).toContain('example.test');
+    expect(links()!.querySelector(`a[href="${download}"]`)).not.toBeNull();
+    expect(links()!.querySelector(`a[href="${play}"]`)).toBeNull();
+    await settle(() =>
+      mounted.client.setQueryData(['session'], { state: 'signed-in', subject: 'other', csrfToken: 'changed' }),
+    );
+    expect(links()).toBeNull();
+    await mounted.render(defaultReader, edition);
+    expect(links()).toBeNull();
+  } finally {
+    await mounted.close();
+  }
+});
