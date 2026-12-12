@@ -67,7 +67,6 @@ import { ZoneReaderPath } from './reader-path';
 import { readingComponents, readingSections, ZoneReadingSections } from './reading-sections';
 import { zoneNavigationDestinations } from './navigation';
 import { PageSectionLinkContext } from '../features/pages/layout';
-import { CatalogueContextExpected } from '../features/pages/catalogue-list-context/secondary';
 import type { ZoneSubjectRouteData } from './zone-subject-route-data';
 
 export { zonePageTitle, zoneRouteHeading } from './zone-title';
@@ -644,23 +643,21 @@ export function ZoneComposedPage({
       <ZonePageSurface zone={page.zone} document={document}>
         {(merged) => {
           const content = (
-            <CatalogueContextExpected.Provider value={false}>
-              <ZoneGeoClusterContext.Provider value={clusterScope}>
-                <RoutePage
-                  page={{ ...page, route, document: merged, reads: slots.reads } as unknown as RoutePageData}
-                  locale={visit.locale}
-                  heading={zonePageHeading(page, visit)}
-                  messages={subjectPageMessages(visit.locale)}
-                  link={link ?? memberLink}
-                  currentHref={slots.currentHref}
-                  {...(components ? { components } : {})}
-                  {...(listHref ? { listHref } : {})}
-                  memberHref={memberHref}
-                  renderJsonLd={false}
-                  {...(nonce !== undefined ? { nonce } : {})}
-                />
-              </ZoneGeoClusterContext.Provider>
-            </CatalogueContextExpected.Provider>
+            <ZoneGeoClusterContext.Provider value={clusterScope}>
+              <RoutePage
+                page={{ ...page, route, document: merged, reads: slots.reads } as unknown as RoutePageData}
+                locale={visit.locale}
+                heading={zonePageHeading(page, visit)}
+                messages={subjectPageMessages(visit.locale)}
+                link={link ?? memberLink}
+                currentHref={slots.currentHref}
+                {...(components ? { components } : {})}
+                {...(listHref ? { listHref } : {})}
+                memberHref={memberHref}
+                renderJsonLd={false}
+                {...(nonce !== undefined ? { nonce } : {})}
+              />
+            </ZoneGeoClusterContext.Provider>
           );
           if (books) return <BookPage context={books}>{content}</BookPage>;
           if (reading && (sections.length || slots.readableLists.size))
