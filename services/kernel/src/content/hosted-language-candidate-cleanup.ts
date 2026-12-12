@@ -49,14 +49,14 @@ export async function cleanupHostedLanguageCandidate(
   if (deletedRows < limit) {
     const members = await client.query(
       `WITH page AS MATERIALIZED (
-         SELECT thread_id,post_id,target_revision_id,body_sha256,occurrence_id
+         SELECT source_key,document_id,target_revision_id,body_sha256,occurrence_id
          FROM content.hosted_publication_language_target
          WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3
-         ORDER BY thread_id,post_id,target_revision_id,body_sha256,occurrence_id LIMIT $4
+         ORDER BY source_key,document_id,target_revision_id,body_sha256,occurrence_id LIMIT $4
        ) DELETE FROM content.hosted_publication_language_target t USING page p
        WHERE t.route=$1 AND t.catalogue_id=$2 AND t.stage_id=$3
-         AND (t.thread_id,t.post_id,t.target_revision_id,t.body_sha256,t.occurrence_id)=
-             (p.thread_id,p.post_id,p.target_revision_id,p.body_sha256,p.occurrence_id)
+         AND (t.source_key,t.document_id,t.target_revision_id,t.body_sha256,t.occurrence_id)=
+             (p.source_key,p.document_id,p.target_revision_id,p.body_sha256,p.occurrence_id)
        RETURNING t.occurrence_id`,
       [...identity, limit - deletedRows],
     );

@@ -21,6 +21,12 @@ import type {
   HostedDependencies,
   OrderedHostedPlacement,
 } from './hosted-chapters-model.ts';
+import {
+  readStagedTarget,
+  stagedTargetFields,
+  type StagedTargetIdentity,
+} from './hosted-publication-staging-target.ts';
+import { sameHostedTarget, hostedTargetKey, validateHostedTarget } from './hosted-target.ts';
 import { HostedPublicationStagingConflictError } from './hosted-publication-staging-model.ts';
 
 type Cursor = Readonly<{
@@ -77,24 +83,28 @@ export async function prepareHostedPublicationLanguageTargets(
           rows: [] as HostedLanguageSnapshotRow[],
         };
       const candidates = (
-        await tx.query<{
-          source_order: string;
-          occurrence_id: string;
-          body_languages: HostedChapterLanguages;
-          source_revision_id: string;
-        }>(
-          `SELECT candidate.source_order::text,candidate.occurrence_id,candidate.body_languages,stage.source_revision_id
+        await tx.query<
+          StagedTargetIdentity & {
+            source_order: string;
+            occurrence_id: string;
+            body_languages: HostedChapterLanguages;
+            source_revision_id: string;
+          }
+        >(
+          `SELECT candidate.source_order::text,candidate.occurrence_id,candidate.body_languages,stage.source_revision_id,
+           candidate.source_key,candidate.document_id,candidate.target_revision_id,encode(candidate.body_sha256,'hex') AS sha256
          FROM content.hosted_publication_staging_candidate candidate
          JOIN content.hosted_publication_staging stage USING(route,catalogue_id,stage_id)
        WHERE candidate.route=$1 AND candidate.catalogue_id=$2 AND candidate.stage_id=$3 AND candidate.body_languages IS NOT NULL
-         AND (candidate.source_order>$4::bigint OR ($5::boolean AND candidate.source_order=$4::bigint))
+         AND candidate.source_order >= $4::bigint
        ORDER BY candidate.source_order LIMIT 21`,
           [
             routeOf(locator.catalogueId),
             locator.catalogueId,
             locator.stageId,
-            expected.afterSourceOrder,
-            expected.afterLanguage !== null,
+            expected.afterLanguage !== null
+              ? expected.afterSourceOrder
+              : (BigInt(expected.afterSourceOrder) + 1n).toString(),
           ],
         )
       ).rows;
@@ -125,8 +135,16 @@ export async function prepareHostedPublicationLanguageTargets(
         const canonical = await readVersionedHostedPlacement(tx, version, candidate.occurrence_id);
         if (canonical?.kind !== 'chapter')
           throw new HostedPublicationStagingConflictError('The declared default chapter is unavailable');
+        validateHostedTarget(canonical.target, locator.catalogueId);
+        if (
+          !sameHostedTarget(canonical.target, readStagedTarget(locator.catalogueId, candidate)) ||
+          canonical.bodyLanguages?.version !== candidate.body_languages.version ||
+          canonical.bodyLanguages.defaultLanguage !== candidate.body_languages.defaultLanguage
+        )
+          throw new HostedPublicationStagingConflictError('The staged language source changed');
         for (const row of admitted) {
           if (row.title === null || row.target === null) continue;
+          validateHostedTarget(row.target, locator.catalogueId);
           const isDefault = row.language === candidate.body_languages.defaultLanguage;
           const selected = isDefault ? { title: canonical.title, target: canonical.target } : row;
           snapshots.push({
@@ -175,7 +193,12 @@ export async function prepareHostedPublicationLanguageTargets(
   let observations: readonly HostedChapterAttachmentObservation[] = [];
   let unavailable = false;
   try {
-    observations = await observeHostedChapterAttachments(deps, plan.placements, { actor, deadline });
+    observations = await observeHostedChapterAttachments(
+      deps,
+      plan.placements,
+      { actor, deadline },
+      locator.catalogueId,
+    );
   } catch (error) {
     if (!(error instanceof ContentNotFoundError)) throw error;
     unavailable = true;
@@ -211,6 +234,19 @@ export async function applyHostedPublicationLanguageTargets(
   if (current.complete) return { changed: false, complete: true, processed: 0 };
   if (preparation.unavailable)
     throw new HostedPublicationStagingConflictError('A selected language source is unavailable');
+  for (const row of preparation.rows) validateHostedTarget(row.target, locator.catalogueId);
+  const expected = new Set(
+    preparation.members.map(({ target }) => {
+      validateHostedTarget(target, locator.catalogueId);
+      return hostedTargetKey(target);
+    }),
+  );
+  for (const { target } of preparation.observations) {
+    validateHostedTarget(target, locator.catalogueId);
+    if (!expected.delete(hostedTargetKey(target)))
+      throw new HostedPublicationStagingConflictError('Unexpected language target observation');
+  }
+  if (expected.size) throw new HostedPublicationStagingConflictError('Missing language target observation');
   await createHostedLanguageNamespace(tx, locator.catalogueId, locator.stageId, locator.stageId);
   if (preparation.rows.length)
     await appendHostedLanguageNamespaceRows(tx, locator.catalogueId, locator.stageId, preparation.rows);
@@ -219,19 +255,16 @@ export async function applyHostedPublicationLanguageTargets(
   if (preparation.members.length)
     await tx.query(
       `INSERT INTO content.hosted_publication_language_target
-       (route,catalogue_id,stage_id,thread_id,post_id,target_revision_id,body_sha256,occurrence_id)
-     SELECT $1,$2,$3,x.thread_id,x.post_id,x.revision_id,decode(x.sha256,'hex'),x.occurrence_id
-     FROM jsonb_to_recordset($4::jsonb) AS x(thread_id uuid,post_id uuid,revision_id uuid,sha256 text,occurrence_id uuid)
+       (route,catalogue_id,stage_id,source_key,document_id,target_revision_id,body_sha256,occurrence_id)
+     SELECT $1,$2,$3,x.source_key,x.document_id,x.target_revision_id,decode(x.sha256,'hex'),x.occurrence_id
+     FROM jsonb_to_recordset($4::jsonb) AS x(source_key text,document_id uuid,target_revision_id uuid,sha256 text,occurrence_id uuid)
      ON CONFLICT DO NOTHING`,
       [
         ...values,
         JSON.stringify(
           preparation.members.map(({ occurrenceId, target }) => ({
             occurrence_id: occurrenceId,
-            thread_id: target.threadId,
-            post_id: target.postId,
-            revision_id: target.revisionId,
-            sha256: target.sha256,
+            ...stagedTargetFields(target),
           })),
         ),
       ],
