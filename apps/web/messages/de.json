@@ -12360,6 +12360,8 @@
   "rwfieldwhy_open": "Diesen Wert in den aktuellen Quellen ansehen",
   "rwfieldwhy_return": "Zurück zur Wertprüfung",
   "rwfieldwhy_unavailable": "Dieser Wert hat sich geändert oder ist in dieser Ansicht nicht verfügbar. Unten stehen die aktuellen Quellen.",
+  "rwgeoarea_missing": "Diese Ergebnisse enthalten die ausgewählte Version der Ortsangabe nicht.",
+  "rwgeoarea_sources": "Quellen für {place}",
   "rwgeoentry_another": "Anderen Vorschlag prüfen",
   "rwgeoentry_proposal": "Vorgeschlagene Ortsdaten",
   "rwgraphfact_back": "Zurück zu Aussage {number}",
