@@ -137,6 +137,25 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
                   request.revisionId === revisionA
                     ? [
                         {
+                          documentId: '0192f3a0-6c1e-7b2a-9d4e-000000000076',
+                          revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000077',
+                          title: 'Workshop notes on promises, consequences and the closing scene',
+                          sha256: 'c'.repeat(64),
+                          references: [],
+                          copiedFromTarget: true,
+                        },
+                        {
+                          documentId: '0192f3a0-6c1e-7b2a-9d4e-000000000078',
+                          revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000079',
+                          title: 'Workshop notes on promises, consequences and the closing scene',
+                          sha256: 'd'.repeat(64),
+                          references: [
+                            { referenceId: 'opening-note', role: 'cites', sourceBlockId: 'first-reading' },
+                            { referenceId: 'closing-example', role: 'uses', sourceBlockId: 'last-reading' },
+                          ],
+                          copiedFromTarget: true,
+                        },
+                        {
                           documentId: '0192f3a0-6c1e-7b2a-9d4e-000000000080',
                           revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000081',
                           title: 'The promise in the next scene',
@@ -473,5 +492,36 @@ export const ExactBacklinks: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_backlinks_search() }));
     await expect(await canvas.findByRole('link', { name: 'The promise in the next scene' })).toBeVisible();
     await expect(canvas.getByText(m.knowledge_backlinks_source_current())).toBeVisible();
+    const chooser = canvas.getByRole('combobox', { name: m.rwkbsource_filter() });
+    const repeated = 'Workshop notes on promises, consequences and the closing scene';
+    const duplicates = canvas.getAllByRole('link', { name: repeated });
+    await expect(duplicates).toHaveLength(2);
+    await expect(duplicates[0]).toHaveAccessibleDescription(/000000000076/);
+    await expect(duplicates[1]).toHaveAccessibleDescription(/000000000078/);
+    const repairs = () => canvas.getAllByRole('link', { name: m.knowledge_reference_repair_action() });
+    await expect(repairs()).toHaveLength(3);
+    const selected = repairs()[1]!;
+    const destination = selected.getAttribute('href');
+    await expect(destination).toContain('/documents/0192f3a0-6c1e-7b2a-9d4e-000000000078?referenceRepair=');
+    await selectSharedOption(chooser, m.rwkbsource_copies());
+    await expect(canvas.queryByRole('link', { name: 'The promise in the next scene' })).not.toBeInTheDocument();
+    await expect(repairs()).toHaveLength(2);
+    await selectSharedOption(chooser, m.knowledge_reference_role_uses());
+    await expect(canvas.getAllByRole('link', { name: repeated })).toHaveLength(1);
+    await expect(repairs()).toHaveLength(1);
+    await expect(repairs()[0]).toHaveAttribute('href', destination);
+    await expect(repairs()[0]).toHaveAccessibleDescription(/closing-example/);
+    await userEvent.click(canvas.getByRole('button', { name: m.rwkbsource_first() }));
+    await expect(selected).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    await expect(chooser).toHaveFocus();
+    await expect(chooser).toHaveTextContent(m.knowledge_reference_role_uses());
+    await userEvent.tab();
+    await userEvent.keyboard('{Enter}');
+    await expect(selected).toHaveFocus();
+    await userEvent.click(canvas.getByRole('button', { name: m.rwkbsource_return() }));
+    await expect(chooser).toHaveFocus();
+    await selectSharedOption(chooser, m.rwkbsource_all());
+    await expect(repairs()).toHaveLength(3);
   },
 };
