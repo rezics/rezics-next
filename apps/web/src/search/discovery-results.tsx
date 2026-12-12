@@ -5,7 +5,8 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import { subjectHref, type SubjectHrefInput } from '../subject/subject-href';
-import { displayRating } from '../features/pages/subject-ratings';
+import { displayRating } from '../ratings/question-contract';
+import { PersonalRating, readerStateText } from '../shell/reader-facts';
 import { MatchEvidenceView, ResultRow, localizedLabel } from './results';
 import {
   discoveryKey,
@@ -58,24 +59,6 @@ function OmittedKindsNotice({
   );
 }
 
-function stateText(state: string, locale: string) {
-  const options = messageOptions(locale);
-  switch (state) {
-    case 'planned':
-      return m.library_state_planned({}, options);
-    case 'in_progress':
-      return m.library_state_in_progress({}, options);
-    case 'completed':
-      return m.library_state_completed({}, options);
-    case 'paused':
-      return m.library_state_paused({}, options);
-    case 'dropped':
-      return m.library_state_dropped({}, options);
-    default:
-      return null;
-  }
-}
-
 function ViewerFactsRow({
   row,
   question,
@@ -85,28 +68,17 @@ function ViewerFactsRow({
   question: DiscoveryViewerQuestion | null;
   locale: string;
 }) {
-  const options = messageOptions(locale);
-  const labels: string[] = [];
-  const state = row.entry.state === 'present' ? stateText(row.entry.entryState ?? '', locale) : null;
-  if (state) labels.push(state);
-  if (row.vote.state === 'present' && question)
-    labels.push(
-      m.subject_ratings_yours(
-        {
-          score: new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
-            displayRating(row.vote.units, question.scale),
-          ),
-        },
-        options,
-      ),
-    );
-  if (labels.length === 0) return null;
+  const state = row.entry.state === 'present' ? readerStateText(row.entry.entryState ?? '', locale) : null;
+  const score = row.vote.state === 'present' && question ? displayRating(row.vote.units, question.scale) : null;
+  if (!state && score === null) return null;
   return (
     <div
       data-slot="discovery-viewer-facts"
       className="ms-4 min-w-0 text-sm wrap-anywhere text-muted-foreground sm:ms-6"
     >
-      {labels.join(' · ')}
+      {state}
+      {state && score !== null ? ' · ' : null}
+      {score !== null ? <PersonalRating score={score} locale={locale} /> : null}
     </div>
   );
 }

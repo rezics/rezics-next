@@ -1,4 +1,4 @@
-import { m } from '../paraglide/messages.js';
+import { PersonalRating } from '../shell/reader-facts';
 import { displayRating } from '../ratings/question-contract';
 import { QUESTION } from '../ratings/question-ids';
 import type { KernelClient } from '@rezics/client';
@@ -25,12 +25,6 @@ const displayScale = (question: LibraryScoreQuestion | { scale: { min: number; m
   'scale' in question
     ? question.scale
     : { min: question.minimumUnits, max: question.maximumUnits, displayStep: question.stepUnits };
-
-export function formatOwnScore(units: number, question: Parameters<typeof displayScale>[0], locale: string): string {
-  return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
-    displayRating(units, displayScale(question)),
-  );
-}
 
 export function ownScoreUnits(input: {
   subjectId: string;
@@ -80,18 +74,13 @@ export function LibraryOwnScore({
     ...(scoreQuestion === undefined ? {} : { scoreQuestion }),
     ...(viewerFacts === undefined ? {} : { viewerFacts }),
   });
-  if (!own) return null;
+  if (!own || own.units === null) return null;
   const meaning = own.question.meaning;
   const title = meaning?.trim() ? meaning : undefined;
   return (
-    <p className="text-sm text-muted-foreground" data-library-own-score="" title={title}>
+    <span className="text-sm text-muted-foreground" data-library-own-score="" title={title}>
       {title ? <span className="sr-only">{title}: </span> : null}
-      {own.units === null
-        ? m.subject_rating_control_unrated({}, { locale: locale as never })
-        : m.subject_ratings_yours(
-            { score: formatOwnScore(own.units, own.question, locale) },
-            { locale: locale as never },
-          )}
-    </p>
+      <PersonalRating score={displayRating(own.units, displayScale(own.question))} locale={locale} />
+    </span>
   );
 }
