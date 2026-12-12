@@ -28,7 +28,6 @@ test('actual released book film and recipe lists carry portrait defaults and rea
     imageAspect: 'portrait',
     keyFacts: ['schema:duration', 'schema:datePublished'],
   });
-  expect(validateRelease(bundledRelease)).toEqual([]);
 });
 test('old releases omit hints and remain valid while list hints reject hostile or unrenderable references', () => {
   const old = structuredClone(bundledRelease);

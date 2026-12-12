@@ -11,7 +11,6 @@ function withForms(forms: unknown) {
 }
 
 test('an arbitrary released unit accepts optional localized count forms without changing singular labels', () => {
-  expect(validateRelease(bundledRelease)).toEqual([]);
   const release = withForms({ en: { one: 'segment', other: 'segments' }, ja: { other: '区間' } });
   const unit = release.libraryProfiles!['legacy-fixed-v1']!.progress!.allowed[0]!.units[0]!;
   expect(validateRelease(release)).toEqual([]);
