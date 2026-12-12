@@ -1,11 +1,11 @@
 import type { RealmThreadTagPage } from '@rezics/client';
 import { ListRow } from '@rezics/ui/list-row';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { ArrowRight, ChevronsLeft, Hash } from 'lucide-react';
+import { ArrowRight, ChevronsLeft, Hash, Search } from 'lucide-react';
 import { useId } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { useTagFilter } from './tag-filter';
+import { useTagLookup } from './tag-concept-lookup';
 import { selectTag, tagsHref, type RealmTagAddress } from './tag-address';
 
 export const tagPaging = cn(
@@ -13,20 +13,24 @@ export const tagPaging = cn(
   'h-auto min-h-11 max-w-full scroll-my-28 py-2 whitespace-normal',
 );
 
-export function TagDirectory({
-  page,
-  path,
-  address,
-  locale,
-}: {
+type DirectoryProps = {
   page: RealmThreadTagPage;
   path: string;
   address: RealmTagAddress;
   locale: string;
-}) {
+  current: () => boolean;
+};
+
+export function TagDirectory(props: DirectoryProps) {
+  const windowKey = JSON.stringify([props.page.realmId, props.locale, tagsHref(props.path, props.address)]);
+  return <DirectoryWindow key={windowKey} {...props} />;
+}
+
+function DirectoryWindow({ page, path, address, locale, current }: DirectoryProps) {
   const heading = useId();
+  const scope = useId();
   const numbers = new Intl.NumberFormat(locale);
-  const { matches, control } = useTagFilter(page.tags, (tag) => tag.name, m.realm_tags_filter_names(), locale);
+  const { matches, control, enabled, pending, status, choices, find } = useTagLookup(page, locale, current);
   const { tagCursor, ...requested } = address;
   const selection = page.selection ? requested : {};
   return (
@@ -43,10 +47,68 @@ export function TagDirectory({
         </h2>
         <p className="text-sm leading-relaxed text-muted-foreground">{m.rw_discover_tags()}</p>
       </div>
-      {control}
+      <div className="min-w-0 space-y-2">
+        <form
+          className="flex max-w-2xl flex-wrap items-start gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void find();
+          }}
+        >
+          {control}
+          <Button
+            variant="outline"
+            type="submit"
+            disabled={!enabled || pending}
+            focusableWhenDisabled={pending}
+            aria-describedby={enabled ? scope : undefined}
+            className="h-auto min-h-11 max-w-full grow scroll-my-28 py-2 whitespace-normal wrap-anywhere @min-[30rem]/tags:grow-0"
+          >
+            <Search aria-hidden="true" className="size-4" />
+            {m.rwtagfind_more()}
+          </Button>
+        </form>
+        {enabled ? (
+          <p id={scope} className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+            {m.rwtagfind_scope()}
+          </p>
+        ) : null}
+        <p role="status" aria-atomic="true" className="text-sm font-medium wrap-anywhere empty:sr-only">
+          {status}
+        </p>
+        {choices.length ? (
+          <ul
+            role="list"
+            aria-label={m.rwtagfind_suggestions()}
+            className="grid min-w-0 grid-cols-1 gap-x-10 border-b border-border pb-3 @min-[48rem]/tags:grid-cols-2"
+          >
+            {choices.map(({ id, name, language }) => {
+              const selected = page.selection?.id === id;
+              return (
+                <ListRow key={id} className="min-w-0">
+                  <a
+                    href={tagsHref(path, selected ? address : selectTag(address, id))}
+                    data-history-return-key={`tag-${id}`}
+                    data-discovery-focus="results"
+                    aria-current={selected ? 'true' : undefined}
+                    aria-describedby={scope}
+                    className="flex min-h-11 min-w-0 scroll-my-28 items-center justify-between gap-3 rounded-lg px-2 py-2 text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-[current=true]:underline"
+                  >
+                    <bdi lang={language ?? undefined} className="min-w-0 wrap-anywhere">
+                      {name}
+                    </bdi>
+                    <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+                  </a>
+                </ListRow>
+              );
+            })}
+          </ul>
+        ) : null}
+      </div>
       {matches.length ? (
         <ul
           role="list"
+          aria-label={m.subject_tags()}
           className="grid min-w-0 grid-cols-1 gap-x-10 @min-[24rem]/tags:gap-y-1 @min-[48rem]/tags:grid-cols-2"
         >
           {matches.map(({ id, name, minimumTopicCount }) => {

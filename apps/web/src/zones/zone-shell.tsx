@@ -638,7 +638,7 @@ export function ZoneComposedPage({
   const document = page.document as CompositionDocument;
   const reading = routed && !books ? document : undefined;
   const sections = useMemo(() => (reading ? readingSections(reading, visit.locale) : []), [reading, visit.locale]);
-  const components = books ? bookPageComponents : sections.length > 1 ? readingComponents : undefined;
+  const components = books ? bookPageComponents : sections.length ? readingComponents : undefined;
   return (
     <ZoneShell zone={page.zone} locale={visit.locale} route={route}>
       <ZonePageSurface zone={page.zone} document={document}>
@@ -663,9 +663,9 @@ export function ZoneComposedPage({
             </CatalogueContextExpected.Provider>
           );
           if (books) return <BookPage context={books}>{content}</BookPage>;
-          if (sections.length > 1)
+          if (reading && (sections.length || slots.readableLists.size))
             return (
-              <ZoneReadingSections address={slots.currentHref} sections={sections}>
+              <ZoneReadingSections address={slots.currentHref} sections={sections} readableLists={slots.readableLists}>
                 {content}
               </ZoneReadingSections>
             );

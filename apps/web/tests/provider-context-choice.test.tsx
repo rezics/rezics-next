@@ -436,12 +436,23 @@ test('query/cursor/source fields refuse invalid values and deleted/hidden exact 
   try {
     await chooseNamed(mounted.host);
     await load(mounted.host);
+    await click(mounted.host, m.rwqueuechoice_change());
+    await until(() => !!mounted.host.querySelector('li[aria-current="true"]'));
+    const previousSearch = retained(button(mounted.host, m.provider_scope_find()), 'onClick');
     fixture.setChoiceStatus(404);
     await click(mounted.host, m.prq_retry_page());
     await until(() => mounted.host.textContent!.includes(m.provider_scope_denied()));
     expect(mounted.host.querySelector('[role="checkbox"]')).toBeNull();
     expect(mounted.host.textContent).not.toContain('Book editors');
     expect(mounted.host.textContent).not.toContain('1946');
+    expect(mounted.host.textContent).not.toContain(fixture.editorial.id);
+    expect(mounted.host.textContent).not.toContain(m.rwqueuechoice_resume());
+    expect(button(mounted.host, m.prq_load()).disabled).toBe(true);
+    const before = fixture.calls.length;
+    await act(async () => {
+      previousSearch();
+    });
+    expect(fixture.calls.length).toBe(before);
     fixture.setChoiceStatus(200);
     fixture.editorial.state = 'deleted';
     await click(mounted.host, m.provider_scope_find());
@@ -822,9 +833,9 @@ test('retained Context Next and choice callbacks cannot dispatch after query/pag
     fixture.setDirectory([fixture.editorial], 'original-opaque-next');
     await click(mounted.host, m.provider_scope_find());
     await until(
-      () => !![...mounted.host.querySelectorAll('button')].find((entry) => entry.textContent === m.prq_continue()),
+      () => !![...mounted.host.querySelectorAll('button')].find((entry) => entry.textContent === m.setup_context_next()),
     );
-    const next = retained(button(mounted.host, m.prq_continue()), 'onClick');
+    const next = retained(button(mounted.host, m.setup_context_next()), 'onClick');
     const choose = retained(button(mounted.host, m.provider_scope_choose()), 'onClick');
     await field(mounted.host, m.provider_scope_search(), 'New query');
     await field(mounted.host, m.provider_scope_search(), '');
@@ -836,6 +847,83 @@ test('retained Context Next and choice callbacks cannot dispatch after query/pag
     expect(fixture.calls.length).toBe(before);
     expect(mounted.host.textContent).not.toContain(m.provider_scope_selected({ label: 'Book editors' }));
   } finally {
+    await mounted.dispose();
+  }
+});
+
+test('Context changes resume the exact directory page, cancel safely and retire the old selection on Global', async () => {
+  const mounted = await mount();
+  const { host } = mounted;
+  const cursor = 'opaque+/book-editors==';
+  const twin = { ...fixture.editorial, id: '019a1b2c-3d4e-7000-8000-002000000001' };
+  const searches = () => envelopes.filter((entry) => entry.mode === 'search').map((entry) => entry.data);
+  let pending: ReturnType<typeof hold> | undefined;
+  try {
+    fixture.setDirectory([], cursor);
+    await field(host, m.prq_source(), 'wikidata');
+    await field(host, m.provider_scope_search(), 'Book');
+    await click(host, m.provider_scope_find());
+    await until(() => host.textContent!.includes(m.provider_scope_empty()));
+    fixture.setDirectory([fixture.editorial, twin]);
+    await click(host, m.setup_context_next());
+    await until(() => host.textContent!.includes(twin.id));
+    const choices = [...host.querySelectorAll('li')].filter((row) => row.textContent?.includes('Book editors'));
+    expect(choices).toHaveLength(2);
+    expect(choices[0]!.textContent).toContain(fixture.editorial.id);
+    expect(choices[1]!.textContent).toContain(twin.id);
+    const staleChoose = retained(button(choices[1]!, m.provider_scope_choose()), 'onClick');
+    await click(choices[0]!, m.provider_scope_choose());
+    await until(() => host.textContent!.includes(m.provider_scope_selected({ label: 'Book editors' })));
+    expect(host.textContent).toContain(fixture.editorial.id);
+    expect(host.textContent).not.toContain(twin.id);
+    expect(searches()).toEqual([{ query: 'Book' }, { query: 'Book', cursor }]);
+    fixture.editorial.labels.en = 'Book editors and translators';
+    await load(host);
+    expect(host.textContent).toContain(m.provider_scope_selected({ label: 'Book editors and translators' }));
+    await selectRows(host);
+    const oldAccept = retained(button(host, m.candidate_accept()), 'onClick');
+    pending = hold('search');
+    await click(host, m.rwqueuechoice_change());
+    await pending.entered.promise;
+    expect((window.document.activeElement as unknown as HTMLInputElement).value).toBe('Book');
+    await click(host, m.prq_cancel());
+    await act(async () => {
+      pending!.delivered.resolve();
+      staleChoose();
+    });
+    await flush();
+    expect(window.document.activeElement?.textContent).toBe(m.rwqueuechoice_change());
+    expect(host.querySelector('[role="checkbox"][aria-checked="true"]')).not.toBeNull();
+    expect(host.textContent).not.toContain(twin.id);
+    expect(searches().at(-1)).toEqual({ query: 'Book', cursor });
+    await field(host, m.prq_source(), 'vndb');
+    expect(host.querySelector('[role="checkbox"]')).toBeNull();
+    await click(host, m.rwqueuechoice_change());
+    await until(() => host.textContent!.includes(twin.id));
+    expect(host.querySelector('li[aria-current="true"]')?.textContent).toContain(fixture.editorial.id);
+    expect(searches().at(-1)).toEqual({ query: 'Book', cursor });
+    fixture.setDirectory([], cursor);
+    await click(host, m.rwqueuechoice_previous());
+    await until(() => host.textContent!.includes(m.provider_scope_empty()));
+    expect(searches().at(-1)).toEqual({ query: 'Book' });
+    await click(host, m.prq_cancel());
+    await field(host, m.prq_source(), 'wikidata');
+    await load(host);
+    await selectRows(host);
+    const currentAccept = retained(button(host, m.candidate_accept()), 'onClick');
+    await click(host, m.rwqueuechoice_change());
+    await click(host, m.prq_global());
+    await until(() => host.textContent!.includes(m.provider_scope_selected({ label: m.prq_global() })));
+    expect(host.querySelector('[role="checkbox"]')).toBeNull();
+    await act(async () => {
+      oldAccept();
+      currentAccept();
+    });
+    expect(window.document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(envelopes.some((entry) => entry.mode === 'decision')).toBe(false);
+    expect(fixture.calls.some((call) => call.path === `/v1/contexts/${fixture.global.id}/lifecycle`)).toBe(true);
+  } finally {
+    pending?.delivered.resolve();
     await mounted.dispose();
   }
 });

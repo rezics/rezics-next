@@ -74,6 +74,25 @@ It carries no release, occurrence, body selection, chapter position, branch or c
 chapter, language choices and neighbouring chapters stay on the selected release. Browser Back reopens the
 earlier address under fresh admission.
 
+## Book opening
+
+An author can share the opening of an original Book before releasing any chapters. Open it from
+Studio, a shared link or the **Book opening** action in an admitted chapter or contents page.
+The address `/{locale}/books/{catalogueId}/read?view=opening` selects the current published introduction
+alone. Browser Back returns to the prior chapter or contents address. An older chapter release can
+therefore lead to a newer introduction.
+
+The route carries only the catalogue identity. The mounted reader requests the
+[published opening](../../../../../services/kernel/src/content/manuscript.md#read-a-published-opening)
+under the current session, checks the document and its digest, and reads illustrations for that version.
+A session or address change retires the read. Opening a Book this way neither saves chapter progress
+nor searches downloaded chapters. A withdrawn opening cannot be recovered from a prior visit.
+
+Subject links depend on separate public reads of the author's references, four at a time. An unavailable
+reference cannot prevent reading the opening. **Contents** becomes available when a public outline window
+has a disclosed entry and the current release still identifies the same opening. Failure to read the
+outline leaves the introduction available.
+
 ## Production admission and links
 
 `routes/books_.$id.read.tsx` uses the file router's non-nested segment to mount the session-aware reader beside the
@@ -147,7 +166,7 @@ Canonical links use `/{locale}/books/{catalogueId}/read`. Their bounded search c
 | `bodyDocument` or `bodyPost`         | Exactly one source ID for a pinned chapter in this release and occurrence          |
 | `bodyRevision`, `bodySha256`         | Required revision and digest of that exact source                                  |
 | `bodyLanguage`                       | Optional selected language of the pinned body                                      |
-| `view`                               | `chapter`, `contents`, or Subject `catalogues`; no occurrence defaults to contents |
+| `view`                               | `opening` alone, `chapter`, `contents` or Subject `catalogues`. The default without an occurrence is contents |
 | `subject`                            | Subject associated with the discovery link; native Library validates every save    |
 | `parent`, `cursor`                   | One bounded contents level and its opaque continuation                             |
 | `returnParent`, `returnCursor`       | Originating bounded contents position retained by a chapter link                   |
@@ -169,7 +188,13 @@ stays on the chapter and allows retry. Ordinary chapter loads and chapter naviga
 The discussion request belongs to the active chapter and viewer. Browser Back restores the exact chapter URL,
 including its language, selected body and chooser coordinates.
 
-### Reporting an original chapter
+A chapter that explicitly reuses a Post from a current release also offers **Open this post in the thread**. This works
+without a Subject. On activation, the reader rechecks the exact placement and asks the source Thread
+for access to the Post. Consent for inclusion in a Book alone cannot open a private conversation.
+The destination resolves the Post's position under the reader's session. An original chapter has no
+such source conversation.
+
+### Reporting an original chapter or opening
 
 A reader can choose **Report this chapter** from More actions after the online reader verifies the published
 body. The control requires the configured verification widget and the same signed-in account or anonymous
@@ -179,8 +204,9 @@ bodies and reused Posts do not offer this manuscript action. Post reports stay w
 The [manuscript report](../../../../../services/kernel/src/content/manuscript-protection.md#report-the-source-a-reader-could-open)
 uses the displayed document ID, revision and digest, its catalogue, frozen publication and occurrence, and the
 served language when present. A later release, the current contents location and the reader's preferred language
-cannot replace that selection. An opening report would require the public opening revision and digest. Catalogue
-admission supplies a title alone, so it offers no opening report.
+cannot replace that selection. **Report this book opening** uses the displayed opening's catalogue, revision
+and digest. A reader can report it even before the first chapter release. A catalogue title alone
+cannot establish that selection.
 
 The shared report dialog keeps the submitted evidence, selection and idempotency key together during uncertain
 delivery. Replacing the chapter, viewer or credential retires that retry. Content checks the source again on each

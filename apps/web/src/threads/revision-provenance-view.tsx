@@ -52,7 +52,9 @@ export function RevisionProvenance({
   const citation = citations[0];
   const labels = new Map(
     published?.flatMap((row) =>
-      row.state === 'available' && row.currentQuestion ? [[row.questionId, row.currentQuestion] as const] : [],
+      row.state === 'available' && row.currentQuestion?.id === row.questionId
+        ? [[row.questionId, row.currentQuestion] as const]
+        : [],
     ),
   );
   const citationWithheld = published?.some(({ state }) => state === 'withheld');
@@ -136,8 +138,7 @@ export function RevisionProvenance({
                     ·{' '}
                   </>
                 ) : null}
-                {citationScore(item, labels.get(item.questionId), locale) ??
-                  m.discussion_provenance_details_rating_units({ units: formatNumber(item.units) })}
+                {m.discussion_provenance_details_rating_units({ units: formatNumber(item.units) })}
               </dd>
             ))}
           </div>
@@ -159,7 +160,7 @@ export function RevisionProvenance({
       ) : review ? (
         <p>{m.thread_provenance_unscored()}</p>
       ) : null}
-      {publishedCitation?.state === 'available' ? (
+      {published?.some((row) => row.state === 'available') ? (
         <p data-slot="thread-historical-question-unavailable">{m.search_review_historical_question_unavailable()}</p>
       ) : null}
       {hasExactSourceDetails ? (

@@ -103,8 +103,9 @@ counts as an estimate of pending contributions across the encyclopedia.
 3. **Browse by tag.** Start with the [admitted Concept directory](../../services/kernel/src/content/README.md#realm-discussion-tags).
    A tag opens matching discussions here. A distinct link can open the Concept itself. Retain independent
    directory and result cursors, restart expired selections explicitly and label lower bounds as “at least”.
-   Group labels only with an actual grouping source. Add search, name and count order across the full population
-   when the producer supports them. Never rank a six-tag window as the complete directory.
+   A reader can filter names on this page or look up another Concept. Check the chosen Concept against the
+   current Realm before displaying a tag or matching discussion. Keep group labels and directory-wide sorting
+   for a source that provides them. Never rank a six-tag window as the complete directory.
 
 Keep Global, the Realm directory, [Zone filters](../../docs/zone-sections.md#discovery-sources) and private
 Library labels distinct. Cross-Realm tag rankings, a combined category and tag query, and category-specific

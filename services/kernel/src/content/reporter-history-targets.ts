@@ -28,7 +28,8 @@ function manuscriptSummary(source: ManuscriptObservation): ReporterTargetSummary
   if (!source) return unavailable;
   const { catalogueId, publicationId, occurrenceId, language } = source;
   const book = `/v1/hostedCatalogues/${catalogueId}`;
-  if (!publicationId || !occurrenceId) return { state: 'available', label: null, href: `${book}?kind=publication` };
+  if (source.opening) return { state: 'available', label: null, href: `${book}/opening` };
+  if (!publicationId || !occurrenceId) return unavailable;
   const query = new URLSearchParams({ kind: 'publication', revisionId: publicationId });
   if (language !== undefined) query.set('language', language);
   return { state: 'available', label: null, href: `${book}/occurrences/${occurrenceId}/body?${query}` };

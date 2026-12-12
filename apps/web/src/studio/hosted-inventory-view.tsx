@@ -2,6 +2,7 @@ import { useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Button } from '@rezics/ui/shadcn/button';
+import { hostedBookHref } from '../books/reader/address';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import type { StudioSection } from './creator-center';
@@ -88,6 +89,20 @@ function BookRow({
               {manuscriptCopy[locale].openBook}
             </a>
           ) : null}
+          {book.threadId === null && opening === 'published' ? (
+            <a
+              className={bookActionClass}
+              href={hostedBookHref(book.catalogueId, locale, { view: 'opening' })}
+              target="_blank"
+              rel="noopener"
+            >
+              {m.rw_studio_read_chapter({ title: manuscriptCopy[locale].opening }, options)}
+              <span className="sr-only">
+                {' '}
+                — {label} — {m.books_catalogue_new_tab({}, options)}
+              </span>
+            </a>
+          ) : null}
           <a className={bookActionClass} href={localizeHref(hostedOwnerBookHref(book, page.viewer, true), options)}>
             {m.studio_root_append_entry({}, options)}
             {book.threadId === null ? ` · ${m.studio_book_picker_saved({}, options)}` : null}
@@ -137,6 +152,7 @@ export function HostedBookInventory(props: InventoryProps) {
   const options = { locale };
   const overview = section === 'overview';
   const viewer = section === 'works' ? visit.authorViewer() : undefined;
+  const restart = visit.canRestart();
   const reopen = localizeHref(section === 'history' ? `/studio?section=${section}` : '/studio?books=1', options);
   const empty =
     page?.scope.crossHome === 'complete' &&
@@ -169,11 +185,15 @@ export function HostedBookInventory(props: InventoryProps) {
       ) : state.kind === 'failed' ? (
         <div className="studio-stack" role="alert">
           <p>
-            {state.error.kind === 'unavailable' ? m.studio_books_service_unavailable({}, options) : state.error.message}
+            {restart
+              ? m.arc_entry_books_page_stale({}, options)
+              : state.error.kind === 'unavailable'
+                ? m.studio_books_service_unavailable({}, options)
+                : state.error.message}
           </p>
-          {state.error.kind === 'unavailable' ? (
+          {restart || state.error.kind === 'unavailable' ? (
             <Button type="button" variant="outline" onClick={() => void visit.load()}>
-              {m.studio_books_retry({}, options)}
+              {restart ? m.arc_entry_books_restart({}, options) : m.studio_books_retry({}, options)}
             </Button>
           ) : null}
         </div>
@@ -217,6 +237,7 @@ export function HostedBookInventory(props: InventoryProps) {
         </>
       ) : null}
       {!overview &&
+      !restart &&
       (state.kind === 'ended' || state.kind === 'failed' || (page && page.scope.crossHome !== 'complete')) ? (
         <a className={`${bookActionClass} border-t pt-3 text-sm font-medium text-primary`} href={reopen}>
           {m.studio_books_reopen({}, options)}

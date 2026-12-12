@@ -7,6 +7,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
+import { hostedBookHref } from '../books/reader/address';
 import { PreferredRichTextEditor } from '../editor/preferred-rich-text-editor';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -16,6 +17,7 @@ import { contentSubjectPreset, searchContentSubjects } from '../threads/content-
 import { hostedBookNative, hostedDraftPointNative, hostedRootAppendNative } from './hosted-actions';
 import {
   sameHostedTarget,
+  sameHostedViewer,
   type HostedOwnedBook,
   type HostedBookNative,
   type HostedDraftPointNative,
@@ -24,8 +26,8 @@ import {
 import { hostedOwnerBookHref } from './hosted-inventory';
 import { manuscriptNative } from './manuscript-actions';
 import { manuscriptCopy } from './manuscript-editor-copy';
-import { ManuscriptList, ManuscriptReadOnly } from './manuscript-editor-history';
-import { manuscriptUploader, useManuscriptImages } from './manuscript-editor-media';
+import { ManuscriptList, ManuscriptReadOnly, ManuscriptVersions } from './manuscript-editor-history';
+import { manuscriptImagesAvailable, manuscriptUploader, useManuscriptImages } from './manuscript-editor-media';
 import {
   ManuscriptEditorVisit,
   validManuscriptTitle,
@@ -105,21 +107,45 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
   const alreadyPinned = saved && placement && sameHostedTarget(saved, placement.target);
   const published = saved?.visibility === 'published';
   const sending = phase === 'sending';
-  const pending = sending || phase === 'preparing' || phase === 'confirming' || phase === 'opening';
+  const pending =
+    sending || phase === 'preparing' || phase === 'confirming' || phase === 'opening' || phase === 'copying';
   const unresolved = () => ['sending', 'uncertain'].includes(visit.snapshot().phase);
   const busy = phase !== 'editing';
   const stale = error?.kind === 'stale';
+  // After a save or visibility change the live document can be newer than the inventory row.
+  const currentDocument =
+    selection.kind !== 'create' &&
+    phase === 'editing' &&
+    !error &&
+    !history &&
+    !dirty &&
+    !uploading &&
+    !state.copiedFrom &&
+    owner?.item.threadId === null &&
+    owner.item.catalogueId === selection.catalogueId &&
+    sameHostedViewer(owner.viewer, binding.viewer) &&
+    saved !== null &&
+    saved.catalogueId === selection.catalogueId &&
+    (saved.documentId === selection.catalogueId) === opening &&
+    saved.revisionId === saved.headRevisionId &&
+    saved.authorId === binding.viewer.accountId &&
+    visit.isCurrent();
+  const readerOpening = currentDocument && opening && published;
   const back = useRef<HTMLButtonElement>(null);
   const reviewPanel = useRef<HTMLElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
   const completion = useRef<HTMLDivElement>(null);
   const form = useRef<HTMLFormElement>(null);
+  const copyNotice = useRef<HTMLDivElement>(null);
+  const imageSource = state.copiedFrom ?? saved;
   const renderImage = useManuscriptImages(
     binding,
-    published || state.placementRevision ? null : saved,
+    published || state.placementRevision ? null : imageSource,
     visit.isCurrent,
   );
+  const placementDirty =
+    placementTitle !== undefined && !state.placementRevision && title !== (placement?.title ?? saved?.title);
   const upload = useMemo(
     () => (selection.kind !== 'create' ? manuscriptUploader(visit, binding, selection.catalogueId) : undefined),
     [visit, binding, selection],
@@ -132,10 +158,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
   const departure = useAuthoringDeparture(
     () =>
       visit.isCurrent() &&
-      (visit.snapshot().dirty ||
-        visit.snapshot().uploading ||
-        unresolved() ||
-        (placementTitle !== undefined && !state.placementRevision && title !== (placement?.title ?? saved?.title))),
+      (visit.snapshot().dirty || visit.snapshot().uploading || unresolved() || placementDirty),
     unresolved,
     id,
     leave,
@@ -145,6 +168,9 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
     (location) => JSON.stringify([location.pathname, location.search]),
   );
   useLoadingFeedback(pending, pending && !state.acknowledged && !dirty && !saved ? 'cover' : 'activity');
+  useEffect(() => {
+    if (state.copiedFrom) copyNotice.current?.focus();
+  }, [state.copiedFrom]);
   useEffect(() => {
     back.current?.focus();
   }, [visit]);
@@ -233,6 +259,12 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
             if (disclosure) disclosure.open = true;
           }}
         >
+          {state.copiedFrom && saved && dirty ? (
+            <div role="status" tabIndex={-1} ref={copyNotice} className="studio-stack">
+              <p>{m.studio_workspace_restored({}, options)}</p>
+              <ManuscriptVersions head={saved} source={state.copiedFrom} locale={locale} />
+            </div>
+          ) : null}
           <p className="studio-help">{opening ? m.studio_workspace_private_help({}, options) : copy.saveHelp}</p>
           <Field>
             <FieldLabel htmlFor={id + '-title'}>
@@ -260,7 +292,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
             value={working.body}
             disabled={busy}
             renderImage={renderImage}
-            mediaVisitKey={saved?.revisionId}
+            mediaVisitKey={imageSource?.revisionId}
             {...(upload ? { upload } : {})}
             onUploadState={(value) => visit.uploadState(value !== 'ready')}
             onSnapshotPending={() => visit.edit({}, 'pending')}
@@ -326,7 +358,26 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
       ) : null}
       {published && !review && !done && saved && phase !== 'failed-read' ? (
         <>
-          <p role="status">{copy.published}</p>
+          <div className="studio-action-row">
+            <p role="status">{copy.published}</p>
+            {readerOpening ? (
+              <a
+                className="studio-skip"
+                href={hostedBookHref(saved.catalogueId, locale, { view: 'opening' })}
+                target="_blank"
+                rel="noopener"
+                onClick={(event) => {
+                  if (!visit.isCurrent() || visit.snapshot() !== state) event.preventDefault();
+                }}
+              >
+                {m.rw_studio_read_chapter({ title: copy.opening }, options)}
+                <span className="sr-only">
+                  {' '}
+                  — {saved.title} — {m.books_catalogue_new_tab({}, options)}
+                </span>
+              </a>
+            ) : null}
+          </div>
           <ManuscriptReadOnly binding={binding} view={saved} current={visit.isCurrent} />
         </>
       ) : null}
@@ -360,6 +411,24 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
               catalogueId={saved.catalogueId}
               documentId={saved.documentId}
               pinned={placement?.target}
+              head={saved}
+              observeHistoryHead={visit.observeHistoryHead}
+              copyBlocked={
+                stale
+                  ? copy.stale
+                  : uploading
+                    ? m.studio_workspace_upload_pending({}, options)
+                    : placementDirty || !visit.canCopyVersion()
+                      ? m.studio_revision_unsaved({}, options)
+                      : undefined
+              }
+              copyVersion={(source) => {
+                if (placementDirty || !visit.canCopyVersion()) return;
+                setHistory(false);
+                setSubjects(undefined);
+                setOverLimit(false);
+                void visit.copyVersion(source, (view, signal) => manuscriptImagesAvailable(binding, view, signal));
+              }}
               current={visit.isCurrent}
               denied={visit.dispose}
             />
@@ -384,11 +453,28 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
                 variant="outline"
                 disabled={busy || (!opening && !validManuscriptTitle(title))}
                 ref={reviewButton}
-                onClick={() => void visit.review(title)}
+                onClick={() => {
+                  if (selection.kind === 'opening') setHistory(false);
+                  void visit.review(title);
+                }}
               >
                 {reviewLabel}
               </Button>
             </div>
+          ) : null}
+          {currentDocument && owner && !placement && snapshot === 'ready' ? (
+            <a
+              className="inline-flex min-h-11 w-fit items-center text-sm text-destructive underline underline-offset-4"
+              href={localizeHref(
+                `${hostedOwnerBookHref(owner.item, owner.viewer)}&eraseDocument=${saved.documentId}&eraseRevision=${saved.revisionId}`,
+                options,
+              )}
+              onClick={(event) => {
+                if (!visit.isCurrent() || visit.snapshot() !== state) event.preventDefault();
+              }}
+            >
+              {opening ? m.arc_erase_book_review({}, options) : m.arc_erase_chapter_review({}, options)}
+            </a>
           ) : null}
         </>
       ) : null}
@@ -405,7 +491,12 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
                   : m.studio_point_update_selected({ title: review.title }, options)}
               </p>
               {placement ? (
-                <p>{m.studio_book_pinned_version({ revision: placement.target.revisionId }, options)}</p>
+                <dl className="grid min-w-0 gap-1 wrap-anywhere text-sm">
+                  <dt>{m.studio_draft_point_occurrence({}, options)}</dt>
+                  <dd>{review.occurrenceId}</dd>
+                  <dt>{m.studio_book_history_pinned({}, options)}</dt>
+                  <dd>{placement.target.revisionId}</dd>
+                </dl>
               ) : null}
               <p className="studio-help">{copy.pinHelp}</p>
             </>
@@ -429,17 +520,19 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
       ) : null}
       {pending && !loading ? (
         <p role="status">
-          {phase === 'confirming'
-            ? copy.confirming
-            : phase === 'preparing'
-              ? m.studio_draft_point_loading({}, options)
-              : review?.kind === 'visibility'
-                ? review.visibility === 'published'
-                  ? m.studio_workspace_publishing({}, options)
-                  : m.studio_withdraw_pending({}, options)
-                : review
-                  ? m.studio_workspace_saving_outline({}, options)
-                  : m.studio_workspace_saving({}, options)}
+          {phase === 'copying'
+            ? m.studio_workspace_reading_version({}, options)
+            : phase === 'confirming'
+              ? copy.confirming
+              : phase === 'preparing'
+                ? m.studio_draft_point_loading({}, options)
+                : review?.kind === 'visibility'
+                  ? review.visibility === 'published'
+                    ? m.studio_workspace_publishing({}, options)
+                    : m.studio_withdraw_pending({}, options)
+                  : review
+                    ? m.studio_workspace_saving_outline({}, options)
+                    : m.studio_workspace_saving({}, options)}
         </p>
       ) : null}
       {error ? (

@@ -43,10 +43,12 @@ import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { historicalReaderSource, type HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import { manuscriptNative } from '../studio/manuscript-actions';
+import { ManuscriptEraseReview } from '../studio/manuscript-erase-review';
 import { hostedOutlineWindowNative } from '../studio/hosted-actions';
 import { hostedReleaseTransport } from '../studio/hosted-release-preparation-actions';
 import { hostedReleaseActivationTransport } from '../studio/hosted-release-activation-actions';
 import { HostedBookImportEntry, HostedBookImportLink } from '../studio/hosted-import-entry';
+import { sameHostedViewer } from '../studio/hosted-contract';
 import { hostedOwnerBookHref } from '../studio/hosted-inventory';
 import { StudioMessage, StudioPreparing } from './-studio-state';
 import type { StudioSearch } from './studio';
@@ -69,6 +71,46 @@ export default function StudioVisit({
   useEffect(() => {
     setSource(historicalReaderSource(queryClient));
   }, [queryClient, accountId]);
+
+  if (search.eraseDocument !== undefined || search.eraseRevision !== undefined) {
+    const { catalogueId, ownerAccount, ownerEpoch, eraseDocument, eraseRevision } = search;
+    if (!source) return <StudioPreparing />;
+    if (
+      !owner ||
+      !eraseDocument ||
+      !eraseRevision ||
+      owner.item.catalogueId !== catalogueId ||
+      owner.item.threadId !== null ||
+      (eraseDocument === catalogueId && owner.item.documentRevisionId !== eraseRevision)
+    ) {
+      return (
+        <StudioCanvas>
+          <StudioMessage message={m.studio_document_operation_unavailable({}, { locale })} />
+        </StudioCanvas>
+      );
+    }
+    const sameAuthor =
+      ownerAccount !== undefined &&
+      ownerEpoch !== undefined &&
+      accountId === ownerAccount &&
+      sameHostedViewer(owner.viewer, { accountId: ownerAccount, authnEpoch: Number(ownerEpoch) });
+    return (
+      <StudioCanvas>
+        {sameAuthor && csrfToken ? (
+          <ManuscriptEraseReview
+            owner={owner}
+            documentId={eraseDocument}
+            revisionId={eraseRevision}
+            source={source}
+            csrfToken={csrfToken}
+            locale={locale}
+          />
+        ) : (
+          <StudioMessage message={m.studio_books_ended({}, { locale })} />
+        )}
+      </StudioCanvas>
+    );
+  }
 
   if (owner) {
     return (
@@ -428,7 +470,14 @@ function BookStudioEntry({
       </>
     );
   }
-  return <BookStudioVisit {...props} />;
+  if (!props.source) return <StudioPreparing />;
+  const { item, viewer } = props.owner;
+  return (
+    <BookStudioVisit
+      key={JSON.stringify([item.catalogueId, item.threadId, viewer.accountId, viewer.authnEpoch, props.source.id])}
+      {...props}
+    />
+  );
 }
 
 function preparationEntryKey(location: ParsedLocation) {
@@ -489,7 +538,7 @@ function BookPublicationTools({
 }
 
 function BookStudioVisit({
-  owner,
+  owner: admission,
   source,
   accountId,
   csrfToken,
@@ -501,23 +550,20 @@ function BookStudioVisit({
   csrfToken: string | null;
   locale: Locale;
 }) {
-  const book = owner.item;
-  const [workspace, setWorkspace] = useState<Parameters<typeof StudioWorkspace>[0] | null>(null);
-  const [result, setResult] = useState<StudioResult<unknown> | null>(null);
+  const [origin] = useState(() => source?.read());
+  const [attempt, setAttempt] = useState(0);
+  const [opened, setOpened] = useState<HostedOwnedBook | null>(null);
+  const [result, setResult] = useState<StudioResult<Parameters<typeof StudioWorkspace>[0]> | null>(null);
   useEffect(() => {
-    setWorkspace(null);
     setResult(null);
-    if (!source || !accountId) return;
-    if (owner.viewer.accountId !== accountId) {
+    if (!source || !origin || !accountId || admission.viewer.accountId !== accountId) {
       setResult(hostedFailure('denied', m.studio_books_ended({}, { locale })));
       return;
     }
     const controller = new AbortController();
-    const origin = source.read();
     const unsubscribe = source.subscribe(() => {
       if (isCurrent()) return;
       controller.abort();
-      setWorkspace(null);
       setResult(hostedFailure('denied', m.studio_books_ended({}, { locale })));
     });
     let binding: HostedStudioBinding | null = null;
@@ -538,24 +584,49 @@ function BookStudioVisit({
       setResult(hostedFailure('denied', m.studio_books_ended({}, { locale })));
       return;
     }
-    const { admitsPost, resolveTarget } = hostedBookSources(
-      owner,
-      manuscriptNative,
-      () => binding?.book.chapterTargets() ?? [],
-      () => picker,
-      isCurrent,
-      locale,
-    );
-    const documents = createPostDocumentPort({
-      projectId: book.catalogueId,
-      accountId,
-      locale,
-      source,
-      csrfToken,
-      isCurrent,
-      admitsPost,
-    });
+    let owner = admission;
     const run = async () => {
+      if (attempt > 0) {
+        // Refresh the heads without transferring an open draft to another book or viewer.
+        const fresh = await hostedBookNative.readOwn(
+          accountId,
+          admission.item.catalogueId,
+          controller.signal,
+          admission.viewer,
+        );
+        if (!isCurrent()) return;
+        if (!fresh.ok) {
+          setResult(fresh);
+          return;
+        }
+        if (
+          !sameHostedViewer(fresh.value.viewer, admission.viewer) ||
+          fresh.value.item.catalogueId !== admission.item.catalogueId ||
+          fresh.value.item.threadId !== admission.item.threadId
+        ) {
+          setResult(hostedFailure('denied', m.studio_books_ended({}, { locale })));
+          return;
+        }
+        owner = fresh.value;
+      }
+      const book = owner.item;
+      const { admitsPost, resolveTarget } = hostedBookSources(
+        owner,
+        manuscriptNative,
+        () => binding?.book.chapterTargets() ?? [],
+        () => picker,
+        isCurrent,
+        locale,
+      );
+      const documents = createPostDocumentPort({
+        projectId: book.catalogueId,
+        accountId,
+        locale,
+        source,
+        csrfToken,
+        isCurrent,
+        admitsPost,
+      });
       const input = await hostedBookInput(
         book,
         JSON.stringify([accountId, owner.viewer.authnEpoch, origin.generation, book.catalogueId]),
@@ -584,8 +655,11 @@ function BookStudioVisit({
         controller.signal,
       );
       if (!isCurrent()) return;
-      setResult(bound);
-      if (!bound.ok) return;
+      setOpened(owner);
+      if (!bound.ok) {
+        setResult(bound);
+        return;
+      }
       binding = bound.value;
       picker = new HostedDraftPicker({
         viewer: binding.viewer,
@@ -595,38 +669,54 @@ function BookStudioVisit({
         isCurrent,
         readDocument: (postId, signal) => documents.open({ projectId: book.catalogueId, postId }, signal),
       });
-      setWorkspace({ ...binding.workspace, draftPicker: picker, deviceDraftViewer: owner.viewer });
+      setResult({
+        ok: true,
+        value: { ...binding.workspace, draftPicker: picker, deviceDraftViewer: owner.viewer },
+      });
     };
     void run().catch(() => {
-      if (isCurrent()) setResult(hostedFailure('unavailable', m.studio_workspace_open_failed({}, { locale })));
+      if (!isCurrent()) return;
+      setOpened(owner);
+      setResult(hostedFailure('unavailable', m.studio_workspace_open_failed({}, { locale })));
     });
     return () => {
       unsubscribe();
       controller.abort();
       picker?.dispose();
     };
-  }, [owner, book, source, accountId, csrfToken, locale]);
-  const manuscript =
-    book.threadId === null && source && csrfToken && owner.viewer.accountId === accountId ? (
-      <ManuscriptBookTools owner={owner} source={source} csrfToken={csrfToken} locale={locale} />
-    ) : null;
-  if (workspace)
+  }, [admission, attempt, origin, source, accountId, csrfToken, locale]);
+
+  const error = result && !result.ok ? result.error : null;
+  const retryable = error?.kind === 'stale' || error?.kind === 'unavailable';
+  if (error && !retryable) {
     return (
-      <StudioCanvas>
-        {manuscript}
-        <StudioWorkspace {...workspace} publicationTools={<BookPublicationTools owner={owner} locale={locale} />} />
-      </StudioCanvas>
+      <StudioMessage message={error.message}>
+        <a className="studio-skip min-h-10" href={localizeHref('/studio?books=1', { locale })}>
+          {m.studio_books_reopen({}, { locale })}
+        </a>
+      </StudioMessage>
     );
-  if (!result || result.ok) return <StudioPreparing />;
+  }
+  if (!opened) return <StudioPreparing />;
   return (
     <StudioCanvas>
-      <StudioMessage message={result.error.message} />
-      {result.error.kind === 'unavailable' ? (
-        <section className="mx-auto w-full max-w-4xl px-4 pb-8">
-          {manuscript}
-          <BookPublicationTools owner={owner} locale={locale} bounded />
-        </section>
+      {opened.item.threadId === null && source && csrfToken && opened.viewer.accountId === accountId ? (
+        <ManuscriptBookTools owner={opened} source={source} csrfToken={csrfToken} locale={locale} />
       ) : null}
+      {!result ? (
+        <StudioPreparing />
+      ) : result.ok ? (
+        <StudioWorkspace {...result.value} publicationTools={<BookPublicationTools owner={opened} locale={locale} />} />
+      ) : (
+        <StudioMessage message={result.error.message}>
+          <Button type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>
+            {m.studio_books_retry({}, { locale })}
+          </Button>
+          {result.error.kind === 'unavailable' ? (
+            <BookPublicationTools owner={opened} locale={locale} bounded />
+          ) : null}
+        </StudioMessage>
+      )}
     </StudioCanvas>
   );
 }

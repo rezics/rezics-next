@@ -1,7 +1,8 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import type { Locale } from '../paraglide/runtime.js';
+import { localizeHref, type Locale } from '../paraglide/runtime.js';
+import { manuscriptCopy } from './manuscript-editor-copy';
 import { activationCopy } from './hosted-release-activation-copy';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
 import { releaseCopy } from './hosted-release-preparation-copy';
@@ -31,18 +32,16 @@ export function HostedReleaseActivationView({
   if (state.kind === 'ended')
     return <p role="alert">{state.reason === 'denied' ? preparation.denied : preparation.ended}</p>;
   const { review, progress, receipt } = state;
+  const openingBookHref = visit.openingBookHref;
+  const reason = state.error?.reason;
+  const blocked = reason === 'catalogue_not_public' && review.manuscriptOpening ? undefined : reason;
   const status = {
     review: copy.review,
     checking: state.paused ? copy.paused : copy.checking,
     ready: copy.ready,
     restart: copy.restart,
     unknown: copy.unknown,
-    blocked:
-      state.error?.reason === 'catalogue_not_public' && review.manuscriptOpening
-        ? copy.privateOpening
-        : state.error?.reason
-          ? copy[state.error.reason]
-          : copy.blocked,
+    blocked: openingBookHref ? copy.privateOpening : blocked ? copy[blocked] : copy.blocked,
     activated: copy.activated,
   }[state.phase];
   const readback = {
@@ -109,7 +108,7 @@ export function HostedReleaseActivationView({
           tabIndex={-1}
           className="max-w-prose rounded-sm outline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
         >
-          {status}
+          {openingBookHref ? manuscriptCopy[locale].opening : status}
         </h3>
         <p
           role={['unknown', 'blocked', 'restart'].includes(state.phase) ? 'alert' : 'status'}
@@ -126,7 +125,17 @@ export function HostedReleaseActivationView({
           </p>
         ) : null}
         <div className="flex flex-wrap items-start gap-3">
-          {state.phase === 'review' ? (
+          {openingBookHref ? (
+            <a
+              className="inline-flex min-h-10 items-center underline underline-offset-4"
+              href={localizeHref(openingBookHref, { locale })}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {manuscriptCopy[locale].openBook} · {m.books_catalogue_new_tab({}, { locale })}
+            </a>
+          ) : null}
+          {state.phase === 'review' || openingBookHref ? (
             <Button className={control} disabled={state.busy} onClick={() => void visit.start()}>
               {copy.start}
             </Button>

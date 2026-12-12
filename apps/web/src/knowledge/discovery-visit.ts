@@ -61,6 +61,14 @@ export function parseKnowledgeDiscoveryReturn(value: unknown, locale: string, su
   return parsed && id && parsed.subjectId === id ? parsed.href : null;
 }
 
+export function canRestartKnowledgeDiscovery(snapshot: KnowledgeDiscoverySnapshot) {
+  return (
+    snapshot.state === 'restart' ||
+    snapshot.state === 'ready' ||
+    (snapshot.state === 'unavailable' && snapshot.cursor !== null)
+  );
+}
+
 function preparing(cursor: string | null): KnowledgeDiscoverySnapshot {
   return { state: 'preparing', cursor, busy: true };
 }
@@ -122,6 +130,12 @@ export class KnowledgeDiscoveryReading {
       busy: false,
     });
   }
+  /** A restored Subject must not reuse rows or a frontier from before the departure. */
+  requireRestart() {
+    if (this.retired) return;
+    this.sequence++;
+    this.publish({ state: 'restart', cursor: null, busy: false });
+  }
   /** Every action closes over its rendered snapshot so a replaced reading cannot be driven late. */
   actions(snapshot: KnowledgeDiscoverySnapshot) {
     const current = () => !this.retired && this.current() && this.snapshot === snapshot && !snapshot.busy;
@@ -137,7 +151,7 @@ export class KnowledgeDiscoveryReading {
           void this.open(snapshot.cursor);
       },
       restart: () => {
-        if (current() && snapshot.state === 'restart') void this.open(null);
+        if (current() && canRestartKnowledgeDiscovery(snapshot)) void this.open(null);
       },
     };
   }

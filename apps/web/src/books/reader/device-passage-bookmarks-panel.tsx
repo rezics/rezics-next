@@ -6,14 +6,14 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { quotationLengthLimit, type QuotationMatch } from '../../knowledge/quotation-location';
-import { matchesCheckpointChapter, type ReaderPassagePosition } from './checkpoint-position';
+import type { ReaderPassagePosition } from './checkpoint-position';
 import {
   devicePassageBookmarks,
   type DevicePassageAddress,
   type DevicePassageBookmark,
   type DevicePassageChange,
 } from './device-passage-bookmarks';
-import { passageBookmarkNameLimit, type PassageBookmarkChapter } from './passage-bookmarks';
+import { passageBookmarkNameLimit, samePassageChapter, type PassageBookmarkChapter } from './passage-bookmarks';
 import type { BookChapterPage } from './source';
 
 const bookmarkActionClassName = 'h-auto min-h-11 max-w-full py-1 sm:min-h-8 text-start wrap-anywhere whitespace-normal';
@@ -172,7 +172,7 @@ export function DevicePassageBookmarks({
 
   function open(address: DevicePassageAddress) {
     if (!isCurrent()) return;
-    if (!matchesCheckpointChapter(address, page)) {
+    if (!samePassageChapter(address, chapter)) {
       reopen(address);
       return;
     }
@@ -183,9 +183,8 @@ export function DevicePassageBookmarks({
 
   function opensRetainedBody(address: DevicePassageAddress) {
     return (
-      address.quotation !== undefined &&
-      (address.publicationRevisionId !== page.currentReleaseRevisionId ||
-        (address.occurrenceId === chapter.occurrenceId && !matchesCheckpointChapter(address, page)))
+      address.publicationRevisionId !== (page.currentReleaseRevisionId ?? chapter.publicationRevisionId) ||
+      (address.occurrenceId === chapter.occurrenceId && !samePassageChapter(address, chapter))
     );
   }
 

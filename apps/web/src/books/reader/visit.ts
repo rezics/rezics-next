@@ -11,9 +11,11 @@ import { sameBookBody, type BookAddress, type BookContentsAddress, type BookSele
 
 export type HostedBookVisit =
   | HostedFailure
+  | Readonly<{ state: 'opening'; catalogueId: string }>
   | Readonly<{ state: 'catalogues'; page: HostedDiscoveryPage; sessionReader?: string }>
   | Readonly<{
       state: 'ready';
+      hasPublicOpening?: true;
       subjectId?: string;
       epubExportHref?: string;
       narrataPlayHref?: string;
@@ -36,6 +38,7 @@ export async function observeHostedBookVisit(
   printOffer?: string,
 ): Promise<HostedBookVisit> {
   const { catalogueId, search } = input;
+  if (search.view === 'opening') return { state: 'opening', catalogueId };
   const preference = bookPreferenceFromSearch(search);
   const preferenceAddress = preference ? { languagePreference: preference } : {};
   const current = await api.catalogue(catalogueId, { kind: 'publication', includeTitle: '1' });
@@ -99,6 +102,7 @@ export async function observeHostedBookVisit(
   const printHref = printOffer ? chapterPrintHref(printOffer, address, input.locale) : undefined;
   return {
     state: 'ready',
+    ...(current.value.hasPublicOpening ? { hasPublicOpening: true as const } : {}),
     ...(search.subject ? { subjectId: search.subject } : {}),
     ...(printHref ? { printHref } : {}),
     address,
