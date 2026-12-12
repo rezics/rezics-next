@@ -32,7 +32,7 @@ import {
 import { testRouteKey } from '../support/test-kernel.ts';
 import '../support/native-history-composition.ts';
 import { createBody } from '../zones/resource-fixture.ts';
-import { unrelatedSemanticPopulation } from './planner-graph-fixtures.ts';
+import { unrelatedSemanticPopulation } from './planner-fixtures.ts';
 import { accountErasureFixture, type AccountErasureFixture } from './support/account-erasure-fixture.ts';
 import { accountErasureWorker } from './support/account-erasure-worker.ts';
 

@@ -20,7 +20,7 @@ import {
   logGrowthSeeding,
   unrelatedMediaPopulation,
   unrelatedSemanticPopulation,
-} from './planner-graph-fixtures.ts';
+} from './planner-fixtures.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -433,6 +433,14 @@ test('summary batches refuse more than 256 ids before SQL', async () => {
   expect(queried).toBe(false);
 });
 
+const summaryIndexes = {
+  'semantic.subject': 'subject_pkey',
+  'semantic.fact': ['fact_label', 'fact_terms'],
+  'semantic.outbound_link': ['outbound_link_present', 'outbound_link_identity'],
+  'content.media': ['media_pkey', 'media_cover_reference_idx'],
+  'content.media_variant': 'media_variant_pkey',
+} as const;
+
 test('subject summaries for a page use two bounded reads per batch across subject homes', async () => {
   const ids: string[] = [];
   const deps = dependencies();
@@ -474,13 +482,14 @@ test('subject summaries for a page use two bounded reads per batch across subjec
     },
     operation,
     warmup: async (_db, scale) => {
-      await captureUnforcedIndexes(db, 'subject summary page', scale, () => operation(db, scale), {
-        'semantic.subject': 'subject_pkey',
-        'semantic.fact': ['fact_label', 'fact_terms'],
-        'semantic.outbound_link': ['outbound_link_present', 'outbound_link_identity'],
-        'content.media': ['media_pkey', 'media_cover_reference_idx'],
-        'content.media_variant': 'media_variant_pkey',
-      });
+      await captureUnforcedIndexes(
+        db,
+        'subject summary page',
+        scale,
+        () => operation(db, scale),
+        summaryIndexes,
+        'graph',
+      );
     },
   });
   logGrowthSeeding(report);
@@ -523,13 +532,7 @@ test('a representative cover read stays flat as the work gains editions', async 
     },
     operation,
     warmup: async (_db, scale) => {
-      await captureUnforcedIndexes(db, 'representative edition cover', scale, operation, {
-        'semantic.subject': 'subject_pkey',
-        'semantic.fact': ['fact_label', 'fact_terms'],
-        'semantic.outbound_link': ['outbound_link_present', 'outbound_link_identity'],
-        'content.media': ['media_pkey', 'media_cover_reference_idx'],
-        'content.media_variant': 'media_variant_pkey',
-      });
+      await captureUnforcedIndexes(db, 'representative edition cover', scale, operation, summaryIndexes, 'graph');
     },
   });
   logGrowthSeeding(report);
