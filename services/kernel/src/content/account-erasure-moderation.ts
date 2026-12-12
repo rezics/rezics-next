@@ -1,16 +1,21 @@
 import type { Pool } from 'pg';
+import projectAppeal from './project-appeal.sql';
 import { partyPartition, partyRoute } from './party-locator.ts';
 import { noteAccountErasureFound, recordAccountErasureStatementExpiry } from './account-erasure-progress.ts';
 import statementPage from './account-erasure-statements-page.sql';
 import statementAfterPage from './account-erasure-statements-after-page.sql';
 import deleteStatement from './account-erasure-statements-delete.sql';
 
-type Key = { kind: 'decision' | 'operation'; due_at: string; owner_route: number; owner_id: string };
+export type PartyKind = 'decision' | 'operation' | 'appellant' | 'resolver';
+type Key = { kind: PartyKind; due_at: string; owner_route: number; owner_id: string };
 type Cursor = Pick<Key, 'kind' | 'due_at' | 'owner_id'>;
 function decode(after: string | null): Cursor | null {
   if (after === null) return null;
   const cursor = JSON.parse(Buffer.from(after, 'base64url').toString()) as Cursor;
-  if (!['decision', 'operation'].includes(cursor.kind) || !Number.isFinite(Date.parse(cursor.due_at)))
+  if (
+    !['decision', 'operation', 'appellant', 'resolver'].includes(cursor.kind) ||
+    !Number.isFinite(Date.parse(cursor.due_at))
+  )
     throw new TypeError('Invalid moderation erasure cursor');
   partyRoute(cursor.owner_id);
   return cursor;
@@ -65,7 +70,7 @@ async function forget(pool: Pool, accountId: string, key: Key) {
 export async function eraseAccountModerationItem(
   deps: { pool: Pool },
   accountId: string,
-  input: { kind: 'decision' | 'operation'; dueAt: string; ownerRoute: number; ownerId: string },
+  input: { kind: PartyKind; dueAt: string; ownerRoute: number; ownerId: string },
   erasedAt: Date,
 ): Promise<{ pending: boolean; statementsKeptUntil: Date | null }> {
   validTime(erasedAt);
@@ -89,6 +94,42 @@ export async function eraseAccountModerationItem(
   });
   if (!obligation || obligation.getTime() !== erasedAt.getTime())
     throw new Error('Committed account erasure obligation is required');
+  if (key.kind === 'appellant' || key.kind === 'resolver') {
+    const appellant = key.kind === 'appellant';
+    const source = await partyPartition(deps.pool, key.owner_route, async (client) => {
+      const {
+        rows: [row],
+      } = await client.query<{ board_id: string | null; created_at: string }>(
+        appellant
+          ? `UPDATE content.moderation_appeal SET appellant_account_id=NULL, statement=NULL
+              WHERE route=$1 AND appeal_id=$2 AND (appellant_account_id=$3 OR appellant_account_id IS NULL)
+              RETURNING board_id,created_at::text`
+          : `UPDATE content.moderation_appeal SET resolver_account_id=NULL, resolver_statement=NULL
+              WHERE route=$1 AND appeal_id=$2 AND outcome IS NOT NULL
+                AND (resolver_account_id=$3 OR resolver_account_id IS NULL)
+              RETURNING board_id,created_at::text`,
+        [key.owner_route, key.owner_id, accountId],
+      );
+      if (!row) throw new Error('Appeal party locator does not match its source');
+      return row;
+    });
+    // Write the terminal board projection even if its creation event is still in flight.
+    const boardId = source.board_id;
+    if (appellant && boardId) {
+      const route = partyRoute(boardId);
+      await partyPartition(deps.pool, route, (client) =>
+        projectAppeal.run(client, {
+          route,
+          board_id: boardId,
+          appeal_id: key.owner_id,
+          created_at: source.created_at,
+          pending: false,
+        }),
+      );
+    }
+    await forget(deps.pool, accountId, key);
+    return { pending: false, statementsKeptUntil: null };
+  }
   const disposition = await partyPartition(deps.pool, key.owner_route, async (client) => {
     if (key.kind === 'decision') {
       const {

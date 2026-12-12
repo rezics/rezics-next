@@ -2,6 +2,12 @@ import { Type, type Static } from 'typebox';
 
 const UUID = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
 
+// The home is sufficient for late-item recovery after the source party was cleared.
+const appealParty = Type.Object(
+  { appealId: UUID, partyRoute: Type.Integer({ minimum: 0, maximum: 65535 }) },
+  { additionalProperties: false },
+);
+
 const manuscriptDecision = Type.Object(
   {
     targetKind: Type.Literal('manuscript'),
@@ -22,8 +28,8 @@ export const MODERATION_EVENTS = {
     { catalogueId: UUID, documentId: UUID },
     { additionalProperties: false },
   ),
-  'com.rezics.content.moderation.appeal-created.v1': Type.Object({ appealId: UUID }, { additionalProperties: false }),
-  'com.rezics.content.moderation.appeal-resolved.v1': Type.Object({ appealId: UUID }, { additionalProperties: false }),
+  'com.rezics.content.moderation.appeal-created.v1': appealParty,
+  'com.rezics.content.moderation.appeal-resolved.v1': appealParty,
   'com.rezics.content.moderation.publication-signal-reviewed.v1': Type.Object(
     { boardId: UUID, signalId: UUID },
     { additionalProperties: false },

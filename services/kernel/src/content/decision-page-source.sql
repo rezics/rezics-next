@@ -2,7 +2,7 @@
 SELECT d.decision_id, d.target_kind, d.target_id, d.action, d.manuscript_revision_id,
        CASE WHEN d.decider_account_id IS NULL AND d.decided_at + interval '183 days' <= CURRENT_TIMESTAMP
             THEN '' ELSE d.statement END AS statement,
-       d.decided_at::text, a.appeal_id, a.outcome, a.resolver_statement, a.resolved_at::text,
+       d.decided_at::text, a.appeal_id, a.outcome, a.resolver_account_id, a.resolver_statement, a.resolved_at::text,
        CASE WHEN d.target_kind = 'thread' THEN t.author_account_id
             WHEN d.target_kind = 'post' THEN p.author_account_id
             WHEN d.target_kind = 'manuscript' THEN m.author_account_id END AS author_account_id,

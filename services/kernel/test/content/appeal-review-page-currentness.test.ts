@@ -102,6 +102,8 @@ test('a current identity deletion and failed final target read never restore ear
   expect(after.body?.selectedAppeal).toMatchObject({
     id: item.record.appealId,
     appellantIdentity: { state: 'deleted' },
+    appellantId: '',
+    statement: '',
     targetContext: { state: 'unavailable' },
     resolution: { outcome: 'upheld', statement: 'Retained exact outcome' },
   });
