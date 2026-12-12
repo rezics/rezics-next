@@ -1237,7 +1237,7 @@ test('cancellation distinguishes native refusal and expiry; pending create canno
   expect(fixture.creates).toEqual([key, key]);
 });
 
-test('review and ready put the primary action before inspection and restore while keeping all omissions visible', async () => {
+test('review and download keep all omission summaries visible with exact evidence available on inspection', async () => {
   const fixture = recordingPort(pagesFor(1));
   const files: ExportArtifact[] = [];
   await mount(fixture.port, visit(), {
@@ -1271,10 +1271,22 @@ test('review and ready put the primary action before inspection and restore whil
   expect(download.compareDocumentPosition(inspection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(inspection.compareDocumentPosition(restore) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(inspection.querySelectorAll('section li')).toHaveLength(22);
-  const omissionDetails = host.querySelector('dl')!;
-  expect(omissionDetails.closest('details')).toBeNull();
-  expect(omissionDetails.querySelectorAll('dd')).toHaveLength(6);
-  for (const value of Object.values(omissions)) expect(omissionDetails.textContent).toContain(value);
+  const summaries = [...host.querySelectorAll('li')].filter((item) => !item.closest('details'));
+  expect(summaries.map((item) => item.textContent)).toEqual(
+    expect.arrayContaining([
+      m.library_export_omission_trash(),
+      m.library_export_omission_identifiers(),
+      m.library_export_omission_imports(),
+      m.library_export_omission_commerce(),
+      m.library_export_omission_publication(),
+      m.library_export_omission_reimport(),
+    ]),
+  );
+  const omissionDetails = inspection.querySelector('dl')!;
+  for (const [key, value] of Object.entries(omissions)) {
+    const label = [...omissionDetails.querySelectorAll('dt')].find((item) => item.textContent === key);
+    expect(label?.nextElementSibling?.textContent).toBe(value);
+  }
   expect(host.textContent).toContain(m.library_export_restore_separate());
   await act(() => {
     rowPreview.open = true;

@@ -204,26 +204,24 @@ function ReadingOccurrence({
       if (node) node.open = false;
     };
   }, [page]);
-  const subjectLabel = occurrence.subject?.label ?? m.library_diary_subject_unavailable();
   const subjectLanguage = occurrence.subject?.language ?? m.library_diary_language_unavailable();
   const title = occurrenceTitle(occurrence);
   const versionAttached = occurrence.versionSubjectId !== null;
   const versionLabel = !versionAttached
     ? m.library_diary_version_not_attached()
     : (occurrence.versionSubject?.label ?? m.library_diary_version_unavailable());
-  const versionLanguage = !versionAttached
-    ? m.library_diary_version_not_attached()
-    : (occurrence.versionSubject?.language ?? m.library_diary_language_unavailable());
   const dates = occurrence.reportedDates;
   const startDate = dateReading(occurrence, dates.availability === 'available' ? dates.startDate : null);
   const finishDate = dateReading(occurrence, dates.availability === 'available' ? dates.finishDate : null);
   const facts = [
-    { id: 'subject-label', label: m.library_diary_subject_label(), value: subjectLabel },
     { id: 'subject-language', label: m.library_diary_subject_language(), value: subjectLanguage },
-    { id: 'version-subject', label: m.library_diary_version_subject(), value: versionLabel },
-    { id: 'version-language', label: m.library_diary_version_language(), value: versionLanguage },
-    { id: 'reported-start', label: m.library_diary_reported_start(), value: startDate },
-    { id: 'reported-finish', label: m.library_diary_reported_finish(), value: finishDate },
+    versionAttached
+      ? {
+          id: 'version-language',
+          label: m.library_diary_version_language(),
+          value: occurrence.versionSubject?.language ?? m.library_diary_language_unavailable(),
+        }
+      : { id: 'version-subject', label: m.library_diary_version_subject(), value: versionLabel },
     { id: 'recorded-start', label: m.library_diary_recorded_start(), value: nativeTime(occurrence.recordedStartedAt) },
     {
       id: 'recorded-completion',
@@ -302,13 +300,11 @@ function ReadingOccurrence({
               {m.library_diary_review_details()}
             </LibraryDisclosureSummary>
             <div className="h-auto min-w-0 space-y-4 pb-4 pt-2 [&_h4]:[overflow-wrap:anywhere] [&_p]:[overflow-wrap:anywhere]">
-              <p>{m.library_history_recorded_event()}</p>
               <p>
                 <span className="font-medium">{m.library_diary_page_order()}:</span>{' '}
                 {new Intl.NumberFormat(getLocale()).format(position)} /{' '}
                 {new Intl.NumberFormat(getLocale()).format(page.occurrences.length)}
               </p>
-              <p className="text-sm">{m.library_diary_review_read_only()}</p>
               <dl className="grid min-w-0 gap-x-5 gap-y-3 sm:grid-cols-2">
                 {facts.map(({ id, label, value }) => (
                   <div className="min-w-0" key={id}>
@@ -335,12 +331,6 @@ function ReadingOccurrence({
                   <dd className="mt-1 break-all font-mono text-sm">
                     {page.currentness?.revision ?? m.library_diary_page_revision_unavailable()}
                   </dd>
-                </div>
-                <div className="min-w-0">
-                  <dt className="h-auto text-sm font-medium [overflow-wrap:anywhere]">
-                    {m.library_diary_page_order()}
-                  </dt>
-                  <dd className="mt-1 break-all font-mono text-sm">{page.order}</dd>
                 </div>
               </dl>
               <AssessmentReading occurrence={occurrence} />
