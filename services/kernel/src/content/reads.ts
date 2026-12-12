@@ -1780,6 +1780,23 @@ async function disclose(
     return chain(client, threadId, postId, revisionId);
   });
   const initial = observed.value;
+  // An ordinary exact reader cannot disclose another author's draft. This
+  // immutable opening chain would also have to pass admissible at closing.
+  // Do not prepare Realm or grant evidence for a known denial. An issued
+  // Book disclosure must still open and verify its own independent source.
+  if (
+    initial &&
+    postId &&
+    revisionId &&
+    !opening &&
+    !threadReference &&
+    !replayedRevisionId &&
+    (metadataOnly === 'post' || typeof retain === 'object') &&
+    [initial.thread, ...initial.posts].some(
+      (row) => row.visibility === 'draft' && !admissible(row, context.actor, false),
+    )
+  )
+    return { ...observed, value: null };
   const publication = initial ? await observeThreadPublication(dependencies, initial.thread, context) : null;
   const erased =
     !!initial && (initial.posts[0]?.availability === 'erased' || initial.revision?.availability === 'erased');
