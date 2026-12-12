@@ -8,11 +8,8 @@ import type {
   ManagedAccountsPage,
   ManagedAccountsResult,
 } from '../src/settings/managed-accounts-read';
-import { performanceAmbientTree } from './performance-ambient';
 import { installManagedModuleMocks } from './fixtures/managed-module-mocks';
 
-// UNRUN: real component, router, session admission and inventory; only supplied IO/DOM are illustrative.
-// Layout, native disclosure and browser acceptance remain with integration.
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
@@ -44,7 +41,9 @@ install();
 beforeAll(install);
 // Module mocks are process-wide: each file re-registers its own before its tests, after other files have loaded.
 const installMocks = () => installManagedModuleMocks();
+installMocks();
 beforeAll(installMocks);
+let performanceAmbientTree: (typeof import('./performance-ambient'))['performanceAmbientTree'];
 let createRoot: (typeof import('react-dom/client'))['createRoot'];
 let within: (typeof import('storybook/test'))['within'];
 let ManagedAccountsSection: (typeof import('../src/settings/managed-accounts'))['ManagedAccountsSection'];
@@ -62,6 +61,8 @@ let QueryClientProvider: (typeof import('./fixtures/accounts-composition'))['Acc
 beforeAll(async () => {
   install();
   installMocks();
+  ({ sessionQuery } = await import('../src/session/query'));
+  ({ performanceAmbientTree } = await import('./performance-ambient'));
   ({ AccountsQueryProvider: QueryClientProvider } = await import('./fixtures/accounts-composition'));
   ({ createRoot } = await import('react-dom/client'));
   ({ within } = await import('storybook/test'));
@@ -69,7 +70,6 @@ beforeAll(async () => {
   ({ settingsContent } = await import('../src/settings/adapters/presentation'));
   ({ ManagedAccountSelectionUnavailable } = await import('../src/settings/settings-page'));
   ({ managedAccountsFailure } = await import('../src/settings/managed-accounts-read'));
-  ({ sessionQuery } = await import('../src/session/query'));
   ({ managedAccountsExample, managedViewer } = await import('../src/stories/account/managed-accounts/fixtures'));
   ({ m } = await import('../src/paraglide/messages.js'));
   ({ getLocale, setLocale } = await import('../src/paraglide/runtime.js'));
@@ -153,7 +153,7 @@ async function mounted(
     root.render(
       <StrictMode>
         <QueryClientProvider client={client}>
-          <RouterProvider router={router} />
+          {performanceAmbientTree(<RouterProvider router={router} />)}
         </QueryClientProvider>
       </StrictMode>,
     );

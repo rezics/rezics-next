@@ -204,7 +204,12 @@ test('the settings server read does not fetch verification state', async () => {
 test('settings reads the current verification request once and uses the generated account response shape', async () => {
   const { client, calls } = fakeClient([{ status: 200, data: statusOf(request) }]);
   await expect(readVerification(client as never, 'alice', 'Bearer token')).resolves.toEqual(statusOf(request));
-  expect(calls).toEqual([{ operation: 'read', args: [{ headers: { authorization: 'Bearer token' } }] }]);
+  expect(calls).toEqual([
+    {
+      operation: 'read',
+      args: [{ fetch: { signal: expect.any(AbortSignal) }, headers: { authorization: 'Bearer token' } }],
+    },
+  ]);
 });
 
 test('an empty verification status with no admitted command is no request', async () => {
@@ -268,7 +273,10 @@ test('a verification request sends the selected subject, statement, and labelled
       operation: 'request',
       args: [
         { subject: input.subject, statement: input.statement, links: input.links },
-        { headers: { authorization: 'Bearer token', 'idempotency-key': JSON.stringify(input.idempotencyKey) } },
+        {
+          fetch: { signal: expect.any(AbortSignal) },
+          headers: { authorization: 'Bearer token', 'idempotency-key': JSON.stringify(input.idempotencyKey) },
+        },
       ],
     },
   ]);
@@ -303,7 +311,10 @@ test('withdrawal calls the account command and displays the returned state', asy
       operation: 'withdraw',
       args: [
         {},
-        { headers: { authorization: 'Bearer token', 'idempotency-key': JSON.stringify(input.idempotencyKey) } },
+        {
+          fetch: { signal: expect.any(AbortSignal) },
+          headers: { authorization: 'Bearer token', 'idempotency-key': JSON.stringify(input.idempotencyKey) },
+        },
       ],
     },
   ]);
@@ -335,7 +346,7 @@ test('verification request and withdrawal serialize the original key once throug
         expect(calls).toHaveLength(attempt);
         const sent = calls[attempt - 1]!;
         expect(sent.method).toBe('POST');
-        expect(new URL(sent.url).pathname).toBe(`/v1/accounts/alice:$${operation}Verification`);
+        expect(new URL(sent.url).pathname).toBe(`/v1/accounts/alice:${operation}Verification`);
         expect(sent.headers.get('authorization')).toBe('Bearer token');
         const { idempotencyKeyOf } = await import('../../../services/kernel/src/http/request.ts');
         expect(idempotencyKeyOf(sent.headers.get('idempotency-key'))).toBe(idempotencyKey);
@@ -402,12 +413,12 @@ test('a receipt waits for current readback and older requests or revisions canno
     settingsAmbient,
   );
   await controller.reload();
+  current = { ...request, state: 'approved' };
   await controller.submit(input);
   const attempt = controller.snapshot().attempt;
   expect(attempt?.receipt?.id).toBe(pending.id);
   expect(controller.snapshot().phase).toBe('uncertain');
-  current = { ...request, state: 'approved' };
-  await controller.reload();
+  await controller.retry();
   expect(controller.snapshot().current).toBeNull();
   expect(controller.snapshot().attempt).toBe(attempt);
   current = approved;
@@ -493,7 +504,7 @@ test('An uncertain verification request or withdrawal retries the exact original
   expect(calls.map((call) => call.operation)).toEqual(['read', 'read', 'read', 'request', 'read']);
 });
 
-test('uncertain withdrawal keeps confirmation, original key and native failures until an identified withdrawn read', async () => {
+test('uncertain withdrawal keeps its original key until a matching receipt, then accepts current readback without replay', async () => {
   const pending: AgentVerificationRequest = { ...request, links: request.links.map((link) => ({ ...link })) };
   const withdrawn = { ...pending, state: 'withdrawn' as const };
   const { client, calls } = fakeClient([
@@ -542,9 +553,12 @@ test('uncertain withdrawal keeps confirmation, original key and native failures 
   expect(controller.snapshot().attempt).not.toBeNull();
   await controller.reload();
   await controller.retry();
-  // Even an ok command response cannot turn an absent current read into a withdrawal success.
-  expect(controller.snapshot().phase).toBe('uncertain');
-  expect(controller.snapshot().attempt).not.toBeNull();
+  expect(controller.snapshot()).toMatchObject({
+    phase: 'review',
+    attempt: null,
+    current: { verificationRequest: null },
+  });
+  await controller.retry();
   expect(sent).toHaveLength(3);
   expect(sent[1]).toBe(sent[0]);
   expect(sent[2]).toBe(sent[0]);

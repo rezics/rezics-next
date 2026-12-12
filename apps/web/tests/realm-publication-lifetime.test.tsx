@@ -26,6 +26,7 @@ const globals = {
   HTMLInputElement: window.HTMLInputElement,
   KeyboardEvent: window.KeyboardEvent,
   Event: window.Event,
+  EventTarget: window.EventTarget,
   Element: window.Element,
   Node: window.Node,
   Document: window.Document,
@@ -142,6 +143,14 @@ mock.module('../src/community/realm-actions', () => ({
 }));
 
 const { createRoot } = await import('react-dom/client');
+const { userEvent } = await import('storybook/test');
+const user = userEvent.setup({ document: window.document as unknown as Document });
+const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
+  await import('@tanstack/react-router');
+const router = createRouter({
+  routeTree: createRootRoute(),
+  history: createMemoryHistory({ initialEntries: [window.location.pathname] }),
+});
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { sessionQuery } = await import('../src/session/query');
 const controls = await import('../src/community/publication-controls-view');
@@ -173,6 +182,7 @@ async function mountHook(session = viewer()) {
   client?.clear();
   const nextClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   client = nextClient;
+  nextClient.setQueryDefaults(sessionQuery.queryKey, { gcTime: sessionQuery.gcTime });
   nextClient.setQueryData(sessionQuery.queryKey, session);
   root = createRoot(host);
   await paintHook();
@@ -181,7 +191,9 @@ async function mountHook(session = viewer()) {
 function tree(node: ReactNode) {
   return (
     <StrictMode>
-      <QueryClientProvider client={client!}>{node}</QueryClientProvider>
+      <QueryClientProvider client={client!}>
+        <RouterContextProvider router={router}>{node}</RouterContextProvider>
+      </QueryClientProvider>
     </StrictMode>
   );
 }
@@ -361,6 +373,7 @@ describe('Complete Realm publication original caller lifetime', () => {
           await tick();
         });
         activeCredential = currentCredential;
+        await paintHook();
       } else {
         await updateSession(viewer(reader, currentCredential));
       }
@@ -476,6 +489,7 @@ describe('Complete Realm publication original caller lifetime', () => {
       void retained.retry();
       void retained.review();
     });
+    client!.setQueryData(sessionQuery.queryKey, viewer());
     root = createRoot(host);
     await paintHook();
     expect(latestControl.target).toBeNull();
@@ -570,7 +584,7 @@ describe('Complete Realm publication original caller lifetime', () => {
     const trigger = shelfButton(m.realm_publication_actions({ title: target().title }));
     await act(async () => {
       trigger.focus();
-      trigger.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await user.keyboard('{Enter}');
       await tick();
     });
     const item = [...window.document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
@@ -597,9 +611,7 @@ describe('Complete Realm publication original caller lifetime', () => {
     );
     expect(input).toBeDefined();
     await act(async () => {
-      input!.focus();
-      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, hostSubject.title);
-      input!.dispatchEvent(new window.Event('input', { bubbles: true }));
+      await user.type(input!, hostSubject.title);
       await tick();
     });
     await act(async () => {
@@ -610,7 +622,7 @@ describe('Complete Realm publication original caller lifetime', () => {
     );
     expect(option).toBeDefined();
     await act(async () => {
-      option!.click();
+      await user.click(option! as unknown as HTMLElement);
       await tick();
     });
     await act(async () => {

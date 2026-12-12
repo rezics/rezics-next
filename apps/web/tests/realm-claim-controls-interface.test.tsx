@@ -8,7 +8,6 @@ import type {
   RealmClaimResult,
 } from '../src/community/realm-claim';
 import type { RealmClaimStatus, RealmClaimStatusRead } from '../src/community/realm-claim-status';
-import { eligible, orphan, receipt } from '../src/stories/patterns/realm-claim/example';
 import * as start from '../.storybook/react-start';
 
 const { Window } = await import(
@@ -46,6 +45,7 @@ const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { sessionQuery } = await import('../src/session/query');
 const { RealmClaimPanel } = await import('../src/community/realm-claim-panel');
+const { eligible, orphan, receipt } = await import('../src/stories/patterns/realm-claim/example');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const viewer = (csrfToken = 'original') => ({ state: 'signed-in', subject: 'claimant', csrfToken });

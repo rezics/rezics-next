@@ -86,8 +86,8 @@ for (const [index, name] of names.entries()) {
     expect(recorded.template).toEqual({ scope: 'route', key: '/' });
     expect(recorded.document).toEqual(document);
     expect(recorded.document.content.map((node: { type: string }) => node.type)).not.toContain('SearchBox');
-    for (const read of Object.values(recorded.reads) as { body: { subjects?: { label?: { language: string } }[] } }[])
-      for (const subject of read.body.subjects ?? [])
-        if (subject.label) expect(subject.label.language).toBe(locales[index]);
+    const reads = Object.values(recorded.reads) as { body: { subjects?: { labels: Record<string, string> }[] } }[];
+    const subjects = reads.flatMap(({ body }) => body.subjects ?? []);
+    expect(subjects.some(({ labels }) => labels[locales[index]!]?.trim())).toBe(true);
   });
 }

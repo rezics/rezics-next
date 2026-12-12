@@ -5,9 +5,9 @@ import { planReads, platformRegistry, type CompositionDocument } from '@rezics/c
 import platform from '@rezics/composition/profiles/platform.json';
 import { SubjectPage as SubjectPageContent, type SubjectPageData } from '../src/features/pages/subject.tsx';
 import type { PageMessages } from '../src/features/pages/data.tsx';
-import { withPageVisitHost } from './helpers/subject-render';
+import { withSubjectRoute } from './helpers/subject-render';
 
-const SubjectPage = withPageVisitHost(SubjectPageContent);
+const SubjectPage = withSubjectRoute(SubjectPageContent);
 
 const id = '01a1740d-7480-71e4-841f-66c04022d7d0';
 const context = '00000000-0000-8000-8000-000000000000';
@@ -171,7 +171,7 @@ test('the cover credit stays in the Sources section at the end of the page', () 
     }),
   );
   const section =
-    html.match(/<section data-slot="subject-sources"[\s\S]*?<\/section>/)?.[0]?.replaceAll('<!-- -->', '') ?? '';
+    html.match(/<section[^>]*data-slot="subject-sources"[\s\S]*?<\/section>/)?.[0]?.replaceAll('<!-- -->', '') ?? '';
   expect(section).toContain('© Original Photographer');
   expect(section).toContain('href="https://archive.example.test/"');
   expect(section).toContain('The Archive');
