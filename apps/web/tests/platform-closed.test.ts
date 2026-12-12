@@ -1,12 +1,14 @@
 import { startDevServer } from './support/dev-server.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
-import { join } from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
+import { createStoryRecordedKernelFetch, storyViewerId } from '../src/kernel/fake';
+import { recordedStripeUnit } from '../src/kernel/fake/creator-offers';
+import { fixedEditionTerms } from '../src/kernel/fake/entitlements';
+import { interfaceRealmId, interfaceRealmDiscussionThreads } from '../src/kernel/fake/realm-home-interface';
 import { threadHref } from '../src/threads/thread-href';
 
-const app = join(import.meta.dir, '..');
 const timeout = 300_000;
 const clientId = 'rezics-website';
 const sessionCookie = '__Host-rezics_session';
@@ -32,7 +34,6 @@ type Grant = {
   challenge: string;
   nonce: string;
   redirectUri: string;
-  scope: string;
   sub: string;
   expiresIn: number;
 };
@@ -43,41 +44,12 @@ const families = new Map<string, Family>();
 const assertions = new Set<string>();
 const calls: KernelCall[] = [];
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
-const boardId = id(1);
-const threadId = id(2);
+const recorded = createStoryRecordedKernelFetch();
+const thread = interfaceRealmDiscussionThreads[0]!;
+const threadId = thread.id;
 const subjectId = id(3);
 const offerId = id(4);
-const threadPath = `/en${threadHref({ id: threadId, title: 'A shared reading' })}`;
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const metadata = {
-  route: 0,
-  visibility: 'published',
-  securityRevision: '1',
-  createdAt: '2026-01-01T00:00:00.000Z',
-};
-const snapshot = (text: string) => ({
-  version: 'rezics-document-v1',
-  profile: 'blocks',
-  doc: {
-    type: 'doc',
-    content: [{ type: 'paragraph', attrs: { id: 'paragraph' }, content: [{ type: 'text', text }] }],
-  },
-});
-const firstPost = {
-  ...metadata,
-  id: id(12),
-  threadId,
-  boardId,
-  authorId: id(90),
-  parentId: null,
-  revisionId: id(112),
-  sha256: 'a'.repeat(64),
-  licence: 'LicenseRef-rezics-terms',
-  subjectIds: [],
-  mediaIds: [],
-  availability: 'available',
-  body: snapshot('Opening contribution'),
-};
+const threadPath = `/en${threadHref(thread)}`;
 let closedReads = false;
 let writeRefusal: 'platform_closed' | 'forbidden' | null = null;
 let mediaClosed = false;
@@ -221,7 +193,7 @@ const fake = Bun.serve({
       return new Response(null, { status: 200 });
     }
     if (!url.pathname.startsWith('/v1/')) return new Response(null, { status: 404 });
-    const body = request.method === 'POST' ? await request.json() : null;
+    const body = request.method === 'POST' ? await request.clone().json() : null;
     calls.push({
       method: request.method,
       path: url.pathname,
@@ -229,17 +201,10 @@ const fake = Bun.serve({
       authorization: request.headers.get('authorization'),
     });
 
-    if (url.pathname === '/v1/definitions/active') return json({ digest: 'platform-closed-test' });
-    if (url.pathname === '/v1/definitions/releases/platform-closed-test')
-      return json({ digest: 'platform-closed-test', release: { types: {}, properties: {} } });
-
     const closedReadPath =
       url.pathname === `/v1/subjects/${subjectId}` ||
-      url.pathname === `/v1/audiences/${boardId}` ||
-      url.pathname === `/v1/audiences/${boardId}/threads` ||
-      url.pathname === `/v1/threads/${threadId}` ||
-      url.pathname === `/v1/threads/${threadId}/posts` ||
-      url.pathname === '/v1/subjects:search' ||
+      url.pathname === `/v1/realms/${interfaceRealmId}` ||
+      url.pathname === `/v1/threads/${threadId}/reading-page` ||
       url.pathname === `/v1/offers/${offerId}`;
     if (
       request.method === 'POST' &&
@@ -250,42 +215,16 @@ const fake = Bun.serve({
       return problemResponse('platform_closed');
     if (request.method === 'GET' && closedReadPath && closedReads) return problemResponse('platform_closed');
 
-    if (request.method === 'GET' && url.pathname === `/v1/subjects/${subjectId}`)
-      return json({
-        subject: {
-          id: subjectId,
-          type: 'book',
-          labels: { en: 'The Example Book', ja: '例の本' },
-          descriptions: {},
-          aliases: {},
-          statements: {},
-        },
-        related: {},
-      });
-    if (request.method === 'GET' && url.pathname === `/v1/audiences/${boardId}`)
-      return json({ board: { ...metadata, id: boardId, title: 'Reading room', availability: 'available' } });
-    if (request.method === 'GET' && url.pathname === `/v1/audiences/${boardId}/threads`)
-      return json({ threads: [], next: null });
-    if (request.method === 'GET' && url.pathname === `/v1/threads/${threadId}`)
-      return json({
-        thread: {
-          ...metadata,
-          id: threadId,
-          boardId,
-          authorId: id(90),
-          licence: 'LicenseRef-rezics-terms',
-          subjectIds: [],
-          title: 'A shared reading',
-          availability: 'available',
-          firstPost,
-        },
-      });
-    if (request.method === 'GET' && url.pathname === `/v1/threads/${threadId}/posts`)
-      return json({ posts: [firstPost], next: null });
     if (request.method === 'GET' && url.pathname === `/v1/offers/${offerId}`)
       return json({
         offer: {
           id: offerId,
+          revision: 1,
+          moneyUnit: recordedStripeUnit,
+          taxBehavior: 'exclusive',
+          contentEdition: { ...fixedEditionTerms, targetSubjectId: subjectId },
+          contentPost: null,
+          subject: null,
           targetSubjectId: subjectId,
           title: 'A field guide to stars',
           currency: 'usd',
@@ -293,14 +232,12 @@ const fake = Bun.serve({
           state: 'active',
         },
       });
-    if (request.method === 'POST' && url.pathname === '/v1/subjects:search')
-      return closedReads
-        ? problemResponse('platform_closed')
-        : json({ subjects: [], next: null, as_of: new Date().toISOString() });
-    if (request.method === 'POST' && url.pathname === '/v1/subjects:facets')
-      return closedReads
-        ? problemResponse('platform_closed')
-        : json({ facets: [], total: { value: 0, relation: 'exact' } });
+    if (
+      closedReads &&
+      request.method === 'POST' &&
+      (url.pathname === '/v1/subjects:search' || url.pathname === '/v1/subjects:facets')
+    )
+      return problemResponse('platform_closed');
     if (
       request.method === 'POST' &&
       (url.pathname === '/v1/threads' || url.pathname === `/v1/threads/${threadId}/posts`)
@@ -312,7 +249,7 @@ const fake = Bun.serve({
       return mediaClosed ? problemResponse('platform_closed') : json({ media: {} }, 201);
     if (request.method === 'POST' && url.pathname === '/v1/orders')
       return checkoutClosed ? problemResponse('platform_closed') : json({ order: {} }, 201);
-    return json(platformProblem(404, 'not_found'), 404, true);
+    return recorded(request);
   },
 });
 
@@ -353,8 +290,7 @@ async function signIn(returnTo: string) {
     challenge: params.get('code_challenge')!,
     nonce: params.get('nonce')!,
     redirectUri: params.get('redirect_uri')!,
-    scope: params.get('scope')!,
-    sub: 'alice',
+    sub: storyViewerId,
     expiresIn: 3600,
   });
   const answer = await fetch(`${params.get('redirect_uri')}?code=${code}&state=${params.get('state')}`, {
@@ -389,9 +325,9 @@ afterAll(async () => {
   await server?.stop();
 });
 
-const editor = (page: Page) => page.locator('main').getByRole('textbox', { name: /body|本文|返信/i });
-const title = (page: Page) => page.getByRole('textbox', { name: /title|タイトル/i });
-const send = (page: Page) => page.locator('main').getByRole('button', { name: /send|送信/i });
+const editor = (page: Page) => page.locator('main').getByRole('textbox', { name: /^(thread|reply) body$/i });
+const title = (page: Page) => page.getByRole('textbox', { name: 'Title', exact: true });
+const send = (page: Page) => page.locator('main').getByRole('button', { name: 'Send', exact: true });
 const closedText = {
   en: { heading: 'Not open yet', message: 'This part of REZICS is not open yet.' },
   ja: { heading: 'まだ公開されていません', message: 'REZICSのこの部分は、まだ公開されていません。' },
@@ -399,38 +335,45 @@ const closedText = {
 
 async function expectClosedPage(path: string, locale: keyof typeof closedText = 'en') {
   const response = await fetch(`${await site()}${path}`);
-  const responseHtml = await response.clone().text();
+  const responseHtml = await response.text();
   expect(response.status, path).toBe(403);
   expect(responseHtml).toContain(closedText[locale].heading);
   expect(responseHtml).toContain(closedText[locale].message);
 }
 
-// The shared closed page and localized copy are added by the implementation.
 test(
-  'a closed read renders the localized page in English and Japanese with status 403',
+  'a closed Realm returns a localized 403 in English and Japanese',
   async () => {
     reset();
     closedReads = true;
-    await expectClosedPage(`/en/audiences/${boardId}`);
-    await expectClosedPage(`/ja/audiences/${boardId}`, 'ja');
+    await expectClosedPage(`/en/realms/${interfaceRealmId}`);
+    await expectClosedPage(`/ja/realms/${interfaceRealmId}`, 'ja');
   },
   timeout,
 );
 
-// Every page loader must expose the same closed state, including optional search facets.
 test(
-  'subject, board, thread, search and offer pages share the closed read page',
+  'subject, discussion and offer pages share the closed read page',
   async () => {
     reset();
     closedReads = true;
-    for (const path of [
-      `/en/subjects/${subjectId}`,
-      `/en/audiences/${boardId}`,
-      threadPath,
-      '/en/search?q=stars',
-      `/en/offers/${offerId}`,
-    ])
-      await expectClosedPage(path);
+    for (const path of [`/en/subjects/${subjectId}`, threadPath, `/en/offers/${offerId}`]) await expectClosedPage(path);
+  },
+  timeout,
+);
+
+test(
+  'a closed search reports the refusal inside the redirected search overlay',
+  async () => {
+    reset();
+    closedReads = true;
+    const page = await open('/en/search?q=stars', false);
+    try {
+      await page.getByText('Search is currently closed.', { exact: true }).waitFor();
+      expect(calls.some((call) => call.path === '/v1/subjects:search')).toBe(true);
+    } finally {
+      await page.context().close();
+    }
   },
   timeout,
 );
@@ -442,7 +385,7 @@ test(
     for (const startThread of [true, false]) {
       reset();
       writeRefusal = 'platform_closed';
-      const path = startThread ? `/en/audiences/${boardId}/new` : threadPath;
+      const path = startThread ? `/en/discussions/new/${interfaceRealmId}` : threadPath;
       const page = await open(path);
       try {
         await editor(page).waitFor({ state: 'visible' });
@@ -450,13 +393,17 @@ test(
         await editor(page).fill('Keep this argument');
         const key = await page.locator('input[name="idempotency_key"]').inputValue();
         await send(page).click();
-        const alert = page.locator('main').getByRole('alert');
+        const alert = page.locator('main').getByRole('alert').filter({ hasText: /not open yet/i });
         await alert.waitFor();
         expect(await alert.innerText()).toMatch(/not open yet/i);
         expect(await editor(page).innerText()).toBe('Keep this argument');
         if (startThread) expect(await title(page).inputValue()).toBe('Keep this title');
         expect(await page.locator('input[name="idempotency_key"]').inputValue()).toBe(key);
-        expect(calls.filter((call) => call.method === 'POST' && call.path.startsWith('/v1/threads'))).toHaveLength(1);
+        const writePath = startThread ? '/v1/threads' : `/v1/threads/${threadId}/posts`;
+        const writes = calls.filter((call) => call.method === 'POST' && call.path === writePath);
+        expect(writes).toHaveLength(1);
+        expect(writes[0]!.authorization).toMatch(/^Bearer /);
+        if (startThread) expect(writes[0]!.body).toMatchObject({ placeId: interfaceRealmId, title: 'Keep this title' });
       } finally {
         await page.context().close();
       }
@@ -479,7 +426,7 @@ test(
       );
       await editor(mediaPage).fill('Keep this sentence');
       await mediaPage.locator('main').getByRole('button', { name: 'Image', exact: true }).click();
-      const dialog = mediaPage.getByRole('dialog', { name: 'Image' });
+      const dialog = mediaPage.getByRole('dialog', { name: 'Insert image' });
       await dialog
         .getByLabel('Choose image file')
         .setInputFiles({ name: 'chart.png', mimeType: 'image/png', buffer: png });
@@ -502,7 +449,7 @@ test(
     const checkoutPage = await open(`/en/offers/${offerId}`);
     try {
       await checkoutPage.getByRole('button', { name: /^buy$/i }).click();
-      const alert = checkoutPage.locator('main').getByRole('status');
+      const alert = checkoutPage.locator('main').getByRole('status').filter({ hasText: /not open yet/i });
       await alert.waitFor();
       expect(await alert.innerText()).toMatch(/not open yet/i);
       expect(calls.some((call) => call.path === '/v1/orders')).toBe(true);
