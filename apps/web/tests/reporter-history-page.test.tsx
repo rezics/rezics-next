@@ -181,7 +181,8 @@ test('mounted history replaces one page, retries the exact cursor, gates exact s
     expect(firstRow.querySelector('button')?.getAttribute('aria-pressed')).toBe('false');
     expect(firstRow.querySelector('a[data-reporter-status]')).toBeNull();
     const target = firstRow.querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"]')!;
-    expect(target.getAttribute('href')).toBe(`/v1/threads/${targetId}`);
+    expect(target.getAttribute('href')).toBe(`/${getLocale()}/threads/${targetId}`);
+    expect(firstRow.querySelector('a[href^="/v1/"]')).toBeNull();
     target.addEventListener('click', (event) => event.preventDefault(), { once: true });
     await act(() => target.click());
     expect(firstRow.querySelector('button')?.getAttribute('aria-pressed')).toBe('false');

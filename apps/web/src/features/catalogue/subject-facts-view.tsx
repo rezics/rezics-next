@@ -892,7 +892,14 @@ function SubjectFactsLive({
   const fingerprint = changedSetFingerprint(drafts);
   const proposalAvailability = correctionProposalAvailability(current?.actions);
   const inspectionAvailability = correctionInspectionAvailability(current?.actions);
-  const nextReview = advanceChangedSetReview(changedReview, fingerprint);
+  // Live edits update the open comparison. A new reading replaces the selection it was based on.
+  // Repaired Edition dates have their own exact comparison immediately before sealing.
+  const [comparisonRead, setComparisonRead] = useState(read);
+  const changedReading = comparisonRead !== read;
+  if (changedReading) setComparisonRead(read);
+  const needsReview =
+    changedReading && changed.some((draft) => !draft.command && factHolder(draft) !== repaired.current?.holder);
+  const nextReview = advanceChangedSetReview(changedReview, fingerprint, needsReview);
   if (
     nextReview.status !== changedReview.status ||
     (nextReview.status !== 'closed' &&
@@ -1097,7 +1104,7 @@ function SubjectFactsLive({
   }
   async function submit() {
     if (!lifetime.active()) return;
-    if (!current || running.current || !changed.length) return;
+    if (!current || !editable() || discardState.current.drafts !== drafts || !changed.length) return;
     if (staleDraft) return;
     if (unsealed && proposalAvailability === 'allowed' && changedReview.status !== 'current') return;
     if (unsealed && proposalAvailability !== 'allowed' && !preparedRetries.length) return;

@@ -747,6 +747,23 @@ the query or closing the panel cancels the read and drops its results and histor
 lost access or a retired visit cannot restore a previous result. Searching leaves drafts, unread markers
 and saved positions untouched.
 
+### Search replies across discussions
+
+Global, Realm, Subject and Questions lists offer a separate search for replies. Choose up to four
+discussions in the current window. Pinned and ordinary copies of one discussion share one selection.
+Quotations have no reply stream. Opening the picker and selecting rows make no requests.
+
+Submit once to read one page in each selected discussion concurrently. Each page uses the same private
+read and excerpt rules as a single discussion. Each result group owns its next, previous, retry and
+restart controls. Results stay in list order. The summary counts matches only on successfully read
+pages currently displayed. A sparse page can continue. An unavailable page can be retried independently.
+The reader can open the current reply or its matched revision in a new tab. A discussion carries the
+originating list address, including the specific Subject question when available.
+
+Editing the search or changing the selection cancels outstanding requests and releases all results and
+positions. A refusal can signal a changed session, so it withdraws every group. A new list window,
+changed reader, departure or closed picker cannot inherit a previous search.
+
 ## Local writing files
 
 Admitted signed-in new-thread and reply composers expose **Writing files** in the existing editor action row.

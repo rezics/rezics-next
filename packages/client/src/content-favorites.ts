@@ -30,12 +30,17 @@ type ContentFavoritesClient = {
     put(body: { threadId: string; postId?: string }, options: WriteOptions): Result<FavoriteId>;
   };
   (input: FavoriteId): {
-    patch(body: { note: string | null } | { moveToFirst: true }, options: WriteOptions): Result<FavoriteId>;
+    patch(
+      body:
+        | { note: string | null; expectedNote: string | null; moveToFirst?: true }
+        | { moveToFirst: true; note?: never; expectedNote?: never },
+      options: WriteOptions,
+    ): Result<FavoriteId>;
     delete(body: undefined, options: WriteOptions): Result<Record<string, never>>;
   };
 };
 
-/** The mounted Content routes own this contract while the whole-Kernel declaration is pending. */
+/** Keep private favorite reads and conditional note edits on the mounted Content routes. */
 export function contentFavorites(client: KernelClient): ContentFavoritesClient {
   return (client as unknown as { contentFavorites: ContentFavoritesClient }).contentFavorites;
 }

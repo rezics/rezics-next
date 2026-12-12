@@ -10,12 +10,18 @@ import type { ReaderPassagePosition } from './checkpoint-position';
 import { revealPassage } from './passage-destination';
 import {
   devicePassageBookmarks,
+  sameDevicePassage,
   type DevicePassageAddress,
   type DevicePassageBookmark,
   type DevicePassageChange,
 } from './device-passage-bookmarks';
 import { passageBookmarkNameLimit, samePassageChapter, type PassageBookmarkChapter } from './passage-bookmarks';
 import type { BookChapterPage } from './source';
+
+type DeviceAction =
+  | DevicePassageChange
+  | { kind: 'open'; row: DevicePassageBookmark }
+  | (() => Promise<DevicePassageChange | null | undefined>);
 
 const bookmarkActionClassName = 'h-auto min-h-11 max-w-full py-1 sm:min-h-8 text-start wrap-anywhere whitespace-normal';
 
@@ -41,9 +47,12 @@ export function DevicePassageBookmarks({
   const [quotation, setQuotation] = useState('');
   const [matches, setMatches] = useState<QuotationMatch[]>([]);
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<'unavailable' | 'limit' | 'position' | 'missing' | 'too-many' | null>(null);
+  const [feedback, setFeedback] = useState<
+    'unavailable' | 'limit' | 'position' | 'missing' | 'too-many' | 'unconfirmed' | null
+  >(null);
   const controls = useRef<HTMLDetailsElement>(null);
   const request = useRef<AbortController | null>(null);
+  const opening = useRef<AbortController | null>(null);
   const options = { locale };
 
   useLayoutEffect(() => {
@@ -56,6 +65,7 @@ export function DevicePassageBookmarks({
     return () => {
       request.current?.abort();
       request.current = null;
+      opening.current = null;
     };
   }, [isCurrent, viewer]);
 
@@ -66,10 +76,21 @@ export function DevicePassageBookmarks({
     setFeedback(state === 'opened' ? null : 'position');
   }
 
-  async function access(edit?: DevicePassageChange | (() => Promise<DevicePassageChange | null | undefined>)) {
+  async function access(action?: DeviceAction) {
     if (!isCurrent() || request.current) return;
+    const openingRow = typeof action !== 'function' && action?.kind === 'open';
+    const selected = openingRow ? action.row : null;
+    const edit = openingRow ? undefined : action;
     const controller = new AbortController();
     request.current = controller;
+    if (selected) {
+      opening.current = controller;
+      const cancel = () => controller.abort();
+      const options = { signal: controller.signal, capture: true };
+      window.addEventListener('blur', cancel, { signal: controller.signal });
+      document.addEventListener('pointerdown', cancel, options);
+      document.addEventListener('focusin', cancel, options);
+    }
     setBusy(true);
     setFeedback(null);
     const current = () => !controller.signal.aborted && isCurrent() && request.current === controller;
@@ -88,8 +109,16 @@ export function DevicePassageBookmarks({
         return;
       }
       setRows(result.rows);
-      if (result.state === 'limit') setFeedback('limit');
+      if (selected) {
+        // Another tab may have removed this row and saved a new one at the same block.
+        const saved = result.rows.find((row) => row.id === selected.id);
+        if (!controls.current?.open) return;
+        if (!saved || !sameDevicePassage(saved.address, selected.address)) return setFeedback('position');
+        open(saved.address);
+      } else if (result.state === 'limit') setFeedback('limit');
       else if (change?.kind === 'save') {
+        const saved = result.rows.find((row) => sameDevicePassage(row.address, change.address));
+        if (saved?.name !== change.name.trim()) return setFeedback('unconfirmed');
         setName('');
         setQuotation('');
         setMatches([]);
@@ -98,8 +127,10 @@ export function DevicePassageBookmarks({
       if (current()) setFeedback('unavailable');
     } finally {
       if (request.current === controller) {
-        if (current()) setBusy(false);
+        if (isCurrent()) setBusy(false);
         request.current = null;
+        opening.current = null;
+        if (selected) controller.abort();
       }
     }
   }
@@ -182,7 +213,9 @@ export function DevicePassageBookmarks({
             ? m.book_reader_quotation_missing({}, options)
             : feedback === 'too-many'
               ? m.book_reader_quotation_too_many({}, options)
-              : null;
+              : feedback === 'unconfirmed'
+                ? m.book_reader_bookmark_unconfirmed({}, options)
+                : null;
   return (
     <>
       <NativeDisclosure
@@ -190,6 +223,7 @@ export function DevicePassageBookmarks({
         className="max-w-full bg-background open:basis-full [&>summary]:px-1 [&>summary]:no-underline"
         onToggle={(event) => {
           if (event.currentTarget.open) void access();
+          else opening.current?.abort();
         }}
         label={
           <span className="flex min-w-0 items-center gap-2">
@@ -206,6 +240,7 @@ export function DevicePassageBookmarks({
               {m.book_reader_bookmarks_name({}, options)}
               <Input
                 className="min-h-11 sm:min-h-9"
+                readOnly={busy}
                 value={name}
                 maxLength={passageBookmarkNameLimit}
                 onChange={(event) => setName(event.target.value)}
@@ -215,6 +250,7 @@ export function DevicePassageBookmarks({
               {m.book_reader_quotation_label({}, options)}
               <Input
                 className="min-h-11 sm:min-h-9"
+                readOnly={busy}
                 value={quotation}
                 maxLength={quotationLengthLimit}
                 onChange={(event) => {
@@ -273,7 +309,7 @@ export function DevicePassageBookmarks({
                     variant="ghost"
                     className="h-auto min-h-11 min-w-0 flex-wrap justify-start whitespace-normal wrap-anywhere text-start sm:min-h-8"
                     disabled={busy}
-                    onClick={() => open(address)}
+                    onClick={() => void access({ kind: 'open', row: { id, address, name } })}
                   >
                     <bdi>{name}</bdi>
                     {opensRetainedBody(address) ? (

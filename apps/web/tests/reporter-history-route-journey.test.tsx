@@ -283,10 +283,35 @@ test('served operands, exact own status and recovery form one fresh private rout
       expect(host.textContent).not.toContain('Exact own Realm evidence');
       expect(host.querySelector('details')).toBeNull();
       const back = host.querySelector<HTMLAnchorElement>('a')!;
-      expect(new URL(back.href).searchParams.get('cursor')).toBe(cursor);
-      await follow(back);
-      expect(router.state.location.search).toEqual({ cursor, reportId: otherId });
-      expect(window.document.activeElement === host.querySelector('[aria-pressed="true"]')).toBe(true);
+      if (state === 'unavailable') {
+        expect(new URL(back.href).searchParams.get('cursor')).toBe(cursor);
+        await follow(back);
+        expect(router.state.location.search).toEqual({ cursor, reportId: otherId });
+        expect(window.document.activeElement === host.querySelector('[aria-pressed="true"]')).toBe(true);
+      } else {
+        // Revoked access leaves a normal localized anchor. Capture the browser handoff before default navigation.
+        expect(back.getAttribute('href')).toBe('/en/moderation/reports');
+        expect(host.innerHTML).not.toContain(otherId);
+        const intercepted: boolean[] = [];
+        window.addEventListener(
+          'click',
+          (event: Event) => {
+            intercepted.push(event.defaultPrevented);
+            event.preventDefault();
+          },
+          { once: true },
+        );
+        await follow(back);
+        expect(intercepted).toEqual([false]);
+        await act(async () => {
+          await router.navigate({ href: '/moderation/reports' });
+        });
+        expect(router.state.location.search).toEqual({});
+        expect(reads.at(-1)).toEqual({});
+        await act(async () => {
+          await router.navigate({ href: selectedAddress });
+        });
+      }
     }
     statusMode = 'loaded';
     mode = 'preparing';

@@ -46,7 +46,7 @@ export type SubjectChangesReturn = {
   address: SubjectChangesAddress;
   lease: CandidateSessionLease;
 };
-type StoredReturn = SubjectChangesReturn & { key: string; stop: () => void };
+type StoredReturn = SubjectChangesReturn & { key: string; stop: () => void; destination: 'list' | 'revision' };
 let stored: StoredReturn | undefined;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -123,7 +123,8 @@ function safeSubjectReturnHref(href: string, subject: string, locale: string) {
 }
 
 export function saveSubjectChangesReturn(
-  visit: Omit<SubjectChangesReturn, 'lease'> & { lease: CandidateSessionLease },
+  visit: SubjectChangesReturn,
+  destination: 'list' | 'revision' = 'list',
 ): boolean {
   clear();
   if (
@@ -143,7 +144,9 @@ export function saveSubjectChangesReturn(
   const stop = visit.lease.subscribe(() => {
     if (stored?.key === key && !visit.lease.current()) clear(key);
   });
-  stored = { ...visit, key, stop };
+  // Only append the checked revision to a validated, query-free history path.
+  const href = destination === 'revision' ? `${visit.href}?revision=${visit.revision}` : visit.href;
+  stored = { ...visit, href, key, stop, destination };
   return true;
 }
 function currentReturn(reader: string, locale: string) {
@@ -194,5 +197,6 @@ export function takeSubjectChangesReturn(
   const visit = currentReturn(reader, locale);
   if (!visit) return undefined;
   clear(visit.key);
-  return visit.subject === subject ? visit : undefined;
+  // A revision URL supplies its own selection and must never seed a later list replay.
+  return visit.subject === subject && visit.destination === 'list' ? visit : undefined;
 }

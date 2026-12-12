@@ -14,10 +14,19 @@ separate lock lookup.
 
 Only a current account with `canManage` can choose a fixed public reason, replace it or reopen replies.
 The operator reviews the effect before confirming. The Web server prepares the session, enforces CSRF and
-sends `thread.set_reply_lock` with the observed version and a fresh idempotency key. A retry after an
-uncertain response keeps the same command and key for this visit. A successful write or stale version
-triggers a fresh lock read. A stale choice requires another review. A denied request retires the controls.
-Refreshing the reading page obtains current participation advice after reopening.
+sends `thread.set_reply_lock` with the observed version and a fresh idempotency key. A successful write or
+stale version triggers a fresh lock read. A stale choice requires another review. A denied request
+retires the controls. An explicit recheck can restore them from a new observation.
+
+The reader waits up to ten seconds for the setting and fifteen seconds for a change. A timeout after
+dispatch leaves the command unresolved. An explicit retry keeps that exact command and key for this
+visit, including when a later retry fails before reaching Kernel. A confirmed refusal before any
+uncertain attempt requires a new observation and review. A delayed module load cannot dispatch a
+timed-out change.
+
+After reopening, the page may still carry an earlier denial. Refreshing the discussion obtains current
+participation advice. A failed setting check preserves the refresh prompt after the next successful
+check. A failed page refresh offers another refresh without repeating the command.
 
 ## Writing during a change
 

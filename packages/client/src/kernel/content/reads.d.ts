@@ -181,6 +181,9 @@ type Key = {
 };
 export declare function contentSourceWitness(value: PostEntry | ThreadView): string | undefined;
 export declare function threadPostSelectionWitness(page: Page<PostEntry>): string | undefined;
+export declare class InvalidThreadPostCursorError extends TypeError {
+    constructor();
+}
 export declare class ContentNotFoundError extends Error {
     constructor();
 }

@@ -287,6 +287,20 @@ export function parseZoneVisit(href: string, locale?: string): ZoneVisit | undef
   };
 }
 
+/** Parse a single same-Zone locator. Only the route name is needed to check current navigation. */
+function listOrigin(search: string, locale: string, zoneId: string) {
+  if (!search || search.length > returnAddressCap) return;
+  const origins = new URLSearchParams(search).getAll('via');
+  if (origins.length !== 1) return;
+  const visit = parseZoneVisit(origins[0]!, locale);
+  if (visit?.target.kind !== 'route' || visit.zoneId !== zoneId) return;
+  return { route: visit.target.route, visit };
+}
+
+export function zoneListOriginRoute(search: string, locale: string, zoneId: string): string | undefined {
+  return listOrigin(search, locale, zoneId)?.route;
+}
+
 /** A backlink is a locator, not evidence of list membership or authority to read the route. */
 export function disclosedZoneListReturn(
   search: string,
@@ -294,13 +308,9 @@ export function disclosedZoneListReturn(
   zoneId: string,
   navigation: readonly { route: string }[],
 ): { href: string; route: string } | undefined {
-  if (!search || search.length > returnAddressCap) return;
-  const origins = new URLSearchParams(search).getAll('via');
-  if (origins.length !== 1) return;
-  const visit = parseZoneVisit(origins[0]!, locale);
-  if (visit?.target.kind !== 'route' || visit.zoneId !== zoneId) return;
-  const route = visit.target.route;
-  return navigation.some((entry) => entry.route === route) ? { href: zoneVisitHref(visit), route } : undefined;
+  const origin = listOrigin(search, locale, zoneId);
+  if (!origin || !navigation.some((entry) => entry.route === origin.route)) return;
+  return { href: zoneVisitHref(origin.visit), route: origin.route };
 }
 
 /** A later Zone revision or different target cannot reuse another visit's continuation. */

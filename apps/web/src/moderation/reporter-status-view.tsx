@@ -16,6 +16,7 @@ import { ContentItemHeading } from '@rezics/ui/content-item';
 import { ArrowLeft, Check, CircleCheck, CircleMinus, Clock3, Copy, LoaderCircle, RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { readWithin } from '../kernel/read-deadline';
 import {
   createReporterStatusJourney,
   type ReporterStatusRead,
@@ -28,7 +29,7 @@ import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import type { ReporterHistoryFocus } from './reporter-history/focus';
 import { browserObservation } from '../reader/lifetime/index';
 import type { ReporterStatus } from './reporter-status-model';
-import { csrfHeaders } from '../threads/composer';
+import { privateReaderSessionSource } from './private-reader-lifetime';
 import { ModerationReference } from './presentation';
 import { ReportTime, submittedReason } from '../report/submission';
 
@@ -102,8 +103,16 @@ export function ReporterStatusPage(
   );
 }
 
-const readCurrent: ReporterStatusReader = async (data) =>
-  (await import('./reporter-status-read')).readReporterStatus({ data });
+const readCurrent: ReporterStatusReader = (data) =>
+  readWithin(
+    async (signal) => {
+      const { readReporterStatus } = await import('./reporter-status-read');
+      signal.throwIfAborted();
+      return readReporterStatus({ data, signal });
+    },
+    undefined,
+    10_000,
+  );
 
 type StatusVisitProps = {
   initial: ReporterStatusRead;
@@ -135,23 +144,39 @@ function ReporterStatusVisit({ initial, navigation, historyReturn, focus }: Stat
     journey.retire();
   const result = useSyncExternalStore(journey.subscribe, journey.snapshot, journey.serverSnapshot);
   const boundary = useRef<HTMLDivElement>(null);
-  const withdrawalKey = useRef<string | undefined>(undefined);
+  const intent = useRef<{ id: string; subject: string; idempotencyKey: string; csrf: string } | null>(null);
   const withdrawalInFlight = useRef(false);
   const [withdrawalPhase, setWithdrawalPhase] = useState<'idle' | 'pending' | 'failed'>('idle');
   async function withdraw() {
     const current = journey.snapshot();
     if (withdrawalInFlight.current || !journey.canWithdraw() || current.state !== 'loaded') return;
+    const session = privateReaderSessionSource(cache).read();
+    if (session?.state !== 'signed-in' || !session.csrfToken || session.subject !== current.report.reporterId) return;
+    const command = intent.current ?? {
+      id: current.report.id,
+      subject: current.report.reporterId,
+      idempotencyKey: crypto.randomUUID(),
+      csrf: session.csrfToken,
+    };
+    if (command.id !== current.report.id || command.subject !== session.subject || command.csrf !== session.csrfToken)
+      return;
+    intent.current = command;
     withdrawalInFlight.current = true;
     setWithdrawalPhase('pending');
     let confirmed = false;
     try {
-      const { withdrawReporterStatus } = await import('./reporter-withdrawal');
-      if (!journey.canWithdraw()) return;
-      withdrawalKey.current ??= crypto.randomUUID();
-      const response = await withdrawReporterStatus({
-        data: { id: current.report.id, subject: current.report.reporterId, idempotencyKey: withdrawalKey.current },
-        headers: csrfHeaders(),
-      });
+      const response = await readWithin(
+        async (signal) => {
+          const { withdrawReporterStatus } = await import('./reporter-withdrawal');
+          signal.throwIfAborted();
+          if (!journey.canWithdraw() || journey.snapshot() !== current) return;
+          const { csrf, ...data } = command;
+          return withdrawReporterStatus({ data, headers: { 'X-CSRF-Token': csrf } });
+        },
+        undefined,
+        15_000,
+      );
+      if (!journey.canWithdraw() || journey.snapshot() !== current) return;
       confirmed = response === 'withdrawn';
       if (response === 'withdrawn' || response === 'revalidate') await journey.revalidateWithdrawal(response);
     } catch {
@@ -165,6 +190,16 @@ function ReporterStatusVisit({ initial, navigation, historyReturn, focus }: Stat
       }
     }
   }
+  const concealed = result.state === 'concealed' || result.state === 'closed';
+  if (concealed || result.state === 'withdrawn' || (result.state === 'loaded' && result.report.outcome !== null))
+    intent.current = null;
+  const session = privateReaderSessionSource(cache).read();
+  const offerWithdrawal =
+    result.state === 'loaded' &&
+    result.report.outcome === null &&
+    session?.state === 'signed-in' &&
+    !!session.csrfToken &&
+    session.subject === result.report.reporterId;
   const loadedReportId =
     result.state === 'loaded'
       ? result.report.id
@@ -179,6 +214,7 @@ function ReporterStatusVisit({ initial, navigation, historyReturn, focus }: Stat
     <div
       ref={boundary}
       onClickCapture={(event) => {
+        if (concealed) return;
         const source = (event.target as Element).closest<HTMLElement>('a[data-reporter-history-return]');
         if (source && event.detail === 0 && journey.isConnected()) {
           const observation = browserObservation(cache).getSnapshot();
@@ -201,15 +237,21 @@ function ReporterStatusVisit({ initial, navigation, historyReturn, focus }: Stat
         onRefresh={() => {
           if (!withdrawalInFlight.current) return journey.refresh();
         }}
-        withdrawal={{
-          submit: withdraw,
-          pending: withdrawalPhase === 'pending',
-          failed: withdrawalPhase === 'failed',
-        }}
+        {...(offerWithdrawal
+          ? {
+              withdrawal: {
+                submit: withdraw,
+                pending: withdrawalPhase === 'pending',
+                failed: withdrawalPhase === 'failed',
+              },
+            }
+          : {})}
         isCurrent={journey.isCurrent}
         retryFocusScope={journey}
         isRetryFocusScopeCurrent={journey.isConnected}
-        {...historyReturn?.(loadedReportId)}
+        {...(concealed
+          ? { returnHref: localizeHref('/moderation/reports'), returnLabel: m.reporter_history_heading() }
+          : historyReturn?.(loadedReportId))}
       />
     </div>
   );

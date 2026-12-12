@@ -118,7 +118,6 @@ type RetainedReport = {
   manuscript?: ManuscriptSelection;
   reason: ReportSubmission['reason'];
   details: string;
-  token: string;
   key: string;
   sender: string | null;
   credential: string;
@@ -127,7 +126,7 @@ type RetainedReport = {
   commandLease?: OperationLease<'report'>;
 };
 
-function retainedReportData(attempt: RetainedReport) {
+function retainedReportData(attempt: RetainedReport, botToken: string) {
   return {
     target: attempt.target,
     ...(attempt.revisionId !== undefined ? { revisionId: attempt.revisionId } : {}),
@@ -135,7 +134,7 @@ function retainedReportData(attempt: RetainedReport) {
     ...(attempt.manuscript ? { manuscript: { ...attempt.manuscript } } : {}),
     reason: attempt.reason,
     ...(attempt.details ? { evidence: attempt.details } : {}),
-    botToken: attempt.token,
+    botToken,
     idempotencyKey: attempt.key,
   };
 }
@@ -396,7 +395,11 @@ function ReportActionsVisit({
   const [uncertainReport, setUncertainReport] = useState<RetainedReport | null>(null);
   const [retryingReport, setRetryingReport] = useState(false);
   const retryingReportRef = useRef(false);
-  const [reportError, setReportError] = useState<string | null>(null);
+  const [recovered, setRecovered] = useState(false);
+  const retryReset = useRef<(() => void) | null>(null);
+  const [retryRound, setRetryRound] = useState(0);
+  const retryProofRef = useRef<{ value: string } | null>(null);
+  const [retryProof, setRetryProof] = useState<{ value: string } | null>(null);
   const [retryError, setRetryError] = useState<string | null>(null);
   const reset = useRef<(() => void) | null>(null);
   const mounted = useRef(false);
@@ -524,47 +527,54 @@ function ReportActionsVisit({
     setReportOpen(false);
   }, []);
 
+  const updateRetryProof = useCallback((value: string) => {
+    // A later callback retires earlier retry handlers even if the provider echoes a token.
+    retryProofRef.current = value ? { value } : null;
+    setRetryProof(retryProofRef.current);
+  }, []);
+
   const retryRetainedReport = useCallback(async () => {
-    const attempt = reportAttemptRef.current;
-    if (!attempt || retryingReportRef.current || !isRetainedReportCurrent(attempt)) return;
+    const attempt = uncertainReport;
+    if (!retryProof || retryProofRef.current !== retryProof || retryingReportRef.current) return;
+    if (!attempt || !canReport || !isRetainedReportCurrent(attempt)) return;
+    // Only the proof changes. Anonymous admission consumes it before receipt lookup.
     retryingReportRef.current = true;
+    updateRetryProof('');
+    setRetryRound((round) => round + 1);
     setRetryingReport(true);
     setRetryError(null);
     let result: ReportResult;
     try {
       result = await sendReport({
-        data: retainedReportData(attempt),
+        data: retainedReportData(attempt, retryProof.value),
         headers: { 'X-CSRF-Token': attempt.credential },
       });
     } catch {
-      retryingReportRef.current = false;
-      setRetryingReport(false);
-      if (!isRetainedReportCurrent(attempt)) return;
-      setRetryError(m.report_unavailable());
-      return;
+      result = { ok: false, reason: 'unavailable' };
     }
     retryingReportRef.current = false;
     setRetryingReport(false);
     if (!isRetainedReportCurrent(attempt)) return;
+    if (!result.ok) {
+      // A refusal of this retry cannot settle the earlier delivery.
+      setRetryError(refusalText(result));
+      return;
+    }
     reportAttemptRef.current = null;
     setUncertainReport(null);
     idempotencyKey.current = '';
-    if (!result.ok) {
-      setReportError(refusalText(result));
-      return;
-    }
-    setReportError(null);
+    setRecovered(true);
     setReportId(result.reportId);
-  }, [isRetainedReportCurrent]);
+  }, [canReport, isRetainedReportCurrent, retryProof, uncertainReport, updateRetryProof]);
 
   const discardRetainedReport = useCallback(() => {
-    if (!reportAttemptRef.current || retryingReportRef.current) return;
+    if (!uncertainReport || reportAttemptRef.current !== uncertainReport || retryingReportRef.current) return;
     reportAttemptRef.current = null;
     setUncertainReport(null);
     idempotencyKey.current = '';
     setRetryError(null);
-    setReportError(null);
-  }, []);
+    updateRetryProof('');
+  }, [uncertainReport, updateRetryProof]);
 
   useEffect(() => {
     if (copyResult?.kind !== 'manual') return;
@@ -628,7 +638,7 @@ function ReportActionsVisit({
         setToken({ value: '', revision: tokenRevision.current });
         setCeremony(ceremonyRef.current);
         setReportId(null);
-        setReportError(null);
+        setRecovered(false);
         setRetryError(null);
         setActiveReportEntry(entry);
         setReportOpen(true);
@@ -685,7 +695,6 @@ function ReportActionsVisit({
         ...(manuscript ? { manuscript } : {}),
         reason,
         details: evidence,
-        token: submittedToken,
         key: submittedKey,
         sender: authority.session?.subject ?? null,
         credential,
@@ -697,28 +706,27 @@ function ReportActionsVisit({
       let result: ReportResult;
       try {
         result = await sendReport({
-          data: retainedReportData(attempt),
+          data: retainedReportData(attempt, submittedToken),
           headers: { 'X-CSRF-Token': credential },
         });
       } catch {
-        if (!currentVisit()) return;
-        if (!currentAttempt()) return;
-        reportAttemptRef.current = attempt;
-        setUncertainReport(attempt);
-        setReportError(null);
-        setRetryError(null);
-        submittedReset?.();
-        closeReportForRecovery();
-        throw new Error(m.report_unavailable());
+        result = { ok: false, reason: 'unavailable' };
       }
 
       if (!currentVisit()) return;
+      if (!result.ok && result.reason === 'unavailable') {
+        // Expiry of the submitted proof does not settle an in-flight command.
+        reportAttemptRef.current = attempt;
+        setUncertainReport(attempt);
+        setRetryError(null);
+        closeReportForRecovery();
+        throw new Error(m.report_unavailable());
+      }
       if (!result.ok) {
         if (currentAttempt()) submittedReset?.();
         throw new Error(refusalText(result));
       }
       setReportId(result.reportId);
-      setReportError(null);
     },
     [
       activeReportEntry,
@@ -858,14 +866,25 @@ function ReportActionsVisit({
       </div>
       {uncertainReport ? (
         <section
+          aria-label={m.report_title()}
           className="min-w-0 max-w-full space-y-3 rounded-lg bg-muted/40 p-3 text-sm [overflow-wrap:anywhere]"
           data-slot="report-recovery"
           role="alert"
         >
           <div className="space-y-1">
-            <p className="font-medium">{m.report_unavailable()}</p>
+            <p className="font-medium">{m.report_retry_uncertain()}</p>
             <p className="text-muted-foreground">{submittedReason(uncertainReport.reason)}</p>
           </div>
+          {verification && canReport && !retryingReport && (
+            <Verification
+              key={retryRound}
+              config={verification}
+              locale={getLocale()}
+              onToken={updateRetryProof}
+              reset={retryReset}
+              onStart={() => updateRetryProof('')}
+            />
+          )}
           {retryError ? (
             <p className="text-destructive" role="alert">
               {retryError}
@@ -875,7 +894,7 @@ function ReportActionsVisit({
             <Button
               type="button"
               className="h-auto min-h-9 py-2 text-center whitespace-normal"
-              disabled={retryingReport || !isRetainedReportCurrent(uncertainReport)}
+              disabled={!canReport || !retryProof || retryingReport || !isRetainedReportCurrent(uncertainReport)}
               onClick={() => void retryRetainedReport()}
             >
               {retryingReport ? m.report_submitting() : m.editorial_retry()}
@@ -891,9 +910,9 @@ function ReportActionsVisit({
             </Button>
           </FormActions>
         </section>
-      ) : reportError ? (
-        <p role="alert" data-slot="report-recovery-error" className="text-sm">
-          {reportError}
+      ) : recovered ? (
+        <p role="status" className="text-sm">
+          {m.report_success()}
         </p>
       ) : null}
       {/* Keep the selected URL and its deliberate Close action together in the content action flow. */}

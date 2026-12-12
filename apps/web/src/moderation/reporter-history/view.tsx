@@ -13,9 +13,12 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { viewerExposureLifetime, viewerExposureQuery } from '../../kernel/viewer-exposure';
+import { readWithin } from '../../kernel/read-deadline';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, localizeHref } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
+import { exactRevisionHref } from '../../threads/exact-revision-href';
+import { threadLocation } from '../../threads/thread-href';
 import {
   createReporterHistoryJourney,
   type ReporterHistoryNavigation,
@@ -39,6 +42,11 @@ const readCurrent: ReporterHistoryReader = async (query) =>
   (await import('./server')).readReporterHistory({ data: query });
 
 type Access = { state: 'loading' | 'denied' | 'unavailable' | 'ready'; identity: string };
+
+// A replacement account must start with its own inventory, without an earlier cursor or selection.
+function openOwnHistory() {
+  window.location.assign(localizeHref('/moderation/reports'));
+}
 
 function useReporterHistoryAccess(): Access {
   const cache = useQueryClient();
@@ -100,7 +108,7 @@ export function ReporterHistoryCurrent(props: {
   if (access.state !== 'ready') {
     active.current.retire?.();
     delete active.current.retire;
-    return <ReporterHistoryPage result={{ state: access.state }} query={props.initial.query} />;
+    return <ReporterHistoryPage result={{ state: access.state }} query={{}} onRetry={openOwnHistory} />;
   }
   return (
     <ReporterHistoryVisit
@@ -158,11 +166,17 @@ function useChapterAction(journey: ReturnType<typeof createReporterHistoryJourne
         locale: getLocale(),
         subject: reader.observation.subject,
         current,
-        read: async (data) => {
-          const { readHostedBookVisit } = await import('../../books/reader/native-visit');
-          if (!current()) return { state: 'unavailable' };
-          return readHostedBookVisit({ data, signal });
-        },
+        read: (data) =>
+          readWithin(
+            async (deadline) => {
+              const { readHostedBookVisit } = await import('../../books/reader/native-visit');
+              deadline.throwIfAborted();
+              if (!current()) throw new Error('Report visit changed');
+              return readHostedBookVisit({ data, signal: deadline });
+            },
+            signal,
+            10_000,
+          ),
         navigate: (href) => window.location.assign(href),
       });
     } catch {
@@ -254,7 +268,7 @@ function ReporterHistoryVisit({
           query={journey.operands()}
           {...(navigation?.openStatus ? { onOpenStatus: journey.openStatus } : {})}
           onRefresh={() => journey.refresh()}
-          onRetry={() => journey.retry()}
+          onRetry={result.state === 'retired' ? openOwnHistory : journey.retry}
           onContinue={() => journey.next()}
           {...(journey.hasPrevious() ? { onPrevious: journey.previous } : {})}
           {...(journey.operands().cursor !== undefined ? { onFirst: journey.first } : {})}
@@ -338,11 +352,7 @@ export function ReporterHistoryPage({
             </Button>
           </div>
         ) : null}
-        {result.state === 'retired' ? (
-          <p role="status" className="py-4 leading-7 text-muted-foreground">
-            {m.reporter_history_denied()}
-          </p>
-        ) : null}
+        {result.state === 'retired' ? <HistoryFailure message={m.reporter_history_denied()} retry={onRetry} /> : null}
         {result.state === 'loaded' && result.page.state === 'ready' && (onPrevious || onFirst) ? (
           <nav aria-label={m.reporter_history_heading()} className="flex flex-wrap gap-3">
             {onPrevious ? (
@@ -482,14 +492,20 @@ function historyTargetLabel({ target, targetSummary }: ReporterHistoryEntry): st
   return targetSummary.label || (target.kind === 'account' ? m.public_account_heading() : m.reporter_status_target());
 }
 
-function historyTargetHref({ target, targetSummary, revisionId }: ReporterHistoryEntry) {
-  if (targetSummary.state !== 'available') return null;
+function historyTargetHref({ target, targetSummary, revisionId, actions }: ReporterHistoryEntry) {
+  if (targetSummary.state !== 'available' || actions.target?.href !== targetSummary.href) return null;
   if (target.kind === 'account') return localizeHref(targetSummary.href);
   if (target.kind === 'manuscript')
     return revisionId && isManuscriptOpeningHref(target.id, targetSummary.href)
       ? localizeHref(`/books/${target.id}/read?view=opening&openingRevision=${revisionId}`)
       : null;
-  return targetSummary.href;
+  // The other native targets identify API resources. A bare post ID has no Web reader of its own.
+  if (target.kind === 'thread') return threadLocation(getLocale(), { id: target.id });
+  if (target.kind === 'post')
+    return revisionId ? exactRevisionHref({ postId: target.id, revisionId }, getLocale()) : null;
+  if (target.kind === 'subject') return localizeHref(`/subjects/${target.id}`);
+  if (target.kind === 'realm') return localizeHref(`/realms/${target.id}`);
+  return null;
 }
 
 function HistoryEntry({

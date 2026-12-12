@@ -151,7 +151,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
   const leave = () => {
     if (!visit.isCurrent()) return;
     visit.dispose();
-    onBack(placement ? Boolean(state.placementRevision || stale) : state.acknowledged, saved?.revisionId);
+    onBack(stale || (placement ? Boolean(state.placementRevision) : state.acknowledged), saved?.revisionId);
   };
   const departure = useAuthoringDeparture(
     () =>
@@ -265,7 +265,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
           {state.copiedFrom && saved && dirty ? (
             <div role="status" tabIndex={-1} ref={copyNotice} className="studio-stack">
               <p>{m.studio_workspace_restored({}, options)}</p>
-              <ManuscriptVersions head={saved} source={state.copiedFrom} locale={locale} />
+              {!stale ? <ManuscriptVersions head={saved} source={state.copiedFrom} locale={locale} /> : null}
             </div>
           ) : null}
           <p className="studio-help">{opening ? m.studio_workspace_private_help({}, options) : copy.saveHelp}</p>
@@ -346,9 +346,11 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
                       ? copy.required
                       : dirty
                         ? m.studio_workspace_unsaved({}, options)
-                        : state.acknowledged && saved && !busy
-                          ? m.studio_workspace_saved({}, options)
-                          : m.studio_workspace_private_draft({}, options)}
+                        : stale
+                          ? null
+                          : state.acknowledged && saved && !busy
+                            ? m.studio_workspace_saved({}, options)
+                            : m.studio_workspace_private_draft({}, options)}
             </p>
           </div>
           {recover ? <ManuscriptRecovery visit={visit} state={state} locale={locale} /> : null}
@@ -415,6 +417,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
               documentId={saved.documentId}
               pinned={placement?.target}
               head={saved}
+              stale={stale}
               observeHistoryHead={visit.observeHistoryHead}
               copyBlocked={
                 stale

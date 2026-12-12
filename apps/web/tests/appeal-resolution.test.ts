@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { createKernelClient } from '@rezics/client';
+import { createKernelClient, SESSION_HEADER } from '@rezics/client';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -60,6 +60,7 @@ const { AppealResolution } = await import('../src/moderation/appeal-resolution')
 
 test('lost-response retries retain the command key and commit no duplicate author appeal, report action or resolution', async () => {
   const id = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
+  const appealId = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
   const decision = {
     id,
     targetKind: 'post',
@@ -68,7 +69,13 @@ test('lost-response retries retain the command key and commit no duplicate autho
     statement: 'Board rule.',
     decidedAt: '2026-01-01T00:00:00Z',
     appealDeadline: '2026-07-03T00:00:00Z',
-    appeal: { id, outcome: null, statement: 'Please review.', resolvedAt: null },
+    appeal: { id: appealId, outcome: null, statement: 'Please review.', resolvedAt: null },
+    viewer: {
+      affectedAuthor: true,
+      observedAt: '2026-01-02T00:00:00Z',
+      appeal: { state: 'unavailable', reason: 'already_appealed' },
+    },
+    targetContext: { state: 'concealed' },
   };
   for (const action of ['appeal', 'take-down', 'dismiss', 'reverse'] as const) {
     const form = createModerationIntent();
@@ -79,7 +86,8 @@ test('lost-response retries retain the command key and commit no duplicate autho
     const client = createKernelClient('https://kernel.test', {
       fetch: async (input, init) => {
         const request = new Request(input, init);
-        if (request.method === 'GET') return Response.json(decision);
+        if (request.method === 'GET')
+          return Response.json(decision, { headers: { [SESSION_HEADER]: 'opaque-decision-source' } });
         expect(request.headers.get('authorization')).toBe('Bearer reviewer');
         const key = JSON.parse(request.headers.get('idempotency-key') ?? 'null');
         expect(validateModerationKey(key)).toBe(key);
@@ -95,8 +103,10 @@ test('lost-response retries retain the command key and commit no duplicate autho
             ? { securityRevision: '1' }
             : action === 'dismiss'
               ? { id, outcome: 'dismissed' }
-              : { id },
-          { status: action === 'appeal' ? 201 : 200 },
+              : { id: action === 'appeal' ? appealId : id },
+          action === 'appeal'
+            ? { status: 201, headers: { [SESSION_HEADER]: 'opaque-appeal-receipt' } }
+            : { status: 200 },
         );
       },
     });
@@ -130,12 +140,38 @@ test('lost-response retries retain the command key and commit no duplicate autho
     expect(first === undefined || ('state' in first && first.state === 'failed')).toBe(true);
     const confirmed = await send();
     expect(confirmed).toBeDefined();
+    if (action === 'appeal')
+      expect(confirmed).toMatchObject({
+        state: 'acknowledged',
+        readback: { state: 'available', decision, nativeSourceFingerprint: expect.any(String) },
+      });
     expect(keys).toHaveLength(2);
     expect(keys[1]).toBe(keys[0]);
     expect(writes).toBe(1);
     expect(form.keyFor({ ...intent, statement: 'Changed intent' })).not.toBe(keys[0]);
     form.changed();
     expect(form.keyFor(intent)).not.toBe(keys[0]);
+  }
+});
+
+test('the author appeal transport does not confirm a missing anchor, an invalid receipt or a refusal', async () => {
+  const id = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
+  const appealId = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
+  for (const [status, receipt, anchored, expected] of [
+    [201, { id: appealId }, false, 'failed'],
+    [201, { id: 'invalid' }, true, 'failed'],
+    [404, { code: 'not_found' }, false, 'denied'],
+  ] as const) {
+    const methods: string[] = [];
+    const client = createKernelClient('https://kernel.test', {
+      fetch: async (input, init) => {
+        methods.push(new Request(input, init).method);
+        return Response.json(receipt, { status, headers: anchored ? { [SESSION_HEADER]: 'opaque-receipt' } : {} });
+      },
+    });
+    const command = { id, statement: 'Please review.', idempotencyKey: crypto.randomUUID() };
+    expect(await sendDecisionAppeal(client, command, 'Bearer author')).toEqual({ state: expected });
+    expect(methods).toEqual(['POST']);
   }
 });
 

@@ -68,7 +68,8 @@ export class CollectionVisit {
     if (target && target.cursor === cursor) {
       if (target.movement === 'first') this.coordinates = [null];
       else if (target.movement === 'previous') this.coordinates.pop();
-      else this.coordinates = [...this.coordinates, cursor].slice(-9);
+      else if (!this.coordinates.length || this.current !== cursor)
+        this.coordinates = [...this.coordinates, cursor].slice(-9);
       this.target = null;
       const focus = this.handoff;
       this.cancelFocus();

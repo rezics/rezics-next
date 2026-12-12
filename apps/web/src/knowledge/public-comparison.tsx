@@ -32,9 +32,15 @@ function side({ documentId, revisionId, publicationId, sourceSha256, title, lang
   return { documentId, revisionId, publicationId, sourceSha256, title, language, publishedAt };
 }
 
-function compare(selected: KnowledgePublicDocument, current: KnowledgePublicDocument) {
+function compare(selected: KnowledgePublicDocument, current: KnowledgePublicDocument, blockId: string | undefined) {
   const { pairs } = compareIndexedBlocks(passages(selected.body), passages(current.body));
-  return { selected: side(selected), current: side(current), changes: pairs.filter((pair) => pair.difference > 0) };
+  const cited = pairs.find((pair) => pair.id === blockId);
+  return {
+    selected: side(selected),
+    current: side(current),
+    changes: pairs.filter((pair) => pair.difference > 0),
+    sharedBlockId: cited?.left && cited.right ? cited.id : undefined,
+  };
 }
 
 /** Only a recorded public origin or an explicitly inspected public citation may supply this address. */
@@ -133,7 +139,7 @@ export function PublicComparison({
         ('body' in selected && knowledgePublicDisclosure(exact) !== knowledgePublicDisclosure(selected))
       )
         return sourceLost();
-      const comparison = compare(exact, live.document);
+      const comparison = compare(exact, live.document, blockId);
       setIndex(Math.max(0, comparison.changes.findIndex((pair) => pair.id === blockId)));
       setResult(comparison);
     } catch {
@@ -206,10 +212,11 @@ export function PublicComparison({
           <div className="grid min-w-0 gap-4 sm:grid-cols-2" key={index}>
             {([ready.selected, ready.current] as const).map((side, i) => {
               const entry = i === 0 ? pair?.left : pair?.right;
+              const anchor = pair ? (entry ? pair.id : undefined) : ready.sharedBlockId;
               const href = knowledgeExactHref(locale, side.documentId, side.revisionId, {
                 sha256: side.sourceSha256,
                 publicationId: side.publicationId,
-                ...(entry && pair && pair.id.length <= 256 ? { blockId: pair.id } : {}),
+                ...(anchor && anchor.length <= 256 ? { blockId: anchor } : {}),
               });
               return (
                 <div className="min-w-0 space-y-2" key={i}>

@@ -175,13 +175,14 @@ test('decision reads retain supplied text while staying independent of unrelated
 
 test('command acknowledgement and the separate current decision readback remain distinct', async () => {
   const calls: string[] = [];
+  const receiptId = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
   const pending = decisionWithProvenance({
-    appeal: { id: 'appeal-1', outcome: null, statement: 'I disagree.', resolvedAt: null },
+    appeal: { id: receiptId, outcome: null, statement: 'I disagree.', resolvedAt: null },
   });
   const result = await submitDecisionAppeal('decision-1', 'I disagree.', {
     appeal: async (id, statement) => {
       calls.push(`appeal:${id}:${statement}`);
-      return { status: 201 };
+      return { status: 201, receiptId };
     },
     decision: async (id) => {
       calls.push(`decision:${id}`);
@@ -373,10 +374,20 @@ test('appeal denial, known conflict and uncertain confirmation stay distinct wit
       }),
     ).toEqual({ state: 'conflict', readback: { state: 'unavailable' } });
   }
+  for (const status of [201, 409, 422]) {
+    expect(
+      await submitDecisionAppeal(decision.id, command.statement, {
+        appeal: async () => ({ status }),
+        decision: async () => null,
+      }),
+    ).toEqual({ state: 'denied' });
+  }
   expect(
     await submitDecisionAppeal(decision.id, command.statement, {
       appeal: async () => ({ status: 201 }),
-      decision: async () => null,
+      decision: async () => {
+        throw new Error('Read unavailable');
+      },
     }),
   ).toEqual({ state: 'acknowledged', readback: { state: 'unavailable' } });
   expect(

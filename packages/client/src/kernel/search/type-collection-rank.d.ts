@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { SearchHit } from './query.ts';
 import { type ScopeCollectionsSortTuple } from './scope-ordered.ts';
 export type TypeCollectionRankCut = Readonly<{
@@ -35,6 +35,33 @@ type RankRequest = {
     deadline: number;
     continuation?: TypeCollectionRankContinuation;
 };
+/** Only an exhausted first window can witness a whole type. The caller retains this
+ * snapshot for the matching Subject anchors and independent identity mappings. */
+export declare function readSingleTypePublication(client: PoolClient, target: string, incarnation: string, consumer: string, type: string, limit: number): Promise<{
+    exhausted: false;
+    examined: number;
+    hits?: never;
+    positions?: never;
+    cut?: never;
+} | {
+    hits: RankedHit[];
+    positions: Map<number, {
+        epoch: number;
+        position: bigint;
+    }>;
+    exhausted: true;
+    examined: number;
+    cut: {
+        target: string;
+        incarnation: string;
+        type: string;
+        job: string;
+        revision: string;
+        release: string;
+        head: number;
+        generation: string;
+    };
+} | undefined>;
 /** Read the published candidate order. Current disclosure and release checks belong to serving. */
 export declare function readTypeCollectionRank(pool: Pool, request: RankRequest): Promise<RankPage>;
 export {};

@@ -111,7 +111,7 @@ export function changesState(state: ChangesState, event: ChangesEvent): ChangesS
   }
   if (event.result.kind !== 'ready') {
     const currentOperations = event.result.currentOperations ?? { state: 'unavailable' as const };
-    if (event.result.kind === 'missing' || event.result.kind === 'denied')
+    if (event.result.scope === 'subject' || event.result.kind === 'missing' || event.result.kind === 'denied')
       return { failure: event.result, currentOperations: { state: 'unavailable' } };
     return { ...state, loading: undefined, failure: event.result, currentOperations };
   }

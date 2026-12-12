@@ -1,10 +1,12 @@
 import { useLocation, type ErrorComponentProps } from '@tanstack/react-router';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
+import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { ClosedErrorPage } from '../shell/closed';
 import { RouteState, routeStateControl } from '../shell/route-state';
-import { zoneLocationSearch } from './visit';
+import { disclosedZoneListReturn, zoneLocationSearch } from './visit';
+import { zoneRouteHeading } from './zone-title';
 
 // An empty query keeps the requested path without identifying a missing Zone or guessing a route.
 export function selectionRecovery(selected: boolean) {
@@ -22,6 +24,39 @@ function useSelectionRecovery() {
 // Initial reads throw to the router. A continuation instead renders inside ZoneReadBoundary.
 export function ZoneRouteNotFound() {
   return <RouteState kind="missing" recovery={useSelectionRecovery()} />;
+}
+
+/** A missing subject never supplies the title, membership or a replacement work. */
+export function ZoneSubjectMissing({ id, data }: { id: string; data?: unknown }) {
+  const locale = getLocale();
+  const search = useLocation({ select: (location) => location.searchStr });
+  const origin =
+    data &&
+    typeof data === 'object' &&
+    'id' in data &&
+    data.id === id &&
+    'locale' in data &&
+    data.locale === locale &&
+    'route' in data &&
+    typeof data.route === 'string'
+      ? disclosedZoneListReturn(search, locale, id, [{ route: data.route }])
+      : undefined;
+  return (
+    <RouteState
+      kind="missing"
+      recovery={
+        origin && (
+          <a
+            href={origin.href}
+            data-slot="button"
+            className={cn(buttonVariants({ variant: 'outline' }), routeStateControl)}
+          >
+            {m.zone_subject_return({ name: zoneRouteHeading(origin.route, locale) })}
+          </a>
+        )
+      }
+    />
+  );
 }
 
 export function ZoneRouteError(props: ErrorComponentProps) {

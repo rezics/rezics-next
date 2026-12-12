@@ -1,6 +1,7 @@
 import { KnowledgePublicationReturnLink } from './publication-return';
 import { KnowledgeTransferCaller } from './transfer-caller';
-import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useReducer, useRef, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import type { QueryClient } from '@tanstack/react-query';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLoaderData, useParams, useRouter, useRouterState, useSearch } from '@tanstack/react-router';
@@ -135,6 +136,17 @@ export function KnowledgeDocumentCaller({
       retireVisit(visit);
     }
   }, [request, sessionRevision, visit]);
+
+  const [, refreshVisit] = useReducer((version: number) => version + 1, 0);
+  useLayoutEffect(() => {
+    function depart() {
+      // Discard the body and open inspections before the browser freezes a history entry.
+      retireVisit(visit);
+      flushSync(refreshVisit);
+    }
+    window.addEventListener('pagehide', depart);
+    return () => window.removeEventListener('pagehide', depart);
+  }, [visit]);
 
   const connection = useRef(0);
   useLayoutEffect(() => {

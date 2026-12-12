@@ -28,6 +28,7 @@ test('only the admitted online chapter can submit or recover its exact report un
   const dom = installPostReadingDom();
   const calls: { data: ReportDraft; headers: HeadersInit }[] = [];
   let uncertain = true;
+  let proof = 0;
   mock.module('@tanstack/react-start', () => start);
   mock.module('@tanstack/react-start/server', () => start);
   mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -40,7 +41,7 @@ test('only the admitted online chapter can submit or recover its exact report un
   }));
   mock.module('../src/report/turnstile', () => ({
     Verification: ({ onToken }: { onToken: (token: string) => void }) => (
-      <button type="button" onClick={() => onToken('test-proof')}>
+      <button type="button" onClick={() => onToken(`test-proof-${++proof}`)}>
         Verify
       </button>
     ),
@@ -165,12 +166,20 @@ test('only the admitted online chapter can submit or recover its exact report un
         language: 'zh-Hant',
       },
       reason: 'spam',
-      botToken: 'test-proof',
+      botToken: 'test-proof-1',
     });
     expect(new Headers(calls[0]!.headers).get('x-csrf-token')).toBe('');
     uncertain = false;
+    expect(retry()?.hasAttribute('disabled')).toBe(true);
     await click(retry);
-    expect(calls[1]).toEqual(calls[0]);
+    expect(calls).toHaveLength(1);
+    await click(() => control('Verify', '[data-slot="report-recovery"] button'));
+    expect(calls).toHaveLength(1);
+    await click(retry);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]!.data).toEqual({ ...calls[0]!.data, botToken: 'test-proof-2' });
+    expect(new Headers(calls[1]!.headers).get('x-csrf-token')).toBe('');
+    expect(retry()).toBeUndefined();
     expect(host.querySelector('a[href*="/moderation/reports/"]')).toBeNull();
 
     await act(async () => {

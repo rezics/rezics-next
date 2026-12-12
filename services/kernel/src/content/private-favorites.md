@@ -25,9 +25,11 @@ has gone or no longer matches. Respect focus changes while loading. Keep filter 
 URLs, history state, query keys, requests and persistent storage. A fresh load reads only the addressed page.
 
 Keep one note editor open at a time. Save or cancel before changing the list or following a source in the
-same tab. While editing a note, show only the draft in that row. On save or cancel, close the editor before showing the
-saved note and return focus to its edit control if the reader has not moved elsewhere. A failed save keeps the
-draft available for another attempt while the reader retains permission to edit.
+same tab. Show only the draft while its saved basis is unchanged. If a later read finds a different note,
+keep the draft and show the new authorized note alongside it, including when the note was cleared. Replacing
+that value takes a separate, explicit choice. Normal submission cannot overwrite a detected conflict.
+On save or cancel, close the editor and return focus to its edit control if the reader has not moved elsewhere.
+A failed save keeps the draft available for another attempt while the reader retains permission to edit.
 
 In Favorites, mark the selected row for removal and offer Undo before sending the command. Confirmation
 removes the saved entry and note. Undo cancels only the pending choice. Neither action changes the source.
@@ -55,7 +57,15 @@ Content owns `GET /v1/contentFavorites`, its bounded `/states` action-state read
 resource and `PATCH` and `DELETE` over an entry ID. Each owner has one entry per discussion or exact post.
 Duplicate saves return the existing ID and preserve its note and rank. Removing an already absent entry has
 the same response as removing an existing one. Mutations use the native command receipt scoped to the account.
-Receipts and outbox events carry no source identity or note. Manual ordering starts with newest saves first.
+Receipts and outbox events carry no source identity or note.
+
+A note edit includes both `note` and `expectedNote`. Either can be null. A move alone omits both. For a new
+command, Content compares the previously observed value under the owner's write lock before editing the note
+or changing its position. A mismatch returns `409 conflict` without disclosing the stored value or applying
+either change. The reader must reload the entry before deciding whether to replace the note. A retry of an
+already confirmed command uses its original receipt even if another device has since changed the note.
+
+Manual ordering starts with newest saves first.
 Moving one entry updates only its rank, while date sorts continue to follow its save time. Cursor scope includes
 the current owner and sort. Stable entry IDs break ties, and a page resolves only its bounded selected records.
 

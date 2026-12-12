@@ -49,10 +49,10 @@ export const SubjectChangesSession = candidateSession(function SubjectChangesSes
   const allowReturn = !embedded && revision === undefined;
   const lease = useMemo(
     () =>
-      allowReturn && observed.state === 'signed-in' && observed.subject
+      !embedded && observed.state === 'signed-in' && observed.subject
         ? captureCandidateSession(client, observed.subject)
         : undefined,
-    [client, allowReturn, observed.state, observed.subject, observed.csrfToken],
+    [client, embedded, observed.state, observed.subject, observed.csrfToken],
   );
   const [restored, setRestored] = useState<{
     lease?: CandidateSessionLease;
@@ -60,8 +60,8 @@ export const SubjectChangesSession = candidateSession(function SubjectChangesSes
     visit?: SubjectChangesReturn;
   }>({ checked: false });
   useEffect(() => {
-    if (!allowReturn) return;
     const visit = lease ? takeSubjectChangesReturn(id, lease.reader, locale) : undefined;
+    if (!allowReturn) return;
     // Replaying the mount effect must not consume a second return or drop the first one.
     setRestored((previous) => {
       if (
@@ -121,7 +121,7 @@ export const SubjectChangesSession = candidateSession(function SubjectChangesSes
         }}
       />
     );
-  if (lease && (!restored.checked || restored.lease !== lease))
+  if (allowReturn && lease && (!restored.checked || restored.lease !== lease))
     return <SubjectChangesPage state={{ loading: 'list' }} locale={locale} currentHref={currentHref} />;
   return (
     <SubjectChanges

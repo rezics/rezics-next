@@ -5,7 +5,15 @@ import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useLinkProps, useLocation } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
-import { ActivityIcon, ArrowLeftIcon, ArrowRightIcon, ClockIcon, FlameIcon, GlobeIcon, HistoryIcon } from 'lucide-react';
+import {
+  ActivityIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ClockIcon,
+  FlameIcon,
+  GlobeIcon,
+  HistoryIcon,
+} from 'lucide-react';
 import { useContext, useEffect, useRef, useSyncExternalStore } from 'react';
 import { kernelClient } from '../kernel/client';
 import { m } from '../paraglide/messages.js';
@@ -20,6 +28,7 @@ import { fullDateTime, timeText } from '../threads/byline-time';
 import { discussionFilters, type DiscussionFiltersValue } from '../threads/discussion-filter-values';
 import { DiscussionFilters } from '../threads/discussion-filters';
 import { DiscussionQuestionEntry } from '../threads/discussion-question-entry';
+import { DiscussionReplySearch } from '../threads/discussion-reply-search';
 import { DiscussionRows } from '../threads/discussion-rows';
 import { SavedDiscussions } from '../threads/saved-discussions';
 import { StartDiscussion } from '../threads/discussion-start';
@@ -169,6 +178,7 @@ function GlobalWindow() {
       active.dataUpdatedAt === dataUpdatedAt
     );
   };
+  const rowOrigin = isCurrent() ? { key, isCurrent } : undefined;
   const trail = useDiscussionTrail(
     discussionWindowHref(locale, firstPage),
     search.cursor,
@@ -225,6 +235,16 @@ function GlobalWindow() {
           questionsEnabled={state === 'ready' && page.state === 'ready' && page.questionsEnabled}
           href={(next) => discussionWindowHref(locale, { sort, ...next })}
           locale={locale}
+        />
+      ) : null}
+      {rowOrigin && page.state === 'ready' && (page.pinnedThreads.length || page.threads.length) ? (
+        <DiscussionReplySearch
+          key={rowOrigin.key}
+          threads={[...page.pinnedThreads, ...page.threads].map(({ id, title }) => ({ id, title }))}
+          viewerId={viewer?.subject ?? null}
+          locale={locale}
+          placeReturn={returnHref}
+          isCurrent={rowOrigin.isCurrent}
         />
       ) : null}
       {state !== 'closed' ? (
@@ -300,7 +320,7 @@ function GlobalWindow() {
                 page={page}
                 returnHref={returnHref}
                 verification={data.verification}
-                actions={isCurrent() ? { reader: viewer?.subject ?? null, origin: { key, isCurrent } } : null}
+                actions={rowOrigin ? { reader: viewer?.subject ?? null, origin: rowOrigin } : null}
               />
             )}
             {trail.next || search.cursor ? (

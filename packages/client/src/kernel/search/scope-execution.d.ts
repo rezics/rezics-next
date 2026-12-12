@@ -1,4 +1,4 @@
-export { ScopeWork, scopeAllowance, scopeWorkAxes, zeroScopeWork } from './scope-work.ts';
+export { ScopeWork, ScopeWorkExceededError, scopeAllowance, scopeWorkAxes, zeroScopeWork } from './scope-work.ts';
 import { ScopeWork } from './scope-work.ts';
 import type { Pool } from 'pg';
 import type { WorkAllowance, WorkDimensions, WorkReceipt } from '../library/contract/work-dimensions.ts';

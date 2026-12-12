@@ -599,7 +599,9 @@ export function BookChapterLanguageAssociation({
   // Keep the original command and its outcome visible without admitting the old version for new writes.
   const retainedPost =
     consentState?.kind === 'active' &&
-    (consentState.operation === 'issue' || consentState.operation === 'revoke') &&
+    (consentState.operation === 'issue' ||
+      consentState.operation === 'revoke' ||
+      consentState.operation === 'recheck') &&
     !post &&
     choice &&
     choice !== 'browse' &&

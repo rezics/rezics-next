@@ -772,6 +772,7 @@ function PrivateKnowledgeEditor({
     renderDraft(next);
   };
   const [readState, setReadState] = useState('preparing');
+  const retryPurpose = useRef<'initial' | 'conflict' | 'readback'>('initial');
   const [readBusy, setReadBusy] = useState(false);
   const readBusyRef = useRef(false);
   const [revisionIntent, setRevisionIntent] = useState<RevisionIntent | null>(null);
@@ -1125,7 +1126,10 @@ function PrivateKnowledgeEditor({
     const sequence = ++readSequence.current;
     readBusyRef.current = true;
     setReadBusy(true);
-    if (purpose === 'initial') setReadState('preparing');
+    // A concealed editor must resume the interrupted read, never initialize over a retained draft.
+    const concealed = purpose === 'initial' || readState !== 'ready';
+    retryPurpose.current = purpose;
+    if (concealed) setReadState('preparing');
     if (purpose === 'readback') setReadbackState('preparing');
     if (purpose === 'conflict') setConflictReadFailure(null);
     try {
@@ -1134,15 +1138,16 @@ function PrivateKnowledgeEditor({
       const result = admitVisitRead(read, access, currentAddress);
       if (result.state === 'ready') {
         setBinding(result.binding);
+        // A concealed editor remounts with the retained draft and no pending field operations.
+        if (concealed && purpose !== 'initial') setEditorPending(false);
+        setReadState('ready');
         if (purpose === 'initial' || !head) {
           setHead(result.head);
           setHeadLifecycleRevision(lifecycle.revision);
           setDraft(copyDraft(result.head));
-          setReadState('ready');
         } else if (purpose === 'conflict') {
           setReviewHead(result.head);
           setRequiresHeadReview(true);
-          setReadState('ready');
         } else {
           if (expected === result.head.revisionId) {
             setHead(result.head);
@@ -1167,13 +1172,13 @@ function PrivateKnowledgeEditor({
           retire('denied');
           return;
         }
-        if (purpose === 'initial' || state === 'not-found') setReadState(state);
+        if (concealed || state === 'not-found') setReadState(state);
         else if (purpose === 'conflict') setConflictReadFailure(state);
         else setReadbackState(state);
       }
     } catch {
       if (active.current && readSequence.current === sequence) {
-        if (purpose === 'initial') setReadState('unavailable');
+        if (concealed) setReadState('unavailable');
         else if (purpose === 'conflict') setConflictReadFailure('unavailable');
         else setReadbackState('unavailable');
       }
@@ -1587,7 +1592,7 @@ function PrivateKnowledgeEditor({
   }
 
   function acceptReviewedHead() {
-    if (!reviewHead || !active.current) return;
+    if (!reviewHead || !active.current || readBusyRef.current || publicationBusy) return;
     setHead(reviewHead);
     setReviewHead(null);
     setRequiresHeadReview(false);
@@ -1705,7 +1710,7 @@ function PrivateKnowledgeEditor({
       read: (page) => operations.readOutline({ ...page, notebookId }, expected),
     };
   }
-  if (address.kind === 'create' && !(createdAddress && head && draft && readState === 'ready')) {
+  if (address.kind === 'create' && !(createdAddress && head && draft)) {
     const existing = placementChoice === 'existing-notebook';
     // Admission can still replace the editor owner while the first exposure read is pending.
     const placementLocked =
@@ -1768,6 +1773,7 @@ function PrivateKnowledgeEditor({
           <ReviewMetadata draft={documentDraft} subjectIds={subjectIds} locale={locale} />
           <div className="min-w-0 border-t border-border pt-3">
             <KnowledgeReferenceBody
+              openInNewTab
               inspectable={false}
               document={documentDraft.body}
               references={documentDraft.references}
@@ -2063,7 +2069,7 @@ function PrivateKnowledgeEditor({
           <FailureNotice
             state={state}
             locale={locale}
-            retry={canRead && state !== 'preparing' ? () => void readCurrent('initial') : undefined}
+            retry={canRead && state !== 'preparing' ? () => void readCurrent(retryPurpose.current) : undefined}
           />
           {lifecycleResultPresent ? (
             <KnowledgeLifecyclePanel
@@ -2360,7 +2366,11 @@ function PrivateKnowledgeEditor({
               </KnowledgeDetails>
               {readbackState === 'preparing' ? <p role="status">{m.knowledge_private_readback({}, options)}</p> : null}
               {readbackState === 'unavailable' || readbackState === 'not-found' || readbackState === 'denied' ? (
-                <FailureNotice state={readbackState} locale={locale} retry={() => void readCurrent('readback')} />
+                <FailureNotice
+                  state={readbackState}
+                  locale={locale}
+                  retry={publicationBusy ? undefined : () => void readCurrent('readback')}
+                />
               ) : null}
               {readbackState === 'review' ? <FailureNotice state="conflict" locale={locale} /> : null}
               {readbackState === 'ready' ? (
@@ -2382,6 +2392,7 @@ function PrivateKnowledgeEditor({
                   <h3 className="font-medium">{m.knowledge_private_native_version({}, options)}</h3>
                   <ReviewMetadata draft={copyDraft(reviewHead)} subjectIds={reviewHead.subjectIds} locale={locale} />
                   <KnowledgeReferenceBody
+                    openInNewTab
                     inspectable={false}
                     document={reviewHead.body}
                     references={reviewHead.references}
@@ -2393,6 +2404,7 @@ function PrivateKnowledgeEditor({
                   <h3 className="font-medium">{m.knowledge_private_your_draft({}, options)}</h3>
                   <ReviewMetadata draft={draft} subjectIds={draft.subjectIds} locale={locale} />
                   <KnowledgeReferenceBody
+                    openInNewTab
                     inspectable={false}
                     document={draft.body}
                     references={draft.references}
@@ -2401,7 +2413,13 @@ function PrivateKnowledgeEditor({
                   />
                 </div>
               </div>
-              <Button type="button" variant="outline" className={controlClass} onClick={acceptReviewedHead}>
+              <Button
+                type="button"
+                variant="outline"
+                className={controlClass}
+                disabled={readBusy || publicationBusy}
+                onClick={acceptReviewedHead}
+              >
                 {m.knowledge_private_use_reviewed_head({}, options)}
               </Button>
             </section>
@@ -2412,7 +2430,7 @@ function PrivateKnowledgeEditor({
                 type="button"
                 variant="outline"
                 className={controlClass}
-                disabled={readBusy}
+                disabled={readBusy || publicationBusy}
                 onClick={() => void readCurrent('conflict')}
               >
                 {readBusy ? m.knowledge_private_readback({}, options) : m.knowledge_private_reread({}, options)}
@@ -2432,6 +2450,7 @@ function PrivateKnowledgeEditor({
             >
               <PageHeading tabIndex={-1}>{draft.title || m.knowledge_private_default_document({}, options)}</PageHeading>
               <KnowledgeReferenceBody
+                openInNewTab
                 inspectable={false}
                 document={draft.body}
                 references={draft.references}
