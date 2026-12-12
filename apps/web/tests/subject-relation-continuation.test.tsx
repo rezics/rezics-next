@@ -137,6 +137,24 @@ export default {
       const firstStatus = first.locator('#side-stories-status');
       const otherStatus = other.locator('#adaptations-status');
       await more.waitFor({ timeout: 60_000 });
+      // Native summary activation requires browser input. Exercise both keys and the closed Tab path.
+      const tools = page.locator('details[data-slot="subject-tools"]');
+      const toggle = tools.locator(':scope > summary');
+      const overview = tools.locator('[data-view="overview"]');
+      await page.locator('#subject-heading a').focus();
+      await page.keyboard.press('Tab');
+      for (const key of ['Enter', 'Space']) {
+        expect(await toggle.evaluate((element) => element === document.activeElement)).toBe(true);
+        await page.keyboard.press(key);
+        expect(await overview.isVisible()).toBe(true);
+        await page.keyboard.press('Tab');
+        expect(await overview.evaluate((element) => element === document.activeElement)).toBe(true);
+        await page.keyboard.press('Escape');
+        expect(await overview.isVisible()).toBe(false);
+        expect(await toggle.evaluate((element) => element === document.activeElement)).toBe(true);
+      }
+      await page.keyboard.press('Tab');
+      expect(await first.evaluate((element) => element.contains(document.activeElement))).toBe(true);
       expect(await firstStatus.textContent()).toBe('');
       expect(await otherStatus.textContent()).toBe('');
       expect(await more.getAttribute('href')).toContain('node=side-stories&cursor=accessible-next');

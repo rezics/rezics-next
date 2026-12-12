@@ -235,7 +235,9 @@ export const FilmInteractions: Story = {
     const coverViewer = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
       name: animeSpecial.label,
     });
-    await expect(within(coverViewer).getByRole('link', { name: 'Authored Observatory artwork' })).toBeVisible();
+    await waitFor(() =>
+      expect(within(coverViewer).getByRole('link', { name: 'Authored Observatory artwork' })).toBeVisible(),
+    );
     await userEvent.click(within(coverViewer).getByRole('button', { name: m.subject_cover_close() }));
     await waitFor(() => expect(showCover).toHaveFocus());
     const facts = canvasElement.querySelector('[data-slot="screen-metadata"]')!;

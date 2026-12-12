@@ -159,7 +159,7 @@ export function SubjectFrame({
   const libraryActions = library ? (
     <div
       data-slot="subject-library"
-      className="min-w-0 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:wrap-anywhere"
+      className="min-w-0 [&_[data-library-sign-in]]:hitbox-y-[5px] [&_[data-library-sign-in]]:min-h-9 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:wrap-anywhere"
     >
       {book && <p className="mb-2 text-sm font-medium">{m.library_subject_heading({}, { locale: locale as never })}</p>}
       {library}
@@ -432,7 +432,7 @@ export function SubjectViewPage({
   const ownHeading = visibleStreams.length === 1 && !bookContents && !literaryEditions && !catalogueDetail;
   const ownContinuation = streams.length > 0 && catalogueDetail !== 'requirements';
   return (
-    <div className="flex w-full min-w-0 flex-col gap-8">
+    <div className="flex w-full min-w-0 flex-col gap-8 [&_#write-review>a]:hitbox-y-[5px] [&_#write-review>a]:min-h-9">
       {frame}
       {!catalogueDetail && (
         <SubjectStreamDirectory
