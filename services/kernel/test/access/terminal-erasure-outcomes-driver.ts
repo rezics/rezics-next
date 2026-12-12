@@ -5,8 +5,10 @@ import bookStarter from '../../../../packages/definitions/presentation/book/zone
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { accountAgentId } from '../../src/semantic/agents.ts';
+import { GLOBAL_CONTEXT, GLOBAL_CONTEXT_RESOURCE } from '../../src/semantic/contract/global-context.ts';
 import { ProblemError } from '../../src/http/problem-error.ts';
 import { drainEffects } from '../support/account-deletion.ts';
+import { seedGovernanceAuthority } from '../content/support/disclosure-fixtures.ts';
 import { password } from './native-account-bindings-fixture.ts';
 import { createTerminalErasureFixture } from './support/terminal-erasure-fixture.ts';
 import type {
@@ -313,18 +315,9 @@ export async function createTerminalErasureDriver(): Promise<TerminalErasureDriv
         visibility: 'private',
       });
 
-      const concept = await world.json<{ subject: { id: string } }>(people().staff, 'POST', '/v1/subjects', {
-        type: 'skos:Concept',
-        labels: { en: 'Terminal erasure board' },
-      });
-      const board = await json<{ board: { id: string } }>('staff', 'POST', '/v1/audiences', {
-        conceptId: concept.subject.id,
-        title: 'Terminal erasure',
-        purpose: 'discussion',
-        visibility: 'published',
-      });
-      await grant(aliceId, { route: routeOf(board.board.id)!, id: board.board.id }, ['thread:create']);
-      await grant(bobId, { route: routeOf(board.board.id)!, id: board.board.id }, ['thread:create']);
+      // Platform governance can grant actions but does not itself confer Global posting.
+      await seedGovernanceAuthority(world.pool, 0, GLOBAL_CONTEXT, people().staff.accountId, ['thread:create']);
+      await grant(aliceId, GLOBAL_CONTEXT_RESOURCE, ['thread:create']);
       const publicBody = marker('public-body');
       const archivedMarker = marker('archived-revision');
       const thread = await json<{ thread: { id: string; firstPost: { id: string } } }>('alice', 'POST', '/v1/threads', {
@@ -332,7 +325,7 @@ export async function createTerminalErasureDriver(): Promise<TerminalErasureDriv
         body: asJson(fromPlainText(archivedMarker)),
         licence: 'CC0-1.0',
         subjectIds: [],
-        boardId: board.board.id,
+        placeId: GLOBAL_CONTEXT,
         visibility: 'published',
       });
       await json('alice', 'POST', `/v1/posts/${thread.thread.firstPost.id}/revisions`, {
@@ -354,7 +347,7 @@ export async function createTerminalErasureDriver(): Promise<TerminalErasureDriv
         body: asJson(fromPlainText(authorMarker)),
         licence: 'CC0-1.0',
         subjectIds: [],
-        boardId: board.board.id,
+        placeId: GLOBAL_CONTEXT,
         visibility: 'draft',
       });
       const editorMarker = marker('editor');
