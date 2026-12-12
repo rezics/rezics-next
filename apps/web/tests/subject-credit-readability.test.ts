@@ -7,7 +7,7 @@ import { subjectPageMessages } from '../src/features/pages/route-support';
 import { subjectViewHref } from '../src/subject/subject-href';
 import type { Stmt } from '../src/features/pages/shared';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
-import { longCredit, longCreditPage } from '../src/stories/qualified-relations-data';
+import { longCredit, longCreditPage } from '../src/stories/subjects/relationships/qualified-relations-data';
 import { qualifiedRealm, qualifiedSubject } from '../src/kernel/fake/qualified-relations';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import { relationDefinitions } from '../src/subject/relations';

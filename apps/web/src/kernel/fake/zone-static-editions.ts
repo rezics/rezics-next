@@ -412,9 +412,9 @@ function response(
   };
 }
 
-// Undefined means an unrelated fixture; null means this known Zone has no such route.
+export const directoryPageSize = 12;
 const sampleEditions = Object.values(editions);
-export const largeDirectoryEditions: Edition[] = Array.from({ length: 240 }, (_, index) => {
+export const largeDirectoryEditions: Edition[] = Array.from({ length: 2 * directoryPageSize + 1 }, (_, index) => {
   const sample = sampleEditions[index % sampleEditions.length]!;
   const number = index + 1;
   return {
@@ -432,6 +432,7 @@ export const largeDirectoryEditions: Edition[] = Array.from({ length: 240 }, (_,
 });
 const editionsById = new Map([...sampleEditions, ...largeDirectoryEditions].map((edition) => [edition.id, edition]));
 
+// Undefined means an unrelated fixture. Null means this known Zone has no such route.
 export function readStaticEdition(id: string, route: string): ZonePageResponse | undefined | null {
   if (id === directoryId) return route === '' ? response(id, directoryName, [''], route, directoryDocument) : null;
   const item = editionsById.get(id);

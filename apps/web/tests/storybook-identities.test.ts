@@ -4,7 +4,7 @@ import { basename, resolve } from 'node:path';
 import { loadCsf } from 'storybook/internal/csf-tools';
 
 const root = resolve(import.meta.dir, '../../..');
-const directories = ['apps/web/src', 'apps/auth/src', 'packages/ui/src', 'packages/editor/src'];
+const directories = ['apps/web/src', 'apps/auth/src', 'apps/launcher/src', 'packages/ui/src', 'packages/editor/src'];
 function readCatalogues() {
   return directories.flatMap((directory) =>
     [...new Bun.Glob('**/*.stories.tsx').scanSync(resolve(root, directory))].map((relative) => {
@@ -23,7 +23,7 @@ beforeAll(() => {
 
 function webOutcome(id: string) {
   for (const { file, csf } of catalogues) {
-    if (!file.startsWith('apps/')) continue;
+    if (!file.startsWith('apps/web/') && !file.startsWith('apps/auth/')) continue;
     for (const story of Object.values(csf._stories)) {
       if (story.id === id) return story;
     }
@@ -32,9 +32,17 @@ function webOutcome(id: string) {
 }
 
 test('each catalogue has one owner per leaf, metadata ID and story URL', () => {
-  const namespaces = { web: new Map<string, string>(), ui: new Map<string, string>() };
+  const namespaces = {
+    web: new Map<string, string>(),
+    ui: new Map<string, string>(),
+    launcher: new Map<string, string>(),
+  };
   for (const { file, csf } of catalogues) {
-    const owned = file.startsWith('packages/') ? namespaces.ui : namespaces.web;
+    const owned = file.startsWith('packages/')
+      ? namespaces.ui
+      : file.startsWith('apps/launcher/')
+        ? namespaces.launcher
+        : namespaces.web;
     const register = (kind: string, value?: string) => {
       if (!value) return;
       const key = `${kind}:${value}`;
@@ -59,7 +67,7 @@ test('canonical fixtures leave viewport and theme selection to the toolbar', () 
 test('the coverage map links live routes and real CSF exports or records a gap', () => {
   const stories = new Map(catalogues.map(({ file, csf }) => [file, csf._stories]));
   const ledger = readFileSync(resolve(root, 'docs/development/page-stories.md'), 'utf8');
-  const references = [...ledger.matchAll(/(apps\/(?:web|auth)\/src\/[\w/.-]+\.stories\.tsx)#(\w+)/g)];
+  const references = [...ledger.matchAll(/(apps\/(?:web|auth|launcher)\/src\/[\w/.-]+\.stories\.tsx)#(\w+)/g)];
   expect(references.length).toBeGreaterThan(0);
   for (const [reference, file, name] of references) expect(stories.get(file!)?.[name!], reference).toBeDefined();
   const routes = new Set<string>();

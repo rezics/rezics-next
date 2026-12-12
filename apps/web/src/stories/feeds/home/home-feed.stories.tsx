@@ -13,7 +13,7 @@ import {
   homeQuestionStoryPage,
 } from '../../../kernel/fake/home-feed-stories';
 import { interfaceThreadTitle } from '../../../kernel/fake/realm-home-interface';
-import { selectSharedOption } from '../../shared-select-interaction';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 
 const meta = {
   title: 'Feeds/Home/Home Feed',
@@ -92,7 +92,7 @@ export const SignedIn: Story = {
 
 export const MemberStreamReturn: Story = {
   name: 'Interaction · Following and back to reading',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: memberHome,
   play: async (context) => {
     await pageReady(context);
@@ -119,7 +119,7 @@ export const MemberStreamReturn: Story = {
 
 export const OutlineInteraction: Story = {
   name: 'Interaction · jump to a conversation',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: memberHome,
   play: async (context) => {
     await pageReady(context);
@@ -142,7 +142,7 @@ export const OutlineInteraction: Story = {
 
 export const ContinuationInteraction: Story = {
   name: 'Interaction · member continuation',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: memberHome,
   play: async (context) => {
     await pageReady(context);
@@ -196,7 +196,7 @@ export const LongTitle: Story = {
 
 export const GuestLibrary: Story = {
   name: 'Interaction · guest Library return',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => (
     <PageStory
       visitor="Signed Out"
@@ -258,7 +258,7 @@ export const PartialSources: Story = {
 };
 export const PartialSourcesRetryInteraction: Story = {
   name: 'Interaction · partial sources retry',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <PageStory visitor="Signed In" path={pagePaths.home} homeFeedFixture="partial" />,
   play: async (context) => {
     await pageReady(context);

@@ -10,7 +10,7 @@ import { threadLocation } from '../../../threads/thread-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { sessionQuery } from '../../../session/query';
-import { preparedPostReading } from '../../post-reading-fixtures';
+import { preparedPostReading } from '../post-reading-fixtures';
 import { Button } from '@rezics/ui/shadcn/button';
 
 type State = 'mixed' | 'long' | 'overflow';

@@ -14,7 +14,7 @@ import {
   recordDiscussionPost,
   replayDiscussionEvents,
   seedDiscussionPlace,
-  seedDiscussionPlaces,
+  seedDiscussionThreads,
 } from './support/discussion-place-seed.ts';
 
 const routeKey = new Uint8Array(32).fill(7);
@@ -331,14 +331,11 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
       const count = scale - previous;
       const boardIds = Array.from({ length: count }, () => newId(boardRoute));
       const threadIds = Array.from({ length: count }, () => newId(threadRoute));
-      const postIds = Array.from({ length: count }, () => newId(threadRoute));
-      const revisionIds = Array.from({ length: count }, () => newId(threadRoute));
       const candidateIds = Array.from({ length: count }, () => newId(threadRoute));
-      const body = Buffer.from(JSON.stringify(fromPlainText('unrelated bytes')));
       const client = await database.admin.connect();
       try {
         await client.query('BEGIN');
-        const realms = await seedDiscussionPlaces(client, boardRoute, fixture.actor, boardIds);
+        await seedDiscussionThreads(client, fixture.actor, threadIds, boardIds);
         await client.query(
           `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
            SELECT $1::integer, board_id, subject_id, 'board:read', '(,)'::tstzrange, subject_id
@@ -346,24 +343,6 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
            CROSS JOIN unnest($3::uuid[]) AS subject_id
            ON CONFLICT DO NOTHING`,
           [boardRoute, boardIds, [fixture.actor, fixture.recipient]],
-        );
-        await client.query(
-          `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,created_at,publication_place_id)
-           SELECT $1::integer, thread_id, $2::uuid, board_id, 'Current title', 'published', 1, thread_id, post_id, '2026-10-24T00:00:00.000Z'::timestamptz, realm_id
-           FROM unnest($3::uuid[], $4::uuid[], $5::uuid[], $6::uuid[]) AS row(board_id, thread_id, post_id, realm_id)`,
-          [threadRoute, fixture.actor, boardIds, threadIds, postIds, realms],
-        );
-        await client.query(
-          `INSERT INTO content.post(route,thread_id,post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id)
-           SELECT $1::integer, thread_id, post_id, $2::uuid, revision_id, 'published', 1, post_id
-           FROM unnest($3::uuid[], $4::uuid[], $5::uuid[]) AS row(thread_id, post_id, revision_id)`,
-          [threadRoute, fixture.actor, threadIds, postIds, revisionIds],
-        );
-        await client.query(
-          `INSERT INTO content.revision(route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id)
-           SELECT $1::integer, thread_id, post_id, revision_id, $2::bytea, sha256($2::bytea), 'unrelated bytes', 'MIT', '{}'::uuid[], board_id, 'available', revision_id
-           FROM unnest($3::uuid[], $4::uuid[], $5::uuid[], $6::uuid[]) AS row(board_id, thread_id, post_id, revision_id)`,
-          [threadRoute, body, boardIds, threadIds, postIds, revisionIds],
         );
         await client.query(
           `INSERT INTO content.publication_policy_thread(route, board_id, thread_id, created_at, source_epoch, source_position)

@@ -4,7 +4,7 @@ import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import definitions from '../../../kernel/recorded/definitions-release.json';
 import emptySearch from '../../../kernel/recorded/search-empty.json';
 import typedSearch from '../../../kernel/recorded/search-typed.json';
-import { chooseSelectValue, expectSelectValue } from '../../select-option';
+import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import { mixedResultKindNavigation, searchStoryPath, searchStoryResults } from './search-results-story';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';

@@ -1,7 +1,7 @@
 # Explore as a Zone
 
 The [scope decision](../scope.md#zone-and-realm-directories) retains Explore as a historical prototype.
-The [review story](../../apps/web/src/stories/zones-explore.stories.tsx) uses the source-free
+The [review story](../../apps/web/src/stories/zones/reference/zones-explore.stories.tsx) uses the source-free
 [configuration](../../apps/web/src/zones/examples/explore.ts). The current public browse destinations are the
 independent Zone and Realm directories.
 

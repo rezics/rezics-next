@@ -24,7 +24,7 @@ search and hash. Credit and appearance statements keep their original source IDs
 when Semantic supplies the exact visible one-hop survivor. Character pages without RelationGroups nodes use the live
 inverse credit window as the visit locator. Focused child cwd is apps/web, so Person
 credit visit, mounted Person credit return and relation-public-origin run as
-`src/stories/person-credit-visit.test.ts`, `tests/person-credit-visit.test.tsx` and
+`src/stories/subjects/people/person-credit-visit.test.ts`, `tests/person-credit-visit.test.tsx` and
 `tests/relation-public-origin.test.tsx` in separate focused invocations.
 
 ## Reading priority

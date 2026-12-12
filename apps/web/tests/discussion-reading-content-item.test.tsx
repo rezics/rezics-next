@@ -15,7 +15,12 @@ import type { ThreadPost } from '../src/threads/thread-page';
 import type { ThreadReadingPage, ThreadReadingPersonal } from '../src/threads/thread-reading';
 import type { DocumentImagePresentation } from '../src/threads/document-media';
 import type { ExactRevisionState } from '../src/threads/exact-revision';
-import { id, identity, ready, selected } from '../src/stories/exact-revision/fixture';
+import {
+  id,
+  identity,
+  ready,
+  selected,
+} from '../src/stories/community/publishing-and-revisions/exact-revision/fixture';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { ThreadReading } = await import('../src/threads/thread-reading');

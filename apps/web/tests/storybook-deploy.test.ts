@@ -270,22 +270,26 @@ afterAll(async () => {
 });
 
 describe('storybook review build', () => {
-  test('builds both catalogues into one site with complete indexes and build metadata', () => {
+  test('builds Web, UI and Launcher into one site with complete indexes and build metadata', () => {
     const index = JSON.parse(readFileSync(resolve(output, 'index.json'), 'utf8')) as {
-      entries: Record<string, { title: string; type: string }>;
-    };
-    const uiIndex = JSON.parse(readFileSync(resolve(output, 'ui/index.json'), 'utf8')) as {
       entries: Record<string, { title: string; type: string }>;
     };
     const webStories = Object.values(index.entries).filter((entry) => entry.type === 'story');
     expect(webStories.length).toBeGreaterThanOrEqual(countStories(resolve(app, 'src/stories')));
     expect(webStories.filter((entry) => /^(Pages|Patterns|Interfaces|Families)\//.test(entry.title))).toEqual([]);
-    expect(Object.values(uiIndex.entries).filter((entry) => entry.type === 'story').length).toBeGreaterThanOrEqual(
-      countStories(resolve(root, 'packages/ui/src')),
-    );
     expect(Object.values(index.entries).some((entry) => /accessibility.?probe/i.test(entry.title))).toBe(false);
-    expect(Object.values(uiIndex.entries).some((entry) => /accessibility.?probe/i.test(entry.title))).toBe(false);
-    expect(existsSync(resolve(output, 'ui/index.html'))).toBe(true);
+    for (const [id, source] of [
+      ['ui', 'packages/ui/src'],
+      ['launcher', 'apps/launcher/src'],
+    ] as const) {
+      const child = JSON.parse(readFileSync(resolve(output, id, 'index.json'), 'utf8')) as typeof index;
+      const entries = Object.values(child.entries);
+      expect(entries.filter((entry) => entry.type === 'story').length).toBeGreaterThanOrEqual(
+        countStories(resolve(root, source)),
+      );
+      expect(entries.some((entry) => /accessibility.?probe/i.test(entry.title))).toBe(false);
+      expect(existsSync(resolve(output, id, 'index.html'))).toBe(true);
+    }
 
     const metadata = JSON.parse(readFileSync(resolve(output, 'build.json'), 'utf8')) as {
       commit: string;

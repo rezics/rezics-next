@@ -34,7 +34,7 @@ import { ORIGINAL_IDENTITY_SOURCE_REQUIRED } from '../../src/access/agent-verifi
 import { nativeMinimization, nativeStoreBlocker } from '../../src/access/erasure-native-stores.ts';
 import { AccessUnavailableError } from '../../src/access/index.ts';
 import type { AccessClient } from '../../src/request/access.ts';
-import { grantManager, verificationFixture, type Seeded } from './support/agent-verification-fixture.ts';
+import { claimHandle, grantManager, verificationFixture, type Seeded } from './support/agent-verification-fixture.ts';
 
 const sourceUrl = process.env.DATABASE_URL;
 if (!sourceUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -189,14 +189,7 @@ async function setupFixture() {
     personCatalogue = await catalogueSubject('schema:Person', 'Catalogue Person');
     organizationCatalogue = await catalogueSubject('schema:Organization', 'Catalogue Organization');
   });
-  await fixturePhase('handleClaim', async () => {
-    const handleRoute = createHash('sha256').update(person.handle).digest().readUInt16BE(0);
-    await pool.query(
-      `INSERT INTO access.handle_claim(route, normalized_handle, account_id, state, transaction_id)
-       VALUES ($1, $2, $3, 'active', $3)`,
-      [handleRoute, person.handle, person.id],
-    );
-  });
+  await fixturePhase('handleClaim', () => claimHandle(pool, person));
 }
 
 beforeAll(async () => {

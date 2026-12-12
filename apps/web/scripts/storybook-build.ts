@@ -1,6 +1,7 @@
 import { cpSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { childCatalogues, staticCatalogueUrls } from '../.storybook/catalogues.ts';
 import { cleanupStorybookUiOutput } from './storybook-build-cleanup.ts';
 import { formatBuildOutput } from './storybook-build-output.ts';
 import { routeWebCheck, workspacePath } from './check-placement.ts';
@@ -100,7 +101,9 @@ function outputMatches(identity: string): BuildMetadata | undefined {
   if (metadata?.artifactIdentity !== identity) return undefined;
   try {
     if (!statSync(join(output, 'index.json')).isFile()) return undefined;
-    if (!statSync(join(output, 'ui', 'index.json')).isFile()) return undefined;
+    for (const { id } of childCatalogues) {
+      if (!statSync(join(output, id, 'index.json')).isFile()) return undefined;
+    }
   } catch (error) {
     if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT') return undefined;
     throw error;
@@ -149,8 +152,7 @@ async function build(): Promise<void> {
   const store = createStorybookArtifactStore(join(root, '.temp/storybook-artifacts'));
   const artifact = await store.acquire(
     identity,
-    async (site, workDirectory) => {
-      const uiOutput = join(workDirectory, 'ui-build');
+    async (site) => {
       let buildFailed = false;
       let buildError: unknown;
       try {
@@ -158,18 +160,26 @@ async function build(): Promise<void> {
         run(
           ['./node_modules/.bin/storybook', 'build', '--quiet', '--config-dir', '.storybook', '--output-dir', site],
           app,
-          { STORYBOOK_UI_URL: './ui/' },
+          { ...staticCatalogueUrls, STORYBOOK_DISABLE_COMPONENT_REF: '0' },
         );
-        run(
-          ['./node_modules/.bin/storybook', 'build', '--quiet', '--config-dir', '.storybook', '--output-dir', uiOutput],
-          join(root, 'packages/ui'),
-        );
-        const uiDestination = join(site, 'ui');
-        mkdirSync(uiDestination, { recursive: true });
-        cpSync(uiOutput, uiDestination, { recursive: true });
-        // The composed manager probes the legacy index and metadata URLs as well as index.json.
-        cpSync(join(uiDestination, 'index.json'), join(uiDestination, 'stories.json'));
-        writeFileSync(join(uiDestination, 'metadata.json'), '{}\n');
+        for (const { id, workspace } of childCatalogues) {
+          const destination = join(site, id);
+          run(
+            [
+              './node_modules/.bin/storybook',
+              'build',
+              '--quiet',
+              '--config-dir',
+              '.storybook',
+              '--output-dir',
+              destination,
+            ],
+            join(root, workspace),
+          );
+          // The composed manager probes the legacy index and metadata URLs as well as index.json.
+          cpSync(join(destination, 'index.json'), join(destination, 'stories.json'));
+          writeFileSync(join(destination, 'metadata.json'), '{}\n');
+        }
       } catch (error) {
         buildFailed = true;
         buildError = error;
@@ -190,7 +200,7 @@ async function build(): Promise<void> {
       }
       if (buildFailed) throw buildError;
       if (cleanupFailed) throw cleanupError;
-      return { nestedBuilds: 2 };
+      return { nestedBuilds: 1 + childCatalogues.length };
     },
     { mode: 'full' },
   );

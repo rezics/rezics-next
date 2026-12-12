@@ -6,7 +6,7 @@ import type { CurationAdvice } from '../../../features/pages/curation-advice';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime';
 import { PatternStory } from '../../page';
-import { selectSharedOption } from '../../shared-select-interaction';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 
 type Scenario = 'read-only' | 'publish-only' | 'activate-only' | 'unavailable';
 const reader = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10';

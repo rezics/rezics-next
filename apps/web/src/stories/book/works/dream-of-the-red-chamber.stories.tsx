@@ -10,7 +10,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { languageName } from '../../../subject/language';
 import { m } from '../../../paraglide/messages.js';
 import { toggleSubjectDisclosure } from '../../subjects/open-view';
-import { chooseSelectOptionByName } from '../../select-option';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { ClassicBookStory, classicBookReady, frontPageClassic } from '../../support/classic-book-story';
 import { atView } from '../../support/book-showcase-story';
 

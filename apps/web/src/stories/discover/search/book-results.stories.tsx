@@ -5,7 +5,7 @@ import { bookReviewCursor, selectBookListReview } from '../../../kernel/fake/a-c
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { searchOverlayAt, searchOverlayHref } from '../../../search/search-overlay-address';
-import { BookListVisit } from '../../book-list-visit';
+import { BookListVisit } from '../../book/book-list-visit';
 import { PageStory, pageReady, type PageStoryContext } from '../../page';
 import { searchStoryResults } from './search-results-story';
 

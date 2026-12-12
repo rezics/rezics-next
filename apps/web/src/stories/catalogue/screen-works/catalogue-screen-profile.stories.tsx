@@ -1,5 +1,5 @@
 import { pickText } from '@rezics/composition';
-import { chooseSelectOptionByName, expectSelectValue } from '../../select-option';
+import { chooseSelectOptionByName, expectSelectValue } from '../../support/select-option';
 import { anime } from '../../../kernel/fixtures/anime-showcase';
 import { selectAnimeShowcase } from '../../../kernel/fake/anime-showcase';
 import { unitSymbols } from '../../../subject/quantity-presentation';

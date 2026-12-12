@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { workRatingBands } from '../src/features/pages/work-rating-distribution';
 import { GLOBAL } from '../src/features/pages/subject-ratings';
 import { ratingsFixtures } from '../src/kernel/fake/ratings';
-import { animeWorkRatingSources } from '../src/stories/work-rating-sources';
+import { animeWorkRatingSources } from '../src/stories/subjects/work-rating-sources';
 
 test('the native vote histogram preserves totals and printed intervals on both standard and custom scales', () => {
   const { question, figure, figures } = ratingsFixtures['subject-ratings-global'].preview;

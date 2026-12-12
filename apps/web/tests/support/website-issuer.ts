@@ -36,6 +36,7 @@ export async function websiteIssuer(scopes: readonly string[]) {
   const families = new Map<string, Family>();
   const assertions = new Set<string>();
   const subjects = new Map<string, string>();
+  const revocations: string[] = [];
   let counter = 0;
   const clientEnv = {
     WEBSITE_CLIENT_ID: clientId,
@@ -154,7 +155,9 @@ export async function websiteIssuer(scopes: readonly string[]) {
     if (url.pathname === '/auth/revoke' && request.method === 'POST') {
       const form = new URLSearchParams(await request.text());
       if (!(await client(form))) return json({ error: 'invalid_client' }, 401);
-      const family = families.get(form.get('token') ?? '');
+      const token = form.get('token') ?? '';
+      revocations.push(token);
+      const family = families.get(token);
       if (family) family.revoked = true;
       return new Response(null, { status: 200 });
     }
@@ -163,15 +166,24 @@ export async function websiteIssuer(scopes: readonly string[]) {
   }
 
   function actor(request: Request) {
-    const header = request.headers.get('authorization');
+    return subjectFor(request.headers.get('authorization'));
+  }
+
+  function subjectFor(header: string | null) {
     return header?.startsWith('Bearer ') ? subjects.get(header.slice('Bearer '.length)) : undefined;
   }
 
-  async function signIn(origin: string, returnTo = '/en', sub = 'alice') {
+  async function signIn(
+    origin: string,
+    returnTo = '/en',
+    sub = 'alice',
+    onRedirect?: (params: URLSearchParams) => void,
+  ) {
     const start = await fetch(`${origin}/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`, {
       redirect: 'manual',
     });
     const params = new URL(start.headers.get('location')!).searchParams;
+    onRedirect?.(params);
     const code = `code-${randomUUID()}`;
     const grant: Grant = {
       challenge: params.get('code_challenge')!,
@@ -192,5 +204,5 @@ export async function websiteIssuer(scopes: readonly string[]) {
     return { session, access: grant.access };
   }
 
-  return { clientEnv, handle, actor, signIn };
+  return { clientEnv, handle, actor, subjectFor, signIn, revocations };
 }

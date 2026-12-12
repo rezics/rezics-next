@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { act, StrictMode } from 'react';
 import * as start from '../.storybook/react-start';
 import accounts from '../src/kernel/recorded/accounts.json';
-import { current, id, later, selected } from '../src/stories/exact-revision/fixture';
+import { current, id, later, selected } from '../src/stories/community/publishing-and-revisions/exact-revision/fixture';
 import type { ExactRevisionState } from '../src/threads/exact-revision';
 import type { ExactRevisionVisit } from '../src/threads/exact-revision-caller';
 import type { HistoricalReadBinding, HistoricalReadEnvelope } from '../src/threads/historical-reader-provenance';

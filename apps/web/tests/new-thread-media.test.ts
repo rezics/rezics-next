@@ -3,7 +3,7 @@ import { startDevServer } from './support/dev-server.ts';
 import { readSessionToken } from './session-token';
 import { afterAll, expect, test } from 'bun:test';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
+import { sessionCookieName as session, websiteIssuer } from './support/website-issuer.ts';
 
 import { chromium, type Browser, type Page } from 'playwright';
 import type { KernelClient, ReadingPageResponse } from '@rezics/client';
@@ -12,11 +12,6 @@ import { interfaceRealmDiscussionThreads } from '../src/kernel/fake/realm-home-i
 import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
 
 const timeout = 300_000;
-const clientId = 'rezics-website';
-const session = '__Host-rezics_session';
-const login = '__Host-rezics_login';
-// The API's RFC 8707 resource identifier in tests; production uses https://api.rezics.com.
-const resource = 'https://api.rezics.test';
 const scopes = [
   'thread:create',
   'post:create',
@@ -33,26 +28,7 @@ const png = Buffer.from(
   'base64',
 );
 
-// The website client's key, which only the Worker holds, and the issuer's signing key.
-const clientKeys = await generateKeyPair('ES256', { extractable: true });
-const clientJwk = { ...(await exportJWK(clientKeys.privateKey)), alg: 'ES256', kid: 'website-1' };
-const issuerKeys = await generateKeyPair('ES256', { extractable: true });
-const issuerJwk = { ...(await exportJWK(issuerKeys.publicKey)), alg: 'ES256', kid: 'issuer-1', use: 'sig' };
-
-type Grant = {
-  challenge: string;
-  nonce: string;
-  redirectUri: string;
-  sub: string;
-  expiresIn: number;
-};
-type Family = { sub: string; current: string; expiresIn: number; revoked: boolean };
-const codes = new Map<string, Grant>();
-const families = new Map<string, Family>();
-const assertions = new Set<string>();
-const accessTokens: string[] = [];
-const subjects = new Map<string, string>();
-let counter = 0;
+const website = await websiteIssuer(scopes);
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
@@ -165,118 +141,13 @@ function reservedContainer(input: { containerId?: string; newThread?: { idempote
   return created;
 }
 
-// OpenID provider copied from posting.test.ts; tokens grant posting and media scopes.
 // The media routes follow the content media API exercised by media.test.ts and media-reserve.test.ts.
 const fake = Bun.serve({
   port: 0,
   hostname: '127.0.0.1',
   async fetch(request) {
     const url = new URL(request.url);
-    const issuer = `${url.origin}/auth`;
-    const tokenEndpoint = `${issuer}/token`;
-    const client = async (form: URLSearchParams) => {
-      if (form.get('client_assertion_type') !== 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer') return false;
-      try {
-        // Auth's contract: the registered kid, iss = sub = the client, aud exactly the issuer, at most 120 seconds.
-        const { payload, protectedHeader } = await jwtVerify(form.get('client_assertion') ?? '', clientKeys.publicKey, {
-          issuer: clientId,
-          subject: clientId,
-          audience: issuer,
-          algorithms: ['ES256'],
-          maxTokenAge: '120s',
-        });
-        if (
-          protectedHeader.kid !== clientJwk.kid ||
-          payload.aud !== issuer ||
-          !payload.jti ||
-          assertions.has(payload.jti) ||
-          !payload.exp ||
-          !payload.iat ||
-          payload.exp - payload.iat > 120
-        )
-          return false;
-        assertions.add(payload.jti);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    const issue = async (family: Family, nonce?: string) => {
-      counter += 1;
-      const access = `access-${counter}`,
-        refresh = `refresh-${counter}`;
-      family.current = refresh;
-      families.set(refresh, family);
-      accessTokens.push(access);
-      subjects.set(access, family.sub);
-      const body: Record<string, unknown> = {
-        access_token: access,
-        token_type: 'Bearer',
-        expires_in: family.expiresIn,
-        refresh_token: refresh,
-        scope: ['openid', 'offline_access', ...scopes].join(' '),
-      };
-      if (nonce !== undefined) {
-        body.id_token = await new SignJWT({ nonce })
-          .setProtectedHeader({ alg: 'ES256', kid: 'issuer-1' })
-          .setIssuer(issuer)
-          .setSubject(family.sub)
-          .setAudience(clientId)
-          .setIssuedAt()
-          .setExpirationTime('5m')
-          .sign(issuerKeys.privateKey);
-      }
-      return json(body);
-    };
-
-    if (url.pathname === '/auth/.well-known/openid-configuration')
-      return json({
-        issuer,
-        authorization_endpoint: `${issuer}/authorize`,
-        token_endpoint: tokenEndpoint,
-        jwks_uri: `${issuer}/jwks`,
-        revocation_endpoint: `${issuer}/revoke`,
-        end_session_endpoint: `${issuer}/end-session`,
-        response_types_supported: ['code'],
-        code_challenge_methods_supported: ['S256'],
-        id_token_signing_alg_values_supported: ['ES256'],
-        token_endpoint_auth_methods_supported: ['private_key_jwt'],
-        token_endpoint_auth_signing_alg_values_supported: ['ES256'],
-      });
-    if (url.pathname === '/auth/jwks') return json({ keys: [issuerJwk] });
-    if (url.pathname === '/auth/token' && request.method === 'POST') {
-      const form = new URLSearchParams(await request.text());
-      if (!(await client(form))) return json({ error: 'invalid_client' }, 401);
-      if (form.get('grant_type') === 'authorization_code') {
-        const grant = codes.get(form.get('code') ?? '');
-        codes.delete(form.get('code') ?? '');
-        const verifier = form.get('code_verifier') ?? '';
-        if (
-          !grant ||
-          form.get('redirect_uri') !== grant.redirectUri ||
-          createHash('sha256').update(verifier).digest('base64url') !== grant.challenge
-        )
-          return json({ error: 'invalid_grant' }, 400);
-        return issue({ sub: grant.sub, current: '', expiresIn: grant.expiresIn, revoked: false }, grant.nonce);
-      }
-      if (form.get('grant_type') === 'refresh_token') {
-        const family = families.get(form.get('refresh_token') ?? '');
-        // Reusing a rotated refresh token revokes its whole family.
-        if (!family || family.revoked || family.current !== form.get('refresh_token')) {
-          if (family) family.revoked = true;
-          return json({ error: 'invalid_grant' }, 400);
-        }
-        return issue(family);
-      }
-      return json({ error: 'unsupported_grant_type' }, 400);
-    }
-    if (url.pathname === '/auth/revoke' && request.method === 'POST') {
-      const form = new URLSearchParams(await request.text());
-      if (!(await client(form))) return json({ error: 'invalid_client' }, 401);
-      const family = families.get(form.get('token') ?? '');
-      if (family) family.revoked = true;
-      return new Response(null, { status: 200 });
-    }
+    if (url.pathname.startsWith('/auth/')) return website.handle(request, url);
     if (!url.pathname.startsWith('/v1/')) return new Response(null, { status: 404 });
     const body = request.method === 'POST' ? await request.json() : null;
     calls.push({
@@ -286,7 +157,7 @@ const fake = Bun.serve({
       key: request.headers.get('idempotency-key'),
       authorization: request.headers.get('authorization'),
     });
-    const sub = subjects.get(request.headers.get('authorization')?.replace(/^Bearer /, '') ?? '');
+    const sub = website.actor(request);
     const mediaMatch = /^\/v1\/media(?:\/([^/:]+)(?::(complete))?)?$/.exec(url.pathname);
     if (mediaMatch) {
       if (!sub) return mediaProblem(401, 'authentication_required');
@@ -399,10 +270,7 @@ function site(): Promise<string> {
     env: {
       KERNEL_ORIGIN: fake.url.origin,
       AUTH_ISSUER: `${fake.url.origin}/auth`,
-      WEBSITE_CLIENT_ID: clientId,
-      WEBSITE_CLIENT_KEY: JSON.stringify(clientJwk),
-      API_RESOURCE: resource,
-      WEBSITE_SCOPES: scopes.join(' '),
+      ...website.clientEnv,
     },
     warmUpPaths: [],
     exclusive: true,
@@ -413,41 +281,18 @@ function site(): Promise<string> {
   return started;
 }
 
-const cookieValue = (response: Response, name: string) =>
-  response.headers
-    .getSetCookie()
-    .find((line) => line.startsWith(`${name}=`))
-    ?.split(';')[0]!
-    .slice(name.length + 1);
-// Starts a sign-in, answers it as Auth would after the person signs in there, and returns the callback.
 async function signIn(returnTo: string) {
   const origin = await site();
-  const start = await fetch(`${origin}/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`, { redirect: 'manual' });
-  const location = new URL(start.headers.get('location')!);
-  const params = location.searchParams;
-  expect(params.get('scope')?.split(' ').sort()).toEqual(['openid', 'offline_access', ...scopes].sort());
-  const code = `code-${randomUUID()}`;
-  codes.set(code, {
-    challenge: params.get('code_challenge')!,
-    nonce: params.get('nonce')!,
-    redirectUri: params.get('redirect_uri')!,
-    sub: existing.authorId,
-    expiresIn: 3600,
+  const auth = await website.signIn(origin, returnTo, existing.authorId, (params) => {
+    expect(params.get('scope')?.split(' ').sort()).toEqual(['openid', 'offline_access', ...scopes].sort());
   });
-  const loginCookie = cookieValue(start, login);
-  const answer = await fetch(`${params.get('redirect_uri')}?code=${code}&state=${params.get('state')}`, {
-    redirect: 'manual',
-    headers: loginCookie ? { cookie: `${login}=${loginCookie}` } : {},
-  });
-  return { origin, answer, session: cookieValue(answer, session) };
+  return { origin, ...auth };
 }
 
 let browser: Browser | undefined;
 async function open(path: string): Promise<{ page: Page; access: string | undefined }> {
   const auth = await signIn(path);
-  expect([302, 303], 'OpenID callback setup').toContain(auth.answer.status);
-  expect(auth.session, 'signed-in session setup').toBeTruthy();
-  const origin = await site();
+  const { origin } = auth;
   browser ??= await chromium.launch();
   const context = await browser.newContext({
     viewport: { width: 1280, height: 860 },
@@ -456,7 +301,7 @@ async function open(path: string): Promise<{ page: Page; access: string | undefi
   await context.addCookies([
     {
       name: session,
-      value: auth.session!,
+      value: auth.session,
       domain: '127.0.0.1',
       path: '/',
       httpOnly: true,
@@ -467,7 +312,7 @@ async function open(path: string): Promise<{ page: Page; access: string | undefi
   const page = await context.newPage();
   await page.goto(`${origin}${path}`, { waitUntil: 'domcontentloaded' });
   await hydrated(page);
-  return { page, access: accessTokens.at(-1) };
+  return { page, access: auth.access };
 }
 async function hydrated(page: Page) {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
@@ -513,8 +358,6 @@ const mediaPosts = () => calls.filter((call) => call.method === 'POST' && call.p
 
 async function member() {
   const auth = await signIn('/en');
-  expect([302, 303], 'OpenID callback setup').toContain(auth.answer.status);
-  expect(auth.session, 'signed-in session setup').toBeTruthy();
   const page = await fetch(`${auth.origin}/en`, { headers: { cookie: `${session}=${auth.session}` } });
   expect(page.status).toBe(200);
   const csrf = await readSessionToken(auth.origin, `${session}=${auth.session}`);

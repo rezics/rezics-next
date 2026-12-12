@@ -33,7 +33,7 @@ test('A contributor reads the selected value and composition evidence before tec
   }
   const { act, createElement: h } = await import('react');
   const { createRoot } = await import('react-dom/client');
-  const { ConnectedStory } = await import('../src/stories/connected-story');
+  const { ConnectedStory } = await import('../src/stories/support/connected-story');
   const { ValueExplanationPage } = await import('../src/features/catalogue/value-explanation-page');
   const { WorkPartsPage } = await import('../src/features/catalogue/work-parts-page');
   const { valueExplanationFixture, valueCursor, valueLastCursor } =
@@ -327,7 +327,7 @@ test('Work Parts summary headings preserve supplied language, unresolved authori
   }
   const { act, createElement: h } = await import('react');
   const { createRoot } = await import('react-dom/client');
-  const { ConnectedStory } = await import('../src/stories/connected-story');
+  const { ConnectedStory } = await import('../src/stories/support/connected-story');
   const { WorkPartsPage } = await import('../src/features/catalogue/work-parts-page');
   const { workPartsFixture } = await import('../src/kernel/fake/work-parts');
   const { subjectHref } = await import('../src/subject/subject-href');

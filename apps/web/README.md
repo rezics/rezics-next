@@ -507,7 +507,7 @@ assertions require the actual image afterward. Unavailable retries fresh exact r
 Refused/Withdrawn/Versionmismatch conceal bytes. Constructed fixtures establish neither native buyer delivery nor
 visual approval. `tests/content-edition.test.ts` adds the named authorized-image acceptance and bounded-reference
 cases for later integration; acceptance execution and visual review remain pending.
-Decision: keep the existing `ReaderUnavailable` export in `src/stories/entitlement.stories.tsx` as the actual
+Decision: keep the existing `ReaderUnavailable` export in `src/stories/commerce/entitlements/access-details.stories.tsx` as the actual
 PageStory journey from the constructed mapped entitlement to the served `/editions/$id` unavailable result; it remains
 presentation evidence, not buyer delivery proof.
 The local Web workspace typecheck passes with the consumer boundary; the acceptance command was not run.
@@ -1645,8 +1645,8 @@ No external reference-project source was required.
 The added transport cases cover the default current-session GET, exact cursor/Realm scope, sparse continuation,
 native failures and malformed disclosure. Local `bun run --cwd apps/web typecheck` passed with no type errors;
 acceptance, native and visual execution remain deferred to integration.
-Web's review sources remain `src/stories/realm-claim-review.stories.tsx` and
-`src/stories/patterns/realm-claim-review/realm-claim-review.stories.tsx`, using the IDs above at normal 390/1280 widths
+Web's review sources remain `src/stories/realms/claims/realm-claim-review.stories.tsx` and
+`src/stories/realms/claims/review-workflow/realm-claim-review-workflow.stories.tsx`, using the IDs above at normal 390/1280 widths
 in light/dark. This transport change adds no renderer or story export and claims no visual approval.
 
 ### Realm lifecycle controls
@@ -2093,7 +2093,7 @@ immutable provenance and current author/mention disclosure remain independent of
 
 The named acceptance journey and focused current-denial/page-bound cases are in `tests/exact-revision.test.ts`;
 execution remains deferred to integration. Web can review the actual unavailable-image Page at
-`pages-community-exact-revision--document-media-unavailable`, from `src/stories/exact-revision.stories.tsx`, using
+`pages-community-exact-revision--document-media-unavailable`, from `src/stories/community/publishing-and-revisions/exact-revision.stories.tsx`, using
 the normal phone390/desktop1280 and light/dark globals. Its DTO is constructed; it proves neither native media
 authorization nor visual approval. No external reference-project source was named for this connection. Source
 reads were the shared document wrapper/renderer, exact/history reads, native content schemas/routes/document
@@ -2490,7 +2490,7 @@ checks the single exact create/replay call at 1, 8 and 64 unrelated records; nat
 
 - **Touches:** `/orders/<id>` redirects with the same locale rules as `/` and keeps the query. The buyer read is D `credential` → K `GET /v1/orders/<id>?languages=<locale>`, which returns the captured order title and sold subject summary. The detail composes this existing order read with zero or one K `GET /v1/entitlements/<entitlementId>` using the same prepared credential and only the exact ID returned by that order. Both reads share request-local promises. The current response must match both entitlement ID and order ID and contain a boolean `active`; denied, missing, unavailable, malformed and unrelated responses show unavailable access, distinct from a native null ID. A revoked entitlement leaves the paid receipt intact. Pending settlement rechecks every 2 s through `/orders/<id>/status`, which reads without `languages` and answers `{ id, offerId, settlement }`; a recheck never reloads access or the cover. When polling changes settlement, the page requires a refresh for current access. The browser loads at most one cover variant through the media route on the first render (one K `authorizeDownload`)
 - **Bound:** ≤1 D → 1 K order read plus zero or one exact entitlement read for the initial detail. At most 15 further order reads (16 total) per return visit, including transitions between pending and unknown; zero entitlement reads on polls. Null entitlement ID makes zero entitlement calls. ≤1 download per visit. O(1) in buyer history, unrelated orders and grants; no lists, account joins, offer or price refetches, mutations or shared viewer cache. All detail/status outcomes remain private, no-store
-- **Growth check:** `tests/checkout-cost.test.ts`: `order status read stays within its bound as s grows` retains the existing selected-order helper/status read counts at 1, 8 and 64 unrelated records. `tests/checkout-pages.test.ts`: `selected order current access uses one associated point read and keeps failures distinct from null` exercises the composed detail through the generated client, counts null/known/denied/malformed/mismatched calls, shared reads and the prepared credential, and verifies status polling makes no entitlement read. The settlement-transition case requires current refresh. Component examples in `src/stories/order.stories.tsx` cover active, revoked, unavailable, null and refresh states inside PatternStory plus AppShell; these remain pattern evidence and do not prove native authority. Refunded, long-receipt, unknown settlement/money, current-access and reconciliation actual-route cases wait on Commerce producer-owned matching responses. Promotion owns the existing native buyer/stranger/anonymous/cursor/provider/refund/growth cases and visual review.
+- **Growth check:** `tests/checkout-cost.test.ts`: `order status read stays within its bound as s grows` retains the existing selected-order helper/status read counts at 1, 8 and 64 unrelated records. `tests/checkout-pages.test.ts`: `selected order current access uses one associated point read and keeps failures distinct from null` exercises the composed detail through the generated client, counts null/known/denied/malformed/mismatched calls, shared reads and the prepared credential, and verifies status polling makes no entitlement read. The settlement-transition case requires current refresh. Component examples in `src/stories/commerce/orders/order-receipt.stories.tsx` cover active, revoked, unavailable, null and refresh states inside PatternStory plus AppShell; these remain pattern evidence and do not prove native authority. Refunded, long-receipt, unknown settlement/money, current-access and reconciliation actual-route cases wait on Commerce producer-owned matching responses. Promotion owns the existing native buyer/stranger/anonymous/cursor/provider/refund/growth cases and visual review.
 
 ### Storybook (`bun run storybook`)
 
@@ -2919,7 +2919,7 @@ Desktop About uses only a supplied nonempty Realm summary, otherwise the column 
 Realm and batch identity reads supply context; absent rules/images are omitted and identity uses honest fallbacks.
 Rendering is linear in the returned page and adds no data requests.
 
-`src/stories/patterns/thread-reading` holds the complete Pattern docs/behaviors. Pages reuse them inside `AppShell`.
+`src/stories/community/threads/thread-reading.mdx` holds the complete Pattern docs/behaviors. Pages reuse them inside `AppShell`.
 Both use `phone390`/`desktop1280` and existing locale/theme globals. The shared stories cover signed-in and signed-out
 reading, rich documents with edited and unedited posts, community context, an existing recorded reply relationship,
 parent selection/cancellation, deleted and withheld posts, a deleted organization byline with readable posts, own edit,
@@ -3107,14 +3107,14 @@ Web's ordinary 390/1280 light/dark review inputs use these exact CSF sources and
 
 - `src/stories/community/spaces/space-home-archive.stories.tsx`: `pages-community-community-board--space-home-signed-out`,
   `--space-home-member`, `--space-home-source-unavailable`, `--space-home-membership-unavailable`.
-- `src/stories/realm-home-presentation.stories.tsx`: `patterns-community-realm-home-presentation--available`,
+- `src/stories/realms/appearance/realm-home-presentation.stories.tsx`: `patterns-community-realm-home-presentation--available`,
   `--without-images`, `--optional-unavailable`, `--source-unavailable`, `--current-denied`.
 - The same Pattern source adds `patterns-community-realm-home-presentation--orphan-readable`,
   `--orphan-protected-denied`, `--orphan-removed`, `--orphan-optional-unavailable`. These anonymous cases load the
   existing native-shaped responses through the same adapter and render the actual `RealmPage` region. Its existing
   claim reader consumes the same responses; the stories supply no claim admission or successful command.
 - The existing management composition remains `pages-community-realm-appearance--management` from
-  `src/stories/realm-presentation-page.stories.tsx`.
+  `src/stories/realms/appearance/realm-presentation-page.stories.tsx`.
 
 These reuse the existing page main and Pattern. Incomplete native ownership responses remain unavailable rather
 than being upgraded to owned/ready by the consumer. No screenshot, browser, native or visual approval is claimed.
@@ -3393,7 +3393,7 @@ and closure on the region. A reader who moves focus during the read keeps it. Mo
 the native anchor. Reloads and new tabs start from the sort in the address.
 [Ranked directory return study](../../docs/research/realm-directory-return-astra.md)
 
-The [Realm discovery results stories](src/stories/patterns/realm-discovery/realm-discovery.mdx) cover the section's
+The [Realm discovery results stories](src/stories/realms/directory/discovery/realm-discovery.mdx) cover the section's
 returned rows, continuation, empty, loading, unavailable and closed outcomes with source-contract fixtures.
 The [Discovery Card](src/discovery/discovery-card.mdx) documents the presentation used by these rows and the public
 Zone directory. Each caller supplies its own admitted entries and destinations.

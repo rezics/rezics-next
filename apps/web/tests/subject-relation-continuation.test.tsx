@@ -47,7 +47,7 @@ import config from '../../.storybook/main.ts';
 const asset = (path) => resolve(import.meta.dirname, '../../.storybook', path);
 export default {
   ...config,
-  stories: ['../../src/stories/subject-relations.stories.tsx'],
+  stories: ['../../src/stories/subjects/relationships/subject-relations.stories.tsx'],
   addons: [],
   refs: {},
   features: { ...config.features, componentsManifest: false },

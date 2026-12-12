@@ -1,5 +1,5 @@
-import { chooseAddonBase } from '../../addon-creation';
-import { chooseSelectValue, expectSelectValue } from '../../select-option';
+import { chooseAddonBase } from '../add-ons/addon-creation';
+import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';

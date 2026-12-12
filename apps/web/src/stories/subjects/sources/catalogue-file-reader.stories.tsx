@@ -128,28 +128,14 @@ const inspectByKeyboard: NonNullable<Story['play']> = async ({ canvasElement }) 
   await expect(trigger).toHaveFocus();
 };
 
-export const AdmittedFile: Story = {
-  globals: { locale: 'en' },
-};
-export const TraditionalChinese: Story = {
-  globals: { locale: 'zh-Hant' },
-};
-export const SimplifiedChinese: Story = {
-  globals: { locale: 'zh-Hans' },
-};
-export const Japanese: Story = {
-  globals: { locale: 'ja' },
-};
+export const AdmittedFile: Story = {};
 export const UnsupportedFileType: Story = {
   args: { unsupported: true },
-  globals: { locale: 'en' },
 };
 export const LongMetadataAndKeyboardInspection: Story = {
   args: { longValue: true },
-  globals: { locale: 'de' },
   play: inspectByKeyboard,
 };
 export const AdmittedEmptyPage: Story = {
   args: { empty: true },
-  globals: { locale: 'es' },
 };

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { DocumentNode } from '@rezics/document';
-import { preparedPostReading } from '../src/stories/post-reading-fixtures';
+import { preparedPostReading } from '../src/stories/community/post-reading-fixtures';
 import { receiveThreadDocumentMentions } from '../src/threads/thread-document-mentions';
 
 const mentioned = '11111111-1111-4111-8111-111111111111';

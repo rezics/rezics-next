@@ -1,7 +1,7 @@
 import type { ZoneDirectoryPage } from '@rezics/client';
 import { validDirectoryLanguage } from '../../zones/directory/role';
 import type { FakeRoute } from '../fake-modules';
-import { editions, largeDirectoryEditions, staticEditionSections } from './zone-static-editions';
+import { directoryPageSize, editions, largeDirectoryEditions, staticEditionSections } from './zone-static-editions';
 
 export const zoneDirectoryFixtureEntries: ZoneDirectoryPage['zones'] = Object.entries(editions)
   .map(([kind, edition]) => ({
@@ -17,7 +17,6 @@ const sparseCursor = 'static-zone-sample-sparse';
 export const sparseZoneDirectoryPath = `/zones?cursor=${sparseCursor}`;
 let active = 0;
 let large = 0;
-const directoryPageSize = 12;
 const largeFrontiers = Array.from(
   { length: Math.ceil(largeDirectoryEditions.length / directoryPageSize) - 1 },
   (_, index) => `zone-directory-archive-page-${index + 2}`,

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
-import { chooseSelectValue, expectSelectValue } from '../../select-option';
+import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { ConceptWorksRouteState } from '../../../features/catalogue/concept-works/contract';
 import { PatternStory } from '../../page';
 import { expect, userEvent, within } from 'storybook/test';

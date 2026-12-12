@@ -2,7 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { composeStory } from '@storybook/react-vite';
-import { ConnectedStory, connectedStoryProviders } from '../src/stories/connected-story';
+import { ConnectedStory, connectedStoryProviders } from '../src/stories/support/connected-story';
 import { setLocale } from '../src/paraglide/runtime.js';
 
 // Use the same runtime adapters as the local Storybook, without a native service or kernel substitute.
@@ -11,7 +11,7 @@ mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
 mock.module('@tanstack/react-start/server', () => import('../.storybook/react-start'));
 
 const history = await import('../src/stories/discover/search/search-history.stories');
-const subject = await import('../src/stories/subject.stories');
+const subject = await import('../src/stories/subjects/subject-page/subject.stories');
 
 test('Connected Storybook examples render their named state through real default providers', () => {
   setLocale('en', { reload: false });

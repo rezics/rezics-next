@@ -131,7 +131,7 @@ results through the same exact-type Search route. Each cursor replaces a window 
 The illustrated **Zones → Books → Catalogue** opens at `pages-books-catalogue--anonymous-browse`.
 The result grid uses the shared `CoverCard`, placing each portrait cover above the title and creator.
 Each opened work uses the shared Book overview. Returning restores the query, filters and result focus.
-[Books Zone stories](../../stories/zones/books.stories.tsx)
+[Books Zone stories](../../stories/zones/discovery/books.stories.tsx)
 
 The isolated `a-collection-review.ts` fake transport supplies eight invented Books, separate Series and Edition
 identities, descriptions, original local covers and supplied native facts. Missing creator, date and cover remain

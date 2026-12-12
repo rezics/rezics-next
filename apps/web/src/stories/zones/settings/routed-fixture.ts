@@ -7,7 +7,6 @@ import type { ZoneConfigureInput, ZonePageResponse, ZonePublic } from '../../../
 export type RoutedZoneFixture = {
   id: string;
   scope?: readonly string[];
-  linkedRoutes?: readonly string[];
   /** Routes whose public example is already backed by a Storybook presentation. */
   recordedPage?: (route: string) => ZonePageResponse | undefined;
 };
@@ -66,9 +65,7 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
   let starting: Promise<SavedConfiguration> | undefined;
   async function start(request: Request): Promise<SavedConfiguration> {
     const home = await readOriginal(request, '');
-    const routes = [
-      ...new Set([...home.zone.navigation.map(({ route }) => route), ...(fixture.linkedRoutes ?? [])]),
-    ].sort();
+    const routes = [...new Set(home.zone.navigation.map(({ route }) => route))].sort();
     const pages = await Promise.all(
       routes.map(async (route) => {
         const page = route ? await readOriginal(request, route) : home;

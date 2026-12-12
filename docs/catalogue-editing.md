@@ -30,7 +30,7 @@ series or private handoff context retain their own navigation.
 
 ### Creation regression matrix
 
-Exercise the localized routes at 390 × 844 and 1280 × 900. Use the [Create Subject stories](../apps/web/src/stories/catalogue-create.stories.tsx)
+Exercise the localized routes at 390 × 844 and 1280 × 900. Use the [Create Subject stories](../apps/web/src/stories/catalogue/changes-and-corrections/catalogue-create.stories.tsx)
 for entry, directory and review, then the specialist examples for their own fields and admission. Confirm Back,
 reload and authority changes in the mounted application. Each row below is an acceptance requirement.
 

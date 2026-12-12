@@ -1,43 +1,17 @@
 import { afterAll, expect, test } from 'bun:test';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
+import { sessionCookieName as session, websiteIssuer } from './support/website-issuer.ts';
 import { chromium, type Browser, type Page } from 'playwright';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import { startDevServer } from './support/dev-server.ts';
 
 const app = join(import.meta.dir, '..');
 const timeout = 300_000;
-const clientId = 'rezics-website';
-const session = '__Host-rezics_session';
-const login = '__Host-rezics_login';
-// The API's RFC 8707 resource identifier in tests; production uses https://api.rezics.com.
-const resource = 'https://api.rezics.test';
 const scopes = ['openid'];
 const pageLimit = '100';
 
-// The website client's key, which only the Worker holds, and the issuer's signing key.
-const clientKeys = await generateKeyPair('ES256', { extractable: true });
-const clientJwk = { ...(await exportJWK(clientKeys.privateKey)), alg: 'ES256', kid: 'website-1' };
-const issuerKeys = await generateKeyPair('ES256', { extractable: true });
-const issuerJwk = { ...(await exportJWK(issuerKeys.publicKey)), alg: 'ES256', kid: 'issuer-1', use: 'sig' };
-
-type Grant = {
-  challenge: string;
-  nonce: string;
-  redirectUri: string;
-  scope: string;
-  sub: string;
-  expiresIn: number;
-  idNonce?: string;
-};
-type Family = { sub: string; current: string; expiresIn: number; revoked: boolean };
-const codes = new Map<string, Grant>();
-const families = new Map<string, Family>();
-const assertions = new Set<string>();
-const accessTokens: string[] = [];
-const accessSubjects = new Map<string, string>();
-let counter = 0;
+const website = await websiteIssuer(scopes);
 
 const json = (body: unknown, status = 200, problem = false) =>
   Response.json(body, {
@@ -318,7 +292,6 @@ function transition(item: ProgressSession, body: Record<string, unknown>, key: s
   return remember(key, 200, { progressSession: sessionView(item, false) });
 }
 
-// OpenID provider copied from posting.test.ts; progress reads and writes use its access token.
 const fake = Bun.serve({
   port: 0,
   hostname: '127.0.0.1',
@@ -332,113 +305,7 @@ const fake = Bun.serve({
     )
       return json(definitions);
     if (url.pathname === '/v1/platform/exposure') return json({ admitted: ['reading_progress'] });
-    const issuer = `${url.origin}/auth`;
-    const tokenEndpoint = `${issuer}/token`;
-    const client = async (form: URLSearchParams) => {
-      if (form.get('client_assertion_type') !== 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer') return false;
-      try {
-        // Auth's contract: the registered kid, iss = sub = the client, aud exactly the issuer, at most 120 seconds.
-        const { payload, protectedHeader } = await jwtVerify(form.get('client_assertion') ?? '', clientKeys.publicKey, {
-          issuer: clientId,
-          subject: clientId,
-          audience: issuer,
-          algorithms: ['ES256'],
-          maxTokenAge: '120s',
-        });
-        if (
-          protectedHeader.kid !== clientJwk.kid ||
-          payload.aud !== issuer ||
-          !payload.jti ||
-          assertions.has(payload.jti) ||
-          !payload.exp ||
-          !payload.iat ||
-          payload.exp - payload.iat > 120
-        )
-          return false;
-        assertions.add(payload.jti);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    const issue = async (family: Family, nonce?: string) => {
-      counter += 1;
-      const access = `access-${counter}`;
-      const refresh = `refresh-${counter}`;
-      family.current = refresh;
-      families.set(refresh, family);
-      accessTokens.push(access);
-      accessSubjects.set(access, family.sub);
-      const body: Record<string, unknown> = {
-        access_token: access,
-        token_type: 'Bearer',
-        expires_in: family.expiresIn,
-        refresh_token: refresh,
-        scope: ['openid', 'offline_access', ...scopes].join(' '),
-      };
-      if (nonce !== undefined) {
-        body.id_token = await new SignJWT({ nonce })
-          .setProtectedHeader({ alg: 'ES256', kid: 'issuer-1' })
-          .setIssuer(issuer)
-          .setSubject(family.sub)
-          .setAudience(clientId)
-          .setIssuedAt()
-          .setExpirationTime('5m')
-          .sign(issuerKeys.privateKey);
-      }
-      return json(body);
-    };
-
-    if (url.pathname === '/auth/.well-known/openid-configuration')
-      return json({
-        issuer,
-        authorization_endpoint: `${issuer}/authorize`,
-        token_endpoint: tokenEndpoint,
-        jwks_uri: `${issuer}/jwks`,
-        revocation_endpoint: `${issuer}/revoke`,
-        end_session_endpoint: `${issuer}/end-session`,
-        response_types_supported: ['code'],
-        code_challenge_methods_supported: ['S256'],
-        id_token_signing_alg_values_supported: ['ES256'],
-        token_endpoint_auth_methods_supported: ['private_key_jwt'],
-        token_endpoint_auth_signing_alg_values_supported: ['ES256'],
-      });
-    if (url.pathname === '/auth/jwks') return json({ keys: [issuerJwk] });
-    if (url.pathname === '/auth/token' && request.method === 'POST') {
-      const form = new URLSearchParams(await request.text());
-      if (!(await client(form))) return json({ error: 'invalid_client' }, 401);
-      if (form.get('grant_type') === 'authorization_code') {
-        const grant = codes.get(form.get('code') ?? '');
-        codes.delete(form.get('code') ?? '');
-        const verifier = form.get('code_verifier') ?? '';
-        if (
-          !grant ||
-          form.get('redirect_uri') !== grant.redirectUri ||
-          createHash('sha256').update(verifier).digest('base64url') !== grant.challenge
-        )
-          return json({ error: 'invalid_grant' }, 400);
-        return issue(
-          { sub: grant.sub, current: '', expiresIn: grant.expiresIn, revoked: false },
-          grant.idNonce ?? grant.nonce,
-        );
-      }
-      if (form.get('grant_type') === 'refresh_token') {
-        const family = families.get(form.get('refresh_token') ?? '');
-        if (!family || family.revoked || family.current !== form.get('refresh_token')) {
-          if (family) family.revoked = true;
-          return json({ error: 'invalid_grant' }, 400);
-        }
-        return issue(family);
-      }
-      return json({ error: 'unsupported_grant_type' }, 400);
-    }
-    if (url.pathname === '/auth/revoke' && request.method === 'POST') {
-      const form = new URLSearchParams(await request.text());
-      if (!(await client(form))) return json({ error: 'invalid_client' }, 401);
-      const family = families.get(form.get('token') ?? '');
-      if (family) family.revoked = true;
-      return new Response(null, { status: 200 });
-    }
+    if (url.pathname.startsWith('/auth/')) return website.handle(request, url);
     if (!url.pathname.startsWith('/v1/')) return new Response(null, { status: 404 });
     // Home readiness reads pages:read with no session. Unknown routes stay not found, like a hidden record.
     if (!url.pathname.startsWith('/v1/progressSessions') && !url.pathname.startsWith('/v1/publishedLogs'))
@@ -496,7 +363,7 @@ const fake = Bun.serve({
       const draft = body as { sessionId?: string; note?: string | null } | null;
       const item = draft?.sessionId ? sessions.get(draft.sessionId) : undefined;
       if (!item) return json(problem(404, 'not_found'), 404, true);
-      const owner = authorization?.startsWith('Bearer ') ? accessSubjects.get(authorization.slice(7)) : undefined;
+      const owner = website.actor(request);
       if (!owner) return json(problem(401, 'authentication_required'), 401, true);
       const log: PublishedLog = {
         id: id(1000 + publishedLogs.size + 1),
@@ -514,7 +381,7 @@ const fake = Bun.serve({
     if (oneLog && request.method === 'DELETE') {
       const item = publishedLogs.get(oneLog[1]!);
       if (!item) return json(problem(404, 'not_found'), 404, true);
-      const owner = authorization?.startsWith('Bearer ') ? accessSubjects.get(authorization.slice(7)) : undefined;
+      const owner = website.actor(request);
       if (owner !== item.accountId) return json(problem(404, 'not_found'), 404, true);
       if (!request.headers.get('idempotency-key')) return json(problem(400, 'invalid_request'), 400, true);
       publishedLogs.delete(item.id);
@@ -605,10 +472,7 @@ function site(): Promise<string> {
         KERNEL_ORIGIN: fake.url.origin,
         PUBLIC_ORIGIN: 'http://127.0.0.1:0',
         AUTH_ISSUER: `${fake.url.origin}/auth`,
-        WEBSITE_CLIENT_ID: clientId,
-        WEBSITE_CLIENT_KEY: JSON.stringify(clientJwk),
-        API_RESOURCE: resource,
-        WEBSITE_SCOPES: scopes.join(' '),
+        ...website.clientEnv,
       },
     });
     return server.origin;
@@ -616,41 +480,8 @@ function site(): Promise<string> {
   return started;
 }
 
-const setCookie = (response: Response, name: string) =>
-  response.headers.getSetCookie().find((line) => line.startsWith(`${name}=`));
-const cookieValue = (response: Response, name: string) =>
-  setCookie(response, name)
-    ?.split(';')[0]
-    ?.slice(name.length + 1);
-
-// Starts a sign-in, answers it as Auth would after the person signs in there, and returns the session cookie.
-async function signIn(returnTo = '/en', sub = 'alice') {
-  const origin = await site();
-  const start = await fetch(`${origin}/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`, { redirect: 'manual' });
-  const location = new URL(start.headers.get('location')!);
-  const params = location.searchParams;
-  const code = `code-${randomUUID()}`;
-  codes.set(code, {
-    challenge: params.get('code_challenge')!,
-    nonce: params.get('nonce')!,
-    redirectUri: params.get('redirect_uri')!,
-    scope: params.get('scope')!,
-    sub,
-    expiresIn: 3600,
-  });
-  const loginCookie = cookieValue(start, login);
-  const answer = await fetch(`${params.get('redirect_uri')}?code=${code}&state=${params.get('state')}`, {
-    redirect: 'manual',
-    headers: loginCookie ? { cookie: `${login}=${loginCookie}` } : {},
-  });
-  expect([302, 303], 'OpenID callback setup').toContain(answer.status);
-  const sessionCookie = cookieValue(answer, session);
-  expect(sessionCookie, 'signed-in session setup').toBeTruthy();
-  return { cookie: sessionCookie!, access: accessTokens.at(-1)! };
-}
-
 let browser: Browser | undefined;
-const people = new Map<string, Promise<{ cookie: string; access: string }>>();
+const people = new Map<string, ReturnType<typeof website.signIn>>();
 const browserErrors = new WeakMap<Page, string[]>();
 function trackBrowserErrors(page: Page) {
   const errors: string[] = [];
@@ -666,7 +497,7 @@ function trackBrowserErrors(page: Page) {
 async function open(path: string, sub = 'alice'): Promise<{ page: Page; access: string }> {
   let person = people.get(sub);
   if (!person) {
-    person = signIn(path, sub);
+    person = site().then((origin) => website.signIn(origin, path, sub));
     people.set(sub, person);
   }
   const auth = await person;
@@ -680,7 +511,7 @@ async function open(path: string, sub = 'alice'): Promise<{ page: Page; access: 
   await context.addCookies([
     {
       name: session,
-      value: auth.cookie,
+      value: auth.session,
       domain: '127.0.0.1',
       path: '/',
       httpOnly: true,

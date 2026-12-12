@@ -118,7 +118,8 @@ test('a stable case request performs one exact report GET and keeps the captured
 });
 
 test('thread inspection shows the reported opening post and pins the independent current revision', async () => {
-  const { selected, later, current } = await import('../src/stories/exact-revision/fixture');
+  const { selected, later, current } =
+    await import('../src/stories/community/publishing-and-revisions/exact-revision/fixture');
   const { reviewedModerationRevision } = await import('../src/moderation/target-content');
   const calls: Request[] = [];
   const client = createKernelClient('https://kernel.test', {
@@ -387,11 +388,15 @@ test('the first browser-prepared case enables review after connecting its admitt
         </QueryClientProvider>,
       ),
     );
-    const review = [...host.querySelectorAll('button')].find((button) => button.textContent === m.moderation_queue_review());
+    const review = [...host.querySelectorAll('button')].find(
+      (button) => button.textContent === m.moderation_queue_review(),
+    );
     expect(review?.disabled).toBe(false);
     await act(async () => review!.click());
     expect(review?.getAttribute('aria-expanded')).toBe('true');
-    const dismiss = [...host.querySelectorAll('button')].find((button) => button.textContent === m.moderation_dismiss());
+    const dismiss = [...host.querySelectorAll('button')].find(
+      (button) => button.textContent === m.moderation_dismiss(),
+    );
     expect(host.querySelector('textarea')).toBeNull();
     await act(async () => dismiss!.click());
     expect(onAction.mock.calls[0]?.[0]).toMatchObject({ action: 'dismiss', reportId });

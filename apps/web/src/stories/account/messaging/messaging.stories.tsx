@@ -16,7 +16,7 @@ import {
   type MessagingPort,
   type Recipient,
 } from '../../../messaging/model';
-import { chooseSelectOptionByName } from '../../select-option';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { MessagingWorkspace } from '../../../messaging/page';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';

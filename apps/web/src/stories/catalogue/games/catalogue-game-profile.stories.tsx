@@ -1,6 +1,6 @@
 import { game } from '../../../kernel/fixtures/game-showcase';
 import { subjectHref } from '../../../subject/subject-href';
-import { chooseSelectValue } from '../../select-option';
+import { chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useMemo, useState } from 'react';

@@ -42,16 +42,20 @@ place both beside the featured work. Keyboards can reach each item in reading or
 focus. Rules separate adjacent works without adding another background to each row.
 The shell header and left rail use the existing site palette. [Reddit community](https://www.reddit.com/r/SoraNoOtoshimono/)
 
-The [Books preview](books.tsx) combines four sourced classics, 240 fictional subjects from the
-shared collection showcase and 264 [generated Book Zone titles](books-fixtures.ts). Only the
-generated titles supply the ranking and serial inputs. The homepage follows the featured carousel and
-daily pick with a two-row discovery grid, classification carousel, serial activity, two-row completed
-grid, thematic lists, reading guides and reader reviews. Discovery tabs sort by seven-day reading
-growth, seven-day readers, catalogue entry date or latest chapter publication. Completed tabs filter by serial completion before sorting by completion date,
-rating or seven-day readers. Chapter events can be read in place, and the catalogue and full shelves page their
-results. The generated fixtures include 112 original typographic covers and provide dated chapters, ratings,
-readership, long titles and sparse cover and author data. Every title opens its own Book overview. The other
-discovery homes use fictional fixtures. All run inside the Web application shell on development-only preview
+The [Books preview](books.tsx) pairs four sourced classics with [23 fictional works](books-fixtures.ts).
+Eight identities come from the shared collection showcase, including the long family chronicle and a record
+without an author or cover. The other fifteen share authors and settings with those books. Works without
+art use the shared cover placeholder keyed by Subject ID. The catalogue has two full pages of twelve and a
+final page of three. Each title opens its own Book overview.
+
+The fictional works supply discovery rankings by weekly reader growth, weekly readers, listing date and
+latest chapter release. Six serials are ongoing. Two recent chapters of the same ferry story open separately
+in Latest Chapters and give the work one entry in Updated. A bonus chapter brings Night Trains back to
+Updated while preserving its original completion date. Sixteen completed serials fill two rows at the
+widest setting, ordered by completion date, rating or weekly readers. The topic carousel, reading guides,
+themed lists and reader reviews refer to the same catalogue.
+
+The other discovery homes use fictional fixtures. All run inside the Web application shell on development-only preview
 routes. The Zone Directory and Realm Directory stories also exercise the installed directory reads in their
 Public Home and Catalogue cases.
 

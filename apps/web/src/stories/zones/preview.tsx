@@ -17,7 +17,7 @@ import { AnonymousSessionContext, exposureQuery } from '../../session/query';
 import { NotFoundPage } from '../../shell/shell';
 import { SampleFrame, sampleVisit, type SampleZone } from '../../zones/previews/sample-page';
 import { findZonePreview, zonePreviews } from '../../zones/previews/preview-zones';
-import { bindPreviewNavigation } from '../preview-navigation';
+import { bindPreviewNavigation } from '../support/preview-navigation';
 
 const ZonePreviewContext = createContext<{ zone: SampleZone; toolbar?: ReactNode } | null>(null);
 

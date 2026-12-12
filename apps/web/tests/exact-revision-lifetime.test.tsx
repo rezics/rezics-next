@@ -9,7 +9,11 @@ import type {
   HistoricalReadBinding,
   HistoricalReadEnvelope,
 } from '../src/threads/historical-reader-provenance';
-import { selected, ready as recordedReady, id } from '../src/stories/exact-revision/fixture';
+import {
+  selected,
+  ready as recordedReady,
+  id,
+} from '../src/stories/community/publishing-and-revisions/exact-revision/fixture';
 import accounts from '../src/kernel/recorded/accounts.json';
 import { threadLocation } from '../src/threads/thread-href';
 

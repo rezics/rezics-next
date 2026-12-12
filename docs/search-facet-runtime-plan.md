@@ -1121,7 +1121,7 @@ paths:
   - apps/web/src/search/search.tsx
   - apps/web/src/library/collection-filter-params.ts
   - apps/web/src/kernel/fake/search-facets.ts
-  - apps/web/src/stories/search-facets.stories.tsx
+  - apps/web/src/stories/discover/search/search-refinement.stories.tsx
   - apps/web/tests/*facet*
   - apps/web/src/kernel/recorded/*facet*
 riskAreas: [authorization, disclosure, rights, deletion, account]

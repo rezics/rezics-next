@@ -11,7 +11,7 @@ import { threadLocation } from '../../../threads/thread-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { sessionQuery } from '../../../session/query';
-import { preparedPostReading, readingAlt, readingEnding, readingSecret } from '../../post-reading-fixtures';
+import { preparedPostReading, readingAlt, readingEnding, readingSecret } from '../post-reading-fixtures';
 
 function PreparedJourney({ unavailable = false }: { unavailable?: boolean }) {
   const [supplied] = useState(() => preparedPostReading());

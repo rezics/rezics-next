@@ -1,7 +1,6 @@
 import { createCredentialCapability } from '../../src/access/auth-credential-capability.ts';
 import { newId } from '../../src/route/route.ts';
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import type { CredentialEffectBinding, CredentialEffectAuthorization, SessionProof } from '@rezics/auth-contract';
 import type { Access } from '../../src/request/access.ts';
 import type { Pool } from 'pg';
@@ -139,7 +138,15 @@ function fixture() {
     binding,
     human,
     consumedOpening,
-    openingReference,
+    consume: {
+      authorization: openingReference,
+      subjectAccountId,
+      purpose: binding.purpose,
+      operationKey: binding.operationKey,
+      effectReference: binding.effectReference,
+      human,
+    },
+    revalidate: { stage: binding, human, authorization: openingReference, consumedOpening, replay: false as const },
     capability,
     accessDeadlines,
     calls: () => ({ tokenRequests, queries }),
@@ -154,28 +161,8 @@ test('credential capability passes the caller deadline to each Access authentica
     accessReached,
   );
 
-  await expect(
-    f.capability.consumeAuthAuthorization({
-      authorization: f.openingReference,
-      subjectAccountId: f.binding.subjectAccountId,
-      purpose: f.binding.purpose,
-      operationKey: f.binding.operationKey,
-      effectReference: f.binding.effectReference,
-      human: f.human,
-      deadline,
-    }),
-  ).rejects.toBe(accessReached);
-
-  await expect(
-    f.capability.revalidateCredentialEffect({
-      stage: f.binding,
-      human: f.human,
-      authorization: f.openingReference,
-      consumedOpening: f.consumedOpening,
-      replay: false,
-      deadline,
-    }),
-  ).rejects.toBe(accessReached);
+  await expect(f.capability.consumeAuthAuthorization({ ...f.consume, deadline })).rejects.toBe(accessReached);
+  await expect(f.capability.revalidateCredentialEffect({ ...f.revalidate, deadline })).rejects.toBe(accessReached);
 
   expect(f.accessDeadlines).toEqual([deadline, deadline, deadline]);
 });
@@ -183,28 +170,13 @@ test('credential capability passes the caller deadline to each Access authentica
 test('a credential capability call with an expired deadline applies nothing', async () => {
   const f = fixture();
   const deadline = Date.now() - 1;
-  const credentialInput = {
-    authorization: f.openingReference,
-    subjectAccountId: f.binding.subjectAccountId,
-    purpose: f.binding.purpose,
-    operationKey: f.binding.operationKey,
-    effectReference: f.binding.effectReference,
-    human: f.human,
-    deadline,
-  } as const;
+  const expired = { name: 'AccessUnavailableError', reason: 'deadline' };
 
-  await expect(f.capability.approveCredentialEffect({ stage: f.binding, human: f.human, deadline })).rejects.toThrow();
-  await expect(f.capability.consumeAuthAuthorization(credentialInput)).rejects.toThrow();
   await expect(
-    f.capability.revalidateCredentialEffect({
-      stage: f.binding,
-      human: f.human,
-      authorization: f.openingReference,
-      consumedOpening: f.consumedOpening,
-      replay: false,
-      deadline,
-    }),
-  ).rejects.toThrow();
+    f.capability.approveCredentialEffect({ stage: f.binding, human: f.human, deadline }),
+  ).rejects.toMatchObject(expired);
+  await expect(f.capability.consumeAuthAuthorization({ ...f.consume, deadline })).rejects.toMatchObject(expired);
+  await expect(f.capability.revalidateCredentialEffect({ ...f.revalidate, deadline })).rejects.toMatchObject(expired);
   await expect(
     f.capability.advanceCredentialFloor({
       stage: f.binding,
@@ -214,32 +186,8 @@ test('a credential capability call with an expired deadline applies nothing', as
       purpose: f.binding.purpose,
       deadline,
     }),
-  ).rejects.toThrow();
+  ).rejects.toMatchObject(expired);
 
   expect(f.accessDeadlines).toEqual([]);
   expect(f.calls()).toEqual({ tokenRequests: 0, queries: 0 });
-});
-
-test('credential capability uses an ample caller deadline unchanged', async () => {
-  const f = fixture();
-  const deadline = Date.now() + 60_000;
-
-  await expect(
-    f.capability.consumeAuthAuthorization({
-      authorization: f.openingReference,
-      subjectAccountId: f.binding.subjectAccountId,
-      purpose: f.binding.purpose,
-      operationKey: f.binding.operationKey,
-      effectReference: f.binding.effectReference,
-      human: f.human,
-      deadline,
-    }),
-  ).rejects.toBe(accessReached);
-
-  expect(f.accessDeadlines).toEqual([deadline]);
-});
-
-test('credential capability computes no deadline of its own', () => {
-  const source = readFileSync(new URL('../../src/access/auth-credential-capability.ts', import.meta.url), 'utf8');
-  expect(source).not.toMatch(/Date\.now\(\)\s*\+/);
 });

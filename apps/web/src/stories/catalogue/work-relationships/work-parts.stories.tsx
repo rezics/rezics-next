@@ -1,5 +1,5 @@
 import { subjectViewHref } from '../../../subject/subject-href';
-import { chooseSelectValue, expectSelectValue, readSelectValue } from '../../select-option';
+import { chooseSelectValue, expectSelectValue, readSelectValue } from '../../support/select-option';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';

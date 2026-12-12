@@ -4,7 +4,7 @@ import type { View } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { revealSubjectView, toggleSubjectDisclosure } from '../open-view';
 import { WorkRatingSourcesContext } from '../../../features/pages/work-rating-sources';
-import { animeWorkRatingSources } from '../../work-rating-sources';
+import { animeWorkRatingSources } from '../work-rating-sources';
 import { m } from '../../../paraglide/messages.js';
 import accounts from '../../../kernel/recorded/accounts.json';
 import {
@@ -30,7 +30,7 @@ import { subjectVisitReturn, summaryReadingReturn } from '../../../features/page
 import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
-import { selectSharedOption } from '../../shared-select-interaction';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 
 type Entry = 'series' | 'film' | 'season' | 'episode' | 'later-window' | 'sparse-season' | 'progress';
 
@@ -157,9 +157,14 @@ async function seriesReadsReady(canvasElement: HTMLElement) {
   });
 }
 
-export const Series: Story = {
+export const Series = {
   name: 'Anime · series',
   render: () => <AnimeStory />,
+} satisfies Story;
+
+export const SeriesInteractions: Story = {
+  render: Series.render,
+  tags: ['!dev', 'interaction'],
   async play({ canvasElement }) {
     const locale = getLocale();
     const slot = (name: string) => canvasElement.querySelector(`[data-slot="${name}"]`);
@@ -271,6 +276,7 @@ export const Film: Story = {
 export const FilmMember: Story = { render: () => <AnimeStory entry="film" /> };
 
 export const FilmInteractions: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => <AnimeStory entry="film" />,
   async play({ canvasElement }) {
     const page = within(canvasElement);
@@ -381,7 +387,8 @@ export const CoverWithheld: Story = {
 };
 
 export const RatingSources: Story = {
-  render: () => <AnimeStory />,
+  tags: ['!dev', 'interaction'],
+  render: Series.render,
   async play({ canvasElement }) {
     const section = await within(canvasElement).findByRole('region', { name: m.work_ratings_title() });
     const ratings = within(section);
@@ -472,8 +479,12 @@ export const FailedListings: Story = {
     await expect(page.getByRole('button', { name: m.subject_purchase_retry() })).toBeEnabled();
   },
 };
-export const FailedEpisodeRetry: Story = {
+export const EpisodesUnavailable = {
   render: () => <AnimeStory scenario="failed-episodes" />,
+} satisfies Story;
+export const FailedEpisodeRetry: Story = {
+  tags: ['!dev', 'interaction'],
+  render: EpisodesUnavailable.render,
   async play({ canvasElement }) {
     const page = within(canvasElement);
     const region = { name: m.screen_episode_reader_title() };

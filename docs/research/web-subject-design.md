@@ -345,7 +345,7 @@ consent, command and isolation outcomes. Checkout's
 and validates the current entitlement against its order; neither the subject
 page nor this research needs a benefit engine. Header search, Collections,
 type-presentation, Auth assembly and personal outcomes keep their current
-writers. [Type presentation](../../apps/web/src/media/type-presentation.mdx)
+writers. [Type presentation](../../apps/web/src/stories/catalogue/presentation/type-presentation.mdx)
 already shares real Search/cover-list inputs; its supplied film-runtime fact is
 explicitly a fixture, not another delivered fact producer. Each slice's later
 served-page proof must include keyboard, no-JS,

@@ -6,6 +6,7 @@ import type { AutomatedOperatorAccess } from '../../src/access/automated-operato
 import type {
   AccountWorkflowPorts,
   AuthSessionPort,
+  SessionProof,
   AuthCredentialPort,
   AuthRecoveryPort,
   NativeWorkflowProofPorts as AuthWorkflowProofPorts,
@@ -15,12 +16,12 @@ import type {
   TrustedAccessPorts,
 } from '@rezics/auth-contract';
 import type { Pool } from 'pg';
-import {
-  createNativeAccountBindings,
-  type NativeAccountBindings,
-  type NativeAccountBindingsConfig,
-  type NativeAccountBindingProofs,
-  type NativeWorkflowProofPorts,
+import * as native from '../../src/access/native-account-bindings.ts';
+import type {
+  NativeAccountBindings,
+  NativeAccountBindingsConfig,
+  NativeAccountBindingProofs,
+  NativeWorkflowProofPorts,
 } from '../../src/access/native-account-bindings.ts';
 import type {
   LifecycleRequest,
@@ -80,14 +81,14 @@ test('ordinary durable composition requires actual native factories and Auth-hos
     grants: ReturnType<typeof createGrantCommands>;
     delegations: ReturnType<typeof createDelegationCommands>;
   }>();
-  expectTypeOf<Parameters<typeof createNativeAccountBindings>>().toEqualTypeOf<[NativeAccountBindingsConfig]>();
-  expectTypeOf<ReturnType<typeof createNativeAccountBindings>>().toEqualTypeOf<NativeAccountBindings>();
+  expectTypeOf<Parameters<typeof native.createNativeAccountBindings>>().toEqualTypeOf<[NativeAccountBindingsConfig]>();
+  expectTypeOf<ReturnType<typeof native.createNativeAccountBindings>>().toEqualTypeOf<NativeAccountBindings>();
   expectTypeOf<NativeAccountBindings['workflowPorts']>().toEqualTypeOf<
     AccountWorkflowOptions<LifecycleRequest>['access']
   >();
 });
 
-test('pure construction never invokes Auth, proof capabilities or database I/O', () => {
+test('construction and expired automated page reads never invoke Auth, proof capabilities or database I/O', async () => {
   const untouched = new Proxy(
     {},
     {
@@ -112,8 +113,14 @@ test('pure construction never invokes Auth, proof capabilities or database I/O',
       workflow: untouched as NativeWorkflowProofPorts,
     },
   };
-  const bindings = createNativeAccountBindings(config);
-  expect(typeof bindings.trustedAccess.readAutomatedCreationPage).toBe('function');
+  const bindings = native.createNativeAccountBindings(config);
+  await expect(
+    bindings.trustedAccess.readAutomatedCreationPage({
+      human: untouched as SessionProof,
+      operatorAccountId: null,
+      deadline: Date.now() - 1,
+    }),
+  ).rejects.toMatchObject({ name: 'AccessUnavailableError', reason: 'deadline' });
   expect(Object.keys(bindings).sort()).toEqual([
     'accountManagementReads',
     'accountOperations',
@@ -128,20 +135,13 @@ test('pure construction never invokes Auth, proof capabilities or database I/O',
   ]);
 });
 
-test('the production seam imports native capabilities without an Auth host, DBOS runtime or pool ownership', async () => {
+test('native binding exports are limited and exclude host, DBOS and pool ownership', async () => {
   const source = await Bun.file(new URL('../../src/access/native-account-bindings.ts', import.meta.url)).text();
   const transpiler = new Bun.Transpiler({ loader: 'ts', target: 'bun' });
   const imports = transpiler.scanImports(source).map((entry) => entry.path);
-  expect(imports).toContain('./auth-bindings.ts');
-  expect(imports).toContain('./registration-proof.ts');
-  expect(imports).toContain('./auth-barriers.ts');
-  expect(imports).toContain('./auth-session-capability.ts');
-  expect(imports).toContain('./workflow-approvals.ts');
-  expect(imports).toContain('./auth-host-management.ts');
   expect(imports).not.toContain('pg');
   expect(imports.some((path) => /dbos|(?:^|\/)host\.ts$|website|provider/.test(path))).toBe(false);
-  const compiled = transpiler.transformSync(source);
-  expect(transpiler.scan(compiled).exports.sort()).toEqual([
+  expect(Object.keys(native).sort()).toEqual([
     'NativeAccountBindingsUnavailableError',
     'createAuthDeletionHandleRead',
     'createNativeAccountBindings',

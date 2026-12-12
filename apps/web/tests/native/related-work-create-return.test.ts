@@ -55,7 +55,7 @@ test('From an admitted non-credit work relationship, a contributor creates a mis
   const { RelatedWorkCreate } = await import('../../src/features/catalogue/related-work-handoff-view');
   const { relationFixture } = await import('../../src/kernel/fake/catalogue-relations');
   const { catalogueCreateFixture, catalogueCreatedId } = await import('../../src/kernel/fake/catalogue-create');
-  const { ConnectedStory } = await import('../../src/stories/connected-story');
+  const { ConnectedStory } = await import('../../src/stories/support/connected-story');
   const { m } = await import('../../src/paraglide/messages.js');
   const { setLocale } = await import('../../src/paraglide/runtime.js');
   setLocale('en', { reload: false });

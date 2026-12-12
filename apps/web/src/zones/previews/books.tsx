@@ -8,16 +8,11 @@ import type { ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import classics from '../../../../../fixtures/literature/classics.json';
 import { BookCard, bookCoverProps } from '../../books/book-card';
-import {
-  reviewArchiveBooks,
-  reviewBooks,
-  reviewCover,
-  reviewId,
-  type ReviewItem,
-} from '../../kernel/fixtures/collection-showcase';
+import { classicSummary } from '../../kernel/fixtures/classic-books';
+import { reviewCover, reviewId, type ReviewItem } from '../../kernel/fixtures/collection-showcase';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { sampleHomeLink } from './address';
-import { zoneBookFixtures } from './books-fixtures';
+import { latestChapter, zoneBookFixtures } from './books-fixtures';
 import { BookChapterActivity, BookTopicCarousel } from './books-home-sections';
 import { BrowseTabs, DiscoveryHome, rankedDiscoveryTabs, type DiscoveryHomeData } from './discovery-home';
 import { SampleCataloguePage, samplePageWindow, type SampleCatalogue } from './sample-catalogue';
@@ -48,23 +43,10 @@ const topics: Record<string, string> = {
 };
 
 type SampleBookCover = NonNullable<NonNullable<SubjectRead['summary']>['cover']>;
-export type SampleBookWork = SampleWork & { subjectId: string; cover: SampleBookCover | null };
+export type SampleBookWork = SampleWork & { subjectId: string; cover: SampleBookCover | null; entry?: ReviewItem };
 
 const classicWorks = classics.works.map((work): SampleBookWork => {
-  const cover: SampleBookCover | null = work.cover
-    ? {
-        media: work.cover.media,
-        width: work.cover.width,
-        height: work.cover.height,
-        placeholder: { thumbhash: '', color: '#584231' },
-        variants: [
-          { format: 'webp', width: 320 },
-          { format: 'webp', width: 640 },
-        ],
-        focalPoint: null,
-        credit: work.cover.credit,
-      }
-    : null;
+  const cover = classicSummary(work.id).cover ?? null;
   return {
     id: work.key,
     title: work.title.en,
@@ -90,23 +72,13 @@ const repairs = reviewId(4);
 const islands = reviewId(5);
 const lighthouse = reviewId(6);
 const letters = reviewId(7);
-const missingCover = reviewId(8);
-
-const reviewTopics: Readonly<Record<string, readonly string[]>> = {
-  [atlas]: ['city', 'society', 'coastal'],
-  [garden]: ['family', 'city'],
-  [trains]: ['society', 'journeys'],
-  [repairs]: ['city', 'society'],
-  [islands]: ['society', 'journeys', 'coastal'],
-  [lighthouse]: ['society', 'journeys', 'coastal'],
-  [letters]: ['family'],
-};
 
 function reviewWork(entry: ReviewItem, intents: readonly string[]): SampleBookWork {
   const cover = reviewCover(entry);
   return {
     id: entry.id,
     subjectId: entry.id,
+    entry,
     title: entry.labels.en!,
     creator: entry.creator?.label ?? '',
     summary: entry.description,
@@ -119,10 +91,8 @@ function reviewWork(entry: ReviewItem, intents: readonly string[]): SampleBookWo
   };
 }
 
-const fictionalWorks = reviewBooks.map((entry) => reviewWork(entry, reviewTopics[entry.id] ?? []));
-const archiveWorks = reviewArchiveBooks.map((entry) => reviewWork(entry, []));
-const additionalWorks = zoneBookFixtures.map(({ entry, topics }) => reviewWork(entry, topics));
-const works = [...classicWorks, ...fictionalWorks, ...additionalWorks, ...archiveWorks];
+const fictionalWorks = zoneBookFixtures.map(({ entry, topics }) => reviewWork(entry, topics));
+const works = [...classicWorks, ...fictionalWorks];
 const byId = new Map(works.map((work) => [work.id, work]));
 const topicOptions = Object.entries(topics).map(([id, label]) => ({ id, label }));
 const catalogue = {
@@ -150,18 +120,22 @@ const fixtureById = new Map(zoneBookFixtures.map((fixture) => [fixture.entry.id,
 const workForFixture = (fixture: Fixture) => byId.get(fixture.entry.id)!;
 const growth = (fixture: Fixture) => (fixture.readers - fixture.previousReaders) / fixture.previousReaders;
 const compareDates = (a: string, b: string) => b.localeCompare(a);
-const serials = zoneBookFixtures.flatMap((fixture) =>
-  fixture.serial ? [{ fixture, work: workForFixture(fixture), serial: fixture.serial }] : [],
+const completedSerials = zoneBookFixtures.flatMap(({ entry, readers, serial }) =>
+  serial && 'completedOn' in serial ? [{ work: byId.get(entry.id)!, readers, ...serial }] : [],
 );
-const completedSerials = serials.filter(({ serial }) => serial.completedOn);
-const newSerials = serials
-  .filter(({ serial }) => !serial.completedOn)
-  .sort((a, b) => compareDates(a.serial.startedOn, b.serial.startedOn))
-  .slice(0, 6);
-const latestChapters = serials
-  .flatMap(({ work, serial }) => serial.chapters.map((chapter) => ({ work, chapter })))
+const ongoing = zoneBookFixtures.flatMap(({ entry, serial }) =>
+  serial && 'startedOn' in serial ? [{ work: byId.get(entry.id)!, serial }] : [],
+);
+const newSerials = ongoing.toSorted((a, b) => compareDates(a.serial.startedOn, b.serial.startedOn)).slice(0, 6);
+const latestChapters = [
+  ...ongoing.flatMap(({ work, serial }) => serial.chapters.map((chapter) => ({ work, chapter }))),
+  ...completedSerials.flatMap(({ work, bonus }) => (bonus ? [{ work, chapter: bonus }] : [])),
+]
   .sort((a, b) => compareDates(a.chapter.publishedOn, b.chapter.publishedOn))
   .slice(0, 6);
+const updates = zoneBookFixtures
+  .flatMap(({ entry, serial }) => (serial ? [{ work: byId.get(entry.id)!, ...latestChapter(serial) }] : []))
+  .sort((a, b) => compareDates(a.publishedOn, b.publishedOn));
 const ranked = rankedDiscoveryTabs('works', {
   trending: zoneBookFixtures
     .filter((fixture) => fixture.readers >= 80 && fixture.previousReaders >= 35 && growth(fixture) > 0)
@@ -169,27 +143,25 @@ const ranked = rankedDiscoveryTabs('works', {
     .map(workForFixture),
   popular: zoneBookFixtures.toSorted((a, b) => b.readers - a.readers).map(workForFixture),
   new: zoneBookFixtures.toSorted((a, b) => compareDates(a.listedOn, b.listedOn)).map(workForFixture),
-  updated: serials
-    .toSorted((a, b) => compareDates(a.serial.chapters[0].publishedOn, b.serial.chapters[0].publishedOn))
-    .map(({ work }) => work),
+  updated: updates.map(({ work }) => work),
 });
 const completedTabs = [
   {
     id: 'recent',
     label: 'Recently Completed',
-    works: completedSerials.toSorted((a, b) => compareDates(a.serial.completedOn!, b.serial.completedOn!)),
+    works: completedSerials.toSorted((a, b) => compareDates(a.completedOn, b.completedOn)),
   },
   {
     id: 'top-rated',
     label: 'Top-Rated Completed',
     works: completedSerials
-      .filter(({ fixture }) => fixture.ratings >= 20)
-      .sort((a, b) => b.fixture.rating - a.fixture.rating || b.fixture.ratings - a.fixture.ratings),
+      .filter(({ ratings }) => ratings >= 20)
+      .sort((a, b) => b.rating - a.rating || b.ratings - a.ratings),
   },
   {
     id: 'popular-completed',
     label: 'Popular Completed',
-    works: completedSerials.toSorted((a, b) => b.fixture.readers - a.fixture.readers),
+    works: completedSerials.toSorted((a, b) => b.readers - a.readers),
   },
 ] as const;
 const completedShelf = ({ id, label, works }: (typeof completedTabs)[number]) => ({
@@ -216,12 +188,14 @@ function discoveryNote(work: SampleWork, tab: string) {
       return `${countFormat.format(fixture.readers)} readers · 7 days`;
     case 'new':
       return `Added ${formatDate(fixture.listedOn)}`;
-    case 'updated':
-      return serial ? `Ch. ${serial.chapters[0].number} · ${formatDate(serial.chapters[0].publishedOn)}` : undefined;
+    case 'updated': {
+      const update = serial && latestChapter(serial);
+      return update ? `Ch. ${update.number} · ${formatDate(update.publishedOn)}` : undefined;
+    }
     case 'recent':
-      return serial?.completedOn ? `Finished ${formatDate(serial.completedOn)}` : undefined;
+      return serial && 'completedOn' in serial ? `Finished ${formatDate(serial.completedOn)}` : undefined;
     case 'top-rated':
-      return `${fixture.rating.toFixed(1)} · ${fixture.ratings} ratings`;
+      return serial && 'rating' in serial ? `${serial.rating.toFixed(1)} · ${serial.ratings} ratings` : undefined;
     default:
       return undefined;
   }
@@ -243,12 +217,6 @@ function readingEntry(id: string, note: string): SampleEntry {
   return { work: byId.get(id)!, note };
 }
 
-function generatedEntries(shelf: (typeof zoneBookFixtures)[number]['shelf'], includeNotes = false): SampleEntry[] {
-  return zoneBookFixtures
-    .filter((fixture) => fixture.shelf === shelf)
-    .map(({ entry, note }) => ({ work: byId.get(entry.id)!, ...(includeNotes ? { note } : {}) }));
-}
-
 const fictionReading = [
   readingEntry(atlas, 'Start with the apprentice’s first chart of the harbour.'),
   readingEntry(garden, 'Read the opening letter before the sisters return to the garden.'),
@@ -257,15 +225,11 @@ const fictionReading = [
   readingEntry(islands, 'Start with the borrowed book that gives the translator her first clue.'),
   readingEntry(lighthouse, 'Begin with the keeper’s first night on duty.'),
   readingEntry(letters, 'Read the opening letter as an introduction to the family.'),
-  readingEntry(missingCover, 'Keep this title on the list while its catalogue record is being completed.'),
 ];
 
 lists.set('works/new', {
   title: 'New to this Zone',
-  entries: [
-    ...bookEntries(ulysses, warAndPeace, atlas, garden, trains, repairs, islands, lighthouse, letters, missingCover),
-    ...generatedEntries('new'),
-  ],
+  entries: sampleEntries(ranked[2].works),
 });
 lists.set('works/updates', {
   title: 'Explore the contents',
@@ -274,8 +238,10 @@ lists.set('works/updates', {
     readingEntry(ulysses, '18 episodes in the 1922 novel'),
     readingEntry(warAndPeace, 'The four volumes follow the families through the Napoleonic wars.'),
     readingEntry(lesMiserables, 'The five volumes begin with Fantine and end with Jean Valjean.'),
-    ...fictionReading,
-    ...generatedEntries('contents', true),
+    ...updates.map(({ work, number, publishedOn }) => ({
+      work,
+      note: `Chapter ${number} · ${formatDate(publishedOn)}`,
+    })),
   ],
 });
 lists.set(chapterPath, {
@@ -283,27 +249,13 @@ lists.set(chapterPath, {
   entries: [
     readingEntry(ulysses, 'Start with Telemachus, the first of 18 episodes.'),
     readingEntry(lesMiserables, 'Start with Fantine, the first of five volumes.'),
-    ...fictionReading.slice(0, 7),
-    ...generatedEntries('chapter', true),
+    ...fictionReading,
+    ...newSerials.map(({ work, serial }) => ({ work, note: `Latest chapter · ${serial.chapters[0].title}` })),
   ],
 });
 lists.set('works/finished', {
   title: 'Completed works',
-  entries: [
-    ...bookEntries(
-      redChamber,
-      warAndPeace,
-      lesMiserables,
-      ulysses,
-      letters,
-      lighthouse,
-      islands,
-      repairs,
-      garden,
-      atlas,
-    ),
-    ...generatedEntries('finished'),
-  ],
+  entries: sampleEntries([...classicWorks, ...completedTabShelves[0].works]),
 });
 lists.set(collectionPath, {
   title: 'Families and their cities',

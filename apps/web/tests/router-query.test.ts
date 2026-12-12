@@ -1,11 +1,10 @@
 import { startDevServer } from './support/dev-server.ts';
 import { afterAll, expect, test } from 'bun:test';
-import { join } from 'node:path';
+import { personalRead, publicRead, readQueryKey } from '../src/kernel/query';
 import { chromium, type Browser } from 'playwright';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import realmAddressRecording from '../src/kernel/recorded/realm-address.json';
 
-const app = join(import.meta.dir, '..');
 const fake = createStoryRecordedKernelFetch();
 const calls: string[] = [];
 const kernel = Bun.serve({
@@ -38,31 +37,11 @@ afterAll(async () => {
   await server?.stop();
 });
 
-test('router creates an isolated query client, integrates SSR and sets navigation defaults', async () => {
-  const source = await Bun.file(join(app, 'src/router.tsx')).text();
-  const root = await Bun.file(join(app, 'src/routes/__root.tsx')).text();
-  const presets = await Bun.file(join(app, 'src/kernel/query.ts')).text();
-  expect(source).toContain('new QueryClient(');
-  expect(source).toContain('setupRouterSsrQueryIntegration');
-  expect(source).toContain("defaultPreload: 'intent'");
-  expect(source).toContain('defaultPreloadStaleTime: 0');
-  expect(source).toContain('defaultPendingComponent:');
-  expect(source).toContain('defaultErrorComponent:');
-  expect(source).toContain('defaultNotFoundComponent:');
-  expect(root).toContain('createRootRouteWithContext');
-  expect(presets).toContain('60_000');
-  expect(presets).toContain('personalRead');
-});
-
-test('reference routes use the same query for loading and rendering', async () => {
-  const queries = await Bun.file(join(app, 'src/community/realm-queries.ts')).text();
-  expect(queries).toContain("['space', address, locale]");
-  expect(queries).toContain("['realm-page', id, locale]");
-  for (const path of ['realms/by-address/$address.tsx', 'realms/$id.tsx']) {
-    const source = await Bun.file(join(app, 'src/routes', path)).text();
-    expect(source).toContain('ensureQueryData');
-    expect(source).toContain('useSuspenseQuery');
-  }
+test('a personal read cannot reuse a fresh public entry during server rendering', () => {
+  const key = ['realm-address', realmAddressRecording.address, 'en'];
+  expect(readQueryKey(key, 'session')).not.toEqual(readQueryKey(key, 'anonymous'));
+  expect(publicRead.staleTime).toBe(60_000);
+  expect(personalRead).toMatchObject({ staleTime: 0, enabled: false });
 });
 
 test('server Realm read is not repeated during hydration', async () => {

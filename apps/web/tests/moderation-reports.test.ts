@@ -176,8 +176,9 @@ test('withheld and deleted report targets use the existing content placeholders'
 });
 
 test('shared evidence discloses images and sources only within the reported thread', async () => {
-  const { selected, current } = await import('../src/stories/exact-revision/fixture');
-  const { storyPostPhotos } = await import('../src/stories/post-photo-fixtures');
+  const { selected, current } =
+    await import('../src/stories/community/publishing-and-revisions/exact-revision/fixture');
+  const { storyPostPhotos } = await import('../src/stories/community/post-photo-fixtures');
   const { image, alt } = storyPostPhotos(selected.threadId)[0]!;
   const post: typeof selected = {
     ...selected,
@@ -416,10 +417,7 @@ test('Bulk dismissal retries uncertain items within the original viewer and page
   for (const n of [4, 1, 3, 5]) selection.toggle(id(n));
   selection.review();
   await selection.confirm(send, refresh);
-  expect(commands.map(({ path }) => path)).toEqual([
-    `/v1/reports/${id(1)}:dismiss`,
-    `/v1/reports/${id(3)}:dismiss`,
-  ]);
+  expect(commands.map(({ path }) => path)).toEqual([`/v1/reports/${id(1)}:dismiss`, `/v1/reports/${id(3)}:dismiss`]);
   expect(selection.getSnapshot().items.map((item) => item.state)).toEqual(['dismissed', 'uncertain', 'unattempted']);
   expect(refresh).not.toHaveBeenCalled();
   expect(commands[0]!.key).not.toBe(commands[1]!.key);

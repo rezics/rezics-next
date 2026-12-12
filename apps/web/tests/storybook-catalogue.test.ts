@@ -14,6 +14,7 @@ type Entry = { id: string; title: string; name: string; type: 'story' | 'docs'; 
 type Index = Record<string, Entry>;
 let web: Index;
 let ui: Index;
+let launcher: Index;
 let browser: Browser;
 let server: ReturnType<typeof Bun.serve>;
 
@@ -30,6 +31,7 @@ beforeAll(async () => {
   expect(build.exitCode).toBe(0);
   web = readIndex('index.json');
   ui = readIndex('ui/index.json');
+  launcher = readIndex('launcher/index.json');
   browser = await chromium.launch({ headless: true });
   server = Bun.serve({
     hostname: '127.0.0.1',
@@ -88,11 +90,12 @@ function visibleStories(index: Index) {
 
 describe('Storybook catalogue', () => {
   test('publishes only the public trees with every authored outcome and its admission tags', () => {
-    expect(existsSync(resolve(output, 'ui/index.html'))).toBe(true);
+    for (const child of ['ui', 'launcher']) expect(existsSync(resolve(output, child, 'index.html')), child).toBe(true);
     const files = new Bun.Glob('**/{*.stories.tsx,*.mdx}');
     for (const { index, directory, sources } of [
       { index: web, directory: 'apps/web', sources: ['apps/web/src', 'apps/auth/src'] },
       { index: ui, directory: 'packages/ui', sources: ['packages/ui/src', 'packages/editor/src'] },
+      { index: launcher, directory: 'apps/launcher', sources: ['apps/launcher/src'] },
     ]) {
       const authored = sources.flatMap((source) => [...files.scanSync({ cwd: resolve(root, source), absolute: true })]);
       const entries = Object.values(index);
@@ -159,7 +162,7 @@ describe('Storybook catalogue', () => {
     // Phone can also refer to a credential device. Match sizes on the outcome, not the product area.
     const sizeAlias = /(?:^|[-\s])(?:phone|desktop|tablet|mobile|narrow)(?:[-\s]?\d{3,4}(?:px)?)?$/i;
     const width = /^\d{3,4}(?:px)?$|(?:^|[-\s])\d{3,4}px(?:$|[-\s])/i;
-    for (const entry of [...Object.values(web), ...Object.values(ui)]) {
+    for (const entry of [...Object.values(web), ...Object.values(ui), ...Object.values(launcher)]) {
       const outcome = entry.id.split('--').at(-1)!;
       for (const label of [outcome, entry.name]) {
         expect(label, entry.id).not.toMatch(sizeAlias);
@@ -187,8 +190,11 @@ describe('Storybook catalogue', () => {
       if (!first.has(entry.title)) first.set(entry.title, entry);
     }
     const zones = [...first.keys()].filter((title) => title.startsWith('Zones/'));
-    expect(zones.slice(0, 2)).toEqual(['Zones/Books', 'Zones/Anime']);
+    expect(zones.slice(0, 2)).toEqual(['Zones/Discovery/Books', 'Zones/Discovery/Anime']);
+    expect(first.get('Zones/Encyclopedia/The Siltglass Meridian')?.id).toBe('zones-work-encyclopedia--home');
+    expect(visibleStories(launcher)[0]?.id).toBe('library-installed-games--returning-player');
     for (const [title, entry] of first) {
+      if (/^Zones\/(Discovery|Encyclopedia)\//.test(title)) expect(entry.name, title).toBe('Home');
       if (/^(Realms|Zones)\/[^/]+$/.test(title)) expect(['Home', 'Catalogue'], title).toContain(entry.name);
     }
     for (const entry of stories) {
@@ -223,7 +229,7 @@ describe('Storybook catalogue', () => {
     });
   }, 120_000);
 
-  test('Overview shows the published build and links to available Web and UI destinations', async () => {
+  test('Overview shows the published build and links to visible Web, UI and Launcher destinations', async () => {
     const metadata = JSON.parse(readFileSync(resolve(output, 'build.json'), 'utf8'));
     expect(metadata.commit).toMatch(/^[0-9a-f]{40}$/);
     expect(new Date(metadata.builtAt).toISOString()).toBe(metadata.builtAt);
@@ -231,18 +237,20 @@ describe('Storybook catalogue', () => {
       const docs = await overview(page);
       await docs.getByText(metadata.commit, { exact: true }).waitFor();
       await docs.getByText(metadata.builtAt, { exact: true }).waitFor();
-      const links = await docs
-        .locator('a[href*="?path="]')
-        .evaluateAll((nodes) =>
-          nodes.map((node) => ({
-            path: new URL((node as HTMLAnchorElement).href).searchParams.get('path')!,
-            target: node.getAttribute('target'),
-          })),
-        );
+      const links = await docs.locator('a[href*="?path="]').evaluateAll((nodes) =>
+        nodes.map((node) => ({
+          path: new URL((node as HTMLAnchorElement).href).searchParams.get('path')!,
+          target: node.getAttribute('target'),
+        })),
+      );
       for (const { path, target } of links) {
         expect(target, path).toBe('_parent');
         const [, type, id] = path.split('/');
-        const entry = id!.startsWith('ui_') ? ui[id!.slice(3)] : web[id!];
+        const entry = id!.startsWith('ui_')
+          ? ui[id!.slice(3)]
+          : id!.startsWith('launcher_')
+            ? launcher[id!.slice('launcher_'.length)]
+            : web[id!];
         expect(entry?.type, path).toBe(type);
         expect(entry?.tags, path).toContain('dev');
       }
@@ -251,7 +259,13 @@ describe('Storybook catalogue', () => {
         '/story/pages-books-catalogue--anonymous-browse',
         '/story/pages-library-books--rich-member',
         '/story/patterns-collection-editor--details',
+        '/story/zones-books--home',
+        '/story/zones-candidates-anime--admitted-preview-deferred',
         '/story/zones-candidates-anime--index',
+        '/story/zones-work-encyclopedia--home',
+        '/docs/launcher_overview--docs',
+        '/story/launcher_library-installed-games--returning-player',
+        '/story/launcher_hosts-launcher-package-install-review--changes-ready',
         '/story/zones-realm-directory--public-home',
         '/story/zones-zone-directory--public-home',
         '/story/zones-game--home',
@@ -267,6 +281,22 @@ describe('Storybook catalogue', () => {
       const search = page.getByPlaceholder('Find components');
       await search.fill('Discovery Card');
       await page.getByRole('option').filter({ hasText: 'Discovery Card' }).first().waitFor();
+    });
+  }, 120_000);
+
+  test('opens Launcher from Overview and follows the original installation bookmark', async () => {
+    await withPage(async (page) => {
+      const docs = await overview(page);
+      await docs.getByRole('link', { name: 'Launcher library', exact: true }).click();
+      const launcherFrame = page.frameLocator('#storybook-ref-launcher');
+      const search = launcherFrame.getByRole('searchbox', { name: 'Search installed games' });
+      await search.fill('Orchard');
+      await launcherFrame.getByRole('button', { name: /^Apricot Orchard Local game/ }).waitFor();
+
+      const review = 'hosts-launcher-package-install-review--changes-ready';
+      await page.goto(`${server.url}index.html?path=/story/${review}`);
+      await page.waitForURL((url) => url.searchParams.get('path') === `/story/launcher_${review}`);
+      await launcherFrame.getByRole('list', { name: 'Package changes' }).waitFor();
     });
   }, 120_000);
 

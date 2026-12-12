@@ -1,0 +1,486 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { littlePrinceRealm } from '../../../kernel/fake/little-prince-readers';
+import {
+  interfaceCursors,
+  interfaceInventory,
+  interfaceRealmHome,
+  interfaceRealmAddress,
+} from '../../../kernel/fake/realm-home-interface';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { websiteSignInHref, websiteSignUpHref } from '../../../session/return-target';
+import { PageStory, pageReady, type PageStoryContext } from '../../page';
+
+const meta = {
+  title: 'Realms/Directory/Direct Route',
+  id: 'community-realms-realm-directory',
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          'The direct Realm directory when a configured site is absent, with fixture communities and ranking pages.',
+      },
+    },
+  },
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+const path = '/realms/directory';
+const cursor = 'realm-directory-story-next';
+const directoryPageSize = 20;
+const { realm, presentation } = interfaceRealmHome(false);
+const icon = {
+  ...presentation.avatar.value!,
+  credit: {
+    rightsHolder: 'Reading Circle',
+    via: { name: 'Icon archive', url: 'https://example.org/icon' },
+    license: 'CC-BY-4.0',
+    obligations: ['cc:Attribution'],
+  },
+};
+const banner = {
+  ...presentation.banner.value!,
+  credit: {
+    rightsHolder: 'Harbour Studio',
+    via: { name: 'Banner archive', url: 'https://example.org/banner' },
+    license: 'CC0-1.0',
+    obligations: [],
+  },
+};
+const quietRealm = {
+  realmId: realm.realmId,
+  address: realm.address,
+  name: realm.title,
+  description: realm.summary,
+  avatar: icon,
+};
+const activeRealm = {
+  realmId: littlePrinceRealm.realmId,
+  address: littlePrinceRealm.address,
+  name: littlePrinceRealm.title,
+  description: littlePrinceRealm.summary,
+  avatar: null,
+};
+
+/** Preview-only responses. The destination uses the existing Realm home fixture. */
+function prepareDirectory(
+  respond: (query: URLSearchParams) => Response,
+  readDestination?: (pathname: string, request: Request) => Response | undefined,
+) {
+  return () => {
+    const previous = globalThis.fetch;
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      if (url.origin !== storyKernelOrigin) return previous(input, init);
+      if (url.pathname !== '/v1/realms/discovery')
+        return readDestination?.(url.pathname, request) ?? previous(input, init);
+      if (
+        request.method !== 'GET' ||
+        request.headers.has('authorization') ||
+        url.searchParams.get('limit') !== String(directoryPageSize)
+      )
+        return Response.json({ code: 'invalid_request' }, { status: 400 });
+      return respond(url.searchParams);
+    }) as typeof fetch;
+    globalThis.fetch = fetcher;
+    return () => {
+      if (globalThis.fetch === fetcher) globalThis.fetch = previous;
+    };
+  };
+}
+
+const samples = [
+  ['Reading across languages', 'Read short fiction in translation and compare the changes between editions.'],
+  ['Harbour walking club', 'Walk the old harbour together and help map its public paths.'],
+  ['大聲讀詩與討論翻譯的地方', '每月選一首詩，交換朗讀錄音與翻譯筆記。'],
+  [
+    'A community for writers revisiting the long coastal routes and the stories people tell along the way',
+    'Bring a first draft or an annotated map of a journey that stayed with you.',
+  ],
+  ['Les lecteurs du soir', 'Un rendez-vous après le travail pour partager nos dernières lectures.'],
+  ['東海岸沿線の街と暮らしを歩いて記録する読書会'.repeat(4), '読んだ本の感想や旅の記録を持ち寄りましょう。'],
+] as const;
+const directoryId = (index: number) => `01a1a801-0000-7000-8000-${String(index).padStart(12, '0')}`;
+const longDirectory = Array.from({ length: directoryPageSize + 1 }, (_, index) => {
+  const [name, description] = samples[index % samples.length]!;
+  return {
+    realmId: directoryId(index + 1),
+    address: null,
+    name: `${name} · ${index + 1}`,
+    description: index % 4 === 0 ? '' : description,
+    avatar: null,
+  };
+});
+const lastPage = 'realm-directory-archive/+page=2';
+const prepareLarge = prepareDirectory(
+  (query) => {
+    const cursor = query.get('cursor');
+    if (cursor && cursor !== lastPage) return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+    const start = cursor ? directoryPageSize : 0;
+    const rows = query.get('sort') === 'all' ? longDirectory : longDirectory.toReversed();
+    return Response.json({ realms: rows.slice(start, start + directoryPageSize), next: cursor ? null : lastPage });
+  },
+  (pathname) => {
+    const base = interfaceRealmHome(false);
+    const [, id, home] = /^\/v1\/realms\/([^/]+)(\/home)?$/.exec(pathname) ?? [];
+    const found = longDirectory.find(({ realmId }) => realmId === id);
+    if (!found) return;
+    const { realmId, name, description } = found;
+    const realm = { ...base.realm, realmId, address: null, title: name, summary: description };
+    return Response.json(
+      home
+        ? {
+            ...base,
+            realm,
+
+            presentation: { ...base.presentation, realmId, name, description },
+            boards: { items: [], next: null },
+            publications: { items: [], next: null },
+          }
+        : { realm },
+    );
+  },
+);
+
+function browseResponse(query: URLSearchParams) {
+  if (query.get('sort') === 'all' && !query.has('cursor'))
+    return Response.json({ realms: [quietRealm, activeRealm], next: null });
+  if (query.get('sort') === 'trending') return Response.json({ realms: [], next: null });
+  if (query.get('sort') === 'popular') {
+    if (!query.has('cursor')) return Response.json({ realms: [], next: cursor });
+    if (query.get('cursor') === cursor) return Response.json({ realms: [activeRealm], next: null });
+  }
+  return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+}
+
+const prepareBrowse = prepareDirectory(browseResponse);
+
+function prepareQuietRealm() {
+  return prepareDirectory(browseResponse, (pathname) => {
+    if (pathname !== `/v1/realms/${quietRealm.realmId}/home`) return;
+    const home = interfaceRealmHome(false);
+    return Response.json({
+      ...home,
+      realm: {
+        ...home.realm,
+        realmId: quietRealm.realmId,
+        title: quietRealm.name,
+        summary: quietRealm.description,
+      },
+      presentation: {
+        ...home.presentation,
+        realmId: quietRealm.realmId,
+        name: quietRealm.name,
+        description: quietRealm.description,
+        avatar: { state: 'available', value: icon },
+        banner: { state: 'available', value: banner },
+      },
+      discussions: { state: 'current', complete: true, pinRevision: '0', threads: [] },
+    });
+  });
+}
+
+const prepareQuietRealmHome = prepareQuietRealm();
+const browseRead = fn(browseResponse);
+const prepareBrowseReturn = prepareDirectory(browseRead);
+let browsePage: PageStoryContext | undefined;
+
+function captureBrowsePage(context: PageStoryContext) {
+  browsePage = context;
+  return () => {
+    if (browsePage === context) browsePage = undefined;
+  };
+}
+
+export const Home: Story = {
+  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareBrowse} />,
+};
+
+export const GuestCreation: Story = {
+  name: 'Create a Realm · sign in and return to setup',
+  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareBrowse} prepareSessionOnEntry />,
+  play: async (context) => {
+    await pageReady(context);
+    const main = within(context.canvasElement).getByRole('main');
+    const view = within(main);
+    const trigger = await view.findByRole('button', { name: m.realm_setup_create_realm() });
+    await expect(view.queryByRole('link', { name: m.realms_heading() })).toBeNull();
+    await expect(await view.findByRole('link', { name: quietRealm.name })).toBeVisible();
+    trigger.focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = within(
+      await within(main.ownerDocument.body).findByRole('dialog', { name: m.account_action_dialog_title() }),
+    );
+    const target = `/${getLocale()}/realms/new`;
+    await expect(dialog.getByRole('link', { name: m.account_sign_in() })).toHaveAttribute(
+      'href',
+      websiteSignInHref(target),
+    );
+    await expect(dialog.getByRole('link', { name: m.account_action_create_account() })).toHaveAttribute(
+      'href',
+      websiteSignUpHref(target),
+    );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
+  },
+};
+
+export const SignedInDirectory: Story = {
+  name: 'Choose a membership or create a Realm',
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path={path} prepareFixture={prepareBrowse} />,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    const view = within(canvas.getByRole('main'));
+    await expect(await view.findByRole('link', { name: quietRealm.name })).toBeVisible();
+    await expect(view.getByRole('link', { name: m.realms_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/realms`,
+    );
+    const create = view.getByRole('link', { name: m.realm_setup_create_realm() });
+    await expect(create).toHaveAttribute('href', `/${getLocale()}/realms/new`);
+    await userEvent.click(create);
+    await expect(await canvas.findByRole('textbox', { name: m.realm_setup_title() })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.realm_setup_create_realm() })).toBeDisabled();
+  },
+};
+
+// This visit pairs the first membership window with the same native Realm as its public directory row.
+const prepareMemberDirectory = prepareDirectory(browseResponse, (pathname, request) => {
+  if (pathname !== '/v1/me/realms' || request.method !== 'GET' || new URL(request.url).searchParams.has('cursor'))
+    return;
+  return Response.json(interfaceInventory(interfaceCursors.member));
+});
+
+export const DirectoryMembership: Story = {
+  name: 'Your Realms · first membership and return',
+  globals: { locale: 'zh-Hant' },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={path}
+      prepareFixture={prepareMemberDirectory}
+      onReady={captureBrowsePage}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    const directory = within(canvas.getByRole('main'));
+    const label = m.realms_heading({}, { locale: 'zh-Hant' });
+    await expect(await directory.findByRole('link', { name: quietRealm.name })).toBeVisible();
+    const memberships = directory.getByRole('link', { name: label });
+    await expect(memberships).toHaveAttribute('href', '/zh-Hant/realms');
+    await userEvent.click(memberships);
+    await expect(await canvas.findByRole('heading', { level: 1, name: label })).toBeVisible();
+    const view = within(canvas.getByRole('main'));
+    const row = within(await view.findByRole('article', { name: quietRealm.name }));
+    const open = row.getByRole('link', { name: m.my_realms_open() });
+    await expect(open).toHaveAttribute('href', `/zh-Hant/realms/${quietRealm.realmId}`);
+    await expect(view.queryByRole('link', { name: m.prq_previous() })).toBeNull();
+    await expect(view.queryByRole('link', { name: m.realms_first_page() })).toBeNull();
+    await expect(view.queryByRole('link', { name: m.realms_more() })).toBeNull();
+    if (!browsePage) throw new Error('The Realm directory router did not mount.');
+    const { router } = browsePage;
+    await userEvent.click(open);
+    await expect(await canvas.findByRole('heading', { level: 1, name: quietRealm.name })).toBeVisible();
+    router.history.back();
+    const restored = within(await canvas.findByRole('article', { name: quietRealm.name }));
+    await waitFor(() => expect(restored.getByRole('link', { name: m.my_realms_open() })).toHaveFocus());
+    await expect(router.state.location.publicHref).toBe('/zh-Hant/realms');
+    await userEvent.click(within(canvas.getByRole('main')).getByRole('link', { name: m.realm_directory_heading() }));
+    await expect(await canvas.findByRole('heading', { level: 1, name: m.realm_directory_heading() })).toBeVisible();
+    await expect(await within(canvas.getByRole('main')).findByRole('link', { name: quietRealm.name })).toBeVisible();
+  },
+};
+
+async function enterQuietRealm(context: { canvasElement: HTMLElement }) {
+  await pageReady(context);
+  const canvas = within(context.canvasElement);
+  const directory = within(canvas.getByRole('main'));
+  const link = await directory.findByRole('link', { name: quietRealm.name });
+  await expect(context.canvasElement).not.toHaveTextContent(icon.credit.rightsHolder);
+  await userEvent.click(link);
+  const feed = within(await canvas.findByRole('region', { name: m.realm_board_recent() }));
+  await expect(feed.getByText(m.realm_board_recent_empty())).toBeVisible();
+  return { canvas, feed };
+}
+
+export const QuietRealmAbout: Story = {
+  name: 'Quiet Realm · find the image sources',
+  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareQuietRealmHome} />,
+  play: async (context) => {
+    const { canvas } = await enterQuietRealm(context);
+    await expect(context.canvasElement).not.toHaveTextContent(icon.credit.rightsHolder);
+    await expect(context.canvasElement).not.toHaveTextContent(banner.credit.rightsHolder);
+    const about = canvas.getByRole('link', { name: m.realm_view_about() });
+    about.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('region', { name: m.realm_view_about() })).toBeVisible();
+    for (const { credit } of [icon, banner]) {
+      await expect(canvas.getByRole('link', { name: credit.via.name })).toHaveAttribute('href', credit.via.url);
+      await expect(canvas.getByText(credit.rightsHolder)).toBeVisible();
+    }
+  },
+};
+
+export const QuietRealmCategories: Story = {
+  name: 'Quiet Realm · browse categories',
+  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareQuietRealmHome} />,
+  play: async (context) => {
+    const { canvas, feed } = await enterQuietRealm(context);
+    const link = feed.getByRole('link', { name: m.realm_view_categories() });
+    await expect(link).toHaveAttribute(
+      'href',
+      `/${getLocale()}/realms/by-address/${interfaceRealmAddress}?view=categories`,
+    );
+    for (let step = 0; step < 48 && link.ownerDocument.activeElement !== link; step++) await userEvent.tab();
+    await expect(link).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const categories = within(await canvas.findByRole('navigation', { name: m.realm_view_categories() }));
+    await expect(categories.getByRole('link', { name: m.rwcatbrowse_works() })).toBeVisible();
+    await expect(categories.getByRole('link', { name: m.rwcatbrowse_concepts() })).toBeVisible();
+    await userEvent.click(categories.getByRole('link', { name: m.character_person_characters() }));
+    await expect(await canvas.findByRole('region', { name: m.character_person_characters() })).toBeVisible();
+  },
+};
+
+export const LargeDirectory: Story = {
+  name: 'Full page with a final Realm',
+  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareLarge} />,
+  play: async (context) => {
+    await pageReady(context);
+    const main = within(context.canvasElement).getByRole('main');
+    const results = within(await within(main).findByRole('region', { name: m.realm_directory_all() }));
+    await expect(await results.findByRole('link', { name: longDirectory[3]!.name })).toBeVisible();
+    await expect(results.getAllByRole('listitem')).toHaveLength(directoryPageSize);
+    await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
+    await expect(
+      results.getByRole('button', { name: m.realm_discovery_continue() }).getBoundingClientRect().height,
+    ).toBeGreaterThanOrEqual(44);
+  },
+};
+
+export const FinishDirectory: Story = {
+  tags: ['!dev', 'interaction'],
+  render: LargeDirectory.render!,
+  play: async (context) => {
+    await pageReady(context);
+    const main = within(await within(context.canvasElement).findByRole('main'));
+    const more = await main.findByRole('button', { name: m.realm_discovery_continue() });
+    await userEvent.click(more);
+    await expect(await main.findByRole('link', { name: longDirectory.at(-1)!.name })).toBeVisible();
+    expect(main.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
+  },
+};
+
+export const SparseDirectory: Story = {
+  name: 'Popular · sparse first page',
+  render: () => <PageStory visitor="Signed Out" path={`${path}?sort=popular`} prepareFixture={prepareBrowse} />,
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(await within(context.canvasElement).findByRole('main'));
+    await expect(await view.findByText(m.realm_discovery_page_empty())).toBeVisible();
+    await expect(view.getByRole('button', { name: m.realm_discovery_continue() })).toBeVisible();
+  },
+};
+
+export const BrowseAndEnter: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => (
+    <PageStory visitor="Signed Out" path={path} prepareFixture={prepareBrowseReturn} onReady={captureBrowsePage} />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    const view = within(await canvas.findByRole('main'));
+    await expect(await view.findByRole('heading', { level: 1, name: m.realm_directory_heading() })).toBeVisible();
+    await expect(await view.findByRole('link', { name: quietRealm.name })).toBeVisible();
+    const sort = within(view.getByRole('group', { name: m.realm_directory_heading() }));
+    await expect(sort.getByRole('button', { name: m.realm_directory_all() })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(sort.getByRole('button', { name: m.realm_discovery_trending() }));
+    await expect(await view.findByText(m.realm_discovery_empty())).toBeVisible();
+    await expect(view.getByText(m.realm_discovery_trending_window())).toBeVisible();
+    const help = view.getByRole('button', { name: m.board_feed_order_help() });
+    help.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(
+      await within(context.canvasElement.ownerDocument.body).findByText(m.realm_directory_ranked()),
+    ).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(view.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
+
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_discovery_popular() }));
+    await expect(await view.findByText(m.realm_discovery_page_empty())).toBeVisible();
+    await userEvent.click(await view.findByRole('button', { name: m.realm_discovery_continue() }));
+    const rankedLink = await view.findByRole('link', { name: activeRealm.name });
+    await expect(rankedLink).toHaveAttribute('href', `/${getLocale()}/realms/${activeRealm.realmId}`);
+    await expect(view.queryByRole('link', { name: quietRealm.name })).toBeNull();
+    await expect(view.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
+
+    if (!browsePage) throw new Error('The Realm directory router did not mount.');
+    const { router } = browsePage;
+    const origin = `/${getLocale()}${path}?sort=popular`;
+    await expect(router.state.location.publicHref).toBe(origin);
+    for (let step = 0; step < 48 && rankedLink.ownerDocument.activeElement !== rankedLink; step++)
+      await userEvent.tab();
+    await expect(rankedLink).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('heading', { level: 1, name: littlePrinceRealm.title })).toBeVisible();
+    await expect(router.state.location.publicHref).toBe(
+      `/${getLocale()}/realms/by-address/${littlePrinceRealm.address}`,
+    );
+
+    const readsBeforeBack = browseRead.mock.calls.length;
+    router.history.back();
+    await waitFor(() => expect(router.state.location.publicHref).toBe(origin));
+    const restored = await canvas.findByRole('link', { name: activeRealm.name });
+    await waitFor(() => expect(restored).toHaveFocus());
+    await expect(restored).toHaveAttribute('href', `/${getLocale()}/realms/${activeRealm.realmId}`);
+    await expect(canvas.getByRole('button', { name: m.realm_discovery_popular() })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(canvas.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
+    await expect(
+      browseRead.mock.calls.slice(readsBeforeBack).map(([query]) => [query.get('sort'), query.get('cursor')]),
+    ).toEqual([['popular', cursor]]);
+  },
+};
+
+const prepareClosed = prepareDirectory((query) =>
+  query.has('cursor')
+    ? Response.json({ code: 'platform_closed' }, { status: 403 })
+    : Response.json({ realms: [quietRealm], next: cursor }),
+);
+
+export const Closed: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={path}
+      prepareFixture={prepareDirectory(() => Response.json({ code: 'platform_closed' }, { status: 403 }))}
+    />
+  ),
+};
+
+export const ContinuationCloses: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareClosed} />,
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(await within(context.canvasElement).findByRole('main'));
+    await expect(await view.findByRole('link', { name: quietRealm.name })).toBeVisible();
+    await userEvent.click(view.getByRole('button', { name: m.realm_discovery_continue() }));
+    await expect(await view.findByText(m.realm_discovery_closed())).toBeVisible();
+    await expect(view.queryByRole('link', { name: quietRealm.name })).toBeNull();
+    await expect(view.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
+  },
+};
