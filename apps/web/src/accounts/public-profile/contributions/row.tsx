@@ -57,6 +57,12 @@ function ContextUnavailable({ locale }: { locale: Locale }) {
   );
 }
 
+function readingLabel(kind: ContributionKind, locale: Locale) {
+  if (kind === 'reply') return m.rwprofileedits_read_reply({}, { locale });
+  if (kind === 'review') return m.rwprofileedits_read_review({}, { locale });
+  return m.rwprofileedits_read_discussion({}, { locale });
+}
+
 export function ContributionRow(props: {
   item: Record<string, unknown>;
   kind: ContributionKind;
@@ -103,7 +109,7 @@ export function ContributionReturnRecovery({
       tabIndex={-1}
       role="status"
       data-slot="contribution-return-recovery"
-      className="text-sm text-muted-foreground"
+      className="rounded-sm text-sm text-muted-foreground focus:outline-2 focus:outline-offset-4 focus:outline-ring"
     >
       {m.profile_contribution_return_recovered({}, { locale: activeLocale })}
     </p>
@@ -208,7 +214,11 @@ function ContributionVisit({
       {...(href ? { href } : {})}
       {...(kind === 'reply' ? { primaryLinkLabel: m.profile_contribution_open_post({ title }, options) } : {})}
       headingLevel={3}
-      context={<span data-profile-contribution-kind={kind}>{feedCardKindLabel(kind, locale)}</span>}
+      context={
+        <span data-profile-contribution-kind={kind} className="font-medium text-foreground">
+          {href ? readingLabel(kind, locale) : feedCardKindLabel(kind, locale)}
+        </span>
+      }
       metadata={
         <div
           className="min-w-0 space-y-1"
@@ -225,6 +235,17 @@ function ContributionVisit({
               <bdi>{authorName}</bdi>
             )}
             {created ? <time dateTime={created.value}>{created.text}</time> : null}
+            {conversation ? (
+              <span data-profile-conversation className="min-w-0 max-w-full">
+                <a
+                  href={conversation}
+                  aria-label={m.profile_contribution_open_thread({ title }, options)}
+                  className={`${feedCardLinkClassName} min-h-11 underline sm:min-h-6`}
+                >
+                  {m.board_feed_open_thread({}, options)}
+                </a>
+              </span>
+            ) : null}
           </span>
           {kind === 'review' ? (
             <>
@@ -271,22 +292,6 @@ function ContributionVisit({
       }
       preview={
         <div ref={root} className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
-          {kind === 'reply' ? (
-            <section data-profile-conversation>
-              <span>{m.home_card_kind_discussion({}, options)}: </span>
-              {conversation ? (
-                <a
-                  href={conversation}
-                  aria-label={m.profile_contribution_open_thread({ title }, options)}
-                  className={feedCardLinkClassName}
-                >
-                  <bdi>{title}</bdi>
-                </a>
-              ) : (
-                <bdi>{title}</bdi>
-              )}
-            </section>
-          ) : null}
           {document ? (
             <div className="max-h-40 overflow-hidden" data-slot="excerpt">
               <DocumentValue document={document} lang={undefined} locale={locale} labels={value.labels} />
@@ -305,7 +310,7 @@ function ContributionVisit({
             ) : null
           ) : null}
           {exact ? (
-            <a href={exact} className={feedCardLinkClassName}>
+            <a href={exact} className={`${feedCardLinkClassName} min-h-11 underline sm:min-h-6`}>
               {m.exact_revision_heading({}, options)}
             </a>
           ) : null}

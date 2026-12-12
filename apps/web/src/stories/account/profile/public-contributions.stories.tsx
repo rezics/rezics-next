@@ -182,6 +182,8 @@ async function postDestinations(
   const conversation = within(row).getByRole('link', {
     name: m.profile_contribution_open_thread({ title }),
   });
+  await expect(within(row).getByText(m.rwprofileedits_read_reply())).toBeVisible();
+  await expect(conversation).toHaveTextContent(m.board_feed_open_thread());
   await expect(conversation).toHaveAttribute('href', thread);
   return { primary, conversation };
 }
@@ -204,12 +206,16 @@ function captureActivityReturnPage(page: PageStoryContext) {
 const activityQuery = 'from=reading%2Bgroup&tag=one&tag=two';
 const activityFragment = '#account-posts';
 
-function routedActivityReturn() {
+function installSparseWindow() {
+  return installActivityReturnFixture('sparse');
+}
+
+function routedActivityReturn(initial: 'populated' | 'sparse' = 'populated') {
   return (
     <PageStory
       visitor="Signed Out"
       path={`/@${activityReturnProfile.handle}/posts?${activityQuery}${activityFragment}`}
-      prepareFixture={installActivityReturnFixture}
+      prepareFixture={initial === 'sparse' ? installSparseWindow : installActivityReturnFixture}
       onReady={captureActivityReturnPage}
     />
   );
@@ -217,7 +223,10 @@ function routedActivityReturn() {
 
 type ActivityInteraction = Parameters<NonNullable<Story['play']>>[0];
 
-async function openLaterActivity({ canvasElement, userEvent }: ActivityInteraction) {
+async function openLaterActivity(
+  { canvasElement, userEvent }: ActivityInteraction,
+  initial: 'populated' | 'sparse' = 'populated',
+) {
   const canvas = within(canvasElement);
   const heading = () => canvas.findByRole('heading', { name: activityReturnProfile.name, level: 1 });
   const posts = async () => {
@@ -229,13 +238,22 @@ async function openLaterActivity({ canvasElement, userEvent }: ActivityInteracti
   const exact = async () => within(await posts()).findByRole('link', { name: postName });
   const conversation = async () => within(await posts()).findByRole('link', { name: threadName });
   const first = within(await posts());
-  await expect(
-    await first.findByRole('link', { name: m.profile_contribution_open_post({ title: activityReturnFirstTitle }) }),
-  ).toBeVisible();
+  if (initial === 'sparse') {
+    await expect(await first.findByText(m.home_feed_sparse())).toBeVisible();
+    await expect(first.queryByRole('link', { name: m.profile_contribution_actions_sign_in() })).toBeNull();
+    await expect(contributionRows(canvasElement, 'account-posts')).toHaveLength(0);
+  } else {
+    await expect(
+      await first.findByRole('link', { name: m.profile_contribution_open_post({ title: activityReturnFirstTitle }) }),
+    ).toBeVisible();
+  }
   const next = await first.findByRole('link', { name: m.threads_next_page() });
   const laterHref = `/${getLocale()}/@${activityReturnProfile.handle}/posts?${activityQuery}&cursor=${encodeURIComponent(activityReturnCursor)}${activityFragment}`;
   await expect(next).toHaveAttribute('href', laterHref);
-  await userEvent.click(next);
+  if (initial === 'sparse') {
+    next.focus();
+    await userEvent.keyboard('{Enter}');
+  } else await userEvent.click(next);
   await exact();
   if (!activityReturnPage) throw new Error('Missing routed profile Activity preview');
   const { router } = activityReturnPage;
@@ -279,7 +297,7 @@ async function openLaterActivity({ canvasElement, userEvent }: ActivityInteracti
 export const RoutedActivityBack: Story = {
   name: 'Return from the exact Post or Thread',
   tags: ['interaction'],
-  render: routedActivityReturn,
+  render: () => routedActivityReturn(),
   play: async (context) => {
     const { back, checkOrigin, conversation, exact, leave } = await openLaterActivity(context);
     back();
@@ -298,10 +316,29 @@ export const RoutedActivityBack: Story = {
   },
 };
 
+export const RoutedSparseReplies: Story = {
+  name: 'Continue from an empty page and return to the exact reply',
+  tags: ['interaction'],
+  render: () => routedActivityReturn('sparse'),
+  play: async (context) => {
+    const { back, checkOrigin, exact, posts } = await openLaterActivity(context, 'sparse');
+    back();
+    const returned = await exact();
+    await waitFor(() => expect(returned).toHaveFocus());
+    checkOrigin();
+    const region = within(await posts());
+    await expect(region.queryByText(m.home_feed_sparse())).toBeNull();
+    const previous = region.getByRole('link', { name: m.public_account_previous_page() });
+    previous.focus();
+    await context.userEvent.keyboard('{Enter}');
+    await waitFor(async () => expect(within(await posts()).getByText(m.home_feed_sparse())).toBeVisible());
+  },
+};
+
 export const RoutedActivityBackAfterWithdrawal: Story = {
   name: 'Return after the Post is withdrawn',
   tags: ['interaction'],
-  render: routedActivityReturn,
+  render: () => routedActivityReturn(),
   play: async (context) => {
     const { back, checkOrigin, postName, posts } = await openLaterActivity(context);
     currentActivityReturnFixture().withdraw();
@@ -319,7 +356,7 @@ export const RoutedActivityBackAfterWithdrawal: Story = {
 export const RoutedActivityBackKeepsDeliberateFocus: Story = {
   name: 'Keep deliberate focus while returning',
   tags: ['interaction'],
-  render: routedActivityReturn,
+  render: () => routedActivityReturn(),
   play: async (context) => {
     const { back, canvas, checkOrigin, exact, heading } = await openLaterActivity(context);
     const hold = currentActivityReturnFixture().holdLaterWindow();
@@ -380,6 +417,7 @@ export const RecordedContributions: Story = {
     await expect(canvasElement.querySelector('[data-slot="account-threads"]')).toBeNull();
     for (const [index, thread] of recording.reads.r12.body.threads.entries()) {
       const row = reviews[index]!;
+      await expect(within(row).getByText(m.rwprofileedits_read_review())).toBeVisible();
       await titleDestination(row, thread.title, `${prefix}${threadHref(thread)}`);
       await expect(row.querySelector('[data-content-item-slot="metadata"]')).toHaveTextContent(
         dates.format(new Date(thread.firstPost.createdAt)),
@@ -466,6 +504,7 @@ export const DiscussionAndIndependentExcerpts: Story = {
       const post = slot === 'account-posts' ? await postDestinations(row, recording.reads.r11.body.posts[0]!) : null;
       const primary =
         post?.primary ?? (await titleDestination(row, thread.title, `/${getLocale()}${threadHref(thread)}`));
+      if (!post) await expect(within(row).getByText(m.rwprofileedits_read_discussion())).toBeVisible();
       const excerpt = row.querySelector<HTMLElement>('[data-content-item-slot="preview"] [data-slot="excerpt"]')!;
       const link = within(excerpt).getByRole('link', { name: 'The asteroid' });
       await expect(link).toHaveAttribute('href', 'https://example.com/b612');
