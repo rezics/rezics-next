@@ -635,6 +635,8 @@
   "book_share_send_failed": "画像を共有できませんでした。PNG を保存できます。",
   "book_share_title": "本を共有",
   "book_share_unavailable": "ポスターを作成できませんでした。もう一度お試しください。",
+  "rw_reader_account_scope": "この章の一節にしおりを付けて、アカウントに保存します。",
+  "rw_reader_device_scope": "この本のしおりは、この端末にのみ保存されます。",
   "book_reader_bookmarks": "本文のしおり",
   "book_reader_bookmarks_device_only": "この端末に保存されます。",
   "book_reader_bookmarks_empty": "本文のしおりはまだありません。",

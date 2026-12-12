@@ -635,6 +635,8 @@
   "book_share_send_failed": "No se pudo compartir la imagen. Puedes guardarla como PNG.",
   "book_share_title": "Compartir libro",
   "book_share_unavailable": "No se pudo crear el póster. Inténtalo de nuevo.",
+  "rw_reader_account_scope": "Guarda un pasaje de este capítulo en tu cuenta.",
+  "rw_reader_device_scope": "Los marcadores de este libro se quedan en este dispositivo.",
   "book_reader_bookmarks": "Marcadores de pasajes",
   "book_reader_bookmarks_device_only": "Guardados en este dispositivo.",
   "book_reader_bookmarks_empty": "Aún no hay marcadores de pasajes.",

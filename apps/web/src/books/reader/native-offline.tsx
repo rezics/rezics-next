@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Download, DownloadCloud, RefreshCw, Trash2 } from 'lucide-react';
 import * as v from 'valibot';
 import { readWithin } from '../../kernel/read-deadline';
 import { m } from '../../paraglide/messages.js';
@@ -301,15 +302,24 @@ export function NativeBookDownload({ href, locale }: { href: string; locale: Loc
 
   const options = { locale };
   return (
-    <div className="mx-auto flex max-w-[52rem] flex-wrap items-center gap-2 px-4 pt-4 sm:px-8">
+    <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm wrap-anywhere">
       {!saved ? (
-        <Button variant="outline" disabled={status === 'saving'} onClick={() => void download()}>
+        <Button
+          variant="ghost"
+          className="h-auto min-h-11 max-w-full gap-2 px-2 text-start whitespace-normal wrap-anywhere sm:min-h-9"
+          disabled={status === 'saving'}
+          onClick={() => void download()}
+        >
+          <Download aria-hidden="true" className="size-4 shrink-0" />
           {status === 'saving'
             ? m.book_reader_offline_saving({}, options)
             : m.book_reader_offline_download({}, options)}
         </Button>
       ) : (
-        <p role="status">{m.book_reader_offline_saved({}, options)}</p>
+        <p role="status" className="flex items-center gap-2 text-muted-foreground">
+          <DownloadCloud aria-hidden="true" className="size-4 shrink-0" />
+          {m.book_reader_offline_saved({}, options)}
+        </p>
       )}
       {!saved && status === 'error' ? <p role="status">{m.book_reader_unavailable({}, options)}</p> : null}
     </div>
@@ -368,17 +378,28 @@ export function OfflineBookVisitView({
   }
   return (
     <div data-slot="downloaded-book-chapter">
-      <div className="mx-auto flex max-w-3xl flex-wrap gap-2 px-4 pt-4">
-        <Button variant="outline" disabled={status === 'removing'} onClick={reload}>
+      <div className="mx-auto flex min-w-0 max-w-3xl flex-wrap items-center gap-2 border-b py-2 text-sm wrap-anywhere">
+        <p className="me-auto flex items-center gap-2 font-medium">
+          <Download aria-hidden="true" className="size-4 shrink-0" />
+          {m.book_reader_offline_saved({}, options)}
+        </p>
+        <Button
+          variant="ghost"
+          className="h-auto min-h-11 max-w-full gap-2 whitespace-normal sm:min-h-9"
+          disabled={status === 'removing'}
+          onClick={reload}
+        >
+          <RefreshCw aria-hidden="true" className="size-4 shrink-0" />
           {m.book_reader_retry({}, options)}
         </Button>
         {remove ? (
           <Button
-            variant="outline"
-            className="w-fit"
+            variant="ghost"
+            className="h-auto min-h-11 max-w-full gap-2 whitespace-normal text-muted-foreground sm:min-h-9"
             disabled={status === 'removing'}
             onClick={() => void removeDownload()}
           >
+            <Trash2 aria-hidden="true" className="size-4 shrink-0" />
             {m.book_reader_offline_remove({}, options)}
           </Button>
         ) : null}
@@ -468,7 +489,7 @@ function OfflineDeviceCheckpoint({
     <section
       ref={controls}
       aria-label={m.editor_preferences_device({}, options)}
-      className="grid justify-items-start gap-2 border-y py-2"
+      className="flex min-w-0 flex-wrap items-center gap-2"
     >
       <span className="text-sm font-medium">{m.editor_preferences_device({}, options)}</span>
       <Button variant="outline" disabled={status === 'saving'} onClick={() => void save()}>

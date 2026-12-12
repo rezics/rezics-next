@@ -635,6 +635,8 @@
   "book_share_send_failed": "Impossible de partager l’image. Vous pouvez l’enregistrer en PNG.",
   "book_share_title": "Partager le livre",
   "book_share_unavailable": "Impossible de créer l’affiche. Réessayez.",
+  "rw_reader_account_scope": "Enregistrez un passage de ce chapitre dans votre compte.",
+  "rw_reader_device_scope": "Les marque-pages de ce livre restent sur cet appareil.",
   "book_reader_bookmarks": "Marque-pages de passages",
   "book_reader_bookmarks_device_only": "Enregistrés sur cet appareil.",
   "book_reader_bookmarks_empty": "Aucun passage marqué pour le moment.",
