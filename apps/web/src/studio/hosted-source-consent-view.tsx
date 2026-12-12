@@ -32,12 +32,21 @@ export function HostedSourceConsentView({
         {state.phase === 'unknown' ? <p role="status">{m.studio_source_consent_unknown({}, options)}</p> : null}
         {busy ? (
           <p role="status">
-            {state.operation === 'revoke'
-              ? m.studio_source_consent_revoking({}, options)
-              : m.studio_source_consent_issuing({}, options)}
+            {state.operation === 'lookup'
+              ? m.arc_point_consent_checking({}, options)
+              : state.operation === 'revoke'
+                ? m.studio_source_consent_revoking({}, options)
+                : m.studio_source_consent_issuing({}, options)}
           </p>
         ) : null}
-        {state.phase === 'issued' ? <p role="status">{m.studio_source_consent_issued({}, options)}</p> : null}
+        {state.phase === 'none' ? <p role="status">{m.arc_point_consent_none({}, options)}</p> : null}
+        {state.phase === 'issued' ? (
+          <p role="status">
+            {state.operation === 'lookup'
+              ? m.arc_point_consent_existing({}, options)
+              : m.studio_source_consent_issued({}, options)}
+          </p>
+        ) : null}
         {state.phase === 'revoked' ? <p role="status">{m.studio_source_consent_revoked({}, options)}</p> : null}
         {unknown ? (
           <p role="alert">
@@ -51,13 +60,18 @@ export function HostedSourceConsentView({
           <p role="alert">
             {state.failure === 'stale'
               ? m.studio_source_consent_stale({}, options)
-              : state.failure === 'unavailable'
+              : state.operation === 'lookup' || state.failure === 'unavailable'
                 ? m.studio_source_consent_unavailable({}, options)
                 : m.studio_source_consent_failed({}, options)}
           </p>
         ) : null}
       </div>
       <div className="studio-action-row">
+        {visit.canLookup && !unknown ? (
+          <Button type="button" variant="outline" disabled={disabled || busy} onClick={() => void visit.lookup()}>
+            {m.arc_point_consent_check({}, options)}
+          </Button>
+        ) : null}
         {unknown ? (
           <Button type="button" variant="outline" disabled={disabled} onClick={() => void visit.replay()}>
             {m.studio_source_consent_replay({}, options)}

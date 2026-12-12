@@ -1,20 +1,20 @@
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import type { StudioFailure, StudioResult } from './contract';
 import { sameHostedTarget, type HostedOwnerViewer, type HostedPostTarget } from './hosted-contract';
-import type { SourceConsentReceipt, SourceConsentRequest } from './hosted-source-consent-contract';
+import type { SourceConsentLookup, SourceConsentReceipt, SourceConsentRequest } from './hosted-source-consent-contract';
 
-export type SourceConsentTransport = (
+export type SourceConsentTransport = ((
   request: SourceConsentRequest,
   signal: AbortSignal,
   csrfToken: string,
-) => Promise<StudioResult<SourceConsentReceipt>>;
+) => Promise<StudioResult<SourceConsentReceipt>>) & { lookup?: SourceConsentLookup };
 export type SourceConsentSelection = Readonly<{ catalogueId: string; target: HostedPostTarget }>;
 export type SourceConsentState =
   | Readonly<{ kind: 'inactive' | 'ended' }>
   | Readonly<{
       kind: 'active';
-      phase: 'unknown' | 'working' | 'uncertain' | 'issued' | 'revoked' | 'denied' | 'failed';
-      operation: 'issue' | 'revoke' | null;
+      phase: 'unknown' | 'none' | 'working' | 'uncertain' | 'issued' | 'revoked' | 'denied' | 'failed';
+      operation: 'lookup' | 'issue' | 'revoke' | null;
       failure: StudioFailure['kind'] | null;
     }>;
 type Options = {
@@ -30,11 +30,11 @@ function sameSelection(a: SourceConsentSelection | null, b: SourceConsentSelecti
   return a.catalogueId === b.catalogueId && sameHostedTarget(a.target, b.target);
 }
 
-/** One selected version and one receipt in memory. No lookup, list, URL, storage or publication side effect. */
+/** A confirmed disclosure ID stays private to one exact version, Book and author visit. */
 export class HostedSourceConsentVisit {
   private state: SourceConsentState = { kind: 'inactive' };
   private selection: SourceConsentSelection | null = null;
-  private receipt: SourceConsentReceipt | null = null;
+  private disclosureId: string | null = null;
   private pending: SourceConsentRequest | null = null;
   private request: AbortController | null = null;
   private retired = false;
@@ -85,7 +85,7 @@ export class HostedSourceConsentVisit {
     this.request?.abort();
     this.request = null;
     this.pending = null;
-    this.receipt = null;
+    this.disclosureId = null;
     this.selection = null;
   }
   private retire() {
@@ -107,10 +107,48 @@ export class HostedSourceConsentVisit {
       selection ? { kind: 'active', phase: 'unknown', operation: null, failure: null } : { kind: 'inactive' },
     );
   };
+  get canLookup() {
+    return this.options.native.lookup !== undefined;
+  }
+  lookup = async () => {
+    const { lookup } = this.options.native;
+    const selection = this.selection;
+    if (!lookup || !this.current() || !selection || this.pending || this.request) return;
+    const request = new AbortController();
+    this.request = request;
+    this.disclosureId = null;
+    this.update({ kind: 'active', phase: 'working', operation: 'lookup', failure: null });
+    try {
+      const result = await lookup(
+        {
+          catalogueId: selection.catalogueId,
+          target: { ...selection.target },
+          expectedViewer: { ...this.options.viewer },
+        },
+        request.signal,
+        this.options.csrfToken,
+      ).catch(() => null);
+      if (!this.current() || request.signal.aborted || this.request !== request || this.selection !== selection) return;
+      if (!result?.ok || result.value.catalogueId !== selection.catalogueId) {
+        const failure = result && !result.ok ? result.error.kind : 'unavailable';
+        this.update({
+          kind: 'active',
+          phase: failure === 'denied' ? 'denied' : 'failed',
+          operation: 'lookup',
+          failure,
+        });
+        return;
+      }
+      if (result.value.state === 'issued') this.disclosureId = result.value.disclosureId;
+      this.update({ kind: 'active', phase: result.value.state, operation: 'lookup', failure: null });
+    } finally {
+      if (this.request === request) this.request = null;
+    }
+  };
   issue = async () => {
     if (!this.current() || !this.selection || this.pending || this.request) return;
-    // Another visit may have revoked or replaced the grant. Only a fresh issue can confirm its current receipt.
-    this.receipt = null;
+    // Renewal can replace a previously confirmed disclosure.
+    this.disclosureId = null;
     this.pending = {
       kind: 'issue',
       body: { catalogueId: this.selection.catalogueId, target: { ...this.selection.target } },
@@ -120,13 +158,13 @@ export class HostedSourceConsentVisit {
     await this.send();
   };
   revoke = async () => {
-    if (!this.current() || !this.selection || !this.receipt || this.pending || this.request) return;
+    if (!this.current() || !this.selection || !this.disclosureId || this.pending || this.request) return;
     this.pending = {
       kind: 'revoke',
       body: {
         catalogueId: this.selection.catalogueId,
         target: { ...this.selection.target },
-        disclosureId: this.receipt.disclosureId,
+        disclosureId: this.disclosureId,
       },
       expectedViewer: { ...this.options.viewer },
       idempotencyKey: crypto.randomUUID(),
@@ -153,11 +191,11 @@ export class HostedSourceConsentVisit {
       }
       this.pending = null;
       if (result.ok) {
-        this.receipt = command.kind === 'issue' ? result.value : null;
+        this.disclosureId = command.kind === 'issue' ? result.value.disclosureId : null;
         this.update({ kind: 'active', phase: result.value.state, operation: command.kind, failure: null });
       } else {
         // Denial or failure is not evidence of a missing permission, nor a current issued receipt.
-        this.receipt = null;
+        this.disclosureId = null;
         this.update({
           kind: 'active',
           phase: result.error.kind === 'denied' ? 'denied' : 'failed',
