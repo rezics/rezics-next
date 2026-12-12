@@ -155,7 +155,11 @@ export function createDesktopRpc(
       if (await shell.openPath(await core.instanceFolder(text(id))))
         throw new Error('Could not open the instance folder.');
     },
-    launch: (id) => core.launch(text(id)),
+    launch(id, mode) {
+      if (mode !== undefined && mode !== 'handoff' && mode !== 'confirm') throw new Error('Invalid tracking mode.');
+      return core.launch(text(id), mode);
+    },
+    confirmGameClosed: (sessionId) => core.confirmGameClosed(text(sessionId)),
     stopGame: (id) => core.stopGame(text(id)),
     currentSession: () => core.currentSession(),
     openDestination(id, destination) {

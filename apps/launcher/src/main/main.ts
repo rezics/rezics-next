@@ -326,7 +326,7 @@ async function start() {
         type: 'question',
         title: 'Quit REZICS Launcher',
         message: 'A game is starting or still running.',
-        detail: 'Launcher can quit after the game closes and its automatic save backup completes.',
+        detail: 'Launcher waits for the game and automatic backup. If asked, confirm game closure in Active game before quitting.',
         buttons: ['Keep Launcher open', 'Quit after game closes'],
         defaultId: 0,
         cancelId: 0,

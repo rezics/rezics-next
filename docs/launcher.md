@@ -87,8 +87,10 @@ Launcher keeps the authorized Subject IDs, cursor and local matches and marks th
 An installed Launcher reads the Microsoft public-client ID packaged with the candidate. Development Launcher
 can take the ID from its environment. Windows qualification binds the packaged client file to the other
 candidate artifacts and requires an approved application for the licensed checks.
-The host can force stop the current game after explicit confirmation. A stop request is bound to its exact live
-session and child process.
+In direct play the host can force stop the current game after explicit confirmation. A stop request
+is bound to its exact live session and child process. [Child tracking and manual confirmation](launcher/local-game.md#when-another-program-starts-the-game)
+keep imported games active after the starter closes. Only desktop can opt into these modes and confirm
+closure. They reject stop requests from every caller.
 Through the desktop or terminal host, the command line can start an installed game, read the live session
 and Overlay status, read filtered launch diagnostics, and stop the exact session. Overlay restart and
 shortcut changes use that session ID and the same sidecar bridge as desktop.
@@ -271,7 +273,8 @@ of the Launcher build.
 
 An open Logs panel follows the selected instance's launch report, including failures before a process starts
 and reports that finish draining output after the process exits. Desktop and Host CLI launches use the same
-report. Each attempt publishes one completion. The observed child's close settles the result and final output.
+report. Each attempt publishes one completion. In direct play the observed child's close settles the result
+and final output. Child tracking reports the starter's exit code at job completion or player confirmation.
 If no child was observed, the startup failure completes the attempt directly. The diagnostics plugin notifies the
 desktop with the instance ID, and the panel reads the updated report through its existing command. Logs shows up
 to two completed launches in start order, with the finish time,

@@ -39,6 +39,7 @@ export const hostDesktopCommands = [
   'openInstanceFolder',
   'launch',
   'stopGame',
+  'confirmGameClosed',
   'currentSession',
   'openDestination',
   'openRezicsLibrary',

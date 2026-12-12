@@ -40,7 +40,10 @@ Imports refresh the world list when the desktop owns the profile. The export com
 portable ZIP as desktop.
 [Minecraft world commands](../../apps/launcher/README.md#minecraft-worlds-without-a-window)
 
-Game exit schedules an instance backup even when the process reports a failed exit. Launcher shows the
+Game exit schedules an instance backup even when the process reports a failed exit.
+[Child tracking](local-game.md#when-another-program-starts-the-game) waits for the launch tree to
+finish or for explicit confirmation if tracking is unavailable. After a host restart, clear the interrupted
+session and create the backup manually. Launcher shows the
 backup while it runs and provides a retry in Save history if it fails. Manual backups leave the last
 automatic result in place. Play remains available when snapshot storage is obstructed. Launcher recovers
 live restore transactions before starting the game.

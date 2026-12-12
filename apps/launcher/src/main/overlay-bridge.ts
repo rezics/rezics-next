@@ -50,7 +50,7 @@ export class OverlayBridge {
   }
 
   setSession(session: Session | null): void {
-    if (!session) {
+    if (!session?.pid) {
       void this.stop();
       return;
     }
