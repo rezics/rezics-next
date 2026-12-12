@@ -1,7 +1,6 @@
 import { m } from '../../paraglide/messages.js';
 import { RevisionProvenance } from '../../threads/revision-provenance-view';
-import { conversationActivity, threadActivity } from '../../threads/activity';
-import { fullDateTime, timeText } from '../../threads/byline';
+import { conversationActivity } from '../../threads/activity';
 import { PostImageGallery } from '../../threads/post-image-gallery';
 import type { PageAuthor } from '../../identity/read-contract';
 import type { CommunityCard, CommunityNativeCard } from './subject-community-card';
@@ -31,7 +30,6 @@ export function CommunityNativePresentation({
   card,
   summary,
   locale,
-  now,
   retryHref,
   href,
 }: {
@@ -63,15 +61,7 @@ export function CommunityNativePresentation({
       ) : (
         content
       )}
-      {activity.state === 'current' ? (
-        activity.lastActivityAt ? (
-          <p data-slot="conversation-activity" className="text-sm text-muted-foreground">
-            <time dateTime={activity.lastActivityAt} title={fullDateTime(activity.lastActivityAt, locale)}>
-              {m.board_thread_last_activity({ time: timeText(activity.lastActivityAt, now, locale) }, options)}
-            </time>
-          </p>
-        ) : null
-      ) : (
+      {activity.state !== 'current' && (
         <div
           data-slot="conversation-activity"
           role="status"
@@ -157,7 +147,6 @@ export function CommunityRecordedCitation({
 export function CommunityCardPresentation({
   card,
   locale,
-  now,
   href,
 }: {
   card: CommunityCard;
@@ -165,18 +154,5 @@ export function CommunityCardPresentation({
   now: string;
   href: string;
 }) {
-  const activity = card.activity ? threadActivity(card.activity) : null;
-  const options = { locale: locale as never };
-  return (
-    <div className="min-w-0 space-y-2">
-      {activity?.lastActivityAt ? (
-        <p data-slot="conversation-activity" className="text-sm text-muted-foreground">
-          <time dateTime={activity.lastActivityAt} title={fullDateTime(activity.lastActivityAt, locale)}>
-            {m.board_thread_last_activity({ time: timeText(activity.lastActivityAt, now, locale) }, options)}
-          </time>
-        </p>
-      ) : null}
-      <PostImageGallery images={card.media} href={href} locale={locale} />
-    </div>
-  );
+  return <PostImageGallery images={card.media} href={href} locale={locale} />;
 }

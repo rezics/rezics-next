@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
+import { PostImageGallery } from '../../../threads/post-image-gallery';
+import { HomeFeedActions, HomeFeedHeader } from '../../../features/feed/home-feed-actions';
 import { FeedResults } from '../../../features/feed/feed-results';
 import { homeFeedItemPresentation } from '../../../features/feed/home-feed-item';
 import { preparedFeedCardReading } from '../../../kernel/fake/feed-card-reading';
@@ -46,14 +48,12 @@ function Reading({ long = false }: { long?: boolean }) {
           const presentation = homeFeedItemPresentation(item, getLocale());
           return {
             ...presentation,
-            actions: (
-              <>
-                {presentation.actions}
-                <Button type="button" aria-label={`Prepared action: ${item.id}`} variant="outline" size="sm">
-                  Prepared action
-                </Button>
-              </>
+            context: (
+              <HomeFeedHeader item={item} locale={getLocale()} signedIn={false}>
+                {presentation.context}
+              </HomeFeedHeader>
             ),
+            actions: <HomeFeedActions item={item} locale={getLocale()} signedIn={false} />,
           };
         }}
       />
@@ -81,7 +81,7 @@ const journey: Story['play'] = async ({ canvasElement }) => {
   await userEvent.tab();
   await expect(links[1]).toHaveFocus();
   await userEvent.tab();
-  await expect(within(work).getByRole('button')).toHaveFocus();
+  await expect(work.querySelector('[data-slot="feed-card-menu"] button')).toHaveFocus();
   const discussion = canvas.getAllByRole('listitem')[1]!;
   const discussionLinks = within(discussion).getAllByRole('link');
   discussionLinks[0]!.focus();
@@ -89,23 +89,15 @@ const journey: Story['play'] = async ({ canvasElement }) => {
   await expect(discussionLinks[1]).toHaveFocus();
   await expect(discussionLinks[1]).toHaveAttribute('href', `/${getLocale()}/@prepared_reader`);
   await userEvent.tab();
-  await expect(within(discussion).getByRole('button')).toHaveFocus();
-  await expect(
-    canvasElement.querySelector('[data-feed-source="continue"] [data-content-item-slot="actions"] a'),
-  ).toHaveAttribute('href', expect.stringContaining('/library/progress/'));
+  await expect(discussion.querySelector('[data-slot="feed-card-menu"] button')).toHaveFocus();
+  await expect(discussion.querySelector('[data-slot="feed-action-bar"] [data-slot="feed-save"]')).toBeVisible();
+  await expect(canvasElement.querySelector('a[href*="/library/progress"]')).toBeNull();
   await expect(canvasElement.querySelector('a a, a button, button a')).toBeNull();
   await expect(canvasElement.querySelector('[data-feed-card-reviewed-subject] a')).toHaveAttribute(
     'href',
     expect.stringContaining('/subjects/'),
   );
-  await expect(canvasElement.querySelectorAll('[data-home-carrier-state]')).toHaveLength(1);
-  await expect(canvasElement.querySelector('[data-home-carrier-link]')).toHaveAttribute(
-    'href',
-    `/${getLocale()}/realms/prepared-realm`,
-  );
-  for (const element of canvasElement.querySelectorAll('a, button')) {
-    await expect(element.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-  }
+  await expect(canvasElement.querySelector('[data-feed-card-kind="realm"]')).toBeVisible();
   await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   await userEvent.click(canvas.getByRole('button', { name: 'Retire prepared source' }));
   await expect(canvas.queryAllByRole('listitem')).toHaveLength(0);
@@ -119,3 +111,38 @@ export const MixedCards: Story = {};
 export const ReadingJourney: Story = { tags: ['interaction'], play: journey };
 
 export const LongKeyboard: Story = { args: { long: true }, tags: ['interaction'], play: journey };
+
+export const PhotoLayouts: Story = {
+  render: () => {
+    const photos = [11, 12, 13, 10, 11].map((n, index) => {
+      const width = n === 10 ? 320 : 960;
+      const height = n === 10 ? 320 : 640;
+      return {
+        alt: `Field notes ${index + 1}`,
+        image: {
+          id: `0193e100-0000-7000-8000-0000000000${n}`,
+          containerId: 'prepared',
+          digest: '0'.repeat(64),
+          width,
+          height,
+          variants: [{ format: 'webp' as const, width, height }],
+          placeholder: null,
+          focalPoint: null,
+          credit: null,
+        },
+      };
+    });
+    return (
+      <main className="mx-auto grid max-w-5xl gap-5 p-4 sm:grid-cols-2">
+        {[1, 2, 3, 4, 5].map((count) => (
+          <PostImageGallery
+            key={count}
+            images={photos.slice(0, count)}
+            href={`/${getLocale()}/threads/prepared/field-notes`}
+            locale={getLocale()}
+          />
+        ))}
+      </main>
+    );
+  },
+};

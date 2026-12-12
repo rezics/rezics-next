@@ -7,7 +7,6 @@ JOIN LATERAL (
   FROM content.reaction_total AS count_row
   WHERE count_row.route = requested.route
     AND count_row.target_id = requested.target_id
-    AND count_row.kind IN ('like', 'love', 'laugh', 'insightful', 'sad')
   ORDER BY count_row.kind
-  LIMIT 5
+  LIMIT 7
 ) AS stored ON true;

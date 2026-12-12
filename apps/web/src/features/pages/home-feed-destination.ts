@@ -79,11 +79,3 @@ export function homeFeedDestination(item: FeedItem, locale: string): string | un
       return `/${encodeURIComponent(locale)}${realmHomePath(destination.id, destination.address)}`;
   }
 }
-
-export function homeFeedResume(item: FeedItem, locale: string): string | undefined {
-  if (item.source !== 'continue') return;
-  const session = item.continue.activeProgressSession;
-  return session
-    ? `/${encodeURIComponent(locale)}/library/progress/${encodeURIComponent(session.id)}`
-    : `/${encodeURIComponent(locale)}/library/progress?subjectId=${encodeURIComponent(item.continue.subjectId)}`;
-}

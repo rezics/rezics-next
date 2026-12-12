@@ -7,9 +7,10 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { FeedItem, HomeFeedResult } from '../src/features/pages/home-feed-read';
 mock.module('cloudflare:workers', () => ({ env: {} }));
+const { PostImageGallery } = await import('../src/threads/post-image-gallery');
 const { HomeFeed } = await import('../src/features/pages/home-feed');
 const { homeFeedItemPresentation } = await import('../src/features/feed/home-feed-item');
-const { homeFeedDestination, homeFeedResume } = await import('../src/features/pages/home-feed-destination');
+const { homeFeedDestination } = await import('../src/features/pages/home-feed-destination');
 const { preparedFeedCardReading } = await import('../src/kernel/fake/feed-card-reading');
 const { feedCardTime } = await import('../src/features/feed/card-attribution');
 const { m } = await import('../src/paraglide/messages.js');
@@ -112,7 +113,7 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
       'review',
       'collection',
       'account',
-      'space',
+      'realm',
       'work',
     ]);
     for (const [index, item] of items.entries()) {
@@ -120,7 +121,10 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
       expect(row.querySelectorAll('h2')).toHaveLength(1);
       const primary = row.querySelector('a[data-slot="list-row-link"]') ?? row.querySelector('a');
       expect(primary?.getAttribute('href')).toBe(homeFeedDestination(item, locale));
-      expect(row.querySelector('[data-feed-card-time] time')?.getAttribute('datetime') ?? null).toBe(item.occurredAt);
+      expect(row.querySelectorAll('time').length).toBeLessThanOrEqual(1);
+      expect(row.querySelector('time')?.getAttribute('datetime') ?? null).toBe(
+        'createdAt' in item.summary ? item.summary.createdAt : null,
+      );
       expect(row.querySelector('a a, a button, button a')).toBeNull();
     }
     const reply = rows[2]!;
@@ -137,14 +141,8 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
     expect(rows[6]!.querySelector('a')?.getAttribute('href')).toBe(
       `/${locale}/realms/by-address/prepared-reading-room`,
     );
-    expect(rows[6]!.querySelectorAll('[data-home-carrier-state]')).toHaveLength(1);
-    expect(rows[6]!.textContent?.match(/Prepared carrier Realm/g)).toHaveLength(1);
-    expect(rows[6]!.querySelector('[data-home-carrier-link]')?.getAttribute('href')).toBe(
-      `/${locale}/realms/prepared-realm`,
-    );
-    expect(rows[7]!.querySelector('[data-content-item-slot="actions"] a')?.getAttribute('href')).toBe(
-      homeFeedResume(items[7]!, locale),
-    );
+    expect(rows[6]!.textContent).toContain('Prepared Realm');
+    expect(rows[7]!.querySelector('a[href*="/library/progress"]')).toBeNull();
     expect(rows[7]!.querySelector('[data-content-item-slot="state"]')?.textContent).toBeTruthy();
     expect(rows[5]!.textContent).toContain(m.home_card_automated({}, { locale }));
     const followedWork = render([{ ...items[0]!, source: 'following' } as FeedItem], locale);
@@ -186,18 +184,18 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
   }
 });
 
-test('occurrence and creation stay distinct, null does not borrow creation, and absent metadata is unknown', () => {
+test('only the creation date appears beside the author, with no feed or missing date labels', () => {
   const items = preparedFeedCardReading();
   const discussion = items[1]!;
   const window = render([{ ...discussion, occurredAt: null }]);
   const times = [...window.document.querySelectorAll('[data-feed-card-time]')];
-  expect(times[0]!.textContent).toBe('Feed occurrence:Unknown');
-  expect(times[0]!.querySelector('time')).toBeNull();
-  expect(times[1]!.querySelector('time')?.getAttribute('datetime')).toBe('2026-10-01T09:00:00.000Z');
-  expect(times[1]!.textContent).toContain('Created:');
+  expect(times).toHaveLength(1);
+  expect(times[0]!.getAttribute('datetime')).toBe('2026-10-01T09:00:00.000Z');
+  expect(times[0]!.textContent).toBe('Oct 1, 2026');
+  expect(window.document.body.textContent).not.toContain('Feed occurrence');
   expect(feedCardTime('not-a-date', 'en')).toBeNull();
   expect(feedCardTime('', 'en')).toBeNull();
-  expect(feedCardTime('2026-11-03T00:00:00Z', 'ja')?.text).toEndWith(' UTC');
+  expect(feedCardTime('2026-11-03T00:00:00Z', 'ja')?.text).not.toContain(' UTC');
 
   const omitted = structuredClone(discussion);
   if ('author' in omitted.summary) delete omitted.summary.author;
@@ -223,7 +221,7 @@ test('occurrence and creation stay distinct, null does not borrow creation, and 
   for (const page of [window, missing, deleted, withheld]) page.happyDOM.abort();
 });
 
-test('missing account and reviewed-Subject targets stay unlinked while native Space keeps its address', () => {
+test('missing account and reviewed-Subject targets stay unlinked while native Realm keeps its address', () => {
   const items = preparedFeedCardReading();
   const account = items[5]!;
   if ('handle' in account.summary) account.summary.handle = null;
@@ -241,7 +239,7 @@ test('missing account and reviewed-Subject targets stay unlinked while native Sp
   expect(rows[1]!.querySelector('a')?.getAttribute('href')).toBe('/en/realms/by-address/prepared-reading-room');
   expect(rows[2]!.querySelector('[data-feed-card-reviewed-subject]')).toBeNull();
   expect(rows[3]!.querySelector('[data-feed-card-kind]')?.getAttribute('data-feed-card-kind')).toBe('subject');
-  expect(rows[1]!.querySelector('[data-home-carrier-link]')?.getAttribute('href')).toBe('/en/realms/prepared-realm');
+  expect(rows[1]!.textContent).toContain('Prepared Realm');
   window.happyDOM.abort();
 });
 
@@ -391,7 +389,9 @@ test('independent card controls survive long names, row retirement and review-po
       );
       expect(host.querySelectorAll('li[data-feed-id]')).toHaveLength(8);
       await act(async () => root.render(<HomeFeed locale="en" result={{ state: 'loading', code: 'loading' }} />));
-      expect(host.querySelectorAll('li[data-feed-id], img, a')).toHaveLength(0);
+      expect(
+        host.querySelectorAll('li[data-feed-id], [data-slot="feed-action-bar"], [data-slot="feed-card-menu"]'),
+      ).toHaveLength(0);
       expect(host.textContent).not.toContain('Prepared reader');
       expect(host.textContent).not.toContain('Prepared carrier Realm');
 
@@ -482,4 +482,36 @@ test('independent card controls survive long names, row retirement and review-po
     }
     await window.happyDOM.abort();
   }
+});
+
+test.each([1, 2, 3, 4, 6])('a gallery of %i photos links the visible tiles to the original post', (count) => {
+  const window = new Window({ url: 'https://rezics.example/en' });
+  const href = '/en/threads/original?post=reply#post-reply';
+  const images = Array.from({ length: count }, (_, index) => ({
+    alt: `Caption ${index + 1}`,
+    image: {
+      id: `0193e100-0000-7000-8000-00000000001${index}`,
+      containerId: 'prepared',
+      digest: '0'.repeat(64),
+      width: 960,
+      height: 640,
+      variants: [{ format: 'webp' as const, width: 960, height: 640 }],
+      placeholder: null,
+      focalPoint: { x: 0.75, y: 0.5 },
+      credit: null,
+    },
+  }));
+  window.document.body.innerHTML = renderToStaticMarkup(<PostImageGallery images={images} locale="en" href={href} />);
+  const gallery = window.document.querySelector('[data-slot="post-image-gallery"]')!;
+  expect(gallery.querySelectorAll('a')).toHaveLength(Math.min(4, count));
+  expect(gallery.querySelectorAll('.row-span-2')).toHaveLength(count === 2 ? 2 : count === 3 ? 1 : 0);
+  for (const [index, link] of Array.from(gallery.querySelectorAll('a')).entries()) {
+    expect(link.getAttribute('href')).toBe(href);
+    const img = link.querySelector('img')!;
+    expect(img.alt).toBe(images[index]!.alt);
+    expect(img.classList.contains(count === 1 ? 'object-contain' : 'object-cover')).toBe(true);
+    if (count > 1) expect(img.style.objectPosition).toBe('75% 50%');
+  }
+  expect(gallery.textContent).toBe(count > 4 ? `+${count - 4}` : '');
+  window.close();
 });

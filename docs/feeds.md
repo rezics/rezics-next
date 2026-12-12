@@ -455,12 +455,13 @@ frontier on dependency failure. It does not replace `projectFeedReactions` or it
 Only the three feed-local Semantic summary variants admit optional `subjectReactions: FeedSubjectReactions`.
 Semantic's `SubjectSummarySchema` and shared public summaries remain unchanged. `target` uses the native
 `{targetKind:'subject',targetId}` operand. `counts` is `{state:'available',values,asOf}` or `{state:'unavailable'}`;
-`values` admits only positive like/love/laugh/insightful/sad counts. A covered zero is an available empty map.
+`values` admits positive vote and retained reaction counts. A covered zero is an available empty map.
 `asOf` uses the native target's oldest count-row watermark and admits null without claiming source convergence.
 Missing aggregate coverage carries no values or watermark. A successful authenticated `viewer` is
 `{state:'available',kind:<native kind or null>}`; unavailable slots use `{state:'unavailable'}`. Anonymous reads omit
-`viewer` entirely. The mounted product marks `action: 'denied'` for every Subject while new non-vote reactions are
-paused. Existing counts, viewer slots and authorized clears retain their native meaning.
+`viewer` entirely. Guests receive `sign_in`. Members need a current viewer slot and the Global Context
+`reaction:set` grant to set or clear a vote. A first vote can be cast before aggregate coverage exists.
+The score remains unknown until totals arrive. Subject ratings remain independent.
 
 Decision: an exact selected Subject ID that redirects, changes type or loses readability is withheld without refill;
 its reaction slot is never rebound to a survivor card.
@@ -482,15 +483,15 @@ Access preparation releases its connections before the page snapshots. Include i
 
 The initial and final repeatable-read snapshots each bind the represented partitions in one read, then seek
 all selected Subject identities and latest redirects in one query. Each snapshot evaluates one Subject
-permission page. Public eligibility requires a matching
-preparation revision. Each snapshot includes its own checkout, transaction control and authoritative decision
+permission page. Accounts add partition zero and one Global Context reaction permission check per
+snapshot, shared across the selected Subjects. Public eligibility requires a matching preparation revision. Each snapshot includes its own checkout, transaction control and authoritative decision
 reads. Adapters that expose point authorization prepare and verify per Subject. Every identity query seeks at
 most one Subject and one latest redirect per selected key, independent of merge history.
 
 Between snapshots, one count query seeks every selected `(route,target_id)` pair, examining at most seven native
-kind rows and returning the five admitted Subject kinds. An account adds one viewer-slot query on its own partition.
+kind rows and returning the admitted votes and historical kinds. An account adds one viewer-slot query on its own partition.
 Final disclosure requires the original identity and revision. Concealed or redirected rows consume their slots.
-Copies of selected summaries, identities, watermarks, viewer slots and sparse five-kind results stay bounded
+Copies of selected summaries, identities, watermarks, viewer slots and sparse seven-kind results stay bounded
 by the displayed page. A same-input retry repeats the reads and confirmation.
 
 - **Growth check:** the mounted-page acceptance must hold S, H, limits and admitted bytes fixed while

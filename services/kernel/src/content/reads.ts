@@ -101,7 +101,7 @@ import matchThreadTextBatch from './match-thread-text-batch.sql';
 function reactionKinds(): ReadonlySet<string> {
   return memoizedValue(reactionKinds, () => new Set(REACTION_KINDS));
 }
-const subjectReactionKinds = ['like', 'love', 'laugh', 'insightful', 'sad'] as const;
+const subjectReactionKinds = REACTION_KINDS;
 /** The receipt revision for the command response currently being disclosed. */
 const replayedRevision = new AsyncLocalStorage<string>();
 export type RealmDisclosureScope = {

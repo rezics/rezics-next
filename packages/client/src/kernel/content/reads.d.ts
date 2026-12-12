@@ -15,7 +15,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import type { Anchored, AnchoredPosition, BoardId, BoardRecord as BoardView, ErasedPlaceholder, ItemView as StoredItemView, Page, PostId, ReadContext, RevisionId, RevisionView as StoredRevisionView, ThreadId, ThreadView as StoredThreadView, Visibility } from './model.ts';
 import { REACTION_KINDS } from './events.ts';
 import { type NativePostRevisionPage } from './history-page.ts';
-declare const subjectReactionKinds: readonly ['like', 'love', 'laugh', 'insightful', 'sad'];
+declare const subjectReactionKinds: readonly ["upvote", "downvote", "like", "love", "laugh", "insightful", "sad"];
 export type RealmDisclosureScope = {
     realmId?: string | null;
     realmResource?: Resource;
