@@ -9,6 +9,7 @@ import {
 import { loadReporterHistory } from '../src/moderation/reporter-history/read';
 import { reporterStatusResponse } from '../src/moderation/reporter-status-model';
 import { m } from '../src/paraglide/messages.js';
+import { localizeHref } from '../src/paraglide/runtime.js';
 import * as start from '../.storybook/react-start';
 
 mock.module('@tanstack/react-start', () => start);
@@ -22,7 +23,8 @@ const id = (n: number) => `11111111-1111-7111-8111-1234${String(n).padStart(8, '
 const catalogue = id(1);
 const documentId = id(2);
 const occurrence = id(3);
-const opening = `/v1/hostedCatalogues/${catalogue}?kind=publication`;
+const opening = `/v1/hostedCatalogues/${catalogue}/opening`;
+const reader = `/books/${catalogue}/read?view=opening`;
 const body = `/v1/hostedCatalogues/${catalogue}/occurrences/${occurrence}/body?kind=publication`;
 const earlier = `${body}&revisionId=${id(4)}`;
 const later = `${body}&revisionId=${id(5)}&language=zh-Hant`;
@@ -84,9 +86,10 @@ test('history keeps each reported release and language separate and follows only
   }
 
   const available = await render();
-  for (const href of [earlier, later, opening]) expect(available).toContain(`href="${href.replaceAll('&', '&amp;')}"`);
+  for (const href of [earlier, later]) expect(available).toContain(`href="${href.replaceAll('&', '&amp;')}"`);
+  expect(available).toContain(`href="${localizeHref(reader)}"`);
   expect(available).toContain(m.reporter_status_manuscript());
-  expect(available).not.toContain('/books/');
+  expect(available).not.toContain(opening);
   expect(available).not.toContain('/v1/manuscripts/');
   expect(available.match(/data-reporter-status/g)).toHaveLength(1);
 
@@ -133,7 +136,10 @@ test('history rejects author links, incomplete or changed public selections and 
   ])
     expect(() => reporterHistoryPage(page(row(href)), query)).toThrow();
   for (const bad of [
-    entry(10, catalogue, `${opening}&revisionId=${id(4)}`),
+    entry(10, catalogue, `/v1/hostedCatalogues/${catalogue}?kind=publication`),
+    entry(10, catalogue, `${opening}?revisionId=${id(4)}`),
+    entry(10, catalogue, `${opening}#metadata`),
+    entry(10, catalogue, reader),
     { ...current, revisionId: null },
     { ...current, revisionId: otherRoute },
     { ...current, targetSummary: { ...current.targetSummary, label: 'Private working title' } },

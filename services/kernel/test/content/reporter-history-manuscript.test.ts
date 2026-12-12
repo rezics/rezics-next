@@ -42,7 +42,7 @@ async function reportedReleases(fixture: Fixture) {
     await fixture.project(id);
     const href = publicationId
       ? `${catalogue}/occurrences/${occurrenceId}/body?kind=publication&revisionId=${publicationId}`
-      : `${catalogue}?kind=publication`;
+      : `${catalogue}/opening`;
     return { id, target, href };
   }
   async function release(
@@ -71,13 +71,15 @@ async function reportedReleases(fixture: Fixture) {
   expect(beforeRelease.response.status).toBe(200);
   expect(beforeRelease.value!.entries[0]).toMatchObject({
     id: book.id,
-    targetSummary: { state: 'unavailable' },
-    actions: { target: null },
+    targetSummary: { state: 'available', label: null, href: book.href },
+    actions: { target: { method: 'GET', href: book.href } },
   });
   const exact = await call('GET', `/v1/reports/${book.id}`, { bearer: other.bearer });
   expect(exact.response.status).toBe(200);
-  expect(exact.value!.report.targetAvailability).toBe('unavailable');
-  expect((await call('GET', book.href)).response.status).toBe(404);
+  expect(exact.value!.report.targetAvailability).toBe('available');
+  const publicOpening = await call('GET', book.href);
+  expect(publicOpening.response.status).toBe(200);
+  expect(publicOpening.value).toMatchObject(published);
 
   const previous = await release(first, head.value!.revisionId, null);
   const path = `${documents}/${first.documentId}`;
@@ -133,7 +135,8 @@ test('reporter history rechecks each frozen release of the same manuscript and w
         if (visible) {
           const current = await call('GET', href);
           expect(current.response.status, current.text).toBe(200);
-          if (id !== book.id) expect(current.value!.document.sha256).toBe(target.sha256);
+          if (id === book.id) expect(current.value).toMatchObject(target);
+          else expect(current.value!.document.sha256).toBe(target.sha256);
         } else expect(result.text).not.toContain(href);
       }
       for (const secret of [
@@ -178,8 +181,21 @@ test('reporter history rechecks each frozen release of the same manuscript and w
     expect(changed.value).not.toHaveProperty('entries');
     await check([latest.id, book.id]);
 
-    await command('PUT', visibility, { visibility: 'draft' }, match(published));
+    const withdrawn = await command<HostedDocumentTarget>('PUT', visibility, { visibility: 'draft' }, match(published));
     await check([]);
+    expect((await call('GET', book.href)).response.status).toBe(404);
+
+    // The same opening text under a fresh public revision cannot stand in for the reported version.
+    const republished = await command<HostedDocumentTarget>(
+      'PUT',
+      visibility,
+      { visibility: 'published' },
+      match(withdrawn),
+    );
+    expect(republished.revisionId).not.toBe(published.revisionId);
+    expect(republished.sha256).toBe(published.sha256);
+    expect((await call('GET', book.href)).value).toMatchObject(republished);
+    await check([latest.id]);
   } finally {
     await system.close();
   }
