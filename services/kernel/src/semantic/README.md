@@ -867,6 +867,29 @@ A relation is a statement whose property is an item property and whose value is 
 
 Decision: generic relation, reference and history exhaustion uses authored native fixtures and the actual returned candidate, acceptance and adoption heads. Incoming-link freshness is the links worker catch-up flag. Referenced labels are the per-partition summary batches. Independent public readback follows Global adoption. The existing franchise journey owns imported cross-media navigation.
 
+### Withdrawing a candidate selected by a Context
+
+For one candidate's deletion, moderation or restoration, [inspect the raw Global
+display](slots.ts) before filtering hidden candidates. A hidden or deleted selection
+can reappear on restore. Include the bounded deprecated suffix. If the candidate is
+there, the slot needs expansion, or the caller collects full record provenance,
+retain the walk over every registered Context.
+
+Otherwise a change in that candidate's visibility cannot affect an inherited
+input, local rejection of that input or a suppressed slot. Resolve the
+[current replacement heads](relation-context-replacements.sql) for the same expanded
+slot in the command transaction. For each distinct edited Context seek its latest
+head, then test that selection for the candidate. Only registered replacements
+containing it need the normal before and after reads. Preserve independent defaults,
+current disclosure, link order, receipts, security revisions and both mirror directions.
+A stale replacement or an earlier head is insufficient.
+
+The seek count scales with distinct edited Contexts. The full reads scale with matching
+current replacements. Retained registrations alone no longer require two slot
+reconstructions each. There is no copied policy and no deferred withdrawal. See the
+[command costs and limits](../../../../docs/development/performance/launch-costs.md#withdrawing-a-local-credit)
+and the [restore and replay cases](../../test/semantic/context-default-current-reading.test.ts).
+
 ### Relation properties
 
 Every item property in a definition release declares how it reads in both directions:

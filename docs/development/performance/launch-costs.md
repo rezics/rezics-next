@@ -251,6 +251,57 @@ measurement of end-user visibility. Run
 `python3 credit_routes.py CREDIT_STREAM --direct --table ledger` and repeat
 with `price` and `live`.
 
+## Withdrawing a local credit
+
+C `mxkxgfy1-dda990a4` and `mxkxmr4e-81c46d21` at `cdb3143d4867` priced
+a contributor withdrawing a credit retained by a local replacement. Global had
+already selected another candidate. Each Subject had two live Contexts on one
+slot. Synthetic retained registrations brought the slot to 64, 512 and 4,096.
+Each scale owes delete, replay, restore and replay, in order. On failure charge
+the lost dependent actions. The [current selector](../../../services/kernel/src/semantic/README.md#withdrawing-a-candidate-selected-by-a-context)
+preserves the direct disclosure check, sparse suppression and mirror duties.
+
+| Registrations | Delete status before → after | Original elapsed ms | Ordinary statements | Restore elapsed ms | Restore statements |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 64 | 200 → 200 | 509.16 → 95.23 | 1,081 → 71 | 467.90 → 67.49 | 1,083 → 73 |
+| 512 | 503 → 200 | 2,032.76 → 64.87 | 5,116 → 71 | unissued → 58.45 | unissued → 73 |
+| 4,096 | 503 → 200 | 2,028.46 → 57.19 | 5,125 → 71 | unissued → 56.85 | unissued → 73 |
+
+The [12 original slots per arm](models/private/mxkxmr4e/slots.csv) improved
+from 4 to 12 accepted and 2 to 12 within 250 ms. Six control attempts were
+unissued. The original control median and tails are unavailable. Candidate
+p50 / p95 / p99 were 14.52 / 95.23 / 95.23 ms overall and 58.45 / 95.23 /
+95.23 ms for the six changes. Two seconds was the real failure boundary.
+The [automatic retry](models/private/mxkxgfy1/summary.csv) of the control
+cost 12,660 more dispatches for the same 4/12, also 2 timely. Reprints of
+the same event stream are not more attempts.
+
+Each extra passive registration cost sixteen ordinary statements over the two
+reads, plus eighteen removable calls from the other live Context. At 64,
+16 × (64 − 2) + 18 = 1,010 matched [both changes](models/private/mxkxmr4e/pairs.csv).
+The residual 71 / 73 predicted all four fresh results at the larger scales.
+8,178 and 65,522 are hypothetical full-path eliminations. Both corresponding
+controls stopped early. Replays still cost 10 / 14 ordinary statements. The
+registry statement examined 64 / 576 / 4,672 rows as the database accumulated
+the three populations. The new statement examines 74 / 18 / 26 including
+adoption probes, with six / nine / nine blocks. Compare scan work and returned
+Contexts separately.
+
+The [two primary offers](models/private/mxkxmr4e/summary.csv) cost 12,479 and
+602 dispatches including control and catalogue. Setup took 2.28 / 2.27 seconds.
+Post-response proof including drain and mirror reads consumed another 645 /
+1,818 ms across four / twelve successful commands. This is separate work, not
+a propagation estimate. The two outer jobs took 189.0 / 151.7 CPU seconds in
+171.4 / 241.5 s, peaking at 2,687 / 4,229 MiB including preparation and retry.
+The control failed and the changed native command passed. Grow distinct editors
+and genuine matches independently before extrapolating. A Global withdrawal
+still walks the complete registry.
+
+Reproduce with `python3 withdrawal_evidence.py CONTROL CANDIDATE --out DIR`
+and `python3 withdrawal_evidence.py CONTROL --attempt 2 --out RETRY` in
+`models`. Both retain incomplete control evidence and return a failing status.
+The paired comparison grants deltas only where both actions succeeded.
+
 ## Sitemap assembly
 
 The [SEO contract](../../seo.md) publishes a single index. Google's

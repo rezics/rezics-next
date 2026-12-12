@@ -1,0 +1,13 @@
+scale,action,control,candidate,both_accepted,dispatch_saved,statements_saved,control_saved,catalog_saved,plans_saved,rows_saved,blocks_saved,limitations_saved,requestBytes_saved,responseBytes_saved,failed_saved,background_saved,registry_saved,registryRows_saved,registryBlocks_saved,captureMs_saved,elapsed_saved,proofMs_saved
+64,delete,accepted,accepted,1,1010,1010,0,0,1010,1003,2898,0,626556,72473,0,0,0,-10,-5,407.209,413.924,-5.152
+64,delete-replay,accepted,accepted,1,0,0,0,0,0,0,0,0,-4,0,0,0,0,0,0,-0.423,-0.416,-18.638
+64,restore,accepted,accepted,1,1010,1010,0,0,1010,1003,2771,0,626602,72858,0,0,0,-10,-5,395.13,400.417,19.683
+64,restore-replay,accepted,accepted,1,0,0,0,0,0,0,0,0,-4,0,0,0,0,0,0,0.835,0.722,14.641
+512,delete,http-failure,accepted,0,,,,,,,,,,,,,,,,,,
+512,delete-replay,unissued,accepted,0,,,,,,,,,,,,,,,,,,
+512,restore,unissued,accepted,0,,,,,,,,,,,,,,,,,,
+512,restore-replay,unissued,accepted,0,,,,,,,,,,,,,,,,,,
+4096,delete,http-failure,accepted,0,,,,,,,,,,,,,,,,,,
+4096,delete-replay,unissued,accepted,0,,,,,,,,,,,,,,,,,,
+4096,restore,unissued,accepted,0,,,,,,,,,,,,,,,,,,
+4096,restore-replay,unissued,accepted,0,,,,,,,,,,,,,,,,,,

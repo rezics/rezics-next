@@ -1,0 +1,7 @@
+arm,scale,logged,failed,prepared,live,setup_ms
+control,64,1,0,1,2,961.841
+control,512,1,0,1,2,589.384
+control,4096,1,0,1,2,726.934
+candidate,64,1,0,1,2,1107.762
+candidate,512,1,0,1,2,566.979
+candidate,4096,1,0,1,2,594.203

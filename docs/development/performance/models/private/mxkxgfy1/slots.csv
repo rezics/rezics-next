@@ -1,0 +1,13 @@
+arm,scale,action,state,slot,issued,status,costed,correct,accepted,observed,immediate,mirrors,receipt,clean,captureMs,elapsed,proofMs,dispatch,statements,control,catalog,plans,rows,blocks,limitations,requestBytes,responseBytes,failed,background,registry,registryRows,registryBlocks
+control,64,delete,accepted,1,1,200,1,1,1,1,1,1,1,1,526.897,536.84,184.861,1096,1081,8,7,1134,1201,4097,0,681922,86743,0,0,1,64,1
+control,64,delete-replay,accepted,1,1,200,1,1,1,1,1,1,1,1,10.419,10.892,93.504,17,10,7,0,10,18,35,0,3180,689,0,0,0,0,0
+control,64,restore,accepted,1,1,200,1,1,1,1,1,1,1,1,465.933,473.106,204.101,1092,1083,8,1,1135,1203,3773,0,675639,79506,0,0,1,64,1
+control,64,restore-replay,accepted,1,1,200,1,1,1,1,1,1,1,1,14.18,14.551,117.767,21,14,7,0,14,23,48,0,3680,861,0,0,0,0,0
+control,512,delete,http-failure,1,1,503,1,0,0,1,0,0,0,1,2002.629,2038.326,0,5303,5297,6,0,5312,9775,14389,0,3139369,361947,0,0,1,576,6
+control,512,delete-replay,unissued,1,0,0,0,0,0,0,0,0,0,0,,0,0,,,,,,,,,,,,,,,
+control,512,restore,unissued,1,0,0,0,0,0,0,0,0,0,0,,0,0,,,,,,,,,,,,,,,
+control,512,restore-replay,unissued,1,0,0,0,0,0,0,0,0,0,0,,0,0,,,,,,,,,,,,,,,
+control,4096,delete,http-failure,1,1,503,1,0,0,1,0,0,0,1,2000.922,2033.991,0,5131,5125,6,0,5125,17175,13754,0,2976593,469243,0,0,1,4672,49
+control,4096,delete-replay,unissued,1,0,0,0,0,0,0,0,0,0,0,,0,0,,,,,,,,,,,,,,,
+control,4096,restore,unissued,1,0,0,0,0,0,0,0,0,0,0,,0,0,,,,,,,,,,,,,,,
+control,4096,restore-replay,unissued,1,0,0,0,0,0,0,0,0,0,0,,0,0,,,,,,,,,,,,,,,
