@@ -287,7 +287,7 @@ export const AcknowledgedWithReadbackFailure: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.library_yearly_goal_save() }));
     await expect(await canvas.findByText(m.library_yearly_goal_saved())).toBeInTheDocument();
     await expect(canvas.queryByText(m.library_yearly_goal_uncertain())).toBeNull();
-    await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_retry() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_yearly_goal_refresh() }));
     await expect(await canvas.findByText(m.library_yearly_goal_target_revision({ revision: '1' }))).toBeInTheDocument();
   },
 };

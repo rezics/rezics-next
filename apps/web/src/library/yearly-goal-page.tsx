@@ -472,7 +472,7 @@ function YearlyGoalScreen({
                       disabled={busy}
                       onClick={() => void refreshCurrent('manual')}
                     >
-                      {m.library_selection_retry()}
+                      {m.library_yearly_goal_refresh()}
                     </Button>
                   ) : null}
                 </>
@@ -660,7 +660,7 @@ function YearlyGoalScreen({
                   className={actionClass}
                   onClick={() => void refreshCurrent('readback')}
                 >
-                  {m.library_selection_retry()}
+                  {m.library_yearly_goal_refresh()}
                 </Button>
               ) : null}
             </section>

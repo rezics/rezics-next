@@ -164,7 +164,7 @@ export function ReadingPeriod({
           </p>
           {retry ? (
             <Button type="button" variant="outline" onClick={retry}>
-              {m.library_selection_retry()}
+              {m.library_progress_retry()}
             </Button>
           ) : null}
         </div>

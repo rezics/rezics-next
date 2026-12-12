@@ -351,7 +351,7 @@ test('mounted year counts keep year-only separate, open exact buckets and remove
     expect(h.host.textContent).toContain(m.library_diary_year_unavailable());
     expect(h.host.querySelector('[data-reported-months]')).toBeNull();
     const retries = [...h.host.querySelectorAll('button')].filter(
-      (button) => button.textContent === m.library_selection_retry(),
+      (button) => button.textContent === m.library_progress_retry(),
     );
     expect(retries).toHaveLength(1);
     await h.show({ ...loaded, address: { year: 2021 } });
@@ -400,12 +400,12 @@ test('active period reads native all-time, year, month and unallocated counts wi
       expect(h.host.textContent).toContain(feedback);
       expect(h.host.querySelector('dl')).toBeNull();
       expect(h.host.textContent).toContain(m.library_diary_page_empty());
-      expect(h.host.textContent).not.toContain(m.library_selection_retry());
+      expect(h.host.textContent).not.toContain(m.library_progress_retry());
       await h.show({ ...allTimeLoad, diary: { kind } });
       expect(h.host.textContent).toContain(feedback);
       expect(h.host.textContent).toContain('9,007,199,254,740,993');
       expect(h.host.textContent).not.toContain(m.library_diary_page_empty());
-      expect(h.host.textContent).not.toContain(m.library_selection_retry());
+      expect(h.host.textContent).not.toContain(m.library_window_retry());
     }
 
     await h.navigate({ year: 2020 });
@@ -717,7 +717,7 @@ test('bucket return restores exact frontier/focus and rejects old bucket or chan
         await h.show(refused);
         expect(h.host.textContent).toContain(kind === 'closed' ? m.platform_closed_message() : m.ctxw_denied());
         expect(h.host.querySelector('ol, dl, details')).toBeNull();
-        expect(h.host.textContent).not.toContain(m.library_selection_retry());
+        expect(h.host.textContent).not.toContain(m.library_progress_retry());
         expect(h.host.textContent).not.toContain(m.library_diary_page_empty());
         expect(h.host.querySelector('li a')).toBeNull();
         await h.show(refused, 'replacement');
@@ -829,7 +829,7 @@ test('three admitted windows retain exact predecessors through a failed terminal
 
     await h.show({ ...diaryLoad(thirdAddress, null, 'native-slot'), diary: { kind: 'unavailable' } });
     expect(h.host.textContent).toContain(m.library_diary_read_unavailable());
-    await clickPageButton(h.host, m.library_selection_retry());
+    await clickPageButton(h.host, m.library_window_retry());
     expect(h.currentAddress()).toMatchObject(thirdAddress);
     await h.show(diaryLoad(thirdAddress, null, 'native-slot'));
     expect(h.host.textContent).toContain(m.library_diary_page_empty());
@@ -944,7 +944,7 @@ test('Close retries the exact failed continuation before returning', async () =>
     await h.show(diaryLoad(address, null, 'close-exact'));
     await clickPageButton(h.host, m.library_diary_return());
     expect(h.host.textContent).toContain(m.library_diary_cancel_unavailable());
-    await clickPageButton(h.host, m.library_selection_retry());
+    await clickPageButton(h.host, m.library_bulk_recovery_cancel_retry());
     expect(cancelled).toEqual(['close-exact', 'close-exact']);
     expect(assigned).toEqual([returnTo]);
   } finally {
@@ -987,7 +987,7 @@ test('late replacement cancellation cannot show stale retry state after the peri
     expect(cancelled).toEqual(['old-slot', 'new-slot']);
     expect(h.host.textContent).not.toContain(m.library_diary_cancel_unavailable());
     expect(
-      [...h.host.querySelectorAll('button')].some((item) => item.textContent === m.library_selection_retry()),
+      [...h.host.querySelectorAll('button')].some((item) => item.textContent === m.library_bulk_recovery_cancel_retry()),
     ).toBe(false);
   } finally {
     await h.close();

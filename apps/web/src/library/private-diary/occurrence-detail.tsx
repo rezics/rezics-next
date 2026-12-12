@@ -727,7 +727,7 @@ function OccurrenceControls({
         <div className="space-y-2">
           <p role="status">{m.library_occurrence_unavailable()}</p>
           <Button type="button" variant="outline" onClick={() => void query.refetch()}>
-            {m.library_selection_retry()}
+            {m.library_progress_retry()}
           </Button>
         </div>
       ) : null}

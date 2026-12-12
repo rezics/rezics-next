@@ -306,7 +306,7 @@ export function PrivateDiaryPage({
               {closing
                 ? m.library_diary_closing()
                 : activeCloseRetry
-                  ? m.library_selection_retry()
+                  ? m.library_bulk_recovery_cancel_retry()
                   : m.library_diary_return()}
             </Button>
           </div>
@@ -317,7 +317,7 @@ export function PrivateDiaryPage({
         ) : null}
         {activeReplacementRetry ? (
           <Button type="button" variant="outline" onClick={() => void retryReplacementCancellation()}>
-            {m.library_selection_retry()}
+            {m.library_bulk_recovery_cancel_retry()}
           </Button>
         ) : null}
       </header>
@@ -461,7 +461,7 @@ export function PrivateDiaryPage({
                   className="h-auto min-h-7 mt-2 max-w-full [overflow-wrap:anywhere]"
                   onClick={() => void router.invalidate()}
                 >
-                  {m.library_selection_retry()}
+                  {m.library_window_retry()}
                 </Button>
               </section>
             ) : null

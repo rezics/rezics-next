@@ -532,7 +532,7 @@ test('acknowledgement survives failed readback; explicit refresh never resends t
     expect(page.container.textContent).toContain(m.library_yearly_goal_saved());
     expect(page.container.textContent).not.toContain(m.library_yearly_goal_uncertain());
     expect(native.calls).toHaveLength(1);
-    await click(page.container, m.library_selection_retry());
+    await click(page.container, m.library_yearly_goal_refresh());
     expect(page.container.textContent).toContain(m.library_yearly_goal_target_revision({ revision: '1' }));
     expect(page.container.textContent).toContain(m.library_yearly_goal_saved());
     expect(native.calls).toHaveLength(1);

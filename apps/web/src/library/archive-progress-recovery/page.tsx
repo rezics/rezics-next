@@ -68,7 +68,7 @@ export function ArchiveProgressRecoveryPage() {
             retry((attempt) => attempt + 1);
           }}
         >
-          {m.library_archive_progress_retry()}
+          {m.library_progress_retry()}
         </Button>
       </div>
     );

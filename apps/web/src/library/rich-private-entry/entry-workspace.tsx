@@ -264,7 +264,7 @@ export function EntryWorkspace({
                   className="w-full sm:w-auto"
                   onClick={annotation.onRefreshConflict}
                 >
-                  {m.library_selection_retry()}
+                  {m.library_progress_retry()}
                 </Button>
               )}
             </div>
