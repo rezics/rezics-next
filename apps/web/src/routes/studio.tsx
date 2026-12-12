@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import * as v from 'valibot';
 import { readOwnedHostedBook } from '../studio/hosted-actions';
 import { hostedId } from '../studio/hosted-contract';
@@ -73,7 +73,7 @@ export const Route = createFileRoute('/studio')({
     deps.catalogueId
       ? readOwnedHostedBook({
           data: { catalogueId: deps.catalogueId, expectedViewer: deps.expectedViewer, locale: getLocale() },
-        })
+        }).catch(() => null)
       : Promise.resolve(null),
   head: ({ match }) => {
     const context = pageHeadContext(match.pathname);
@@ -96,8 +96,36 @@ function StudioRoute() {
   const session = useSession();
   const locale = getLocale();
 
-  if (search.catalogueId && (!book || !book.ok)) {
-    return <StudioMessage message={book?.error.message ?? m.studio_workspace_book_unavailable({}, { locale })} />;
+  if (search.catalogueId) {
+    const ended =
+      session.state === 'signed-out' ||
+      session.state === 'unavailable' ||
+      (session.state === 'signed-in' &&
+        ((search.ownerAccount && search.ownerAccount !== session.subject) ||
+          (book?.ok && book.value.viewer.accountId !== session.subject)));
+    if (ended || !book || !book.ok) {
+      const error = book && !book.ok ? book.error : null;
+      return (
+        <StudioMessage
+          message={
+            ended
+              ? m.studio_books_ended({}, { locale })
+              : (error?.message ?? m.studio_workspace_book_unavailable({}, { locale }))
+          }
+        >
+          <div className="flex flex-wrap gap-x-5">
+            {!ended && (!book || error?.kind === 'unavailable' || error?.kind === 'stale') ? (
+              <Link className="studio-skip min-h-10" to="/studio" search={search} reloadDocument>
+                {m.studio_books_retry({}, { locale })}
+              </Link>
+            ) : null}
+            <Link className="studio-skip min-h-10" to="/studio" search={{ books: '1' }} reloadDocument>
+              {m.studio_books_reopen({}, { locale })}
+            </Link>
+          </div>
+        </StudioMessage>
+      );
+    }
   }
 
   // The mounted shell and this route share the browser session read. Start it before
