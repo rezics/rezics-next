@@ -20,7 +20,7 @@ import { CrossMediaDumpFiles, crossMediaAliases } from '../../../importer/src/de
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { identitySupport } from './identity-fixture.ts';
 import { openApiObserver } from './api-observer.ts';
-import { openApiRuntime } from './api-runtime.ts';
+import { openCrossMediaRuntime } from './cross-media-fixture.ts';
 import { importVndbReleaseFidelity } from '../../../importer/src/dev-fixtures/seed/selected-import.ts';
 
 const source = 'authored-vndb-release';
@@ -59,16 +59,7 @@ async function authoredCopy(directory: string, platforms = ['win', 'mac'], title
 }
 
 test('production operator imports release platforms and media through independent review and current reads', async () => {
-  const previous = process.env.TMPDIR;
-  const runtime = await (async () => {
-    process.env.TMPDIR = tmpdir();
-    try {
-      return await openApiRuntime({ batchRecords: 8, maxFields: 64, maxRecordBytes: 65536 });
-    } finally {
-      if (previous === undefined) delete process.env.TMPDIR;
-      else process.env.TMPDIR = previous;
-    }
-  })();
+  const runtime = await openCrossMediaRuntime();
   const directory = await mkdtemp(join(tmpdir(), 'vndb-release-platforms-native-'));
   try {
     expect(
