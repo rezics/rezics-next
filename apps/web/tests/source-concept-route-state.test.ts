@@ -36,7 +36,7 @@ const visit: ConceptVisitDescriptor = {
 };
 
 test('the mounted route resumes descendants and clears filters without resurrecting saved works', async () => {
-  const { Route } = await import('../src/routes/subjects/$id_.$slug.concepts');
+  const { Route } = await import('../src/routes/subjects/$id_.$slug_.concepts');
   const validate = Route.options.validateSearch as (search: Record<string, unknown>) => Record<string, unknown>;
   const initial = validate({ conceptVisit: encodeConceptVisitDescriptor(visit) });
   const selected = conceptWorksRouteFor(initial, visit);

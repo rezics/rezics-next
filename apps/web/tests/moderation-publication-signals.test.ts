@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import {
-  boardPublicationSignalsHref,
+  publicationSignalsHref,
   decodePublicationSignalReview,
   decodePublicationSignalsPage,
   publicationSignalsReadKey,
@@ -14,10 +14,10 @@ import {
 import { QueryClient } from '@tanstack/react-query';
 import { privateReaderFingerprint } from '../src/moderation/private-reader-origin';
 
-const boardId = '0192f3a0-6c1e-7b2a-9d4e-000000000100';
+const placeId = '0192f3a0-6c1e-7b2a-9d4e-000000000100';
 const row = {
   id: '0192f3a0-6c1e-7b2a-9d4e-000000000104',
-  boardId,
+  placeId,
   postId: '0192f3a0-6c1e-7b2a-9d4e-000000000101',
   revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000102',
   threadId: '0192f3a0-6c1e-7b2a-9d4e-000000000103',
@@ -31,7 +31,7 @@ const pending = { state: 'pending' as const, viewer: { markReviewed: 'permitted'
 const reviewedAt = '2026-11-24T14:36:00.000Z';
 
 test('a native page keeps sparse continuation and cannot disclose mixed or duplicate rows', () => {
-  expect(decodePublicationSignalsPage({ ...pending, items: [], nextCursor: 'opaque' }, { boardId })).toEqual({
+  expect(decodePublicationSignalsPage({ ...pending, items: [], nextCursor: 'opaque' }, { placeId })).toEqual({
     state: 'ready',
     queue: 'pending',
     viewer: pending.viewer,
@@ -39,7 +39,7 @@ test('a native page keeps sparse continuation and cannot disclose mixed or dupli
     nextCursor: 'opaque',
   });
   const failures = [
-    { items: [{ ...row, boardId: row.postId }], nextCursor: null },
+    { items: [{ ...row, placeId: row.postId }], nextCursor: null },
     { items: [row, row], nextCursor: null },
     { items: [row], nextCursor: 'opaque' },
     { items: [{ ...row, threshold: 0 }], nextCursor: null },
@@ -47,7 +47,7 @@ test('a native page keeps sparse continuation and cannot disclose mixed or dupli
     { items: [{ ...row, reviewedAt }], nextCursor: null },
   ];
   for (const value of failures)
-    expect(decodePublicationSignalsPage({ ...pending, ...value }, { boardId, cursor: 'opaque' })).toEqual({
+    expect(decodePublicationSignalsPage({ ...pending, ...value }, { placeId, cursor: 'opaque' })).toEqual({
       state: 'unavailable',
     });
 });
@@ -64,7 +64,7 @@ test('reviewed reads keep their exact frontier and native read-only advice', asy
       return Response.json({ state: 'reviewed', items: [{ ...row, reviewedAt }], nextCursor: null, viewer });
     },
   });
-  const input = { boardId, state: 'reviewed' as const, cursor };
+  const input = { placeId, state: 'reviewed' as const, cursor };
   expect(
     await readNativePublicationSignals(client, 'Bearer review-fixture', input, new AbortController().signal),
   ).toEqual({
@@ -77,9 +77,9 @@ test('reviewed reads keep their exact frontier and native read-only advice', asy
   expect(decodePublicationSignalsPage({ ...pending, items: [], nextCursor: null }, input)).toEqual({
     state: 'unavailable',
   });
-  expect(publicationSignalsReadKey(input)).not.toBe(publicationSignalsReadKey({ boardId, cursor }));
+  expect(publicationSignalsReadKey(input)).not.toBe(publicationSignalsReadKey({ placeId, cursor }));
   expect(
-    new URL(boardPublicationSignalsHref(boardId, cursor, 'reviewed'), 'https://site.invalid').searchParams,
+    new URL(publicationSignalsHref(placeId, cursor, 'reviewed'), 'https://site.invalid').searchParams,
   ).toEqual(new URLSearchParams({ state: 'reviewed', cursor }));
 });
 
@@ -90,8 +90,9 @@ test('one private exact native GET preserves an opaque cursor and strips unknown
     requests++;
     const request = new Request(input, init);
     const url = new URL(request.url);
-    expect(url.pathname).toBe(`/v1/audiences/${boardId}/moderation/publicationSignals`);
+    expect(url.pathname).toBe(`/v1/publication-places/${placeId}/moderation/publicationSignals`);
     expect(url.searchParams.get('cursor')).toBe(cursor);
+    expect(url.searchParams.get('kind')).toBe('discussion');
     expect(url.searchParams.get('limit')).toBeNull();
     expect(request.method).toBe('GET');
     expect(request.cache).toBe('no-store');
@@ -120,7 +121,7 @@ test('one private exact native GET preserves an opaque cursor and strips unknown
     createKernelClient('https://kernel.invalid', { fetch: fetcher }),
     'Bearer review-fixture',
     {
-      boardId,
+      placeId,
       cursor,
     },
     new AbortController().signal,
@@ -144,23 +145,24 @@ test('one private exact native GET preserves an opaque cursor and strips unknown
     nextCursor: null,
   });
   expect(requests).toBe(1);
-  expect(new URL(boardPublicationSignalsHref(boardId, cursor), 'https://site.invalid').searchParams.get('cursor')).toBe(
-    cursor,
-  );
+  const url = new URL(publicationSignalsHref(placeId, cursor), 'https://site.invalid');
+  expect(url.pathname).toBe(`/moderation/publication-signals/${placeId}`);
+  expect(url.searchParams.get('cursor')).toBe(cursor);
 });
 
-test('the installed command keeps the exact board, signal, receipt and replay key', async () => {
+test('the installed command keeps the exact place, signal, receipt and replay key', async () => {
   const signalId = row.id;
   const idempotencyKey = '57b14988-cf11-4533-9876-4a520b250114';
-  const input = { boardId, signalId, idempotencyKey };
-  const receipt = { boardId, signalId, reviewedAt };
+  const input = { placeId, publicationKind: 'review' as const, signalId, idempotencyKey };
+  const receipt = { placeId, signalId, reviewedAt };
   let count = 0;
   const client = createKernelClient('https://kernel.invalid', {
     fetch: async (requestInput, init) => {
       const request = new Request(requestInput, init);
       expect(new URL(request.url).pathname).toBe(
-        `/v1/audiences/${boardId}/moderation/publicationSignals/${signalId}:markReviewed`,
+        `/v1/publication-places/${placeId}/moderation/publicationSignals/${signalId}:markReviewed`,
       );
+      expect(new URL(request.url).searchParams.get('kind')).toBe('review');
       expect(request.method).toBe('POST');
       expect(request.headers.get('authorization')).toBe('Bearer review-fixture');
       expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
@@ -175,6 +177,7 @@ test('the installed command keeps the exact board, signal, receipt and replay ke
   expect(await send()).toEqual({ state: 'uncertain' });
   expect(await send()).toEqual({ state: 'forbidden' });
   expect(await send()).toEqual({ state: 'reviewed', receipt });
+  expect(decodePublicationSignalReview({ ...receipt, placeId: row.postId }, input)).toEqual({ state: 'uncertain' });
   expect(decodePublicationSignalReview({ ...receipt, signalId: row.postId }, input)).toEqual({ state: 'uncertain' });
   expect(decodePublicationSignalReview({ ...receipt, reviewedAt: 'yesterday' }, input)).toEqual({ state: 'uncertain' });
 });
@@ -185,7 +188,7 @@ test('a denied native response does not publish response evidence', async () => 
       fetch: async () => Response.json({ items: [row], nextCursor: 'opaque' }, { status: 404 }),
     }),
     'Bearer review-fixture',
-    { boardId },
+    { placeId },
     new AbortController().signal,
   );
   expect(result).toEqual({ state: 'denied' });
@@ -198,7 +201,7 @@ test('account replacement during preparation retires the old signal rows', async
     subject: 'moderator',
     csrfFingerprint: await privateReaderFingerprint('original'),
   };
-  const result = await preparePublicationSignalsRead(client, { boardId }, new AbortController().signal, async () => {
+  const result = await preparePublicationSignalsRead(client, { placeId }, new AbortController().signal, async () => {
     client.setQueryData(['session'], { state: 'signed-in', subject: 'another-moderator', csrfToken: 'replacement' });
     return {
       readerOrigin: firstOrigin,

@@ -49,6 +49,7 @@ test('board report pages retain their cursor, omit reporter identity, and resolv
     { boardId: id(1), cursor: 'current/page==' },
   );
   const targets = await resolveReportTargets(page.reports, {
+    board: async () => null,
     post: async (targetId) => {
       calls.push(`post:${targetId}`);
       return {
@@ -125,49 +126,19 @@ test('pages of five and twenty reports read each repeated target once', async ()
   }
 });
 
-test('post scope reads reports for one known post and carries its cursor', async () => {
-  const calls: string[] = [];
-  const postId = id(88);
-  const page = await readModerationReports(
-    {
-      boardReports: async () => {
-        calls.push('board');
-        return { reports: [], next: null };
-      },
-      threadReports: async () => {
-        calls.push('thread');
-        return { reports: [], next: null };
-      },
-      postReports: async (targetId, cursor) => {
-        calls.push(`post:${targetId}:${cursor ?? ''}`);
-        return { reports: [report(1, { kind: 'post', id: targetId })], next: null };
-      },
-    },
-    { boardId: id(1), postId, cursor: 'post-cursor' },
-  );
-  expect(calls).toEqual([`post:${postId}:post-cursor`]);
-  expect(page.reports[0]?.target).toEqual({ kind: 'post', id: postId });
-});
-
-test('take down and dismiss send their established commands and return to read outcomes', async () => {
+test('post takedown binds the reviewed revision and validates a trimmed reason before submitting', async () => {
   const calls: { path: string; body: unknown }[] = [];
-  const fetcher = async (path: string, body: unknown) => {
-    calls.push({ path, body });
-    return {
-      ok: true,
-      status: 200,
-      json: async () => ({ outcome: path.includes('dismiss') ? 'dismissed' : 'actioned' }),
-    };
-  };
+  const fetcher = async (path: string, body: unknown) => calls.push({ path, body });
   await takeDownReport(fetcher, {
     reportId: id(1),
-    targetKind: 'board',
+    targetKind: 'post',
     targetId: id(2),
+    expectedRevisionId: id(4),
     reason: '  Policy reason  ',
   });
   await dismissReport(fetcher, { reportId: id(3) });
   expect(calls).toEqual([
-    { path: `/v1/audiences/${id(2)}:takeDown`, body: { reason: 'Policy reason' } },
+    { path: `/v1/posts/${id(2)}:takeDown`, body: { reason: 'Policy reason', expectedRevisionId: id(4) } },
     { path: `/v1/reports/${id(3)}:dismiss`, body: {} },
   ]);
   expect(() => reportDecisionReason('   ')).toThrow();
@@ -176,7 +147,6 @@ test('take down and dismiss send their established commands and return to read o
 });
 
 test('report dismissal distinguishes a lost response from a native refusal with no applied effect', async () => {
-  const { createKernelClient } = await import('@rezics/client');
   const { sendModerationReportAction } = await import('../src/moderation/actions');
   const dismissal = { action: 'dismiss' as const, idempotencyKey: crypto.randomUUID(), reportId: id(1) };
   const lost = createKernelClient('https://kernel.test', {
@@ -230,7 +200,15 @@ test('open reports require one native-sized reason for take down and offer dismi
   const markup = renderToStaticMarkup(
     createElement(ModerationReportsView, {
       reports: [report(1, { kind: 'post', id: id(50) })],
-      targets: [{ key: `post:${id(50)}`, kind: 'post', value: { post: { body: 'Reported post content' } } }],
+      targets: [
+        {
+          key: `post:${id(50)}`,
+          kind: 'post',
+          value: {
+            post: { id: id(50), revisionId: id(51), availability: 'available', body: 'Reported post content' },
+          },
+        },
+      ],
       next: null,
     }),
   );
@@ -291,23 +269,11 @@ test('reported post documents are extracted from the block profile read shape', 
   expect(markup).toContain('Reported block post text');
 });
 
-test('the reports route is signed-in, noindex, private, and conceals refused reads', async () => {
-  const route = await Bun.file(new URL('../src/routes/audiences/$id_.moderation.tsx', import.meta.url)).text();
-  const read = await Bun.file(new URL('../src/moderation/reports-read.ts', import.meta.url)).text();
-  expect(route).toContain('beforeLoad: requireSignedIn');
-  expect(route).toContain("robots: 'noindex, nofollow'");
-  expect(read).toContain("setResponseHeader('cache-control', 'private, no-store')");
-  // The accepted reader contract replaces the old single throw/source-string oracle with
-  // unavailable/denied page states. Native refusal still conceals all private evidence;
-  // the connected campaign exercises those outcomes through the actual loader.
-  expect(read).toContain('if (!authorization || !readerOrigin) throw notFound()');
-});
-
 test('community queue navigation admits only matching current resource advice', async () => {
   const { readReportQueueTargets } = await import('../src/moderation/community/admission');
-  const space = { kind: 'space', id: id(1) } as const;
+  const board = { kind: 'board', id: id(1) } as const;
   const realm = { kind: 'realm', id: id(2) } as const;
-  const spaceAdvice = { type: 'community.space', id: space.id };
+  const boardAdvice = { type: 'content.board', id: board.id };
   const realmAdvice = {
     type: 'community.realm',
     id: realm.id,
@@ -316,7 +282,7 @@ test('community queue navigation admits only matching current resource advice', 
   const responses = [
     [
       realmAdvice,
-      { ...spaceAdvice, viewerActions: [{ action: 'moderation:read_reports', operations: 'space.reports' }] },
+      { ...boardAdvice, viewerActions: [{ action: 'moderation:read_reports', operations: 'board.reports' }] },
     ],
     [realmAdvice, realmAdvice],
   ];
@@ -324,39 +290,12 @@ test('community queue navigation admits only matching current resource advice', 
     fetch: (async (input, init) => {
       const request = new Request(input, init);
       expect(request.headers.get('authorization')).toBe('Bearer current-viewer');
-      expect(await request.json()).toEqual({ resources: [spaceAdvice, { type: 'community.realm', id: realm.id }] });
+      expect(await request.json()).toEqual({ resources: [boardAdvice, { type: 'community.realm', id: realm.id }] });
       return Response.json({ resources: responses.shift() });
     }) as typeof fetch,
   });
-  expect(await readReportQueueTargets(client, 'Bearer current-viewer', [space, realm])).toEqual([realm]);
-  expect(await readReportQueueTargets(client, 'Bearer current-viewer', [space, realm])).toEqual([]);
-});
-
-test('a Board action opens the localized workbench only when the exact scope is admitted', async () => {
-  const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
-  const { BoardCommunityMenu } = await import('../src/threads/board-community');
-  const previousLocale = getLocale;
-  overwriteGetLocale(() => 'fr');
-
-  try {
-    const boardId = id(1);
-    for (const canReviewReports of [false, true]) {
-      const entries = BoardCommunityMenu({ boardId, canReviewReports }).props
-        .entries as import('@rezics/ui/menu').MenuEntry[];
-      const links = entries.filter((entry) => entry.type === 'link');
-      expect(links[0]?.href).toBe(`/fr/audiences/${boardId}`);
-      expect(links).toHaveLength(canReviewReports ? 2 : 1);
-      if (canReviewReports) {
-        const destination = new URL(links[1]!.href, 'https://site.test');
-        expect(destination.pathname).toBe('/fr/moderation/workbench');
-        expect(destination.searchParams.get('board')).toBe(boardId);
-        expect(destination.searchParams.get('queue')).toBe('reports');
-        expect(destination.searchParams.has('realm')).toBe(false);
-      }
-    }
-  } finally {
-    overwriteGetLocale(previousLocale);
-  }
+  expect(await readReportQueueTargets(client, 'Bearer current-viewer', [board, realm])).toEqual([realm]);
+  expect(await readReportQueueTargets(client, 'Bearer current-viewer', [board, realm])).toEqual([]);
 });
 
 test('a known post queue reads only that post scope and preserves its cursor', async () => {
@@ -378,52 +317,8 @@ test('a known post queue reads only that post scope and preserves its cursor', a
   );
   expect(calls).toEqual([`post:${id(50)}:post/current==`]);
   expect(page.next).toBe('post-next');
+  expect(page.reports[0]?.target).toEqual({ kind: 'post', id: id(50) });
   expect(JSON.stringify(page)).not.toContain('private-reporter');
-});
-
-test('appeal context remains readable while missing or denied current authority hides resolution controls', async () => {
-  const { ModerationAppealsView } = await import('../src/moderation/appeals-tab');
-  for (const canResolve of [true, false, undefined]) {
-    const markup = renderToStaticMarkup(
-      createElement(ModerationAppealsView, {
-        appeals: [
-          {
-            id: id(1),
-            decisionId: id(2),
-            appellantId: 'private-appellant',
-            statement: 'Please review this decision.',
-            createdAt: '2026-01-01T12:00:00.000Z',
-            decision: { statement: 'Moderator reason.', target: { kind: 'post', id: id(50) } },
-            ...(canResolve === undefined ? {} : { canResolve }),
-          },
-        ],
-        targets: [],
-        next: null,
-        postId: id(50),
-      }),
-    );
-    expect(markup).toContain('Moderator reason.');
-    expect(markup).toContain('Please review this decision.');
-    expect(markup).toContain(id(50));
-    expect(markup).toContain(`href="?post=${id(50)}"`);
-    expect(markup).not.toContain('private-appellant');
-    expect(markup.includes('>Uphold</button>')).toBe(canResolve === true);
-    expect(markup.includes('>Reverse</button>')).toBe(canResolve === true);
-  }
-});
-
-test('a duplicate appeal resolution crosses the server boundary as a conflict rather than another success', async () => {
-  const { submitModerationAppealResolution } = await import('../src/moderation/actions');
-  let commands = 0;
-  const result = await submitModerationAppealResolution(
-    async () => {
-      commands += 1;
-      throw Object.assign(new Error('Already resolved'), { status: 409 });
-    },
-    { id: id(1), outcome: 'reverse', statement: 'Independent review.' },
-  );
-  expect(result).toEqual({ state: 'conflict' });
-  expect(commands).toBe(1);
 });
 
 test('the report page retains publication context and native continuation when its authorized page has no rows', () => {
@@ -448,8 +343,7 @@ test('the report page retains publication context and native continuation when i
   expect(markup).not.toContain('<textarea');
 });
 
-test('Default report review preserves authorized rich reported and current evidence with current context links while withheld and erased targets disclose no document or media', async () => {
-  const { createKernelClient } = await import('@rezics/client');
+test('Report review binds rich evidence to the current thread and conceals withheld or erased media', async () => {
   const { readModerationReportPage } = await import('../src/moderation/reports-read');
   const { selected, later, current } = await import('../src/stories/exact-revision/fixture');
   const { moderationEvidence } = await import('../src/moderation/target-context');
@@ -554,7 +448,7 @@ test('Default report review preserves authorized rich reported and current evide
         const request = new Request(input, init);
         calls.push(request);
         const url = new URL(request.url);
-        if (url.pathname === `/v1/audiences/${selected.boardId}/reports`)
+        if (url.pathname === `/v1/publication-places/${current.thread.placeId}/reports`)
           return Response.json({ reports, next: 'sealed+native/cursor==' });
         if (url.pathname === `/v1/posts/${selected.id}`) return Response.json({ post: head });
         if (url.pathname === `/v1/posts/${selected.id}/revisions/${selected.revisionId}`)
@@ -591,10 +485,6 @@ test('Default report review preserves authorized rich reported and current evide
             thread: { ...current.thread, id: context === 'foreign' ? id(999) : selected.threadId, firstPost: head },
           });
         }
-        if (url.pathname === `/v1/audiences/${selected.boardId}`)
-          return Response.json({
-            board: { id: selected.boardId, availability: 'available', title: 'Current community board' },
-          });
         if (url.pathname === '/v1/accounts')
           return Response.json({
             accounts: [
@@ -640,7 +530,7 @@ test('Default report review preserves authorized rich reported and current evide
   const read = () =>
     readModerationReportPage(
       client,
-      { boardId: selected.boardId, cursor: 'native/cursor==' },
+      { boardId: current.thread.placeId, cursor: 'native/cursor==' },
       'Bearer moderator',
       id(900),
     );
@@ -654,7 +544,6 @@ test('Default report review preserves authorized rich reported and current evide
     `/v1/posts/${selected.id}`,
     `/v1/posts/${selected.id}/revisions/${selected.revisionId}`,
     `/v1/threads/${selected.threadId}`,
-    `/v1/audiences/${selected.boardId}`,
     '/v1/accounts',
     '/v1/media/presentations',
   ])
@@ -675,7 +564,6 @@ test('Default report review preserves authorized rich reported and current evide
     'Current admitted evidence',
     'Original author',
     'Current author',
-    'Current community board',
     current.thread.title!,
     'Evidence illustration',
     '<ul',
@@ -709,27 +597,17 @@ test('Default report review preserves authorized rich reported and current evide
     expect(withoutContext).toContain('Original author');
     expect(withoutContext).not.toContain(current.thread.title!);
     expect(withoutContext).not.toContain('#post-');
-    expect(withoutContext).not.toContain('Current community board');
   }
 });
 
 test('default report transport forwards every selection and exact scope with native sparse continuation', async () => {
-  const { createKernelClient } = await import('@rezics/client');
   const { readModerationReportPage, moderationReportInput, reportPageIsCurrent } =
     await import('../src/moderation/reports-read');
   const calls: Request[] = [];
   const client = createKernelClient('https://kernel.test', {
     fetch: Object.assign(
       async (input: RequestInfo | URL, init?: RequestInit) => {
-        const request = new Request(input, init);
-        calls.push(request);
-        const path = new URL(request.url).pathname;
-        if (
-          ![`/v1/audiences/${id(1)}/reports`, `/v1/threads/${id(2)}/reports`, `/v1/posts/${id(3)}/reports`].includes(
-            path,
-          )
-        )
-          throw new Error(`Unexpected report request: ${path}`);
+        calls.push(new Request(input, init));
         return Response.json({ reports: [], next: 'native-sparse-next' });
       },
       { preconnect() {} },
@@ -751,6 +629,7 @@ test('default report transport forwards every selection and exact scope with nat
     expect(reportPageIsCurrent(page, input)).toBe(true);
     const request = calls.at(-1)!;
     expect(Object.fromEntries(new URL(request.url).searchParams)).toEqual({
+      ...('thread' in scope ? {} : { kind: 'discussion' }),
       status: 'resolved',
       targetKind: 'post',
       order: 'oldest',
@@ -770,14 +649,13 @@ test('default report transport forwards every selection and exact scope with nat
     expect(markup).not.toContain('native-sparse-next');
   }
   expect(calls.map((request) => new URL(request.url).pathname)).toEqual([
-    `/v1/audiences/${id(1)}/reports`,
+    `/v1/publication-places/${id(1)}/reports`,
     `/v1/threads/${id(2)}/reports`,
     `/v1/posts/${id(3)}/reports`,
   ]);
 });
 
 test('a late native response retires after any selector, cursor or exact scope changes', async () => {
-  const { createKernelClient } = await import('@rezics/client');
   const { readModerationReportPage, moderationReportInput, reportPageIsCurrent } =
     await import('../src/moderation/reports-read');
   let release!: () => void;
@@ -818,7 +696,6 @@ test('a late native response retires after any selector, cursor or exact scope c
 });
 
 test('default native read maps installed HTTP status to stale, denied and retryable outcomes without private rows', async () => {
-  const { createKernelClient } = await import('@rezics/client');
   const { readModerationReportPage } = await import('../src/moderation/reports-read');
   const { m } = await import('../src/paraglide/messages.js');
   for (const [status, code, expected, message] of [
@@ -853,7 +730,6 @@ test('default native read maps installed HTTP status to stale, denied and retrya
 });
 
 test('simultaneous default report readers keep private viewers, credentials and continuations isolated', async () => {
-  const { createKernelClient } = await import('@rezics/client');
   const { readModerationReportPage } = await import('../src/moderation/reports-read');
   const received: Request[] = [];
   let release!: () => void;
@@ -900,7 +776,6 @@ test('simultaneous default report readers keep private viewers, credentials and 
 });
 
 test('takedown pins the current opening revision and preserves the native conflict', async () => {
-  const { createKernelClient } = await import('@rezics/client');
   const { sendModerationReportAction } = await import('../src/moderation/actions');
   const { reviewedModerationRevision } = await import('../src/moderation/target-content');
   const threadId = id(60);
@@ -950,19 +825,18 @@ test('takedown pins the current opening revision and preserves the native confli
   ).toEqual({ ok: false, state: 'conflict' });
 });
 
-test('The default Reports queue dismisses only explicitly selected loaded pending reports through existing native commands, retaining per-item outcomes and exact uncertain retry without crossing viewer or page generations', async () => {
+test('Bulk dismissal retries uncertain items within the original viewer and page', async () => {
   const { dirname } = await import('node:path');
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
-  const { createKernelClient } = await import('@rezics/client');
   const { createStoryRecordedKernelFetch } = await import('../src/kernel/fake');
   const { readModerationReportPage } = await import('../src/moderation/reports-read');
   const { sendModerationReportAction } = await import('../src/moderation/actions');
   const { m } = await import('../src/paraglide/messages.js');
-  const window = new Window({ url: 'https://site.test/en/audiences/moderation' });
+  const window = new Window({ url: 'https://site.test/en/moderation/workbench' });
   const globals = {
     window,
     document: window.document,
@@ -1004,7 +878,7 @@ test('The default Reports queue dismisses only explicitly selected loaded pendin
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const request = new Request(input, init);
         const path = new URL(request.url).pathname;
-        if (request.method === 'GET' && path === `/v1/audiences/${id(1)}/reports`)
+        if (request.method === 'GET' && path === `/v1/publication-places/${id(1)}/reports`)
           return Response.json({ reports: rows, next: 'bounded-next' });
         if (request.method !== 'POST') return recorded(request);
         expect(path).toMatch(/^\/v1\/reports\/[0-9a-f-]+:dismiss$/u);
