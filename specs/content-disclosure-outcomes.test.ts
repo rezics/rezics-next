@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, setDefaultTimeout, test } from 'bun:test
 import { randomUUID } from 'node:crypto';
 import { isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import type { Board, Content, ContentDisclosureDriver, Persona, Reply, Target } from './content-disclosure-driver';
+import type { Content, ContentDisclosureDriver, Persona, Place, Reply } from './content-disclosure-driver';
 
 setDefaultTimeout(30_000);
 let driver: ContentDisclosureDriver | undefined;
@@ -41,10 +41,16 @@ async function ok<T>(reply: Reply<T>): Promise<T> {
 }
 async function problem(
   reply: Reply<unknown>,
-  code: 'not_found' | 'invalid_request' | 'forbidden' | 'idempotency_conflict',
+  code: 'not_found' | 'invalid_cursor' | 'invalid_request' | 'forbidden' | 'idempotency_conflict',
   write = code === 'forbidden' || code === 'idempotency_conflict',
 ) {
-  const status = { not_found: 404, invalid_request: 400, forbidden: 403, idempotency_conflict: 422 }[code];
+  const status = {
+    not_found: 404,
+    invalid_cursor: 400,
+    invalid_request: 400,
+    forbidden: 403,
+    idempotency_conflict: 422,
+  }[code];
   expect(reply.response.status).toBe(status);
   expect(reply.response.headers.get('content-type')).toContain('application/problem+json');
   expect(reply.value).toBeUndefined();
@@ -74,29 +80,29 @@ async function denied(reply: Reply<unknown>, secrets: string[] = [], read = fals
   for (const secret of secrets) expect(await wire(reply)).not.toContain(secret);
 }
 async function fixture(body = 'disclosure-public-text') {
-  const board = await d().board();
-  const thread = await d().publish({ board, body, missingSemanticSubject: true });
-  expect(thread.partition).not.toBe(board.partition);
+  const place = await d().place();
+  const thread = await d().publish({ place, body, missingSemanticSubject: true });
+  expect(place.realmId).not.toBe(place.policyId);
+  expect(thread.partition).not.toBe(place.partition);
   await d().projection('drain');
-  return { board, thread };
+  return { place, thread };
 }
-async function listed(persona: Persona, board: Target) {
-  return ok(await d().list(persona, board, { limit: 10 }));
+async function listed(persona: Persona, place: Place) {
+  return ok(await d().list(persona, place, { limit: 10 }));
 }
-async function hidden(persona: Persona, target: Board | Content) {
+async function hidden(persona: Persona, target: Content) {
   const missing = d().missing(target.kind);
   expect(await problem(await d().read(persona, target), 'not_found')).toEqual(
     await problem(await d().read(persona, missing), 'not_found'),
   );
-  if (target.kind === 'board') return;
   expect(await problem(await d().read(persona, target, target.revision.id), 'not_found')).toEqual(
     await problem(await d().read(persona, missing, target.revision.id), 'not_found'),
   );
 }
 
 test('unknown and hidden thread post and exact revisions have indistinguishable not found problems', async () => {
-  const { board, thread } = await fixture();
-  const post = await d().publish({ board, thread, body: 'history-secret-post' });
+  const { place, thread } = await fixture();
+  const post = await d().publish({ place, thread, body: 'history-secret-post' });
   for (const target of [post, thread]) {
     await ok(await d().read('anonymous', target, target.revision.id));
     const unknownRevision = await problem(await d().read('anonymous', target, d().missing('post').id), 'not_found');
@@ -110,26 +116,26 @@ test('unknown and hidden thread post and exact revisions have indistinguishable 
   }
 });
 
-test('board keyset ordering breaks ties and newer inserts do not repeat prior items', async () => {
-  const board = await d().board();
+test('place keyset ordering breaks ties and newer inserts do not repeat prior items', async () => {
+  const place = await d().place();
   const threads: Content[] = [];
   for (let i = 0; i < 5; i++)
-    threads.push(await d().publish({ board, body: `ordered-${i}`, createdAt: '2026-01-01T00:00:00Z' }));
+    threads.push(await d().publish({ place, body: `ordered-${i}`, createdAt: '2026-01-01T00:00:00Z' }));
   await d().projection('drain');
   const expected = threads
     .map((t) => t.id)
     .sort()
     .reverse();
-  const first = await ok(await d().list('anonymous', board, { limit: 2, sort: 'newest' }));
+  const first = await ok(await d().list('anonymous', place, { limit: 2, sort: 'newest' }));
   expect(first.items.map((t) => t.id)).toEqual(expected.slice(0, 2));
   expect(first.next).toBeTruthy();
-  expect((await ok(await d().list('anonymous', board, { limit: 2, sort: 'newest' }))).items).toEqual(first.items);
-  await d().publish({ board, body: 'newer-between-pages', createdAt: '2026-01-02T00:00:00Z' });
+  expect((await ok(await d().list('anonymous', place, { limit: 2, sort: 'newest' }))).items).toEqual(first.items);
+  await d().publish({ place, body: 'newer-between-pages', createdAt: '2026-01-02T00:00:00Z' });
   await d().projection('drain');
   const seen = first.items.map((t) => t.id);
   let cursor = first.next;
   for (let page = 0; cursor && page < 4; page++) {
-    const next = await ok(await d().list('anonymous', board, { limit: 2, cursor, sort: 'newest' }));
+    const next = await ok(await d().list('anonymous', place, { limit: 2, cursor, sort: 'newest' }));
     seen.push(...next.items.map((t) => t.id));
     cursor = next.next;
   }
@@ -138,18 +144,18 @@ test('board keyset ordering breaks ties and newer inserts do not repeat prior it
   expect(new Set(seen).size).toBe(seen.length);
 });
 
-test('stale board candidates obey current protected thread Access and missing semantic subjects do not block content', async () => {
-  const { board, thread } = await fixture();
-  expect((await listed('anonymous', board)).items.map((t) => t.id)).toContain(thread.id);
+test('stale place candidates obey current protected thread Access and missing semantic subjects do not block content', async () => {
+  const { place, thread } = await fixture();
+  expect((await listed('anonymous', place)).items.map((t) => t.id)).toContain(thread.id);
   expect((await ok(await d().read('anonymous', thread))).revision.body).toBe(thread.revision.body);
   await d().projection('pause');
   await d().protect(thread);
   for (const persona of ['anonymous', 'unrelated'] as const) {
-    expect((await listed(persona, board)).items).toEqual([]);
+    expect((await listed(persona, place)).items).toEqual([]);
     await hidden(persona, thread);
   }
   await d().grantRead('moderator', thread);
-  expect((await listed('moderator', board)).items.map((t) => t.id)).toContain(thread.id);
+  expect((await listed('moderator', place)).items.map((t) => t.id)).toContain(thread.id);
   expect((await ok(await d().read('moderator', thread))).id).toBe(thread.id);
   await d().revokeCreatorReadAuthority(thread);
   // Authorship alone cannot replace a protected read grant.
@@ -158,31 +164,38 @@ test('stale board candidates obey current protected thread Access and missing se
   expect((await ok(await d().read('author', thread))).id).toBe(thread.id);
 });
 
-test('stale descendants obey protected and taken down parent board at board detail and exact history APIs', async () => {
-  const { board, thread } = await fixture('board-parent-secret');
-  await d().projection('pause');
-  await d().protect(board);
-  await d().grantRead('moderator', board);
-  await d().grantRead('moderator', thread);
-  expect((await listed('moderator', board)).items.map((t) => t.id)).toContain(thread.id);
-  for (const persona of ['anonymous', 'unrelated'] as const) {
-    await hidden(persona, board);
+test('stale descendants obey Realm protection, removal and restoration at detail, listing and history', async () => {
+  const { place, thread } = await fixture('place-parent-secret');
+  const missing = { realmId: d().missingRealmId() };
+  async function concealed(persona: Persona) {
+    expect(await problem(await d().readPlace(persona, place.realmId), 'not_found')).toEqual(
+      await problem(await d().readPlace(persona, missing.realmId), 'not_found'),
+    );
     await hidden(persona, thread);
-    expect(await problem(await d().list(persona, board, { limit: 10 }), 'not_found')).toEqual(
-      await problem(await d().list(persona, d().missing('board'), { limit: 10 }), 'not_found'),
+    expect(await problem(await d().list(persona, place, { limit: 10 }), 'not_found')).toEqual(
+      await problem(await d().list(persona, missing, { limit: 10 }), 'not_found'),
     );
   }
-  await ok(await d().takedown('moderator', board, 'board-takedown'));
-  for (const persona of ['anonymous', 'unrelated'] as const) {
-    await hidden(persona, thread);
-    await problem(await d().list(persona, board, { limit: 10 }), 'not_found');
-  }
+  await d().projection('pause');
+  await d().protectPlace(place);
+  await d().grantRead('moderator', thread);
+  await concealed('moderator');
+  await d().setPlaceRead('moderator', place, 'grant');
+  expect(await ok(await d().readPlace('moderator', place.realmId))).toEqual({ realmId: place.realmId });
+  expect((await listed('moderator', place)).items.map((t) => t.id)).toContain(thread.id);
+  for (const persona of ['anonymous', 'unrelated'] as const) await concealed(persona);
+  await d().changePlace(place, 'removal');
+  for (const persona of ['anonymous', 'unrelated', 'moderator'] as const) await concealed(persona);
+  await d().changePlace(place, 'restoration');
+  expect((await listed('moderator', place)).items.map((t) => t.id)).toContain(thread.id);
+  expect((await ok(await d().read('moderator', thread, thread.revision.id))).revision).toEqual(thread.revision);
+  await concealed('anonymous');
 });
 
 test('nested replies cannot bypass protected or taken down containing post chains', async () => {
-  const { board, thread } = await fixture();
-  const parent = await d().publish({ board, thread, body: 'parent-secret' });
-  const reply = await d().publish({ board, thread, parent, body: 'nested-secret' });
+  const { place, thread } = await fixture();
+  const parent = await d().publish({ place, thread, body: 'parent-secret' });
+  const reply = await d().publish({ place, thread, parent, body: 'nested-secret' });
   await ok(await d().read('anonymous', reply));
   await d().protect(parent);
   for (const persona of ['anonymous', 'unrelated'] as const) await hidden(persona, reply);
@@ -197,15 +210,16 @@ test('nested replies cannot bypass protected or taken down containing post chain
   for (const persona of ['anonymous', 'unrelated'] as const) await hidden(persona, reply);
 });
 
-test('missing or unavailable container evidence fails closed despite stale visible candidates', async () => {
-  for (const failure of ['missing', 'unavailable'] as const) {
-    const { board, thread } = await fixture(`evidence-${failure}`);
+test('removed or unavailable container evidence fails closed despite stale visible candidates', async () => {
+  for (const failure of ['removed', 'unavailable'] as const) {
+    const { place, thread } = await fixture(`evidence-${failure}`);
     await d().projection('pause');
-    await d().failContainer(board, failure);
+    if (failure === 'removed') await d().changePlace(place, 'removal');
+    else await d().movePlacePartition(place);
     const read = await d().read('anonymous', thread);
     expect([404, 503]).toContain(read.response.status);
     expect(await wire(read)).not.toContain(thread.revision.body!);
-    const page = await d().list('anonymous', board, { limit: 10 });
+    const page = await d().list('anonymous', place, { limit: 10 });
     expect(await wire(page)).not.toContain(thread.revision.body!);
     if (page.response.ok) expect((await ok(page)).items).toEqual([]);
     else expect([404, 503]).toContain(page.response.status);
@@ -213,11 +227,11 @@ test('missing or unavailable container evidence fails closed despite stale visib
 });
 
 test('a full hidden candidate page advances to visible candidates without removal counts or reasons', async () => {
-  const board = await d().board();
-  const visible = await d().publish({ board, body: 'visible-tail', createdAt: '2026-01-01T00:00:00Z' });
+  const place = await d().place();
+  const visible = await d().publish({ place, body: 'visible-tail', createdAt: '2026-01-01T00:00:00Z' });
   const hiddenRows: Content[] = [];
   for (let i = 0; i < 6; i++)
-    hiddenRows.push(await d().publish({ board, body: `hidden-sentinel-${i}`, createdAt: '2026-01-02T00:00:00Z' }));
+    hiddenRows.push(await d().publish({ place, body: `hidden-sentinel-${i}`, createdAt: '2026-01-02T00:00:00Z' }));
   await d().projection('drain');
   await d().projection('pause');
   for (const row of hiddenRows) await d().protect(row);
@@ -225,7 +239,7 @@ test('a full hidden candidate page advances to visible candidates without remova
   const cursors = new Set<string>();
   const ids: string[] = [];
   for (let i = 0; i < 8; i++) {
-    const response = await d().list('anonymous', board, { limit: 2, ...(cursor ? { cursor } : {}) });
+    const response = await d().list('anonymous', place, { limit: 2, ...(cursor ? { cursor } : {}) });
     const page = await ok(response);
     const raw = await wire(response);
     for (const row of hiddenRows) {
@@ -246,36 +260,37 @@ test('a full hidden candidate page advances to visible candidates without remova
   expect(ids).toEqual([visible.id]);
 });
 
-test('tampered expired wrong board viewer query and sort cursors reject without result bytes', async () => {
-  const { board, thread } = await fixture('cursor-result-secret');
-  await d().publish({ board, body: 'cursor-second' });
+test('tampered expired wrong place viewer query and sort cursors reject without result bytes', async () => {
+  const { place, thread } = await fixture('cursor-result-secret');
+  await d().publish({ place, body: 'cursor-second' });
   await d().projection('drain');
-  const otherBoard = await d().board();
-  const first = await ok(await d().list('anonymous', board, { limit: 1, sort: 'newest', query: '' }));
+  const otherPlace = await d().place();
+  const first = await ok(await d().list('anonymous', place, { limit: 1, sort: 'newest', query: '' }));
   expect(first.next).toBeTruthy();
   const cursor = first.next!;
   const tampered = `${cursor[0] === 'A' ? 'B' : 'A'}${cursor.slice(1)}`;
   const attempts = [
-    d().list('anonymous', board, { limit: 1, cursor: tampered }),
-    d().list('anonymous', otherBoard, { limit: 1, cursor }),
-    d().list('unrelated', board, { limit: 1, cursor }),
-    d().list('anonymous', board, { limit: 1, cursor, query: 'changed' }),
-    d().list('anonymous', board, { limit: 1, cursor, sort: 'oldest' }),
+    d().list('anonymous', place, { limit: 1, cursor: tampered }),
+    d().list('anonymous', otherPlace, { limit: 1, cursor }),
+    d().list('unrelated', place, { limit: 1, cursor }),
+    d().list('anonymous', place, { limit: 1, cursor, query: 'changed' }),
+    d().list('anonymous', place, { limit: 1, cursor, sort: 'oldest' }),
   ];
   for (const attempt of attempts) {
     const response = await attempt;
-    await problem(response, 'invalid_request');
+    await problem(response, 'invalid_cursor');
     expect(await wire(response)).not.toContain(thread.revision.body!);
-    expect(await wire(response)).not.toContain('"items"');
+    expect(await wire(response)).not.toContain('"threads"');
   }
   await d().expireCursors();
-  const expired = await d().list('anonymous', board, { limit: 1, cursor });
-  await problem(expired, 'invalid_request');
-  expect(await wire(expired)).not.toContain('"items"');
+  const expired = await d().list('anonymous', place, { limit: 1, cursor });
+  await problem(expired, 'invalid_cursor');
+  expect(await wire(expired)).not.toContain(thread.revision.body!);
+  expect(await wire(expired)).not.toContain('"threads"');
 });
 
 test('moderator takedown changes security revision atomically with one target partition outbox effect', async () => {
-  const { board, thread } = await fixture('takedown-secret');
+  const { place, thread } = await fixture('takedown-secret');
   const before = await d().observe(thread);
   await d().projection('pause');
   const result = await ok(await d().takedown('moderator', thread, 'take-once'));
@@ -294,11 +309,11 @@ test('moderator takedown changes security revision atomically with one target pa
   expect(await d().observe(thread)).toEqual(after);
   for (const persona of ['anonymous', 'unrelated', 'author'] as const) {
     await hidden(persona, thread);
-    expect((await listed(persona, board)).items).toEqual([]);
+    expect((await listed(persona, place)).items).toEqual([]);
   }
   await d().projection('drain');
   await d().projection('replay');
-  expect((await listed('anonymous', board)).items).toEqual([]);
+  expect((await listed('anonymous', place)).items).toEqual([]);
   expect(await d().observe(thread)).toEqual(after);
   await d().protect(thread);
   const protectedState = await d().observe(thread);
@@ -475,8 +490,8 @@ test('anonymous reports use UUIDv4 possession keys with matching digest replay a
 });
 
 test('revoked public eligibility denies replay before stored report disclosure', async () => {
-  for (const eligibility of ['protected', 'missing'] as const) {
-    const { board, thread } = await fixture();
+  for (const eligibility of ['protected', 'removed'] as const) {
+    const { place, thread } = await fixture();
     const input = {
       target: thread,
       revisionId: thread.revision.id,
@@ -490,7 +505,7 @@ test('revoked public eligibility denies replay before stored report disclosure',
     expect(once.reports[0]).toMatchObject({ id: receipt.reportId, evidence: input.evidence });
     expect(once.effects.filter((e) => e.kind === 'report')).toHaveLength(1);
     if (eligibility === 'protected') await d().protect(thread);
-    else await d().failContainer(board, 'missing');
+    else await d().changePlace(place, 'removal');
     const revoked = await d().observe(thread);
     expect(revoked.visibility).toBe(eligibility === 'protected' ? 'protected' : 'public');
     expect(revoked.reports).toEqual(once.reports);
@@ -502,11 +517,11 @@ test('revoked public eligibility denies replay before stored report disclosure',
 });
 
 test('authorized erasure nulls every authored revision and exact references remain erased without substituted bytes', async () => {
-  const { board, thread } = await fixture('erase-sentinel-original');
+  const { place, thread } = await fixture('erase-sentinel-original');
   const second = await d().edit(thread, 'erase-sentinel-edited');
-  const reply = await d().publish({ board, thread, body: 'erase-sentinel-reply' });
+  const reply = await d().publish({ place, thread, body: 'erase-sentinel-reply' });
   await d().edit(reply, 'erase-sentinel-reply-edited');
-  const other = await d().publish({ board, thread, author: 'unrelated', body: 'unrelated-retained' });
+  const other = await d().publish({ place, thread, author: 'unrelated', body: 'unrelated-retained' });
   await d().protect(thread);
   await d().grantRead('author', thread);
   await d().grantRead('author', reply);
@@ -546,7 +561,7 @@ test('authorized erasure nulls every authored revision and exact references rema
   expect(await d().observe(thread)).toEqual(erased);
   await d().projection('drain');
   await d().projection('replay');
-  const page = await d().list('author', board, { limit: 10 });
+  const page = await d().list('author', place, { limit: 10 });
   await ok(page);
   for (const row of before)
     for (const old of row.revisions) {
@@ -561,12 +576,12 @@ test('authorized erasure nulls every authored revision and exact references rema
 });
 
 async function receiptFixture() {
-  const board = await d().board();
+  const place = await d().place();
   const createKey = randomUUID();
   const editKey = randomUUID();
   const originalBody = 'receipt-create-erasure-sentinel';
   const editedBody = 'receipt-edit-erasure-sentinel';
-  const thread = await d().publish({ board, body: originalBody, key: createKey });
+  const thread = await d().publish({ place, body: originalBody, key: createKey });
   expect(thread.revision.body).toBe(originalBody);
   const edited = await d().edit(thread, editedBody, editKey);
   expect(edited.body).toBe(editedBody);
@@ -577,7 +592,7 @@ async function receiptFixture() {
   for (const revision of [thread.revision, edited]) {
     expect(await ok(await d().read('author', thread, revision.id))).toEqual({ id: thread.id, revision });
   }
-  return { board, thread, edited, createKey, editKey, bodies: [originalBody, editedBody] };
+  return { place, thread, edited, createKey, editKey, bodies: [originalBody, editedBody] };
 }
 
 async function minimizedCopies(thread: Content, revisionIds: string[], bodies: string[]) {
@@ -602,7 +617,7 @@ test('durable receipts and outbox do not retain authored text copies', async () 
 });
 
 test('authorized create and revision replay cannot recover erased bytes from receipts', async () => {
-  const { board, thread, edited, createKey, editKey, bodies } = await receiptFixture();
+  const { place, thread, edited, createKey, editKey, bodies } = await receiptFixture();
   const commands = [
     { key: createKey, revision: thread.revision },
     { key: editKey, revision: edited },
@@ -658,7 +673,7 @@ test('authorized create and revision replay cannot recover erased bytes from rec
   );
   await d().projection('drain');
   await d().projection('replay');
-  const page = await d().list('author', board, { limit: 10 });
+  const page = await d().list('author', place, { limit: 10 });
   await ok(page);
   for (const body of bodies) {
     expect(await wire(page)).not.toContain(body);

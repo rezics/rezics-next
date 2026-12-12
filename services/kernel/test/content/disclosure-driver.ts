@@ -16,7 +16,7 @@ import { exportJWK, generateKeyPair } from 'jose';
 import { Pool } from 'pg';
 import reylo from 'reylo/esbuild';
 import type {
-  Board,
+  Place,
   Content,
   ContentDisclosureDriver,
   Item,
@@ -34,6 +34,7 @@ import { createAccess } from '../../src/access/index.ts';
 import { LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
 import { createNativeAccountBindings } from '../../src/access/native-account-bindings.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
+import { threadTarget } from '../../src/content/commands.ts';
 import { createBoardEffect } from '../../src/content/board-projection.ts';
 import { createReportEffect } from '../../src/content/report-effect.ts';
 import type { Effect } from '../../src/events/effects.ts';
@@ -42,12 +43,12 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import { actionCatalogue, IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
 import type { GrowthDatabase } from '../support/growth.ts';
 import {
   AUDIENCE,
-  BOARD_TITLE,
+  FIXTURE_T,
   createDisclosureTurnstile,
   effectKind,
   EFFECT_TYPES,
@@ -67,20 +68,19 @@ import {
   replayDiscussionEvents,
   seedDiscussionPlace,
 } from './support/discussion-place-seed.ts';
-import { createNativeContentSystem, type NativeContentSystem } from './support/native-system.ts';
+import { provisionNativeDiscussionPlace } from './support/native-board-host.ts';
+import { createNativeContentSystem, nativeOperator, type NativeContentSystem } from './support/native-system.ts';
 import { TEST_REQUEST_DEADLINE_MS } from '../support/test-kernel.ts';
 
-const READ_ACTION = { board: 'board:read', thread: 'thread:read', post: 'post:read' } as const;
+const READ_ACTION = { thread: 'thread:read', post: 'post:read' } as const;
 const OWNER_ROLE = {
-  board: 'content.board.owner',
   thread: 'content.thread.owner',
   post: 'content.post.owner',
 } as const;
 /** Actions the public role-revoke command rechecks. They match the catalogue templates. */
 const OWNER_ACTIONS = {
-  board: ['board:read', 'thread:create'],
   thread: ['thread:read', 'post:create', 'media:create'],
-  post: ['post:read', 'post:revise', 'post:erase', 'media:create'],
+  post: ['post:read', 'post:revise', 'post:sell', 'post:erase', 'media:create'],
 } as const;
 const MODERATION_ACTIONS = ['moderation:read_reports', 'moderation:takedown'];
 const MEASURED_ROUTE = 16;
@@ -271,7 +271,7 @@ export async function createContentDisclosureDriver(): Promise<ContentDisclosure
 function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
   const pool = system.database.pool;
   const turnstile = createDisclosureTurnstile();
-  const scopes = [...system.actions.keys()].filter((action) => action !== 'media:complete').sort();
+  const owner = nativeOperator(system);
   let trustedInstant: number | undefined;
   const clock = () => new Date(trustedInstant ?? Date.now());
   const kernel = createKernel({
@@ -306,8 +306,6 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
   let editCount = 0;
   let definitionsReady = false;
   let paused = false;
-  let governanceBearerValue: string | undefined;
-  let governanceAccountValue: string | undefined;
   let workerStarting: Promise<void> | undefined;
   let workClient: WorkClient | undefined;
   let workerStop: (() => Promise<void>) | undefined;
@@ -356,9 +354,7 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
   }
 
   function threadFor(target: Target): string | undefined {
-    if (target.kind === 'thread') return target.id;
-    if (target.kind === 'post') return threadByPost.get(target.id);
-    return undefined;
+    return target.kind === 'thread' ? target.id : threadByPost.get(target.id);
   }
 
   function targetKey(target: Target): string {
@@ -393,9 +389,8 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
   }
 
   async function setup(
-    method: string,
+    method: 'GET' | 'PATCH' | 'POST',
     path: string,
-    bearer: string,
     body?: unknown,
     extraHeaders?: Record<string, string>,
   ): Promise<Record<string, unknown>> {
@@ -403,8 +398,8 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
       method,
       path,
       persona: 'author',
-      bearer,
-      key: randomUUID(),
+      bearer: owner.bearer,
+      ...(method === 'GET' ? {} : { key: randomUUID() }),
       body,
       ...(extraHeaders === undefined ? {} : { extraHeaders }),
     });
@@ -416,41 +411,19 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
     return asRecord(await response.clone().json(), path);
   }
 
-  async function governanceAccount(): Promise<string> {
-    if (governanceAccountValue) return governanceAccountValue;
-    const { rows } = await pool.query<{ account_id: string }>(
-      'SELECT account_id::text AS account_id FROM access.governance_bootstrap WHERE route = 0',
-    );
-    const account = rows[0]?.account_id;
-    if (!account) throw new Error('Governance bootstrap account is missing');
-    governanceAccountValue = account;
-    return account;
-  }
-
-  async function governanceBearer(): Promise<string> {
-    if (governanceBearerValue) return governanceBearerValue;
-    const credential = await system.auth.issue({
-      accountId: await governanceAccount(),
-      clientId: system.auth.ordinaryClient.id,
-      scopes,
-    });
-    governanceBearerValue = credential.bearer;
-    return governanceBearerValue;
-  }
-
   async function ensureGovernanceAuthority(target: Target): Promise<void> {
     const actions = [
       ...new Set(['access:grant', READ_ACTION[target.kind], ...OWNER_ACTIONS[target.kind], ...MODERATION_ACTIONS]),
     ];
-    await seedGovernanceAuthority(pool, requiredRoute(target.id), target.id, await governanceAccount(), actions);
+    await seedGovernanceAuthority(pool, requiredRoute(target.id), target.id, owner.actor.accountId, actions);
   }
 
-  async function submitGrant(path: string, body: unknown, status: number, bearer?: string): Promise<void> {
+  async function submitGrant(path: string, body: unknown, status: number): Promise<void> {
     const response = await call({
       method: 'POST',
       path,
       persona: 'moderator',
-      bearer: bearer ?? (await governanceBearer()),
+      bearer: owner.bearer,
       key: randomUUID(),
       body,
     });
@@ -461,7 +434,7 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
 
   async function submitResourceGrant(path: string, target: Target, body: unknown, status: number): Promise<void> {
     await ensureGovernanceAuthority(target);
-    await submitGrant(path, body, status, await governanceBearer());
+    await submitGrant(path, body, status);
   }
 
   async function createGrant(subjectId: string, target: Target, actions: string[]): Promise<void> {
@@ -536,19 +509,6 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
 
   async function creatorAccount(target: Target): Promise<string> {
     const route = requiredRoute(target.id);
-    if (target.kind === 'board') {
-      const { rows } = await pool.query<{ subject_id: string }>(
-        `SELECT subject_id::text AS subject_id
-         FROM access.resource_role_grant
-         WHERE route = $1 AND resource_id = $2 AND grant_role = 'content.board.owner' AND subject_kind = 'identity'
-         ORDER BY subject_id
-         LIMIT 1`,
-        [route, target.id],
-      );
-      const subject = rows[0]?.subject_id;
-      if (!subject) throw new Error('Board creator role is missing');
-      return subject;
-    }
     const table = target.kind === 'thread' ? 'content.thread' : 'content.post';
     const idColumn = target.kind === 'thread' ? 'thread_id' : 'post_id';
     const { rows } = await pool.query<{ author_account_id: string }>(
@@ -615,85 +575,66 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
     throw new Error('Projection drain did not reach a barrier');
   }
 
-  async function board(): Promise<Board> {
-    if (!definitionsReady) {
-      await bootstrapRelease(pool, bundledRelease);
-      definitionsReady = true;
-    }
-    // Standing roles open at the creation command instant. The suite publishes
-    // at 2026-01-01, so the container and its parents are created then.
+  async function place(): Promise<Place> {
+    // The Realm and its standing grants must exist at the earliest cursor tie.
     const previous = trustedInstant;
-    trustedInstant = Date.parse('2026-01-01T00:00:00.000Z');
+    trustedInstant = Date.parse(FIXTURE_T);
     try {
-      serial += 1;
-      const label = `${BOARD_TITLE} ${serial}`;
-      const owner = system.actors.other.bearer;
-      const author = system.actors.author.bearer;
-      const realmBody = asRecord(
-        await setup('POST', '/v1/realms', owner, {
-
-          title: label,
-          summary: '',
-          visibility: 'public',
-          contextId: GLOBAL_CONTEXT,
-        }),
-        'realm',
-      ).realm;
-      const realm = asRecord(realmBody, 'realm');
-      const realmId = text(realm, 'realmId');
-      await submitGrant(
-        '/v1/grants',
-        {
-          resource: { route: requiredRoute(realmId), id: realmId },
-          subject: { kind: 'account', id: accountId('author') },
-          actions: ['board:create'],
-          valid: '(,)',
-        },
-        201,
-        owner,
-      );
-      const scheme = asRecord(
-        await setup('POST', '/v1/subjects', author, { type: 'skos:ConceptScheme', labels: { en: `${label} scheme` } }),
-        'scheme',
-      ).subject;
-      const schemeId = text(asRecord(scheme, 'scheme'), 'id');
-      const concept = asRecord(
-        await setup('POST', '/v1/subjects', author, {
-          type: 'skos:Concept',
-          labels: { en: `${label} concept` },
-          statements: {
-            'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: schemeId } }],
-          },
-        }),
-        'concept',
-      ).subject;
-      const conceptId = text(asRecord(concept, 'concept'), 'id');
-      await setup(
-        'PUT',
-        `/v1/realms/${realmId}/boardScheme`,
-        owner,
-        { schemeId },
-        {
-          'if-match': JSON.stringify(text(realm, 'headRevisionId')),
-        },
-      );
-      const created = asRecord(
-        await setup('POST', `/v1/realms/${realmId}/audiences`, author, {
-          conceptId,
-          title: label,
-          visibility: 'published',
-        }),
-        'board',
-      ).board;
-      const id = text(asRecord(created, 'board'), 'id');
-      return { kind: 'board', id, partition: partitionOf(requiredRoute(id)) };
+      if (!definitionsReady) {
+        await bootstrapRelease(pool, bundledRelease, clock);
+        definitionsReady = true;
+      }
+      const created = await provisionNativeDiscussionPlace(kernel, pool, owner, { label: `Disclosure ${++serial}` });
+      return { ...created, partition: partitionOf(requiredRoute(created.realmId)) };
     } finally {
       trustedInstant = previous;
     }
   }
 
+  async function readPlace(persona: Persona, realmId: string): Promise<Reply<{ realmId: string }>> {
+    const response = await call({ method: 'GET', path: `/v1/realms/${realmId}`, persona });
+    if (!response.ok) return { response };
+    const realm = asRecord(asRecord(await response.clone().json(), 'detail').realm, 'realm');
+    return { response, value: { realmId: text(realm, 'realmId') } };
+  }
+
+  async function lifecycle({ realmId }: Place) {
+    const response = await setup('GET', `/v1/realms/${realmId}/lifecycle`);
+    const container = asRecord(response.container, 'container');
+    if (container.id !== realmId || container.kind !== 'realm') throw new Error('Unexpected Realm lifecycle');
+    return container;
+  }
+
+  async function protectPlace(place: Place) {
+    const current = await lifecycle(place);
+    const head = text(current, 'headRevisionId');
+    const result = await setup(
+      'PATCH',
+      `/v1/realms/${place.realmId}`,
+      { visibility: 'protected' },
+      { 'if-match': JSON.stringify(head) },
+    );
+    const realm = asRecord(result.realm, 'realm');
+    if (realm.realmId !== place.realmId || realm.visibility !== 'protected' || text(realm, 'headRevisionId') === head)
+      throw new Error('Realm protection did not advance its head');
+  }
+
+  async function changePlace(place: Place, action: 'removal' | 'restoration') {
+    const current = await lifecycle(place);
+    const expectedVersion = text(current, 'version');
+    await setup(
+      'POST',
+      `/v1/realms/${place.realmId}/${action}`,
+      { expectedVersion, ...(action === 'removal' ? { reason: 'Disclosure removal' } : {}) },
+      { 'if-match': JSON.stringify(text(current, 'headRevisionId')) },
+    );
+    const updated = await lifecycle(place);
+    if (updated.state !== (action === 'removal' ? 'removed' : 'active') || text(updated, 'version') === expectedVersion)
+      throw new Error('Realm lifecycle did not advance');
+  }
+
   async function publish(input: {
-    board: Board;
+    place: Place;
     thread?: Content;
     parent?: Content;
     author?: 'author' | 'unrelated';
@@ -703,7 +644,11 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
     missingSemanticSubject?: boolean;
   }): Promise<Content> {
     const persona = input.author ?? 'author';
-    const key = input.key ?? randomUUID();
+    let key = input.key ?? randomUUID();
+    if (!input.thread && !input.key) {
+      while (partitionOf(threadTarget(system.routeKey, accountId(persona), key).route) === input.place.partition)
+        key = randomUUID();
+    }
     const previous = trustedInstant;
     if (input.createdAt !== undefined) {
       const parsed = Date.parse(input.createdAt);
@@ -722,11 +667,11 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
             ...(input.parent ? { parentId: input.parent.id } : {}),
           }
         : {
-            title: `${BOARD_TITLE} ${++serial}`,
+            title: `Disclosure topic ${++serial}`,
             body: fromPlainText(input.body),
             licence: 'MIT',
             subjectIds,
-            boardId: input.board.id,
+            placeId: input.place.realmId,
             visibility: 'published',
           };
       const response = await call({
@@ -745,6 +690,8 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
         const thread = asRecord(payload.thread, 'thread');
         const firstPost = asRecord(thread.firstPost, 'first post');
         const id = text(thread, 'id');
+        if (thread.placeId !== input.place.realmId || thread.boardId !== input.place.policyId)
+          throw new Error('Published thread has an unexpected Realm or policy');
         const postId = text(firstPost, 'id');
         firstPosts.set(id, postId);
         threadByPost.set(postId, id);
@@ -823,10 +770,6 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
     return { response, value: { id: text(post, 'threadId'), revision: revisionFromView(post) } };
   }
 
-  async function needles(target: Target): Promise<string[]> {
-    return [target.id];
-  }
-
   async function inspectCommandCopies(target: Target): Promise<{ receipts: unknown[]; events: unknown[] }> {
     void ensureWorker().catch(() => {});
     const threadId = threadFor(target);
@@ -859,9 +802,8 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
   }
 
   async function protect(target: Target): Promise<void> {
-    const table =
-      target.kind === 'board' ? 'content.board' : target.kind === 'thread' ? 'content.thread' : 'content.post';
-    const column = target.kind === 'board' ? 'board_id' : target.kind === 'thread' ? 'thread_id' : 'post_id';
+    const table = target.kind === 'thread' ? 'content.thread' : 'content.post';
+    const column = target.kind === 'thread' ? 'thread_id' : 'post_id';
     const result = await pool.query(
       `UPDATE ${table}
        SET visibility = 'protected', security_revision = security_revision + 1
@@ -871,26 +813,12 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
     if (result.rowCount !== 1) throw new Error(`Protect changed ${result.rowCount ?? 0} ${target.kind} rows`);
   }
 
-  async function changedOne(result: { rowCount: number | null }, label: string): Promise<void> {
-    if (result.rowCount !== 1) throw new Error(`${label} changed ${result.rowCount ?? 0} rows`);
-  }
-
-  async function failContainer(target: Target, failure: 'missing' | 'unavailable'): Promise<void> {
-    const route = requiredRoute(target.id);
-    if (failure === 'missing') {
-      await changedOne(
-        await pool.query('DELETE FROM content.board WHERE route = $1 AND board_id = $2', [route, target.id]),
-        'Missing container',
-      );
-      return;
-    }
-    await changedOne(
-      await pool.query(
-        `UPDATE core.partition SET write_state = 'moved', moved_to = 'disclosure-unavailable' WHERE partition_no = $1`,
-        [partitionOf(route)],
-      ),
-      'Unavailable container',
+  async function movePlacePartition({ partition }: Place): Promise<void> {
+    const result = await pool.query(
+      `UPDATE core.partition SET write_state = 'moved', moved_to = 'disclosure-unavailable' WHERE partition_no = $1`,
+      [partition],
     );
+    if (result.rowCount !== 1) throw new Error('Realm partition did not move');
   }
 
   async function projection(mode: 'pause' | 'drain' | 'replay'): Promise<void> {
@@ -913,24 +841,24 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
 
   async function list(
     persona: Persona,
-    board: Target,
+    place: Pick<Place, 'realmId'>,
     input: { limit: number; cursor?: string; sort?: 'newest' | 'oldest'; query?: string },
   ): Promise<Reply<Page>> {
-    const params = new URLSearchParams();
-    params.set('limit', String(input.limit));
-    if (input.cursor !== undefined) params.set('cursor', input.cursor);
-    if (input.sort !== undefined) params.set('sort', input.sort);
-    if (input.query !== undefined) params.set('query', input.query);
+    const params: Record<string, string> = { limit: String(input.limit) };
+    if (input.cursor !== undefined) params.cursor = input.cursor;
+    if (input.sort !== undefined) params.sort = input.sort;
+    if (input.query !== undefined) params.query = input.query;
     const response = await call({
       method: 'GET',
-      path: `/v1/audiences/${board.id}/threads?${params.toString()}`,
+      path: discussionThreadsPath(place, params),
       persona,
     });
     if (!response.ok) return { response };
-    const payload = asRecord(await response.clone().json(), 'board threads');
-    if (!Array.isArray(payload.threads)) throw new Error('Board threads response is missing threads');
+    const payload = asRecord(await response.clone().json(), 'discussion threads');
+    if (payload.placeId !== place.realmId) throw new Error('Unexpected discussion place');
+    if (!Array.isArray(payload.threads)) throw new Error('Discussion response is missing threads');
     if (payload.next !== null && typeof payload.next !== 'string')
-      throw new Error('Board threads response is missing next');
+      throw new Error('Discussion response is missing next');
     return {
       response,
       value: {
@@ -944,8 +872,6 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
   }
 
   async function read(persona: Persona, target: Target, revisionId?: string): Promise<Reply<Item>> {
-    if (target.kind === 'board')
-      return { response: await call({ method: 'GET', path: `/v1/audiences/${target.id}`, persona }) };
     if (target.kind === 'thread' && revisionId === undefined) {
       const response = await call({ method: 'GET', path: `/v1/threads/${target.id}`, persona });
       if (!response.ok) return { response };
@@ -972,7 +898,7 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
     untrusted?: { actor?: 'moderator'; action?: 'moderation:takedown' },
   ): Promise<Reply<{ securityRevision: string }>> {
     if (persona === 'moderator') await ensureModerator(target);
-    const collection = target.kind === 'board' ? 'boards' : target.kind === 'thread' ? 'threads' : 'posts';
+    const collection = target.kind === 'thread' ? 'threads' : 'posts';
     const response = await call({
       method: 'POST',
       path: `/v1/${collection}/${target.id}:takeDown`,
@@ -1249,7 +1175,7 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
     evidence: string | null;
     recorded_transaction_id: string;
   }): Report {
-    if (row.target_kind !== 'board' && row.target_kind !== 'thread' && row.target_kind !== 'post') {
+    if (row.target_kind !== 'thread' && row.target_kind !== 'post') {
       throw new Error(`Unexpected report target ${row.target_kind}`);
     }
     return {
@@ -1265,7 +1191,7 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
 
   async function inspectReports(persona: Persona, target: Target): Promise<Reply<Report[]>> {
     if (persona === 'moderator') await ensureModerator(target);
-    const collection = target.kind === 'board' ? 'boards' : target.kind === 'thread' ? 'threads' : 'posts';
+    const collection = target.kind === 'thread' ? 'threads' : 'posts';
     const reports: Report[] = [];
     let cursor: string | undefined;
     let response: Response | undefined;
@@ -1285,7 +1211,7 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
         const id = text(view, 'id');
         const targetView = asRecord(view.target, 'report target');
         const kind = text(targetView, 'kind');
-        if (kind !== 'board' && kind !== 'thread' && kind !== 'post')
+        if (kind !== 'thread' && kind !== 'post')
           throw new Error(`Unexpected report target ${kind}`);
         const revisionId = view.revisionId;
         const evidence = view.evidence;
@@ -1338,9 +1264,8 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
 
   async function observe(target: Target): Promise<Observation> {
     const route = requiredRoute(target.id);
-    const table =
-      target.kind === 'board' ? 'content.board' : target.kind === 'thread' ? 'content.thread' : 'content.post';
-    const column = target.kind === 'board' ? 'board_id' : target.kind === 'thread' ? 'thread_id' : 'post_id';
+    const table = target.kind === 'thread' ? 'content.thread' : 'content.post';
+    const column = target.kind === 'thread' ? 'thread_id' : 'post_id';
     const head = await pool.query<{
       visibility: string;
       security_revision: string;
@@ -1361,12 +1286,8 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
     );
     const row = head.rows[0];
     if (!row) throw new Error(`Observed ${target.kind} is missing`);
-    const revisions =
-      target.kind === 'board'
-        ? []
-        : await revisionsFor(route, target.kind === 'thread' ? (row.first_post_id ?? '') : target.id);
+    const revisions = await revisionsFor(route, target.kind === 'thread' ? (row.first_post_id ?? '') : target.id);
     if (target.kind === 'thread' && !row.first_post_id) throw new Error('Observed thread is missing its first post');
-    const ids = await needles(target);
     const reportIds = [...(reportsByTarget.get(targetKey(target)) ?? [])].sort();
     const reports: Report[] = [];
     for (const reportId of reportIds) {
@@ -1403,7 +1324,7 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
        WHERE o.partition_no = ANY($3::integer[]) AND o.type = ANY($2::text[])
          AND EXISTS (SELECT 1 FROM unnest($1::text[]) AS needle(value) WHERE position(value IN o.data::text) > 0)
        ORDER BY o.partition_no, o.position, o.event_seq`,
-      [ids, EFFECT_TYPES, effectPartitions],
+      [[target.id], EFFECT_TYPES, effectPartitions],
     );
     return {
       visibility: storedVisibility(row.visibility),
@@ -1448,7 +1369,22 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
 
   const driver: ContentDisclosureDriver = {
     close,
-    board,
+    place,
+    readPlace,
+    protectPlace,
+    changePlace,
+    async setPlaceRead(persona, { realmId }, mode) {
+      await submitGrant(
+        mode === 'grant' ? '/v1/grants' : '/v1/grants:revoke',
+        {
+          resource: { route: requiredRoute(realmId), id: realmId },
+          subject: { kind: 'account', id: accountId(persona) },
+          actions: ['realm:read'],
+          valid: '(,)',
+        },
+        mode === 'grant' ? 201 : 200,
+      );
+    },
     publish,
     edit,
     replayCommand,
@@ -1487,13 +1423,14 @@ function bindDisclosure(system: NativeContentSystem): ContentDisclosureDriver {
       await createGrant(accountId('suspended'), target, MODERATION_ACTIONS);
       moderation.set(key, 'allow');
     },
-    failContainer,
+    movePlacePartition,
     projection,
     async expireCursors() {
       trustedInstant = Date.now() + 16 * 60 * 1000;
     },
     list,
     read,
+    missingRealmId: () => newId(1),
     missing(kind) {
       const id = newId(1);
       return { kind, id };
