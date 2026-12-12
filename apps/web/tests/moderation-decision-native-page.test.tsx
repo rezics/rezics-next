@@ -47,7 +47,8 @@ test('the generated composed response renders the producer context variants inde
         if (state === 'available') {
           expect(markup).toContain('Current context after reversal');
           expect(markup).toContain(`/${locale}/threads/original-thread/`);
-          expect(markup).toContain(`/audiences/current-board`);
+          expect(markup).toContain(`?post=${restored.targetId}`);
+          expect(markup).not.toContain('/audiences/current-board');
         } else {
           expect(markup).toContain(
             state === 'concealed' ? m.decision_target_concealed() : m.decision_target_context_unavailable(),

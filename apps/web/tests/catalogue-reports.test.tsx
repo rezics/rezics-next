@@ -1,7 +1,11 @@
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { createKernelClient } from '@rezics/client';
-import type { CatalogueReport, CatalogueReportsReader } from '../src/moderation/catalogue-reports-read';
+import type {
+  CatalogueReport,
+  CatalogueReportKind,
+  CatalogueReportsReader,
+} from '../src/moderation/catalogue-reports-read';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
@@ -115,6 +119,7 @@ async function mountCurrent(
       input: Parameters<typeof sendCatalogueReportAction>[1],
     ) => Promise<Awaited<ReturnType<typeof sendCatalogueReportAction>>>;
     next?: (cursor: string) => void;
+    selectKind?: (kind: CatalogueReportKind) => void;
   },
 ) {
   const host = document.createElement('main');
@@ -143,6 +148,7 @@ async function mountCurrent(
           readSubject,
           action,
           onNext: options.next ?? (() => {}),
+          ...(options.selectKind ? { onSelectKind: options.selectKind } : {}),
           onRestart: () => {},
         }),
       ),
@@ -709,6 +715,268 @@ test('refresh keeps the inspected Subject report when the new queue still admits
     admitted = [report];
     await journey.refresh();
     expect(journey.snapshot()).toMatchObject({ state: 'loaded', selectedId: report.id, reports: [report] });
+  } finally {
+    journey.retire();
+  }
+});
+
+test('an empty Subject queue still offers an explicit manuscript selection', async () => {
+  const { cache, origin } = await privateCache();
+  const initial = await preparedPage(cache, origin, [], 'earlier-page');
+  let selection: CatalogueReportKind | undefined;
+  const mounted = await mountCurrent(cache, initial, {
+    readSubject: async () => {
+      throw new Error('Unexpected Subject read');
+    },
+    action: async () => {
+      throw new Error('Unexpected command');
+    },
+    selectKind: (kind) => {
+      selection = kind;
+    },
+  });
+  try {
+    const control = button(mounted.host, m.catalogue_reports_manuscript_reports())!;
+    expect(control.getAttribute('aria-pressed')).toBe('false');
+    await act(async () => control.click());
+    expect(selection).toBe('manuscript');
+  } finally {
+    await mounted.cleanup();
+  }
+});
+
+const manuscriptReport = {
+  ...report,
+  target: { kind: 'manuscript' as const, id: id(303) },
+  revisionId: id(304),
+};
+
+function manuscriptInspection(available: boolean, canDismiss: boolean, canTakeDown: boolean) {
+  const source = { state: available ? 'available' : 'unavailable', value: null, destination: null };
+  return { currentTarget: source, reportedRevision: source, viewer: { canDismiss, canTakeDown } };
+}
+
+test('the manuscript filter keeps its own continuation, exact inspection and dismissal with no content link', async () => {
+  const { cache, origin } = await privateCache();
+  const cursor = 'sealed / manuscript+page';
+  const next = 'more / manuscript+page';
+  const filter = { targetKind: 'manuscript' } as const;
+  const search = catalogueReportsSearch({ ...filter, cursor });
+  expect(search).toEqual({ ...filter, cursor });
+  expect(catalogueReportsSearch({ ...search, reportId })).toEqual({ ...filter, reportId });
+  expect(catalogueReportsReadKey(cursor, undefined, 'manuscript')).not.toBe(catalogueReportsReadKey(cursor));
+  expect(catalogueReportsReadKey(undefined, reportId, 'manuscript')).not.toBe(
+    catalogueReportsReadKey(undefined, reportId, 'account'),
+  );
+  let inspection = manuscriptInspection(true, false, false);
+  const raw = { ...manuscriptReport, manuscript: { title: 'Private title' }, headRevisionId: id(888) };
+  const { client, requests } = nativeClient((request) => {
+    const path = new URL(request.url).pathname;
+    if (path === '/v1/catalogue/reports')
+      return Response.json({ reports: [report, { ...raw, revisionId: null }, raw], next });
+    if (path === `/v1/reports/${reportId}`) return Response.json({ report: raw, inspection });
+    if (path === `/v1/reports/${reportId}:dismiss`) return Response.json({ reportId, outcome: 'dismissed' });
+    throw new Error('Unexpected read');
+  });
+  const readPage = (input: Parameters<CatalogueReportsReader>[0]) =>
+    prepareCatalogueReportsRead(
+      cache,
+      input.cursor,
+      (data) => readCatalogueReports(client, data, authorization, origin),
+      undefined,
+      input.reportId,
+      input.targetKind,
+    );
+  const initial = await readPage(search);
+  expect(initial.result.reports).toHaveLength(1);
+  expect(JSON.stringify(initial)).not.toContain('Private title');
+  expect(JSON.stringify(initial)).not.toContain(id(888));
+  expect(JSON.stringify(initial)).not.toContain(reporterId);
+  let continued: string | undefined;
+  let filterSelection: CatalogueReportKind | undefined;
+  const mounted = await mountCurrent(cache, initial, {
+    readPage,
+    readSubject: async () => {
+      throw new Error('Unexpected Subject read');
+    },
+    action: (input) => sendCatalogueReportAction(client, input, authorization),
+    next: (value) => {
+      continued = value;
+    },
+    selectKind: (value) => {
+      filterSelection = value;
+    },
+  });
+  const { host } = mounted;
+  try {
+    expect(requests[0]?.url.searchParams.get('targetKind')).toBe('manuscript');
+    expect(requests[0]?.url.searchParams.get('cursor')).toBe(cursor);
+    expect(button(host, m.catalogue_reports_manuscript_reports())?.getAttribute('aria-pressed')).toBe('true');
+    expect(host.textContent).toContain(m.catalogue_reports_manuscript_available());
+    expect(host.textContent).toContain(manuscriptReport.revisionId);
+    expect(button(host, m.moderation_appeals_tab())).toBeDefined();
+    expect(host.textContent).not.toContain('Private title');
+    expect(
+      host.querySelector('article a[href*="/subjects/"], article a[href*="/@"], article a[href*="/studio"]'),
+    ).toBeNull();
+    expect(button(host, m.moderation_dismiss())).toBeUndefined();
+    expect(button(host, m.catalogue_reports_take_down_manuscript())).toBeUndefined();
+    await act(async () => button(host, m.threads_next_page())!.click());
+    expect(continued).toBe(next);
+    await act(async () => button(host, m.catalogue_reports_subject_reports())!.click());
+    expect(filterSelection).toBe('subject');
+    inspection = manuscriptInspection(false, true, true);
+    await act(async () => button(host, manuscriptReport.target.id)!.click());
+    expect(host.textContent).toContain(m.moderation_target_unavailable());
+    expect(button(host, m.catalogue_reports_take_down_manuscript())).toBeUndefined();
+    expect(button(host, m.catalogue_reports_restore_subject())).toBeUndefined();
+    expect(button(host, m.catalogue_reports_hide_subject())).toBeUndefined();
+    await act(async () => button(host, m.moderation_dismiss())!.click());
+    expect(host.textContent).toContain(m.moderation_dismissed());
+    expect(requests.map(({ method, url }) => [method, url.pathname])).toEqual([
+      ['GET', '/v1/catalogue/reports'],
+      ['GET', `/v1/reports/${reportId}`],
+      ['GET', `/v1/reports/${reportId}`],
+      ['POST', `/v1/reports/${reportId}:dismiss`],
+    ]);
+  } finally {
+    await mounted.cleanup();
+  }
+});
+
+test('a manuscript point inspection rejects a different kind, missing revision, invalid advice or private payload', async () => {
+  const { origin } = await privateCache();
+  const inspection = manuscriptInspection(true, true, true);
+  for (const response of [
+    { report, inspection },
+    { report: { ...manuscriptReport, revisionId: null }, inspection },
+    { report: manuscriptReport, inspection: { ...inspection, viewer: {} } },
+    {
+      report: manuscriptReport,
+      inspection: {
+        ...inspection,
+        currentTarget: { ...inspection.currentTarget, value: { title: 'Private working copy' } },
+      },
+    },
+  ]) {
+    const { client, requests } = nativeClient(() => Response.json(response));
+    const point = await readCatalogueReports(client, { targetKind: 'manuscript', reportId }, authorization, origin);
+    expect(point.result).toEqual({ state: 'denied', reports: [], next: null });
+    expect(requests).toHaveLength(1);
+  }
+});
+
+test('a manuscript takedown pins the reported revision, retries only that intent and never fabricates report resolution', async () => {
+  const { cache, origin } = await privateCache();
+  const { client, requests } = nativeClient((request) => {
+    if (request.method === 'GET')
+      return Response.json({ report: manuscriptReport, inspection: manuscriptInspection(true, false, true) });
+    if (requests.length === 2) throw new Error('Lost response');
+    return Response.json({ securityRevision: '41' });
+  });
+  const initial = await prepareCatalogueReportsRead(
+    cache,
+    undefined,
+    (input) => readCatalogueReports(client, input, authorization, origin),
+    undefined,
+    reportId,
+    'manuscript',
+  );
+  const journey = createCatalogueReportsJourney({
+    cache,
+    initial,
+    readPage: async () => {
+      throw new Error('Duplicate point read');
+    },
+    readSubject: async () => {
+      throw new Error('Unexpected Subject read');
+    },
+    action: (input) => sendCatalogueReportAction(client, input, authorization),
+  });
+  try {
+    await journey.select(reportId);
+    journey.changeReason('Reviewed report');
+    for (const action of ['hide', 'restore', 'dismiss'] as const) journey.act(action, reportId);
+    expect(journey.snapshot()).toMatchObject({ state: 'loaded', action: { state: 'idle' } });
+    journey.changeReason(' ');
+    journey.act('take-down', reportId);
+    expect(journey.snapshot()).toMatchObject({ action: { state: 'invalid' } });
+    journey.changeReason('  Reviewed report  ');
+    const settled = () =>
+      new Promise<void>((resolve) => {
+        const stop = journey.subscribe(() => {
+          const page = journey.snapshot();
+          if (page.state === 'loaded' && page.action.state === 'sending') return;
+          stop();
+          resolve();
+        });
+      });
+    const lost = settled();
+    journey.act('take-down', reportId);
+    await lost;
+    expect(journey.snapshot()).toMatchObject({ action: { state: 'uncertain' } });
+    const retry = settled();
+    journey.retryAction();
+    await retry;
+    expect(journey.snapshot()).toMatchObject({
+      action: { state: 'confirmed', result: { kind: 'taken-down', securityRevision: '41' } },
+      reports: [{ id: reportId, outcome: null }],
+    });
+    expect(requests).toHaveLength(3);
+    expect(requests[1]!.headers.get('idempotency-key')).toBeTruthy();
+    for (const request of requests.slice(1)) {
+      expect(request.url.pathname).toBe(`/v1/manuscript-documents/${manuscriptReport.target.id}:takeDown`);
+      expect(request.headers.get('idempotency-key')).toBe(requests[1]!.headers.get('idempotency-key'));
+      expect(JSON.parse(request.body)).toEqual({
+        reason: 'Reviewed report',
+        expectedRevisionId: manuscriptReport.revisionId,
+      });
+    }
+    const stale = nativeClient(() => Response.json({ code: 'precondition_failed' }, { status: 412 }));
+    const page = journey.snapshot();
+    if (page.state !== 'loaded' || !page.command) throw new Error('Missing original attempt');
+    expect(await sendCatalogueReportAction(stale.client, page.command.input, authorization)).toEqual({
+      ok: false,
+      state: 'conflict',
+    });
+  } finally {
+    journey.retire();
+  }
+});
+
+test('a different revision on the exact read retires the list before moderator advice can be used', async () => {
+  const { cache, origin } = await privateCache();
+  const { client, requests } = nativeClient((request) =>
+    new URL(request.url).pathname === '/v1/catalogue/reports'
+      ? Response.json({ reports: [manuscriptReport], next: null })
+      : Response.json({
+          report: { ...manuscriptReport, revisionId: id(305) },
+          inspection: manuscriptInspection(true, true, true),
+        }),
+  );
+  const readPage = (input: Parameters<CatalogueReportsReader>[0]) =>
+    prepareCatalogueReportsRead(
+      cache,
+      input.cursor,
+      (data) => readCatalogueReports(client, data, authorization, origin),
+      undefined,
+      input.reportId,
+      input.targetKind,
+    );
+  const journey = createCatalogueReportsJourney({
+    cache,
+    initial: await readPage({ targetKind: 'manuscript' }),
+    readPage,
+    readSubject: async () => {
+      throw new Error('Unexpected Subject read');
+    },
+    action: (input) => sendCatalogueReportAction(client, input, authorization),
+  });
+  try {
+    await journey.select(reportId);
+    journey.act('dismiss', reportId);
+    expect(journey.snapshot()).toEqual({ state: 'denied', reports: [], next: null });
+    expect(requests.map(({ method }) => method)).toEqual(['GET', 'GET']);
   } finally {
     journey.retire();
   }
