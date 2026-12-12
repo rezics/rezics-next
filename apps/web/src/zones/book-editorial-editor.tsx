@@ -2,6 +2,7 @@ import type { Config, CustomField } from '@puckeditor/core';
 import { useId, useRef } from 'react';
 import {
   BOOK_EDITORIAL_LIMITS,
+  BOOK_GUIDE_LIMITS,
   UI_LOCALES,
   type BookEditorialEntry,
   type BookEditorialSection,
@@ -29,6 +30,35 @@ const names: Record<ZoneLanguage, Record<BookEditorialSection, string>> = {
   fr: { featured: 'Œuvres à la une', daily: 'Livre du jour', themed: 'Listes thématiques', guide: 'Guide de lecture' },
   es: { featured: 'Obras destacadas', daily: 'Libro del día', themed: 'Listas temáticas', guide: 'Guía de lectura' },
 };
+
+function GuideCounts({ entries, locale }: { entries: BookEditorialEntry[]; locale: ZoneLanguage }) {
+  const options = { locale };
+  // Composition counts even an incomplete reference by the presence of the chapter ID.
+  const chapters = entries.filter((entry) => entry.chapterId !== undefined).length;
+  const classics = entries.length - chapters;
+  const canAdd = entries.length < BOOK_EDITORIAL_LIMITS.guide;
+  return (
+    <div role="status" className="space-y-1 text-sm">
+      <p>
+        {m.bd_guidelimit_chapters({}, options)} ({chapters}/{BOOK_GUIDE_LIMITS.chapters}) ·{' '}
+        {m.bd_guidelimit_classics({}, options)} ({classics}/{BOOK_GUIDE_LIMITS.classics})
+      </p>
+      {entries.length === BOOK_EDITORIAL_LIMITS.guide && (
+        <p>{m.bd_desk_full({ limit: BOOK_EDITORIAL_LIMITS.guide }, options)}</p>
+      )}
+      {chapters > BOOK_GUIDE_LIMITS.chapters ? (
+        <FieldError>{m.bd_guidelimit_chapters_over({}, options)}</FieldError>
+      ) : canAdd && chapters === BOOK_GUIDE_LIMITS.chapters ? (
+        <p>{m.bd_guidelimit_chapters_full({}, options)}</p>
+      ) : null}
+      {classics > BOOK_GUIDE_LIMITS.classics ? (
+        <FieldError>{m.bd_guidelimit_classics_over({}, options)}</FieldError>
+      ) : canAdd && classics === BOOK_GUIDE_LIMITS.classics ? (
+        <p>{m.bd_guidelimit_classics_full({}, options)}</p>
+      ) : null}
+    </div>
+  );
+}
 
 type EntriesField = CustomField<BookEditorialEntry[]>;
 type EditorialField = EntriesField & {
@@ -83,6 +113,7 @@ export function BookEditorialEntries({
       <legend>
         {names[locale][section]} ({value.length}/{limit})
       </legend>
+      {section === 'guide' && <GuideCounts entries={value} locale={locale} />}
       {section === 'daily' && !readOnly && (
         <BookScheduleDay
           locale={locale}
@@ -114,9 +145,14 @@ export function BookEditorialEntries({
             (key === 'day' || (key === 'workId' && section === 'featured')) &&
             !!entry[key] &&
             (otherDay || value.some((item) => item.id !== entry.id && item[key] === entry[key]));
+          const invalidPair =
+            (key === 'catalogueId' || key === 'chapterId') &&
+            (required || entry[key] !== undefined) &&
+            !isZoneSubjectId(entry[key] ?? '');
           const locked = key === 'workId' && pairedWork;
+          const description = invalidPair ? 'pair' : duplicate ? 'overlap' : locked ? 'locked' : undefined;
           return (
-            <Field data-invalid={duplicate}>
+            <Field data-invalid={duplicate || invalidPair}>
               <FieldLabel htmlFor={fieldId}>
                 {label}
                 {required && ' *'}
@@ -127,8 +163,8 @@ export function BookEditorialEntries({
                 value={entry[key] ?? ''}
                 readOnly={locked}
                 aria-required={required}
-                aria-invalid={duplicate}
-                aria-describedby={duplicate ? `${fieldId}-overlap` : locked ? `${fieldId}-locked` : undefined}
+                aria-invalid={duplicate || invalidPair}
+                aria-describedby={description ? `${fieldId}-${description}` : undefined}
                 onChange={(event) => {
                   if (locked) return;
                   const next = { ...entry };
@@ -137,6 +173,7 @@ export function BookEditorialEntries({
                   replace(next);
                 }}
               />
+              {invalidPair && <FieldError id={`${fieldId}-pair`}>{m.bd_guidelimit_pair({}, options)}</FieldError>}
               {locked && (
                 <p id={`${fieldId}-locked`} className="text-sm text-muted-foreground">
                   {m.book_curate_locked({}, options)}
@@ -198,6 +235,12 @@ export function BookEditorialEntries({
           >
             <legend>
               {names[locale][section]} {index + 1}
+              {section === 'guide' && (
+                <>
+                  {' · '}
+                  {entry.chapterId !== undefined ? m.book_reader_chapter({}, options) : m.bd_guidelimit_classic({}, options)}
+                </>
+              )}
             </legend>
             {section === 'daily' && target('day', `${m.correction_date({}, options)} (UTC)`, true)}
             {section !== 'themed' && !readOnly && (
@@ -251,11 +294,11 @@ export function BookEditorialEntries({
                     replace(next);
                   }}
                 />
-                {target('catalogueId', `${m.studio_book_catalogue({}, options)} ID`, !!entry.chapterId)}
+                {target('catalogueId', `${m.studio_book_catalogue({}, options)} ID`, entry.chapterId !== undefined)}
                 {target(
                   'chapterId',
                   `${m.book_reader_chapter({}, options)} · ${m.library_diary_occurrence_id({}, options)}`,
-                  !!entry.catalogueId,
+                  entry.catalogueId !== undefined,
                 )}
               </>
             )}
