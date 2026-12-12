@@ -1,7 +1,4 @@
-import { expect, test } from 'bun:test';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
-import { kernelContract } from '../../scripts/openapi.ts';
+import { expect } from 'bun:test';
 
 type Schema = {
   type?: string | string[];
@@ -54,17 +51,9 @@ function hasNull(schema: Schema | undefined): boolean {
   );
 }
 
-test('Kernel publishes bounded and authority-aware Realm claim review contracts', async () => {
-  const generated = await kernelContract();
-  const output = resolve(import.meta.dir, '../../../../.temp/claim-review-openapi.json');
-  await mkdir(dirname(output), { recursive: true });
-  await writeFile(output, generated);
-
-  const document = JSON.parse(generated) as {
-    paths?: Record<string, { get?: Operation }>;
-  };
+export function expectClaimReview(paths: Record<string, { get?: Operation }>) {
   const get = (path: string): Operation => {
-    const operation = document.paths?.[path]?.get;
+    const operation = paths[path]?.get;
     expect(operation).toBeDefined();
     return operation!;
   };
@@ -172,4 +161,4 @@ test('Kernel publishes bounded and authority-aware Realm claim review contracts'
     expect(literal(requestAdvice.requiredAction)).toBe('realm:participate');
     expect(literal(requestAdvice.requiredHeader)).toBe('Idempotency-Key');
   }
-});
+}
