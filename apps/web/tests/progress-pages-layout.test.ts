@@ -90,6 +90,8 @@ const definitionsRelease = {
               {
                 id: 'chapter',
                 labels: { en: 'Chapter', 'zh-Hans': '章' },
+                minimum: '0',
+                maximum: '999',
                 totalPolicy: 'forbidden',
                 identity: { kind: 'none' },
                 structure: { kind: 'none' },
@@ -174,7 +176,7 @@ type Call = {
   body: unknown;
 };
 
-const subjects = new Map([[subjectId, subject]]);
+const subjects = new Map([[subjectId, { ...subject, cover }]]);
 const sessions = new Map<string, ProgressSession>();
 const calls: Call[] = [];
 const replay = new Map<string, { status: number; body: unknown }>();
@@ -508,7 +510,13 @@ const fake = Bun.serve({
       extraReads.push(url.pathname);
       return json({
         subjects: [
-          { id: subject.id, type: subject.type, labels: { en: subject.label }, summary: { ...subject, cover } },
+          {
+            id: subject.id,
+            type: subject.type,
+            labels: { en: subject.label },
+            facts: {},
+            summary: { ...subject, label: { value: subject.label, language: 'en' }, cover, creativeWork: true },
+          },
         ],
         as_of: stamp,
       });
@@ -578,7 +586,7 @@ const fake = Bun.serve({
       const item = makeSession(nextSession++, mode as Mode, unit as Unit, {
         ...(typeof draft.total === 'string' ? { total: draft.total } : {}),
       });
-      item.startedAt = `2026-05-01T00:00:${String(nextSession).padStart(2, '0')}.000Z`;
+      item.startedAt = new Date(Date.UTC(2026, 4, 1, 0, 0, nextSession)).toISOString();
       sessions.set(item.id, item);
       return remember(key!, 201, { progressSession: sessionView(item, false) });
     }
@@ -620,7 +628,27 @@ const fake = Bun.serve({
     if (one && request.method === 'GET') {
       const item = sessions.get(one[1]!);
       if (!item) return json(problem(404, 'not_found'), 404, true);
-      return json({ progressSession: sessionView(item, full) });
+      const pair = definitionsRelease.libraryProfiles['book-reading'].progress.allowed
+        .find((choice) => choice.mode === item.mode)
+        ?.units.find((unit) => unit.id === item.unit);
+      const presentation =
+        url.searchParams.get('presentation') === 'FULL' && pair
+          ? {
+              meaning: 'known',
+              unitLabel: pair.labels.en,
+              unitLabelLanguage: 'en',
+              structure: 'unverified',
+              recording: {
+                state: 'supported',
+                inputRules: {
+                  ...('minimum' in pair ? { min: pair.minimum, max: pair.maximum } : {}),
+                  step: 'any',
+                  total: pair.totalPolicy ?? 'optional',
+                },
+              },
+            }
+          : undefined;
+      return json({ progressSession: { ...sessionView(item, full), presentation } });
     }
     return json(problem(404, 'not_found'), 404, true);
   },
@@ -741,7 +769,6 @@ function layoutSeed(size = 5) {
   sessions.clear();
   for (let index = 0; index < size; index += 1) {
     const item = makeSession(20 + index, 'cursor_position', 'chapter', {
-      total: '100',
       change: { locator: 'Part 2, chapter 14', position: '42' },
     });
     item.position = '42';
@@ -792,7 +819,7 @@ test(
 );
 
 test(
-  'the start form chooses the subject with the entity picker and never shows a subject id; with subjectId in the URL it starts with that subject chosen, and starting a session works as on base',
+  'the start picker resolves the selected subject by name and submits its default pair without exposing the id',
   async () => {
     layoutSeed();
     const { page } = await open(`/en/library/progress?subjectId=${subjectId}`);
@@ -812,9 +839,10 @@ test(
       await picker.fill('Night');
       await page.getByRole('option', { name: /Night watch/ }).click();
       expect(extraReads.slice(before)).toEqual(['/v1/subjects:suggest']);
-      expect(await main(page).getByRole('combobox', { name: 'Unit', exact: true }).inputValue()).toBe('page');
-      await main(page).getByRole('radio', { name: 'Amount', exact: true }).check();
-      await main(page).getByRole('combobox', { name: 'Unit', exact: true }).selectOption('page');
+      const unit = main(page).getByRole('combobox', { name: 'Unit', exact: true });
+      await unit.waitFor();
+      expect(await unit.innerText()).toContain('Page');
+      expect(await main(page).getByRole('radio', { name: 'Amount', exact: true }).isChecked()).toBe(true);
       await main(page).getByRole('textbox', { name: 'Total', exact: true }).fill('240');
       await main(page).getByRole('button', { name: 'Start', exact: true }).click();
       await page.waitForURL(new RegExp(`/library/progress/${id(80)}`));
@@ -841,7 +869,6 @@ test(
     const { page } = await open(`/en/library/progress?subjectId=${subjectId}`);
     try {
       await main(page).locator('[data-progress-start] > summary').press('Enter');
-      await main(page).getByRole('radio', { name: 'Amount', exact: true }).check();
       const unit = main(page).getByRole('combobox', { name: 'Unit', exact: true });
       await chooseBrowserSelect(unit, 'Chapter');
       await main(page).getByRole('textbox', { name: 'Total', exact: true }).fill('240');
@@ -1000,8 +1027,11 @@ test(
       expect(await main(page).locator('summary #publish-log-heading').textContent()).toBe('Publish a reading log');
       expect(await main(page).getByRole('button', { name: 'Update progress', exact: true }).count()).toBe(1);
       const changes = main(page).getByRole('region', { name: 'Change history', exact: true });
-      expect(await changes.locator('time').getAttribute('datetime')).toBe(stamp);
-      expect(await changes.locator('time').innerText()).toMatch(/ago|yesterday/);
+      const timestamp = changes.locator('time');
+      expect(await timestamp.getAttribute('datetime')).toBe(stamp);
+      expect(await timestamp.getAttribute('title')).toBeTruthy();
+      expect(await timestamp.innerText()).toBeTruthy();
+      expect(await timestamp.innerText()).not.toBe(await timestamp.getAttribute('title'));
       expect(await changes.locator('dt').allTextContents()).toEqual(['Locator', 'Position']);
       expect(await changes.locator('dd').allTextContents()).toEqual(['Part 2, chapter 14', '42']);
       expect(await main(page).getByRole('textbox', { name: 'Locator', exact: true }).count()).toBe(0);
@@ -1034,7 +1064,13 @@ test(
       await main(page).getByRole('button', { name: 'Update progress', exact: true }).click();
       expect(await page.getByRole('heading', { name: 'Update progress', exact: true }).count()).toBe(1);
       expect(await page.getByRole('textbox', { name: 'Locator', exact: true }).inputValue()).toBe('Part 2, chapter 14');
-      expect(await page.getByRole('textbox', { name: 'Position', exact: true }).inputValue()).toBe('42');
+      const position = page.getByRole('textbox', { name: 'Position', exact: true });
+      expect(await position.inputValue()).toBe('42');
+      expect(await position.evaluate((input: HTMLInputElement) => [input.min, input.max, input.step])).toEqual([
+        '0',
+        '999',
+        'any',
+      ]);
     } finally {
       await page.context().close();
     }

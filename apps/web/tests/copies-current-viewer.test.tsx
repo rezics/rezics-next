@@ -1543,8 +1543,8 @@ test('The actual Copies route retires retained private rows and editor state on 
     await tick();
     expect(host.textContent).toContain(m.library_copy_inventory_unavailable());
     expect(host.textContent).not.toContain(m.library_copy_matching_empty());
-    expect(host.querySelector<HTMLSelectElement>('[name="kind"]')!.value).toBe('old.print');
-    expect(host.querySelector<HTMLSelectElement>('[name="status"]')!.value).toBe('retired');
+    expect(host.querySelector<HTMLInputElement>('input[name="kind"]')!.value).toBe('old.print');
+    expect(host.querySelector<HTMLInputElement>('input[name="status"]')!.value).toBe('retired');
     expect(
       [...host.querySelectorAll('a')].find((link) => link.textContent === m.library_copy_filter_reset())?.href,
     ).toContain(`subjectId=${id(10)}`);

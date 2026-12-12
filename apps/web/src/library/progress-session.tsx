@@ -1211,7 +1211,8 @@ function SessionEditor({
 
   function explain(reason: ProgressFailure['reason'], recording = false) {
     setAlert(progressFailureMessage(reason));
-    if (reason === 'forbidden' || reason === 'closed') {
+    const rejectedRecording = recording && reason === 'unsupported_library_profile';
+    if (rejectedRecording || reason === 'forbidden' || reason === 'closed') {
       const origin = lifetime.current;
       if (origin) {
         delete origin.custody.retry;
@@ -1226,11 +1227,14 @@ function SessionEditor({
       setRemoveText('');
       setReview(null);
       setConflict(false);
-      setSession((current) => ({ ...current, subject: null, versionSubject: null, recordingState: 'unavailable' }));
       setEditing(false);
-    }
-    if (recording && reason === 'unsupported_library_profile') {
-      setUnsupported(true);
+      if (rejectedRecording) {
+        // The record was refused. Keep the saved session and use a fresh key for independent actions.
+        setKey(crypto.randomUUID());
+        setUnsupported(true);
+      } else {
+        setSession((current) => ({ ...current, subject: null, versionSubject: null, recordingState: 'unavailable' }));
+      }
     }
   }
 

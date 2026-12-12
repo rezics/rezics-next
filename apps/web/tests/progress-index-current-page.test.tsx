@@ -1,4 +1,4 @@
-import { selectValue, chooseSelect } from './support/select';
+import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, Fragment, StrictMode, type ReactNode } from 'react';
@@ -225,7 +225,7 @@ async function mount(initial = page()) {
   };
   const body = within(window.document.body as unknown as HTMLElement);
   const user = userEvent.setup({ document: window.document as unknown as Document });
-  const form = () => host.querySelector('form')!;
+  const form = () => host.querySelector('[data-progress-start] form')!;
   const key = () => form().querySelector<HTMLInputElement>('[name="idempotencyKey"]')!.value;
   const total = () => body.getByRole('textbox', { name: m.library_progress_total() }) as HTMLInputElement;
   const beforeUnload = () => {
@@ -558,6 +558,49 @@ test('Current row complete and abandon keep native CAS and uncertain keys, then 
     } finally {
       await h.close();
     }
+  }
+});
+
+test('start offers only declared modes and units, applying total policy as the pair changes', async () => {
+  const initial = page();
+  initial.progressChoices = [
+    {
+      mode: 'scalar_amount',
+      units: [
+        { id: 'folio-x', label: 'Folio', step: '0.01', total: 'required' },
+        { id: 'ratio-x', label: 'Coverage', step: '0.1', total: 'forbidden' },
+      ],
+    },
+    { mode: 'cursor_position', units: [{ id: 'coordinate-x', label: 'Position', step: 'any', total: 'optional' }] },
+  ];
+  const h = await mount(initial);
+  try {
+    const start = within(h.host.querySelector('[data-progress-start]') as unknown as HTMLElement);
+    const unit = () => start.getByRole('combobox', { name: m.library_progress_unit() });
+    const labels = async () => (await selectOptions(unit())).map((option) => option.textContent?.trim());
+    expect(start.getAllByRole('radio')).toHaveLength(2);
+    expect(await labels()).toEqual(['Folio', 'Coverage']);
+    expect(h.total().required).toBe(true);
+    await chooseSelect(unit(), 'Coverage');
+    expect(start.queryByRole('textbox', { name: m.library_progress_total() })).toBeNull();
+    await act(async () => h.user.click(start.getByRole('radio', { name: m.library_progress_mode_cursor() })));
+    expect(await labels()).toEqual(['Position']);
+  } finally {
+    await h.close();
+  }
+});
+
+test('a missing progress profile keeps existing sessions readable without offering a new one', async () => {
+  const initial = page();
+  initial.progressChoices = undefined;
+  const h = await mount(initial);
+  try {
+    expect(h.host.querySelector('[data-progress-session-id] a[href]')).not.toBeNull();
+    const start = h.host.querySelector('[data-progress-start]')!;
+    expect(start.textContent).toContain(m.library_progress_unsupported());
+    expect(start.querySelector('form')).toBeNull();
+  } finally {
+    await h.close();
   }
 });
 
