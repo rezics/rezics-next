@@ -7,7 +7,7 @@ import { pageHeadContext } from '../../shell/head-context';
 
 export const Route = createFileRoute('/realms/$id_/discussions')({
   gcTime: 0,
-  staticData: { publicCache: false, readingWindowSearch: /^(sort|query|questionStatus|cursor)$/ },
+  staticData: { publicCache: false, readingWindowSearch: /^(sort|query|questionStatus|questionsOnly|cursor)$/ },
   validateSearch: realmDiscussionSearch,
   search: { middlewares: [stripSearchParams({ sort: 'new' })] },
   head: ({ match }) =>
