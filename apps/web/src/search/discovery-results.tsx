@@ -58,7 +58,7 @@ function OmittedKindsNotice({
   );
 }
 
-function stateText(state: string, locale: string): string {
+function stateText(state: string, locale: string) {
   const options = messageOptions(locale);
   switch (state) {
     case 'planned':
@@ -72,26 +72,23 @@ function stateText(state: string, locale: string): string {
     case 'dropped':
       return m.library_state_dropped({}, options);
     default:
-      return m.library_other({}, options);
+      return null;
   }
 }
 
 function ViewerFactsRow({
-  title,
   row,
   question,
   locale,
 }: {
-  title: string;
   row: DiscoveryViewerFact;
   question: DiscoveryViewerQuestion | null;
   locale: string;
 }) {
   const options = messageOptions(locale);
   const labels: string[] = [];
-  if (row.entry.state === 'absent') labels.push(m.discovery_not_in_library({}, options));
-  if (row.entry.state === 'present')
-    labels.push(m.library_entry_state_label({ title, state: stateText(row.entry.entryState ?? '', locale) }, options));
+  const state = row.entry.state === 'present' ? stateText(row.entry.entryState ?? '', locale) : null;
+  if (state) labels.push(state);
   if (row.vote.state === 'present' && question)
     labels.push(
       m.subject_ratings_yours(
@@ -103,7 +100,6 @@ function ViewerFactsRow({
         options,
       ),
     );
-  if (row.vote.state === 'absent') labels.push(m.subject_rating_control_unrated({}, options));
   if (labels.length === 0) return null;
   return (
     <div
@@ -156,7 +152,7 @@ function CreditMatchRow({
 }) {
   const options = messageOptions(locale);
   const person = { id: match.targetId, label: match.name.value };
-  const roles = creditRoles(match);
+  const roles = creditRoles(match).flatMap((id) => roleLabels?.[id]?.label || []);
   return (
     <div
       data-slot="discovery-credit-match"
@@ -165,15 +161,15 @@ function CreditMatchRow({
       {m.subject_credit_named({}, options)}{' '}
       <a
         className="text-primary underline underline-offset-4"
+        lang={match.name.language ?? undefined}
         href={subjectHrefFor?.(person) ?? subjectHref(person, locale).href}
       >
         {match.name.value}
       </a>
-      {match.name.language ? <span lang={match.name.language}> ({match.name.language})</span> : null}
       {roles.length > 0 ? (
         <>
           {' · '}
-          {m.subject_credit_role({}, options)}: {roles.map((id) => roleLabels?.[id]?.label ?? id).join(', ')}
+          {roles.join(', ')}
         </>
       ) : null}
     </div>
@@ -199,7 +195,7 @@ export function DiscoveryResults({
   restartHref?: string | undefined;
   subjectHrefFor?: ((subject: SubjectHrefInput) => string) | undefined;
   emptyAction?: ReactNode;
-  /** Role labels keyed by lowercase id; an unlabelled role shows its id. */
+  /** Localized role labels keyed by lowercase id. */
   creditRoleLabels?: Readonly<Record<string, { label: string }>> | undefined;
 }) {
   if (state.status !== 'ready' || state.page.hits.length === 0) {
@@ -285,7 +281,7 @@ export function DiscoveryResults({
                   hit={hit}
                   actions={
                     actions ??
-                    (summary.kind === 'realm' ? (
+                    (entry && !renderPersonal ? (
                       <RealmEntryControls
                         id={hit.key.id}
                         row={entry}
@@ -302,7 +298,7 @@ export function DiscoveryResults({
                   kind={kind}
                   locale={locale}
                   subjectHrefFor={subjectHrefFor}
-                  memberKindLabel={(type) => localizedLabel(kinds[type] ?? {}, locale).text || type}
+                  memberKindLabel={(type) => localizedLabel(kinds[type] ?? {}, locale).text}
                 />
                 <div className="ml-6 empty:hidden">
                   <MatchEvidenceView evidence={hit.matchEvidence} locale={locale} />
@@ -352,15 +348,14 @@ export function DiscoveryResults({
               ) : null}
               {viewerRows.get(discoveryKey(hit)) ? (
                 <ViewerFactsRow
-                  title={label?.value ?? summary.label?.value ?? hit.key.id}
                   row={viewerRows.get(discoveryKey(hit))!}
                   question={viewerQuestion}
                   locale={locale}
                 />
               ) : null}
               {renderPersonal ? (
-                <div data-discovery-personal-row={discoveryKey(hit)} className="ms-4 min-w-0 sm:ms-6">
-                  {renderPersonal(hit, label?.value ?? hit.key.id)}
+                <div data-discovery-personal-row={discoveryKey(hit)} className="ms-4 min-w-0 empty:hidden sm:ms-6">
+                  {renderPersonal(hit, label?.value ?? m.subject_value_unlabelled({}, messageOptions(locale)))}
                 </div>
               ) : null}
               {contextLists.map(({ key, label: heading, value }) => (
@@ -368,7 +363,7 @@ export function DiscoveryResults({
                   <p className="font-medium">{heading}</p>
                   <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
                     {value.items.map((context) => {
-                      const contextLabel = localizedLabel(context.labels, locale).text || context.id;
+                      const contextLabel = localizedLabel(context.labels, locale).text || m.subject_value_unlabelled({}, messageOptions(locale));
                       return (
                         <li key={context.id}>
                           <a

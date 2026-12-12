@@ -1,3 +1,4 @@
+import { reviewBooks, reviewCover } from '../../../kernel/fixtures/collection-showcase';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { discoveryExample } from '../../../kernel/fake/search-discovery';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -15,15 +16,17 @@ function page(withheld = false): DiscoveryPage {
         value: {
           id,
           kind: 'review',
-          title: 'Notes on the same title',
-          author: { displayName: 'A reader', handle: null },
-          excerpt: 'An observation from the published opening, with spoilers behind its reveal control.',
+          title: index ? 'What the film leaves out' : 'A coastline drawn from memory',
+          author: index ? { displayName: 'Ren Ito', handle: 'ren' } : { displayName: 'Mira', handle: 'mira' },
+          excerpt: index
+            ? 'The last shot puts the old bridge back on the map, reversing the ending of the novel.'
+            : 'The apprentice’s final map shows the streets as they looked on the morning her brother left.',
           source: { openingRevisionId: id, sourceVersion: 'native-example' },
           searchContext: {
             state: 'available',
             openingPostId: id,
             language: 'en',
-            spoiler: true,
+            spoiler: Boolean(index),
             target: withheld
               ? { state: 'withheld' }
               : {
@@ -32,9 +35,9 @@ function page(withheld = false): DiscoveryPage {
                     id,
                     type: index ? 'schema:Movie' : 'schema:Book',
                     types: [index ? 'schema:Movie' : 'schema:Book'],
-                    label: { value: 'Same title', language: 'en' },
+                    label: { value: 'The Atlas of Quiet Harbours', language: 'en' },
                     creativeWork: true,
-                    cover: null,
+                    cover: reviewCover(reviewBooks[index]!),
                   },
                 },
             citation: withheld

@@ -69,9 +69,6 @@ export function CollectionFollowControl({
         }}
       />
       {uncertain ? <p role="status">{m.discovery_collection_follow_uncertain({}, options)}</p> : null}
-      {!row.actions.follow && !row.actions.unfollow ? (
-        <p role="status">{m.library_follow_forbidden({}, options)}</p>
-      ) : null}
     </div>
   );
 }

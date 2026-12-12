@@ -1,3 +1,4 @@
+import { CoverCredit } from '../shell/cover-credit';
 import type { ReactNode } from 'react';
 import { ReviewContextDetails } from './review-context-details';
 import { localizedLabel, SubjectMeta } from './results';
@@ -9,8 +10,9 @@ import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { coverSrc } from '../media/cover-src';
 import { subjectHref, type SubjectHrefInput } from '../subject/subject-href';
-import { discoveryCollectionHref, discoveryReviewHref, discoveryRealmHref } from './discovery-public-links';
-import type { PublicCollectionSummary, PublicDiscoveryHit, PublicReviewSummary, PublicRealmSummary } from './discovery';
+import { discoveryReviewHref, discoveryRealmHref } from './discovery-public-links';
+import type { PublicDiscoveryHit, PublicReviewSummary, PublicRealmSummary } from './discovery';
+import { CollectionDiscoveryCard } from './public-collection-directory/card';
 
 function options(locale: string) {
   return { locale: locale as Locale };
@@ -18,117 +20,6 @@ function options(locale: string) {
 
 function reviewTitle(title: string | null, locale: string): string {
   return title || m.threads_untitled({}, options(locale));
-}
-
-function PublicCollectionRow({
-  id,
-  summary,
-  kind,
-  locale,
-  actions,
-  subjectHrefFor,
-  memberKindLabel,
-}: {
-  id: string;
-  summary: PublicCollectionSummary;
-  actions?: ReactNode;
-  subjectHrefFor?: ((subject: SubjectHrefInput) => string) | undefined;
-  memberKindLabel?: ((type: string) => string) | undefined;
-  kind: string;
-  locale: string;
-}) {
-  return (
-    <ContentItem
-      as="div"
-      data-discovery-collection={id}
-      title={summary.title}
-      href={discoveryCollectionHref(id, locale)}
-      visual={
-        <div className="w-[72px] sm:w-24">
-          <Cover
-            subject={{
-              id,
-              title: summary.title,
-              types: summary.card.presentationKind ? [summary.card.presentationKind] : [],
-            }}
-            cover={summary.card.cover}
-            src={coverSrc}
-            size="fill"
-            decorative
-          />
-        </div>
-      }
-      metadata={
-        <div>
-          <span>
-            {kind}
-            {summary.card.membershipKind === 'curated'
-              ? ` · ${m.library_collection_item_count({ count: summary.card.memberCount }, options(locale))}`
-              : ''}
-          </span>
-          <p>
-            {summary.card.curator.state === 'available' ? (
-              <>
-                {m.discovery_collection_curator({}, options(locale))}{' '}
-                {summary.card.curator.destination ? (
-                  <a
-                    className="text-primary underline"
-                    href={`/${encodeURIComponent(locale)}${summary.card.curator.destination}`}
-                  >
-                    {summary.card.curator.label || m.discovery_unnamed_account({}, options(locale))}
-                  </a>
-                ) : (
-                  <span>{summary.card.curator.label || m.discovery_unnamed_account({}, options(locale))}</span>
-                )}
-              </>
-            ) : (
-              m.discovery_collection_curator_unavailable({}, options(locale))
-            )}
-          </p>
-        </div>
-      }
-      preview={
-        <div className="space-y-2">
-          {summary.description ? <p className="line-clamp-2 break-words">{summary.description}</p> : null}
-          {summary.card.preview.state === 'available' ? (
-            <div>
-              <ul aria-label={m.discovery_collection_preview({}, options(locale))}>
-                {summary.card.preview.members.map((member) => (
-                  <li key={member.id} data-subject-type={member.subject.type}>
-                    <a
-                      className="text-primary underline"
-                      href={
-                        subjectHrefFor?.({ id: member.subject.id, label: member.subject.label?.value ?? '' }) ??
-                        subjectHref({ id: member.subject.id, label: member.subject.label?.value ?? '' }, locale).href
-                      }
-                    >
-                      {member.subject.label?.value || m.subject_value_unlabelled({}, options(locale))}
-                    </a>
-                    {summary.card.presentationKind === null ? (
-                      <span className="ml-2 text-sm text-muted-foreground">
-                        {memberKindLabel?.(member.subject.type) ?? member.subject.type}
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-              {summary.card.preview.partial ? <p>{m.discovery_collection_partial({}, options(locale))}</p> : null}
-              {summary.card.preview.truncated ? <p>{m.discovery_collection_truncated({}, options(locale))}</p> : null}
-            </div>
-          ) : (
-            <p>
-              {summary.card.preview.state === 'empty'
-                ? m.discovery_collection_empty({}, options(locale))
-                : summary.card.preview.state === 'withheld'
-                  ? m.discovery_collection_withheld({}, options(locale))
-                  : m.discovery_collection_preview_unavailable({}, options(locale))}
-            </p>
-          )}
-          {actions ?? <p>{m.library_follow_unavailable({}, options(locale))}</p>}
-        </div>
-      }
-    />
-  );
 }
 
 function ReviewRow({
@@ -173,21 +64,14 @@ function ReviewRow({
           >
             {reviewedTitle}
           </a>
-        ) : searchContext ? (
-          <span>{m.discussion_provenance_details_subject_unavailable({}, options(locale))}</span>
         ) : null}
       </span>
       {target ? (
-        <>
-          <SubjectMeta
-            type={localizedLabel(targetTypes?.[target.type] ?? { en: target.type }, locale)}
-            year={undefined}
-            locale={locale}
-          />
-          <p className="break-all text-xs text-muted-foreground" dir="ltr">
-            {target.id}
-          </p>
-        </>
+        <SubjectMeta
+          type={localizedLabel(targetTypes?.[target.type] ?? {}, locale)}
+          year={undefined}
+          locale={locale}
+        />
       ) : null}
     </div>
   );
@@ -249,6 +133,7 @@ function ReviewRow({
             )
           ) : null}
           {searchContext ? <ReviewContextDetails context={searchContext} locale={locale} /> : null}
+          <CoverCredit cover={target?.cover} locale={locale} />
         </div>
       }
     />
@@ -276,17 +161,13 @@ function RealmRow({
       title={summary.presentation?.identity.name ?? summary.title}
       visual={
         summary.presentation ? (
-          <RealmEntryAvatar
-            key={JSON.stringify(summary.presentation)}
-            presentation={summary.presentation}
-            locale={locale}
-          />
+          <RealmEntryAvatar key={JSON.stringify(summary.presentation)} presentation={summary.presentation} />
         ) : undefined
       }
       actions={actions}
       href={discoveryRealmHref(id, summary.address, locale)}
       context={<span>{kind}</span>}
-      metadata={summary.address ? <span className="break-all">{summary.address}</span> : undefined}
+      metadata={summary.address && summary.address !== summary.title ? <bdi>{summary.address}</bdi> : undefined}
       preview={summary.summary ? <p className="line-clamp-2 break-words">{summary.summary}</p> : undefined}
     />
   );
@@ -315,14 +196,10 @@ export function DiscoveryPublicRow({
   switch (summary.kind) {
     case 'collection':
       return (
-        <PublicCollectionRow
-          id={id}
-          summary={summary.value}
-          kind={kind}
+        <CollectionDiscoveryCard
+          card={summary.value.card}
           locale={locale}
-          subjectHrefFor={subjectHrefFor}
-          actions={actions}
-          memberKindLabel={memberKindLabel}
+          search={{ kind, actions, subjectHrefFor, memberKindLabel }}
         />
       );
     case 'review':

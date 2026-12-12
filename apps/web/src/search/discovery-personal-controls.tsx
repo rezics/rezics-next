@@ -84,21 +84,7 @@ export function DiscoveryPersonalControls({
         {m.account_sign_in({}, options)}
       </a>
     );
-  if (capability.state !== 'ready' || target.entry.state === 'unavailable') {
-    const message =
-      capability.state === 'unknown'
-        ? m.discovery_personal_unknown({}, options)
-        : capability.state === 'unsupported'
-          ? m.discovery_personal_unsupported({}, options)
-          : capability.state === 'concealed'
-            ? m.discovery_personal_concealed({}, options)
-            : m.discovery_personal_unavailable({}, options);
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        {message}
-      </p>
-    );
-  }
+  if (capability.state !== 'ready' || target.entry.state === 'unavailable') return null;
   const save = () => {
     if (!active || !capability.save || !choices.some((choice) => choice.id === draft)) return;
     void changeDiscoveryEntry({ page, rowKey: target.rowKey, capability, action: { state: draft }, write });
@@ -158,12 +144,12 @@ export function DiscoveryPersonalControls({
           {m.discovery_personal_state({ title }, options)}
         </span>
       )}
-      {capability.remove ? (
+      {capability.remove && target.entry.state === 'present' ? (
         <Button
           type="button"
           variant="outline"
           disabled={!hydrated}
-          aria-disabled={!active || target.entry.state !== 'present'}
+          aria-disabled={!active}
           onClick={() => {
             if (active && target.entry.state === 'present')
               void changeDiscoveryEntry({ page, rowKey: target.rowKey, capability, action: { remove: true }, write });
@@ -217,23 +203,7 @@ export function DiscoveryScoreControls({
               ? m.discovery_personal_retired({}, options)
               : null;
   const q = target.question;
-  if (capability.state !== 'ready' || !q || target.vote.state === 'unavailable') {
-    const message =
-      capability.state === 'unknown'
-        ? m.discovery_score_unknown({}, options)
-        : capability.state === 'signed-out'
-          ? m.discovery_score_signed_out({}, options)
-          : capability.state === 'unsupported'
-            ? m.discovery_score_unsupported({}, options)
-            : capability.state === 'concealed'
-              ? m.discovery_score_concealed({}, options)
-              : m.discovery_score_unavailable({}, options);
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        {message}
-      </p>
-    );
-  }
+  if (capability.state !== 'ready' || !q || target.vote.state === 'unavailable') return null;
   const change = (units: number | null) => {
     if (!current || state === 'pending') return;
     void changeDiscoveryVote({ page, rowKey: target.rowKey, capability, units, write });

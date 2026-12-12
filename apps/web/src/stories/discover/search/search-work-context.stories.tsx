@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
+import { reviewBooks, reviewCover } from '../../../kernel/fixtures/collection-showcase';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { DiscoveryResults } from '../../../search/discovery-results';
 import type { DiscoveryHit, DiscoveryState } from '../../../search/discovery';
@@ -131,12 +133,20 @@ function work(index: number, type: string, property?: string): DiscoveryHit {
         types: [type],
         label: { value: 'Echo', language: 'en' },
         creativeWork: true,
-        cover: null,
+        cover: index <= 5 ? reviewCover(reviewBooks[index - 1]!) : null,
       },
     },
     labels: { en: 'Echo', ja: 'こだま' },
     aliases: { en: ['An echo across the valley'] },
-    descriptions: { en: 'A same-title catalogue identity. Only the supplied facts belong to this result.' },
+    descriptions: {
+      en: [
+        'A radio producer hears her own voice in a recording made before she was born.',
+        'A mountain guide follows the sound of a bell to a village abandoned for fifty years.',
+        'Two sisters return to the valley to make a film about their childhood.',
+        'The illustrated anniversary edition with a fold-out map of the valley.',
+        'A field recording of voices and birdsong in the upper valley.',
+      ][index - 1] ?? 'A new translation of the valley stories.',
+    },
     ...(workContext === undefined ? {} : { workContext }),
     ...(property
       ? {
@@ -216,18 +226,14 @@ type Story = StoryObj<typeof meta>;
 export const Homonyms: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getAllByRole('heading', { level: 2 })).toHaveLength(5);
-    const creators = canvasElement.querySelectorAll('[data-property] a');
-    await expect(creators).toHaveLength(4);
-    await expect(creators[0]).toHaveAttribute('href', expect.stringContaining(`/${getLocale()}/subjects/`));
-    await expect(canvasElement.querySelectorAll('[data-slot="year"]')).toHaveLength(3);
-    await expect(canvasElement.querySelectorAll('[data-slot="date"]')).toHaveLength(1);
-    await expect(canvasElement.querySelectorAll('[data-slot="discovery-work-context"]')).toHaveLength(5);
-    await expect(canvasElement.querySelector('[data-kind="release"]')).not.toBeNull();
-    await expect(canvasElement.querySelector('[data-kind="recording"]')).not.toBeNull();
-    const overflow = canvasElement.querySelector('[data-work-context-overflow]');
-    await expect(overflow).not.toBeNull();
-    await expect(overflow?.querySelector('a')).toBeNull();
+    const details = canvas.getAllByText(`${m.subject_details()} · ${m.discovery_work_context_kind_work()}`)[0]!;
+    await userEvent.click(details);
+    const facts = within(details.closest('details')!);
+    await expect(facts.getByText('M. Chen')).toBeVisible();
+    await expect(facts.getByRole('link', { name: /Mira Chen|ミラ・チェン/u })).toHaveAttribute(
+      'href',
+      expect.stringContaining(uuid(801)),
+    );
   },
 };
 
