@@ -227,6 +227,7 @@ export async function standingFixture(
         'fixture.missing',
         'unknown.type',
       ],
+      'realm:create': ['community.realm', 'content.board'],
       'thread:create': ['content.thread', 'content.post'],
       'post:create': ['content.post'],
     };

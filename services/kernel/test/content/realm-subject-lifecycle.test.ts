@@ -7,7 +7,7 @@ import { startWorker } from '../../src/worker.ts';
 import type { WorkModule } from '../../src/work/registry.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
-import { createBoard } from '../../src/content/board-create.ts';
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { createThread, revisePost, threadTarget } from '../../src/content/commands.ts';
 import { createRealmParticipationCheck } from '../../src/community/participation.ts';
 import { createRealmSubjectCensus } from '../../src/content/realm-subject-census.ts';
@@ -77,20 +77,13 @@ test.serial(
         idempotencyKey,
         requestId: crypto.randomUUID(),
       });
-      const discussionBoard = await world.directBoard(world.conceptId);
-      const reviewConcept = await world.subject('skos:Concept', world.schemeId);
-      const reviewBoard = await createBoard(
-        dependencies,
-        actor,
-        {
-          realmId: world.realm.realmId,
-          conceptId: reviewConcept,
-          title: 'Lifecycle reviews',
-          visibility: 'published',
-          purpose: 'reviews',
-        },
-        request(),
+      const discussionPolicy = await readPublicationPolicy(
+        world.db.pool,
+        { placeId: world.realm.realmId, kind: 'discussion' },
+        Date.now() + 60_000,
       );
+      if (!discussionPolicy) throw new Error('Missing native discussion policy');
+      const reviewConcept = await world.subject('skos:Concept', world.schemeId);
       const original = await world.subject('skos:Concept', world.schemeId);
       const replacement = await world.subject('skos:Concept', world.schemeId);
       const discussionKey = crypto.randomUUID();
@@ -101,7 +94,7 @@ test.serial(
           dependencies,
           actor,
           {
-            boardId: discussionBoard.value.boardId,
+            placeId: world.realm.realmId,
             kind: 'discussion',
             title: 'Lifecycle discussion',
             body: fromPlainText('Opening discussion.'),
@@ -118,13 +111,13 @@ test.serial(
           dependencies,
           actor,
           {
-            boardId: reviewBoard.value.boardId,
+            placeId: world.realm.realmId,
             kind: 'review',
             title: 'Lifecycle review',
             body: fromPlainText('Opening review.'),
             licence: 'MIT',
             visibility: 'published',
-            subjectIds: [reviewConcept],
+            subjectId: reviewConcept,
           },
           request(),
         )
@@ -214,7 +207,7 @@ test.serial(
         { kind: 'post' as const, id: discussion.itemId },
         { kind: 'thread' as const, id: discussion.threadId },
       ];
-      const boardTarget = { kind: 'board' as const, id: discussionBoard.value.boardId };
+      const boardTarget = { kind: 'board' as const, id: discussionPolicy };
       for (const target of [...restoreTargets, boardTarget]) {
         await world.checked('POST', '/v1/grants', {
           resource: { route: routeOf(target.id)!, id: target.id },
@@ -259,7 +252,7 @@ test.serial(
       await takedown(
         dependencies,
         actor,
-        { target: { kind: 'board', id: discussionBoard.value.boardId }, reason: 'Lifecycle board reduction' },
+        { target: { kind: 'board', id: discussionPolicy }, reason: 'Lifecycle board reduction' },
         request(),
       );
       await until(async () =>
