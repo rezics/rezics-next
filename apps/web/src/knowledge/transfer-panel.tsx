@@ -13,6 +13,8 @@ import {
 
 const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start leading-snug [overflow-wrap:anywhere]';
 
+export type PrivateTransferState = 'retired' | 'unavailable' | 'ready' | 'busy' | 'command';
+
 /** The caller keys this entry by its complete reading lifetime, including source, session and locale. */
 export function KnowledgeTransferEntry({
   source,
@@ -27,6 +29,7 @@ export function KnowledgeTransferEntry({
   blocked = false,
   saver,
   onSourceLost,
+  onPrivateStateChange,
 }: {
   source: KnowledgeTransferSource;
   title: string;
@@ -40,6 +43,7 @@ export function KnowledgeTransferEntry({
   blocked?: boolean;
   saver?: KnowledgeTransferSaver;
   onSourceLost?: () => void;
+  onPrivateStateChange?: (state: PrivateTransferState) => void;
 }) {
   const [visit] = useState(() => new KnowledgeTransferVisit(source, operations, saver, binding, onSourceLost));
   const snapshot = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
@@ -59,6 +63,21 @@ export function KnowledgeTransferEntry({
     snapshot.copyState === 'preparing' ||
     snapshot.copyState === 'pending' ||
     snapshot.copyState === 'readback';
+  const command = ['pending', 'uncertain', 'readback'].includes(snapshot.copyState);
+  const exporting = snapshot.exportState === 'preparing';
+  const privateState: PrivateTransferState =
+    blocked || (!canExport && !canCopy)
+      ? 'unavailable'
+      : snapshot.retired
+        ? 'retired'
+        : command
+          ? 'command'
+          : busy || exporting
+            ? 'busy'
+            : 'ready';
+  useLayoutEffect(() => {
+    onPrivateStateChange?.(privateState);
+  }, [onPrivateStateChange, privateState]);
   const page = snapshot.page;
   const parent = snapshot.parents.at(-1);
   const scopePage =
@@ -138,6 +157,14 @@ export function KnowledgeTransferEntry({
                   <bdi dir="ltr">{source.revisionId}</bdi>
                 </dd>
               </div>
+              {source.representation === 'authoring' ? (
+                <div>
+                  <dt className="font-medium">{m.knowledge_private_document_id({}, options)}</dt>
+                  <dd>
+                    <bdi dir="ltr">{source.documentId}</bdi>
+                  </dd>
+                </div>
+              ) : null}
               {publicPreview ? (
                 <div>
                   <dt className="font-medium">{m.knowledge_licence({}, options)}</dt>
@@ -166,7 +193,7 @@ export function KnowledgeTransferEntry({
               type="button"
               variant="outline"
               className={control}
-              disabled={snapshot.exportState === 'preparing'}
+              disabled={exporting || (source.representation === 'authoring' && command)}
               onClick={() => void visit.exportFresh()}
             >
               {m.knowledge_transfer_export({}, options)}
@@ -381,6 +408,7 @@ export function KnowledgeTransferEntry({
                       <Button
                         type="button"
                         className={control}
+                        disabled={source.representation === 'authoring' && exporting}
                         onClick={(event) => destinationAction(event, () => visit.confirm())}
                       >
                         {m.knowledge_transfer_confirm({}, options)}
