@@ -267,8 +267,12 @@ The [request contract](../services/kernel/src/zones/contract.ts) accepts a
 [selection](../packages/composition/src/book-selection.ts) with up to 16 group choices and
 16 filters. Each choice names a declared child by ID. Each filter names an active Book list,
 a keyword or genre property, a scheme and a Concept. Combine the filters with the list's
-fixed predicate. Keep order and source in the saved configuration. A valid selected term
-can outlive its place among the eight shortcuts per property. Allow removal without revealing
+fixed predicate. Keep order and source in the saved configuration. Each property has eight shortcuts.
+Reserve places for selected terms that still have an eligible Work in that list. Match the exact
+property, scheme and Concept. Use native Concept and scheme order within each priority and display
+the retained terms in that same native order. Bind this choice to the prepared read. A selection
+alone supplies neither a witness nor a label. If a term has no remaining witness or more than
+eight terms of one property are selected, allow removal of unlisted terms without revealing
 an old name, a count or an inferred label.
 
 The records below also describe proposed summaries and rankings. Their presence here does
