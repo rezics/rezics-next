@@ -6,6 +6,24 @@ This rule applies to the default collection a game provider supplies as well as 
 
 Connected players can also [choose online Library sources](library-sources.md) and open linked installations.
 
+## Installation and ownership
+
+Use **Library filters → Installed** for all local installations on this device. A standalone game, a
+game with an unknown source, a managed release and a prepared Minecraft instance all qualify. An
+unprepared Minecraft instance needs installation. Archived instances stay out until restored. A local
+record can still need a moved executable or a license before it will launch.
+
+Choose **Installed from → Steam** to narrow the list to Steam installations. Multiple choices include any
+selected source. Save the filter as a dynamic collection to follow imports and edits. Source belongs to
+each installation. Two installations of one Subject can appear in different source collections.
+
+[Steam scans](library-import.md) retain the source and numeric AppID. Single-file imports and the settings
+of imported games and visual novels let you choose a source offline. Existing records without one appear
+under **Unknown**. A generic folder scan leaves the source unknown. The host keeps these labels and IDs
+on this device, separate from public distribution facts and private Library copies. A Steam installation
+never adds an owned copy. To browse games you own without requiring an installation, use
+[Games I own](library-sources.md#games-i-own).
+
 ## Navigation
 
 Library opens on the local device. The left side keeps a searchable game list while the right side changes
@@ -21,7 +39,7 @@ survives restoration. If an edit removes a game from the current search or colle
 open, going back also reveals that game in **All games**.
 **Collections** shows square covers. Create a collection there, from a game's menu or by saving a
 search. Use the list options above the search field for grouping and game types. Use **Library filters**
-for installation, history, reading status, Minecraft loader, favorites, Subject links and release source.
+for installation status and source, history, reading status, Minecraft loader, favorites, Subject links and release source.
 Select several values within a group to include any of them. Search matches normalized names, types,
 versions and loaders. Press Ctrl+F to focus it. Right-click a game or use its options menu to manage
 membership and cover art. The Settings page stores the theme, cover size and motion choice locally.

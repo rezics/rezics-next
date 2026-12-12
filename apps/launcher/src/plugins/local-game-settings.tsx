@@ -10,7 +10,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@re
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useId, useState, type FormEvent } from 'react';
 import { Failure, useAction } from '../renderer/actions';
-import { InstanceNameField, PathField } from '../renderer/instance-fields';
+import { InstallSourceField, InstanceNameField, InstanceSubjectField, PathField } from '../renderer/instance-fields';
 import type { DesktopApi, Picker } from '../shared/desktop';
 
 type Draft = {
@@ -162,6 +162,17 @@ export function LocalGameForm({
           />
           {!name.trim() && <FieldError>Enter a game name.</FieldError>}
         </div>
+        <InstallSourceField
+          value={patch.installSource === undefined ? original.installSource : patch.installSource}
+          change={(installSource) => update({ installSource })}
+          disabled={locked}
+        />
+        <InstanceSubjectField
+          id={id + '-subject'}
+          value={(patch.subjectId === undefined ? original.subjectId : patch.subjectId) ?? ''}
+          change={(value) => update({ subjectId: value || null })}
+          disabled={locked}
+        />
         <div className="grid min-w-0 gap-2">
           <PathField
             name="Game executable"

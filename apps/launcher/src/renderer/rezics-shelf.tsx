@@ -1,3 +1,4 @@
+import { InstallationFilters, matchesInstallation, type InstallationFilter } from './installation-filter';
 import type { Instance } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowRight, ExternalLink, ShieldCheck } from 'lucide-react';
@@ -70,16 +71,21 @@ function Verification({ api, request, offer }: { api: RezicsShelfApi; request: s
 
 function Results({
   page,
+  filter,
+  setFilter,
   instances,
   openGame,
   next,
 }: {
   page: ShelfPage;
+  filter: InstallationFilter;
+  setFilter(value: InstallationFilter): void;
   instances: readonly Instance[];
   openGame: (instance: Instance) => void;
   next: () => void;
 }) {
-  const [installedOnly, setInstalledOnly] = useState(false);
+  const activeFilter = page.installationsUnavailable ? 'all' : filter;
+  const installedOnly = activeFilter !== 'all';
   const summary = useRef<HTMLParagraphElement>(null);
   useEffect(() => summary.current?.focus(), []);
   const byId = new Map(instances.map((instance) => [instance.id, instance]));
@@ -88,7 +94,9 @@ function Results({
     title,
     matches: installationIds.flatMap((id) => {
       const instance = byId.get(id);
-      return instance?.subjectId?.toLowerCase() === subjectId.toLowerCase() ? [instance] : [];
+      return instance?.subjectId?.toLowerCase() === subjectId.toLowerCase() && matchesInstallation(instance, activeFilter)
+        ? [instance]
+        : [];
     }),
   }));
   const visible = installedOnly ? entries.filter(({ matches }) => matches.length > 0) : entries;
@@ -98,15 +106,8 @@ function Results({
         <p ref={summary} tabIndex={-1} className="muted" role="status">
           {visible.length} of {entries.length} titles on this page
         </p>
-        {!page.installationsUnavailable && entries.length > 0 && (
-          <Button
-            size="sm"
-            variant={installedOnly ? 'secondary' : 'outline'}
-            aria-pressed={installedOnly}
-            onClick={() => setInstalledOnly(!installedOnly)}
-          >
-            Installed only
-          </Button>
+        {!page.installationsUnavailable && (
+          <InstallationFilters value={filter} change={setFilter} />
         )}
       </div>
       {page.metadataUnavailable && <p className="muted">Titles are temporarily unavailable. Showing Subject IDs.</p>}
@@ -163,6 +164,7 @@ export function RezicsShelf({
 }) {
   const accountId = useDeviceAccount();
   const [kind, setKind] = useState<ShelfKind>('video-games');
+  const [filter, setFilter] = useState<InstallationFilter>('all');
   const [view, setView] = useState<View>({ status: 'idle' });
   const [cancelError, setCancelError] = useState<string>();
   const request = useRef<{ id: string; pending: boolean } | undefined>(undefined);
@@ -180,6 +182,7 @@ export function RezicsShelf({
   function clear() {
     const previous = request.current;
     request.current = undefined;
+    setFilter('all');
     setView({ status: 'idle' });
     setCancelError(undefined);
     if (previous)
@@ -254,7 +257,14 @@ export function RezicsShelf({
       {view.status === 'reading' && <Pending>Reading shelf…</Pending>}
       {view.status === 'waiting' && <Verification api={api} request={view.request} offer={view} />}
       {view.status === 'ready' && (
-        <Results page={view} instances={instances} openGame={openGame} next={() => void read(true)} />
+        <Results
+          page={view}
+          filter={filter}
+          setFilter={setFilter}
+          instances={instances}
+          openGame={openGame}
+          next={() => void read(true)}
+        />
       )}
       {view.status !== 'idle' &&
         view.status !== 'starting' &&

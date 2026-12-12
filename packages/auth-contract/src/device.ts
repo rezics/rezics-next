@@ -10,6 +10,7 @@ export const LAUNCHER_DEVICE_SCOPES = Object.freeze([
   'private_file:read',
   'private_file:write',
   'collection:read',
+  'copy:list',
   'subject:read',
   'footprint:read',
   'footprint:write',

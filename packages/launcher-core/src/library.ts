@@ -1,5 +1,8 @@
 import {
   bundledPluginManifests,
+  installPlatforms,
+  isInstallPlatform,
+  type InstallPlatform,
   visualNovelJournalStatuses,
   libraryLimits as limits,
   type GameLibrary,
@@ -48,6 +51,13 @@ const filter = v.strictObject({
     v.pipe(
       v.array(v.picklist(['installed', 'unprepared'])),
       v.maxLength(2),
+      v.check((list) => unique(list)),
+    ),
+  ),
+  installPlatforms: v.optional(
+    v.pipe(
+      v.array(v.custom<InstallPlatform>(isInstallPlatform)),
+      v.maxLength(Object.keys(installPlatforms).length),
       v.check((list) => unique(list)),
     ),
   ),

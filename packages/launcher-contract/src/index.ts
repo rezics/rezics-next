@@ -1,3 +1,5 @@
+import type { InstallPlatform, InstallSource } from './install-source.ts';
+export * from './install-source.ts';
 import type {
   MinecraftInPlaceUpgradeBlocker,
   MinecraftPreparation,
@@ -94,6 +96,7 @@ export type OverlayOutput =
   | { v: 1; type: 'open-destination'; sessionId: string; destination: DestinationId };
 
 export type LocalInstanceInput = {
+  installSource?: InstallSource;
   kind: 'visual-novel' | 'local';
   name: string;
   executable: string;
@@ -159,6 +162,7 @@ export type VisualNovelSettings = Omit<LocalInstanceInput, 'kind'> & {
   metadata: VisualNovelInspection | null;
 };
 export type VisualNovelSettingsPatch = {
+  installSource?: InstallSource | null;
   name?: string;
   executable?: string;
   workingDirectory?: string | null;
@@ -272,6 +276,7 @@ export type ModrinthPackPreview = {
 };
 
 export type Instance = {
+  installSource?: InstallSource;
   id: string;
   name: string;
   kind: 'minecraft' | 'visual-novel' | 'local';
@@ -288,6 +293,7 @@ export type RezicsLibraryQuery = {
   kind: 'visual-novels' | 'video-games';
   cursor?: string;
   installedOnly?: boolean;
+  installPlatform?: InstallPlatform;
 };
 export type RezicsLibraryPage =
   | { status: 'authorization-required' | 'denied' | 'unavailable' | 'installations-unavailable' | 'stale-cursor' }

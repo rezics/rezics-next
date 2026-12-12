@@ -2,6 +2,8 @@ import { createKernelClient } from '@rezics/client';
 import { localeChain } from '@rezics/composition';
 import {
   rezicsSubjectIdPattern,
+  installedFrom,
+  isInstallPlatform,
   type Instance,
   type RezicsLibraryPage,
   type RezicsLibraryQuery,
@@ -29,6 +31,9 @@ export function createRezicsLibraryReader(
     signal?.throwIfAborted();
     if (query.kind !== 'visual-novels' && query.kind !== 'video-games')
       throw new Error('Choose a REZICS Library shelf.');
+    if (query.installPlatform !== undefined && !isInstallPlatform(query.installPlatform))
+      throw new Error('Choose an installation source.');
+    const installedOnly = query.installedOnly || !!query.installPlatform;
     const type = query.kind === 'visual-novels' ? 'wd:Q689445' : 'schema:VideoGame';
     const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
     if (
@@ -86,7 +91,8 @@ export function createRezicsLibraryReader(
       if (page.libraryEntries.length) {
         try {
           for (const instance of await installations(request)) {
-            if (!instance.subjectId) continue;
+            const platform = installedFrom(instance);
+            if (!instance.subjectId || !platform || (query.installPlatform && query.installPlatform !== platform)) continue;
             const id = instance.subjectId.toLowerCase();
             const matching = bySubject.get(id);
             if (matching) matching.push(instance);
@@ -95,7 +101,7 @@ export function createRezicsLibraryReader(
           request.throwIfAborted();
         } catch {
           signal?.throwIfAborted();
-          if (query.installedOnly) return { status: 'installations-unavailable' };
+          if (installedOnly) return { status: 'installations-unavailable' };
           bySubject.clear();
           installationsUnavailable = true;
         }
@@ -105,7 +111,7 @@ export function createRezicsLibraryReader(
         if (typeof row?.subjectId !== 'string' || !rezicsSubjectIdPattern.test(row.subjectId))
           return { status: 'unavailable' };
         const matching = bySubject.get(row.subjectId.toLowerCase()) ?? [];
-        if (query.installedOnly && !matching.length) continue;
+        if (installedOnly && !matching.length) continue;
         const subject = 'subject' in row && row.subject?.id === row.subjectId ? row.subject : null;
         const label = subject?.label;
         const title = typeof label === 'string' ? label : label?.value;

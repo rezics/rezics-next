@@ -34,6 +34,7 @@ export function DeviceDialog({
       'Read game Subjects',
       [
         'collection:read',
+        'copy:list',
         'footprint:read',
         'footprint:write',
         'library_entry:update',

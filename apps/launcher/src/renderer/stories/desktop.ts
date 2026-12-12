@@ -70,22 +70,28 @@ function desktop(profile: Profile) {
     },
     listInstances: async () => library.instances,
     listArchivedInstances: async () => [],
-    readLocalGameSettings: async (id) => ({
-      name: instance(id).name,
-      revision: '1',
-      executable: 'D:/Games/' + id + '/play.exe',
-      workingDirectory: 'D:/Games/' + id,
-      defaultWorkingDirectory: true,
-      saveDirectory: 'D:/Games/' + id + '/saves',
-      defaultSaveDirectory: true,
-      launchArguments: [],
-      issues: {},
-    }),
-    async readVisualNovelSettings(id) {
-      const { name, subjectId } = instance(id);
+    async readLocalGameSettings(id) {
+      const { name, subjectId, installSource } = instance(id);
       return {
         name,
         ...(subjectId && { subjectId }),
+        ...(installSource && { installSource }),
+        revision: '1',
+        executable: 'D:/Games/' + id + '/play.exe',
+        workingDirectory: 'D:/Games/' + id,
+        defaultWorkingDirectory: true,
+        saveDirectory: 'D:/Games/' + id + '/saves',
+        defaultSaveDirectory: true,
+        launchArguments: [],
+        issues: {},
+      };
+    },
+    async readVisualNovelSettings(id) {
+      const { name, subjectId, installSource } = instance(id);
+      return {
+        name,
+        ...(subjectId && { subjectId }),
+        ...(installSource && { installSource }),
         revision: '1',
         executable: 'D:/Novels/' + id + '/story.exe',
         metadata: { title: name, engine: 'renpy', version: '1.2', gameSaveDirectory: 'game/saves' },

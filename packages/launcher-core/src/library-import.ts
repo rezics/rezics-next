@@ -35,13 +35,18 @@ export function createLibraryImport(host: LibraryImportHost) {
       const { boundary, games, revisions, warnings } = await scanLibrary(root, source, host.dataDir, signal);
       const known = knownGames(await host.installations());
       signal.throwIfAborted();
-      const choices = new Map<number, { path: string; group: number; revision: string }>();
+      const choices = new Map<number, { path: string; group: number; revision: string; steamAppId?: string }>();
       const completed = new Map<number, LibraryImportResult>();
       games.forEach((game, group) => {
         for (const candidate of game.candidates) {
           const duplicate = known.get(libraryExecutableKey(candidate.executable));
           if (duplicate) candidate.duplicate = duplicate;
-          choices.set(candidate.id, { path: candidate.executable, group, revision: revisions.get(candidate.id)! });
+          choices.set(candidate.id, {
+            path: candidate.executable,
+            group,
+            revision: revisions.get(candidate.id)!,
+            ...(source === 'steam' && game.steamAppId && { steamAppId: game.steamAppId }),
+          });
         }
       });
 
@@ -51,7 +56,7 @@ export function createLibraryImport(host: LibraryImportHost) {
           const used = new Set<string>();
           const selected = ids.map((id) => {
             const choice = choices.get(id);
-            const app = choice && games[choice.group]?.steamAppId;
+            const app = choice?.steamAppId;
             if (
               !choice ||
               !app ||
@@ -79,7 +84,7 @@ export function createLibraryImport(host: LibraryImportHost) {
           return host.withLibraryImport(async (installed, importLocal) => {
             const current = knownGames(installed);
             const results: LibraryImportResult[] = [];
-            for (const { id, name, path, group, revision } of items) {
+            for (const { id, name, path, group, revision, steamAppId } of items) {
               signal.throwIfAborted();
               const previous = completed.get(group);
               if (previous) {
@@ -118,6 +123,7 @@ export function createLibraryImport(host: LibraryImportHost) {
                 try {
                   const instance = await importLocal({
                     kind: 'local',
+                    ...(steamAppId && { installSource: { platform: 'steam', steamAppId } }),
                     name: humanText(name, 120, 'game name'),
                     executable: path,
                     workingDirectory: dirname(path),

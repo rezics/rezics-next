@@ -143,6 +143,7 @@
   "auth_device_code": "Device code",
   "auth_device_code_hint": "Enter the code shown on the device you want to connect.",
   "auth_device_code_unusable": "This code is invalid, has expired, or has already been used. Check the code shown on your device.",
+  "auth_device_copy_list": "List your private Library copies and their details",
   "auth_device_collection_read": "Read collections and their members",
   "auth_device_denied": "Device sign-in declined.",
   "auth_device_footprint_read": "Read your Footprints",

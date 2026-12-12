@@ -77,7 +77,7 @@ test('review only plausible game files, leave ambiguous choices to the player an
 });
 
 test('Steam reads bounded local manifests, ignores nested overrides and never follows outside install roots', async () => {
-  const { root, steam, instances, scan, put } = await fixture();
+  const { root, steam, instances, scan, put, dataDir } = await fixture();
   const manifest = (id: number, dir: string) =>
     '"AppState" { "appid" "' +
     id +
@@ -106,6 +106,19 @@ test('Steam reads bounded local manifests, ignores nested overrides and never fo
   expect(preview.warnings.length).toBeGreaterThan(0);
   expect(await instances.list()).toEqual([]);
   expect((await confirm([{ id: port.candidates[0]!.id, name: port.name }]))[0]?.status).toBe('imported');
+  const [saved] = await new Instances(dataDir).list();
+  expect(saved).toEqual({
+    id: expect.any(String),
+    name: port.name,
+    kind: 'local',
+    installSource: { platform: 'steam', steamAppId: '12' },
+  });
+  const next = await scan('steam');
+  const candidate = next.preview.games.find((item) => item.steamAppId === '12')!.candidates[0]!;
+  expect(await next.confirm([{ id: candidate.id, name: 'Renamed' }])).toEqual([
+    { status: 'existing', instanceId: saved!.id, id: candidate.id, name: port.name },
+  ]);
+  expect(await instances.list()).toEqual([saved!]);
   expect(await readFile(manifestPath, 'utf8')).toBe(original);
   expect(await readFile(game, 'utf8')).toBe('inert synthetic fixture');
 });

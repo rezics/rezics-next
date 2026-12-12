@@ -3,6 +3,7 @@ import type { LAUNCHER_DEVICE_SCOPES } from '@rezics/auth-contract';
 export const devicePermissions = [
   { label: 'Read Library shelves and progress', scopes: ['library_entry:list', 'progress_session:list'] },
   { label: 'Read game Subjects for collections and activity', scopes: ['subject:read'] },
+  { label: 'List private Library copies and their details', scopes: ['copy:list'] },
   { label: 'Read online collections', scopes: ['collection:read'] },
   { label: 'Read Launcher settings, profiles and journals', scopes: ['app_data:read'] },
   { label: 'Save or remove Launcher data', scopes: ['app_data:write'] },

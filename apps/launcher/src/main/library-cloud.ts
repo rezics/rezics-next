@@ -1,7 +1,14 @@
 import { isApplicationDataValue, type ApplicationDataRecord } from '@rezics/client';
 import { rezicsSubjectIdPattern } from '@rezics/launcher-contract';
 import { randomUUID } from 'node:crypto';
-import { typedShelves, type CloudApi, type SourceChoice, type SourceReview } from '../shared/library-cloud';
+import {
+  typedShelves,
+  type CloudApi,
+  type OwnedPage,
+  type PlatformChoice,
+  type SourceChoice,
+  type SourceReview,
+} from '../shared/library-cloud';
 import type { CloudContext } from './cloud-context';
 import { sourceReader } from './library-source-reader';
 
@@ -29,6 +36,8 @@ type Review = {
   handle: string;
   selected: SourceChoice[];
   base: (ApplicationDataRecord<'sources'> & { writable: boolean }) | undefined;
+  platforms: PlatformChoice[];
+  ownedNext?: Cursor | undefined;
   directory: SourceChoice[];
   directoryNext?: Cursor | undefined;
   pageNext?: Cursor | undefined;
@@ -99,6 +108,7 @@ export function createCloud(ctx: CloudContext, fetcher: typeof fetch = globalThi
         handle: randomUUID(),
         selected: [],
         directory: [],
+        platforms: [],
         base: undefined,
         busy: true,
       };
@@ -128,6 +138,28 @@ export function createCloud(ctx: CloudContext, fetcher: typeof fetch = globalThi
       if (current && current.request === request) abandonRendererRequests();
     },
 
+    async searchLibraryPlatforms(handle, text) {
+      return useReview(handle, async (review) => {
+        review.platforms = [];
+        review.ownedNext = undefined;
+        review.platforms = await review.reader.platforms(text);
+        return review.platforms;
+      });
+    },
+
+    async readOwnedGames(handle, platformId, continuation) {
+      return useReview<OwnedPage>(handle, async (review) => {
+        if (!review.platforms.some(({ id }) => id === platformId))
+          throw new Error('Select a platform from the current search.');
+        const after = resume(review.ownedNext, platformId, continuation);
+        review.ownedNext = undefined;
+        const result = await review.reader.owned(platformId, after);
+        if (result.status !== 'ready') return result;
+        review.ownedNext = cursor(platformId, result.page.next);
+        return { status: 'ready', page: { ...result.page, next: review.ownedNext?.ticket ?? null } };
+      });
+    },
+
     async listLibraryCollections(handle, continuation) {
       return useReview(handle, async (review) => {
         const after = resume(review.directoryNext, 'directory', continuation);
@@ -152,6 +184,8 @@ export function createCloud(ctx: CloudContext, fetcher: typeof fetch = globalThi
           return choice;
         });
         review.handle = randomUUID();
+        review.platforms = [];
+        review.ownedNext = undefined;
         review.selected = selected;
         review.pageNext = undefined;
         return preview(review);

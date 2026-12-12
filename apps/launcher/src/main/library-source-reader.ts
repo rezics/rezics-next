@@ -2,12 +2,21 @@ import { createKernelClient } from '@rezics/client';
 import { localeChain, pickText } from '@rezics/composition';
 import { rezicsSubjectIdPattern } from '@rezics/launcher-contract';
 import { createRezicsLibraryReader } from '@rezics/launcher-core';
-import type { LibrarySource, SourceChoice, SourceDirectory, SourcePage, SourceProblem } from '../shared/library-cloud';
+import type {
+  LibrarySource,
+  OwnedPage,
+  PlatformChoice,
+  SourceChoice,
+  SourceDirectory,
+  SourcePage,
+  SourceProblem,
+} from '../shared/library-cloud';
 import { typedShelves } from '../shared/library-cloud';
 import type { CloudContext } from './cloud-context';
 
 type Session = { accountId: string; signal: AbortSignal };
 const limit = 24;
+const gameTypes = new Set(['schema:VideoGame', 'wd:Q689445', 'wd:Q20631656', 'wd:Q209163']);
 
 function problem(status: number): SourceProblem {
   switch (status) {
@@ -110,6 +119,76 @@ export function sourceReader(ctx: CloudContext, session: Session, fetcher: typeo
     const headers = { authorization: 'Bearer ' + grant.token, 'accept-language': localeChain(ctx.locale).join(', ') };
     const client = createKernelClient(new URL(ctx.catalogUrl).origin, { headers, fetch: fetcher });
     return { client, token: grant.token, request: { signal, cache: 'no-store', redirect: 'error' } as const };
+  }
+
+  async function platforms(text: string): Promise<PlatformChoice[]> {
+    if (typeof text !== 'string' || !text.trim() || text.length > 120 || /[\u0000-\u001f\u007f]/u.test(text))
+      throw new Error('Enter a platform name of up to 120 characters.');
+    // This is a public catalogue lookup. No private Library credential or installation data is sent.
+    const signal = AbortSignal.any([session.signal, AbortSignal.timeout(15_000)]);
+    try {
+      signal.throwIfAborted();
+      const client = createKernelClient(new URL(ctx.catalogUrl).origin, { fetch: fetcher });
+      const result = await client.subjects.$search.post(
+        {
+          text: text.trim(),
+          filter: { type: { in: ['rezics:Platform'] } },
+          languages: localeChain(ctx.locale),
+          limit: 8,
+        },
+        { fetch: { signal, cache: 'no-store', redirect: 'error' } },
+      );
+      signal.throwIfAborted();
+      const data = result.data;
+      if (!data || !('subjects' in data) || !Array.isArray(data.subjects) || data.subjects.length > 8)
+        throw new Error();
+      return data.subjects.flatMap(({ type, id, labels }) => {
+        if (type !== 'rezics:Platform' || typeof id !== 'string' || !rezicsSubjectIdPattern.test(id)) return [];
+        const title = pickText(labels, ctx.locale).text;
+        return [{ id: id.toLowerCase(), title: title?.trim().slice(0, 160) || id }];
+      });
+    } catch {
+      throw new Error('Could not search REZICS platforms. Try again.');
+    }
+  }
+
+  async function owned(platformId: string, cursor?: string): Promise<OwnedPage> {
+    try {
+      const auth = await access(['copy:list', 'subject:read']);
+      if (!auth) return { status: 'denied' };
+      const result = await auth.client.copies.get({
+        query: { platformId, status: 'owned', view: 'FULL', limit, ...(cursor && { cursor }) },
+        fetch: auth.request,
+      });
+      auth.request.signal.throwIfAborted();
+      if (result.status !== 200) return { status: problem(result.status) };
+      const data = result.data;
+      if (!data || !('copies' in data) || !Array.isArray(data.copies) || data.copies.length > limit)
+        return { status: 'unavailable' };
+      const titles = new Map<string, ReturnType<typeof entry>>();
+      let metadataUnavailable = false;
+      for (const copy of data.copies) {
+        if (copy.status !== 'owned' || copy.platformId !== platformId) return { status: 'unavailable' };
+        const subject = copy.subject;
+        if (!subject || subject.id !== copy.subjectId || typeof subject.type !== 'string') {
+          metadataUnavailable = true;
+          continue;
+        }
+        const types: string[] = 'types' in subject && Array.isArray(subject.types) ? subject.types : [];
+        if (!gameTypes.has(subject.type) && !types.some((type) => gameTypes.has(type))) continue;
+        titles.set(copy.subjectId, entry(copy, auth.token));
+      }
+      return {
+        status: 'ready',
+        page: {
+          entries: [...titles.values()],
+          metadataUnavailable,
+          next: nextCursor(data.next, auth.token),
+        },
+      };
+    } catch {
+      return { status: 'unavailable' };
+    }
   }
 
   async function directory(cursor?: string): Promise<SourceDirectory> {
@@ -230,5 +309,5 @@ export function sourceReader(ctx: CloudContext, session: Session, fetcher: typeo
     }
   }
 
-  return { directory, describe, page };
+  return { directory, describe, page, platforms, owned };
 }

@@ -143,6 +143,7 @@
   "auth_device_code": "Code de l’appareil",
   "auth_device_code_hint": "Saisissez le code affiché sur l’appareil que vous souhaitez connecter.",
   "auth_device_code_unusable": "Ce code est invalide, a expiré ou a déjà été utilisé. Vérifiez le code affiché sur votre appareil.",
+  "auth_device_copy_list": "Consulter vos exemplaires privés dans la bibliothèque et leurs détails",
   "auth_device_collection_read": "Lire les collections et leur contenu",
   "auth_device_denied": "Connexion de l’appareil refusée.",
   "auth_device_footprint_read": "Lire vos traces d’activité",

@@ -117,3 +117,26 @@ test('overlapping collections keep all matches and initially expand only a bound
   expect(railGroups(index, 'kind', index.all, true).map((row) => row.title)).toEqual(['Local games']);
   expect(railGroups(index, 'alphabetical', index.all, true)[0]?.games).toEqual(index.all);
 });
+
+test('Installed includes every active source and saved source filters follow individual installations', () => {
+  const steam: Instance = { ...novel, installSource: { platform: 'steam', steamAppId: '12345' } };
+  const standalone: Instance = { ...second, installSource: { platform: 'standalone' } };
+  const items = [steam, standalone, game, minecraft];
+  const installed = predicate({ setup: ['installed'] }, new Set(), {});
+  expect(items.filter(installed)).toEqual([steam, standalone, game]);
+  expect(items.filter(predicate({ installPlatforms: ['unknown', 'standalone'] }, new Set(), {}))).toEqual([
+    standalone,
+    game,
+  ]);
+  expect(items.filter(predicate({ query: '12345' }, new Set(), {}))).toEqual([steam]);
+  const saved = (instances: Instance[]) =>
+    indexLibrary({
+      ...emptyLibrary,
+      instances,
+      collections: [
+        { id: 'dynamic', title: 'Steam', mode: 'dynamic', filter: { installPlatforms: ['steam'], linked: true } },
+      ],
+    }).groups.at(-1)?.games;
+  expect(saved(items)).toEqual([steam]);
+  expect(saved([standalone, { ...steam, installSource: { platform: 'gog' } }])).toEqual([]);
+});
