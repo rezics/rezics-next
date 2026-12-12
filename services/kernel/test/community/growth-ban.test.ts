@@ -1,4 +1,5 @@
-import { resolve } from 'node:path';
+import { realmRequests, realmTokens, grantPlatform } from './support/realm-http.ts';
+import { startKernelWorker, stopKernelWorker } from './support/realm-worker.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createAuthHost, type AuthService } from '@rezics/auth';
 import { routeOf, newId, partitionOf } from '../../src/route/route.ts';
@@ -10,13 +11,13 @@ import { createCurrentConsentReader } from '../../../auth/src/current-consent.ts
 import { startConsentServer, type ConsentServer } from './membership-fixture.ts';
 import { migrate as migrateAuth } from '../../../auth/scripts/database.ts';
 import { createAuthBindings } from '../../src/access/auth-bindings.ts';
-import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
+import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { createRegistrationPorts } from '../support/registration-ports.ts';
 import { createRegistrationProofBindings } from '../../src/access/registration-proof.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { actionCatalogue, IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
+import { actionCatalogue } from '../../src/http/request.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
@@ -50,88 +51,8 @@ let classificationContext: { id: string };
 
 type Person = { accountId: string; bearer: string };
 type Realm = { realmId: string; headRevisionId: string };
-type Call = { bearer?: string | undefined; body?: unknown; key?: string; headers?: Record<string, string> };
 
-function workerStream(stream: ReadableStream<Uint8Array> | number | undefined): ReadableStream<Uint8Array> {
-  if (typeof stream === 'number' || stream === undefined) throw new Error('Kernel worker pipes are not readable');
-  return stream;
-}
-
-/** Auth and the kernel worker each launch DBOS. The worker runs in its own process. */
-async function startKernelWorker(env: Record<string, string | undefined>): Promise<Bun.Subprocess> {
-  const childEnv: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (typeof value === 'string') childEnv[key] = value;
-  }
-  for (const [key, value] of Object.entries(env)) {
-    if (typeof value === 'string') childEnv[key] = value;
-  }
-  const child = Bun.spawn(['bun', 'src/worker.ts'], {
-    cwd: resolve(import.meta.dir, '../..'),
-    env: childEnv,
-    stdout: 'pipe',
-    stderr: 'pipe',
-    stdin: 'ignore',
-  });
-  let out = '';
-  let err = '';
-  const pump = async (stream: ReadableStream<Uint8Array>, target: 'out' | 'err') => {
-    const reader = stream.getReader();
-    const local = new TextDecoder();
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const text = local.decode(value, { stream: true });
-      if (target === 'out') out += text;
-      else err += text;
-    }
-  };
-  void pump(workerStream(child.stdout), 'out');
-  void pump(workerStream(child.stderr), 'err');
-  const deadline = Date.now() + 25_000;
-  while (Date.now() < deadline) {
-    if (out.includes('Worker ready')) return child;
-    if (child.exitCode !== null) throw new Error(`Kernel worker exited ${child.exitCode}:\n${out}\n${err}`);
-    await Bun.sleep(20);
-  }
-  child.kill();
-  throw new Error(`Kernel worker did not become ready:\n${out}\n${err}`);
-}
-
-async function stopKernelWorker(child: Bun.Subprocess | undefined): Promise<void> {
-  if (!child || child.exitCode !== null) return;
-  child.kill();
-  const result = await Promise.race([
-    child.exited.then(() => 'exited' as const),
-    Bun.sleep(10_000).then(() => 'timeout' as const),
-  ]);
-  if (result === 'timeout') child.kill(9);
-  await child.exited;
-}
-
-async function issue(email: string, scope: string[]) {
-  const signed = await service.handler(
-    new Request(`${issuer}/signin`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json' },
-      body: JSON.stringify({ email, password, client_id: 'realm-ban-client', scope }),
-    }),
-  );
-  expect(signed.status).toBe(200);
-  const cookie = signed.headers
-    .getSetCookie()
-    .map((value) => value.split(';')[0])
-    .join('; ');
-  const response = await service.handler(
-    new Request(`${issuer}/token`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json', cookie },
-      body: '{}',
-    }),
-  );
-  expect(response.status).toBe(200);
-  return ((await response.json()) as { access_token: string }).access_token;
-}
+const issue = realmTokens(() => service, issuer, 'realm-ban-client', password);
 
 async function person(name: string): Promise<Person> {
   const result = await host.workflows.register({
@@ -143,43 +64,9 @@ async function person(name: string): Promise<Person> {
   return { accountId: result.accountId, bearer: await issue(`${name}@realm-ban.test`, scopes) };
 }
 
-async function call(method: string, path: string, options: Call = {}) {
-  const headers = new Headers(options.headers);
-  if (options.bearer) headers.set('authorization', `Bearer ${options.bearer}`);
-  if (options.body !== undefined) headers.set('content-type', 'application/json');
-  if (options.key !== undefined) headers.set(IDEMPOTENCY_HEADER, JSON.stringify(options.key));
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method,
-      headers,
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-    }),
-  );
-  const text = await response.text();
-  let value: Record<string, unknown> = {};
-  try {
-    value = text ? (JSON.parse(text) as Record<string, unknown>) : {};
-  } catch {
-    value = { body: text };
-  }
-  return { response, value };
-}
+const call = realmRequests(() => kernel, 'body');
 
-async function grant(accountId: string, actions: string[]) {
-  const body = {
-    resource: PLATFORM_RESOURCE,
-    subject: { kind: 'account' as const, id: accountId },
-    actions,
-    valid: '(,)',
-  };
-  const result = await call('POST', '/v1/grants', {
-    bearer: governance.bearer,
-    key: crypto.randomUUID(),
-    body,
-  });
-  expect(result.response.status).toBe(201);
-  expect(result.value).toEqual({ grant: body });
-}
+const grant = (accountId: string, actions: string[]) => grantPlatform(call, governance.bearer, accountId, actions);
 
 async function createRealm(visibility: 'public' | 'protected', title: string): Promise<Realm> {
   const result = await call('POST', '/v1/realms', {
