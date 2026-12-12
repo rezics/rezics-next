@@ -17,6 +17,7 @@ imports:
   - book
   - classification
   - anime
+  - software
 classes:
   VideoGame:
     abstract: true
@@ -28,6 +29,9 @@ classes:
     slots:
       - galleryImage
       - galleryVideo
+      - gamePlayUrl
+      - gameDownloadUrl
+      - gameStoreUrl
       - stylisticallyComparableTo
       - alternateName
       - creativeWorkStatus
@@ -84,6 +88,10 @@ classes:
       - developer
       - exampleOfWork
       - gamePlatform
+      - gamePlayUrl
+      - gameDownloadUrl
+      - gameStoreUrl
+      - softwareVersion
       - gameMinimumSystemRequirements
       - gameRecommendedSystemRequirements
       - gtin
@@ -229,6 +237,30 @@ classes:
       cover_ratio: 5:7
       schema_org_type: https://schema.org/CreativeWork
 slots:
+  gamePlayUrl:
+    slot_uri: rezics:gamePlayUrl
+    description: HTTPS page where this game or exact release can be played in a browser.
+    range: uri
+    multivalued: true
+    annotations:
+      datatype: url
+      qualifiers: spoilerLevel
+  gameDownloadUrl:
+    slot_uri: schema:downloadUrl
+    description: External HTTPS download destination for this game or exact release.
+    range: uri
+    multivalued: true
+    annotations:
+      datatype: url
+      qualifiers: spoilerLevel
+  gameStoreUrl:
+    slot_uri: rezics:gameStoreUrl
+    description: HTTPS store listing for this game or exact release.
+    range: uri
+    multivalued: true
+    annotations:
+      datatype: url
+      qualifiers: spoilerLevel
   gamePlatform:
     slot_uri: schema:gamePlatform
     description: A platform on which the release can run.

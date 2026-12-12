@@ -35,6 +35,26 @@ first-window restart instead. Previous explicitly revisits a successful address 
 including a cursor already seen on forward traversal; every accepted revisit still counts toward the 64-window fence. An absent next token never supplies a catalogue total. No edit, candidate selection, provider
 login or private Library action occurs.
 
+## Playing and getting a game
+
+[External games](../../../../../../docs/launcher/player-services.md) use three independent, multivalued URL facts.
+Editors choose **Browser play URL** (`rezics:gamePlayUrl`), **Download URL** (`schema:downloadUrl`) or
+**Store URL** (`rezics:gameStoreUrl`) when creating a Game or Visual Novel, or propose them through Edit facts.
+A work holds links for the work. Put edition-specific links and the published `schema:softwareVersion` on the
+exact game release (`wd:Q20631656`). Cite the relevant source on the statement and use ordinary candidate review.
+
+Work actions appear before Editions. The release overview and its release companion read only that release's
+own statements. They show one unambiguous version when supplied. Each action displays its destination host
+and any distinct HTTPS source hosts from the same statement. No edition hydration, network probe, in-page
+execution, account grant or copy change occurs. The separately curated Launcher review keeps its own admission.
+
+Select the preferred rank before checking eligibility. Only unspoiled concrete statements whose property,
+datatype and accepting digest match the current reading can supply these actions. Keep historical or gated
+values in the ordinary evidence path. Neither identity URLs, homepages, descriptions, gallery videos, nor a
+work membership can supply a play, download or store action. Validate HTTPS again before rendering, keep the
+parsed host and href together, and open the exact URL in a separate tab without an opener, referrer or appended
+Realm. Source and reader replacement retire the controls with the mounted reading.
+
 ## Subject preparation handoffs
 
 Decision: Subject supplies undefined to Game for both absent preferences and the shared `defaultReader` sentinel;

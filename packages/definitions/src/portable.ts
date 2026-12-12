@@ -1,4 +1,5 @@
 export * from './catalogue.ts';
+export * from './game-destinations.ts';
 export { releaseDigest } from './release-digest.ts';
 export { createReleasedRelationDirectionResolver } from './released-relation-direction.ts';
 export type {

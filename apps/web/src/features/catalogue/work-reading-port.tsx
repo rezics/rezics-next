@@ -1,4 +1,5 @@
 import { createContext, useContext, type ComponentType, type ReactNode } from 'react';
+import { catalogueWebUrl, isGameDestinationProperty } from '@rezics/definitions/contract';
 import { pickText } from '@rezics/composition';
 import { quantityPresentation } from '../../subject/quantity-presentation';
 import { timePresentation } from '../../subject/time-presentation';
@@ -105,7 +106,13 @@ function IsolatedWorkValue({ snak, related, locale, link: Link }: WorkReadingVal
   if (snak.property.data_type === 'document' || snak.property.data_type === 'media')
     return <span>{m.candidate_value_unavailable({}, o)}</span>;
   if (typeof content === 'string' && content)
-    return snak.property.data_type === 'url' ? <Link href={content}>{content}</Link> : <span>{content}</span>;
+    return snak.property.data_type === 'url' &&
+      !isGameDestinationProperty(snak.property.id) &&
+      catalogueWebUrl(content) ? (
+      <Link href={content}>{content}</Link>
+    ) : (
+      <span>{content}</span>
+    );
   return <span>{m.candidate_value_unavailable({}, o)}</span>;
 }
 

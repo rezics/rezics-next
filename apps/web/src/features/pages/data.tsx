@@ -1,3 +1,4 @@
+import { isGameDestinationProperty } from '@rezics/definitions/contract';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ChevronDown } from 'lucide-react';
 import { ReadingDomainContext } from './reading-overview';
@@ -836,6 +837,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
           for (const part of reference.parts) {
             if (
               part.property.data_type === 'url' &&
+              !isGameDestinationProperty(part.property.id) &&
               part.value.type === 'value' &&
               typeof part.value.content === 'string'
             )

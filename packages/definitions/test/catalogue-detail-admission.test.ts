@@ -42,3 +42,27 @@ test('a native Software license declaration keeps a citation to its source', () 
     });
   }
 });
+
+test('game links use typed HTTPS facts in subject creation and candidate corrections', () => {
+  for (const id of ['rezics:gamePlayUrl', 'schema:downloadUrl', 'rezics:gameStoreUrl']) {
+    const url = 'https://games.example/edition?platform=pc#v1';
+    expect(checkStatementInput({ ...value(id, url), references }, bundledRelease).violations).toEqual([]);
+    for (const type of ['schema:VideoGame', 'wd:Q689445', 'wd:Q20631656'])
+      expect(checkSubjectInput(input(type, id, url), bundledRelease).violations).toEqual([]);
+    expect(checkSubjectInput(input('wd:Q209163', id, url), bundledRelease).violations).toContainEqual({
+      pointer: `/statements/${id}`,
+      code: 'unsupported',
+    });
+    for (const unsafe of [
+      'http://games.example/x',
+      'https://user@games.example',
+      'https:///invalid',
+      'https://games.example\\bad',
+    ]) {
+      expect(checkStatementInput(value(id, unsafe), bundledRelease).violations).toContainEqual({
+        pointer: '/statement/value/content',
+        code: 'invalid_format',
+      });
+    }
+  }
+});
