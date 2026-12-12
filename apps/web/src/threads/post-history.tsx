@@ -131,6 +131,7 @@ function HistoryDisclosure({
   returnIntent: HistoryReturnIntent | undefined;
   navigateToExactRevision?: PostHistoryProps['navigateToExactRevision'];
 }) {
+  const region = useRef<HTMLElement>(null);
   const regionId = `post-history-${useId().replaceAll(':', '')}`;
   const [continuationStatus, setContinuationStatus] = useState<string | null>(null);
   const [additionStatus, setAdditionStatus] = useState<string | null>(null);
@@ -442,6 +443,9 @@ function HistoryDisclosure({
         pathname,
         search: locationSearch,
       });
+      // Reveal the selected post's history or its local recovery message inside post details.
+      const inspection = region.current?.closest<HTMLDetailsElement>('details[data-slot="conversation-inspection"]');
+      if (inspection) inspection.open = true;
       if (!command) {
         setReturnState('lost');
         return;
@@ -503,6 +507,7 @@ function HistoryDisclosure({
         {open ? m.thread_history_hide() : m.thread_history_show()}
       </Button>
       <section
+        ref={region}
         id={regionId}
         hidden={!open}
         role="region"

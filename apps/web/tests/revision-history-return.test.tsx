@@ -99,6 +99,8 @@ const {
   useRouter,
 } = await import('@tanstack/react-router');
 const { createRoot } = await import('react-dom/client');
+const { ConversationInspection } = await import('../src/threads/conversation-presentation');
+const { threadSearch } = await import('../src/threads/thread-href');
 const { PostHistory } = await import('../src/threads/post-history');
 const { exactRevisionRoute } = await import('../src/threads/exact-revision-href');
 const { Route: ExactRoute } = await import('../src/routes/posts/$id.revisions.$revisionId');
@@ -115,7 +117,6 @@ function page(revisions: HistoryPage['revisions'], next: string | null): History
   return {
     available: true,
     revisions,
-    context: undefined,
     authors: {},
     mentions: {},
     subjects: [],
@@ -123,7 +124,7 @@ function page(revisions: HistoryPage['revisions'], next: string | null): History
     documentMedia: { kind: 'unavailable' },
     next,
     now: '2026-11-01T12:00:00Z',
-  } as unknown as HistoryPage;
+  };
 }
 
 function button(host: HTMLElement, label: string) {
@@ -160,6 +161,7 @@ function waitForHistoryRead(count: number) {
   });
 }
 async function openExactFromLaterSlice(view: Awaited<ReturnType<typeof mount>>) {
+  await click(view.host.querySelector('summary')!);
   await click(button(view.host, m.thread_history_show()));
   await click(button(view.host, m.thread_history_more()));
   await click(button(view.host, m.revision_history_inspect({ number: '2' })));
@@ -185,23 +187,22 @@ async function mount(initialUrl: string) {
     getParentRoute: () => rootRoute,
     path: 'threads/$id/$slug',
     component: function ThreadHistory() {
-      const location = useLocation();
+      const origin = new URL(useLocation().publicHref, 'https://site.test');
       const navigate = useRouter();
       return (
-        <PostHistory
-          postId={selected.id}
-          threadId={selected.threadId}
-          returnOrigin={{
-            pathname: window.location.pathname,
-            search: new URL(location.publicHref, 'https://site.test').search,
-          }}
-          navigateToExactRevision={(identity, historyReturn) => {
-            void navigate.navigate(exactRevisionRoute(identity, historyReturn));
-          }}
-        />
+        <ConversationInspection label={m.conversation_post_details()}>
+          <PostHistory
+            postId={selected.id}
+            threadId={selected.threadId}
+            returnOrigin={{ pathname: origin.pathname, search: origin.search }}
+            navigateToExactRevision={(identity, historyReturn) => {
+              void navigate.navigate(exactRevisionRoute(identity, historyReturn));
+            }}
+          />
+        </ConversationInspection>
       );
     },
-    validateSearch: (search: Record<string, unknown>) => search,
+    validateSearch: threadSearch,
   });
   ExactRoute.update({
     id: '/posts/$id/revisions/$revisionId',
@@ -255,12 +256,12 @@ test('a later admitted slice opens a fresh exact read and returns through re-adm
     ['', page([firstRevision], cursor)],
     [cursor, page([otherRevision, targetRevision], null)],
   ]);
-  const boardReturn =
-    '/en/audiences/00000000-0000-4000-8000-000000000001?cursor=opaque%2Bpage&sort=hot#board-thread-00000000-0000-4000-8000-000000000002--ordinary-1';
+  const placeReturn = '/en/discussions?cursor=opaque%2Bpage&sort=hot';
   const view = await mount(
-    `/en/threads/${selected.threadId}/prepared?cursor=thread-page&post=${selected.id}&boardReturn=${encodeURIComponent(boardReturn)}`,
+    `/en/threads/${selected.threadId}/prepared?cursor=thread-page&post=${selected.id}&placeReturn=${encodeURIComponent(placeReturn)}`,
   );
   try {
+    await click(view.host.querySelector('summary')!);
     await click(button(view.host, m.thread_history_show()));
     expect(historyReads.map(({ cursor: value }) => value)).toEqual([undefined]);
     const binding = historyReads[0]!.binding;
@@ -294,15 +295,15 @@ test('a later admitted slice opens a fresh exact read and returns through re-adm
     );
     expect(returnTarget).toBeDefined();
     expect(returnTarget?.threadId).toBe(selected.threadId);
-    expect(returnTarget?.boardReturn).toBe(boardReturn);
+    expect(returnTarget?.placeReturn).toBe(placeReturn);
     expect(
       markHistoryReturnCommand(
-        { ...returnTarget!, boardReturn: boardReturn.replace('sort=hot', 'sort=new') },
+        { ...returnTarget!, placeReturn: placeReturn.replace('sort=hot', 'sort=new') },
         targetRevision.revisionId,
         true,
       ),
     ).toBe(false);
-    expect(new URL(view.router.state.location.href, 'https://site.test').searchParams.has('boardReturn')).toBe(false);
+    expect(new URL(view.router.state.location.href, 'https://site.test').searchParams.has('placeReturn')).toBe(false);
 
     const historyResolved = nextResolved(view.router);
     const historyRead = waitForHistoryRead(3);
@@ -313,16 +314,21 @@ test('a later admitted slice opens a fresh exact read and returns through re-adm
     );
     await act(async () => historyResolved);
     expect(view.router.state.location.href).toContain('/threads/');
-    expect(new URL(view.router.state.location.href, 'https://site.test').searchParams.get('boardReturn')).toBe(
-      boardReturn,
-    );
-    expect(view.router.state.location.href).toContain('historyReturn=');
+    const returned = new URL(view.router.state.location.publicHref, 'https://site.test');
+    expect(returned.pathname).toBe(`/en/threads/${selected.threadId}/prepared`);
+    expect(returned.searchParams.get('placeReturn')).toBe(placeReturn);
+    expect(returned.searchParams.get('cursor')).toBe('thread-page');
+    expect(returned.searchParams.get('post')).toBe(selected.id);
+    expect(returned.searchParams.get('historyReturn')).toBe(token);
+    expect(returned.searchParams.get('historyRevision')).toBe(targetRevision.revisionId);
+    expect(returned.hash).toBe(`#post-${selected.id}`);
     await historyRead;
     await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
     expect(historyReads.map(({ cursor: value }) => value)).toEqual([undefined, cursor, cursor]);
     expect(view.host.textContent).toContain(m.revision_return_restored());
     const focusedHeading = view.host.querySelector<HTMLElement>('[data-history-focus-boundary][tabindex="-1"]');
     expect(focusedHeading).not.toBeNull();
+    expect(focusedHeading?.closest('details')?.open).toBe(true);
     expect(document.activeElement).toBe(focusedHeading);
     expect(focusedHeading?.textContent).toContain(m.thread_history_version({ number: '2' }));
   } finally {
@@ -370,6 +376,7 @@ test('a return without its one-shot local receipt is legible and restarts at the
   );
   try {
     expect(view.host.textContent).toContain(m.revision_return_lost());
+    expect(view.host.querySelector('details')?.open).toBe(true);
     expect(historyReads).toHaveLength(0);
     await click(button(view.host, m.revision_return_restart()));
     expect(historyReads).toHaveLength(1);

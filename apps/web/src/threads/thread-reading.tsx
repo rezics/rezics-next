@@ -28,6 +28,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import type { PageAuthors } from '../identity/read';
 import type { SessionState } from '../session/state';
 import { readReplyParent } from './reads';
+import { parseHistoryReturnIntent } from './revision-return/history-return';
 import { rememberThreadSlug, threadLocation, threadPostsHeadingId, threadSearch } from './thread-href';
 import type { ThreadSubject } from './subjects';
 import type { LoadedThreadPage, ThreadPost } from './thread-page';
@@ -292,6 +293,9 @@ export function ThreadReading({
       postsRegion.current?.scrollIntoView?.({ block: 'start' });
       return;
     }
+    // The history reader owns focus until restoration completes or the reader moves elsewhere.
+    const history = parseHistoryReturnIntent(location.searchStr);
+    if (history && location.hash.replace(/^#/, '') === `post-${history.postId}`) return;
     focusThreadPostLocation(
       location.hash,
       current.threadId,
