@@ -19,8 +19,34 @@ type Context = {
 };
 type Listing = Context & { catalogueId: string } & (
     | { kind: 'chapters'; open: (documentId: string) => void }
-    | { kind: 'history'; documentId: string; pinned?: HostedDocumentTarget | undefined }
+    | {
+        kind: 'history';
+        documentId: string;
+        pinned?: HostedDocumentTarget | undefined;
+        head: ManuscriptView;
+        copyVersion: (view: ManuscriptView) => void;
+        copyBlocked: string | undefined;
+      }
   );
+
+export function ManuscriptVersions({
+  head,
+  source,
+  locale,
+}: {
+  head: ManuscriptView;
+  source: ManuscriptView;
+  locale: ManuscriptBinding['locale'];
+}) {
+  return (
+    <dl className="grid min-w-0 gap-1 wrap-anywhere text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-3">
+      <dt>{m.studio_revision_current({}, { locale })}</dt>
+      <dd>{head.revisionId}</dd>
+      <dt>{m.studio_revision_selected({}, { locale })}</dt>
+      <dd>{source.revisionId}</dd>
+    </dl>
+  );
+}
 
 export function ManuscriptReadOnly({
   binding,
@@ -161,6 +187,28 @@ export function ManuscriptList(props: Listing) {
         <div className="studio-stack rounded-md bg-muted/40 p-4" tabIndex={-1} ref={preview}>
           <p className="studio-help">{m.studio_book_history_readonly_help({}, options)}</p>
           <ManuscriptReadOnly view={exact} binding={binding} current={current} />
+          {props.kind === 'history' &&
+          props.head.visibility === 'draft' &&
+          exact.visibility === 'draft' &&
+          exact.revisionId !== props.head.revisionId ? (
+            <>
+              <ManuscriptVersions head={props.head} source={exact} locale={locale} />
+              {exact.headRevisionId !== props.head.revisionId ? (
+                <p role="alert">{copy.stale}</p>
+              ) : (
+                <>
+                  <p className="studio-help">{props.copyBlocked ?? m.arc_author_copy_help({}, options)}</p>
+                  <Button
+                    type="button"
+                    disabled={loading || props.copyBlocked !== undefined}
+                    onClick={() => props.copyVersion(exact)}
+                  >
+                    {m.studio_revision_copy({}, options)}
+                  </Button>
+                </>
+              )}
+            </>
+          ) : null}
           <Button
             type="button"
             variant="outline"

@@ -298,6 +298,7 @@
   "album_tracks_unavailable": "專輯的這一頁無法使用。請再試一次這一頁。",
   "album_tracks_unconfigured": "曲目或發行詳情無法使用。並未假定曲目列表。",
   "album_tracks_withheld": "此專輯或成員關係未向你揭露。",
+  "arc_author_copy_help": "將標題、內文、授權條款和主題引用複製到尚未儲存的草稿。目錄和已發布的版本不會變更。",
   "arc_point_publish_manuscript": "確認後會公開此章節的這個版本，以及所有已連結的其他語言版本。",
   "arc_point_renew_consent": "重新允許這本書使用此版本",
   "arc_point_replace_help": "替換時會保留已公開的標題、上層項目和順序，並採用草稿中固定的正文、預設語言和已連結的其他語言版本。",
