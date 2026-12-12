@@ -36,7 +36,7 @@ export function stageWindowMove(
 export function acceptWindowMove(navigation: WindowNavigation, move: StagedWindowMove): WindowNavigation {
   if (navigation.staged !== move) return navigation;
 
-  // Reloading the current coordinate after inspection keeps its predecessor history intact.
+  // Reloading the current coordinate keeps its predecessor history intact.
   let predecessors = navigation.predecessors;
   if (move.direction === 'more' && navigation.current) {
     predecessors = [...predecessors, navigation.current].slice(-MAX_PREDECESSORS);

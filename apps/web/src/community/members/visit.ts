@@ -305,6 +305,13 @@ export class RealmMembersVisit {
     return move ? this.readPage(move) : false;
   };
 
+  refreshPage = async (): Promise<boolean> => {
+    const target = this.navigation.current;
+    if (!target) return false;
+    const move = this.beginMove('reload', target);
+    return move ? this.readPage(move) : false;
+  };
+
   retryPage = async () => {
     if (
       this.value.read.kind !== 'failed' &&

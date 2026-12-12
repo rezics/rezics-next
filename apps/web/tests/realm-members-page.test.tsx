@@ -263,6 +263,43 @@ test('selected-member Back preserves the current window, row and deferred focus 
   expect(host.textContent).toContain(m.realm_members_first());
 });
 
+test('refreshing an empty later page keeps its cursor, earlier page and intervening focus', async () => {
+  const base = source();
+  const pending = Promise.withResolvers<MemberPageRead>();
+  const cursor = 'opaque+/= %2F';
+  const addresses: (string | null)[] = [];
+  await render({
+    ...base,
+    readPage: async (address) => {
+      addresses.push(address.cursor);
+      if (addresses.length === 3) return pending.promise;
+      return {
+        kind: 'ready',
+        page: {
+          realm: { id: 'realm', label: 'Exact Realm' },
+          authority: 'grant',
+          rows: [],
+          next: address.cursor === null ? cursor : null,
+        },
+      };
+    },
+  });
+  await click(m.realm_members_more());
+  expect(host.textContent).toContain(m.realm_members_empty());
+  await click(m.rm_window_refresh_page());
+  await click(m.rm_window_refresh_page());
+  expect(addresses).toEqual([null, cursor, cursor]);
+  const lookup = host.querySelector('input')!;
+  lookup.focus();
+  await act(async () => pending.resolve(await base.readPage({ realmId: 'realm', cursor })));
+  expect(document.activeElement).toBe(lookup);
+  expect(host.textContent).toContain('Similar name');
+  expect(host.textContent).toContain(m.realm_members_first());
+  await click(m.realm_members_previous());
+  expect(addresses).toEqual([null, cursor, cursor, null]);
+  expect(host.textContent).not.toContain(m.realm_members_previous());
+});
+
 test('Realm and source replacement during a staged read cannot show or focus the stale page', async () => {
   for (const replacement of ['realm', 'source'] as const) {
     const pending = Promise.withResolvers<MemberPageRead>();
@@ -501,12 +538,14 @@ test('selected removal reviews one episode, replays it and shows the exact recei
   const review = host.querySelector('[role="group"]');
   expect(review?.textContent).toContain('Exact selected account');
   expect(review?.textContent).toContain('Exact Realm');
+  expect(host.textContent).not.toContain(m.rm_window_refresh_page());
   expect(commands).toHaveLength(0);
   await click(m.realm_bans_cancel());
   expect(document.activeElement?.textContent).toBe(m.realm_members_remove());
   await click(m.realm_members_remove());
   await click(m.realm_members_remove());
   expect(host.textContent).toContain(m.realm_members_remove_uncertain());
+  expect(host.textContent).not.toContain(m.rm_window_refresh_page());
   await click(m.realm_members_retry_command());
   expect(commands).toHaveLength(2);
   expect(commands[0]).toBe(commands[1]);
@@ -516,6 +555,9 @@ test('selected removal reviews one episode, replays it and shows the exact recei
   expect(host.textContent).toContain('Similar name');
 
   await click(m.realm_members_check_status());
+  await click(m.rm_window_refresh_page());
+  expect(statusReads).toBe(1);
+  expect(commands).toHaveLength(2);
   expect(host.textContent).toContain(m.realm_members_remove_status_unavailable());
   expect(host.textContent).toContain('realm-removal-workflow-receipt');
   ended = true;
@@ -906,7 +948,7 @@ test('the routed roster keeps its return and visible rows while refreshing, then
   document.body.append(host);
   root = createRoot(host);
   await act(async () => root!.render(createElement(RouterProvider, { router })));
-  const refresh = await click(m.realm_members_refresh());
+  const refresh = await click(m.rm_window_refresh_page());
   expect(document.activeElement).toBe(refresh);
   expect(host.querySelector('a')?.getAttribute('href')).toBe('/realms/realm/manage?section=community');
   expect(host.querySelector('[aria-busy="true"]')?.textContent).toContain('Similar name');

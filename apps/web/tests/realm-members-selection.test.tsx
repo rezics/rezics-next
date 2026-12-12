@@ -56,6 +56,7 @@ test('selection uses exact account and interval, and a replacement page requires
   expect(addresses).toEqual([
     { realmId: 'realm', accountId: 'b', membershipInterval: 'producer-interval-b', authority: 'grant' },
   ]);
+  expect(await visit.refreshPage()).toBe(false);
   current = page(['b', 'a']);
   visit.closeSelection();
   await visit.refresh();
@@ -391,6 +392,34 @@ test('predecessor history is bounded and a forward move branches from the accept
   expect(visit.snapshot().address.cursor).toBe(null);
   expect(visit.canPrevious()).toBe(false);
   expect(addresses.slice(-3)).toEqual(['w4', 'w3', null]);
+  stop();
+});
+
+test('page refresh retries the admitted window under its original authority and preserves history', async () => {
+  const cursors: (string | null)[] = [];
+  let authority = 'grant';
+  const visit = new RealmMembersVisit('realm', {
+    pageBound: 20,
+    readPage: async ({ cursor }) => {
+      cursors.push(cursor);
+      return { kind: 'ready', page: { ...windowPage(cursor), authority } };
+    },
+    readSelected: async () => ({ kind: 'unavailable' }),
+  });
+  const stop = visit.connect();
+  await settle();
+  await visit.more();
+  await visit.more();
+  authority = 'replacement';
+  expect(await visit.refreshPage()).toBe(false);
+  expect(visit.snapshot().read.kind).toBe('unavailable');
+  authority = 'grant';
+  expect(await visit.retryPage()).toBe(true);
+  await visit.previous();
+  expect(visit.canPrevious()).toBe(true);
+  await visit.refresh();
+  expect(visit.canPrevious()).toBe(false);
+  expect(cursors).toEqual([null, 'w1', 'w2', 'w2', 'w2', 'w1', null]);
   stop();
 });
 
