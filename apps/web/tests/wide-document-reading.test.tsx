@@ -1,3 +1,4 @@
+import './support/ensure-document';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act } from 'react';
@@ -105,7 +106,8 @@ function withCode(post: ThreadPost, text: string): ThreadPost {
 function withWideBlocks(post: ThreadPost, text: string): ThreadPost {
   const updated = withCode(post, text);
   const content: DocumentNode[] = [];
-  for (const node of updated.body.doc.content ?? []) {
+  const authored = updated.body.doc.content?.filter((node) => node.type !== 'table') ?? [];
+  for (const node of [...authored, tableNode()]) {
     content.push(node);
     if (node.type === 'codeBlock') {
       content.push(structuredClone(node));
@@ -126,7 +128,7 @@ function withWideBlocks(post: ThreadPost, text: string): ThreadPost {
         tableNode([
           {
             type: 'tableCell',
-            content: [{ type: 'paragraph', content: [{ type: 'image', attrs: { src: 'media-id' } }] }],
+            content: [{ type: 'image', attrs: { src: 'media-id' } }],
           },
         ]),
       );
@@ -283,6 +285,7 @@ test.each([
     clipboardWrites = [];
     await act(async () => button(codeBlocks[1]!, m.wide_document_code_copy())!.click());
     expect(clipboardWrites).toEqual([exactCode]);
+    expect(codeBlocks[1]?.isConnected).toBe(true);
     expect(codeBlocks[1]?.textContent).toContain(m.wide_document_code_copied());
     expect(codeBlocks[0]?.textContent).not.toContain(m.wide_document_code_copied());
 
@@ -300,6 +303,7 @@ test.each([
     expect(dialog?.textContent).not.toContain(readingSecret);
     await act(async () => button(dialog!, m.wide_document_inspector_close())!.click());
     expect(window.document.activeElement).toBe(codeTrigger);
+    expect(wrap.getAttribute('aria-pressed')).toBe('false');
 
     const tableBlocks = [...host.querySelectorAll<HTMLElement>('[data-slot="wide-document-table"]')];
     const tableTrigger = button(tableBlocks[1]!, m.wide_document_table_inspect())!;
