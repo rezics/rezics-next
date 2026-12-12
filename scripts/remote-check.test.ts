@@ -2580,7 +2580,7 @@ test('the package cache failure lists at most ten changed run-relative paths', (
 
 test('with KERNEL_CHECK_REMOTE set the kernel check selects its files locally and runs them on the host with the most free capacity', async () => {
   const { env, events } = scenario({ a: { available: 4.5e9 }, b: { available: 30e9 } });
-  const result = await kernelCheck(env);
+  const result = await kernelCheck({ ...env, REMOTE_CHECK_PRIORITY: 'critical' });
   if (onCheckHost(kernel)) {
     expect(result.code).not.toBe(0);
     expect(result.stderr).toContain('stack-run: kernel check already on an approved remote-check run');
@@ -2590,6 +2590,9 @@ test('with KERNEL_CHECK_REMOTE set the kernel check selects its files locally an
 
   expect(result.code, result.stderr).toBe(0);
   const seen = events();
+  expect(seen.find((event) => event.kind === 'slot' && event.granted)?.script).toContain(
+    '# REMOTE_CHECK_PRIORITY critical',
+  );
   expect(seen.filter((event) => event.kind === 'docker')).toEqual([]);
   const sync = seen.find((event) => event.kind === 'rsync')!;
   expect(sync.destination).toStartWith('ops@b.test:/srv/rezics-check/runs/');
