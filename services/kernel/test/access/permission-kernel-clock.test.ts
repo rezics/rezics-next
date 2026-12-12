@@ -9,13 +9,15 @@ import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { accessCheck, type AccessCheck, type AccountActor, type Resource } from '../../src/request/access.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
+import { globalPolicyId } from '../content/support/global-publication-policy.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = createPool(url);
 pool.options.max = 1;
 const route = 0x4312;
-const board = newId(0x9876);
 const thread = newId(route);
 const ownerId = newId(0x1234);
 const hash = 'a'.repeat(64);
@@ -84,15 +86,11 @@ beforeAll(async () => {
     [routeOf(ownerId), ownerId],
   );
   await pool.query(
-    `INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-    VALUES ($1,$2,$3,'Images','published',1,$3)`,
-    [routeOf(board), board, ownerId],
-  );
-  await pool.query(
-    `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-    VALUES ($1,$2,$3,$4,'Images','published',1,$3,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-    [route, thread, ownerId, board],
+    `INSERT INTO content.thread
+       (route,thread_id,author_account_id,board_id,title,visibility,security_revision,
+        recorded_transaction_id,publication_place_id,published_at)
+     VALUES ($1,$2,$3,$4,'Images','published',1,$2,$5,transaction_timestamp())`,
+    [route, thread, ownerId, await globalPolicyId(pool), GLOBAL_CONTEXT],
   );
   await pool.query(
     `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
@@ -105,6 +103,7 @@ beforeAll(async () => {
   app = createKernel({
     pool,
     routeKey: new Uint8Array(32).fill(7),
+    receiptKeys: testReceiptKeys(),
     clock,
     writeRate: createWriteRateLimiter({
       secret: 'kernel-clock-test-only-secret-at-least-32-bytes',
@@ -124,7 +123,7 @@ beforeAll(async () => {
 }, 30_000);
 afterAll(() => pool.end());
 
-test.serial('a create and the following read share a kernel clock two years ahead of PostgreSQL', async () => {
+test.serial('a wall-time token admits media creation and reads use the kernel grant clock two years ahead', async () => {
   expect(kernelNow.getTime() - databaseNow).toBeGreaterThan(yearMs);
   const created = await call('POST', '/v1/media', {
     containerId: thread,
@@ -157,18 +156,6 @@ test.serial('a create and the following read share a kernel clock two years ahea
     mediaId,
   ]);
   expect(row.rowCount).toBe(1);
-});
-
-test.serial('a wall-time token is accepted with the kernel clock two years ahead of PostgreSQL', async () => {
-  kernelNow = yearsFrom(databaseNow, 2);
-  const response = await call('POST', '/v1/media', {
-    containerId: thread,
-    purpose: 'post-image',
-    mediaType: 'image/png',
-    byteCount: 256,
-    sha256: hash,
-  });
-  expect(response.status).toBe(201);
 });
 
 function normalize(statement: string): string {
