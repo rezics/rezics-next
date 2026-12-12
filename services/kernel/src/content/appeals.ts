@@ -44,6 +44,8 @@ import {
   type AppealReviewIdentity,
   type AppealReviewTargetContext,
 } from './appeal-review-page.ts';
+import { appealPartyPresent } from './appeal-party.ts';
+import { lockErasureFence } from './erasure-fence.ts';
 import readDecision from './read-moderation-decision.sql';
 import author from './author-moderation-decision.sql';
 import insert from './insert-appeal.sql';
@@ -127,7 +129,10 @@ export async function createAppeal(
         created_at: at,
       });
       if (!added) throw new ProblemError('conflict');
-      return { value: { id: appealId }, events: [{ type: createdType, subject: appealId, data: { appealId } }] };
+      return {
+        value: { id: appealId },
+        events: [{ type: createdType, subject: appealId, data: { appealId, partyRoute: selfRoute } }],
+      };
     },
   );
 }
@@ -144,7 +149,11 @@ export async function resolveAppeal(
   const reference = await appealReviewSnapshot(deps.pool, route, context.deadline, (client) =>
     read.run(client, { route, appeal_id: id }),
   );
-  if (!reference.value?.source_live) throw missing();
+  if (
+    !reference.value?.source_live ||
+    !(await appealPartyPresent(deps.pool, reference.value.appellant_account_id, context.deadline))
+  )
+    throw missing();
   const manuscript = reference.value.target_kind === 'manuscript';
   const admission = manuscript
     ? resourceAuthorization({
@@ -169,6 +178,8 @@ export async function resolveAppeal(
       const current = await read.run(tx, { route, appeal_id: id });
       if (!current?.source_live || current.target_id !== reference.value!.target_id) throw missing();
       if (
+        !current.appellant_account_id ||
+        current.appellant_account_id !== reference.value!.appellant_account_id ||
         current.target_kind !== reference.value!.target_kind ||
         current.decision_id !== reference.value!.decision_id ||
         current.revision_id !== reference.value!.revision_id
@@ -239,7 +250,7 @@ export async function resolveAppeal(
             { events },
           );
         events.push(...(await applyDiscoveryMutation(tx, discovery)));
-        events.push({ type: resolvedType, subject: id, data: { appealId: id } });
+        events.push({ type: resolvedType, subject: id, data: { appealId: id, partyRoute: routeOf(actor.accountId)! } });
         return { value: { id }, events };
       },
     );
@@ -265,12 +276,15 @@ async function canAct(
   return appealReviewSnapshot(deps.pool, route, context.deadline, (client) => check(client));
 }
 
-type AppealSourceRow = NonNullable<Awaited<ReturnType<typeof read.run>>>;
+type AppealSourceRow = NonNullable<Awaited<ReturnType<typeof read.run>>> & {
+  appellant_account_id: string;
+  statement: string;
+};
 type AppealScope = Readonly<{ kind: 'board' | 'thread' | 'manuscript'; id: string }>;
 
 async function readAppealReviewRow(client: AccessClient, route: number, appealId: string) {
   const row = await read.run(client, { route, appeal_id: appealId });
-  if (!row?.source_live) return null;
+  if (!row?.source_live || !row.appellant_account_id || !row.statement) return null;
   // The existing decision reader owns current statement retention. Its exact
   // join also confirms the appeal's native decision and target references.
   const decision = await readDecision.run(client, { route, decision_id: row.decision_id });
@@ -283,6 +297,8 @@ async function readAppealReviewRow(client: AccessClient, route: number, appealId
     return null;
   return {
     ...row,
+    appellant_account_id: row.appellant_account_id,
+    statement: row.statement,
     decision_statement: decision.statement,
     decider_account_id: decision.decider_account_id,
   };
@@ -353,9 +369,9 @@ function projectAppeal(
   return {
     id: row.appeal_id,
     decisionId: row.decision_id,
-    appellantId: row.appellant_account_id,
+    appellantId: appellantIdentity.state === 'available' ? row.appellant_account_id : '',
     appellantIdentity,
-    statement: row.statement,
+    statement: appellantIdentity.state === 'available' ? row.statement : '',
     createdAt: new Date(row.created_at).toISOString(),
     decision: {
       statement: row.decision_statement,
@@ -389,15 +405,15 @@ async function selectedAppeal(deps: AppealDependencies, scope: AppealScope, cont
   return { row: initial.value, anchor: initial.anchor };
 }
 
-function retainedResolution(row: AppealSourceRow) {
+async function retainedResolution(deps: AppealDependencies, row: AppealSourceRow, deadline: number) {
   if (row.outcome === null) return null;
   if (row.outcome !== 'upheld' && row.outcome !== 'reversed')
     throw new Error('Resolved appeal has an invalid retained outcome');
-  if (!row.resolver_statement || !row.resolved_at)
+  if (!row.resolved_at || !!row.resolver_account_id !== !!row.resolver_statement)
     throw new Error('Resolved appeal is missing its retained resolution');
   return {
     outcome: row.outcome,
-    statement: row.resolver_statement,
+    statement: (await appealPartyPresent(deps.pool, row.resolver_account_id, deadline)) ? row.resolver_statement! : '',
     resolvedAt: new Date(row.resolved_at).toISOString(),
   };
 }
@@ -488,6 +504,7 @@ export async function listAppeals(
     if (
       !current.value ||
       current.value.outcome !== null ||
+      finalIdentities.get(current.value.appellant_account_id)?.state === 'deleted' ||
       !belongsToScope(current.value, scoped) ||
       !sameAppealReference(item.row, current.value)
     )
@@ -507,6 +524,8 @@ export async function listAppeals(
     if (
       !current.value ||
       !belongsToScope(current.value, scoped) ||
+      (current.value.outcome === null &&
+        finalIdentities.get(current.value.appellant_account_id)?.state === 'deleted') ||
       !sameAppealReference(selectedRead.row, current.value)
     )
       throw missing();
@@ -529,7 +548,10 @@ export async function listAppeals(
     );
   const appeals = qualified.map(projectCurrent);
   const exact = selectedCurrent
-    ? { ...projectCurrent(selectedCurrent), resolution: retainedResolution(selectedCurrent.row) }
+    ? {
+        ...projectCurrent(selectedCurrent),
+        resolution: await retainedResolution(deps, selectedCurrent.row, context.deadline),
+      }
     : undefined;
   const sourceObservations = [
     ...appeals.map((appeal) => ({ appealId: appeal.id, source: appeal.source })),
@@ -616,20 +638,23 @@ export function createAppealEffect(pool: Pool): Effect {
             board_id: boardId,
             appeal_id: appealId,
             created_at: new Date(row.created_at).toISOString(),
-            pending: row.outcome === null,
+            pending: row.outcome === null && row.appellant_account_id !== null,
           }),
         );
       }
-      if (event.type !== resolvedType || !row.source_live) return;
-      const recipientRoute = routeOf(row.appellant_account_id)!;
+      const recipient = row.appellant_account_id;
+      if (event.type !== resolvedType || !row.source_live || !recipient) return;
+      const recipientRoute = routeOf(recipient)!;
       await withWritableNoticeRoute(
         pool,
         recipientRoute,
         async (client) => {
-          if (await notificationAllowed(client, { recipient: row.appellant_account_id, kind: 'moderation_decision' }))
+          // The source may have been minimized after its snapshot was released.
+          if (await lockErasureFence(client, recipient)) return;
+          if (await notificationAllowed(client, { recipient, kind: 'moderation_decision' }))
             await writeNotices(client, [
               {
-                recipientId: row.appellant_account_id,
+                recipientId: recipient,
                 noticeId: newId(recipientRoute),
                 kind: 'moderation_decision',
                 actorId: null,

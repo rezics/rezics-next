@@ -119,6 +119,9 @@ async function assertContentErasureProofReady(pool: Pool, accountId: string, era
       `SELECT NOT EXISTS (
          SELECT 1 FROM access.erasure_late_item
          WHERE route=$1 AND account_id=$2 AND participant='content' AND resolved_at IS NULL
+       ) AND NOT EXISTS (
+         SELECT 1 FROM content.party_locator
+         WHERE route=$1 AND account_id=$2 AND kind IN ('appellant','resolver')
        ) AS ready, EXISTS (
          SELECT 1 FROM content.publication_frequency_shadow_locator
          WHERE route=$1 AND account_id=$2
@@ -130,7 +133,9 @@ async function assertContentErasureProofReady(pool: Pool, accountId: string, era
     return rows[0];
   });
   if (!ready?.ready)
-    throw new Error('Content erasure proof requires its committed obligation and no open Content late item');
+    throw new Error(
+      'Content erasure proof requires its committed obligation and no open Content late item or appeal party',
+    );
   return ready.shadow_pending;
 }
 

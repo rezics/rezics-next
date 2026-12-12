@@ -11,6 +11,7 @@ import { accessCheck } from './access-port.ts';
 import type { Access, AccessClient, Actor } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { CONTENT_EVENTS } from './events.ts';
+import { appealPartyPresent } from './appeal-party.ts';
 import { createAppealEffect } from './appeals.ts';
 import { withWritableNoticeRoute, writeNotices } from './notices.ts';
 import { moderationReadSnapshot as snapshot } from './moderation-read-connection.ts';
@@ -58,7 +59,7 @@ function sameDecisionSource(left: DecisionSource, right: DecisionSource) {
 
 /** Only these retained fields leave the source reader. In particular, the
  * equality witness contains private identities and must never be serialized. */
-function decisionValue(decision: DecisionSource) {
+function decisionValue(decision: DecisionSource, resolverPresent: boolean) {
   const decidedAt = new Date(decision.decided_at);
   return {
     id: decision.decision_id,
@@ -76,7 +77,7 @@ function decisionValue(decision: DecisionSource) {
         : {
             id: decision.appeal_id,
             outcome: decision.outcome as 'upheld' | 'reversed' | null,
-            statement: decision.resolver_statement,
+            statement: resolverPresent ? decision.resolver_statement : null,
             resolvedAt: decision.resolved_at === null ? null : new Date(decision.resolved_at).toISOString(),
           },
   };
@@ -134,6 +135,8 @@ export async function composeModerationDecision<T extends object>(
       )
     : null;
   if (!(await page.observe())) return null;
+  // The final source witness binds this released account check to the same resolver.
+  const resolverPresent = await appealPartyPresent(deps.pool, selected.value.resolver_account_id, context.deadline);
   const final = await snapshot(deps.pool, route, context.deadline, async (client, partition) => {
     if (partition.epoch !== selected.anchor.epoch) return null;
     const source = await readDecisionSource.run(client, { route, decision_id: id });
@@ -147,7 +150,10 @@ export async function composeModerationDecision<T extends object>(
     return { source, page: await page.value(client, source) };
   });
   if (!final.value) return null;
-  return { value: { ...decisionValue(final.value.source), ...final.value.page }, anchor: final.anchor };
+  return {
+    value: { ...decisionValue(final.value.source, resolverPresent), ...final.value.page },
+    anchor: final.anchor,
+  };
 }
 
 /** Inbox disclosure is limited to the current author of the moderated source.
@@ -170,6 +176,7 @@ export async function readModerationDecisionForAuthor(
   if (!before.value) return null;
   const current = await readModerationDecision(deps, id, context);
   if (!current?.value) return null;
+  const resolverPresent = await appealPartyPresent(deps.pool, before.value.resolver_account_id, context.deadline);
   const after = await reference();
   if (
     !after.value ||
@@ -180,7 +187,7 @@ export async function readModerationDecisionForAuthor(
     return null;
   // Match every exposed field too, including retention and the resolver's
   // statement; an intervening read must not substitute another source version.
-  const expected = decisionValue(after.value);
+  const expected = decisionValue(after.value, resolverPresent);
   if (
     current.value.id !== expected.id ||
     current.value.targetKind !== expected.targetKind ||
