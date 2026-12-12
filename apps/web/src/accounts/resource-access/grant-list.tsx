@@ -1,18 +1,19 @@
 import { ContentItem } from '@rezics/ui/content-item';
 import { Menu } from '@rezics/ui/menu';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { Button } from '@rezics/ui/shadcn/button';
+import { ContentActionTrigger } from '@rezics/ui/content-actions';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Tombstone } from '@rezics/ui/tombstone';
-import { EllipsisIcon, Pencil, UserRoundMinus, ArrowRightLeft } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { Pencil, UserRoundMinus, ArrowRightLeft } from 'lucide-react';
+import { useId, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { ResourceDetails } from '../../resource-details';
 import { getLocale } from '../../paraglide/runtime.js';
 import type { AccessSnapshot, Grant, Identity, Subject } from './data';
 import { grantReference } from './draft';
 import { PermissionExpansion } from './grant-review';
 import { transferableOwner } from './owner-transfer.ts';
-import { IdentityDetails } from './owner-transfer.tsx';
+import { IdentityFacts } from './owner-transfer.tsx';
 import { permissionPresentation, rolePresentation } from './permission-presentation';
 
 export function identityName(identity: Identity | undefined) {
@@ -88,7 +89,6 @@ export function GrantList({
   onAction(grant: Grant, action: 'edit' | 'transfer' | 'revoke', opener: HTMLButtonElement | null): void;
 }) {
   const prefix = useId();
-  const triggers = useRef(new Map<Grant, HTMLButtonElement>());
   const [filter, setFilter] = useState('');
   const query = filter.trim().toLocaleLowerCase();
   const rows = page.grants.map((grant) => {
@@ -138,7 +138,8 @@ export function GrantList({
         {visible.map(({ grant, identity, title, handle, label, status }, index) => {
           const { subject } = grant;
           const description = `${prefix}-recipient-${index}`;
-          const opener = () => triggers.current.get(grant) ?? null;
+          const editable = mayChangeGrant(page, grant);
+          const menuLabel = editable ? m.access_grant_actions() : m.report_more();
           return (
             <ContentItem
               key={grantReference(grant)}
@@ -154,7 +155,7 @@ export function GrantList({
                   {handle && <span>{handle}</span>}
                   <span className="font-medium text-foreground">{label}</span>
                   <span>{status}</span>
-                  {!mayChangeGrant(page, grant) && <span>{m.rw_access_view_only()}</span>}
+                  {!editable && <span>{m.rw_access_view_only()}</span>}
                 </>
               }
               preview={
@@ -166,67 +167,64 @@ export function GrantList({
                     {grant.kind === 'direct' && <GrantPermissions grant={grant} />}
                     <p className="text-muted-foreground">{grantInterval(grant)}</p>
                   </div>
-                  <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 [&>details[open]]:basis-full">
-                    {grant.kind === 'role' && <GrantPermissions grant={grant} />}
-                    <IdentityDetails
-                      entries={[
-                        ...(subject.kind !== 'active_accounts'
-                          ? [[m.access_identity_subject_id(), subject.id] as const]
-                          : []),
-                        ...(grant.role ? [[m.access_named_role(), grant.role] as const] : []),
-                        [m.access_identity_valid(), grant.valid],
-                      ]}
-                    />
-                  </div>
+                  {grant.kind === 'role' && <GrantPermissions grant={grant} />}
                 </>
               }
               actions={
-                mayChangeGrant(page, grant) ? (
-                  <Menu
-                    title={m.access_grant_actions()}
-                    trigger={
-                      <Button
-                        type="button"
-                        size="icon"
-                        className="ui-touch-target"
-                        variant="ghost"
-                        ref={(node) => {
-                          if (node) triggers.current.set(grant, node);
-                          else triggers.current.delete(grant);
-                        }}
-                        aria-label={m.access_grant_actions()}
-                        aria-describedby={description}
-                        disabled={locked}
-                      >
-                        <EllipsisIcon aria-hidden="true" />
-                      </Button>
-                    }
+                <ResourceDetails
+                  label={m.access_identity_details()}
+                  renderMenu={(details, triggerRef) => (
+                    <Menu
+                      title={menuLabel}
+                      trigger={
+                        <ContentActionTrigger
+                          size="icon"
+                          ref={triggerRef}
+                          aria-label={menuLabel}
+                          aria-describedby={description}
+                          disabled={editable && locked}
+                        />
+                      }
+                      entries={
+                        editable ? [
+                          {
+                            type: 'item',
+                            icon: <Pencil aria-hidden="true" />,
+                            label: m.access_edit_grant(),
+                            onSelect: () => onAction(grant, 'edit', triggerRef.current),
+                          },
+                          ...(transfers && transferableOwner(page, grant)
+                            ? [
+                                {
+                                  type: 'item' as const,
+                                  icon: <ArrowRightLeft aria-hidden="true" />,
+                                  label: m.access_transfer_owner(),
+                                  onSelect: () => onAction(grant, 'transfer', triggerRef.current),
+                                },
+                              ]
+                            : []),
+                          ...details,
+                          {
+                            type: 'destructive',
+                            icon: <UserRoundMinus aria-hidden="true" />,
+                            label: m.access_revoke(),
+                            onSelect: () => onAction(grant, 'revoke', triggerRef.current),
+                          },
+                        ] : details
+                      }
+                    />
+                  )}
+                >
+                  <IdentityFacts
                     entries={[
-                      {
-                        type: 'item',
-                        icon: <Pencil aria-hidden="true" />,
-                        label: m.access_edit_grant(),
-                        onSelect: () => onAction(grant, 'edit', opener()),
-                      },
-                      ...(transfers && transferableOwner(page, grant)
-                        ? [
-                            {
-                              type: 'item' as const,
-                              icon: <ArrowRightLeft aria-hidden="true" />,
-                              label: m.access_transfer_owner(),
-                              onSelect: () => onAction(grant, 'transfer', opener()),
-                            },
-                          ]
+                      ...(subject.kind !== 'active_accounts'
+                        ? [[m.access_identity_subject_id(), subject.id] as const]
                         : []),
-                      {
-                        type: 'destructive',
-                        icon: <UserRoundMinus aria-hidden="true" />,
-                        label: m.access_revoke(),
-                        onSelect: () => onAction(grant, 'revoke', opener()),
-                      },
+                      ...(grant.role ? [[m.access_named_role(), grant.role] as const] : []),
+                      [m.access_identity_valid(), grant.valid],
                     ]}
                   />
-                ) : null
+                </ResourceDetails>
               }
             />
           );

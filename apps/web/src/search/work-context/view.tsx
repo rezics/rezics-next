@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../../resource-details';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import { subjectHref, type SubjectHrefInput } from '../../subject/subject-href';
@@ -98,16 +98,10 @@ export function WorkContextView({
         ? m.discovery_work_context_kind_release({}, options)
         : m.discovery_work_context_kind_recording({}, options);
   return (
-    <details
-      data-slot="discovery-work-context"
-      data-state="current"
-      data-kind={context.kind}
-      className="ms-4 min-w-0 text-sm wrap-anywhere sm:ms-6"
-    >
-      <NativeDisclosureSummary className="w-fit text-muted-foreground">
-        {m.subject_details({}, options)} · {kind}
-      </NativeDisclosureSummary>
-      <ul className="space-y-1 py-2">{statements}</ul>
-    </details>
+    <ResourceDetails label={`${m.subject_details({}, options)} · ${kind}`} locale={locale}>
+      <ul data-slot="discovery-work-context" data-state="current" data-kind={context.kind} className="space-y-1">
+        {statements}
+      </ul>
+    </ResourceDetails>
   );
 }

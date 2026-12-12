@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../resource-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useId, useRef, useState } from 'react';
 import { canonicalLanguageKey, MAX_LANGUAGE_KEY_LENGTH } from '@rezics/definitions/language';
@@ -8,7 +9,7 @@ import * as v from 'valibot';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { hostedId } from './hosted-contract';
-import { ExactVersionDetails } from './revisions';
+import { ExactVersionFacts } from './revisions';
 import {
   readTranslationHandoff,
   type TranslationHandoffPage,
@@ -167,14 +168,17 @@ function Comparison({ accountId, catalogueId, draftRevisionId, isCurrent, locale
                   <p className="studio-help break-all">
                     {m.studio_book_pinned_version({ revision: item.source.revisionId }, options)}
                   </p>
-                  <details>
-                    <NativeDisclosureSummary>{m.studio_book_structure_version({}, options)}</NativeDisclosureSummary>
+                  <ResourceDetails
+                    label={m.studio_book_structure_version({}, options)}
+                    locale={locale}
+                    className="studio-technical"
+                  >
                     <p>{copy.currentSource}</p>
-                    <ExactVersionDetails exact={item.source} />
+                    <ExactVersionFacts exact={item.source} />
                     {item.previousSource ? (
                       <>
                         <p>{copy.previousSource}</p>
-                        <ExactVersionDetails exact={item.previousSource} />
+                        <ExactVersionFacts exact={item.previousSource} />
                       </>
                     ) : null}
                     {item.translation ? (
@@ -182,10 +186,10 @@ function Comparison({ accountId, catalogueId, draftRevisionId, isCurrent, locale
                         <p>
                           <bdi>{review.input.targetLanguage}</bdi>
                         </p>
-                        <ExactVersionDetails exact={item.translation} />
+                        <ExactVersionFacts exact={item.translation} />
                       </>
                     ) : null}
-                  </details>
+                  </ResourceDetails>
                 </li>
               ))}
             </ol>

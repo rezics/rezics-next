@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -27,16 +28,12 @@ type Story = StoryObj<typeof meta>;
 
 async function inspectDetails(canvasElement: HTMLElement, state: EditionExampleState = 'published') {
   const canvas = within(canvasElement);
-  const details = canvas.getByText(m.content_edition_details()).closest('details')!;
   const { metadata } = await editionFixture(state);
-  await expect(details).not.toHaveAttribute('open');
-  await expect(canvas.getByText(metadata.revisionId)).not.toBeVisible();
-  await userEvent.click(canvas.getByText(m.content_edition_details()));
-  await expect(details).toHaveAttribute('open');
+  await expect(canvas.queryByText(metadata.revisionId)).toBeNull();
+  const details = await openResourceDetails(canvasElement, m.content_edition_details());
   for (const value of [metadata.revisionId, metadata.editionId, metadata.editionRevision, metadata.sha256])
-    await expect(within(details).getByText(value, { exact: true })).toBeVisible();
-  await userEvent.click(canvas.getByText(m.content_edition_details()));
-  await expect(details).not.toHaveAttribute('open');
+    await expect(details.getByText(value, { exact: true })).toBeVisible();
+  await userEvent.keyboard('{Escape}');
 }
 
 export const Published: Story = {

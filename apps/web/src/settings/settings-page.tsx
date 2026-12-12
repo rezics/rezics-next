@@ -24,9 +24,9 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { ArrowLeft, ChevronDown, ChevronRightIcon, CircleUserRound } from 'lucide-react';
+import { ArrowLeft, ChevronRightIcon, CircleUserRound } from 'lucide-react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -662,33 +662,29 @@ function SettingsSections({
           <PageHeading>{m.settings_heading()}</PageHeading>
           {hydrated && Workspace ? <Workspace current={current.label}>{navigation}</Workspace> : null}
         </div>
-        <details className="group/viewer min-w-0 text-sm" data-slot="settings-viewer">
-          <NativeDisclosureSummary className="flex ui-control w-fit cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-sm py-1 text-muted-foreground no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-            <span className="inline-flex min-w-0 max-w-full items-center gap-2">
-              <CircleUserRound aria-hidden="true" className="size-4 shrink-0" />
-              <span className="min-w-0 wrap-anywhere">
-                {m.managed_your_account()} ·{' '}
-                <bdi dir="ltr" className="font-medium text-foreground">
-                  {viewerHandle ? `@${viewerHandle}` : shortId}
-                </bdi>
-              </span>
+        <div data-slot="settings-viewer" className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <span className="inline-flex min-w-0 max-w-full items-center gap-2">
+            <CircleUserRound aria-hidden="true" className="size-4 shrink-0" />
+            <span className="min-w-0 wrap-anywhere">
+              {m.managed_your_account()} ·{' '}
+              <bdi dir="ltr" className="font-medium text-foreground">
+                {viewerHandle ? `@${viewerHandle}` : shortId}
+              </bdi>
             </span>
-            <span className="inline-flex min-w-0 items-center gap-1 underline underline-offset-4 wrap-anywhere group-hover/viewer:text-foreground">
-              {m.lifecycle_account_id()}
-              <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/viewer:rotate-180" />
-            </span>
-          </NativeDisclosureSummary>
-          <Textarea
-            dir="ltr"
-            readOnly
-            rows={2}
-            aria-label={m.rm_admit_my_account_id()}
-            value={page.accountId}
-            className="min-h-11 max-w-md font-mono wrap-anywhere"
-            onFocus={(event) => event.currentTarget.select()}
-            onClick={(event) => event.currentTarget.select()}
-          />
-        </details>
+          </span>
+          <ResourceDetails label={m.lifecycle_account_id()}>
+            <Textarea
+              dir="ltr"
+              readOnly
+              rows={2}
+              aria-label={m.rm_admit_my_account_id()}
+              value={page.accountId}
+              className="min-h-11 max-w-md font-mono wrap-anywhere"
+              onFocus={(event) => event.currentTarget.select()}
+              onClick={(event) => event.currentTarget.select()}
+            />
+          </ResourceDetails>
+        </div>
         {hydrated && drafts ? (
           <SettingsReviewLinks drafts={drafts} sections={sections} selected={selected} onSelect={selectSection} />
         ) : null}

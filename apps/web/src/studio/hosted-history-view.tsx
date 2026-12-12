@@ -12,7 +12,7 @@ import {
 import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import { fullDateTime } from '../threads/byline-time';
 import { HostedBookReaderLink } from '../books/reader/link';
 import { historicalReaderSource } from '../threads/historical-reader-provenance';
@@ -288,8 +288,12 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
                   {m.revision_history_close_inspector({}, options)}
                 </Button>
               </div>
-              <details className="studio-technical" key={state.selection.entry.revisionId}>
-                <NativeDisclosureSummary>{m.catalogue_technical_details({}, options)}</NativeDisclosureSummary>
+              <ResourceDetails
+                label={m.catalogue_technical_details({}, options)}
+                key={state.selection.entry.revisionId}
+                locale={options.locale}
+                className="studio-technical"
+              >
                 <dl className="studio-help studio-break">
                   <dt>{m.studio_book_catalogue({}, options)}</dt>
                   <dd>{state.selection.entry.catalogueId}</dd>
@@ -301,7 +305,7 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
                   ) : null}
                 </dl>
                 <time dateTime={state.selection.entry.createdAt}>{state.selection.entry.createdAt}</time>
-              </details>
+              </ResourceDetails>
               {inventory && state.selection.kind === 'ready' && visit.canCheckReader(state.selection) ? (
                 <HistoryReaderLink visit={visit} selection={state.selection} />
               ) : null}
@@ -456,8 +460,11 @@ function HistoryOutline({ page, title }: { page: HostedOutlineWindowPage; title:
                 )}
               </>
             )}
-            <details className="studio-technical">
-              <NativeDisclosureSummary>{m.catalogue_technical_details({}, options)}</NativeDisclosureSummary>
+            <ResourceDetails
+              label={m.catalogue_technical_details({}, options)}
+              locale={options.locale}
+              className="studio-technical"
+            >
               <dl className="studio-help studio-break">
                 {item.availability !== 'unavailable' && item.kind === 'chapter' ? (
                   <>
@@ -482,7 +489,7 @@ function HistoryOutline({ page, title }: { page: HostedOutlineWindowPage; title:
                 <dt>{m.studio_book_history_position({}, options)}</dt>
                 <dd>{item.position}</dd>
               </dl>
-            </details>
+            </ResourceDetails>
           </div>
         </li>
       ))}

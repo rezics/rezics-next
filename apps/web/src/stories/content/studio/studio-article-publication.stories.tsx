@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -254,8 +255,10 @@ export const MissingOptionalPresentation: Story = {
     await canvas.findByRole('heading', { name: 'A coastline worth keeping' });
     const decision = within(canvas.getByRole('region', { name: m.studio_article_decision() }));
     await expect(decision.getByText(m.studio_article_unnamed_destination())).toBeVisible();
-    await userEvent.click(decision.getByText(m.studio_article_destination_id()));
-    await expect(decision.getByText(boardId)).toBeVisible();
+    const details = await openResourceDetails(canvasElement, m.studio_revision_exact());
+    await expect(details.getByText(m.studio_article_destination_id())).toBeVisible();
+    await expect(details.getByText(boardId)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await expect(canvas.queryByText('Coastal field notes')).toBeNull();
   },
 };
@@ -279,7 +282,9 @@ export const ReplacementWhileInspecting: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('checkbox', { name: m.studio_account_confirm() }));
     await userEvent.click(canvas.getAllByRole('button', { name: m.thread_reveal_spoiler() })[0]!);
-    await userEvent.click(canvas.getByText(m.studio_article_references()));
+    const references = await openResourceDetails(canvasElement, m.studio_article_references());
+    await expect(references.getByText(mediaId)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(canvas.getByRole('button', { name: m.wide_document_table_inspect() }));
     const page = within(canvasElement.ownerDocument.body);
     await page.findByRole('dialog');
@@ -288,7 +293,7 @@ export const ReplacementWhileInspecting: Story = {
     await waitFor(() => expect(page.queryByRole('dialog')).toBeNull());
     await expect(await canvas.findByRole('checkbox', { name: m.studio_account_confirm() })).not.toBeChecked();
     await expect(canvasElement.querySelector('.document-spoiler-revealed')).toBeNull();
-    await expect(canvas.getByText(m.studio_article_references()).closest('details')).not.toHaveAttribute('open');
+    await expect(page.queryByRole('dialog', { name: m.studio_article_references() })).toBeNull();
     await expect(canvas.getByRole('button', { name: m.studio_release_publish_article() })).toBeDisabled();
   },
 };

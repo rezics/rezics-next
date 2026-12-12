@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import type { ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -44,10 +44,7 @@ export function CreatorEditionOriginPanel({
         {text}
       </p>
       {editionId || sourceRevisionId ? (
-        <details className="order-last w-full min-w-0 text-xs">
-          <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center font-medium">
-            {m.creator_edition_origin_heading()}
-          </NativeDisclosureSummary>
+        <ResourceDetails label={m.creator_edition_origin_heading()}>
           <dl className="mt-1 grid min-w-0 gap-2 text-sm sm:grid-cols-2">
             {editionId ? (
               <div className="min-w-0">
@@ -62,7 +59,7 @@ export function CreatorEditionOriginPanel({
               </div>
             ) : null}
           </dl>
-        </details>
+        </ResourceDetails>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
         {isCurrent && onReturn ? (

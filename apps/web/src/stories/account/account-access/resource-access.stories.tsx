@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { findGrantAction } from './grant-action';
@@ -320,7 +321,7 @@ export const RealmGuard: Story = {
     await expect(title).toBeVisible();
     await expect(row.getByText(m.access_role_member())).toBeVisible();
     await expect(row.getAllByRole('heading')).toHaveLength(1);
-    await expect(row.queryAllByRole('button').filter((control) => control.tagName !== 'SUMMARY')).toHaveLength(0);
+    await expect(row.queryByRole('button', { name: m.access_grant_actions() })).toBeNull();
     await inspectIdentity(title.closest('li')!, snapshot.resource.id);
     await expect(row.queryByRole('link')).toBeNull();
     await expect(canvas.getByText(m.access_realm_guard())).toBeVisible();
@@ -360,11 +361,7 @@ export const DeletedAndUnknown: Story = {
     await expect(deleted.queryByText('Aki')).toBeNull();
     await expect(deleted.queryByText('@aki')).toBeNull();
     await expect(within(rows[1]!).getByRole('heading', { level: 3, name: m.access_unknown_account() })).toBeVisible();
-    await expect(
-      within(rows[1]!)
-        .queryAllByRole('button')
-        .filter((control) => control.tagName !== 'SUMMARY'),
-    ).toHaveLength(0);
+    await expect(within(rows[1]!).queryByRole('button', { name: m.access_grant_actions() })).toBeNull();
     await inspectIdentity(rows[1]!, '0192f3a0-6c1e-7b2a-a001-000200000099');
     for (const row of rows) {
       await expect(within(row).getAllByRole('heading')).toHaveLength(1);
@@ -390,19 +387,14 @@ export const OrganizationGroups: Story = {
 };
 
 async function inspectIdentity(element: HTMLElement, id: string) {
-  const summary = within(element).getByText(m.access_identity_details(), { selector: 'summary' });
-  summary.focus();
-  await expect(summary).toHaveFocus();
-  await userEvent.keyboard('{Enter}');
-  const details = summary.closest('details')!;
-  await expect(details.open).toBe(true);
-  await expect(within(details).getByText(m.access_identity_subject_id())).toBeVisible();
-  const reference = within(details).getByText(id, { exact: true, selector: 'dd' });
+  const details = await openResourceDetails(element, m.access_identity_details());
+  await expect(details.getByText(m.access_identity_subject_id())).toBeVisible();
+  const reference = details.getByText(id, { exact: true, selector: 'dd' });
   await expect(reference).toBeVisible();
   await expect(reference).toHaveClass('select-all', 'break-all');
   await expect(reference.scrollWidth).toBeLessThanOrEqual(reference.clientWidth + 1);
-  await userEvent.keyboard(' ');
-  await expect(details.open).toBe(false);
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: m.access_identity_details() })).toBeNull());
 }
 export const DelegatedAccess: Story = {
   args: { scenario: 'delegated' },
@@ -412,9 +404,9 @@ export const DelegatedAccess: Story = {
     await expect(canvas.getByText(m.access_acting_as({ name: 'Mira' }))).toBeVisible();
     await expect(canvas.getByText(m.access_delegated_by({ name: m.access_unknown_account() }))).toBeVisible();
     const section = canvas.getByRole('region', { name: m.access_resource() });
-    await userEvent.click(within(section).getByText(m.access_identity_details(), { selector: 'summary' }));
-    await expect(within(section).getByText(m.access_identity_principal_id())).toBeVisible();
-    await expect(within(section).getByText('0192f3a0-6c1e-7b2a-a001-000200000099')).toBeVisible();
+    const details = await openResourceDetails(section, m.access_identity_details());
+    await expect(details.getByText(m.access_identity_principal_id())).toBeVisible();
+    await expect(details.getByText('0192f3a0-6c1e-7b2a-a001-000200000099')).toBeVisible();
   },
 };
 async function longIdentities({ canvasElement }: { canvasElement: HTMLElement }) {
@@ -422,12 +414,12 @@ async function longIdentities({ canvasElement }: { canvasElement: HTMLElement })
     .getAllByRole('heading', { level: 3 })
     .map((title) => title.closest('li')!);
   await expect(rows).toHaveLength(20);
-  for (const row of rows) {
+  for (const [index, row] of rows.entries()) {
     const title = within(row).getByRole('heading', { level: 3 });
     await expect(title).toHaveTextContent('読書会 · Cercle de lecture · 독서 모임');
     await expect(getComputedStyle(title).getPropertyValue('-webkit-line-clamp')).toBe('none');
     await expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth + 1);
-    const id = row.querySelector('dd')!.textContent!;
+    const id = `0192f3a0-6c1e-7b2a-a001-${String(300000000 + index).padStart(12, '0')}`;
     await inspectIdentity(row, id);
   }
   await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
@@ -443,8 +435,8 @@ export const GenericResource: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { name: m.access_resource() })).toBeVisible();
     const section = canvas.getByRole('region', { name: m.access_resource() });
-    await userEvent.click(within(section).getByText(m.access_identity_details(), { selector: 'summary' }));
-    const type = within(section).getByText(/^illustrative\.unrecognized_resource_type_/, { selector: 'dd' });
+    const details = await openResourceDetails(section, m.access_identity_details());
+    const type = details.getByText(/^illustrative\.unrecognized_resource_type_/, { selector: 'dd' });
     await expect(type).toHaveClass('select-all', 'break-all');
     await expect(type.scrollWidth).toBeLessThanOrEqual(type.clientWidth + 1);
   },

@@ -1,6 +1,6 @@
 import { useId, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { isNotFound, isRedirect } from '@tanstack/react-router';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
@@ -1306,7 +1306,7 @@ export function ShelfPreferencesCard({
                 ) : null,
               )}
               {original || responses.some(({ response }) => response.reason || response.failure) ? (
-                <NativeDisclosure label={m.ctx_reader_settings_details()}>
+                <ResourceDetails label={m.ctx_reader_settings_details()}>
                   {responses.map(({ operation, response, label }) => {
                     if (!response.reason && !response.failure) return null;
                     return (
@@ -1337,7 +1337,7 @@ export function ShelfPreferencesCard({
                       )}
                     </pre>
                   ) : null}
-                </NativeDisclosure>
+                </ResourceDetails>
               ) : null}
               {state.phase === 'uncertain' && state.pending ? (
                 <Button

@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../../resource-details';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import {
   useCallback,
@@ -36,15 +36,12 @@ const identityLabel = (identity: DisplayIdentity) =>
 
 function AccountDetails({ accountId }: { accountId: string }) {
   return (
-    <details>
-      <NativeDisclosureSummary className="cursor-pointer py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
-        {m.lifecycle_identity_details()}
-      </NativeDisclosureSummary>
+    <ResourceDetails label={m.lifecycle_identity_details()}>
       <dl className="mt-2 flex flex-col gap-1">
         <dt className="text-sm text-muted-foreground">{m.lifecycle_account_id()}</dt>
         <dd className="select-all break-all font-mono text-sm">{accountId}</dd>
       </dl>
-    </details>
+    </ResourceDetails>
   );
 }
 
@@ -538,10 +535,7 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
             </div>
           )}
           {locked && !reconciled && <p>{m.lifecycle_locked()}</p>}
-          <details>
-            <NativeDisclosureSummary className="cursor-pointer py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
-              {m.lifecycle_operation_details()}
-            </NativeDisclosureSummary>
+          <ResourceDetails label={m.lifecycle_operation_details()}>
             <div className="mt-2 flex flex-col gap-3 text-sm">
               <p>{m.lifecycle_operation_help()}</p>
               <dl className="flex flex-col gap-1">
@@ -555,7 +549,7 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
                 )}
               </dl>
             </div>
-          </details>
+          </ResourceDetails>
         </section>
       )}
       <div className="flex flex-col gap-4 empty:hidden sm:gap-5">
@@ -592,15 +586,12 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
           </div>
         )}
       </div>
-      <details>
-        <NativeDisclosureSummary className="cursor-pointer py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
-          {m.lifecycle_technical_details()}
-        </NativeDisclosureSummary>
+      <ResourceDetails label={m.lifecycle_technical_details()}>
         <div className="mt-2 flex flex-col gap-3 text-sm text-muted-foreground">
           <p>{m.lifecycle_protocol_help()}</p>
           {(page.status !== 'ready' || page.currentState === 'unavailable') && <p>{m.lifecycle_availability_help()}</p>}
         </div>
-      </details>
+      </ResourceDetails>
     </article>
   );
 }

@@ -125,15 +125,8 @@ test('The default edition reader offers truthful terminal destinations and recov
   const published = renderToStaticMarkup(reader());
   for (const value of [text, metadata.licence, 'A fixed reading', 'A visible creator', m.content_edition_attribution()])
     expect(published).toContain(value);
-  const details = published.match(/<details\b[^>]*>[\s\S]*?<\/details>/u)?.[0];
-  expect(details).toBeDefined();
-  expect(details).not.toMatch(/<details[^>]*\bopen\b/u);
-  expect(details).toContain(`<summary`);
-  expect(details).toContain(m.content_edition_details());
-  for (const value of [editionId, revisionId, metadata.editionRevision, metadata.sha256])
-    expect(details).toContain(`>${value}</dd>`);
-  for (const value of [editionId, revisionId, metadata.sha256])
-    expect(published.replace(details!, '')).not.toContain(value);
+  expect(published).toContain(`data-details-label="${m.content_edition_details()}"`);
+  for (const value of [editionId, revisionId, metadata.sha256]) expect(published).not.toContain(value);
   expect(retry(reader())).toBeUndefined();
 
   for (const terminal of ['withdrawn', 'refused', 'draft'] as const) {

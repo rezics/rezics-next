@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { m } from '../paraglide/messages.js';
@@ -165,10 +165,11 @@ export function HostedReleaseSelectionView({
                         {m.studio_book_pinned_version({ revision: item.target.revisionId }, { locale })}
                       </p>
                     ) : null}
-                    <details className="studio-technical ms-7">
-                      <NativeDisclosureSummary>
-                        {m.catalogue_technical_details({}, { locale })}
-                      </NativeDisclosureSummary>
+                    <ResourceDetails
+                      label={m.catalogue_technical_details({}, { locale })}
+                      locale={locale}
+                      className="studio-technical"
+                    >
                       <dl>
                         <dt>{m.studio_book_history_occurrence({}, { locale })}</dt>
                         <dd>{item.occurrenceId}</dd>
@@ -187,7 +188,7 @@ export function HostedReleaseSelectionView({
                           </>
                         ) : null}
                       </dl>
-                    </details>
+                    </ResourceDetails>
                   </li>
                 ))}
               </ul>

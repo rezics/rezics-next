@@ -545,25 +545,21 @@ test('the Settings header identifies only its current viewer and keeps the exact
   client.setQueryData(sessionQuery.queryKey, session);
   try {
     const personal = parsed(await pageMarkup(client, session, path, { ...page, renameAccount }));
-    const identity = personal.querySelector('header details[data-slot="settings-viewer"]')!;
+    const identity = personal.querySelector('header [data-slot="settings-viewer"]')!;
     expect(personal.querySelector('h1')?.textContent).toBe(m.settings_heading());
-    expect(identity.hasAttribute('open')).toBe(false);
-    expect(identity.querySelector('summary bdi')?.textContent).toBe('@avery');
-    expect(identity.querySelector('summary')?.textContent).toContain(m.lifecycle_account_id());
-    expect(identity.querySelector('summary')?.textContent).not.toContain(accountId);
+    expect(identity.querySelector('bdi')?.textContent).toBe('@avery');
+    expect(identity.querySelector('[data-details-label]')?.getAttribute('data-details-label')).toBe(m.lifecycle_account_id());
+    expect(identity.textContent).not.toContain(accountId);
     expect(identity.querySelector('a')).toBeNull();
     expect(identity.textContent).not.toContain(target);
-    const field = identity.querySelector('textarea')!;
-    expect(field.hasAttribute('readonly')).toBe(true);
-    expect(field.getAttribute('aria-label')).toBe(m.rm_admit_my_account_id());
-    expect(field.textContent).toBe(accountId);
+    expect(identity.querySelector('textarea')).toBeNull();
 
     for (const context of [null, { ...renameAccount, handle: null }, { ...renameAccount, accountId: target }]) {
       const result = parsed(await pageMarkup(client, session, path, { ...page, renameAccount: context }));
       const fallback = result.querySelector('[data-slot="settings-viewer"]')!;
-      expect(fallback.querySelector('summary bdi')?.textContent).toBe('…1234abcd');
+      expect(fallback.querySelector('bdi')?.textContent).toBe('…1234abcd');
       expect(fallback.textContent).not.toContain('@avery');
-      expect(fallback.querySelector('textarea')?.textContent).toBe(accountId);
+      expect(fallback.querySelector('textarea')).toBeNull();
     }
 
     const replacement = { ...session, subject: target };

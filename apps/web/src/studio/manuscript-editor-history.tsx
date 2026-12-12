@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import { Button } from '@rezics/ui/shadcn/button';
 import { previewBookAtlas } from '../books/reader/atlas';
 import { DocumentBody } from '../document-body';
@@ -96,15 +96,19 @@ export function ManuscriptReadOnly({
           </>
         ) : null}
       </dl>
-      <details key={view.revisionId} className="studio-technical">
-        <NativeDisclosureSummary>{m.studio_revision_exact({}, options)}</NativeDisclosureSummary>
+      <ResourceDetails
+        label={m.studio_revision_exact({}, options)}
+        key={view.revisionId}
+        locale={options.locale}
+        className="studio-technical"
+      >
         <dl>
           <dt>{m.studio_revision_id({}, options)}</dt>
           <dd>{view.revisionId}</dd>
           <dt>{m.studio_root_append_digest({}, options)}</dt>
           <dd>{view.sha256}</dd>
         </dl>
-      </details>
+      </ResourceDetails>
     </article>
   );
 }

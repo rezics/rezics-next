@@ -1,6 +1,6 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useEffect, useId, useRef, type MouseEvent, type ReactNode, type Ref } from 'react';
-import { ChevronDown, MapPin } from 'lucide-react';
+import { ResourceDetails } from '../../resource-details';
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
+import { MapPin } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -54,6 +54,7 @@ export function HostedBookCheckpointControls({
 }: HostedBookCheckpointControlsProps) {
   const options = { locale };
   const resultId = useId();
+  const [inspecting, setInspecting] = useState(false);
   const status = useRef<HTMLDivElement>(null);
   const focus = useRef<HTMLButtonElement | null>(null);
   const activate = (run: () => void) => (event: MouseEvent<HTMLButtonElement>) => {
@@ -103,7 +104,7 @@ export function HostedBookCheckpointControls({
         {resume ? (
           <a
             href={resume.href}
-            aria-describedby={`${resultId}-chapter`}
+            aria-description={resume.title}
             className={buttonVariants({ size: 'sm', variant: chapter ? 'ghost' : 'outline', className: control })}
             onClick={(event) => {
               if (!isCurrent()) event.preventDefault();
@@ -130,16 +131,15 @@ export function HostedBookCheckpointControls({
           </Button>
         ) : null}
         {saved ? (
-          <details className="group/checkpoint min-w-0 max-w-full text-sm open:basis-full">
-            <NativeDisclosureSummary
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-md px-2 no-underline text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${control}`}
-            >
-              {m.book_reader_checkpoint_details({}, options)}
-              <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/checkpoint:rotate-180" />
-            </NativeDisclosureSummary>
-            <div className="grid min-w-0 justify-items-start gap-2 border-s ps-3 pb-2 [overflow-wrap:anywhere]">
+          <ResourceDetails
+            label={m.book_reader_checkpoint_details({}, options)}
+            locale={locale}
+            open={inspecting}
+            onOpenChange={setInspecting}
+          >
+            <div className="grid min-w-0 justify-items-start gap-2">
               {resume ? (
-                <p id={`${resultId}-chapter`} className="max-w-prose leading-relaxed">
+                <p className="max-w-prose leading-relaxed">
                   <bdi>{resume.title}</bdi>
                 </p>
               ) : null}
@@ -150,7 +150,10 @@ export function HostedBookCheckpointControls({
                     variant="ghost"
                     className={`${control} text-muted-foreground`}
                     disabled={blocked}
-                    onClick={activate(clear)}
+                    onClick={activate(() => {
+                      setInspecting(false);
+                      clear();
+                    })}
                   >
                     {m.book_reader_checkpoint_clear({}, options)}
                   </Button>
@@ -160,7 +163,7 @@ export function HostedBookCheckpointControls({
                 </>
               ) : null}
             </div>
-          </details>
+          </ResourceDetails>
         ) : null}
         {replay ? (
           <Button

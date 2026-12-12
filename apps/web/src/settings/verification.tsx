@@ -1,4 +1,5 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
@@ -135,16 +136,13 @@ function CommandDetails({ failure }: { failure: VerificationFailure }) {
   const code = diagnosticCode(failure.code);
   const requestId = boundedDiagnosticId(failure.requestId);
   return (
-    <details>
-      <NativeDisclosureSummary className={verificationSummaryClassName}>
-        {m.settings_verification_command_details()}
-      </NativeDisclosureSummary>
+    <ResourceDetails label={m.settings_verification_command_details()}>
       <div className="space-y-2 break-words">
         <p>{m.settings_verification_read_error({ status: failure.status })}</p>
         {code ? <p>{m.settings_verification_diagnostic_code({ code })}</p> : null}
         {requestId ? <p>{m.settings_verification_diagnostic_request({ requestId })}</p> : null}
       </div>
-    </details>
+    </ResourceDetails>
   );
 }
 
@@ -665,12 +663,9 @@ export function VerificationCard({
                   : m.settings_verification_read_unavailable()}
             </p>
             {state.failure ? (
-              <details>
-                <NativeDisclosureSummary className={verificationSummaryClassName}>
-                  {m.settings_verification_read_details()}
-                </NativeDisclosureSummary>
+              <ResourceDetails label={m.settings_verification_read_details()}>
                 <p>{m.settings_verification_read_error({ status: state.failure.status })}</p>
-              </details>
+              </ResourceDetails>
             ) : null}
           </div>
         ) : null}
@@ -847,12 +842,9 @@ export function VerificationCard({
                   <VerificationEvidence statement={state.attempt.input.statement} links={state.attempt.input.links} />
                 </details>
               ) : boundedDiagnosticId(state.attempt.requestId) ? (
-                <details>
-                  <NativeDisclosureSummary className={verificationSummaryClassName}>
-                    {m.settings_verification_withdraw_details()}
-                  </NativeDisclosureSummary>
+                <ResourceDetails label={m.settings_verification_withdraw_details()}>
                   <p className="break-all">{state.attempt.requestId}</p>
-                </details>
+                </ResourceDetails>
               ) : null}
               {commandWaiting ? <p role="status">{m.settings_retry_wait()}</p> : null}
               {!state.attempt.receipt ? (

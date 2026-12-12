@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { act, startTransition, StrictMode, Suspense } from 'react';
@@ -132,10 +133,14 @@ async function click(element: HTMLElement) {
     element.click();
   });
 }
+async function clearControl() {
+  const panel = await openResourceDetails(host, m.book_reader_checkpoint_details());
+  expect(panel.textContent).toContain(m.book_reader_checkpoint_clear_scope());
+  const clear = [...panel.querySelectorAll('button')].find((control) => control.textContent === m.book_reader_checkpoint_clear())!;
+  return { clear, panel };
+}
 async function clearCheckpoint() {
-  const disclosure = host.querySelector('details')!;
-  disclosure.open = true;
-  await click(button(m.book_reader_checkpoint_clear()));
+  await click((await clearControl()).clear);
 }
 
 test('a suspended chapter replacement leaves Save available on the committed chapter', async () => {
@@ -218,7 +223,9 @@ test('lost save replays its original sender, envelope, exact body, CAS and posit
     }),
   );
   expect(button(m.book_reader_checkpoint_save()).disabled).toBe(true);
-  expect(button(m.book_reader_checkpoint_clear()).disabled).toBe(true);
+  const { clear, panel } = await clearControl();
+  expect(clear.disabled).toBe(true);
+  await closeResourceDetails(panel);
   expect(props.position.restore).toHaveBeenCalledWith(saved, host.querySelector('section'));
   const first = write.mock.calls[0]![0];
   expect(first.data).toEqual({
@@ -359,7 +366,6 @@ test('unknown clear retains its supplied saved chapter, replays CAS and confirms
   await mount({ read: async () => observation(), write });
   await clearCheckpoint();
   expect(host.textContent).toContain(m.book_reader_checkpoint_intent_clear({ chapter: 'Previously saved chapter' }));
-  expect(host.textContent).toContain(m.book_reader_checkpoint_clear_scope());
   expect(button(m.book_reader_checkpoint_save()).disabled).toBe(true);
   expect(write.mock.calls[0]![0].data.command).toEqual({ kind: 'clear', subjectId: id(7), expectedRevision: '7' });
   await click(button(m.book_reader_checkpoint_retry_clear()));
@@ -628,10 +634,10 @@ test('moving focus during an active request cancels result focus even when focus
   const elsewhere = document.createElement('button');
   document.body.append(elsewhere);
   elsewhere.focus();
-  const summary = host.querySelector('summary')!;
-  summary.focus();
+  const menu = host.querySelector<HTMLButtonElement>('[data-slot="content-action-trigger"]')!;
+  menu.focus();
   await act(async () => late.resolve(acknowledgement(sent)));
-  expect(document.activeElement).toBe(summary);
+  expect(document.activeElement).toBe(menu);
 });
 
 test('retirement removes private controls and prevents late effects and keyboard focus theft', async () => {
@@ -659,7 +665,7 @@ test('withheld saved destination retains Clear without a resume link, and denial
   await clearCheckpoint();
   expect(write.mock.calls[0]![0].data.command).toEqual({ kind: 'clear', subjectId: id(7), expectedRevision: '7' });
   expect(host.textContent).not.toContain(m.book_reader_checkpoint_none());
-  expect(host.querySelector('details')).toBeNull();
+  expect(host.querySelector('[data-slot="resource-details"]')).toBeNull();
 });
 
 test('a withdrawn checkpoint offers the admitted public contents without disclosing the saved chapter', async () => {
@@ -676,7 +682,7 @@ test('a withdrawn checkpoint offers the admitted public contents without disclos
   ]);
   expect(host.textContent).toContain(m.book_reader_checkpoint_withheld());
   expect(host.textContent).not.toContain('Previously saved chapter');
-  expect(button(m.book_reader_checkpoint_clear()).disabled).toBe(false);
+  expect((await clearControl()).clear.disabled).toBe(false);
   expect(write).not.toHaveBeenCalled();
 });
 

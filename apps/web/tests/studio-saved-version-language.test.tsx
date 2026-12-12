@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, useSyncExternalStore } from 'react';
 import type { ExactDocument, StudioInput, StudioPort, StudioRevision } from '../src/studio/contract';
@@ -151,18 +152,14 @@ test.each(cases)(
         expect(region.querySelector('time')?.textContent).toBe(
           m.studio_revision_saved({ savedAt: fullDateTime(version.savedAt, locale) }, options),
         );
-        const disclosure = region.querySelector('summary')!;
-        expect(disclosure.textContent).toBe(m.studio_revision_exact({}, options));
-        await act(async () => disclosure.click());
-        expect(region.querySelector('details')?.open).toBe(true);
-        expect([...region.querySelectorAll('dt')].map((node) => node.textContent)).toEqual([
+        const details = await openResourceDetails(region, m.studio_revision_exact({}, options));
+        expect([...details.querySelectorAll('dt')].map((node) => node.textContent)).toEqual([
           m.studio_revision_post({}, options),
           m.studio_revision_id({}, options),
           m.studio_revision_digest({}, options),
         ]);
-        expect([...region.querySelectorAll('dd')].map((node) => node.textContent)).toEqual(
-          Object.values(version.exact),
-        );
+        expect([...details.querySelectorAll('dd')].map((node) => node.textContent)).toEqual(Object.values(version.exact));
+        await closeResourceDetails(details);
         expect(reader).toHaveBeenCalledWith(version.exact);
       }
       const args = { title: f.historical.title, savedAt: fullDateTime(f.historical.savedAt, locale) };

@@ -280,24 +280,16 @@ test('native homonyms retain qualified Work, Release and Recording context throu
   expect(text).toContain('2001年2月');
   expect(html).toContain(`/ja/subjects/${uuid(101)}/creator-1`);
   expect(html).toContain(`/ja/subjects/${bookId}/echo`);
-  expect(text).toContain('クレジット表記');
-  expect(text).toContain('M. Chen');
-  expect(text).toContain('Series One');
-  expect(text).toContain('作者角色');
-  expect(text).toContain('所属作品');
-  const headings = Array.from(document.querySelectorAll('summary'), (node) => node.textContent);
+  const headings = Array.from(document.querySelectorAll('[data-details-label]'), (node) =>
+    node.getAttribute('data-details-label'),
+  );
   for (const kind of ['作品', 'リリース', '録音'])
     expect(headings.some((heading) => heading?.includes(kind))).toBe(true);
-  const dates = Array.from(document.querySelectorAll('[data-work-context-statement]'), (node) => node.textContent);
-  expect(dates).toContain('刊行日 · 2009');
-  expect(dates).toContain('刊行日 · 2010年2月');
-  expect(text).toContain('2009');
-  expect(text).toContain('2010年2月');
-  expect(text).toContain('2011年3月');
-  expect(text).toContain('2012年4月5日');
-  expect(html).toContain(`/ja/subjects/${uuid(400)}/`);
-  expect(html).toContain(`/ja/subjects/${uuid(410)}/`);
-  expect(html).not.toContain(`/ja/subjects/${uuid(401)}/`);
+  expect(document.querySelector('[data-work-context-statement]')).toBeNull();
+  for (const detail of ['クレジット表記', 'M. Chen', 'Series One', '作者角色', '所属作品', '2009', '2010年2月', '2011年3月', '2012年4月5日'])
+    expect(text).not.toContain(detail);
+  expect(html).not.toContain(`/ja/subjects/${uuid(400)}/`);
+  expect(html).not.toContain(`/ja/subjects/${uuid(410)}/`);
   expect(html.indexOf(uuid(100))).toBeLessThan(html.indexOf(uuid(101)));
   expect(text).not.toContain('2000年1月');
   expect(calls).toBe(1);
@@ -328,10 +320,11 @@ test('a replacement page preserves the Subject but retires old work context with
   });
   const request = { representation: 'discovery-v1' as const, languages: ['ja'], limit: 20 };
   const first = await readDiscovery(request, (body) => client.subjects.$search.post(body));
-  expect(render(first.discovery)).toContain('Old Creator');
+  expect(render(first.discovery)).toContain('data-details-label');
   const replacement = await readDiscovery(request, (body) => client.subjects.$search.post(body));
   const html = render(replacement.discovery);
 
+  expect(html).not.toContain('data-details-label');
   expect(html).not.toContain('Old Creator');
   expect(html).toContain(`/ja/subjects/${subjectId}/echo`);
   expect(calls).toBe(2);

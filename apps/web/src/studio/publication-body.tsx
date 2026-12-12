@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import { useCallback, useId, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -8,7 +8,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { sameExact, type ArticleReviewSnapshot, type PublicationReview } from './contract';
 import type { StudioController, StudioState } from './controller';
-import { ExactVersionDetails } from './revisions';
+import { ExactVersionDetails, ExactVersionFacts } from './revisions';
 
 const control = 'ui-control text-start';
 
@@ -50,26 +50,12 @@ function ArticleDestination({
         <p className="font-medium">
           <bdi>{presentation?.destinationLabel ?? m.studio_article_unnamed_destination({}, options)}</bdi>
         </p>
-        <details>
-          <NativeDisclosureSummary className={control}>
-            {m.studio_article_destination_id({}, options)}
-          </NativeDisclosureSummary>
-          <code>{snapshot.boardId}</code>
-        </details>
       </div>
       <div className="min-w-0 [overflow-wrap:anywhere]">
         <p className="studio-help">{m.studio_account_review_licence({}, options)}</p>
         <p className="font-medium">
           <bdi>{presentation?.licenceLabel ?? snapshot.licence}</bdi>
         </p>
-        {presentation?.licenceLabel !== undefined ? (
-          <details>
-            <NativeDisclosureSummary className={control}>
-              {m.studio_article_licence_value({}, options)}
-            </NativeDisclosureSummary>
-            <code>{snapshot.licence}</code>
-          </details>
-        ) : null}
       </div>
     </div>
   );
@@ -89,8 +75,7 @@ function ArticleOperands({
     [m.own_drafts_media({}, options), snapshot.mediaIds, presentation?.mediaLabels],
   ] as const;
   return (
-    <details className="min-w-0 [overflow-wrap:anywhere]">
-      <NativeDisclosureSummary className={control}>{m.studio_article_references({}, options)}</NativeDisclosureSummary>
+    <ResourceDetails label={m.studio_article_references({}, options)}>
       {snapshot.mediaIds.length ? (
         <p className="studio-help">{m.studio_article_references_help({}, options)}</p>
       ) : null}
@@ -113,7 +98,7 @@ function ArticleOperands({
           </section>
         ) : null,
       )}
-    </details>
+    </ResourceDetails>
   );
 }
 
@@ -178,7 +163,19 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
       <section className="studio-stack min-w-0 border-t pt-4" aria-label={m.studio_article_decision({}, options)}>
         <h4>{m.studio_article_decision({}, options)}</h4>
         <ArticleDestination snapshot={snapshot} presentation={presentation} />
-        <ExactVersionDetails exact={review.entries[0]!.document} />
+        <ResourceDetails label={m.studio_revision_exact({}, options)} className="studio-technical">
+          <dl>
+            <dt>{m.studio_article_destination_id({}, options)}</dt>
+            <dd>{snapshot.boardId}</dd>
+            {presentation?.licenceLabel !== undefined ? (
+              <>
+                <dt>{m.studio_article_licence_value({}, options)}</dt>
+                <dd>{snapshot.licence}</dd>
+              </>
+            ) : null}
+          </dl>
+          <ExactVersionFacts exact={review.entries[0]!.document} />
+        </ResourceDetails>
         {sending ? (
           <p role="status">{m.studio_article_sending({}, options)}</p>
         ) : unresolved ? (

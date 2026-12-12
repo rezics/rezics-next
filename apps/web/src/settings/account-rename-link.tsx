@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import { useId, useLayoutEffect, useRef } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -114,14 +114,11 @@ export function AccountRenameLink({
           </Button>
         ) : null}
         {identity ? (
-          <details className="min-w-0 max-w-full text-sm text-muted-foreground">
-            <NativeDisclosureSummary className="ui-control cursor-pointer content-center rounded-sm [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring">
-              {m.settings_account_reference_details()}
-            </NativeDisclosureSummary>
+          <ResourceDetails label={m.settings_account_reference_details()}>
             <p className="max-w-full py-2 [overflow-wrap:anywhere]">
               {m.settings_account_rename_identity({ account: identity.accountId })}
             </p>
-          </details>
+          </ResourceDetails>
         ) : null}
       </div>
     </div>

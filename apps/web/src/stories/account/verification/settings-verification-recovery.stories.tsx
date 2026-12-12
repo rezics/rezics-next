@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -338,17 +339,15 @@ export const DefaultReadRecovery: StoryObj = {
     await expect(view.getByText(m.settings_verification_retry_request_guidance())).toBeVisible();
     await expect(view.queryByText(transportedCommandMessage, { exact: false })).toBeNull();
     await expect(canvasElement).not.toHaveTextContent('private-backend-token');
-    const commandDetails = view.getByText(m.settings_verification_command_details()).closest('details')!;
-    await expectComfortableAction(commandDetails.querySelector('summary')!);
-    await expect(commandDetails).not.toHaveAttribute('open');
-    await userEvent.click(view.getByText(m.settings_verification_command_details()));
-    await expect(within(commandDetails).getByText(m.settings_verification_read_error({ status: 503 }))).toBeVisible();
+    const commandDetails = await openResourceDetails(canvasElement, m.settings_verification_command_details());
+    await expect(commandDetails.getByText(m.settings_verification_read_error({ status: 503 }))).toBeVisible();
     await expect(
-      within(commandDetails).getByText(m.settings_verification_diagnostic_code({ code: 'dependency_unavailable' })),
+      commandDetails.getByText(m.settings_verification_diagnostic_code({ code: 'dependency_unavailable' })),
     ).toBeVisible();
     await expect(
-      within(commandDetails).getByText(m.settings_verification_diagnostic_request({ requestId: 'verification-send' })),
+      commandDetails.getByText(m.settings_verification_diagnostic_request({ requestId: 'verification-send' })),
     ).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     const originalSummary = view.getByText(m.settings_verification_original());
     await expectComfortableAction(originalSummary);
     await userEvent.click(originalSummary);
@@ -379,13 +378,9 @@ export const DefaultReadRecovery: StoryObj = {
     await expect(failure).toHaveAttribute('data-response-code', 'dependency_unavailable');
     await expect(failure).toHaveAttribute('data-request-id', 'verification-status');
     await expect(failure).toHaveAttribute('data-retry-after', '2');
-    const details = within(failure as HTMLElement)
-      .getByText(m.settings_verification_read_details())
-      .closest('details')!;
-    await expectComfortableAction(details.querySelector('summary')!);
-    await expect(details).not.toHaveAttribute('open');
-    await userEvent.click(within(failure as HTMLElement).getByText(m.settings_verification_read_details()));
-    await expect(within(details).getByText(m.settings_verification_read_error({ status: 503 }))).toBeVisible();
+    const details = await openResourceDetails(failure as HTMLElement, m.settings_verification_read_details());
+    await expect(details.getByText(m.settings_verification_read_error({ status: 503 }))).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await expect(view.queryByText(transportedReadMessage, { exact: false })).toBeNull();
     const replay = view.getByRole('button', { name: m.settings_verification_retry_original() });
     await expectComfortableAction(reload);

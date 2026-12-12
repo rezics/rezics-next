@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import { useMemo, useState } from 'react';
 import { ChevronRight, FileText, MoreHorizontal, Plus } from 'lucide-react';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
@@ -98,8 +98,11 @@ export function BookOrganizer({
           locale={locale}
         />
       ) : null}
-      <details className="studio-technical">
-        <NativeDisclosureSummary>{m.studio_book_structure_version({}, { locale })}</NativeDisclosureSummary>
+      <ResourceDetails
+        label={m.studio_book_structure_version({}, { locale })}
+        locale={locale}
+        className="studio-technical"
+      >
         <p className="studio-help">
           {m.studio_book_outline_capacity(
             { count: outline.rows.length, limit: structure.limits.maxPlacements },
@@ -112,7 +115,7 @@ export function BookOrganizer({
           <dt>{m.exact_revision_id({}, { locale })}</dt>
           <dd>{structure.revision}</dd>
         </dl>
-      </details>
+      </ResourceDetails>
     </section>
   );
 }

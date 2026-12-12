@@ -1,4 +1,5 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import { SearchTextMeaning } from './search-text-meaning';
 import { usesQueryTextOperators } from './query-text-operators';
 import { QueryTextRecovery, queryTextDiagnosis } from './query-text-recovery';
@@ -1185,11 +1186,8 @@ export function SearchPage({
         </ul>
       )}
       {constraints.some(({ details }) => details !== undefined) && (
-        <details className="min-w-0 text-sm" data-search-constraint-details>
-          <NativeDisclosureSummary className="w-fit max-w-full cursor-pointer rounded-sm wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-            {m.search_constraint_identity_details({}, options)}
-          </NativeDisclosureSummary>
-          <dl className="space-y-3 pt-2">
+        <ResourceDetails label={m.search_constraint_identity_details({}, options)} locale={locale}>
+          <dl data-search-constraint-details className="space-y-3">
             {constraints.map(({ key, text, details }, index) =>
               details !== undefined ? (
                 <div key={key} className="min-w-0 space-y-1">
@@ -1208,7 +1206,7 @@ export function SearchPage({
               ) : null,
             )}
           </dl>
-        </details>
+        </ResourceDetails>
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import { openResourceDetails } from './support/resource-details';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, createElement, useSyncExternalStore } from 'react';
 import type { StudioState } from '../src/studio/controller';
@@ -467,12 +468,12 @@ test('current locale translates nested placement and removal names while authore
     expect(organize).toHaveBeenLastCalledWith({ kind: 'remove', occurrenceId: 'part' });
     expect(getByRole(host, 'button', { name: partTitle, exact: true }).textContent).toBe(partTitle);
     expect(getByRole(host, 'button', { name: chapterTitle, exact: true }).textContent).toBe(chapterTitle);
-    expect(host.querySelector('.studio-technical summary')!.textContent).toBe('構成のバージョン');
-    expect([...host.querySelectorAll('.studio-technical dt')].map((label) => label.textContent)).toEqual([
+    const details = await openResourceDetails(host, '構成のバージョン');
+    expect([...details.querySelectorAll('dt')].map((label) => label.textContent)).toEqual([
       'カタログ',
       '改訂',
     ]);
-    expect([...host.querySelectorAll('.studio-technical dd')].map((value) => value.textContent)).toEqual([
+    expect([...details.querySelectorAll('dd')].map((value) => value.textContent)).toEqual([
       'book-unchanged',
       'structure-unchanged',
     ]);

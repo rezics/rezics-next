@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -124,14 +125,10 @@ export const LongIdentity: Story = {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     const target = await canvas.findByRole('region', { name: m.managed_target_title() });
-    const details = target.querySelector('details')!;
-    await expect(details.open).toBe(false);
-    const summary = within(target).getByText(m.lifecycle_identity_details());
-    summary.focus();
-    await expect(summary).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
-    await expect(details.open).toBe(true);
-    await expect(within(target).getByText(organization.id)).toBeVisible();
+    await expect(within(target).queryByText(organization.id)).toBeNull();
+    const details = await openResourceDetails(target, m.lifecycle_identity_details());
+    await expect(details.getByText(organization.id)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     const card = canvasElementCard(context.canvasElement);
     await expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
     const back = canvas.getByRole('link', { name: m.managed_back() });

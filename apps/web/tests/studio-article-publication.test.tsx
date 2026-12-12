@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, useSyncExternalStore } from 'react';
 import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
@@ -6,7 +7,7 @@ import { installPostReadingDom } from './post-reading-dom';
 
 const dom = installPostReadingDom();
 const { createRoot } = await import('react-dom/client');
-const { getByRole, getByText, queryByRole, waitFor } = await import('@testing-library/dom');
+const { getByRole, queryByRole, waitFor } = await import('@testing-library/dom');
 const { fromMarkdown, fromPlainText, normalizeDocument, withDocumentIds } = await import('@rezics/document');
 const { editionDocumentDigest } = await import('../src/content-editions/edition-model');
 const { StudioController } = await import('../src/studio/controller');
@@ -211,9 +212,13 @@ test('frozen review preserves structured reading and inspectable operands withou
     expect(getByRole(view.host, 'link', { name: 'source' }).getAttribute('href')).toBe('https://example.org/source');
     expect(view.host.textContent).not.toContain('Live working text');
     expect(view.host.textContent).toContain(m.studio_article_unnamed_destination());
-    expect(view.host.textContent).toContain('exact-board');
-    expect(view.host.textContent).toContain('exact-subject');
-    expect(view.host.textContent).toContain(mediaId);
+    const decision = await openResourceDetails(view.host, m.studio_revision_exact());
+    expect(decision.textContent).toContain('exact-board');
+    await closeResourceDetails(decision);
+    const references = await openResourceDetails(view.host, m.studio_article_references());
+    expect(references.textContent).toContain('exact-subject');
+    expect(references.textContent).toContain(mediaId);
+    await closeResourceDetails(references);
     expect(view.host.querySelector('img, video, audio, iframe')).toBeNull();
     expect(button(view.host, m.studio_release_publish_article()).disabled).toBe(true);
     expect(f.commands).toHaveLength(0);
@@ -245,12 +250,13 @@ test('equal-byte review replacement retires consent, operand details, wide inspe
   try {
     expect(view.host.textContent).toContain('Human destination');
     expect(view.host.textContent).toContain('Human licence');
-    expect(view.host.textContent).toContain('Human subject');
     await act(async () => {
       consent(view.host).click();
       button(view.host, m.thread_reveal_spoiler()).click();
-      getByText(view.host, m.studio_article_references()).click();
     });
+    const references = await openResourceDetails(view.host, m.studio_article_references());
+    expect(references.textContent).toContain('Human subject');
+    await closeResourceDetails(references);
     expect(button(view.host, m.studio_release_publish_article()).disabled).toBe(false);
     await act(async () => button(view.host, m.wide_document_code_inspect()).click());
     const dialog = getByRole(document.body, 'dialog');
@@ -265,7 +271,7 @@ test('equal-byte review replacement retires consent, operand details, wide inspe
     expect(consent(view.host).checked).toBe(false);
     expect(button(view.host, m.studio_release_publish_article()).disabled).toBe(true);
     expect(view.host.querySelector('.document-spoiler-revealed')).toBeNull();
-    expect(getByText(view.host, m.studio_article_references()).closest('details')?.open).toBe(false);
+    expect(queryByRole(document.body, 'dialog', { name: m.studio_article_references() })).toBeNull();
     outside.focus();
     await act(async () => finishCopy());
     expect(document.activeElement).toBe(outside);

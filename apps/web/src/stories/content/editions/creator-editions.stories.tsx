@@ -1,5 +1,6 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale, isLocale, localizeHref } from '../../../paraglide/runtime.js';
 import {
@@ -47,16 +48,14 @@ export const Editions: Story = {
       'href',
       localizeHref(`/creator/offers/new?editionId=${publishedEditionFixture.editionId}`, options),
     );
-    const summary = publishedRow.getByText(m.edition_identity_details({}, options), { selector: 'summary' });
-    const details = summary.closest('details')!;
-    await expect(details).not.toHaveAttribute('open');
+    const more = publishedRow.getByRole('button', { name: m.report_more({}, options) });
     published.focus();
     await userEvent.tab();
-    await expect(summary).toHaveFocus();
-    // A synthetic Enter does not invoke the native summary's default action.
-    await userEvent.click(summary);
-    await expect(details).toHaveAttribute('open');
-    await expect(within(details).getByText(publishedEditionFixture.revisionId)).toBeVisible();
+    await expect(more).toHaveFocus();
+    const details = await openResourceDetails(published.closest('li')!, m.edition_identity_details({}, options));
+    await expect(details.getByText(publishedEditionFixture.revisionId)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(more).toHaveFocus());
     await userEvent.tab();
     await expect(offer).toHaveFocus();
     const withdrawn = canvas.getByRole('heading', { name: m.edition_identity_withheld({}, options) }).closest('li')!;

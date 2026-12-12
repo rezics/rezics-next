@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -70,8 +70,11 @@ function ChangeRow({ item, locale }: { item: ComparisonPage['items'][number]; lo
         ) : null}
         {item.after ? <BodyPin label={copy.after} body={item.after} language={item.language} locale={locale} /> : null}
       </div>
-      <details className="studio-technical">
-        <NativeDisclosureSummary>{m.catalogue_technical_details({}, { locale })}</NativeDisclosureSummary>
+      <ResourceDetails
+        label={m.catalogue_technical_details({}, { locale })}
+        locale={locale}
+        className="studio-technical"
+      >
         <p className="break-all">
           {m.studio_book_history_occurrence({}, { locale })} · <bdi>{item.occurrenceId}</bdi>
         </p>
@@ -89,7 +92,7 @@ function ChangeRow({ item, locale }: { item: ComparisonPage['items'][number]; lo
             </div>
           ) : null}
         </div>
-      </details>
+      </ResourceDetails>
     </>
   );
 }

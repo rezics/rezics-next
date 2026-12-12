@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
@@ -110,8 +110,11 @@ export function HostedReleaseActivationView({
           </div>
         ))}
       </dl>
-      <details className="studio-technical">
-        <NativeDisclosureSummary>{m.catalogue_technical_details({}, { locale })}</NativeDisclosureSummary>
+      <ResourceDetails
+        label={m.catalogue_technical_details({}, { locale })}
+        locale={locale}
+        className="studio-technical"
+      >
         <dl>
           {references.map(([label, value]) => (
             <div key={label}>
@@ -120,7 +123,7 @@ export function HostedReleaseActivationView({
             </div>
           ))}
         </dl>
-      </details>
+      </ResourceDetails>
       {state.comparison ? (
         <HostedReleaseComparisonView visit={visit} comparison={state.comparison} locale={locale} />
       ) : null}

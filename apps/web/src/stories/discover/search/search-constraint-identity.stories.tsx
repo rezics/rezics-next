@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import { useState } from 'react';
 import { useLocation } from '@tanstack/react-router';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -178,16 +179,14 @@ export const MissingLabels: Story = {
     await expect(selected.textContent).toContain(m.search_constraint_identity_kind_unavailable());
     await expect(selected.textContent).toContain(m.search_constraint_identity_property_unavailable());
     await expect(selected.textContent).toContain(m.search_constraint_identity_value_unavailable());
-    const summary = canvas.getByText(m.search_constraint_identity_details(), { exact: true });
-    summary.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(summary.closest('details')).toHaveAttribute('open');
-    const code = canvasElement.querySelector<HTMLDivElement>('[data-search-constraint-details] code')!;
+    await openResourceDetails(canvasElement, m.search_constraint_identity_details());
+    const code = canvasElement.ownerDocument.querySelector<HTMLElement>('[data-search-constraint-details] code')!;
     code.focus();
     await expect(code).toHaveFocus();
-    await expect(canvasElement.querySelector('[data-search-constraint-details]')?.textContent).toContain(
+    await expect(canvasElement.ownerDocument.querySelector('[data-search-constraint-details]')?.textContent).toContain(
       'fixture:opaque-unit',
     );
+    await userEvent.keyboard('{Escape}');
     const url = new URL(links[0]!.getAttribute('href')!, 'https://example.test');
     await expect(url.searchParams.get('type')).toBeNull();
     await expect(url.searchParams.getAll('f.schema:genre')).toEqual(['fixture:genre-a', 'fixture:genre-b']);
@@ -207,7 +206,7 @@ export const MissingLabels: Story = {
         ),
       );
     }
-    await expect(canvas.queryByText(m.search_constraint_identity_details())).toBeNull();
+    await expect(canvasElement.querySelector(`[data-details-label="${m.search_constraint_identity_details()}"]`)).toBeNull();
   },
 };
 export const MixedMetadata: Story = { render: () => <Journey labels="mixed" /> };
@@ -223,12 +222,13 @@ export const CurrentAuthorityLoss: Story = {
   render: () => <Journey labels="mixed" retirement />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText(m.search_constraint_identity_details());
+    await canvas.findByRole('list', { name: m.refinement_selected() });
     await userEvent.click(canvas.getByRole('button', { name: 'Fixture: lose current authority' }));
     await waitFor(() => expect(canvasElement.querySelector('[data-search-recovery="denied"]')).not.toBeNull());
     await expect(canvasElement.innerHTML).not.toContain(retainedLabel);
     await expect(canvasElement.innerHTML).not.toContain(longLabel);
-    await expect(canvasElement.querySelector('[data-search-constraint-details]')?.textContent).toContain(
+    await openResourceDetails(canvasElement, m.search_constraint_identity_details());
+    await expect(canvasElement.ownerDocument.querySelector('[data-search-constraint-details]')?.textContent).toContain(
       'fixture:genre-a',
     );
   },
@@ -237,7 +237,7 @@ export const LateResultRetirement: Story = {
   render: () => <Journey labels="mixed" retirement />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText(m.search_constraint_identity_details());
+    await canvas.findByRole('list', { name: m.refinement_selected() });
     await userEvent.click(canvas.getByRole('button', { name: 'Fixture: retire pending read' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Fixture: deliver late response' }));
     await canvas.findByText('Fixture: retired response settled');

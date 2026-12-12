@@ -179,10 +179,19 @@ test('selected Search identities retain exact operands, local keyboard actions a
         expect(destinations).toContainEqual(values(retained));
       }
       const details = page.locator('[data-search-constraint-details]');
-      const summary = details.locator('summary');
-      await summary.focus();
-      await page.keyboard.press('Enter');
-      expect(await details.getAttribute('open')).not.toBeNull();
+      const control = page.locator('[data-search-constraints] + [data-slot="resource-details"]');
+      const openDetails = async () => {
+        const label = await control.getAttribute('data-details-label');
+        await control.locator('button').focus();
+        await page.keyboard.press('Enter');
+        await page.locator('[data-slot="menu-entry-label"]').filter({ hasText: label! }).click();
+        await details.waitFor();
+      };
+      const closeDetails = async () => {
+        await page.keyboard.press('Escape');
+        await details.waitFor({ state: 'hidden' });
+      };
+      await openDetails();
       const exact = await details.locator('code').allTextContents();
       const expectedDetails = [
         { type: initial.type },
@@ -197,9 +206,7 @@ test('selected Search identities retain exact operands, local keyboard actions a
         await code.focus();
         expect(await code.evaluate((node) => node === document.activeElement)).toBe(true);
       }
-      await summary.focus();
-      await page.keyboard.press('Space');
-      expect(await details.getAttribute('open')).toBeNull();
+      await closeDetails();
       // All catalog labels render; supplied long multilingual names keep their meaning.
       for (const locale of ['de', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant', 'en']) {
         await page.evaluate((locale) => (window as any).identity.mode('missing', locale), locale);
@@ -226,7 +233,9 @@ test('selected Search identities retain exact operands, local keyboard actions a
         expect(await page.locator('#app').innerHTML()).not.toMatch(
           /Current property label|Current kind label|長い名前/,
         );
+        await openDetails();
         expect(await details.textContent()).toContain('fixture:genre-a');
+        await closeDetails();
         await page.evaluate(() => (window as any).identity.mode('mixed'));
         await page.getByRole('link', { name: /Current property label: Value name unavailable/ }).waitFor();
       }
@@ -242,12 +251,12 @@ test('selected Search identities retain exact operands, local keyboard actions a
       await page.waitForFunction(
         () => document.querySelector('[data-search-constraints]')?.querySelectorAll('a').length === 35,
       );
-      await summary.focus();
-      await page.keyboard.press('Enter');
+      await openDetails();
       const longValue = 'fixture:23-' + '長い値'.repeat(32);
       const reference = details.locator('code').filter({ hasText: longValue });
       expect(await reference.isVisible()).toBe(true);
       expect(JSON.parse(await reference.innerText()).value).toBe(longValue);
+      await closeDetails();
       await page.evaluate(() => (window as any).identity.mode('missing'));
       await page.waitForFunction(
         () => document.querySelector('[data-search-constraints]')?.querySelectorAll('a').length === 11,

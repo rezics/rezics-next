@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -130,14 +131,9 @@ test('managed account sections pair each identity with its exact private referen
       const section = host.querySelector(`section[aria-label="${label}"]`)!;
       if (label === m.managed_holders_title() || label === m.managed_operated_title())
         expect(section.querySelector('h4')?.textContent).toBe(m.settings_managed_detail_identity_unavailable());
-      const disclosure = section.querySelector('details')!;
-      expect(disclosure.open).toBe(false);
-      const summary = disclosure.querySelector('summary')!;
-      summary.focus();
-      expect(document.activeElement).toBe(summary);
-      await settle(() => summary.click());
-      expect(disclosure.open).toBe(true);
+      const disclosure = await openResourceDetails(section, m.lifecycle_identity_details());
       expect(disclosure.querySelector('dd')?.textContent).toBe(id);
+      await closeResourceDetails(disclosure);
     }
     expect(host.querySelector('a')?.getAttribute('href')).toBe(backHref);
     expect(host.textContent).not.toContain('private-version');

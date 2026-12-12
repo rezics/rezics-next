@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './select-interaction';
 import { afterAll, expect, mock, test } from 'bun:test';
@@ -79,8 +80,12 @@ test('permission filtering, review, and confirmation preserve exact native actio
     expect(current.getByText('context:accept', { selector: 'code' })).toBeTruthy();
     expect(proposed.getByText(m.access_permission_context_adopt())).toBeTruthy();
     expect(proposed.getByText('context:adopt', { selector: 'code' })).toBeTruthy();
-    await act(async () => proposed.getByText(m.access_identity_valid(), { selector: 'summary' }).click());
-    expect(proposed.getByText(proposedInterval, { selector: 'code' }).closest('details')!.open).toBe(true);
+    const validity = await openResourceDetails(
+      within(review).getByRole('region', { name: m.access_review_proposed() }),
+      m.access_identity_valid(),
+    );
+    expect(within(validity).getByText(proposedInterval, { selector: 'code' })).toBeTruthy();
+    await closeResourceDetails(validity);
     expect(io.save).not.toHaveBeenCalled();
 
     await click(m.access_review_edit());
@@ -226,13 +231,12 @@ test('installed governance, author, and ballot roles show their returned expansi
       const expansion = summary.closest('details')!;
       expect(expansion.open).toBe(true);
       for (const action of item.actions) expect(within(expansion).getByText(action, { selector: 'code' })).toBeTruthy();
-      const identity = row.getByText(m.access_identity_details(), { selector: 'summary' });
-      await act(async () => identity.click());
-      const role = row.getByText(item.role, { selector: 'dd' });
-      expect(role.closest('details')!.open).toBe(true);
+      const identity = await openResourceDetails(summary.closest('li')!, m.access_identity_details());
+      const role = within(identity).getByText(item.role, { selector: 'dd' });
       expect(role.previousElementSibling?.textContent).toBe(m.access_named_role());
       role.focus();
       expect(document.activeElement).toBe(role);
+      await closeResourceDetails(identity);
       expect(row.queryByRole('button', { name: m.access_grant_actions() })).toBeNull();
       if (item.role === 'platform.governance')
         expect(row.getByText(m.access_permission_account_suspend())).toBeTruthy();

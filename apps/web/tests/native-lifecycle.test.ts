@@ -413,14 +413,13 @@ accountLifecycleFixture(
       );
       const label = identity.displayName || (identity.handle ? `@${identity.handle}` : m.lifecycle_unnamed_account());
       expect(html).toContain(label);
-      expect(html.indexOf(label)).toBeLessThan(html.indexOf(account.id));
-      expect(html).toMatch(new RegExp(`<details>[\\s\\S]*?${account.id}[\\s\\S]*?</details>`));
-      expect(html).toContain(m.lifecycle_account_id());
+      expect(html).toContain(m.lifecycle_identity_details());
+      expect(html).not.toContain(account.id);
       expect(html).toContain(m.lifecycle_state_unavailable());
       expect(html).toContain(m.lifecycle_capability_unavailable());
       expect(html).toContain(m.lifecycle_technical_details());
-      expect(html).toContain(m.lifecycle_protocol_help());
-      expect(html).toContain(m.lifecycle_availability_help());
+      expect(html).not.toContain(m.lifecycle_protocol_help());
+      expect(html).not.toContain(m.lifecycle_availability_help());
     }
 
     const reason = '  Exact private reason\nKeep whitespace.  ';

@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { installReactGlobals } from './support/dom-globals';
@@ -54,7 +55,8 @@ test('private platform erasure progress shows exact native pending retention and
   const first = await read();
   expect(first).toEqual(ready());
   expect(html(first)).toContain(m.erasure_pending());
-  expect(html(first)).toContain('shared-history');
+  expect(html(first)).toContain(m.erasure_participant_history());
+  expect(html(first)).not.toContain('shared-history');
   expect(html(first)).toContain(`dateTime="${at}"`);
   expect(html(first)).toContain(m.erasure_not_reported());
   expect(html(first)).toContain(m.erasure_late_yes());
@@ -283,8 +285,9 @@ function erasureFixture() {
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
   const concealed = () => {
-    expect(host.querySelector('details')).toBeNull();
+    expect(host.querySelector('[data-slot="resource-details"]')).toBeNull();
     expect(host.querySelector('time')).toBeNull();
+    expect(window.document.querySelector('[role="dialog"]')?.textContent ?? '').not.toContain(accountId);
     expect(host.textContent).not.toContain(accountId);
     expect(host.textContent).not.toContain('shared-history');
     expect(host.textContent).not.toContain(m.erasure_complete());
@@ -386,9 +389,10 @@ test('Default erasure page recovers an unavailable session through explicit read
     });
     await settle();
     expect(host.textContent).toContain(m.erasure_pending());
-    expect(host.querySelector('details')?.open).toBe(false);
-    expect(host.querySelector('details')?.textContent).toContain(accountId);
-    expect(host.querySelector('details code')?.textContent).toBe('auth');
+    const panel = await openResourceDetails(host as unknown as Element, m.erasure_details());
+    expect(panel.textContent).toContain(accountId);
+    expect(panel.querySelector('code')?.textContent).toBe('auth');
+    await closeResourceDetails(panel);
     expect(host.querySelector('section ul')?.textContent).toContain(m.erasure_participant_auth());
 
     await act(async () => {
@@ -472,7 +476,8 @@ test.each(['invalidation', 'provider replacement'] as const)(
       await act(async () => {
         replies[0]!(Response.json(pending()));
       });
-      expect(host.querySelector('details')?.textContent).toContain(accountId);
+      const details = await openResourceDetails(host as unknown as Element, m.erasure_details());
+      expect(details.textContent).toContain(accountId);
       if (change === 'invalidation') {
         await act(async () => {
           await current.invalidateQueries({ queryKey: sessionQuery.queryKey, exact: true, refetchType: 'none' });
@@ -575,24 +580,32 @@ test('Default erasure progress explains accepted deletion, ongoing removal and r
       ];
       for (const observation of observations) {
         const host = render(ready(observation));
-        const details = host.querySelector('details')!;
-        expect(details.open).toBe(false);
-        expect(details.textContent).toContain(accountId);
-        // Preserve native values independently, including false flags and the absent completion date.
-        for (const [field, value] of [
-          ['state', observation.state],
-          ['at', at],
-          ['completedAt', observation.completedAt ?? 'null'],
-          ['retentionOutstanding', String(observation.retentionOutstanding)],
-          ['lateItems', String(observation.lateItems)],
-          ['effectsFrontier', String(observation.effectsFrontier)],
-        ]) {
-          const codes = details.querySelectorAll('dt code');
-          const label = Array.from(codes as NodeListOf<Element>).find((code) => code.textContent === field)!;
-          expect(label.parentElement?.nextElementSibling?.textContent).toBe(value);
+        const mounted = document.body.appendChild(document.createElement('div'));
+        const root = createRoot(mounted);
+        try {
+          await act(async () => root.render(
+            createElement(ErasureProgressView, { page: ready(observation), returnTo, sessionRecovery: false, reload() {} }),
+          ));
+          const details = await openResourceDetails(mounted, m.erasure_details());
+          expect(details.textContent).toContain(accountId);
+          // Preserve native values independently, including false flags and the absent completion date.
+          for (const [field, value] of [
+            ['state', observation.state],
+            ['at', at],
+            ['completedAt', observation.completedAt ?? 'null'],
+            ['retentionOutstanding', String(observation.retentionOutstanding)],
+            ['lateItems', String(observation.lateItems)],
+            ['effectsFrontier', String(observation.effectsFrontier)],
+          ]) {
+            const codes = details.querySelectorAll('dt code');
+            const label = Array.from(codes as NodeListOf<Element>).find((code) => code.textContent === field)!;
+            expect(label.parentElement?.nextElementSibling?.textContent).toBe(value);
+          }
+          for (const name of observation.pendingParticipants) expect(details.textContent).toContain(name);
+        } finally {
+          await act(async () => root.unmount());
+          mounted.remove();
         }
-        for (const name of observation.pendingParticipants) expect(details.textContent).toContain(name);
-        details.remove();
         const primary = host.textContent;
         expect(host.querySelector('h1')?.textContent).toBe(m.erasure_title());
         expect(primary).toContain(m.erasure_accepted());
@@ -637,7 +650,7 @@ test('Default erasure progress explains accepted deletion, ongoing removal and r
         expect(host.querySelector('[role="status"]')?.textContent).toBe(message);
         expect(host.textContent).not.toContain(m.erasure_accepted());
         expect(host.textContent).not.toContain(accountId);
-        expect(host.querySelector('details')).toBeNull();
+        expect(host.querySelector('[data-slot="resource-details"]')).toBeNull();
         if (status === 'signed-out') {
           expect(host.querySelector('a')?.getAttribute('href')).toBe(
             `/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`,

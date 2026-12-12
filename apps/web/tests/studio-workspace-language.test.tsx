@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act } from 'react';
 import type {
@@ -350,10 +351,11 @@ test.each(cases)(
       expect(queryByRole(v.host, 'heading', { name: 'post-二', exact: true })).toBeNull();
       expect(document.activeElement?.textContent).toBe(m.own_drafts_no_title());
       await v.click(workbenchCopy[locale].draftActions);
-      const identity = v.host.querySelector<HTMLDetailsElement>('.studio-document .studio-technical')!;
+      const identity = await openResourceDetails(v.host.querySelector('.studio-document')!, m.studio_revision_exact());
       expect(identity.textContent).toContain('post-二');
       expect(identity.textContent).toContain(f.second.revision.exact.revisionId);
       expect(identity.textContent).toContain(f.second.revision.exact.sha256);
+      await closeResourceDetails(identity);
       await v.change(v.title(), 'Local only');
       await v.click(m.studio_workspace_discard_review());
       expect(v.host.textContent).toContain(m.studio_workspace_discard_prompt());

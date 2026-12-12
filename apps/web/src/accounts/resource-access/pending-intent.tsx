@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../../resource-details';
 import type { Change } from './data';
 import type { OwnerTransfer } from './owner-transfer';
 import { GrantContents } from './grant-review';
@@ -38,17 +38,14 @@ export function PendingAccessIntent({ intent }: { intent: Change | OwnerTransfer
               ]
         }
       />
-      <details className="min-w-0">
-        <NativeDisclosureSummary className="ui-control cursor-pointer content-center py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
-          {m.access_identity_details()}
-        </NativeDisclosureSummary>
+      <ResourceDetails label={m.access_identity_details()}>
         <pre
           tabIndex={0}
           className="min-w-0 select-all whitespace-pre-wrap break-all rounded bg-muted p-3 text-xs focus-visible:outline-2 focus-visible:outline-ring"
         >
           {JSON.stringify(intent, null, 2)}
         </pre>
-      </details>
+      </ResourceDetails>
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { DocumentBody } from '../document-body';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -143,10 +143,7 @@ export function ContentEditionReader({
               <dt className="font-medium text-foreground">{m.content_edition_licence()}</dt>
               <dd>{published.metadata.licence}</dd>
             </dl>
-            <details className="space-y-4">
-              <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-                {m.content_edition_details()}
-              </NativeDisclosureSummary>
+            <ResourceDetails label={m.content_edition_details()}>
               <dl className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <dt className="font-medium text-foreground">{m.content_edition_revision()}</dt>
@@ -165,7 +162,7 @@ export function ContentEditionReader({
                   <dd className="font-mono text-xs">{published.metadata.sha256}</dd>
                 </div>
               </dl>
-            </details>
+            </ResourceDetails>
             {returnLink('inline-flex ui-touch-target min-h-9 items-center text-primary underline underline-offset-4')}
           </footer>
         </>

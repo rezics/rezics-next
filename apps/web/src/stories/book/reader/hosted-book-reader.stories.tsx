@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -472,14 +473,10 @@ export const SavedContinue: Story = {
   args: { checkpoint: 'saved' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const summary = (await canvas.findByText(m.book_reader_checkpoint_details(), { selector: 'summary' }))!;
-    const clear = within(summary.parentElement!).getByText(m.book_reader_checkpoint_clear());
-    await userEvent.click(summary);
-    await expect(summary).toHaveFocus();
-    await expect(clear).toBeVisible();
-    await userEvent.click(summary);
-    await expect(clear).not.toBeVisible();
-    const resume = canvas.getByRole('link', { name: m.book_reader_checkpoint_resume() });
+    const resume = await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
+    const details = await openResourceDetails(canvasElement, m.book_reader_checkpoint_details());
+    await expect(details.getByRole('button', { name: m.book_reader_checkpoint_clear() })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await expect(resume).toBeVisible();
     await userEvent.click(resume);
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Dawn, an echo / 再読' })).toBeVisible();

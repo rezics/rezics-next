@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import { useEffect, useMemo, useSyncExternalStore, type MouseEventHandler, type ReactNode } from 'react';
 import { Avatar, AvatarFallback } from '@rezics/ui/shadcn/avatar';
 import { ContentItem } from '@rezics/ui/content-item';
@@ -52,15 +52,12 @@ function IdentityAvatar({
 
 function AccountDetails({ accountId }: { accountId: string }) {
   return (
-    <details className="min-w-0 max-w-full">
-      <NativeDisclosureSummary className="cursor-pointer py-2 text-sm wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
-        {m.lifecycle_identity_details()}
-      </NativeDisclosureSummary>
+    <ResourceDetails label={m.lifecycle_identity_details()}>
       <dl className="min-w-0 space-y-1">
         <dt className="text-sm text-muted-foreground">{m.lifecycle_account_id()}</dt>
         <dd className="select-all break-all font-mono text-sm">{accountId}</dd>
       </dl>
-    </details>
+    </ResourceDetails>
   );
 }
 

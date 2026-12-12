@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../../resource-details';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useAccessDraft } from './departure';
 import type { AccessDraftStore } from './draft';
@@ -39,12 +39,9 @@ export function IdentityFacts({ entries }: { entries: ReadonlyArray<readonly [st
 
 export function IdentityDetails({ entries }: { entries: ReadonlyArray<readonly [string, string | number]> }) {
   return (
-    <details className="min-w-0" aria-label={m.access_identity_details()}>
-      <NativeDisclosureSummary className="ui-control cursor-pointer content-center text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-        {m.access_identity_details()}
-      </NativeDisclosureSummary>
+    <ResourceDetails label={m.access_identity_details()}>
       <IdentityFacts entries={entries} />
-    </details>
+    </ResourceDetails>
   );
 }
 

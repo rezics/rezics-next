@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -269,11 +270,8 @@ export const MetadataUnavailable: Story = {
     await expect(selected.textContent).toContain(m.search_constraint_identity_property_unavailable());
     await expect(selected.textContent).toContain(m.search_constraint_identity_value_unavailable());
     await expect(selected.textContent).not.toContain('schema:genre');
-    const details = canvas.getByText(m.search_constraint_identity_details(), { exact: true });
-    details.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(details.closest('details')).toHaveAttribute('open');
-    await expect(canvasElement.querySelector('[data-search-constraint-details]')?.textContent).toContain(
+    await openResourceDetails(canvasElement, m.search_constraint_identity_details());
+    await expect(canvasElement.ownerDocument.querySelector('[data-search-constraint-details]')?.textContent).toContain(
       JSON.stringify({ property: 'fixture:amount', range: { lte: 12.5, unit: 'fixture:opaque-unit' } }, null, 2),
     );
   },

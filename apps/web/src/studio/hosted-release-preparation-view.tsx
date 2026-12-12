@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import { Button } from '@rezics/ui/shadcn/button';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
@@ -241,8 +241,11 @@ export function HostedReleasePreparationView({
         </div>
       </section>
       {version || state.stageId ? (
-        <details className="studio-technical">
-          <NativeDisclosureSummary>{m.catalogue_technical_details({}, { locale })}</NativeDisclosureSummary>
+        <ResourceDetails
+          label={m.catalogue_technical_details({}, { locale })}
+          locale={locale}
+          className="studio-technical"
+        >
           <dl>
             {version ? (
               <>
@@ -263,7 +266,7 @@ export function HostedReleasePreparationView({
               </>
             ) : null}
           </dl>
-        </details>
+        </ResourceDetails>
       ) : null}
     </div>
   );

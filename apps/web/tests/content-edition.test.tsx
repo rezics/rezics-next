@@ -54,7 +54,7 @@ test('published, refused, withdrawn, mismatched and unavailable editions keep th
     expect(markup).toContain(`href="${href.replaceAll('&', '&amp;')}"`);
     expect(markup).toContain(m.content_edition_return_entitlement());
     if (page.state === 'published') {
-      expect(markup).toContain(editionId);
+      expect(markup).not.toContain(editionId);
       expect(markup).toContain(m.content_edition_details());
       const destination = `href="${href.replaceAll('&', '&amp;')}"`;
       expect(markup.split(destination)).toHaveLength(3);

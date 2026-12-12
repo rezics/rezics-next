@@ -106,16 +106,11 @@ test('Shared creator edition summaries preserve fixed identity state licence and
       const licence = metadata.querySelector('dl')!;
       expect(licence.querySelector('dt')?.textContent).toBe(m.creator_editions_licence());
       expect(licence.querySelector('dd')?.textContent).toBe(edition.licence);
-      const details = metadata.querySelector('details')!;
-      expect(details.hasAttribute('open')).toBe(false);
-      expect(details.querySelector('summary')?.textContent).toBe(m.edition_identity_details());
-      expect([...details.querySelectorAll('dd')].map((entry) => entry.textContent)).toEqual([
-        edition.editionId,
-        edition.targetSubjectId,
-        edition.revisionId,
-        edition.editionRevision,
-        edition.sha256,
-      ]);
+      const details = metadata.querySelector('[data-slot="resource-details"]')!;
+      expect(details.getAttribute('data-details-label')).toBe(m.edition_identity_details());
+      expect(details.querySelector('button[data-slot="content-action-trigger"]')).not.toBeNull();
+      for (const value of [edition.editionId, edition.targetSubjectId, edition.revisionId, edition.sha256])
+        expect(metadata.textContent).not.toContain(value);
       const disclosureControl = details.closest('[data-slot="list-row-control"]');
       expect(disclosureControl !== null && metadata.contains(disclosureControl)).toBe(true);
       expect(details.closest('a')).toBeNull();

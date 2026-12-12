@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import type { KernelClient } from '@rezics/client';
 import type { CalendarDate } from '@rezics/filter';
 import { pickText } from '@rezics/composition';
@@ -182,16 +182,13 @@ function MatchReasons({
     <div data-slot="search-match-evidence" className="mt-1 min-w-0 text-sm text-muted-foreground">
       {primary ? <p data-slot="search-match-primary">{renderReason(primary, 0)}</p> : null}
       {more.length ? (
-        <details className="mt-1">
-          <NativeDisclosureSummary className="w-fit cursor-pointer underline underline-offset-4">
-            {m.search_match_explanation({}, options)}
-          </NativeDisclosureSummary>
+        <ResourceDetails label={m.search_match_explanation({}, options)} locale={locale}>
           <ul className="list-inside list-disc space-y-1 pb-2">
             {more.map((reason, index) => (
               <li key={`${reason.field}:${reason.language}:${index}`}>{renderReason(reason, index + 1)}</li>
             ))}
           </ul>
-        </details>
+        </ResourceDetails>
       ) : null}
     </div>
   );

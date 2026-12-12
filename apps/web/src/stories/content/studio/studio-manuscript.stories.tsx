@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -102,9 +103,9 @@ async function reviewAppend(workspace: Workspace) {
   await expect(review.getByText(copy().pinHelp)).toBeVisible();
   await expect(review.getByRole('heading', { name: chapter.title })).toBeVisible();
   await expect(review.getByRole('article')).toHaveTextContent(chapter.text);
-  const exact = within(review.getByRole('article')).getByText(m.studio_revision_exact(), { selector: 'summary' });
-  await userEvent.click(exact);
-  await expect(review.getByText(/^[a-f0-9]{64}$/)).toBeVisible();
+  const exact = await openResourceDetails(review.getByRole('article'), m.studio_revision_exact());
+  await expect(exact.getByText(/^[a-f0-9]{64}$/)).toBeVisible();
+  await userEvent.keyboard('{Escape}');
   await expect(review.getByRole('button', { name: m.studio_root_append_submit() })).toBeEnabled();
   return review;
 }

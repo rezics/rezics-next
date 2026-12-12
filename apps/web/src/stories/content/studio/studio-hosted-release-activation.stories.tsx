@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useEffect, useState } from 'react';
@@ -239,12 +240,15 @@ export const AuthorityRestartRetainsCandidate: Story = {
     const { canvas, copy } = await checkToReady(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: copy.activate }));
     await expect(await canvas.findByRole('alert')).toHaveTextContent(copy.restart);
-    await userEvent.click(canvas.getByText(m.catalogue_technical_details(), { selector: 'summary' }));
-    await expect(canvas.getByText(id(31), { exact: true })).toBeVisible();
+    const details = await openResourceDetails(canvasElement, m.catalogue_technical_details());
+    await expect(details.getByText(id(31), { exact: true })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await expect(canvas.getByText(id(5), { exact: true })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: copy.restartAction }));
-    await expect(await canvas.findByText(id(41), { exact: true })).toBeVisible();
-    await expect(canvas.getByText(id(31), { exact: true })).toBeVisible();
+    const updated = await openResourceDetails(canvasElement, m.catalogue_technical_details());
+    await expect(await updated.findByText(id(41), { exact: true })).toBeVisible();
+    await expect(updated.getByText(id(31), { exact: true })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(canvas.getByRole('button', { name: copy.pause }));
     await expect(await canvas.findByRole('status')).toHaveTextContent(copy.paused);
   },

@@ -2,6 +2,7 @@ import { useRouter } from '@tanstack/react-router';
 import { ArrowDown, ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../../resource-details';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -320,9 +321,9 @@ export function AccountProfileView({
             {delegated ? <span>{m.rw_identity_managed()}</span> : null}
             {handle && displayName && !savedLink ? <PublicProfileLink handle={handle} /> : null}
             {currentAddress && !handle ? <span>{m.managed_handleless()}</span> : null}
-            <NativeDisclosure label={m.lifecycle_account_id()}>
+            <ResourceDetails label={m.lifecycle_account_id()}>
               <bdi className="select-all font-mono text-xs">{accountId}</bdi>
-            </NativeDisclosure>
+            </ResourceDetails>
           </div>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1">

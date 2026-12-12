@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -462,8 +463,9 @@ async function showRetryAfter(canvasElement: HTMLElement, waiting: 'request' | '
     await expect(view.getByRole('button', { name: m.settings_verification_add_link() })).toBeEnabled();
   } else {
     await expect(view.getByText(m.settings_verification_withdraw_action({ subject: 'Avery' }))).toBeVisible();
-    await userEvent.click(view.getByText(m.settings_verification_withdraw_details()));
-    await expect(view.getByText(pending.id)).toBeVisible();
+    const details = await openResourceDetails(canvasElement, m.settings_verification_withdraw_details());
+    await expect(details.getByText(pending.id)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
   }
   await expect(view.queryByText(m.settings_verification_draft_preserved())).toBeNull();
 }

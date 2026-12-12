@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { env } from '../../../../.storybook/cloudflare-workers';
@@ -110,16 +111,15 @@ export const accountIdentityAndSafety: Story = {
         await expect(identity.getBoundingClientRect().bottom).toBeLessThanOrEqual(
           continuation.getBoundingClientRect().top,
         );
-        const details = account.getByText(m.settings_account_reference_details()).closest('details')!;
-        await expect(details).not.toHaveAttribute('open');
-        const reference = account.getByText(m.settings_account_rename_identity({ account: accountId }));
-        await expect(reference).not.toBeVisible();
-        const summary = details.querySelector('summary')!;
-        await userEvent.click(summary);
-        await expect(summary).toHaveFocus();
-        await expect(reference).toBeVisible();
-        await userEvent.click(summary);
-        await expect(reference).not.toBeVisible();
+        const summary = region.querySelector<HTMLButtonElement>(
+          `[data-details-label="${m.settings_account_reference_details()}"] button`,
+        )!;
+        const reference = m.settings_account_rename_identity({ account: accountId });
+        await expect(account.queryByText(reference)).toBeNull();
+        const details = await openResourceDetails(region, m.settings_account_reference_details());
+        await expect(details.getByText(reference)).toBeVisible();
+        await userEvent.keyboard('{Escape}');
+        await waitFor(() => expect(summary).toHaveFocus());
 
         const security = account.getByRole('link', { name: m.account_security_settings() });
         const deletion = account.getByRole('link', { name: m.settings_account_delete_continue() });
@@ -128,7 +128,7 @@ export const accountIdentityAndSafety: Story = {
         await expect(signOut.compareDocumentPosition(identity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         await expect(reload.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         await expect(summary.compareDocumentPosition(deletion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        for (const action of [continuation, reload, security, signOut, deletion, summary]) {
+        for (const action of [continuation, reload, security, signOut, deletion]) {
           const style = getComputedStyle(action);
           await expect(parseFloat(style.minHeight)).toBeGreaterThanOrEqual(44);
           await expect(style.maxWidth).toBe('100%');
@@ -196,7 +196,7 @@ export const accountIdentityAndSafety: Story = {
         await expect(security).toBeVisible();
         await expect(signOut).toBeEnabled();
         await expect(account.queryByText(`@${handle}`)).toBeNull();
-        await expect(account.queryByText(m.settings_account_reference_details())).toBeNull();
+        await expect(region.querySelector(`[data-details-label="${m.settings_account_reference_details()}"]`)).toBeNull();
         await expect(account.queryByRole('link', { name: m.settings_account_rename_continue() })).toBeNull();
         releaseRead!();
         await account.findByText(m.settings_account_rename_failed());

@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import { RevisionProvenance } from '../threads/revision-provenance-view';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -10,17 +10,16 @@ export function ReviewContextDetails({ context, locale }: { context: SearchRevie
   if (context.state !== 'available' || context.citation.state !== 'available') return null;
   const citation = context.citation;
   return (
-    <details className="min-w-0 space-y-2" data-review-citation="historical">
-      <NativeDisclosureSummary className="w-fit text-sm text-muted-foreground">
-        {m.thread_provenance_heading({}, options)}
-      </NativeDisclosureSummary>
+    <ResourceDetails label={m.thread_provenance_heading({}, options)} locale={locale}>
       <RevisionProvenance
         revision={{ licence: '', subjectIds: [], voteCitation: citation.recorded }}
         subjects={[]}
         review
         showLicence={false}
       />
-      <p className="text-sm text-muted-foreground">{m.search_review_historical_question_unavailable({}, options)}</p>
-    </details>
+      <p data-review-citation="historical" className="text-sm text-muted-foreground">
+        {m.search_review_historical_question_unavailable({}, options)}
+      </p>
+    </ResourceDetails>
   );
 }

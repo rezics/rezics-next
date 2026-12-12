@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { AccountLifecyclePage } from '../../../accounts/lifecycle-controls/page';
@@ -54,10 +55,14 @@ async function review(canvasElement: HTMLElement) {
     /Private review reason/,
   );
   expect(confirmation.getByText(m.lifecycle_reason()).nextElementSibling?.textContent).toBe(privateReason);
-  await expect(confirmation.getByText(ready.account.id)).not.toBeVisible();
-  await userEvent.click(confirmation.getByText(m.lifecycle_identity_details()));
-  await expect(confirmation.getByText(m.lifecycle_account_id())).toBeVisible();
-  await expect(confirmation.getByText(ready.account.id)).toBeVisible();
+  await expect(confirmation.queryByText(ready.account.id)).toBeNull();
+  const details = await openResourceDetails(
+    canvas.getByRole('region', { name: m.lifecycle_confirmation() }),
+    m.lifecycle_identity_details(),
+  );
+  await expect(details.getByText(m.lifecycle_account_id())).toBeVisible();
+  await expect(details.getByText(ready.account.id)).toBeVisible();
+  await userEvent.keyboard('{Escape}');
   return { canvas, confirmation };
 }
 
@@ -119,8 +124,9 @@ export const RecordedRequest: Story = {
     await expect(confirmation.getByText(m.lifecycle_locked())).toBeVisible();
     expect(canvas.queryByRole('button', { name: m.lifecycle_confirm() })).toBeNull();
     expect(canvas.queryByRole('button', { name: m.lifecycle_retry_same() })).toBeNull();
-    await userEvent.click(confirmation.getByText(m.lifecycle_operation_details()));
-    await expect(confirmation.getByText(receiptId)).toBeVisible();
+    const details = await openResourceDetails(canvasElement, m.lifecycle_operation_details());
+    await expect(details.getByText(receiptId)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(canvas.getByRole('button', { name: m.lifecycle_read_current() }));
     await expect(await canvas.findByText(m.lifecycle_unavailable())).toBeVisible();
     expect(canvas.queryByText(m.rwaccountstop_suspended())).toBeNull();

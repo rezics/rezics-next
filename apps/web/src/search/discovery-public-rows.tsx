@@ -110,31 +110,28 @@ function ReviewRow({
           </span>
         ) : undefined
       }
+      actions={citation ? <ReviewContextDetails context={searchContext} locale={locale} /> : null}
+      railPlacement="beside"
       preview={
-        excerpt || citation ? (
-          <div className="min-w-0 space-y-3">
-            {excerpt ? (
-              searchContext?.state === 'available' && searchContext.spoiler ? (
-                <details key={`${id}:${summary.source?.openingRevisionId}:${summary.source?.sourceVersion}:${locale}`}>
-                  <NativeDisclosureSummary
-                    moreLabel={m.subject_spoiler_show({}, options(locale))}
-                    lessLabel={m.subject_spoiler_hide({}, options(locale))}
-                  />
-                  <p lang={searchContext.language ?? undefined} className="line-clamp-3 break-words">
-                    {excerpt}
-                  </p>
-                </details>
-              ) : (
-                <p
-                  lang={searchContext?.state === 'available' ? (searchContext.language ?? undefined) : undefined}
-                  className="line-clamp-3 break-words"
-                >
-                  {excerpt}
-                </p>
-              )
-            ) : null}
-            {citation ? <ReviewContextDetails context={searchContext} locale={locale} /> : null}
-          </div>
+        excerpt ? (
+          searchContext?.state === 'available' && searchContext.spoiler ? (
+            <details key={`${id}:${summary.source?.openingRevisionId}:${summary.source?.sourceVersion}:${locale}`}>
+              <NativeDisclosureSummary
+                moreLabel={m.subject_spoiler_show({}, options(locale))}
+                lessLabel={m.subject_spoiler_hide({}, options(locale))}
+              />
+              <p lang={searchContext.language ?? undefined} className="line-clamp-3 break-words">
+                {excerpt}
+              </p>
+            </details>
+          ) : (
+            <p
+              lang={searchContext?.state === 'available' ? (searchContext.language ?? undefined) : undefined}
+              className="line-clamp-3 break-words"
+            >
+              {excerpt}
+            </p>
+          )
         ) : undefined
       }
     />

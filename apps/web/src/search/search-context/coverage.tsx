@@ -1,4 +1,5 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../../resource-details';
 import { useMemo } from 'react';
 import { conditionPresetCatalogue } from '../condition-preset-model';
 import { ConditionPresetName, ConditionPresetInspection } from '../condition-preset';
@@ -233,10 +234,7 @@ export function SearchCoverage({
               {ratingHelp}
             </div>
           )}
-          <details className="min-w-0 pt-1">
-            <NativeDisclosureSummary className="cursor-pointer rounded-sm underline underline-offset-4 focus-visible:ring-2">
-              {m.search_context_technical_details({}, options)}
-            </NativeDisclosureSummary>
+          <ResourceDetails label={m.search_context_technical_details({}, options)} locale={locale}>
             <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
               {state.type && (
                 <p>
@@ -284,7 +282,7 @@ export function SearchCoverage({
                 <PredicateDescription value={resourcePredicate} locale={locale} presentation={technicalPresentation} />
               )}
             </div>
-          </details>
+          </ResourceDetails>
         </div>
       </details>
       {onRefresh && !state.cursor ? (

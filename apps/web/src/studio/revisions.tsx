@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../resource-details';
 import { documentParagraphs, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -224,28 +224,38 @@ export function StudioRevisionConflict({
 export function ExactVersionDetails({ exact }: { exact: BookDocument }) {
   const options = { locale: getLocale() };
   return (
-    <details className="studio-technical min-w-0">
-      <NativeDisclosureSummary className={control}>{m.studio_revision_exact({}, options)}</NativeDisclosureSummary>
-      <dl>
-        {'documentId' in exact ? (
-          <>
-            <dt>{bookDocumentCopy[options.locale].book}</dt>
-            <dd>{exact.catalogueId}</dd>
-            <dt>{bookDocumentCopy[options.locale].document}</dt>
-            <dd>{exact.documentId}</dd>
-          </>
-        ) : (
-          <>
-            <dt>{m.studio_revision_post({}, options)}</dt>
-            <dd>{exact.postId}</dd>
-          </>
-        )}
-        <dt>{m.studio_revision_id({}, options)}</dt>
-        <dd>{exact.revisionId}</dd>
-        <dt>{m.studio_revision_digest({}, options)}</dt>
-        <dd>{exact.sha256}</dd>
-      </dl>
-    </details>
+    <ResourceDetails
+      label={m.studio_revision_exact({}, options)}
+      locale={options.locale}
+      className="studio-technical"
+    >
+      <ExactVersionFacts exact={exact} />
+    </ResourceDetails>
+  );
+}
+
+export function ExactVersionFacts({ exact }: { exact: BookDocument }) {
+  const options = { locale: getLocale() };
+  return (
+    <dl>
+      {'documentId' in exact ? (
+        <>
+          <dt>{bookDocumentCopy[options.locale].book}</dt>
+          <dd>{exact.catalogueId}</dd>
+          <dt>{bookDocumentCopy[options.locale].document}</dt>
+          <dd>{exact.documentId}</dd>
+        </>
+      ) : (
+        <>
+          <dt>{m.studio_revision_post({}, options)}</dt>
+          <dd>{exact.postId}</dd>
+        </>
+      )}
+      <dt>{m.studio_revision_id({}, options)}</dt>
+      <dd>{exact.revisionId}</dd>
+      <dt>{m.studio_revision_digest({}, options)}</dt>
+      <dd>{exact.sha256}</dd>
+    </dl>
   );
 }
 

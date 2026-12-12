@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { act, type ReactNode } from 'react';
@@ -81,16 +82,7 @@ function realm(): AccessSnapshot {
   return page;
 }
 async function details(element: HTMLElement, expected: Array<string | number>) {
-  const summary = within(element).getByText(m.access_identity_details(), { selector: 'summary' });
-  const panel = summary.closest('details')!;
-  expect(panel.getAttribute('aria-label')).toBe(m.access_identity_details());
-  expect(panel.open).toBe(false);
-  await act(async () => {
-    summary.focus();
-    summary.click();
-  });
-  expect(window.document.activeElement).toBe(summary);
-  expect(panel.open).toBe(true);
+  const panel = await openResourceDetails(element, m.access_identity_details());
   const values = [...panel.querySelectorAll('dd')];
   expect(values.map((node) => node.textContent)).toEqual(expected.map(String));
   for (const node of values) {
@@ -99,11 +91,7 @@ async function details(element: HTMLElement, expected: Array<string | number>) {
     node.focus();
     expect(window.document.activeElement).toBe(node);
   }
-  await act(async () => {
-    summary.focus();
-    summary.click();
-  });
-  expect(panel.open).toBe(false);
+  await closeResourceDetails(panel);
 }
 
 test('twenty long grant labels retain the correct subject references without added reads', async () => {
