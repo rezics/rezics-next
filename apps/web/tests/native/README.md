@@ -24,7 +24,8 @@ reader and browser network profile for each comparison. These two suites own sep
   cold and repeat visits, existing member sign-in, ready inputs and English Enter. Each visit must reach the
   exact seeded result and return to its host. The passive script graph, uncompressed navigation and loopback
   gzip comparison remain separate. `NATIVE_WEB_STARTUP_REPLAY=1` adds eight warm Home desktop guest replays
-  logged independently. `NATIVE_WEB_REGISTRATION_MATRIX=1` then registers another native reader, probing
+  and eight guest composition attempts over gzip, grouped independently. Tap-to-result includes the deliberate
+  hold through hydration for the composition cases. `NATIVE_WEB_REGISTRATION_MATRIX=1` then registers another native reader, probing
   the original guest and member queries every ten seconds until three consecutive paired successes or the
   bounded deadline. Both switches extend the matrix.
 - [Linked reading](./linked-reading.host.test.ts) creates a cited public Character and related work before a
