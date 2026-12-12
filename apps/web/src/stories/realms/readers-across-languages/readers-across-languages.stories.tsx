@@ -59,6 +59,12 @@ async function realmHome(context: Canvas) {
     identity.querySelector('[data-slot="community-banner-image"], [data-slot="board-banner-fallback"]'),
   ).toBeNull();
   await expect(main.querySelectorAll('[data-slot="community-members"]')).toHaveLength(1);
+  const more = await within(identity).findByRole('button', { name: m.report_more() });
+  const hero = identity.getBoundingClientRect();
+  const trigger = more.getBoundingClientRect();
+  const end = getComputedStyle(identity).direction === 'rtl' ? 'left' : 'right';
+  await expect(Math.abs(trigger.top - hero.top)).toBeLessThan(2);
+  await expect(Math.abs(trigger[end] - hero[end])).toBeLessThan(2);
   return view;
 }
 
