@@ -32,7 +32,9 @@ Back returns to the prior Web history entry, or backgrounds the app when no earl
 An exact chapter pins its release and occurrence with either `bodyDocument` for an original chapter
 in the path catalogue or `bodyPost` for a reused Post. The pin includes `bodyRevision`, `bodySha256`
 and any selected `bodyLanguage`. Android validates the same pin on Web re-entry, including returns
-from playback and sign-in. Only the canonical reader address can start the packaged reader.
+from playback and sign-in. Online, reopening the same link requests a fresh read. Offline, Android
+extracts the exact download address from the Web link, leaving out navigation context. Recreating
+the activity restores the chapter the reader reached after following the initial link.
 
 For private testing, the app also accepts `com.rezics.mobile://open/<locale>/books/<id>/read?release=…`. An
 unverified canonical HTTPS link can be sent directly to the test app with a package-qualified Android intent. An

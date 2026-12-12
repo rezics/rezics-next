@@ -110,6 +110,16 @@ final class OfflineChapterStore {
         return parsePin(uri, query);
     }
 
+    // A Web visit can order its pin differently and carry return coordinates absent from the download key.
+    static Chapter readerChapter(String origin, String path) {
+        if (path == null || !path.startsWith("/")) return null;
+        URI uri = MobileLinks.parse(origin + path);
+        if (uri == null || uri.getRawFragment() != null) return null;
+        Map<String, String> query = NativeSignIn.parseQuery(uri.getRawQuery());
+        if (!"chapter".equals(query.getOrDefault("view", "chapter"))) return null;
+        return parsePin(uri, query);
+    }
+
     // Online visits may have no pin or carry extra navigation context. Never restore a partial or mixed pin.
     static boolean validReaderSelection(URI uri) {
         String raw = uri.getRawQuery();
