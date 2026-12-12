@@ -6,12 +6,15 @@ import { realmDiscussionsHref } from '../../community/realm-community/discussion
 import { realmHomePath } from '../../community/realm-destination';
 import { m } from '../../paraglide/messages.js';
 import { threadLocation } from '../../threads/thread-href';
+import { mixedFilter, MixedFilterPanel, type MixedFilters } from './mixed-filters';
 import type { MixedSource } from './mixed-reader';
 
 type ResultsProps = {
   sources: { page: MixedSource; number: number }[];
   locale: string;
   current: () => boolean;
+  filters: MixedFilters;
+  changeFilters: (value: MixedFilters) => void;
   busy: boolean;
   retry: (id: string) => void;
 };
@@ -23,9 +26,11 @@ function compareIds(a: string, b: string) {
   return a === b ? 0 : a < b ? -1 : 1;
 }
 
-export function MixedResults({ sources, locale, current, busy, retry }: ResultsProps) {
+export function MixedResults({ sources, locale, current, busy, retry, filters, changeFilters }: ResultsProps) {
   const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
-  const rows = sources
+  const filtering = !!filters.include || filters.rules.size > 0;
+  const accept = mixedFilter(filters, locale);
+  const allRows = sources
     .flatMap(({ page }) => (page.state === 'ready' ? page.discussions.map((row) => ({ row, page })) : []))
     .sort(
       (a, b) =>
@@ -33,6 +38,7 @@ export function MixedResults({ sources, locale, current, busy, retry }: ResultsP
         compareIds(a.row.id, b.row.id) ||
         compareIds(a.page.id, b.page.id),
     );
+  const rows = filtering ? allRows.filter(({ row, page }) => accept(page.id, row)) : allRows;
   function guard(event: SyntheticEvent) {
     if (!current()) {
       event.preventDefault();
@@ -49,6 +55,13 @@ export function MixedResults({ sources, locale, current, busy, retry }: ResultsP
       onDragStartCapture={guard}
     >
       <p className="max-w-prose text-muted-foreground">{m.gapmixpages_order()}</p>
+      {!busy && (
+        <MixedFilterPanel
+          value={filters}
+          sources={sources.flatMap(({ page }) => (page.state === 'ready' || page.state === 'end' ? [page] : []))}
+          change={changeFilters}
+        />
+      )}
       <ul className="divide-y rounded-md border px-3">
         {sources.map(({ page, number }) => {
           const source = m.gapmix_source({ number: String(number) });
@@ -108,6 +121,13 @@ export function MixedResults({ sources, locale, current, busy, retry }: ResultsP
           );
         })}
       </ul>
+      <p role="status" aria-atomic="true" className="text-sm text-muted-foreground empty:m-0">
+        {filtering && !busy && allRows.length > 0
+          ? rows.length
+            ? m.following_mix_count({ shown: String(rows.length), total: String(allRows.length) })
+            : m.following_mix_no_match()
+          : null}
+      </p>
       {rows.length > 0 && (
         <ol className="divide-y" aria-label={m.gapmix_title()}>
           {rows.map(({ row, page }) => {
