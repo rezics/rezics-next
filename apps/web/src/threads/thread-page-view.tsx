@@ -48,6 +48,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentProps,
   type ReactNode,
 } from 'react';
 import { QueryClientContext, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -289,6 +290,19 @@ type ActiveThreadRefresh = {
 
 function samePostIds(left: readonly string[], right: readonly string[]) {
   return left.length === right.length && left.every((id, index) => id === right[index]);
+}
+
+// The parent connects the caller in a layout effect. A new private window has no local drafts
+// to preserve until its first disclosure. Once mounted, keep the existing redaction path on loss.
+function ThreadReadingWindow({
+  connecting,
+  ...reading
+}: ComponentProps<typeof ThreadReading> & { connecting: boolean }) {
+  const disclosed = useRef(false);
+  useLayoutEffect(() => {
+    if (reading.pageCurrent) disclosed.current = true;
+  }, [reading.pageCurrent]);
+  return connecting && !disclosed.current ? null : <ThreadReading {...reading} />;
 }
 
 export function ThreadPage() {
@@ -738,8 +752,17 @@ export function ThreadPage() {
           visitKey={callbackRevision}
           isCurrent={isCallbackCurrent}
         >
-          <ThreadReading
+          <ThreadReadingWindow
             key={JSON.stringify([id, cursor, post])}
+            connecting={
+              (cursor !== undefined || post !== undefined) &&
+              currentPageUnavailable &&
+              activeAdmission.identity.credentialMode === 'session' &&
+              session === 'signed-in' &&
+              !!subject &&
+              page.viewerId === subject &&
+              caller?.awaitsFirstConnection() === true
+            }
             page={page}
             readAuthority={readScope}
             historyReadAuthority={historyReadAuthority}
