@@ -125,7 +125,7 @@ async function fixture() {
     await database.admin.query('ROLLBACK');
     throw error;
   }
-  return { board, thread, post, revision };
+  return { board, realmId, thread, post, revision };
 }
 async function insertRevision(thread: string, post: string, revision: string, board: string, body = retained) {
   await database.admin.query(
@@ -158,7 +158,23 @@ async function grant(id: string, action: string) {
     [routeOf(id), id, reader, action],
   );
 }
-async function state(kind: 'board' | 'thread' | 'post', id: string, visibility: string) {
+async function realmVisibility(realmId: string, visibility: 'public' | 'protected') {
+  const route = routeOf(realmId)!;
+  const result = await database.admin.query(
+    `WITH revision AS (
+       INSERT INTO community.realm_revision
+         (route,realm_id,revision_id,predecessor,title,summary,visibility,context_id,created_at,author)
+       SELECT route,realm_id,$3,head_revision_id,'Discussion Realm','',$4,context_id,transaction_timestamp(),creator
+       FROM community.realm WHERE route=$1 AND realm_id=$2
+       RETURNING revision_id,visibility
+     )
+     UPDATE community.realm SET head_revision_id=revision.revision_id,visibility=revision.visibility
+     FROM revision WHERE route=$1 AND realm_id=$2`,
+    [route, realmId, newId(route), visibility],
+  );
+  expect(result.rowCount).toBe(1);
+}
+async function state(kind: 'thread' | 'post', id: string, visibility: string) {
   await database.admin.query(
     `UPDATE content.${kind} SET visibility=$3,security_revision=security_revision+1
     WHERE route=$1 AND ${kind}_id=$2`,
@@ -221,7 +237,7 @@ test('erasure and taken-down chain facts require authenticated grants and scopes
   await insertPost(f.thread, child, revision, f.board, f.post);
   await database.admin.query('COMMIT');
   await erase(child);
-  const actor = await authenticate();
+  const actor = await authenticate(reader, [...actions, 'realm:read']);
   const authorActor = await authenticate(author);
   const noScope = await authenticate(reader, ['board:read', 'thread:read']);
   const read = (selected: Actor, exact = false) =>
@@ -259,18 +275,25 @@ test('erasure and taken-down chain facts require authenticated grants and scopes
   await grant(f.post, 'post:read');
   expect((await read(actor)).value?.id).toBe(child);
   expect((await read(await authenticate(reader, ['post:read']))).value).toBeNull();
-  await state('board', f.board, 'protected');
-  expect((await read(actor)).value).toBeNull();
-  await grant(f.board, 'board:read');
-  expect((await read(actor)).value?.id).toBe(child);
-  await database.admin.query(
-    `INSERT INTO access.resource_denial
-    (route,resource_id,subject_id,action,reason,valid,transaction_id)
-    VALUES ($1,$2,$3,'post:read','resource','(,)',$2)`,
-    [contentRoute, child, reader],
-  );
-  expect((await read(actor)).value).toBeNull();
-  expect((await readPost(deps(), f.thread, newId(contentRoute), ctx(actor))).value).toBeNull();
+  await realmVisibility(f.realmId, 'protected');
+  try {
+    expect((await read(actor)).value).toBeNull();
+    await grant(f.board, 'board:read');
+    expect((await read(actor)).value).toBeNull();
+    await grant(f.realmId, 'realm:read');
+    expect((await read(await authenticate())).value).toBeNull();
+    expect((await read(actor)).value?.id).toBe(child);
+    await database.admin.query(
+      `INSERT INTO access.resource_denial
+      (route,resource_id,subject_id,action,reason,valid,transaction_id)
+      VALUES ($1,$2,$3,'post:read','resource','(,)',$2)`,
+      [contentRoute, child, reader],
+    );
+    expect((await read(actor)).value).toBeNull();
+    expect((await readPost(deps(), f.thread, newId(contentRoute), ctx(actor))).value).toBeNull();
+  } finally {
+    await realmVisibility(f.realmId, 'public');
+  }
 });
 
 test('erased first-post thread suppresses retained title while unrelated ordinary and taken-down reads keep their policy', async () => {
@@ -316,8 +339,8 @@ test('erased first-post thread suppresses retained title while unrelated ordinar
   ).toBe('Retained authored title');
 });
 
-test('final native checks reject changed chain signatures and independently anchored board security revisions', async () => {
-  for (const change of ['chain', 'board', 'denial'] as const) {
+test('final native checks reject changed chain signatures and a Realm protected after the initial read', async () => {
+  for (const change of ['chain', 'realm', 'denial'] as const) {
     const f = await fixture();
     await erase(f.post);
     await grant(f.post, 'post:read');
@@ -327,9 +350,10 @@ test('final native checks reject changed chain signatures and independently anch
       ...access,
       async prepare(...args) {
         const evidence = await access.prepare!(...args);
-        if (!changed && args[1] === (change === 'board' ? 'board:read' : 'post:read')) {
+        // Post preparation follows the initial Realm read and precedes its final recheck.
+        if (!changed && args[1] === 'post:read' && args[2].id === f.post) {
           changed = true;
-          if (change === 'board') await state('board', f.board, 'protected');
+          if (change === 'realm') await realmVisibility(f.realmId, 'protected');
           else if (change === 'chain') await state('post', f.post, 'protected');
           else
             await database.admin.query(
@@ -342,8 +366,12 @@ test('final native checks reject changed chain signatures and independently anch
         return evidence;
       },
     };
-    expect((await readPost(deps(observed), f.thread, f.post, ctx(actor))).value).toBeNull();
-    expect(changed).toBe(true);
+    try {
+      expect((await readPost(deps(observed), f.thread, f.post, ctx(actor))).value).toBeNull();
+      expect(changed).toBe(true);
+    } finally {
+      if (changed && change === 'realm') await realmVisibility(f.realmId, 'public');
+    }
   }
 });
 
@@ -494,7 +522,7 @@ test('checkGrowth keeps the actual authenticated erased read bounded at three in
   });
   expect(report.samples.map(({ scale }) => scale)).toEqual([256, 1024, 4096]);
   for (const sample of report.samples) {
-    for (const relation of ['content.publication_policy', 'content.thread', 'content.post', 'content.revision']) {
+    for (const relation of ['community.realm', 'content.thread', 'content.post', 'content.revision']) {
       expect(sample.cost.relations?.[relation]?.rows).toBeGreaterThan(0);
       expect(sample.cost.relations?.[relation]?.sequentialScans).toBe(0);
     }

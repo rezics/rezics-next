@@ -118,7 +118,23 @@ async function reply(thread: string, parent: string, author: string) {
   }
   return { post, revision };
 }
-async function visibility(table: 'thread' | 'post' | 'board', id: string, state: string) {
+async function realmVisibility(realmId: string, visibility: 'public' | 'protected') {
+  const route = routeOf(realmId)!;
+  const result = await database.admin.query(
+    `WITH revision AS (
+       INSERT INTO community.realm_revision
+         (route,realm_id,revision_id,predecessor,title,summary,visibility,context_id,created_at,author)
+       SELECT route,realm_id,$3,head_revision_id,'Discussion Realm','',$4,context_id,transaction_timestamp(),creator
+       FROM community.realm WHERE route=$1 AND realm_id=$2
+       RETURNING revision_id,visibility
+     )
+     UPDATE community.realm SET head_revision_id=revision.revision_id,visibility=revision.visibility
+     FROM revision WHERE route=$1 AND realm_id=$2`,
+    [route, realmId, newId(route), visibility],
+  );
+  expect(result.rowCount).toBe(1);
+}
+async function visibility(table: 'thread' | 'post', id: string, state: string) {
   await database.admin.query(
     `UPDATE content.${table} SET visibility=$3,security_revision=security_revision+1 WHERE route=$1 AND ${table}_id=$2`,
     [routeOf(id), id, state],
@@ -184,7 +200,7 @@ test('draft detail and history require the author AND explicit authority; protec
   expect((await readPost(deps(), f.thread, f.post, ctx(viewer(f.author)))).value?.id).toBe(f.post);
 });
 
-test('every reply ancestor and independently anchored board is checked at final disclosure', async () => {
+test('every reply ancestor and independently anchored Realm is checked at final disclosure', async () => {
   const f = await fixture();
   const parent = await reply(f.thread, f.post, f.author);
   const child = await reply(f.thread, parent.post, f.author);
@@ -193,14 +209,18 @@ test('every reply ancestor and independently anchored board is checked at final 
   expect((await readPost(deps(), f.thread, child.post, ctx(), child.revision)).value).toBeNull();
   expect((await readThread(deps(), f.thread, ctx())).value?.firstPost.id).toBe(f.post);
   expect((await listThreadPosts(deps(), f.thread, ctx())).entries.map(({ id }) => id)).toEqual([f.post]);
-  await visibility('board', board.id, 'protected');
+  await realmVisibility(realmId, 'protected');
   try {
     expect((await readThread(deps(), f.thread, ctx())).value).toBeNull();
     expect((await discloseThreads(deps(), [f.thread], ctx()))[0]?.value).toBeNull();
     await grant(board.id, 'board:read', f.author);
-    expect((await readThread(deps(), f.thread, ctx(viewer(f.author)))).value?.id).toBe(f.thread);
+    const scoped = viewer(f.author, ['board:read', 'realm:read', 'thread:read', 'post:read']);
+    expect((await readThread(deps(), f.thread, ctx(scoped))).value).toBeNull();
+    await grant(realmId, 'realm:read', f.author);
+    expect((await readThread(deps(), f.thread, ctx(viewer(f.author)))).value).toBeNull();
+    expect((await readThread(deps(), f.thread, ctx(scoped))).value?.id).toBe(f.thread);
   } finally {
-    await visibility('board', board.id, 'published');
+    await realmVisibility(realmId, 'public');
   }
 });
 
@@ -243,11 +263,11 @@ test('unknown, concealed and missing container evidence have identical absence',
   await expect(listThreadPosts(deps(), f.thread, ctx())).rejects.toMatchObject({ name: 'ContentNotFoundError' });
   await expect(listThreadPosts(deps(), missing, ctx())).rejects.toMatchObject({ name: 'ContentNotFoundError' });
   await visibility('thread', f.thread, 'published');
-  await database.admin.query('ALTER TABLE content.publication_policy RENAME TO unavailable_board');
+  await database.admin.query('ALTER TABLE community.realm RENAME TO unavailable_realm');
   try {
     await expect(readThread(deps(), f.thread, ctx())).rejects.toBeInstanceOf(Error);
   } finally {
-    await database.admin.query('ALTER TABLE content.unavailable_board RENAME TO publication_policy');
+    await database.admin.query('ALTER TABLE community.unavailable_realm RENAME TO realm');
   }
 });
 
