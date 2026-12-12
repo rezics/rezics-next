@@ -59,11 +59,15 @@ def outcomes(rows):
         issued = [r for r in planned if r]
         ok = [r for r in issued if r['ok']]
         sampled = [s for r in issued for s in r.get('searches', [])]
+        threads = [request for r in issued for request in r.get('threadPaths', [])]
         yield dict(journey=journey, group=group, planned=len(planned), observed=len(issued), correct=len(ok),
                    failed=len(issued)-len(ok), missing=len(planned)-len(issued),
                    **timings(numbers(ok, 'ms'), len(planned)),
                    linked_calls=sum(numbers(issued, 'requests')) if journey in (*LINKS, 'W1-context', 'R') else None,
                    **refused(issued),
+                   open_threads=sum(t.get('status') is None for t in threads),
+                   open_pages=sum(t.get('status') is None and t['route'].endswith('/reading-page') for t in threads),
+                   failed_threads=sum((t.get('status') or 0) >= 400 for t in threads),
                    **{key: sum(numbers(issued, key)) for key in ('readingPages', 'locations', 'threadReads')},
                    attempted_composition=sum(r.get('input') == 'early' for r in issued),
                    held=sum(r.get('held') is True for r in ok),
@@ -74,6 +78,26 @@ def outcomes(rows):
                    **distribution('tap_result_ms', numbers(ok, 'tapToResultMs')),
                    **distribution('intent_frame_ms', numbers(ok, 'submitIntentToResultFrameMs')),
                    **distribution('private_ms', numbers(ok, 'privateMs')))
+
+
+def matched(control, candidate):
+    """Diagnose the price of the same successful steps. Always use outcomes for acceptance."""
+    if not candidate:
+        raise ValueError('A paired price needs two arms')
+    cohorts = defaultdict(list)
+    for (key, a), (other, b) in zip(recorded(control), recorded(candidate), strict=True):
+        if key != other:
+            raise ValueError('Changed original')
+        if key[0] in (*LINKS, 'W1-context', 'R'):
+            cohorts[key[0]].append((a, b))
+    for journey, planned in cohorts.items():
+        pairs = [(a, b) for a, b in planned if a and b and a['ok'] and b['ok']]
+        for index, arm in enumerate(('control', 'candidate')):
+            rows = [p[index] for p in pairs]
+            yield dict(journey=journey, arm=arm, offered=len(planned), matched=len(rows),
+                       requests=sum(numbers(rows, 'requests')), **refused(rows),
+                       **distribution('matched_ms', numbers(rows, 'ms')),
+                       **distribution('difference_ms', [b['ms'] - a['ms'] for a, b in pairs] if index else []))
 
 
 def discovery(path):
@@ -173,11 +197,13 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('control', type=Path)
     parser.add_argument('candidate', type=Path, nargs='?')
-    parser.add_argument('--table', choices=[*tables, 'startup'], default='actions')
+    pair_tables = dict(startup=startup, matched=matched)
+    parser.add_argument('--table', choices=[*tables, *pair_tables], default='actions')
     args = parser.parse_args()
-    results = list(startup(args.control, args.candidate)) if args.table == 'startup' else []
+    pair = pair_tables.get(args.table)
+    results = list(pair(args.control, args.candidate)) if pair else []
     for name, path in [('control', args.control), ('candidate', args.candidate)]:
-        if path and args.table != 'startup':
+        if path and not pair:
             data = path if args.table in ('graph', 'discovery') else list(recorded(path))
             results.extend(dict(arm=name, **record) for record in tables[args.table](data))
     writer = csv.DictWriter(sys.stdout, fieldnames=results[0], lineterminator='\n')

@@ -282,6 +282,33 @@ later by the residual duration of the gate after the public page and credential 
 additional exposure request is funded. Keep the remaining 12 Follow lookups until there is a
 current observation that cannot omit a newly admitted Realm from the person's rating sources.
 
+### What happened to the link
+
+The [A pair](#what-the-initial-reader-downloads) completed 73/73 → 69/73 primary steps and
+20/20 → 20/20 Context steps. An original and second Realm adopted the same Character. After
+withdrawal, the former selection fell back to Global, the second remained available and the
+direct page still worked. The Context samples covered signed and anonymous phone and desktop
+visits. Their 308 → 285 requests included 20 → 0 refused offers and 18 → 14 missing optional
+states (404 on Following, the Library entry or a rating).
+
+On the candidate the first signed desktop visit issued the click from Appearances to the Work.
+After 35,335 ms the old page remained. All seven sampled requests returned 200. None was a
+read of the target. Characters, cast and return to Appearances were unissued. The discussion
+was reached separately. This fails the linked journey. Of 73 planned primary steps the candidate
+observed 70 and made 834 requests. The [matched price](models/web_matched.csv) compares only
+the 69 common successes. The calls fell from 907 to 827 and the 403s from 77 to nine. The
+nine remaining refusals were Following. Median paired time **increased** 52 ms. After-adoption
+opening medians were 7,059 → 7,069 cold and 972 → 1,055 on repeats. Avoiding optional calls
+saved work without establishing a faster page.
+
+All eight cold Appearances observations ended before the hydration marker. Seven still navigated.
+All eight repeats after hydration worked. The failed document gained 26 elements and moved
+focus from the body to a div. A replacement between press and release can move a
+[click to their common ancestor](https://www.w3.org/TR/pointerevents3/#event-dispatch).
+The original trace cannot establish that cause. Preserve the immediate click. Record the
+pressed link, its relation group, connectivity at release, cancellation, focus and navigation
+on the next offer. Require a new visit on an actual source, authority or language replacement.
+
 ## F1, F2 and R1 · Reading, returning and voting
 
 On Web `4cbd38d844ead` with Kernel `499fa3b81f485`, 178 of 199 planned steps succeeded. Three source
@@ -297,6 +324,48 @@ selections failed and prevented 18 dependent steps. The corrected source journey
   independent private readbacks agreed. The HTTP times ranged from 66 to 337 ms, and the verified
   personal values from 270 to 971 ms. Missing public totals stay unavailable. Acknowledgement gives
   no evidence of aggregate convergence.
+
+### Same discussion and votes on A
+
+The two production arms completed 96/96 discussion steps each. Exact reply time across eight
+cold visits per arm was 5,982 / 7,134 / 7,134 → 5,808 / 7,029 / 7,029 ms. The eight repeats
+took 1,956 / 3,134 / 3,134 → 1,930 / 2,686 / 2,686 ms. The pair changes several imports,
+schema preparation and rendering together. Keep their combined effect separate from the
+attribution model below.
+
+| Next and Back from the selected reply | Correct pairs | p50 / p95 / p99 ms | Calls | Reading pages / locators / titles |
+| --- | ---: | --- | ---: | --- |
+| Guest, control | 8/8 | 1,466 / 1,811 / 1,811 | 32 | 8 / 0 / 8 |
+| Guest, candidate | 8/8 | 1,378 / 1,610 / 1,610 | 32 | 8 / 0 / 8 |
+| Member, control | 8/8 | 7,138 / 8,256 / 8,256 | 184 | 24 / 16 / 8 |
+| Member, candidate | 8/8 | 7,245 / 9,048 / 9,048 | 181 | 24 / 16 / 8 |
+
+The [paired ledger](models/web_discussion.csv) sums Next and Back in each visit. Members wait for
+the current reaction control before Next, on the new page and after returning. Six guest pairs
+improved, only three member pairs did. No 400 was visible during sampling. Twelve control and
+16 candidate Thread GETs were still open, all on signed entry or parent context. Require their
+final outcomes separately. The subsequent [mounted driver](../../../apps/web/tests/native/linked-reading.host.test.ts)
+records that wait and reconciles later replies after the visits. The
+[page owner](../../../apps/web/src/threads/thread-page-view.tsx) now selects personal and favorite
+targets from the admitted window on its first render. It no longer adds a separate effect to
+replace the previous window's list. An actual appended reply still changes the ordered targets
+through a current callback. Its timing is outside this pair.
+
+Both arms completed 28/28 Following actions, including four exact Back restorations with zero
+scroll displacement. The 75 and 77 calls included three and four refused Feed reads, respectively.
+Keep these alongside visual success. In each arm both devices set, changed and cleared a vote.
+All six keyed acknowledgements and independent personal answers matched in each arm.
+
+| Vote clock from tap, six observations | Control p50 / p95 / p99 ms | Candidate p50 / p95 / p99 ms |
+| --- | --- | --- |
+| Local selection | 1.5 / 2.1 / 2.1 | 1.5 / 2.9 / 2.9 |
+| Painted response | 15.1 / 29 / 29 | 14.2 / 25.2 / 25.2 |
+| Acknowledgement | 84 / 114 / 114 | 103 / 179 / 179 |
+| Independent private readback | 271 / 298 / 298 | 356 / 713 / 713 |
+
+The largest private delay was the phone's first set. The six samples do not establish a vote
+service regression or a public count deadline. Keep [independent traffic and relay
+evidence](posts-and-reactions.md#r1-independent-votes) apart from these click intervals.
 
 ## Cost model and next decisions
 

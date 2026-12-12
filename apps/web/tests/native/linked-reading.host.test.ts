@@ -117,6 +117,9 @@ async function instrument(context: BrowserContext) {
                 via: !!link && new URLSearchParams(link.search).has('via'),
                 slot: region(target),
                 focus: region(document.activeElement),
+                focusOnStreamGroup:
+                  document.activeElement?.matches('div[role="group"][tabindex="-1"]') === true &&
+                  !!document.activeElement.querySelector('[data-slot="relation-stream"]'),
                 point: point && region(point),
                 stream: !!stream,
                 streamConnected: original?.isConnected ?? false,
@@ -196,6 +199,9 @@ async function diagnostics(page: Page, gestures: boolean) {
       longTasks: tasks.length,
       longestTask: Math.max(0, ...tasks.map((t) => t.duration)),
       focus: focus?.tagName,
+      focusOnStreamGroup:
+        focus?.matches('div[role="group"][tabindex="-1"]') === true &&
+        !!focus.querySelector('[data-slot="relation-stream"]'),
       linkedAnchor: !!location.hash && !!document.getElementById(location.hash.slice(1)),
       views: [
         ...new Set(
