@@ -695,6 +695,56 @@ test('a batched away/back viewer change retires retained callbacks and late fail
   }
 });
 
+test('a rejected profile update leaves the saved session readable and retires the correction without replay', async () => {
+  const initial = detail();
+  const session = initial.progress.session;
+  session.unit = 'folio-x';
+  session.unitLabel = 'Folios';
+  session.amount = '2';
+  session.total = '10';
+  session.inputRules = { min: '0.25', max: '98.5', step: '0.01', total: 'required' };
+  const h = await mount(initial);
+  try {
+    await h.click(m.library_progress_update());
+    const input = h.field(m.library_progress_amount());
+    expect([input.min, input.max, input.step]).toEqual(['0.25', '98.5', '0.01']);
+    await h.fill(m.library_progress_amount(), '3');
+    await h.click(m.library_progress_record());
+    expect(writes[0]!.body).toEqual({ revision: 7, amount: '3' });
+    await settle(() =>
+      writes[0]!.work.resolve(
+        Response.json({ code: 'unsupported_library_profile', retryable: false }, { status: 422 }),
+      ),
+    );
+    expect(h.body.getByRole('alert').textContent).toBe(m.library_progress_unsupported());
+    expect(h.host.textContent).toContain(m.library_progress_no_longer_offered());
+    expect(h.host.textContent).toContain('Private A');
+    expect(h.host.textContent).toContain('2 / 10 Folios');
+    expect(h.body.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(h.body.getByRole('heading', { name: m.library_progress_discovery_actions() }));
+    for (const name of [
+      m.library_progress_confirm_correction(),
+      m.library_progress_update(),
+      m.library_progress_record(),
+      m.library_progress_retry(),
+    ]) {
+      expect(h.body.queryByRole('button', { name, exact: true })).toBeNull();
+    }
+    expect(writes).toHaveLength(1);
+
+    await h.click(m.library_progress_clear());
+    await h.click(m.library_progress_confirm_clear());
+    expect(writes).toHaveLength(2);
+    expect(writes[1]!.body).toEqual({ revision: 7, clear: true });
+    const key = writes[1]!.request.headers.get('idempotency-key');
+    expect(key).toBeTruthy();
+    expect(key).not.toBe(writes[0]!.request.headers.get('idempotency-key'));
+    await settle(() => writes[1]!.work.resolve(Response.json({ code: 'conflict' }, { status: 409 })));
+  } finally {
+    await h.close();
+  }
+});
+
 test('healthy exact native payload, key and locked draft survive token rotation and ordinary refresh after an unknown outcome', async () => {
   const initial = detail();
   const h = await mount(initial);
@@ -783,7 +833,15 @@ test('actual combined server export uses each reader preparation exactly once an
     state: 'ready',
     viewer: 'A',
     address,
-    progress: { signedIn: true },
+    progress: {
+      signedIn: true,
+      session: {
+        meaning: 'known',
+        unitLabel: 'pages',
+        recordingState: 'supported',
+        inputRules: { min: '0', max: '100', step: '0.01', total: 'optional' },
+      },
+    },
     logs: { signedIn: true },
   });
   expect(prepared).toBe(2);
