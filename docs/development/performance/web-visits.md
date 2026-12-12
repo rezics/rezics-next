@@ -34,6 +34,13 @@ failure prevented. A missing response cannot satisfy an offered percentile. Succ
 milliseconds, with the median and nearest-rank p95 and p99. For groups under 20, both tails are the
 observed maximum. Longer comparisons need more samples on exclusive hosts.
 
+For the A comparison use [whole offers](models/web_actions.csv), [action timings](models/web_visits.csv)
+and [device and viewer splits](models/web_detail.csv). Rebuild with `models/browser_receipts.py`
+and `models/browser_visits.py` using the control and candidate host logs in that order. The former
+defaults to actions and supports `--table matched` for common successes. The latter uses
+`--by-action` and `--detail`. Keep the linked test failure in the candidate result even when an
+individual step passed. An observed interval can include other work in flight.
+
 ## What the initial reader downloads
 
 The A comparison uses `4a2d1b12d7984` and `923d2ba421eb7` with the same production
@@ -222,7 +229,34 @@ loads the selected occurrence, checks access and asks for the current private po
 covers exact addresses and modifier keys. The mounted case counts main-frame navigations
 and records activation to visible heading and heading to stable block separately in each
 context. Reject a new document on same-tab resume, a wrong block, any added private
-prefetch or a failure after account replacement. This change has no timing result yet.
+prefetch or a failure after account replacement.
+
+### Returning from Library on A
+
+Both production clients passed the exact block and private position case. Each reached 14/14
+phone milestones and eight return observations. The return measurements overlap. These are
+single visits per condition, without the network shaping of the separate Search startup case.
+Control required a fresh document. Candidate required the same document. Other client code
+changed with [the application bundle](#what-the-initial-reader-downloads).
+
+| Action | Control ms | Candidate ms |
+| --- | ---: | ---: |
+| Phone title to correct Work result | 1,886 | 1,728 |
+| Result to Work | 1,494 | 1,702 |
+| Open selected Edition | 1,493 | 1,418 |
+| Chapter to first readable paragraph | 1,397 | 1,410 |
+| Save to acknowledgement | 879 | 895 |
+| Additional private readback | 122 | 107 |
+| New phone tab to Continue link | 2,310 | 1,679 |
+| New desktop sign-in to Continue link | 23,893 | 28,630 |
+| Phone activation to exact paragraph | 1,933 | 1,453 |
+| Desktop activation to exact paragraph | 1,550 | 1,474 |
+
+The desktop route to the link includes 17,466 → 20,408 ms starting the fixture's sign-in
+application. From activation the phone and desktop saved 480 and 76 ms. Those returns still
+missed one second by 453 and 474 ms. Only 19 and 4 ms came after the chapter heading.
+Even eliminating all of that alignment work would leave 1,434 and 1,470 ms. Focus on work
+before the heading while retaining an exact current read for the signed-in person.
 
 ## J5 and J6 · Author and guest observations
 
@@ -439,7 +473,7 @@ or input correction must never initiate a result read. Leave actual intake,
 session ownership, errors, cancellation and the query with the rendered overlay.
 Compare load starts, result frames, exact targets and Back after submission.
 Reject premature data access, a lost draft, a second submission or a slower
-full visit. The timing prediction remains unverified.
+full visit. The [A pair](#same-actions-on-a) includes other changes and cannot isolate this price.
 
 ### F2 · Rendering the opening and twenty replies
 
@@ -456,7 +490,7 @@ ProseMirror schema per loaded module. It still decodes a fresh node tree for eac
 visit the 37 extensions for each of 25 node types and 12 mark types. Across one server render
 and one hydration of all 21 bodies, with fresh modules and one pass each, the candidate eliminates
 40 schema builds and 54,760 extension visits in those loops. A 100 ms reduction would require
-2.5 ms per eliminated build on the critical path. The timing is unmeasured. A cold chapter
+2.5 ms per eliminated build on the critical path. A cold chapter
 with one body eliminates zero builds on the first pass.
 
 The [Thread reader](../../../apps/web/src/threads/post-reading-body.tsx) keeps the image callback
@@ -464,5 +498,6 @@ stable while the exact media index and locale are unchanged. Resolve current men
 each exact source even when the result is empty. Only that empty result is shared. With identical
 props the existing memo can skip up to 21 body renders on a page update. Preserve reader changes,
 revision changes, spoilers, link focus, role changes and stale-cursor failures. Charge the full
-visit through the current member action. Reject any disclosure or navigation difference. The new
-focused regressions and production timing remain unexecuted.
+visit through the current member action. Reject any disclosure or navigation difference. The
+[A production comparison](#same-discussion-and-votes-on-a) includes schema and import changes
+together. The focused regressions were not run separately.
