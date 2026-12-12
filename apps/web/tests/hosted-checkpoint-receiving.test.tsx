@@ -1,8 +1,10 @@
 import { expect, mock, test } from 'bun:test';
+import { safeParse } from 'valibot';
 import { createKernelClient } from '@rezics/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   hostedCheckpointHref,
+  hostedProgressSourceSchema,
   presentHostedCheckpoints,
   readHostedCheckpointPage,
   type HostedCheckpointPage,
@@ -73,6 +75,79 @@ test('exact resume retains the saved publication, occurrence, catalogue, Subject
     ['bodySha256', 'a'.repeat(64)],
     ['view', 'chapter'],
   ]);
+});
+
+test('original checkpoints and Progress retain one exact manuscript source, without a Post or position in the link', () => {
+  const post = row(1);
+  if (post.metadata.availability !== 'available') throw new Error('Expected available Post');
+  const source = {
+    catalogueId: id(101),
+    publicationRevisionId: id(201),
+    occurrenceId: id(301),
+    bodyLanguage: 'fr',
+    targetDocumentId: id(601),
+    targetRevisionId: id(401),
+    targetSha256: 'a'.repeat(64),
+  };
+  const target = { catalogueId: id(101), documentId: id(601), revisionId: id(401), sha256: 'a'.repeat(64) };
+  const address = { ...source, documentPosition: { blockId: 'paragraph', offset: 7 } };
+  const metadata = { ...post.metadata, bodyLanguage: 'fr', target };
+  const original = { ...post, address, metadata } satisfies HostedCheckpointPage['items'][number];
+  const receive = (item: unknown) => presentHostedCheckpoints({ items: [item], nextCursor: null });
+  const result = receive(original);
+  if (result.state !== 'loaded' || result.items[0]?.availability !== 'available') throw new Error('Expected chapter');
+  const item = result.items[0];
+  expect(item).toEqual({
+    ...source,
+    subjectId: id(1),
+    revision: '2',
+    availability: 'available',
+    title: metadata.title,
+  });
+  const href = new URL(hostedCheckpointHref(item, 'fr', hostedBookHref), 'https://site.test');
+  expect(href.pathname).toBe(`/fr/books/${source.catalogueId}/read`);
+  expect(Object.fromEntries(href.searchParams)).toEqual({
+    subject: id(1),
+    release: id(201),
+    occurrence: id(301),
+    view: 'chapter',
+    bodyLanguage: 'fr',
+    bodyDocument: id(601),
+    bodyRevision: id(401),
+    bodySha256: target.sha256,
+  });
+  expect(
+    receive({ ...original, metadata: { availability: 'unavailable', occurrenceId: id(301), kind: 'chapter' } }),
+  ).toEqual({
+    state: 'loaded',
+    items: [{ availability: 'unavailable', subjectId: id(1), revision: '2' }],
+    nextCursor: null,
+  });
+
+  expect(safeParse(hostedProgressSourceSchema, source).success).toBe(true);
+  expect(safeParse(hostedProgressSourceSchema, address).success).toBe(false);
+  const { targetDocumentId, ...incomplete } = source;
+  for (const invalid of [
+    incomplete,
+    { ...source, targetPostId: targetDocumentId },
+    { ...source, targetDocumentId: source.catalogueId },
+    { ...source, targetSha256: '' },
+    { ...source, targetRevisionId: undefined },
+  ]) {
+    expect(safeParse(hostedProgressSourceSchema, invalid).success).toBe(false);
+    expect(receive({ ...original, address: { ...invalid, documentPosition: null } })).toEqual({ state: 'unavailable' });
+  }
+  for (const mismatch of [
+    post.metadata.target,
+    { ...target, postId: target.documentId, threadId: id(501) },
+    { ...target, catalogueId: id(102) },
+    { ...target, documentId: id(602) },
+    { ...target, revisionId: id(402) },
+    { ...target, sha256: 'b'.repeat(64) },
+  ]) {
+    expect(receive({ ...original, metadata: { ...metadata, target: mismatch } })).toEqual({ state: 'unavailable' });
+  }
+  expect(receive({ ...post, metadata: { ...post.metadata, target } })).toEqual({ state: 'unavailable' });
 });
 
 test('a saved language keeps the exact full body key and refuses metadata for another language', () => {

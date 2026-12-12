@@ -73,6 +73,7 @@ export function translatedChapterSource(
       const translatedApi = {
         ...api,
         body: async (id: string, occurrence: string, query: Parameters<typeof api.resolve>[2]) => {
+          if (query.targetDocumentId !== undefined) return { state: 'not-found' as const };
           const original = await api.resolve(id, occurrence, query);
           if (original.state !== 'ready') return original;
           const selected = address.selection.body;
@@ -82,7 +83,8 @@ export function translatedChapterSource(
             query.targetRevisionId !== selected.revisionId ||
             query.targetSha256 !== selected.sha256 ||
             original.value.occurrence.availability !== 'available' ||
-            original.value.occurrence.kind !== 'chapter'
+            original.value.occurrence.kind !== 'chapter' ||
+            !('threadId' in original.value.occurrence.target)
           )
             return { state: 'not-found' as const };
           return {
