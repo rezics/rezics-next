@@ -206,6 +206,7 @@ export function hostedBookNavigationForRouter(
 
 export type HostedBookVisitViewProps = {
   visit: HostedBookVisit;
+  responseVersion?: number;
   locale: Locale;
   navigate: (href: string) => void;
   reload: () => void;
@@ -218,20 +219,34 @@ export type HostedBookVisitViewProps = {
 const retiredVisit: HostedBookVisit = { state: 'changed' };
 
 /** A rerender after retirement must never bind the loader's old offers to a new viewer. */
-function useAdmittedVisit(prepared: HostedBookVisit, session: ReaderSessionSource, reload: () => void): HostedBookVisit {
+function useAdmittedVisit(
+  prepared: HostedBookVisit,
+  session: ReaderSessionSource,
+  reload: () => void,
+  responseVersion?: number,
+): HostedBookVisit {
   const admitted = prepared.state === 'ready' || prepared.state === 'catalogues';
   const revision =
     prepared.state === 'ready' && prepared.admission.viewer.kind === 'session'
       ? session.snapshot
       : session.publicReadSnapshot;
-  const admission = useMemo(() => ({ generation: revision() }), [prepared, revision]);
-  const [hidden, setHidden] = useState<typeof admission>();
+  // A successful reload can share equal loader data. Give both the gate and the mounted source
+  // a fresh identity only with a new response, never on a session notification or a pending reload.
+  const { admission, visit } = useMemo(
+    () => ({ admission: { generation: revision() }, visit: admitted ? { ...prepared } : prepared }),
+    [prepared, responseVersion, revision, admitted],
+  );
+  const [hidden, setHidden] = useState<typeof admission | 'hidden'>();
+  const suspended = hidden === 'hidden';
   useEffect(() => {
     // The opening owns its own restoration. A chapter, contents or chooser needs a fresh route read.
-    if (!admitted) return;
-    const hide = () => setHidden(admission);
+    if (!admitted && !suspended) return;
+    const hide = () => setHidden('hidden');
     const show = (event: PageTransitionEvent) => {
-      if (event.persisted) reload();
+      if (!event.persisted) return;
+      // Even a response that settled while hidden predates the restored visit.
+      setHidden(admission);
+      if (admitted) reload();
     };
     window.addEventListener('pagehide', hide);
     window.addEventListener('pageshow', show);
@@ -239,11 +254,11 @@ function useAdmittedVisit(prepared: HostedBookVisit, session: ReaderSessionSourc
       window.removeEventListener('pagehide', hide);
       window.removeEventListener('pageshow', show);
     };
-  }, [admission, admitted, reload]);
+  }, [admission, admitted, reload, suspended]);
 
   const current = () => {
     if (!admitted) return true;
-    if (hidden === admission || revision() !== admission.generation) return false;
+    if (suspended || hidden === admission || revision() !== admission.generation) return false;
     // A loader can finish after the document has observed a different account.
     const observed = session.read();
     if (!observed) return true;
@@ -257,12 +272,13 @@ function useAdmittedVisit(prepared: HostedBookVisit, session: ReaderSessionSourc
       ? observed.state === 'signed-in' && observed.subject === subject
       : observed.state === 'signed-out';
   };
-  return useSyncExternalStore(session.subscribe, current, () => true) ? prepared : retiredVisit;
+  return useSyncExternalStore(session.subscribe, current, () => true) ? visit : retiredVisit;
 }
 
 /** One production visit, using the retained native source and document reader. No body cache in the router. */
 export function HostedBookVisitView({
   visit: prepared,
+  responseVersion,
   locale,
   navigate,
   reload,
@@ -274,7 +290,7 @@ export function HostedBookVisitView({
   const coordinates = navigation ?? localNavigation;
   const client = useContext(QueryClientContext);
   const session = readerSessionSource(client);
-  const visit = useAdmittedVisit(prepared, session, reload);
+  const visit = useAdmittedVisit(prepared, session, reload, responseVersion);
   const passageOwner =
     visit.state === 'ready' && visit.admission.viewer.kind === 'session'
       ? JSON.stringify([visit.admission.publication.id, locale, visit.admission.viewer.subject, session.snapshot()])
