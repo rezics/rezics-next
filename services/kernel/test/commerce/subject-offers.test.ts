@@ -1,136 +1,33 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { createCurrentConsentReader } from '@rezics/auth/current-consent';
-import { bundledRelease } from '@rezics/definitions/bundled';
-import { fromPlainText } from '@rezics/document';
-import { randomUUID } from 'node:crypto';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
-import { createKernel, type Kernel } from '../../src/http/kernel.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { projectSubjectOffer, advanceSubjectOfferBootstrap } from '../../src/commerce/subject-offer-work.ts';
 import type { SubjectOffersPage } from '../../src/commerce/model.ts';
 import { seedGovernanceAuthority, seedResourceDenial } from '../content/support/disclosure-fixtures.ts';
 import { createNativeContentSystem, type NativeContentSystem } from '../content/support/native-system.ts';
-import { testReceiptKeys } from '../support/receipt-keys.ts';
+import { value } from '../content/support/edition-fixture.ts';
+import { createSaleKernel, createSaleSource, type SaleRequests } from './support/edition-sale-source.ts';
 
 let native: NativeContentSystem;
-let app: Kernel;
+let wire: SaleRequests;
 let subject: string;
-let edition: string;
 let offer: { id: string; revision: number };
-async function wire(
-  path: string,
-  method = 'GET',
-  body?: unknown,
-  bearer: string | null = native.actors.author.bearer,
-  version?: string,
-) {
-  return app.handle(
-    new Request(`https://content.test${path}`, {
-      method,
-      headers: {
-        ...(bearer ? { authorization: `Bearer ${bearer}` } : {}),
-        'content-type': 'application/json',
-        'idempotency-key': JSON.stringify(randomUUID()),
-        ...(version ? { 'if-match': JSON.stringify(version) } : {}),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    }),
-  );
-}
-async function value<T>(response: Promise<Response>, status: number): Promise<T> {
-  const result = await response;
-  const text = await result.text();
-  expect({ status: result.status, error: result.status === status ? null : text }).toEqual({ status, error: null });
-  return JSON.parse(text) as T;
-}
+
 const path = () => `/v1/subjects/${subject}/offers`;
 const project = () => projectSubjectOffer(native.database.pool, offer.id, Date.now() + 20_000);
 
 beforeAll(async () => {
   native = await createNativeContentSystem({ databaseUrl: process.env.DATABASE_URL! });
-  await bootstrapRelease(native.database.pool, bundledRelease);
-  const consent = createCurrentConsentReader({ database: native.database.authPool });
-  app = createKernel({
-    pool: native.database.pool,
-    routeKey: native.routeKey,
-    tokens: native.tokenKeys,
-    receiptKeys: testReceiptKeys(),
-    access: native.access,
-    content: {
-      readConsent: ({ actorAccountId, clientId }) => consent.readCurrentConsent({ actorAccountId, clientId }),
-    },
-  });
+  wire = (await createSaleKernel(native)).wire;
   const account = native.actors.author.actor.accountId;
   await seedGovernanceAuthority(native.database.pool, 0, PLATFORM_RESOURCE.id, account, ['exposure:open']);
   await seedGovernanceAuthority(native.database.pool, 0, GLOBAL_CONTEXT, account, ['offer:create', 'moderation:hide']);
   for (const group of ['selling', 'purchases'])
     await value(wire(`/v1/platform/exposure/${group}:open`, 'POST', {}), 200);
-  const scheme = await value<{ subject: { id: string } }>(
-    wire('/v1/subjects', 'POST', {
-      type: 'skos:ConceptScheme',
-      labels: { en: 'Offer topics' },
-    }),
-    201,
-  );
-  const concept = await value<{ subject: { id: string } }>(
-    wire('/v1/subjects', 'POST', {
-      type: 'skos:Concept',
-      labels: { en: 'Offered edition' },
-      statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.subject.id } }],
-      },
-    }),
-    201,
-  );
-  subject = concept.subject.id;
-  const realm = await value<{ realm: { realmId: string; headRevisionId: string } }>(
-    wire('/v1/realms', 'POST', {
-      title: 'Offer realm',
-      visibility: 'public',
-      contextId: GLOBAL_CONTEXT,
-    }),
-    201,
-  );
-  await value(
-    wire(
-      `/v1/realms/${realm.realm.realmId}/boardScheme`,
-      'PUT',
-      { schemeId: scheme.subject.id },
-      native.actors.author.bearer,
-      realm.realm.headRevisionId,
-    ),
-    200,
-  );
-  const board = await value<{ board: { id: string } }>(
-    wire(`/v1/realms/${realm.realm.realmId}/audiences`, 'POST', {
-      conceptId: subject,
-      title: 'Offer board',
-      visibility: 'published',
-    }),
-    201,
-  );
-  const thread = await value<{ thread: { firstPost: { id: string; revisionId: string } } }>(
-    wire('/v1/threads', 'POST', {
-      title: 'Public native source',
-      body: fromPlainText('Actual fixed edition'),
-      licence: 'CC0-1.0',
-      subjectIds: [subject],
-      boardId: board.board.id,
-      visibility: 'published',
-    }),
-    201,
-  );
-  const draft = await value<{ editionId: string }>(
-    wire('/v1/contentEditions', 'POST', {
-      postId: thread.thread.firstPost.id,
-      revisionId: thread.thread.firstPost.revisionId,
-      targetSubjectId: subject,
-    }),
-    201,
-  );
-  edition = draft.editionId;
-  await value(wire(`/v1/contentEditions/${edition}:publish`, 'POST', {}, native.actors.author.bearer, '1'), 200);
+  const source = await createSaleSource(wire, 'published');
+  subject = source.subjectId;
+  const edition = await source.publish();
   const created = await value<{ offer: typeof offer }>(
     wire('/v1/offers', 'POST', {
       contentEditionId: edition,

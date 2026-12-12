@@ -1,7 +1,4 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { createCurrentConsentReader } from '@rezics/auth/current-consent';
-import { bundledRelease } from '@rezics/definitions/bundled';
-import { fromPlainText } from '@rezics/document';
 import { randomUUID } from 'node:crypto';
 import { GrantDeniedError } from '../../src/access/grant-commands.ts';
 import { IdempotencyConflictError } from '../../src/command/command.ts';
@@ -10,21 +7,21 @@ import { createCommerceCommands, OfferRevisionConflictError } from '../../src/co
 import { ContentEditionUnavailableError } from '../../src/commerce/benefit.ts';
 import { StripeUnavailableError, type Offer } from '../../src/commerce/model.ts';
 import { createStripePort } from '../../src/commerce/stripe.ts';
-import { createKernel } from '../../src/http/kernel.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import {
   contentGovernanceCredential,
   createContentSystem,
   type ContentCredential,
   type ContentSystem,
 } from '../content/support/system.ts';
-import { testReceiptKeys } from '../support/receipt-keys.ts';
+import { value } from '../content/support/edition-fixture.ts';
+import { createSaleKernel, createSaleSource, type SaleRequests } from './support/edition-sale-source.ts';
 import { startFakeStripe } from './support/fake-stripe.ts';
 import { retainPreRevisionOrder } from './support/legacy-order-receipts.ts';
 
 let system: ContentSystem;
-let app: ReturnType<typeof createKernel>;
+let wire: SaleRequests;
 let commands: ReturnType<typeof createCommerceCommands>;
 let governance: ContentCredential;
 let fake: ReturnType<typeof startFakeStripe>;
@@ -34,25 +31,8 @@ let editionId: string;
 const seller = () => system.actors.author;
 const buyer = () => system.actors.other;
 
-async function wire(person: ContentCredential, path: string, method = 'POST', body: unknown = {}, revision?: string) {
-  return app.handle(
-    new Request(`https://content.test${path}`, {
-      method,
-      headers: {
-        authorization: `Bearer ${person.bearer}`,
-        'content-type': 'application/json',
-        'idempotency-key': JSON.stringify(randomUUID()),
-        ...(revision ? { 'if-match': JSON.stringify(revision) } : {}),
-      },
-      ...(method === 'GET' ? {} : { body: JSON.stringify(body) }),
-    }),
-  );
-}
-async function value<T>(response: Promise<Response>, status = 201): Promise<T> {
-  const result = await response;
-  const body = await result.json();
-  expect({ status: result.status, error: result.status === status ? null : body }).toEqual({ status, error: null });
-  return body as T;
+function govern(path: string, body: unknown = {}, status = 200) {
+  return value(wire(path, 'POST', body, governance.bearer), status);
 }
 
 beforeAll(async () => {
@@ -60,95 +40,28 @@ beforeAll(async () => {
   // immutable order/receipt are fixture data; today's sale authority is real.
   system = await createContentSystem({ databaseUrl: process.env.DATABASE_URL! });
   const pool = system.database.pool;
-  await bootstrapRelease(pool, bundledRelease);
-  const consent = createCurrentConsentReader({ database: system.database.authPool });
-  app = createKernel({
+  const sale = await createSaleKernel(system);
+  wire = sale.wire;
+  commands = createCommerceCommands({
+    clock: () => new Date(),
     pool,
-    routeKey: system.routeKey,
-    tokens: system.tokenKeys,
-    receiptKeys: testReceiptKeys(),
     access: system.access,
-    content: {
-      readConsent: ({ actorAccountId, clientId }) => consent.readCurrentConsent({ actorAccountId, clientId }),
-    },
+    readConsent: sale.readConsent,
   });
-  commands = createCommerceCommands({ clock: () => new Date(), pool, access: system.access });
   governance = await contentGovernanceCredential(system);
-  for (const group of ['selling', 'purchases'])
-    await value(wire(governance, `/v1/platform/exposure/${group}:open`), 200);
-  await value(
-    wire(governance, '/v1/grants', 'POST', {
+  for (const group of ['selling', 'purchases']) await govern(`/v1/platform/exposure/${group}:open`);
+  await govern(
+    '/v1/grants',
+    {
       resource: { route: 0, id: GLOBAL_CONTEXT },
       subject: { kind: 'account', id: seller().actor.accountId },
       actions: ['offer:create'],
       valid: '(,)',
-    }),
+    },
+    201,
   );
-  const scheme = await value<{ subject: { id: string } }>(
-    wire(seller(), '/v1/subjects', 'POST', {
-      type: 'skos:ConceptScheme',
-      labels: { en: 'Historical order subjects' },
-    }),
-  );
-  const subject = await value<{ subject: { id: string } }>(
-    wire(seller(), '/v1/subjects', 'POST', {
-      type: 'skos:Concept',
-      labels: { en: 'Native edition' },
-      statements: {
-        'skos:inScheme': [
-          {
-            property: { id: 'skos:inScheme' },
-            value: { type: 'value', content: scheme.subject.id },
-          },
-        ],
-      },
-    }),
-  );
-  const realm = await value<{ realm: { realmId: string; headRevisionId: string } }>(
-    wire(seller(), '/v1/realms', 'POST', {
-      title: 'Sale realm',
-      visibility: 'public',
-      contextId: GLOBAL_CONTEXT,
-    }),
-  );
-  await value(
-    wire(
-      seller(),
-      `/v1/realms/${realm.realm.realmId}/boardScheme`,
-      'PUT',
-      {
-        schemeId: scheme.subject.id,
-      },
-      realm.realm.headRevisionId,
-    ),
-    200,
-  );
-  const board = await value<{ board: { id: string } }>(
-    wire(seller(), `/v1/realms/${realm.realm.realmId}/audiences`, 'POST', {
-      conceptId: subject.subject.id,
-      title: 'Sale board',
-      visibility: 'published',
-    }),
-  );
-  const source = await value<{ thread: { id: string; firstPost: { id: string; revisionId: string } } }>(
-    wire(seller(), '/v1/threads', 'POST', {
-      title: 'Native source',
-      body: fromPlainText('Immutable sale revision'),
-      licence: 'CC0-1.0',
-      subjectIds: [subject.subject.id],
-      boardId: board.board.id,
-      visibility: 'published',
-    }),
-  );
-  const edition = await value<{ editionId: string }>(
-    wire(seller(), '/v1/contentEditions', 'POST', {
-      postId: source.thread.firstPost.id,
-      revisionId: source.thread.firstPost.revisionId,
-      targetSubjectId: subject.subject.id,
-    }),
-  );
-  editionId = edition.editionId;
-  await value(wire(seller(), `/v1/contentEditions/${editionId}:publish`, 'POST', {}, '1'), 200);
+  const source = await createSaleSource(wire, 'published');
+  editionId = await source.publish();
   const terms = {
     contentEditionId: editionId,
     title: 'Captured sale',
@@ -263,7 +176,7 @@ test('historical replay retains UNKNOWN benefit and current checkout state while
   });
   // Delisting and native unpublication affect fresh sales, not immutable receipt identity.
   await commands.delistOffer(seller().actor, second.id, randomUUID());
-  await value(wire(seller(), `/v1/contentEditions/${editionId}:unpublish`, 'POST', {}, '2'), 200);
+  await value(wire(`/v1/contentEditions/${editionId}:unpublish`, 'POST', {}, seller().bearer, '2'), 200);
   const stripe = createStripePort({
     apiKey: 'sk_test_old_receipt',
     managedPayments: false,
@@ -335,10 +248,7 @@ test('historical replay retains UNKNOWN benefit and current checkout state while
     GrantDeniedError,
   );
   expect(await footprint()).toEqual(afterConsent);
-  await value(
-    wire(governance, `/v1/accounts/${buyer().actor.accountId}:suspend`, 'POST', { reason: 'Revoke current buyer' }),
-    200,
-  );
+  await govern(`/v1/accounts/${buyer().actor.accountId}:suspend`, { reason: 'Revoke current buyer' });
   const afterSuspension = await footprint();
   await expect(commands.createOrder(buyer().actor, second.id, second.revision, historical.key)).rejects.toBeInstanceOf(
     GrantDeniedError,
