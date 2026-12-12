@@ -43,6 +43,8 @@ async function advanceHome(canvasElement: HTMLElement) {
     await expect(next).toBeDisabled();
     await expect(next).toHaveTextContent(m.home_feed_loading());
     await expect(canvasElement.querySelector('[data-home-feed-state]')).toHaveAttribute('aria-busy', 'true');
+    await expect(canvasElement.querySelector('[data-slot="home-work-library-score"]')).toBeNull();
+    await expect(canvas.queryByRole('link', { name: m.collection_viewer_heading() })).toBeNull();
     await waitFor(() => expect(canvasElement.querySelector('[data-slot="loading-feedback"]')).toBeVisible());
     await expect(
       [...canvasElement.querySelectorAll('[data-feed-id]')].map((row) => row.getAttribute('data-feed-id')),
@@ -71,29 +73,26 @@ async function advanceHome(canvasElement: HTMLElement) {
   }
 }
 
-export const SignedIn: Story = {
-  name: 'Member reading and recommendations',
-  render: () => (
+function memberHome() {
+  return (
     <PageStory
       visitor="Signed In"
       path={pagePaths.home}
       homeFeedFixture="reading"
       prepareFixture={prepareStoryServerRequests}
     />
-  ),
+  );
+}
+
+export const SignedIn: Story = {
+  name: 'Member reading and recommendations',
+  render: memberHome,
 };
 
 export const MemberStreamReturn: Story = {
   name: 'Interaction · Following and back to reading',
   tags: ['interaction'],
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      path={pagePaths.home}
-      homeFeedFixture="reading"
-      prepareFixture={prepareStoryServerRequests}
-    />
-  ),
+  render: memberHome,
   play: async (context) => {
     await pageReady(context);
     const { canvasElement } = context;
@@ -120,14 +119,7 @@ export const MemberStreamReturn: Story = {
 export const OutlineInteraction: Story = {
   name: 'Interaction · jump to a conversation',
   tags: ['interaction'],
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      path={pagePaths.home}
-      homeFeedFixture="reading"
-      prepareFixture={prepareStoryServerRequests}
-    />
-  ),
+  render: memberHome,
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
@@ -148,11 +140,12 @@ export const OutlineInteraction: Story = {
 export const ContinuationInteraction: Story = {
   name: 'Interaction · member continuation',
   tags: ['interaction'],
-  render: () => <PageStory visitor="Signed In" path={pagePaths.home} />,
+  render: memberHome,
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    await expect(await canvas.findByRole('link', { name: 'Letters from B-612' })).toBeVisible();
+    await expect(await canvas.findByRole('link', { name: m.collection_viewer_heading() })).toBeVisible();
+    await expect(context.canvasElement.querySelector('[data-slot="home-work-library-score"]')).toBeVisible();
     await advanceHome(context.canvasElement);
   },
 };
@@ -315,7 +308,7 @@ export const KindSelection: Story = {
     await expect(canvas.getByRole('list', { name: m.refinement_selected() })).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.search_filters() })).toHaveAttribute('aria-expanded', 'false');
     await waitFor(() => expect(context.canvasElement.querySelector('[data-feed-source="continue"]')).not.toBeNull());
-    await expect(canvas.queryByRole('link', { name: 'Letters from B-612' })).toBeNull();
+    await expect(canvas.queryByRole('heading', { name: interfaceThreadTitle })).toBeNull();
   },
 };
 export const KindChoicesUnavailable: Story = {

@@ -373,7 +373,10 @@ async function main() {
     await signIn(signupPage, stack, { email: 'developer@rezics.test', password: keys.password });
     await signupPage.goto(`${stack.web}/en/`, { waitUntil: 'domcontentloaded', timeout: 180_000 });
     await hydrated(signupPage);
-    if ((await signupPage.locator('[data-slot="home-work-library-score"]').count()) !== 0)
+    await signupPage
+      .locator('[data-home-feed-mounted="true"][aria-busy="false"][data-feed-source-state~="continue:ready"]')
+      .waitFor({ timeout: 180_000 });
+    if (await work.locator('[data-slot="home-work-library-score"]').filter({ hasText: '7 / 10' }).count())
       throw new Error('developer session displayed the reader score');
     steps.push({ name: 'replacement session', observed: { developer: Boolean(developer) } });
     return { collection: collection.id, work: showcase.workId, thread: showcase.threadId };

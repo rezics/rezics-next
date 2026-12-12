@@ -29,7 +29,7 @@ type Story = StoryObj<typeof meta>;
 
 const journey: Story['play'] = async ({ canvasElement }) => {
   await pageReady({ canvasElement });
-  await within(canvasElement).findByRole('heading', { name: 'Lantern Quay Press' });
+  await within(canvasElement).findByRole('heading', { name: 'Mira Okabe' });
   const work = canvasElement.querySelector<HTMLElement>('[data-feed-card-kind="work"]')!.closest('li')!;
   const links = within(work).getAllByRole('link');
   links[0]!.focus();
@@ -47,6 +47,10 @@ const journey: Story['play'] = async ({ canvasElement }) => {
   await expect(discussion.querySelector('[data-slot="feed-card-menu"] button')).toHaveFocus();
   await expect(canvasElement.querySelector('a a, a button, button a')).toBeNull();
   await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+  const canvas = within(canvasElement);
+  const review = 'A small book with lasting questions';
+  await userEvent.click(canvas.getByRole('link', { name: review }));
+  await expect(await canvas.findByRole('heading', { name: review, level: 1 })).toBeVisible();
 };
 
 export const MixedCards: Story = {};

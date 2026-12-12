@@ -1,6 +1,6 @@
 import { documentText } from '@rezics/document';
 import type { FeedItem, FeedPage } from '../../features/pages/home-feed-read';
-import { bookPublisher } from '../fixtures/book-showcase';
+import { communityAuthor } from './subject-community';
 import { conversationAuthor, conversationDiscussion, conversationDiscussionReplies } from './board-conversation';
 
 /** Review all card kinds against the same mounted work, community and collection destinations as Home. */
@@ -45,23 +45,23 @@ export function cardReadingItems(page: FeedPage, long = false): FeedItem[] {
     },
     destination: { kind: 'post', id: post.id, threadId: id, postId: post.id, title },
   };
-  const publisher = '0193c100-0000-7000-8000-000000000921';
+  const { id: accountId, displayName, handle, kind: accountKind, automated, operatorId } = communityAuthor;
   const account: FeedItem = {
-    id: `discovery:accounts:${publisher}`,
+    id: `discovery:accounts:${accountId}`,
     source: 'discovery',
-    key: { owner: 'accounts', kind: 'account', route: 0, id: publisher },
+    key: { owner: 'accounts', kind: 'account', route: 0, id: accountId },
     occurredAt: null,
     summary: {
-      id: publisher,
-      displayName: bookPublisher.label,
-      handle: 'lanternquay',
-      accountKind: 'organization',
-      automated: true,
-      operatorId: null,
+      id: accountId,
+      displayName,
+      handle,
+      accountKind,
+      automated,
+      operatorId,
       avatar: null,
-      verifiedAgent: { ...bookPublisher, type: 'schema:Organization' },
+      verifiedAgent: null,
     },
-    destination: { kind: 'account', id: publisher, title: bookPublisher.label },
+    destination: { kind: 'account', id: accountId, title: displayName },
   };
   return [work, thread, reply, review, collection, account, realm, continued];
 }

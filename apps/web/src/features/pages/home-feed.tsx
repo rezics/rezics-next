@@ -562,8 +562,8 @@ export function HomeFeedConsumer({
   // Each window snapshot is one source lifetime: replacing, clearing or reloading it retires its personal facts.
   const feedLease = useMemo<HomeWorkLibraryLease>(
     () => ({
-      isCurrent: () => window.snapshot() === snapshot,
-      snapshot: () => (window.snapshot() === snapshot ? 1 : 0),
+      isCurrent: () => !snapshot.busy && window.snapshot() === snapshot,
+      snapshot: () => (!snapshot.busy && window.snapshot() === snapshot ? 1 : 0),
       subscribe: (listener) => window.subscribe(listener),
     }),
     [window, snapshot],
@@ -809,7 +809,8 @@ export function HomeFeedConsumer({
     route: '/',
   };
   // The installed page supplies personal facts for its own rows; the provider maps them under this window's lease.
-  const personal = snapshot.result.state === 'ready' ? snapshot.result.page.viewerPersonalActions : undefined;
+  const personal =
+    !snapshot.busy && snapshot.result.state === 'ready' ? snapshot.result.page.viewerPersonalActions : undefined;
   const feed = (
     <HomeFeed
       result={snapshot.result}
@@ -870,7 +871,7 @@ export function HomeFeedConsumer({
       expectedScope={homeWorkLibraryScope}
       signedIn={signedIn}
       enabled
-      {...(homeWorkLibrary ? { projection: homeWorkLibrary } : {})}
+      {...(!snapshot.busy && homeWorkLibrary ? { projection: homeWorkLibrary } : {})}
       {...(personal ? { personal } : {})}
       feedLease={feedLease}
     >

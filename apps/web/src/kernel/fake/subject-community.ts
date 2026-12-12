@@ -15,6 +15,8 @@ import { GLOBAL } from '../../features/pages/subject-ratings';
 import type { FakeRoute } from '../fake-modules';
 import { isRecord } from './languages';
 import { subjectSourcesPage } from './subject-sources';
+import { authoredReadingPage } from './thread-reading-page';
+import { storyAccountId } from './identities';
 
 export const communitySubject = { id: '01a17a3b-0884-721b-91ef-d7ffd7bb58e4', label: 'The Little Prince' };
 export const communityCharacter = { id: '01a17a3b-0884-721b-91ef-d7ffd7bb58e5', label: 'The fox' };
@@ -332,6 +334,20 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
 };
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: `/v1/threads/${communityThread('review').id}/reading-page`,
+    story: ({ request }) => {
+      const { id, handle, displayName } = communityAuthor;
+      const page = authoredReadingPage(communityThread('review'), [], [{ id, handle, displayName, avatar: null }]);
+      if (request.headers.has('authorization')) {
+        page.viewer = { kind: 'account', id: storyAccountId() };
+        page.watch = { state: 'unavailable', retryable: true };
+        page.currentness.watch = 'unavailable';
+      }
+      return { status: 200, __responseBody: page };
+    },
+  },
   { method: 'GET', path: /^\/v1\/subjects\/([^/]+)\/community$/, story: subjectFeed, fixture: subjectFeed },
   { method: 'GET', path: /^\/v1\/subjects\/([^/]+)\/community-realms$/, story: subjectRealms, fixture: subjectRealms },
   { method: 'POST', path: '/v1/pages:read', story: composedPage, fixture: composedPage },

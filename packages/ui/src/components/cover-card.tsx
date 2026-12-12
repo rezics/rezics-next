@@ -253,7 +253,7 @@ export function CoverCard({
         {secondaryContent != null && (
           <div
             data-slot="cover-card-secondary"
-            className={`min-w-0 text-center text-[11px] leading-4 text-muted-foreground whitespace-normal wrap-anywhere ${independentControlsClassName}`}
+            className={`min-w-0 text-center text-[11px] leading-4 text-muted-foreground whitespace-normal wrap-anywhere empty:hidden ${independentControlsClassName}`}
           >
             {secondaryContent}
           </div>

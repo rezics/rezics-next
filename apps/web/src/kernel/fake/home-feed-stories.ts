@@ -178,7 +178,7 @@ function readingPage(
   const page = {
     feedItems: discovery,
     reactionsAsOf: null,
-    next: null,
+    next: personal && state === 'reading' ? 'illustrative-signed-frontier' : null,
     asOf: reviewDate,
     sources: { discovery: 'ready', following: 'not_requested', continue: 'not_requested' },
   } satisfies FeedPage;

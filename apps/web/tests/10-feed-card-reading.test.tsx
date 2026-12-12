@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { act } from 'react';
+import { bookPublisher } from '../src/kernel/fixtures/book-showcase';
 import { ContentItem } from '@rezics/ui/content-item';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { FeedItem, HomeFeedResult } from '../src/features/pages/home-feed-read';
@@ -138,15 +139,33 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
     expect(rows[6]!.textContent).toContain('Little Prince Readers');
     expect(rows[7]!.querySelector('a[href*="/library/progress"]')).toBeNull();
     expect(rows[7]!.querySelector('[data-feed-progress]')?.textContent).toBeTruthy();
-    expect(rows[5]!.textContent).toContain(m.home_card_automated({}, { locale }));
+    expect(rows[5]!.querySelector('a')?.getAttribute('href')).toBe(`/${locale}/@mira`);
+    const account = items[5]!;
+    if (!('displayName' in account.summary)) throw new Error('Expected a public profile');
+    const automated = render(
+      [
+        {
+          ...account,
+          summary: {
+            ...account.summary,
+            automated: true,
+            accountKind: 'organization',
+            verifiedAgent: { ...bookPublisher, type: 'schema:Organization' },
+          },
+        } as FeedItem,
+      ],
+      locale,
+    );
+    expect(automated.document.body.textContent).toContain(m.home_card_automated({}, { locale }));
     const followedWork = render([{ ...items[0]!, source: 'following' } as FeedItem], locale);
     expect(followedWork.document.querySelector('[data-feed-card-source]')?.textContent).toBe(
       m.home_card_source_following({}, { locale }),
     );
     followedWork.happyDOM.abort();
-    expect(rows[5]!.querySelector('[data-feed-card-account] a')?.getAttribute('href')).toContain(
-      `/${locale}/subjects/`,
+    expect(automated.document.querySelector('[data-feed-card-account] a')?.getAttribute('href')).toContain(
+      `/${locale}/subjects/${bookPublisher.id}`,
     );
+    automated.happyDOM.abort();
     const reviewPost = render([reviewReply()], locale);
     const postRow = reviewPost.document.querySelector('li')!;
     for (const selector of [
@@ -386,7 +405,7 @@ test('independent card controls survive long names, row retirement and review-po
       expect(
         host.querySelectorAll('li[data-feed-id], [data-slot="feed-action-bar"], [data-slot="feed-card-menu"]'),
       ).toHaveLength(0);
-      expect(host.textContent).not.toContain('Lantern Quay Press');
+      expect(host.textContent).not.toContain('Mira Okabe');
 
       const post = reviewReply();
       const context = post.summary.reviewContext!;

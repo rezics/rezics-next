@@ -1,4 +1,5 @@
-import { displayRating, PUBLIC_RATING_SCALE } from '../../../ratings/question-contract';
+import { displayRating } from '../../../ratings/question-contract';
+import { PersonalRating } from '../../../shell/reader-facts';
 import { AccountActionDialog } from '../../../session/account-action-dialog';
 import { createContext, useContext, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { pillClass } from '../action-bar';
@@ -137,16 +138,17 @@ export function HomeWorkLibraryProvider({
 export function HomeWorkRating({ rowKey, subjectId, locale }: { rowKey: string; subjectId: string; locale: string }) {
   const { projection } = useContext(HomeWorkLibraryContext);
   const score = homeWorkLibraryRow(projection, rowKey, subjectId)?.score;
-  if (score?.state !== 'present' || score.value.kind !== 'ready' || score.value.units === null) return null;
-  const number = new Intl.NumberFormat(locale);
-  const value = number.format(displayRating(score.value.units, homeRatingScale));
+  if (
+    score?.state !== 'present' ||
+    score.value.kind !== 'ready' ||
+    score.value.provisional ||
+    score.value.units === null
+  )
+    return null;
   return (
     <span className="inline-flex items-center gap-1.5 tabular-nums" data-slot="home-work-library-score">
       <StarIcon aria-hidden className="size-3.5 shrink-0" />
-      {m.subject_ratings_yours(
-        { score: `${value} / ${number.format(PUBLIC_RATING_SCALE.max)}` },
-        { locale: locale as Locale },
-      )}
+      <PersonalRating locale={locale} score={displayRating(score.value.units, homeRatingScale)} />
     </span>
   );
 }
