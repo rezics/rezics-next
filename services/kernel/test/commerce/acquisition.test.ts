@@ -1,9 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { createCurrentConsentReader } from '@rezics/auth/current-consent';
-import { bundledRelease } from '@rezics/definitions/bundled';
-import { fromPlainText } from '@rezics/document';
-import { createKernel, type Kernel } from '../../src/http/kernel.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createCommerceCommands } from '../../src/commerce/commands.ts';
 import { BenefitAcquisitionError, verifiedAcquisitionRelease } from '../../src/commerce/acquisition.ts';
@@ -18,107 +14,22 @@ import {
 import * as store from '../../src/commerce/store.ts';
 import { createNativeContentSystem, type NativeContentSystem } from '../content/support/native-system.ts';
 import { seedGovernanceAuthority, seedResourceDenial } from '../content/support/disclosure-fixtures.ts';
-import { testReceiptKeys } from '../support/receipt-keys.ts';
+import { createSaleKernel, createSaleSource } from './support/edition-sale-source.ts';
 
 // Reuse Content's ordinary native composition and edition publication fixture surface.
 // These focused scenarios add no worker, custody harness, native substitute or live provider.
 let native: NativeContentSystem;
-let app: Kernel;
 let commands: ReturnType<typeof createCommerceCommands>;
-let subjectId: string;
-let post: { id: string; revisionId: string; sha256: string };
+let source: Awaited<ReturnType<typeof createSaleSource>>;
 const requestKey = () => crypto.randomUUID();
-async function wire(path: string, body: unknown, version?: string, bearer = native.actors.author.bearer) {
-  return app.handle(
-    new Request(`https://content.test${path}`, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${bearer}`,
-        'content-type': 'application/json',
-        'idempotency-key': JSON.stringify(requestKey()),
-        ...(version ? { 'if-match': JSON.stringify(version) } : {}),
-      },
-      body: JSON.stringify(body),
-    }),
-  );
-}
-async function value<T>(response: Promise<Response>, status = 201): Promise<T> {
-  const result = await response;
-  const body = await result.text();
-  expect({ status: result.status, error: result.status === status ? null : body }).toEqual({ status, error: null });
-  return JSON.parse(body) as T;
-}
+
 beforeAll(async () => {
   native = await createNativeContentSystem({ databaseUrl: process.env.DATABASE_URL! });
   const pool = native.database.pool;
-  await bootstrapRelease(pool, bundledRelease);
-  const consent = createCurrentConsentReader({ database: native.database.authPool });
-  app = createKernel({
-    pool,
-    routeKey: native.routeKey,
-    tokens: native.tokenKeys,
-    receiptKeys: testReceiptKeys(),
-    access: native.access,
-    content: {
-      readConsent: ({ actorAccountId, clientId }) => consent.readCurrentConsent({ actorAccountId, clientId }),
-    },
-  });
-  commands = createCommerceCommands({ clock: () => new Date(), pool, access: native.access });
-  const scheme = await value<{ subject: { id: string } }>(
-    wire('/v1/subjects', {
-      type: 'skos:ConceptScheme',
-      labels: { en: 'Acquisition topics' },
-    }),
-  );
-  const concept = await value<{ subject: { id: string } }>(
-    wire('/v1/subjects', {
-      type: 'skos:Concept',
-      labels: { en: 'Exact acquisition source' },
-      statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.subject.id } }],
-      },
-    }),
-  );
-  subjectId = concept.subject.id;
-  const realm = await value<{ realm: { realmId: string; headRevisionId: string } }>(
-    wire('/v1/realms', {
-      title: 'Acquisition realm',
-      visibility: 'public',
-      contextId: GLOBAL_CONTEXT,
-    }),
-  );
-  const boardScheme = await app.handle(
-    new Request(`https://content.test/v1/realms/${realm.realm.realmId}/boardScheme`, {
-      method: 'PUT',
-      headers: {
-        authorization: `Bearer ${native.actors.author.bearer}`,
-        'content-type': 'application/json',
-        'idempotency-key': JSON.stringify(requestKey()),
-        'if-match': JSON.stringify(realm.realm.headRevisionId),
-      },
-      body: JSON.stringify({ schemeId: scheme.subject.id }),
-    }),
-  );
-  expect(boardScheme.status).toBe(200);
-  const board = await value<{ board: { id: string } }>(
-    wire(`/v1/realms/${realm.realm.realmId}/audiences`, {
-      conceptId: subjectId,
-      title: 'Acquisition board',
-      visibility: 'published',
-    }),
-  );
-  const thread = await value<{ thread: { id: string; firstPost: typeof post } }>(
-    wire('/v1/threads', {
-      title: 'Exact protected source',
-      body: fromPlainText('Fixed version'),
-      licence: 'CC0-1.0',
-      subjectIds: [subjectId],
-      boardId: board.board.id,
-      visibility: 'protected',
-    }),
-  );
-  post = thread.thread.firstPost;
-  await seedGovernanceAuthority(pool, routeOf(post.id)!, thread.thread.id, native.actors.other.actor.accountId, [
+  const { wire, readConsent } = await createSaleKernel(native);
+  commands = createCommerceCommands({ clock: () => new Date(), pool, access: native.access, readConsent });
+  source = await createSaleSource(wire, 'protected');
+  await seedGovernanceAuthority(pool, routeOf(source.postId)!, source.threadId, native.actors.other.actor.accountId, [
     'thread:read',
   ]);
   await seedGovernanceAuthority(pool, 0, GLOBAL_CONTEXT, native.actors.author.actor.accountId, ['offer:create']);
@@ -127,16 +38,8 @@ afterAll(async () => {
   await native?.close();
 });
 async function offerPair() {
-  const draft = await value<{ editionId: string }>(
-    wire('/v1/contentEditions', {
-      postId: post.id,
-      revisionId: post.revisionId,
-      targetSubjectId: subjectId,
-    }),
-  );
-  await value(wire(`/v1/contentEditions/${draft.editionId}:publish`, {}, '1'), 200);
   const terms = {
-    contentEditionId: draft.editionId,
+    contentEditionId: await source.publish(),
     title: 'Fixed edition',
     currency: 'usd',
     unitAmountMinor: 1200,
@@ -376,7 +279,8 @@ test('exact authorized replay survives source loss but parent revocation conceal
   const { a } = await offerPair();
   const key = requestKey();
   const first = await commands.createOrder(native.actors.other.actor, a.id, a.revision, key);
-  await seedResourceDenial(native.database.pool, routeOf(post.id)!, post.id, native.actors.author.actor.accountId, [
+  const { postId } = source;
+  await seedResourceDenial(native.database.pool, routeOf(postId)!, postId, native.actors.author.actor.accountId, [
     'post:read',
   ]);
   try {
@@ -397,7 +301,7 @@ test('exact authorized replay survives source loss but parent revocation conceal
   } finally {
     await native.database.pool.query(
       "DELETE FROM access.resource_denial WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND action='post:read'",
-      [routeOf(post.id), post.id, native.actors.author.actor.accountId],
+      [routeOf(postId), postId, native.actors.author.actor.accountId],
     );
   }
 });
