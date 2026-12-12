@@ -372,7 +372,9 @@ export function ThreadReading({
       },
     } satisfies SlowModeVisitOwner;
   }, [replyTarget]);
-  const [replyPending, setReplyPending] = useState(false);
+  const [sendingReply, setReplyPending] = useState(false);
+  const [replyRefresh, setReplyRefresh] = useState<object>();
+  const replyPending = sendingReply || replyRefresh !== undefined;
   const branches = useMemo(() => conversationPageModel(thread.id, posts.posts), [thread.id, posts.posts]);
   const firstReply = pageCurrent
     ? branches.rows.find((row) => row.readable && row.id !== thread.firstPost.id)
@@ -562,6 +564,15 @@ export function ThreadReading({
     createdId && (!createdRow || createdRow.availability === 'available')
       ? threadLocation(getLocale(), { id: thread.id, title: displayTitle }, undefined, createdId)
       : undefined;
+  // A locally appended row can precede replacement of the page and its personal controls.
+  // Keep the next keyboard or touch selection out of that handoff without clearing the draft.
+  function refreshAfterReply() {
+    const pending = {};
+    setReplyRefresh(pending);
+    void refreshPage().catch(() => {}).finally(() => {
+      if (mounted.current) setReplyRefresh((current) => current === pending ? undefined : current);
+    });
+  }
   // A reply can finish before the same visit's replacement caller connects.
   useEffect(() => {
     if (replyFollowUp === undefined) return;
@@ -571,7 +582,7 @@ export function ThreadReading({
     }
     if (!pageCurrent || !isPageCallbackCurrent()) return;
     setReplyFollowUp(undefined);
-    void refreshPage().catch(() => {});
+    refreshAfterReply();
   });
   const answerOwner = useMemo(
     () =>
@@ -923,6 +934,7 @@ export function ThreadReading({
           {composer.current ? (
             <section
               id="reply"
+              aria-busy={replyRefresh !== undefined}
               aria-label={m.thread_reply_label()}
               className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]"
               hidden={!currentPersonal || !pageCurrent}
@@ -986,7 +998,7 @@ export function ThreadReading({
                       return { ...current, posts: [...current.posts, post] };
                     });
                     setReplyTarget((current) => ({ ...current, parentId: null }));
-                    if (isPageCallbackCurrent()) void refreshPage().catch(() => {});
+                    if (isPageCallbackCurrent()) refreshAfterReply();
                   }}
                 />
               </SlowModePortProvider>

@@ -1357,6 +1357,9 @@ function PostComposerContent<T, Context = undefined>({
         const empty = fromPlainText('', initialBody?.profile ?? 'blocks');
         pruneCopiedImages(empty);
         mediaUpload.retire();
+        // The next editor owns its own readiness. A focus request before it mounts
+        // stays pending until the observer sees its editable DOM.
+        setEditorReady(false);
         setEditorGeneration((generation) => generation + 1);
         ownedMediaIds.current.clear();
         editorPendingRef.current = 0;

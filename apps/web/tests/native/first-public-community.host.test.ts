@@ -318,15 +318,36 @@ function questionInput(phone: boolean) {
       await locator.page().keyboard.press('Enter');
     }
   }
-  async function typeText(locator: Locator, text: string) {
+  async function typeText(locator: Locator, text: string, phase?: (phase: string) => void) {
+    phase?.('editor-visible');
     await locator.waitFor({ state: 'visible' });
+    phase?.('editor-named');
     await browserExpect(locator).toHaveAccessibleName(/\S/u);
+    phase?.('editor-focus');
     if (phone) await locator.tap();
     else await locator.focus();
-    const keyboard = locator.page().keyboard;
-    await keyboard.press('Control+a');
-    if (phone) await keyboard.insertText(text);
-    else await keyboard.type(text);
+    const original = phase ? await locator.elementHandle() : undefined;
+    try {
+      if (original) {
+        phase?.('editor-focused-and-editable');
+        await browserExpect(locator).toBeFocused();
+        await browserExpect(locator).toBeEditable();
+      }
+      const keyboard = locator.page().keyboard;
+      phase?.('editor-select');
+      await keyboard.press('Control+a');
+      phase?.('editor-input');
+      if (phone) await keyboard.insertText(text);
+      else await keyboard.type(text);
+      if (original) {
+        phase?.('editor-still-mounted');
+        await browserExpect(locator).toBeVisible();
+        if (!(await locator.evaluate((current, previous) => current === previous && current.isConnected, original)))
+          throw new Error('The reply editor changed while typing');
+      }
+    } finally {
+      await original?.dispose();
+    }
   }
   return { activate, typeText, touch: phone };
 }

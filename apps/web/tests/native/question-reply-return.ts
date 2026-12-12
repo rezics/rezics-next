@@ -18,7 +18,7 @@ import type { NativeWebStack } from './stack.ts';
 export type QuestionJourneyInput = {
   activate: ThreadRowActivate;
   touch: boolean;
-  typeText: (locator: Locator, text: string) => Promise<void>;
+  typeText: (locator: Locator, text: string, phase?: (phase: string) => void) => Promise<void>;
 };
 type Question = {
   threadId: string;
@@ -186,7 +186,9 @@ export async function answerQuestionAndReturn({
     const editor = composer.locator(
       '.thread-post-editor:not(.thread-editor-pending) .ProseMirror[contenteditable="true"]',
     );
-    await typeText(editor, text);
+    await expect(composer).toHaveAttribute('aria-busy', 'false');
+    await typeText(editor, text, mark);
+    mark('verify-exact-editor-text');
     await expect(editor).toHaveText(text);
     mark('capture-native-baseline');
     const offset = (await stack.sampleKernelRequests()).length;
