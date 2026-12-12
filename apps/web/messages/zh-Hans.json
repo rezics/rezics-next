@@ -10905,6 +10905,7 @@
   "rw_realm_leave_schedule": "离开阅读计划？",
   "rw_realm_pending_schedule": "计划可能仍在保存。离开后将无法在此页面重试，已接受的保存也不会被撤销。",
   "rw_realm_discussion_reports": "讨论举报",
+  "rw_realm_public_join_denied": "你没有加入此 Realm 的权限。",
   "rw_realm_public_reading": "阅读",
   "rw_realm_public_selection": "此 Realm 精选",
   "realm_view_about": "关于",

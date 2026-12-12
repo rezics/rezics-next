@@ -10882,6 +10882,7 @@
   "rw_realm_leave_schedule": "Quitter le calendrier de lecture ?",
   "rw_realm_pending_schedule": "L’enregistrement du calendrier est peut-être encore en cours. Quitter la page supprime la possibilité de réessayer et n’annule pas un enregistrement accepté.",
   "rw_realm_discussion_reports": "Signalements de discussions",
+  "rw_realm_public_join_denied": "Vous n’avez pas l’autorisation de rejoindre ce Realm.",
   "rw_realm_public_reading": "Lectures",
   "rw_realm_public_selection": "La sélection de ce Realm",
   "realm_view_about": "À propos",
