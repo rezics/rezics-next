@@ -1,6 +1,7 @@
 import { types, type Pool, type PoolClient } from 'pg';
 
 export interface SqlExecution {
+  readonly preparedName?: string;
   readonly statement: string;
   readonly parameters: readonly unknown[];
   /** PostgreSQL backend PID for the connection that executed the statement. */
@@ -57,7 +58,7 @@ export interface SqlObserver {
 }
 
 type Callback = (error: unknown, result?: unknown) => void;
-type QueryConfig = { text?: string; values?: unknown[]; callback?: Callback };
+type QueryConfig = { name?: string; text?: string; values?: unknown[]; callback?: Callback };
 type NativeQuery = QueryConfig & {
   submit: Function;
   handleReadyForQuery: (...args: unknown[]) => void;
@@ -96,7 +97,7 @@ function snapshot(value: unknown, seen = new WeakMap<object, unknown>()): unknow
 }
 
 /** Observe only this pool's native clients; pool.query delegates to the same boundary. */
-export function observeSql(pool: Pool): SqlObserver {
+export function observeSql(pool: Pool, includePreparedName = false): SqlObserver {
   const records: SqlExecution[] = [];
   const hooks = new Map<string, Hook[]>();
   const releases = new Set<() => void>();
@@ -169,6 +170,7 @@ export function observeSql(pool: Pool): SqlObserver {
       const run = (): Promise<void> | undefined => {
         const execution: SqlExecution = {
           statement: options.text ?? '',
+          ...(includePreparedName && options.name ? { preparedName: options.name } : {}),
           parameters: Array.isArray(values) ? values.map((value) => snapshot(value)) : [],
           connectionId: native.processID,
           executedAt: new Date().toISOString(),

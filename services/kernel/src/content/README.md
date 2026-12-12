@@ -4921,6 +4921,11 @@ security revision, and each available post action reference carries the exact di
 The mounted `thread.reading_page` composer is `readContentReadingPage(dependencies, threadId, actor, deadline, cursor?)`;
 Web consumes its generated response. Native/rendered acceptance stays with the controller.
 
+For an unmetered reading page, the driver names the fixed chain statement and the four
+kind-specific batch statements on each physical connection. Only the SQL plan can survive
+the checkout. Each read still sends its own parameters, reads current rows and pays for
+each authorization. Realm-root and metered reads keep their existing query protocol.
+
 Personal data is bounded to the current actor and this page. One deduplicated Accounts summary call admits at most 21
 author identities. Existing viewer-reaction and reaction-count readers receive at most 22 targets (thread, opening,
 and 20 replies); the opening's post reaction remains distinct from the thread reaction. Watch state uses the native

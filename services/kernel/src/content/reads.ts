@@ -49,7 +49,7 @@ import { DurableInitiatorUnavailableError } from '../access/contract/index.ts';
 import type { DurableOperationAnchor, InitiatorRestorer } from '../access/content-adapter.ts';
 import { AccessUnavailableError } from '../access/unavailable.ts';
 import { CommandUnavailableError } from '../command/command.ts';
-import { withConnection } from '../database/pool.ts';
+import { hasQueryAccounting, withConnection } from '../database/pool.ts';
 import { withReadConnection } from './read-connection.ts';
 import { readPartition, readPartitions, type Partition } from '../partition/partition.ts';
 import { readContentAnchors } from './partition-anchors.ts';
@@ -117,6 +117,12 @@ export type RealmDisclosureScope = {
 };
 const realmDisclosure = new AsyncLocalStorage<RealmDisclosureScope>();
 const threadReadAdmission = new AsyncLocalStorage<() => Promise<void>>();
+const readingPagePlans = new AsyncLocalStorage<boolean>();
+
+/** Reuse only the wire statement on each physical connection. Do not retain clients or results. */
+export function withReadingPagePlans<T>(pool: Pool, run: () => Promise<T>): Promise<T> {
+  return readingPagePlans.run(!hasQueryAccounting(pool), run);
+}
 
 /** Server-owned work between initial and final disclosure, without changing the published reader port. */
 export function withThreadReadAdmission<T>(beforeFinal: () => Promise<void>, read: () => Promise<T>): Promise<T> {
@@ -410,10 +416,11 @@ async function batchRows(
     include_body: includeBody,
     query,
   };
-  const result = await client.query<Row>(
-    statement.sql,
-    statement.params.map((name) => parameters[name as keyof typeof parameters]),
-  );
+  const values = statement.params.map((name) => parameters[name as keyof typeof parameters]);
+  const result =
+    readingPagePlans.getStore() && !realmSubjectReadRoot(client)
+      ? await client.query<Row>({ name: `content_reading_${kind}_batch_v1`, text: statement.sql, values })
+      : await client.query<Row>(statement.sql, values);
   return result.rows;
 }
 
@@ -569,6 +576,12 @@ export async function prepareBoardPageDecisions(
   }
 }
 
+function readChainRows(client: AccessClient, values: unknown[]) {
+  return readingPagePlans.getStore() && !realmSubjectReadRoot(client)
+    ? client.query<Row>({ name: 'content_reading_chain_v1', text: read.sql, values })
+    : client.query<Row>(read.sql, values);
+}
+
 async function point(
   client: AccessClient,
   kind: Kind,
@@ -579,7 +592,7 @@ async function point(
 ): Promise<Row | null> {
   const parameters = { route: route(id), id, kind, thread_id: threadId, include_body: bytes };
   const values = read.params.map((name) => parameters[name as keyof typeof parameters]);
-  const dispatch = () => client.query<Row>(read.sql, values);
+  const dispatch = () => readChainRows(client, values);
   // Access's native eligibility producer already accounts its own verification.
   const { rows } =
     nativeEligibility || !realmSubjectReadRoot(client)
@@ -610,8 +623,8 @@ async function chain(
       thread_id: threadId,
       include_body: false,
     };
-    const { rows } = await client.query<Row>(
-      read.sql,
+    const { rows } = await readChainRows(
+      client,
       read.params.map((name) => parameters[name as keyof typeof parameters]),
     );
     thread = rows.find((row) => row.kind === 'thread' && row.id === threadId) ?? null;
