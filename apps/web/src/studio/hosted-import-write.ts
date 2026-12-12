@@ -3,6 +3,8 @@ import type { StudioFailure, StudioResult } from './contract';
 import {
   hostedChapterFor,
   hostedOpeningVisibility,
+  sameHostedTarget,
+  type HostedDocumentTarget,
   type HostedCommandReceipt,
   type HostedOwnedBook,
   type HostedOwnerBook,
@@ -14,7 +16,9 @@ import { hostedOccurrenceId } from './hosted-structure';
 
 export type HostedImportDraft = Readonly<{ title: string; document: DocumentSnapshot }>;
 export type HostedImportAddress = Readonly<{ catalogueId: string; expectedViewer: HostedOwnerViewer }>;
+export type HostedImportRead = HostedImportAddress & Readonly<{ resume?: HostedDocumentTarget }>;
 export type HostedImportDestination = Readonly<{
+  pinned?: Readonly<{ target: HostedDocumentTarget; title: string }>;
   headRevisionId: string;
   /** Only an explicit discussion origin has a destination board. */
   placeId: string | null;
@@ -34,7 +38,7 @@ export type HostedImportPlace = HostedImportAddress &
     idempotencyKey: string;
   }>;
 export type HostedImportTransport = {
-  destination(address: HostedImportAddress, signal: AbortSignal): Promise<StudioResult<HostedImportDestination>>;
+  destination(address: HostedImportRead, signal: AbortSignal): Promise<StudioResult<HostedImportDestination>>;
   create(request: HostedImportCreate, signal: AbortSignal, csrf: string): Promise<StudioResult<HostedTarget>>;
   place(request: HostedImportPlace, signal: AbortSignal, csrf: string): Promise<StudioResult<HostedCommandReceipt>>;
 };
@@ -188,7 +192,9 @@ export class HostedImportVisit {
     try {
       if (!intent.destination || refresh) {
         this.update({ kind: 'preparing', ...progress() });
-        const destination = await transport.destination(this.address, signal);
+        const saved = refresh ? intent.pending?.target : undefined;
+        const resume = saved && 'documentId' in saved ? saved : null;
+        const destination = await transport.destination(resume ? { ...this.address, resume } : this.address, signal);
         if (!current()) return;
         if (!destination.ok) return fail(destination.error);
         if ((destination.value.placeId === null) !== (this.options.owner.item.threadId === null)) return this.dispose();
@@ -196,8 +202,17 @@ export class HostedImportVisit {
           return fail({ kind: 'stale', message: 'This Book changed. Review the current draft before continuing.' });
         intent.destination ??= destination.value;
         intent.head = destination.value.headRevisionId;
-        // A definitive precondition failure had no placement effect. Keep its exact created chapter.
-        if (refresh && intent.pending) delete intent.pending.placement;
+        if (destination.value.pinned) {
+          // The author may have placed this saved draft separately while the outline was stale.
+          const { target, title } = destination.value.pinned;
+          if (!resume || !sameHostedTarget(resume, target) || title !== intent.chapters[intent.next]!.title)
+            return fail({ kind: 'invalid', message: 'Review the chapter already in the outline.' });
+          intent.next += 1;
+          delete intent.pending;
+        } else if (refresh && intent.pending) {
+          // Only a definitive append precondition failure can retire the old placement key.
+          delete intent.pending.placement;
+        }
         refresh = false;
       }
       while (intent.next < intent.chapters.length && current()) {

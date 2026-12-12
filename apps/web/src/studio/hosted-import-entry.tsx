@@ -102,6 +102,9 @@ function HostedBookImportVisit({
   locale: Locale;
 }) {
   const copy = hostedImportCopy[locale];
+  // The parent keys this visit by Book, account, epoch and reader source. A loader refresh
+  // can replace the owner object without ending the visit or its pending command.
+  const [initialOwner] = useState(owner);
   const [origin] = useState(() => source.read());
   const isCurrent = () => {
     const now = source.read();
@@ -122,7 +125,12 @@ function HostedBookImportVisit({
   const preview = useRef<AbortController | null>(null);
   const id = useId();
   useEffect(() => {
-    const next = new HostedImportVisit({ owner, csrfToken, isCurrent, transport: hostedImportTransport });
+    const next = new HostedImportVisit({
+      owner: initialOwner,
+      csrfToken,
+      isCurrent,
+      transport: hostedImportTransport,
+    });
     visit.current = next;
     setWriter(next);
     const stop = source.subscribe(() => {
@@ -137,7 +145,7 @@ function HostedBookImportVisit({
       next.dispose();
       if (visit.current === next) visit.current = null;
     };
-  }, [owner, source, csrfToken, origin]);
+  }, [initialOwner, source, csrfToken, origin]);
 
   async function inspect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -1,7 +1,9 @@
 import type { StudioResult } from './contract';
 import {
   hostedOpeningRevisionId,
+  sameHostedSource,
   sameHostedTarget,
+  type HostedOutlineWindowNative,
   type HostedDocumentTarget,
   type HostedOwnedBook,
 } from './hosted-contract';
@@ -73,5 +75,43 @@ export function manuscriptImport(author: Author, { item, viewer }: HostedOwnedBo
     return { ok: true, value: target };
   }
 
-  return { destination, create, confirm };
+  /** Only an explicit continuation after a stale append needs to reconcile a saved chapter. */
+  async function resume(
+    outline: HostedOutlineWindowNative,
+    target: HostedDocumentTarget,
+  ): Promise<StudioResult<HostedImportDestination>> {
+    const current = await destination();
+    if (!current.ok) return current;
+    const saved = await confirm(target);
+    if (!saved.ok) return saved;
+    const revision = {
+      catalogueId,
+      kind: 'structure' as const,
+      revisionId: item.headRevisionId,
+      sourceRevisionId: null,
+    };
+    const cursors = new Set<string>();
+    let cursor: string | null = null;
+    do {
+      const page = await outline.readOutlineWindow({ revision, cursor }, signal);
+      if (!page.ok) return page;
+      if (signal.aborted) return unavailable;
+      for (const row of page.value.items) {
+        if (row.kind !== 'chapter') continue;
+        if (row.availability !== 'available') return unavailable;
+        if (!sameHostedSource(row.target, target)) continue;
+        if (row.parentId !== null || !sameHostedTarget(row.target, target))
+          return { ok: false, error: { kind: 'invalid', message: 'Review the chapter already in the outline.' } };
+        return { ok: true, value: { ...current.value, pinned: { target, title: row.title } } };
+      }
+      cursor = page.value.nextCursor;
+      if (cursor !== null) {
+        if (cursors.has(cursor)) return unavailable;
+        cursors.add(cursor);
+      }
+    } while (cursor !== null);
+    return current;
+  }
+
+  return { destination, create, confirm, resume };
 }
