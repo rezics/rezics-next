@@ -194,7 +194,7 @@ test('chapter languages freeze authored bodies, select preferred keys, preserve 
   expect(children.value.items[0].target).toEqual(alternative);
   await f.native.command(
     `/v1/posts/${alternative.postId}:revokeRevisionDisclosure`,
-    { disclosureId: consent.disclosureId },
+    { disclosureId: consent.disclosureId, catalogueId, target: alternative },
     200,
   );
   expect(
