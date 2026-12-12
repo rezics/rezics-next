@@ -15,6 +15,9 @@ import { createLibraryCommandRunner } from './command-support.ts';
 import {
   HOSTED_READING_LIST_LIMIT,
   HOSTED_READING_CHANGED_EVENT,
+  hostedChapterAddress,
+  sameHostedChapter,
+  matchesHostedReadingTarget,
   type HostedReadingAddress,
   type HostedReadingListQuery,
   type HostedReadingListView,
@@ -84,19 +87,13 @@ async function authorizeOwner(
     throw new ProblemError('forbidden');
 }
 
-function storedAddress(row: HostedReadingRow): HostedReadingAddress {
-  return addressFromRow(row);
-}
-
 function exactChapter(address: HostedReadingAddress, value: HostedReadingMetadata): boolean {
   return (
     value.availability === 'available' &&
     value.kind === 'chapter' &&
     value.occurrenceId === address.occurrenceId &&
     (address.bodyLanguage === undefined || value.bodyLanguage === address.bodyLanguage) &&
-    value.target.postId === address.targetPostId &&
-    value.target.revisionId === address.targetRevisionId &&
-    value.target.sha256 === address.targetSha256
+    matchesHostedReadingTarget(address, value.target)
   );
 }
 
@@ -119,8 +116,9 @@ function admittedMetadata(address: HostedReadingAddress, value: HostedReadingMet
     title: value.title,
     ...(value.bodyLanguage === undefined ? {} : { bodyLanguage: value.bodyLanguage }),
     target: {
-      threadId: value.target.threadId,
-      postId: value.target.postId,
+      ...('documentId' in value.target
+        ? { catalogueId: value.target.catalogueId, documentId: value.target.documentId }
+        : { threadId: value.target.threadId, postId: value.target.postId }),
       revisionId: value.target.revisionId,
       sha256: value.target.sha256,
     },
@@ -277,6 +275,11 @@ async function confirmHostedReadingOwnerCurrent(
 }
 
 export function createHostedReadingReads(dependencies: HostedReadingDependencies) {
+  async function readMetadata(owner: AccountActor, address: HostedReadingAddress, deadline: number) {
+    const metadata = await dependencies.content.readMetadata(owner, hostedChapterAddress(address), deadline);
+    return admittedMetadata(address, metadata);
+  }
+
   return {
     async list(
       actor: Actor,
@@ -343,8 +346,8 @@ export function createHostedReadingReads(dependencies: HostedReadingDependencies
         shown,
         HOSTED_READING_METADATA_CONCURRENCY,
         async (row) => {
-          const address = storedAddress(row);
-          const metadata = admittedMetadata(address, await dependencies.content.readMetadata(owner, address, deadline));
+          const address = addressFromRow(row);
+          const metadata = await readMetadata(owner, address, deadline);
           return {
             subjectId: row.subject_id,
             revision: row.revision,
@@ -388,8 +391,9 @@ export function createHostedReadingReads(dependencies: HostedReadingDependencies
         await confirmHostedReadingOwnerCurrent(dependencies, owner, stored.epoch, selected, deadline, signal);
         return { state: 'none' as const, subjectId };
       }
-      const address = storedAddress(stored.row);
-      const resume = admittedResume(address, await dependencies.content.resolveExact(owner, address, deadline));
+      const address = addressFromRow(stored.row);
+      const exact = await dependencies.content.resolveExact(owner, hostedChapterAddress(address), deadline);
+      const resume = admittedResume(address, exact);
       await confirmHostedReadingOwnerCurrent(dependencies, owner, stored.epoch, selected, deadline, signal);
       return {
         state: 'saved' as const,
@@ -414,8 +418,8 @@ export function createHostedReadingReads(dependencies: HostedReadingDependencies
         await confirmHostedReadingOwnerCurrent(dependencies, owner, stored.epoch, selected, deadline, signal);
         return { state: 'none', subjectId };
       }
-      const address = storedAddress(stored.row);
-      const metadata = admittedMetadata(address, await dependencies.content.readMetadata(owner, address, deadline));
+      const address = addressFromRow(stored.row);
+      const metadata = await readMetadata(owner, address, deadline);
       await confirmHostedReadingOwnerCurrent(dependencies, owner, stored.epoch, selected, deadline, signal);
       return {
         state: 'saved',
@@ -430,20 +434,21 @@ export function createHostedReadingReads(dependencies: HostedReadingDependencies
 
 type StoredWrite = HostedReadingRow;
 
-function writeParams(route: number, accountId: string, input: HostedReadingSaveInput, address: HostedReadingAddress) {
+function writeParams(route: number, accountId: string, input: HostedReadingSaveInput) {
   return {
     route,
     account_id: accountId,
     subject_id: input.subjectId,
-    catalogue_id: address.catalogueId,
-    publication_revision_id: address.publicationRevisionId,
-    occurrence_id: address.occurrenceId,
-    body_language: address.bodyLanguage ?? null,
-    target_post_id: address.targetPostId,
-    target_revision_id: address.targetRevisionId,
-    target_sha256: address.targetSha256,
-    document_block_id: address.documentPosition?.blockId ?? null,
-    document_offset: address.documentPosition?.offset ?? null,
+    catalogue_id: input.catalogueId,
+    publication_revision_id: input.publicationRevisionId,
+    occurrence_id: input.occurrenceId,
+    body_language: input.bodyLanguage ?? null,
+    target_post_id: input.targetPostId ?? null,
+    target_document_id: input.targetDocumentId ?? null,
+    target_revision_id: input.targetRevisionId,
+    target_sha256: input.targetSha256,
+    document_block_id: input.documentPosition?.blockId ?? null,
+    document_offset: input.documentPosition?.offset ?? null,
   };
 }
 
@@ -463,27 +468,21 @@ export function createHostedReadingCommands(dependencies: HostedReadingDependenc
           input: value,
           deadline,
           async prepare() {
-            const validated = await dependencies.content.validateSelection(actor, value, deadline);
+            const validated = await dependencies.content.validateSelection(
+              actor,
+              { ...hostedChapterAddress(value), subjectId: value.subjectId },
+              deadline,
+            );
             if (!validated.ok) {
               if (validated.reason === 'not_found') throw new ProblemError('not_found');
               if (validated.reason === 'unavailable') throw new ProblemError('not_found');
               throw new ProblemError('invalid_request');
             }
-            if (
-              validated.address.catalogueId !== value.catalogueId ||
-              validated.address.publicationRevisionId !== value.publicationRevisionId ||
-              validated.address.occurrenceId !== value.occurrenceId ||
-              validated.address.bodyLanguage !== value.bodyLanguage ||
-              validated.address.targetPostId !== value.targetPostId ||
-              validated.address.targetRevisionId !== value.targetRevisionId ||
-              validated.address.targetSha256 !== value.targetSha256
-            )
-              throw new ProblemError('invalid_request');
-            return validated.address;
+            if (!sameHostedChapter(value, validated.address)) throw new ProblemError('invalid_request');
           },
         },
-        async (tx, _context, address): Promise<CommandResult<HostedReadingSaveResult>> => {
-          const params = writeParams(route, actor.accountId, value, address);
+        async (tx): Promise<CommandResult<HostedReadingSaveResult>> => {
+          const params = writeParams(route, actor.accountId, value);
           const locked = await lockCheckpointFence.run(tx, {
             route,
             account_id: actor.accountId,
@@ -510,7 +509,7 @@ export function createHostedReadingCommands(dependencies: HostedReadingDependenc
           const row = (Array.isArray(written) ? written[0] : written) as StoredWrite | undefined;
           if (!row) throw new ProblemError('conflict');
           return {
-            value: { subjectId: value.subjectId, revision: row.revision, address: storedAddress(row) },
+            value: { subjectId: value.subjectId, revision: row.revision, address: addressFromRow(row) },
             events: [
               {
                 type: HOSTED_READING_CHANGED_EVENT,
@@ -589,6 +588,15 @@ export async function readHostedReadingExportPage(
   return rows.map((row) => {
     const changedAt = row.changed_at;
     if (changedAt === null) throw new ProblemError('partition_unavailable');
-    return { ...row, changed_at: changedAt };
+    const address = addressFromRow(row);
+    const { target_post_id: _post, target_document_id: _document, body_language, ...record } = row;
+    return {
+      ...record,
+      ...('targetDocumentId' in address
+        ? { target_document_id: address.targetDocumentId }
+        : { target_post_id: address.targetPostId }),
+      bodyLanguage: body_language,
+      changed_at: changedAt,
+    };
   });
 }

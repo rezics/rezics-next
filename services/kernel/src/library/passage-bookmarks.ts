@@ -5,11 +5,20 @@ import type { Actor } from '../request/access.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import { newId, routeOf } from '../route/route.ts';
 import { createLibraryCommandRunner } from './command-support.ts';
-import type { HostedReadingAddress, HostedReadingPort } from './contract/hosted-reading.ts';
+import {
+  hostedChapterAddress,
+  sameHostedChapter,
+  matchesHostedReadingTarget,
+  type HostedReadingAddress,
+  type HostedReadingPort,
+} from './contract/hosted-reading.ts';
 import { PASSAGE_BOOKMARK_CHANGED_EVENT } from './events.ts';
 import { withHostedReadingOwnerHome, type HostedReadingDependencies } from './hosted-reading.ts';
-import { isHostedReadingBodyLanguage } from './hosted-reading-language.ts';
-import { hostedReadingUuid, parseHostedReadingPosition } from './hosted-reading-validate.ts';
+import {
+  hostedReadingUuid,
+  parseHostedReadingPosition,
+  validateHostedProgressSource,
+} from './hosted-reading-validate.ts';
 
 export const PASSAGE_BOOKMARK_LIMIT = 32;
 export const PASSAGE_BOOKMARK_NAME_LIMIT = 96;
@@ -37,25 +46,11 @@ function editionOf(edition: Edition): Edition {
 }
 
 function passageAddress(address: HostedReadingAddress): Address {
-  const edition = editionOf(address);
-  const position = parseHostedReadingPosition(address.documentPosition);
-  if (
-    !position ||
-    position.offset !== 0 ||
-    !hostedReadingUuid(address.occurrenceId) ||
-    !hostedReadingUuid(address.targetPostId) ||
-    !hostedReadingUuid(address.targetRevisionId) ||
-    !/^[0-9a-f]{64}$/.test(address.targetSha256) ||
-    (address.bodyLanguage !== undefined && !isHostedReadingBodyLanguage(address.bodyLanguage))
-  )
-    throw new ProblemError('invalid_request');
+  const { documentPosition, ...chapter } = address;
+  const position = parseHostedReadingPosition(documentPosition);
+  if (!position || position.offset !== 0) throw new ProblemError('invalid_request');
   return {
-    ...edition,
-    occurrenceId: address.occurrenceId,
-    targetPostId: address.targetPostId,
-    targetRevisionId: address.targetRevisionId,
-    targetSha256: address.targetSha256,
-    ...(address.bodyLanguage === undefined ? {} : { bodyLanguage: address.bodyLanguage }),
+    ...validateHostedProgressSource(chapter),
     documentPosition: { blockId: position.blockId, offset: 0 },
   };
 }
@@ -67,33 +62,35 @@ function bookmarkName(value: string): string {
   return name;
 }
 
-function samePassage(left: Address, right: Address): boolean {
-  return (
-    left.catalogueId === right.catalogueId &&
-    left.publicationRevisionId === right.publicationRevisionId &&
-    left.occurrenceId === right.occurrenceId &&
-    left.bodyLanguage === right.bodyLanguage &&
-    left.targetPostId === right.targetPostId &&
-    left.targetRevisionId === right.targetRevisionId &&
-    left.targetSha256 === right.targetSha256 &&
-    left.documentPosition.blockId === right.documentPosition.blockId
-  );
+export function samePassage(left: Address, right: Address): boolean {
+  return sameHostedChapter(left, right) && left.documentPosition.blockId === right.documentPosition.blockId;
+}
+
+export function checkStoredPassage(address: Address, catalogueId: string, publicationRevisionId: string): void {
+  if (address?.catalogueId !== catalogueId || address.publicationRevisionId !== publicationRevisionId)
+    throw new ProblemError('dependency_unavailable');
+  try {
+    passageAddress(address);
+  } catch (error) {
+    if (error instanceof ProblemError && error.code === 'invalid_request')
+      throw new ProblemError('dependency_unavailable');
+    throw error;
+  }
 }
 
 function coordinates(owner: Owner, edition: Edition) {
   return [routeOf(owner.accountId)!, owner.accountId, edition.catalogueId, edition.publicationRevisionId] as const;
 }
 
-async function readBookmarks(
-  client: CommandTransaction,
-  keys: ReturnType<typeof coordinates>,
-): Promise<Bookmark[]> {
+async function readBookmarks(client: CommandTransaction, keys: ReturnType<typeof coordinates>): Promise<Bookmark[]> {
   const result = await client.query<{ bookmarks: Bookmark[] }>(
     `SELECT bookmarks FROM library.passage_bookmark_set
      WHERE route=$1 AND account_id=$2 AND catalogue_id=$3 AND publication_revision_id=$4`,
     [...keys],
   );
-  return result.rows[0]?.bookmarks ?? [];
+  const bookmarks = result.rows[0]?.bookmarks ?? [];
+  for (const bookmark of bookmarks) checkStoredPassage(bookmark.address, keys[2], keys[3]);
+  return bookmarks;
 }
 
 function changed(owner: Owner): CommandResult<{ state: 'ready' }> {
@@ -103,15 +100,18 @@ function changed(owner: Owner): CommandResult<{ state: 'ready' }> {
   };
 }
 
-export async function requireReleasedBlock(content: HostedReadingPort, owner: Owner, address: Address, deadline: number) {
-  const exact = await content.resolveExact(owner, address, deadline);
+export async function requireReleasedBlock(
+  content: HostedReadingPort,
+  owner: Owner,
+  address: Address,
+  deadline: number,
+) {
+  const exact = await content.resolveExact(owner, hostedChapterAddress(address), deadline);
   if (
     exact.availability !== 'available' ||
     exact.occurrenceId !== address.occurrenceId ||
     (address.bodyLanguage !== undefined && exact.bodyLanguage !== address.bodyLanguage) ||
-    exact.target.postId !== address.targetPostId ||
-    exact.target.revisionId !== address.targetRevisionId ||
-    exact.target.sha256 !== address.targetSha256 ||
+    !matchesHostedReadingTarget(address, exact.target) ||
     exact.document.sha256 !== address.targetSha256
   )
     throw new ProblemError('not_found');
@@ -182,7 +182,8 @@ export function createPassageBookmarks(dependencies: Dependencies) {
         async (tx, _context, prepared): Promise<CommandResult<SaveResult>> => {
           if (!prepared.ok) throw prepared.error;
           const rows = await readBookmarks(tx, keys);
-          if (rows.some((bookmark) => samePassage(bookmark.address, address))) return noEffect({ state: 'ready' as const });
+          if (rows.some((bookmark) => samePassage(bookmark.address, address)))
+            return noEffect({ state: 'ready' as const });
           if (rows.length >= PASSAGE_BOOKMARK_LIMIT) return noEffect({ state: 'limit' as const });
           const bookmarks: Bookmark[] = [{ id: newId(keys[0]), name, address }, ...rows];
           // The Library command's serializable transaction retries a conflicting set write.
