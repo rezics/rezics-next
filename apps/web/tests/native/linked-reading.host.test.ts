@@ -17,7 +17,9 @@ import {
 } from './linked-reading-fixture.ts';
 
 const lifecycle = new NativeTestLifecycle('linked Character and discussion');
-const matrix = process.env.NATIVE_WEB_CONTENT_MATRIX === '1';
+const contentMatrix = process.env.NATIVE_WEB_CONTENT_MATRIX === '1';
+const characterOnly = !contentMatrix && process.env.NATIVE_WEB_CHARACTER_MATRIX === '1';
+const matrix = contentMatrix || characterOnly;
 const network = { offline: false, latency: 40, downloadThroughput: 10_000_000 / 8, uploadThroughput: 2_000_000 / 8 };
 const views = [
   { device: 'desktop', member: false },
@@ -98,6 +100,7 @@ async function diagnostics(page: Page) {
   return page.evaluate(() => {
     const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
     const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+    const scripts = resources.filter((entry) => /\.m?js$/.test(new URL(entry.name).pathname));
     const tasks = performance.getEntriesByName('reading-task');
     const focus = document.activeElement;
     return {
@@ -106,9 +109,14 @@ async function diagnostics(page: Page) {
       hydration: performance.getEntriesByName('reading-hydration')[0]?.startTime,
       html: navigation?.encodedBodySize,
       resources: resources.length,
+      scriptCount: scripts.length,
+      scriptBytes: scripts.reduce((n, r) => n + r.encodedBodySize, 0),
+      scriptTransfer: scripts.reduce((n, r) => n + r.transferSize, 0),
       transfer: resources.reduce((n, r) => n + r.transferSize, navigation?.transferSize ?? 0),
       elements: document.getElementsByTagName('*').length,
-      posts: document.querySelectorAll('[id^="post-"]').length,
+      posts: document.querySelectorAll('[data-slot="post-reading-frame"]').length,
+      contextNavigation: !!document.querySelector('[data-slot="page-context"]'),
+      disclosure: document.querySelector<HTMLDetailsElement>('[data-slot="reading-overview-tools"]')?.open,
       longTasks: tasks.length,
       longestTask: Math.max(0, ...tasks.map((t) => t.duration)),
       focus: focus?.tagName,
@@ -144,6 +152,7 @@ async function timed(
   } finally {
     const elapsed = performance.now() - start;
     const requests = (await stack.sampleKernelRequests()).slice(requestStart).filter((r) => !r.fixtureRequest);
+    const refused = requests.filter((request) => (request.responseStatus ?? 0) >= 400);
     const document = await diagnostics(page).catch(() => null);
     console.info(
       'linked-reading-step',
@@ -157,9 +166,9 @@ async function timed(
         threadReads: requests.filter((r) => r.method === 'GET' && /^\/v1\/threads\/[^/?]+(?:\?|$)/.test(r.url)).length,
         locations: requests.filter((r) => r.url.split('?')[0]?.endsWith('/location')).length,
         readingPages: requests.filter((r) => r.url.split('?')[0]?.endsWith('/reading-page')).length,
-        failures: requests.filter((r) => (r.responseStatus ?? 0) >= 400).map((r) => r.responseStatus),
-        ...(!ok && {
-          paths: requests.slice(0, 30).map((r) => ({
+        failures: refused.map((r) => r.responseStatus),
+        ...((!ok || refused.length > 0) && {
+          paths: (ok ? refused : requests).slice(0, 30).map((r) => ({
             method: r.method,
             route: r.url
               .split('?')[0]!
@@ -180,8 +189,9 @@ nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 300_000, async () => {
       network,
       views,
       visits: matrix ? 2 : 1,
-      windows: matrix ? 2 : 1,
-      following: true,
+      windows: characterOnly ? 0 : matrix ? 2 : 1,
+      following: !characterOnly,
+      voting: !characterOnly,
       secondRealm: true,
     }),
   );
@@ -201,8 +211,8 @@ nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 300_000, async () => {
     await guest.close();
   }
   fixture = await prepareLinkedReading(stack, catalogue);
-  windows = [await seedReplyWindow(stack, fixture.thread, 0)];
-  if (matrix) windows.push(await seedReplyWindow(stack, fixture.thread, 60));
+  windows = characterOnly ? [] : [await seedReplyWindow(stack, fixture.thread, 0)];
+  if (contentMatrix) windows.push(await seedReplyWindow(stack, fixture.thread, 60));
 });
 nativeAfterAll(lifecycle, 180_000);
 
@@ -211,16 +221,34 @@ async function openView(page: Page, id: string, name: string) {
   // Use the Character's own sources action and the ordinary Subject tabs for related views.
   const link =
     name === 'sources'
-      ? page.getByRole('link', { name: 'Explain selected facts and sources', exact: true, includeHidden: true })
+      ? page
+          .locator(`a[href*="/subjects/${id}/"][href*="/sources"]`)
+          .filter({ hasText: 'Explain selected facts and sources' })
       : page.locator(`[data-slot="view-tabs"] a[href*="/subjects/${id}/"][data-view="${name}"]`);
   const shown = link.filter({ visible: true }).first();
-  if (!(await shown.isVisible())) {
-    const overflow = page.locator('details:not([open])').filter({ has: link, visible: true });
-    if (await overflow.count()) await overflow.first().locator(':scope > summary').click();
+  const disclosure = page.locator('details:not([open])').filter({ has: link, visible: true }).first();
+  const closed = !(await shown.isVisible()) && (await disclosure.count()) > 0;
+  const original = closed ? await disclosure.elementHandle() : null;
+  try {
+    if (closed) await disclosure.locator(':scope > summary').click();
+    // A phone's sticky toolbar can cover links at either edge after opening an overflow disclosure.
+    await shown.evaluate((node) => node.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }));
+    await shown.click();
+  } catch (error) {
+    console.info(
+      'linked-reading-view',
+      JSON.stringify({
+        name,
+        closed,
+        present: await link.count(),
+        visible: await shown.isVisible(),
+        retained: await original?.evaluate((node) => node.isConnected).catch(() => false),
+      }),
+    );
+    throw error;
+  } finally {
+    await original?.dispose();
   }
-  // A phone's sticky toolbar can cover links at either edge after opening an overflow disclosure.
-  await shown.evaluate((node) => node.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }));
-  await shown.click();
   await page.waitForURL((url) => url.pathname.endsWith('/' + name));
 }
 
@@ -308,6 +336,10 @@ async function selectedCharacter(
     expect(await nav.count()).toBe(0);
     return;
   }
+  // The reading overview keeps Context controls and Sources in its native Details disclosure.
+  const closed = page.locator('details[data-slot="reading-overview-tools"]:not([open])').filter({ has: nav });
+  if (await closed.count()) await closed.locator(':scope > summary').click();
+  await visible(nav);
   const selected = status === 'active';
   await visible(nav.getByText(selected ? `Reading in ${selection.title}` : 'Reading Global', { exact: true }));
   const realmLink = nav.locator(`a[href="/en/realms/${selection.realmId}"]`);
@@ -374,7 +406,9 @@ async function readReply(page: Page, view: View, visit: number, window: ReplyWin
 
 // One lifecycle owns the native services. Keep unrelated attempts observable even when a previous route fails.
 nativeTest(
-  'the same Character, thread and vote survive public and member navigation',
+  characterOnly
+    ? 'the same Character retains both community readings until one Realm withdraws'
+    : 'the same Character, thread and vote survive public and member navigation',
   matrix ? 2_400_000 : 900_000,
   async () => {
     const failures: string[] = [];
@@ -426,7 +460,7 @@ nativeTest(
           readReply(page, view, visit, window, index),
         );
       }
-      if (view.member) {
+      if (!characterOnly && view.member) {
         await withPages(
           view,
           'R ' + name,
@@ -443,20 +477,21 @@ nativeTest(
       }
     }
     // Populate the private feed after all public and discussion timings.
-    await attempt('F1 inbox', async () => {
-      const published = await prepareFollowing(stack, fixture);
-      for (const view of views.filter(({ member }) => member)) {
-        await withPages(view, 'F1 ' + view.device, async (page, visit) => {
-          const trial = { ...view, journey: 'F1', visit };
-          const step = (name: string, run: () => Promise<void>) => timed(page, trial, name, run);
-          await step('open-home', async () => {
-            await open(page, '/en');
-            await ready(page, true);
+    if (!characterOnly)
+      await attempt('F1 inbox', async () => {
+        const published = await prepareFollowing(stack, fixture);
+        for (const view of views.filter(({ member }) => member)) {
+          await withPages(view, 'F1 ' + view.device, async (page, visit) => {
+            const trial = { ...view, journey: 'F1', visit };
+            const step = (name: string, run: () => Promise<void>) => timed(page, trial, name, run);
+            await step('open-home', async () => {
+              await open(page, '/en');
+              await ready(page, true);
+            });
+            await followAndReturn(stack, page, published, view.device, visit, step);
           });
-          await followAndReturn(stack, page, published, view.device, visit, step);
-        });
-      }
-    });
+        }
+      });
     // Keep changes to the selected Realm out of the matched thread and feed timings.
     await attempt('W1 two Realms', async () => {
       for (const actor of ['governor', 'editor']) await stack.authPersona(actor, 'renew');
@@ -470,15 +505,21 @@ nativeTest(
         }
         for (const view of views) {
           const name = 'W1 contexts ' + view.device + (view.member ? ' member' : ' guest');
-          await withPages(view, name, async (page) => {
-            const trial = { ...view, journey: 'W1-context', visit: withdrawn ? 2 : 1 };
-            const check = (action: string, run: () => Promise<void>) =>
-              attempt(name + ' ' + action, () => timed(page, trial, action, run));
-            await check(withdrawn ? 'fallback' : 'original', () =>
-              selectedCharacter(page, view, withdrawn ? 'withdrawn' : 'active', fixture.adoption));
-            await check(withdrawn ? 'retained' : 'second', () => selectedCharacter(page, view, 'active', second));
-            if (withdrawn) await check('global', () => selectedCharacter(page, view, 'global'));
-          }, 1);
+          await withPages(
+            view,
+            name,
+            async (page) => {
+              const trial = { ...view, journey: 'W1-context', visit: withdrawn ? 2 : 1 };
+              const check = (action: string, run: () => Promise<void>) =>
+                attempt(name + ' ' + action, () => timed(page, trial, action, run));
+              await check(withdrawn ? 'fallback' : 'original', () =>
+                selectedCharacter(page, view, withdrawn ? 'withdrawn' : 'active', fixture.adoption),
+              );
+              await check(withdrawn ? 'retained' : 'second', () => selectedCharacter(page, view, 'active', second));
+              if (withdrawn) await check('global', () => selectedCharacter(page, view, 'global'));
+            },
+            1,
+          );
         }
       }
     });
