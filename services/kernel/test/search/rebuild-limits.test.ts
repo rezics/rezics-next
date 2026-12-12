@@ -1,30 +1,16 @@
 import { afterAll, expect, test } from 'bun:test';
-import { createPool } from '../../src/database/pool.ts';
 import { MAX_SUBJECT_GENERATIONS, RebuildError, rebuildSubjects } from '../../src/search/generations.ts';
 import { createSubjectIndex, subjectAlias, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
-import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { createFakeSource } from './support/fake-source.ts';
+import { createGenerationFixture } from './support/indexing.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-const searchUrl = process.env.OPENSEARCH_URL;
-if (!databaseUrl || !searchUrl)
-  throw new Error('DATABASE_URL and OPENSEARCH_URL must name the check database and node');
-const pool = createPool(databaseUrl);
-const search = createOpenSearch(searchUrl);
+const { pool, search, freshPrefix, close } = createGenerationFixture();
 const kernelDirectory = new URL('../..', import.meta.url).pathname;
-const prefixes: string[] = [];
-afterAll(async () => {
-  for (const prefix of prefixes) {
-    const { generations } = await subjectGenerations(search, prefix);
-    for (const generation of generations) await search.request('DELETE', `/${subjectIndexName(prefix, generation)}`);
-  }
-  await pool.end();
-});
+afterAll(close);
 
 /** A prefix holding the given generations with the alias on `active`. */
 async function deployment(generations: number[], active: number): Promise<string> {
-  const prefix = `test-${crypto.randomUUID().slice(0, 8)}-`;
-  prefixes.push(prefix);
+  const prefix = freshPrefix();
   for (const generation of generations) await createSubjectIndex(search, prefix, generation);
   await search.request('POST', '/_aliases', {
     actions: [{ add: { index: subjectIndexName(prefix, active), alias: subjectAlias(prefix) } }],
