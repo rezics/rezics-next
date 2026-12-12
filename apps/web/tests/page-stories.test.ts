@@ -398,6 +398,49 @@ test(
 );
 
 test(
+  'two Studio previews keep their own menu language without changing the site preference',
+  async () => {
+    const origin = await sharedStorybook();
+    const context = await (
+      await sharedBrowser()
+    ).newContext({
+      viewport: { width: 390, height: 844 },
+      reducedMotion: 'reduce',
+    });
+    try {
+      await context.addCookies([{ name: 'rezics_locale', value: 'fr', url: origin }]);
+      const zh = await context.newPage();
+      const en = await context.newPage();
+      const id = 'pages-studio-entry--overview';
+      await (
+        await installPageStory(zh)
+      )(storyUrl(origin, id, 'zh-Hant'));
+      await (
+        await installPageStory(en)
+      )(storyUrl(origin, id, 'en'));
+      for (const [page, locale, overview, drafts] of [
+        [zh, 'zh-Hant', '總覽', '草稿'],
+        [en, 'en', 'Overview', 'Drafts'],
+      ] as const) {
+        await page.bringToFront();
+        await page.getByRole('button', { name: `Studio · ${overview}`, exact: true }).click();
+        const nav = page.getByRole('dialog').getByRole('region', { name: 'Studio', exact: true });
+        const destination = nav.getByRole('link', { name: drafts, exact: true });
+        expect(await destination.getAttribute('href')).toContain(`/${locale}/studio?section=drafts`);
+        await destination.click();
+        await page.getByRole('heading', { level: 1, name: drafts, exact: true }).waitFor();
+        await page.getByRole('button', { name: `Studio · ${drafts}`, exact: true }).waitFor();
+      }
+      const cookies = await context.cookies(origin);
+      expect(cookies.find(({ name }) => name === 'rezics_locale')?.value).toBe('fr');
+    } finally {
+      await context.close();
+    }
+  },
+  timeout,
+);
+
+test(
   'the signed-in Dream of the Red Chamber Storybook preview renders',
   async () => {
     const { origin, custody } = await storybook(true);

@@ -22,7 +22,7 @@ export function KnowledgeDetails({
     <details className="min-w-0 border-t border-border">
       <NativeDisclosureSummary
         className={knowledgeSummary}
-        onClick={(event) => {
+        onClickCapture={(event) => {
           if (locked && event.currentTarget.closest('details')?.open) event.preventDefault();
         }}
       >

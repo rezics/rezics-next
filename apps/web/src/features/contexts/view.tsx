@@ -366,6 +366,7 @@ export function ContextDirectoryView({
           action={directoryHref(locale)}
           method="get"
           role="search"
+          aria-label={m.ctxw_search({}, o)}
           className="flex w-full min-w-0 max-w-md flex-wrap items-end gap-2 sm:flex-1"
         >
           <Field className="min-w-0 flex-1 basis-36">
@@ -523,6 +524,7 @@ export function ContextCreateView({
   const locked = intent.busy || !!intent.pending || preparing;
   const created = intent.result?.kind === 'confirmed' ? intent.result : null;
   const createdContext = created?.created ?? (created?.current.kind === 'ready' ? created.current.value.context : null);
+  const createdName = createdContext && pickText(createdContext.labels, locale);
   const snapshot = inventory?.kind === 'ready' ? inventory.snapshot : null;
   const capturedLabels =
     createdContext?.settings &&
@@ -628,12 +630,26 @@ export function ContextCreateView({
     <article className={width}>
       <header className="space-y-2">
         <ContextReturnLink locale={locale} />
-        <PageHeading>{m.ctxw_create({}, o)}</PageHeading>
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.ctxw_create_help({}, o)}</p>
+        <PageHeading lang={createdName?.lang ?? undefined} dir="auto">
+          {createdName?.text || m.ctxw_create({}, o)}
+        </PageHeading>
+        {!created ? (
+          <>
+            <CreationPermission actions={actions} locale={locale} />
+            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.ctxw_create_help({}, o)}</p>
+          </>
+        ) : null}
       </header>
       <MutationFeedback intent={intent} locale={locale} />
       {created ? (
         <div className="space-y-5">
+          <ShellPathLink
+            className={cn(buttonVariants(), actionClassName)}
+            path={`/my/contexts/${encodeURIComponent(created.id)}`}
+            href={detailHref(locale, created.id)}
+          >
+            {m.ctxw_open({}, o)}
+          </ShellPathLink>
           {createdContext ? (
             <CapturedSettings
               locale={locale}
@@ -650,9 +666,6 @@ export function ContextCreateView({
               mismatch={!!preview.current && !capturedMatches(preview.current, createdContext)}
             />
           ) : null}
-          <a className={cn(buttonVariants(), actionClassName)} href={detailHref(locale, created.id)}>
-            {m.ctxw_open({}, o)}
-          </a>
         </div>
       ) : (
         <form
@@ -710,7 +723,6 @@ export function ContextCreateView({
                 changed={changed}
               />
             ) : null}
-            <CreationPermission actions={actions} locale={locale} />
             <div className="flex flex-wrap gap-2">
               <Button
                 className={actionClassName}

@@ -1,7 +1,8 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FocusEvent as ReactFocusEvent, KeyboardEvent, MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -141,7 +142,7 @@ function DraftQueueRow({
   pending: boolean;
   onInspect: () => void;
 }) {
-  const studio = entry.kind === 'discussion' && entry.documentKind === 'opening';
+  const studio = entry.kind === 'discussion' && entry.documentKind === 'opening' && entry.id === entry.firstPostId;
   return (
     <li className="grid min-w-0 items-center gap-3 py-5 wrap-anywhere md:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)] md:gap-6">
       <div className="min-w-0 space-y-1.5">
@@ -171,23 +172,17 @@ function DraftQueueRow({
         >
           {m.own_drafts_inspect({}, { locale })}
         </Button>
-        {studio && canInspect ? (
-          <Button
-            nativeButton={false}
-            variant="ghost"
-            className={control}
+        {studio && canInspect && !pending ? (
+          <a
+            className={cn(buttonVariants({ variant: 'ghost' }), control)}
             aria-describedby={`${openerId}-title`}
-            render={
-              <a
-                href={localizeHref(
-                  `/studio?postId=${encodeURIComponent(entry.id)}${coordinate === null ? '' : `&draftCursor=${encodeURIComponent(coordinate)}`}`,
-                  { locale },
-                )}
-              />
-            }
+            href={localizeHref(
+              `/studio?postId=${encodeURIComponent(entry.id)}${coordinate === null ? '' : `&draftCursor=${encodeURIComponent(coordinate)}`}`,
+              { locale },
+            )}
           >
             {m.own_drafts_open_studio({}, { locale })}
-          </Button>
+          </a>
         ) : null}
       </div>
     </li>

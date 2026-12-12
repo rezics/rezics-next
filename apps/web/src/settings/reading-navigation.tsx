@@ -35,6 +35,7 @@ export class SettingsNavigationDrafts {
   private resolve: ((stay: boolean) => void) | null = null;
   private departureCommit: (() => void) | null = null;
   private active = true;
+  private signingOut = false;
   snapshot = () => this.revision;
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -47,6 +48,18 @@ export class SettingsNavigationDrafts {
       ? new Set([...this.drafts].filter((draft) => draft.needsDecision()).map((draft) => draft.kind))
       : new Set<DraftKind>();
   needsDecision = () => this.kinds().size > 0;
+  // Allow only the native sign-out departure. Keep all draft decisions live if the page stays open.
+  beginSignOut = () => {
+    this.signingOut = true;
+  };
+  cancelSignOut = () => {
+    this.signingOut = false;
+  };
+  warnOnUnload = () => {
+    if (!this.signingOut) return this.needsDecision();
+    this.cancelSignOut();
+    return false;
+  };
   get blocked() {
     return this.resolve !== null;
   }
@@ -114,6 +127,7 @@ export class SettingsNavigationDrafts {
     this.refresh();
   };
   deactivate = () => {
+    this.cancelSignOut();
     this.active = false;
     this.settle(false, false);
   };
@@ -169,19 +183,23 @@ export function SettingsNavigationProvider({ children }: { children: ReactNode }
     [navigation],
   );
   // Own the resolver synchronously: teardown can release even between shouldBlockFn and the router's await.
-  useBlocker({ shouldBlockFn, withResolver: false, enableBeforeUnload: navigation.needsDecision });
+  useBlocker({ shouldBlockFn, withResolver: false, enableBeforeUnload: navigation.warnOnUnload });
   useLayoutEffect(() => {
     navigation.activate();
-    // Native sign-out must never wait for a draft decision or a beforeunload prompt.
+    // The shell uses an ordinary POST. The Account card submits directly after checking its live credential.
     const signingOut = (event: SubmitEvent) => {
       const form = event.target;
       if (event.defaultPrevented || !(form instanceof HTMLFormElement) || form.method.toLowerCase() !== 'post') return;
       const action = new URL(form.action);
-      if (action.origin === window.location.origin && action.pathname === '/auth/sign-out') navigation.deactivate();
+      if (action.origin === window.location.origin && action.pathname === '/auth/sign-out') navigation.beginSignOut();
     };
     document.addEventListener('submit', signingOut);
+    document.addEventListener('pointerdown', navigation.cancelSignOut, true);
+    document.addEventListener('keydown', navigation.cancelSignOut, true);
     return () => {
       document.removeEventListener('submit', signingOut);
+      document.removeEventListener('pointerdown', navigation.cancelSignOut, true);
+      document.removeEventListener('keydown', navigation.cancelSignOut, true);
       navigation.deactivate();
     };
   }, [navigation]);

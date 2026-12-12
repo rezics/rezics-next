@@ -17,9 +17,11 @@ Closing the collaborator list clears its account selection and returns focus to 
 change must be resolved first. Rename, trash, backup and restore live under Manage notebook. Structure commands and
 history remain a separate disclosure.
 
-An admitted document provides a notebook return link in the main canvas even with navigation collapsed. Only an
-admitted outline takes the shell's workspace rail or phone menu. The document and its departure guard live above
-that host. Opening a branch reads at most twenty placements, with no body prefetch or guessed child count.
+An admitted document provides a notebook return link in the main canvas even with navigation collapsed. Directory
+and notebook links match their exact routes. Keyboard return to an outline marks the selected document as current
+and restores focus to the original placement after the page is admitted again. Only an admitted outline takes
+the shell's workspace rail or phone menu. The document and its departure guard live above that host.
+Opening a branch reads at most twenty placements, with no body prefetch or guessed child count.
 An outline refusal leaves the independently admitted draft intact. Read-only collaborators see the body and role.
 Writers see the editable title, draft status, preview and save. Local preview uses the current draft, keeps the
 editor mounted and makes no revision or publication decision. Pending editor changes and unresolved references
@@ -222,8 +224,10 @@ again before exposing editing. Creation keeps its acknowledgement visible while 
 reads the new private head. Returning to the notebook rereads its outline with the existing navigation flow.
 
 Unsaved edits and other pending authoring operations prevent lifecycle review. Confirmation locks editing and
-other mutations. Pending or uncertain lifecycle commands join the existing departure protection; cancelling an
-unsubmitted review does not discard a draft. Refresh cannot interrupt a reviewed or unresolved command.
+other mutations. Document actions stay open through confirmation and unresolved commands so the writer can
+cancel a review or retry the exact request. During subtree recovery the restore receipt can still name the action,
+but only refresh is available. Pending or uncertain lifecycle commands join the existing departure protection.
+Cancelling an unsubmitted review keeps the draft. Refresh cannot interrupt a reviewed or unresolved command.
 
 Focused lifecycle wire and mounted acceptance tests cover subtree trash, reload with durable progress, explicit
 refresh, large decimal counts, fresh-head reopening without republication, unsaved edits, exact retries, conflicts,

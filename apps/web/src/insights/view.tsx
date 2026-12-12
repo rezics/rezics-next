@@ -4,6 +4,7 @@ import { ChevronRightIcon, RefreshCwIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
+import { WorkspaceSectionButton } from '../shell/workspace-section';
 import type { Days, RealmActivity } from './activity';
 import { Comparison } from './comparison';
 import type { Inventory, Result, Scope, Version } from './contract';
@@ -162,7 +163,12 @@ export function InsightsView({ scope, result, busy, days, onDays, onRead }: Prop
             </Button>
           )}
         </div>
-        <PageHeading>{title}</PageHeading>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <PageHeading>{title}</PageHeading>
+          {ready && (
+            <WorkspaceSectionButton compact label={realm ? m.rw_realm_manage() : m.studio_title()} current={title} />
+          )}
+        </div>
         {activity && (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <p className="min-w-0 text-lg font-medium">

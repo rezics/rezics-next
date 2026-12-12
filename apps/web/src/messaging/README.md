@@ -29,7 +29,8 @@ in the Kernel contract.
 ## Choosing and returning to a conversation
 
 Messages and the notification Inbox are independent destinations. A wide workspace keeps the selected link beside
-the reader. In a narrow workspace, Messages returns to the same loaded list and focuses the originating link or,
+the reader. The focusable reader group uses the admitted conversation title. Only the scrollable message
+list is a Message history region. In a narrow workspace, Messages returns to the same loaded list and focuses the originating link or,
 if it disappeared, the list heading. Opening the directory never chooses a reader or advances a read marker.
 The [December 12 desktop review](../../../../ref/web/reference-structure.md#outside-references) found that GitHub
 Discussions keeps the selection visible alongside its results. Here that association applies to the selected
