@@ -316,7 +316,10 @@ Remaining exception: simple creation has no unsent body command. Shell owns the 
 handoff for Menu dismissal. Real first-save, dirty switch/cancel, preview/history, original native authoring, keyboard and phone/desktop acceptance at the original
 URLs remain separate verifier work, as do compiler, tests, build and browser/capture execution.
 
-The document toolbar offers Save and one action that changes between Preview and Write. Version history is a
+The sticky toolbar identifies the selected document, reports save progress and offers Save, Preview or Write,
+and the current history toggle. Return to documents hides the unsent composer. New draft reopens the same form.
+During creation, the submitted title, destination and replay action stay together in the form. The workspace
+retains recovery when the form is hidden. Version history is a
 secondary disclosure opened only by an explicit action; it temporarily occupies the canvas and closes back to the
 same writing canvas. Opening history requests its first bounded metadata page only when none is retained. Reopening
 keeps the admitted page, inspected version and copy confirmation; explicit First/Previous/Next and retry keep their
@@ -334,7 +337,7 @@ orients to the history heading; pointer opening keeps the initiating control. Dr
 save/discard/keep-editing guard and current command permissions. The supplied rich working preview and first-save
 composer retain their existing snapshot and native command owners.
 
-Draft maintenance, exact saved provenance, workspace help and publication remain secondary. Unsaved text and discard
+Draft maintenance, exact saved provenance and publication remain secondary. Unsaved text and discard
 confirmation keep draft actions visible; active publication review and acknowledgement keep publication visible.
 Unknown commands and exact retry remain visible outside disclosures. Book-start recovery stays outside both disabled
 fieldsets so its frozen same-intent retry remains actionable. Missing titles keep localized untitled/unavailable
@@ -971,8 +974,10 @@ outline is read-only. Closing the disclosure destroys its visit. History never e
 release selection, review or publication commands; the current draft remains usable throughout inspection.
 
 The authenticated session-bound BFF calls `hosted_catalogue.history`, requesting at most 20 metadata rows per page.
-It performs no detail reads while listing. Native timestamps retain their original precision and offset; current-draft
-and current-release markers are native page observations, not comparisons with the loaded draft. Both revision kinds
+The list uses localized UTC dates and makes no detail reads. Inspection exposes the exact timestamp with
+its original precision and offset. Technical details group the catalogue and source references and each
+outline entry's position, parent and exact target when admitted. Current draft and release markers come
+from the native page. Both revision kinds
 share native ordering. An empty release is shown as a withdrawn release when its exact outline is opened.
 
 In Publication history, the return button focuses the Book title without closing the history or changing pages.

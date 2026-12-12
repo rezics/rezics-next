@@ -291,8 +291,6 @@ type VersionProps = {
   active?: boolean;
   headingRef?: RefObject<HTMLHeadingElement | null>;
   workingHelp?: string;
-  /** The workspace owns its Write/History mode and supplies its localized return action. */
-  returnToEditing?: { label: string; onClick: () => void };
 };
 
 /** Replacement retires local disclosures and focus as well as the controller's version coordinates. */
@@ -361,7 +359,6 @@ function VersionVisit({
   active = true,
   headingRef,
   workingHelp,
-  returnToEditing,
 }: VersionProps) {
   const root = useRef<HTMLElement>(null);
   const pageHeading = useRef<HTMLHeadingElement>(null);
@@ -400,22 +397,15 @@ function VersionVisit({
       className="studio-stack studio-history-recovery min-w-0"
       aria-label={m.studio_revision_region({}, options)}
     >
-      <div className="studio-section-heading flex-wrap gap-3">
-        <h2
-          ref={(heading) => {
-            pageHeading.current = heading;
-            if (headingRef) headingRef.current = heading;
-          }}
-          tabIndex={-1}
-        >
-          {m.studio_revision_heading({}, options)}
-        </h2>
-        {returnToEditing ? (
-          <Button type="button" variant="outline" className={control} onClick={returnToEditing.onClick}>
-            {returnToEditing.label}
-          </Button>
-        ) : null}
-      </div>
+      <h2
+        ref={(heading) => {
+          pageHeading.current = heading;
+          if (headingRef) headingRef.current = heading;
+        }}
+        tabIndex={-1}
+      >
+        {m.studio_revision_heading({}, options)}
+      </h2>
       <p className="studio-help">{workingHelp ?? m.studio_revision_intro({}, options)}</p>
       {selected.dirty ? (
         <p role="status" className="studio-help">

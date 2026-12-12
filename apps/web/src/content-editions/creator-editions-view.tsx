@@ -321,16 +321,12 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
                   }
                   metadata={
                     <div className="flex w-full min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 tabular-nums">
-                      <p className="font-medium text-foreground">
-                        {m.creator_editions_version({ version: edition.editionRevision })}
-                      </p>
-                      <p>
-                        {m.edition_identity_revision_date({
-                          date: editionRevisionDate(edition.identity?.revisionCreatedAt),
-                        })}
-                      </p>
-                      {edition.identity?.subject.kind !== 'available' && (
-                        <p role="status">{m.edition_identity_recovery()}</p>
+                      {edition.identity?.revisionCreatedAt && (
+                        <p>
+                          {m.edition_identity_revision_date({
+                            date: editionRevisionDate(edition.identity.revisionCreatedAt),
+                          })}
+                        </p>
                       )}
                       <dl>
                         <div className="flex flex-wrap items-baseline gap-x-1.5">
@@ -338,7 +334,7 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
                           <dd className="break-words text-foreground [overflow-wrap:anywhere]">{edition.licence}</dd>
                         </div>
                       </dl>
-                      <ListRowControl className="basis-full">
+                      <ListRowControl className="min-w-0">
                         <EditionTechnicalDetails edition={edition} />
                       </ListRowControl>
                     </div>

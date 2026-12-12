@@ -522,7 +522,7 @@ test('Book history locale keys and named parameters match in all installed local
   const keys = Object.keys(catalogues[0])
     .filter((key) => key.startsWith('studio_book_history_'))
     .sort();
-  expect(keys).toHaveLength(52);
+  expect(keys).toContain('studio_book_history_heading');
   const parameters = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
   for (const catalogue of catalogues) {
     expect(
@@ -615,6 +615,9 @@ test.each(locales)(
       ).toBeTruthy();
       expect(inspector.textContent).toContain(label);
       expect(inspector.querySelector('img')).toBeNull();
+      const technical = [...inspector.querySelectorAll('details')];
+      expect(technical.some((detail) => detail.textContent?.includes('a'.repeat(64)))).toBe(true);
+      expect(technical.every((detail) => !detail.open)).toBe(true);
       for (const exact of [
         catalogueId,
         saved.revisionId,

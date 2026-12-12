@@ -1,23 +1,11 @@
 import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
-import type { MediaImportRequest } from '@rezics/definitions/media-import';
+import type { DocumentImagePresentation } from '../threads/document-media';
 import type { EditionMetadata, EditionSourceRecognition } from './edition-api';
 
 export const editionContentId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export type EditionSourceIdentity = { postId: string; revisionId: string };
-/** Consumer-local declaration of Content's DocumentImagePresentation until its original module lands. */
-export type EditionPreviewImage = Readonly<{
-  id: string;
-  containerId: string;
-  digest: string;
-  width: number;
-  height: number;
-  variants: readonly { format: 'avif' | 'webp'; width: number; height: number }[];
-  placeholder: { thumbhash: string; color: string } | null;
-  focalPoint: { x: number; y: number } | null;
-  credit: MediaImportRequest['credit'] | null;
-}>;
 export type EditionPreviewMedia =
-  | Readonly<{ kind: 'ready'; images: readonly EditionPreviewImage[] }>
+  | Readonly<{ kind: 'ready'; images: readonly DocumentImagePresentation[] }>
   | Readonly<{ kind: 'unavailable' }>;
 
 /** Only original declared IDs actually used by this exact document enter the single media batch. */

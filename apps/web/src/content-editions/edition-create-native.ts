@@ -1,5 +1,6 @@
 import { createKernelClient, type KernelClient } from '@rezics/client';
 import * as v from 'valibot';
+import { loadDocumentMedia } from '../threads/document-media';
 import { parseEditionMetadata, parseEditionSourceRecognition, type EditionMetadata } from './edition-api';
 import { editionDocumentDigest } from './edition-model';
 import {
@@ -13,27 +14,8 @@ import {
   type EditionPublicationIntent,
   type EditionSourceIdentity,
   type EditionSourceRead,
-  type EditionPreviewImage,
   type EditionPreviewMedia,
 } from './edition-create';
-
-type DocumentMediaLoader = (
-  client: KernelClient,
-  ids: readonly string[],
-  authorization?: string,
-) => Promise<{ kind: 'ready'; images: ReadonlyMap<string, EditionPreviewImage> } | { kind: 'unavailable' }>;
-
-// Bind only the original reusable export. An absent producer stays unavailable, including in non-Vite consumers.
-const loadDocumentMedia = (() => {
-  try {
-    return import.meta.glob<DocumentMediaLoader>('../threads/document-media.ts', {
-      eager: true,
-      import: 'loadDocumentMedia',
-    })['../threads/document-media.ts'];
-  } catch {
-    return undefined;
-  }
-})();
 
 async function previewMedia(
   client: KernelClient,
@@ -43,7 +25,6 @@ async function previewMedia(
   const ids = editionPreviewImageIds(revision.body, revision.mediaIds);
   if (!ids) return { kind: 'unavailable' };
   if (!ids.length) return { kind: 'ready', images: [] };
-  if (!loadDocumentMedia) return { kind: 'unavailable' };
   try {
     const media = await loadDocumentMedia(client, ids, authorization);
     if (media.kind !== 'ready') return { kind: 'unavailable' };
