@@ -103,6 +103,37 @@ those boundaries, the last four positions, exhaustion and a real missing entry. 
 rows, 11 statements and 30, 33 and 33 blocks at 256, 1,024 and 4,096 reductions respectively. A real
 gap still withholds the projection.
 
+### Citing an exact revision from a private notebook
+
+In J8 a contributor creates a public Character and a private notebook, then selects
+a revision for publication. A separate reader keeps personal writing and publishes
+a citation to that revision. In each of two orders grow siblings from one to eight
+and saved revisions from two to eight. Keep outline size fixed. Exercise guest and
+reader views before and after withdrawal. A public citation may load the selected
+citing body only. The private head, sibling identities and other notebook must stay
+concealed. The [196 slots](models/knowledge_visits.py) include expected denials.
+
+The [first A result](models/knowledge_first.csv), `mxk9umqm-ecc9a017`, issued 196
+requests. Of 184 correct responses 183 took at most 250 ms. All 30 expected
+concealments passed. Issued p50/p95/p99 were 19.41/1,908.23/1,918.21 ms. Correct
+responses alone took 18.91/40.86/77.41 ms. During the calls the application issued
+8,437 statements and Auth issued 999. The fixture did not run the link projection
+worker. All 12 public Character reads returned 503 at the initial projection wait.
+Treat the whole journey as failed and charge worker work on the next offer.
+
+All 24 plain versus citing pairs completed. A plain read selected twice and a citing
+read selected four times, with only one body each. The median premium per group of
+four pairs was 32 submissions and 9.33–17.50 ms. Each withdrawal's next exact read
+returned the expected denial 4.09 / 3.72 ms after acknowledgement. The next citing
+response was redacted after 25.67 / 21.69 ms. These are upper observations from
+serial requests. The latest private head and independent note still opened. Discovery,
+cross-account erasure, browser interaction and larger populations remain separate.
+
+Run `python3 knowledge_visits.py ARTIFACTS --stages` from the models directory for
+stage counts. The default output includes growth comparisons, failed positions and
+private and public costs. Only the actual native exit and all slot proofs together
+can qualify an offer.
+
 ## Equal-rate interference around a shared Subject
 
 The [mounted schedule](../../../services/kernel/test/performance/shared-subject-http.test.ts)
