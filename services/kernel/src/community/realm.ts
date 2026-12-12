@@ -4,6 +4,7 @@ import { RealmInputError } from './contract/index.ts';
 export { RealmInputError } from './contract/index.ts';
 export {
   readRealm,
+  prepareRealmHeadRead,
   readRealmSettingsHead,
   realmReadEligibility,
   allowRealmRead,

@@ -1,3 +1,4 @@
+import { ATLAS_EVENTS } from '../atlas/events.ts';
 import { TEMPLATE_EVENTS } from '../templates/events.ts';
 import { PLACE_EVENTS } from '../geo/gazetteer/events.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -56,6 +57,7 @@ function productEventTypes() {
         ...LIBRARY_EVENTS,
         ...GEO_SUBSCRIPTION_EVENTS,
         ...launcherEvents(),
+        ...ATLAS_EVENTS,
         ...TEMPLATE_EVENTS,
         ...RATING_EVENTS(),
         ...SEMANTIC_EVENTS,
