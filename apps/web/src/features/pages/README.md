@@ -615,6 +615,11 @@ reads. Identity keeps native cover/media, creator and Library actions. The publi
 imported scores and personal votes never substitute for an aggregate.
 
 `WorkRatingHeadline` links the admitted public figure to `WorkRatings` after the synopsis and domain facts.
+The Book headline and review chart use the public 0–10 numeric scale. The five stars express the same
+proportion and retain the existing star choices for voting. The header link to the reader's rating
+shows a personal score only for a confirmed observation bound to this work, reader, locale and question.
+The editor can preview a change while it settles. A pending or uncertain personal value stays in the
+editor with its feedback. A confirmed zero remains visible.
 Audience, the configured media Realm and up to three admitted Realm choices show their own count and scale.
 Changing the selection updates the figure and distribution together. The expanded comparison and personal
 controls retain their existing rating providers, recovery and ownership.

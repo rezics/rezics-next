@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { createRealmEntryCommands, type RealmEntryCommands } from './realm-entry/commands';
 import { RealmEntryControls } from './realm-entry/controls';
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
@@ -189,7 +190,8 @@ export function useDiscoveryPersonalResults(input: {
         rows[Math.min(focus.index, rows.length - 1)];
       const destination =
         region.querySelector<HTMLElement>('[data-discovery-read-retry]:not(:disabled)') ??
-        row?.querySelector<HTMLElement>('button, select, a, input') ??
+        row?.querySelector<HTMLElement>('details:not([open]) > summary') ??
+        row?.querySelector<HTMLElement>('button:not(:disabled), select:not(:disabled), a, input:not(:disabled)') ??
         region.querySelector<HTMLElement>('[data-discovery-read-retry]:not(:disabled), [data-discovery-restart]') ??
         region;
       destination.focus({ preventScroll: true });
@@ -564,45 +566,17 @@ export function useDiscoveryPersonalResults(input: {
             }
           />
         );
-      if (hit.summary.kind === 'account' && !expected)
-        return <p role="status">{m.library_follow_unavailable({}, options)}</p>;
-      return session.state === 'signed-out' ? (
+      return expected && session.state === 'signed-out' ? (
         <a
           className={buttonVariants({ variant: 'link' })}
           href={`/auth/sign-in?return_to=${encodeURIComponent(input.returnTo)}`}
         >
-          {m.account_sign_in({}, options)}
+          {m.search_realm_sign_in({}, options)}
         </a>
-      ) : (
-        <p role="status">{m.library_follow_unavailable({}, options)}</p>
-      );
+      ) : null;
     }
     const target = value?.observation.targets.find((target) => target.rowKey === discoveryKey(hit));
-    if (!value || !target) {
-      const state =
-        session.state === 'signed-out'
-          ? 'signed-out'
-          : session.state === 'unknown' ||
-              (session.state === 'signed-in' &&
-                !value &&
-                (exposureResult.isPending || admitted?.subject === session.subject))
-            ? 'unknown'
-            : 'unavailable';
-      return state === 'signed-out' ? (
-        <a
-          className={buttonVariants({ variant: 'link' })}
-          href={`/auth/sign-in?return_to=${encodeURIComponent(input.returnTo)}`}
-        >
-          {m.account_sign_in({}, options)}
-        </a>
-      ) : (
-        <p role="status" className="text-sm text-muted-foreground">
-          {state === 'unknown'
-            ? m.discovery_personal_unknown({}, options)
-            : m.discovery_personal_unavailable({}, options)}
-        </p>
-      );
-    }
+    if (!value || !target) return null;
     const entry = value.capabilities?.entries[hit.key.kind] ?? { state: 'unavailable' as const };
     const vote = !value.capabilities
       ? { state: 'unavailable' as const }
@@ -614,8 +588,15 @@ export function useDiscoveryPersonalResults(input: {
             target.question.id !== QUESTION
           ? { state: 'unsupported' as const }
           : { state: 'ready' as const, set: true, clear: true };
+    const canEditEntry = entry.state === 'ready' && target.entry.state !== 'unavailable' &&
+      ((entry.save && entry.states.length > 0) || (entry.remove && target.entry.state === 'present'));
+    const canRate = vote.state === 'ready' && target.vote.state !== 'unavailable';
+    if (!canEditEntry && !canRate) return null;
     return (
-      <div className="space-y-3">
+      <details className="space-y-3">
+        <NativeDisclosureSummary className="w-fit text-sm text-muted-foreground">
+          {canEditEntry ? m.collection_viewer_heading({}, options) : m.subject_rating_control_label({}, options)}
+        </NativeDisclosureSummary>
         <DiscoveryPersonalControls
           key={`entry:${value.observation.scope.page}:${target.rowKey}`}
           page={value.page}
@@ -662,7 +643,7 @@ export function useDiscoveryPersonalResults(input: {
             );
           }}
         />
-      </div>
+      </details>
     );
   };
   const currentRecovery = recovery?.owner === episode && episode.active ? recovery : undefined;

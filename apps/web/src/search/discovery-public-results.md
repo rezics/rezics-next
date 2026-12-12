@@ -1,11 +1,10 @@
 # Public Search result rows
 
-Search owns type-aware descriptive, creator/release and public-figure context in the existing mixed result journey,
-while retaining the rich Subject search. Missing and withheld context remain distinct. Closed wire/client variants,
-bounded descriptive facts and authentic private Library overlays are received under final currentness; the existing
-publication journey separately owns actual default registration. Assignment alone establishes no delivery, and
-absent typed capabilities stay unavailable. The [core-page audit](../../../../docs/research/page-needs-api-render-audit.md)
-is supporting evidence, not native, rendered, accessibility or publication acceptance.
+Help readers identify a result, understand why it matched and open the right destination. Highlight
+same-language matches directly in a displayed title, alias or description when the text matches exactly.
+A highlighted link keeps its full accessible name. Show a distinct matched excerpt in its own language.
+Keep additional explanations behind a disclosure. Missing evidence and optional profile data need no
+row-level message. An automated account still carries its automation label.
 
 The mixed result list admits one complete native page before rendering any row. Every hit has a closed summary kind and
 the full `{ owner, kind, route, id }` key; summary identity must match the key, and each summary kind must match its
@@ -20,40 +19,25 @@ The current public row shapes are intentionally small:
 | `content / review`     | thread `id`, `kind: review`, nullable `title`, optional current author, excerpt and reviewed Subject       | `/{locale}/threads/{id}/{title-slug}` (the ID route uses `thread` when the title is absent) |
 | `community / realm`    | `id`, `title`, current `address`, optional summary                                         | `/{locale}/realms/by-address/{address} or /{locale}/realms/{id}`                                                                |
 
-Decision: Search UI uses `library/collection`, `content/review`, and `community/space` public result tags, and
-derives canonical local links from the admitted full key and current owner summary; absent optional text stays absent.
-
-The public row adapter performs no reads, federation, sorting, deduplication or count calculation. It renders only supplied
-public titles, descriptions, excerpts, reviewed-Subject context, Realm address and title. Collection rules,
-private membership or facts, review votes, and Realm rank figures are not accepted by the closed public summary schemas.
-Missing current summaries or addresses make the whole page unavailable rather than producing a partial row or preview.
+The adapter uses the admitted key and owner summary for each destination. It makes no reads or
+changes to ranking. Reviews show the target, author and permitted excerpt. Respect spoiler controls
+and never recover a withheld target from an older summary. Put an available historical score and its
+scale warning together in revision details. An absent citation adds no caption. Show required artwork
+credits with their source. Incidental metadata belongs in the corresponding media view.
 
 ## Work discriminators
 
-Decision: Discovery consumes the installed client's optional `workContext` union and displays it within each existing
-CreativeWork result. Its `kind` distinguishes a Work, Release or Recording. Missing context and a whole unavailable
-context are shown as unavailable; neither becomes an empty section or makes the admitted hit unusable.
-
-Creators and relations retain each supplied property label as the role/relation identity. A statement's qualifiers stay
-with that statement. Item links use the disclosed current target ID and supplied labels; relations remain outgoing.
-Dates show the supplied property label and only the year, month and day components present in that value. `somevalue`,
-`novalue` and `unsupported` stay distinct. Empty, withheld, unsupported and unavailable sections have separate text.
-Overflow shows that more entries exist but supplies no link or inferred destination.
+Use the compact creator and date facts to distinguish similarly named works. When the admitted
+`workContext` has concrete, labelled statements, offer Details for that Work, Release or Recording.
+Keep qualifiers with their statement and link item values to their disclosed current target.
+Respect the supplied year, month and day precision. Unavailable, withheld and unsupported values keep
+their distinct source states without generating filler or implying a negative fact. A bounded sample
+never promises a further destination.
 
 Search keeps native order, full result identity, summaries, descriptive facts and figures, Character/Person contexts,
 `creditMatch`, and private overlays. It adds no reads, Subject hydration, sorting, context cache or controller. Existing
 query replacement, current-reader retirement and ordinary Subject navigation continue to govern the complete result
 page and browser return.
-
-Fixture choice: Extend `search-work-context.test.tsx` through installed `createKernelClient` and `readDiscovery` with one
-same-title Work/Release/Recording page plus a replacement response; show current section/value states in the homonym
-story, with separate missing-field and whole-unavailable stories.
-
-The retained default Search path includes ready Collection, review and Realm producers in the shared kind
-directory and current-page guard. Collection rows include native public curator/member context; their private
-follow advice uses the mounted current-reader seam described below. These source changes
-do not establish native growth or browser acceptance evidence. Subject and Account rows keep their existing summaries
-and routes.
 
 ## Controlled personal actions
 
@@ -69,9 +53,10 @@ Decision: Capability metadata exceeding one shared 1 MiB/1,024-chunk transport a
 only the immutable standard Global question enables score writes, and conditional providers remain unavailable.
 
 A single page-level capability projection uses the current authenticated release and operation exposure, separately
-from entry existence. Released states preserve their labels and order; missing profiles are unsupported, concealed
-operations are concealed, and failed metadata is unavailable. Unknown session, signed-out session, unsupported,
-concealed and unavailable outcomes have separate messages in all eight locales. No Subject is loaded for a row.
+from entry existence. Show known Library status and the reader's rating, including zero. Keep
+the admitted controls in a disclosure and their current choices in release order. Omit unadmitted
+controls and empty status lines. Preserve recovery for failed reads and feedback from attempted
+writes. A collapsed editor receives restored focus at its summary after a refresh.
 The private envelope carries each original row's resolved Subject from the already prepared native identity batch.
 
 `discovery-personal-state.ts` owns immutable admitted observations independently of suppressed display state.
@@ -126,13 +111,11 @@ subscription per incarnation; it starts no replacement read or continuation prot
 
 ## Collection curator context and following
 
-Decision: Collection previews show three admitted members from a four-occurrence native prefix, with explicit empty,
-withheld, partial, truncated and unavailable states; follow state stays in the private page envelope.
-
-Curator links use only the currently admitted handle destination. Deidentified/withheld attribution never falls back
-to an index label. Member links address actual Subjects and retain each member Type; Collection cover, presentation,
-public occurrence count and canonical destination retain their existing meaning. All eight locales label context and
-preview states. Ordinary links preserve the browser's Search history, query and continuation.
+Search and the directory share the same Collection card. Show the title, supplied description,
+known curated count and the admitted curator. Link only a current local handle. Preview up to
+three admitted member links in native order and leave unavailable previews absent. Search
+uses the caller's return path. A directory visit retains the exact Collection occurrence.
+Follow state stays in the private page envelope.
 
 The mounted personal Search host consumes aggregate `collectionFollows`, checks its account and full source binding,
 and feeds Library's existing `FollowControl`. The adapter makes no per-row GET. It passes explicit reader/credential
@@ -146,7 +129,8 @@ it when the private page lifetime is unavailable; public cards never receive vie
 acceptance remains deferred to integration.
 Realm rows consume the current public summary and reader-bound `realmEntries` from the aggregate. Public links use
 the supplied Realm identity and optional address. Avatar state controls the existing display fallback. Realm entry,
-membership advice and following each retain their native source and current-reader checks.
+membership advice and following retain their native source and current-reader checks. Leave admission
+and rules for the Realm action where a decision is made.
 
 Allowed commands call the existing Library Realm follow writer with a final
 expected-reader/credential fence. They never join a Realm. The mounted Search lifetime shares the
@@ -154,6 +138,6 @@ existing no-queue command registry, announces pending/failure, and performs one 
 after settled successful or uncertain commands. Known rejection keeps the current row. Refresh
 failure keeps public presentation with private advice unavailable. Reader, credential, locale,
 request and exposure retirement discard delayed writes and out-of-order reads. Query, filters,
-scope, layout, continuation, focus and scroll remain in the Search visit; native entry/rules links
+scope, layout, continuation, focus and scroll remain in the Search visit; native entry links
 use normal navigation so browser return restores the original URL. All advice is localized in the
 eight supported locales.

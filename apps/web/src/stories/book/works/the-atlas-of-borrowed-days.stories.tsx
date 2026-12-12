@@ -16,6 +16,7 @@ import {
   editionSpecs,
 } from '../../../kernel/fixtures/book-showcase';
 import { bookDiscussionTitles, bookReviewTitles, staleComparisonEdition } from '../../../kernel/fake/book-showcase';
+import { bookRatingText } from '../../../features/pages/book-rating-stars';
 import { standardRatingQuestion } from '../../../kernel/fake/ratings';
 import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
 import { recordedBookState } from '../../../kernel/fake/library-entry-states';
@@ -106,18 +107,14 @@ export const Home: Story = {
       { name: m.library_subject_add_collection() },
       { timeout: 8000 },
     );
-    await expect(state).toHaveAttribute('data-book-action', 'state');
-    await expect(collection).toHaveAttribute('data-book-action', 'collection');
-    await expect(state.compareDocumentPosition(collection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const stateBox = state.getBoundingClientRect();
-    const collectionBox = collection.getBoundingClientRect();
-    await expect(stateBox.bottom).toBeLessThan(collectionBox.top);
-    await expect(Math.abs(stateBox.left - collectionBox.left)).toBeLessThan(2);
-    await expect(Math.abs(stateBox.width - collectionBox.width)).toBeLessThan(2);
-    await expect(Math.abs(stateBox.height - collectionBox.height)).toBeLessThan(2);
+    await expect(state).toBeEnabled();
+    await expect(collection).toBeEnabled();
+    await expect(await actions.findByRole('link', { name: bookRatingText(8.5, getLocale()) })).toHaveAttribute(
+      'href',
+      '#book-ratings-and-reviews',
+    );
     const hosted = canvas.getByRole('link', { name: m.book_reader_open_books() });
     await expect(hosted).toBeVisible();
-    await expect(lead.querySelector('[data-slot="literary-overview-destinations"]')).toContainElement(hosted);
     const hostedAddress = new URL(linkHref(hosted), window.location.href);
     await expect(hostedAddress.searchParams.get('workReturn')).toEqual(expect.stringContaining(book.id));
 
@@ -401,10 +398,7 @@ export const MemberReadback: Story = {
     const state = await canvas.findByRole('combobox', { name: m.library_subject_entry() });
     await waitFor(() => expect(state).toBeEnabled());
     await expectSelectValue(state, recordedBookState(1)!);
-    await expect(await canvas.findByRole('slider', { name: 'How much did you like this work?' })).toHaveAttribute(
-      'aria-valuenow',
-      '17',
-    );
+    await expect(await canvas.findByRole('link', { name: bookRatingText(8.5, getLocale()) })).toBeVisible();
   },
 };
 
@@ -669,17 +663,15 @@ export const PermissionLimitedInteraction: Story = {
   play: async (context) => {
     await bookReady(context);
     const canvas = within(context.canvasElement);
-    const slider = await canvas.findByRole('slider', { name: 'How much did you like this work?' });
-    slider.focus();
-    await userEvent.keyboard('{ArrowRight}');
-    await userEvent.click(canvas.getByRole('button', { name: m.subject_rating_control_save() }));
+    const rating = await canvas.findByRole('button', {
+      name: m.subject_book_rate_stars({ stars: new Intl.NumberFormat(getLocale()).format(4) }),
+    });
+    rating.focus();
+    await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByText(m.subject_rating_control_error())).toBeVisible();
     await visit(context, 'details');
     await visit(context, 'overview');
-    await expect(await canvas.findByRole('slider', { name: 'How much did you like this work?' })).toHaveAttribute(
-      'aria-valuenow',
-      '17',
-    );
+    await expect(await canvas.findByRole('link', { name: bookRatingText(8.5, getLocale()) })).toBeVisible();
   },
 };
 export const MemberReadbackInteraction: Story = {
@@ -696,17 +688,15 @@ export const MemberReadbackInteraction: Story = {
       await canvas.findByRole('combobox', { name: m.library_subject_entry() }),
       recordedBookState(2)!,
     );
-    const slider = await canvas.findByRole('slider', { name: 'How much did you like this work?' });
-    slider.focus();
-    await userEvent.keyboard('{ArrowRight}');
-    await userEvent.click(canvas.getByRole('button', { name: m.subject_rating_control_save() }));
-    await waitFor(() => expect(slider).toHaveAttribute('aria-valuenow', '18'));
+    const rating = await canvas.findByRole('button', {
+      name: m.subject_book_rate_stars({ stars: new Intl.NumberFormat(getLocale()).format(4) }),
+    });
+    rating.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('link', { name: bookRatingText(8, getLocale()) })).toBeVisible();
     await visit(context, 'details');
     await visit(context, 'overview');
-    await expect(await canvas.findByRole('slider', { name: 'How much did you like this work?' })).toHaveAttribute(
-      'aria-valuenow',
-      '18',
-    );
+    await expect(await canvas.findByRole('link', { name: bookRatingText(8, getLocale()) })).toBeVisible();
     await expectSelectValue(
       await canvas.findByRole('combobox', { name: m.library_subject_entry() }),
       recordedBookState(2)!,

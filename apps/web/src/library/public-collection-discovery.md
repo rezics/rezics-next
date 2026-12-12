@@ -6,7 +6,9 @@ The localized route accepts an opaque `cursor` (up to 4,864 characters), optiona
 
 Decision: retain only admitted cursor coordinates in a QueryClient-scoped directory visit, capped at eight predecessors plus current; bind it to locale and Search `as_of`, stage one target until its exact ready result, and retire it on route departure, source replacement or disposal. Previous and First replace one current 24-hit window; failed movement keeps its exact opaque target for deliberate Retry, and direct later URLs have no invented predecessor. First clears only cursor fields while preserving unrelated query bytes and the hash. No predecessor DTOs, extra query cache, storage, hidden history parameters, prefetch or page-chain replay are used. A native next cursor outside the route's 4,864-character bound is unavailable because it cannot form an admitted route address.
 
-The existing Collection page remains the authority for whether a destination is readable. A discovery hit is not inferred from a follow edge and does not disclose members, owner-only facts, saved rules or private counts. Preparing, empty, denied, unavailable and stale/refused continuation states are localized; a failed continuation can be retried or restarted from the first page where its state permits.
+The existing Collection page remains the authority for whether a destination is readable. A discovery hit may include an admitted public curator, curated count and a bounded preview. Keep
+the public member links in native order and preserve their occurrence on return. Follow edges, private
+counts, owner-only facts and saved rules cannot fill an absent public preview. Preparing, empty, denied, unavailable and stale/refused continuation states are localized; a failed continuation can be retried or restarted from the first page where its state permits.
 
 The caller binds to Search's current `subjects.$search.post` method. Search admits the directory request only when Commerce's Collection owner registry advertises the exact indexed predicates and order; otherwise it returns `index_not_ready`. The page never substitutes text search, previews, client filtering or an unfiltered listing for missing native directory evidence.
 
@@ -30,7 +32,8 @@ Search supplies native request construction, whole-page admission and row presen
 composition. The port has no Search runtime import or default implementation. `search/contracts/collection-directory`
 owns the pure public address vocabulary used by both consumers; it contains no Library implementation dependency.
 The Search adapter uses the existing native search read once and preserves every refusal, opaque frontier and row
-order. Its existing card and compatibility-summary renderer move together; Library adds no renderer or query.
+order. Search and the directory share [one public Collection card](../search/discovery-public-results.md#collection-curator-context-and-following).
+Library delegates rendering without an additional query.
 
 The query key remains anonymous and selection-bound. The route's public SSR cache fence, native result checkpoint,
 explicit Retry and exact continuation/return coordinates are unchanged. Row DTOs remain Search-owned; the consumer

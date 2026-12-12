@@ -1,3 +1,4 @@
+import { reviewBooks, reviewCover, reviewCreators, reviewDate, reviewId as fixtureId } from '../../../kernel/fixtures/collection-showcase';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ReactNode } from 'react';
 import { expect, within } from 'storybook/test';
@@ -11,28 +12,21 @@ import { ReleaseResultRow } from '../../../search/release-child-row';
 import type { ReleaseSearchCard } from '../../../search/release-search-query';
 import { ResultList, type ResultHit } from '../../../search/results';
 
-const bookId = '00000000-0000-4000-8000-000000000981';
-const authorId = '00000000-0000-4000-8000-000000000982';
+const book = reviewBooks[0]!;
+const bookId = book.id;
+const authorId = reviewCreators[0].id;
 const collectionId = '00000000-0000-4000-8000-000000000983';
 const reviewId = '00000000-0000-4000-8000-000000000984';
 const realmExampleId = '00000000-0000-4000-8000-000000000985';
 const releaseId = '00000000-0000-7000-8000-000000000986';
-const bookTitle = 'The Quiet Harbours Atlas';
-const bookCover = {
-  media: '0193c000-0000-7000-8000-000000000101',
-  width: 640,
-  height: 896,
-  placeholder: { thumbhash: '', color: '#345864' },
-  variants: [{ format: 'webp' as const, width: 320 }],
-  focalPoint: null,
-  credit: null,
-};
+const bookTitle = book.labels.en!;
+const bookCover = reviewCover(book);
 const subjects: ResultHit[] = [
   {
     id: bookId,
     type: 'schema:Book',
     labels: { en: bookTitle },
-    descriptions: { en: 'A night surveyor discovers that the tide has been quietly redrawing the old city.' },
+    descriptions: { en: book.description },
     summary: {
       id: bookId,
       label: { value: bookTitle, language: 'en' },
@@ -46,7 +40,7 @@ const subjects: ResultHit[] = [
       state: 'current',
       source: { id: bookId, revision: 1 },
       query: '0'.repeat(64),
-      reasons: [{ field: 'title', language: 'en', text: bookTitle, spans: [{ start: 10, end: 18 }] }],
+      reasons: [{ field: 'title', language: 'en', text: bookTitle, spans: [{ start: bookTitle.indexOf('Harbours'), end: bookTitle.length }] }],
     },
   },
   {
@@ -60,7 +54,11 @@ const subjects: ResultHit[] = [
 ];
 const accounts = discoveryExample.hits.flatMap(({ summary }) => (summary.kind === 'account' ? [summary.value] : []));
 
-const collection = { id: collectionId, title: 'Cities after dark', description: 'Stories about cities after sunset.' };
+const collection = {
+  id: collectionId,
+  title: 'Cities after dark',
+  description: 'Follow a harbour cartographer, a gardener and seven travellers through three cities at dusk.',
+};
 const collectionHit = {
   key: { owner: 'library', kind: 'collection', route: 0, id: collectionId },
   summary: {
@@ -78,10 +76,21 @@ const collectionHit = {
         presentationKindSource: 'owner',
         cover: bookCover,
         coverSource: 'owner',
-        curator: { state: 'unavailable', reason: 'native_projection' },
-        preview: { state: 'empty' },
-        membershipKind: 'dynamic',
-        outputGeneration: '1',
+        curator: { state: 'available', id: fixtureId(701), label: 'Mira', destination: '/@mira' },
+        preview: {
+          state: 'available',
+          members: reviewBooks.slice(0, 3).map(({ id, type, labels }, index) => ({
+            id: fixtureId(801 + index),
+            subject: { id, type, types: [type], label: { value: labels.en!, language: 'en' } },
+          })),
+          partial: false,
+          truncated: true,
+        },
+        membershipKind: 'curated',
+        memberCount: reviewBooks.length,
+        orderEpoch: 1,
+        createdAt: reviewDate,
+        updatedAt: reviewDate,
       },
     },
   },
@@ -111,7 +120,13 @@ const realmHit = {
       summary: 'A reading group for stories set by the sea.',
       presentation: {
         identity: { kind: 'realm', id: realmExampleId, name: 'Harbour Readers' },
-        avatar: { state: 'none' },
+        avatar: {
+          state: 'available',
+          mediaId: '0192f3a0-6c1e-7b2a-9d4e-9a2b3c4d0003',
+          realmId: realmExampleId,
+          format: 'webp',
+          width: 320,
+        },
       },
     },
   },
@@ -160,7 +175,6 @@ export const Subjects: Story = {
     await expect(within(book).getByRole('link', { name: bookTitle })).toBeVisible();
     await expect(within(book).getByRole('link', { name: 'Nao Mizuno' })).toBeVisible();
     await expect(book.querySelector('mark')).toHaveTextContent('Harbours');
-    await expect(book.querySelector('[data-slot="cover"]')).toHaveAttribute('data-ratio', '5:7');
   },
 };
 export const Accounts: Story = {

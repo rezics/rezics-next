@@ -401,7 +401,7 @@ export function RealmManagement({
                       'community',
                       community?.members.state === 'current'
                         ? m.board_community_members({ count: community.members.count })
-                        : m.board_community_members_unknown(),
+                        : undefined,
                     )}
                   </ListRow>
                 )}

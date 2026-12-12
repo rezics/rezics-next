@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useContext, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
@@ -108,14 +109,13 @@ export function SubjectHeaderActions({
         </div>
       ) : null}
       <FollowTargetControl targetId={id} />
-      {literary && bookExtras}
+      {bookExtras}
       {!literary && more}
     </div>
   );
   return (
     <>
       <div className={`${actionRowClass} items-center`} data-slot="subject-library-actions">
-        {!literary && bookExtras}
         {children}
       </div>
       {literary ? (
@@ -137,10 +137,10 @@ export function SubjectHeaderActions({
               panel.querySelector<HTMLElement>(':scope > summary')?.focus();
             }}
           >
-            <summary className="flex min-h-8 w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground marker:content-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+            <NativeDisclosureSummary className="flex min-h-8 w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground marker:content-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
               {m.subject_book_reading_actions({}, options)}
               <ChevronDown aria-hidden="true" className="size-3.5 group-open:rotate-180" />
-            </summary>
+            </NativeDisclosureSummary>
             <div className="pt-2">{secondary}</div>
           </details>
           {more}

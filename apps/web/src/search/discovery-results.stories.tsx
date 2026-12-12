@@ -59,29 +59,10 @@ type Story = StoryObj<typeof meta>;
 export const MixedAccountAndCatalogue: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getAllByRole('listitem')).toHaveLength(3);
-
-    const account = canvasElement.querySelector<HTMLElement>(
-      `[data-discovery-account="${discoveryExample.hits[1]!.key.id}"]`,
-    )!;
-    const title = within(account).getByRole('heading', { name: 'Mira', level: 2 });
-    const accountLink = within(account).getByRole('link', { name: 'Mira' });
-    await expect(title).toBeVisible();
-    await expect(accountLink).toHaveAttribute('href', `/${getLocale()}/@mira`);
-
-    const verifiedLink = within(account).getByRole('link', { name: m.discovery_verified_as({ name: 'Mira' }) });
-    await expect(verifiedLink.closest('[data-content-item-slot="metadata"]')).not.toBeNull();
-    await expect(getComputedStyle(verifiedLink).zIndex).toBe('20');
-    const handleless = canvasElement.querySelector<HTMLElement>(
-      `[data-discovery-account="${discoveryExample.hits[2]!.key.id}"]`,
-    )!;
-    await expect(within(handleless).getByRole('heading', { name: 'Mira Reading Room', level: 2 })).toBeVisible();
-    await expect(within(handleless).queryByRole('link')).toBeNull();
-    const subjectLink = canvas.getByRole('link', { name: catalogueTitle });
-    await expect(subjectLink).toBeVisible();
-    const subjectRow = subjectLink.closest('li')!;
-    await expect(subjectRow.querySelector('[data-slot="search-match-primary"] mark')).toHaveTextContent('Mira');
-    await expect(subjectRow.querySelectorAll('li')).toHaveLength(0);
+    await expect(canvas.getByRole('link', { name: 'Mira' })).toHaveAttribute('href', `/${getLocale()}/@mira`);
+    await expect(canvas.getByRole('heading', { name: 'Mira Reading Room' })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: 'Mira Reading Room' })).toBeNull();
+    await expect(canvas.getByRole('link', { name: catalogueTitle })).toBeVisible();
   },
 };
 

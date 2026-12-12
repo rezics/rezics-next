@@ -1,3 +1,4 @@
+import { reviewBooks, reviewCover } from '../fixtures/collection-showcase';
 import { parseLegacySearchPage, type DiscoveryPage } from '../../search/discovery';
 import type { FakeRoute } from '../fake-modules';
 import { storySubjects } from '../story-subjects';
@@ -37,7 +38,15 @@ export const discoveryExample: DiscoveryPage = {
           displayName: 'Mira',
           automated: false,
           operatorId: null,
-          avatar: null,
+          avatar: reviewCover(reviewBooks[1]!),
+          context: {
+            biography: {
+              state: 'available',
+              text: 'I draw maps of vanished neighbourhoods and collect novels about the sea.',
+              truncated: false,
+            },
+            followTarget: { state: 'unavailable' },
+          },
           verifiedAgent: { id: sameId, label: 'Mira', type: 'schema:Person' },
         },
       },
@@ -55,6 +64,14 @@ export const discoveryExample: DiscoveryPage = {
           automated: false,
           operatorId: null,
           avatar: null,
+          context: {
+            biography: {
+              state: 'available',
+              text: 'A volunteer library hosting a monthly reading group at the harbour.',
+              truncated: false,
+            },
+            followTarget: { state: 'unavailable' },
+          },
           verifiedAgent: null,
         },
       },
@@ -70,7 +87,7 @@ export const discoveryExample: DiscoveryPage = {
           types: ['schema:Book', 'schema:CreativeWork'],
           label: { value: 'Mira’s Atlas', language: 'en' },
           creativeWork: true,
-          cover: null,
+          cover: reviewCover(reviewBooks[0]!),
         },
       },
     },

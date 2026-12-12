@@ -62,6 +62,7 @@ export function RealmEntryControls({
       state: !reply ? 'failed' : reply.ok ? 'successful' : reply.reason === 'unavailable' ? 'uncertain' : 'failed',
     });
   }
+  if (!row && !signIn) return null;
   const destination = row?.destination;
   const href =
     destination?.kind === 'realm' ? discoveryRealmHref(destination.realmId, destination.address, locale) : undefined;
@@ -104,23 +105,8 @@ export function RealmEntryControls({
         >
           {m.search_realm_enter_realm({}, options)}
         </a>
-      ) : (
-        <span role="status" className="text-sm text-muted-foreground">
-          {row?.entry === 'disabled'
-            ? m.search_realm_entry_disabled({}, options)
-            : m.search_realm_entry_unavailable({}, options)}
-        </span>
-      )}
-      {destination?.kind === 'realm' ? (
-        <span className="text-sm text-muted-foreground">
-          {row?.admission === 'allowed'
-            ? m.search_realm_rules({}, options)
-            : row?.admission === 'disabled'
-              ? m.search_realm_admission_disabled({}, options)
-              : row?.admission === 'sign-in'
-                ? m.search_realm_admission_sign_in({}, options)
-                : m.search_realm_admission_unavailable({}, options)}
-        </span>
+      ) : row?.entry === 'disabled' ? (
+        <span className="text-sm text-muted-foreground">{m.search_realm_entry_disabled({}, options)}</span>
       ) : null}
       {state === 'failed' || state === 'uncertain' ? (
         <span role="alert">

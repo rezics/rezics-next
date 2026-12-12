@@ -363,7 +363,6 @@ function RealmSetupFormVisit({
             >
               <div className="space-y-4">
                 <FieldDescription>{m.setup_context_hint()}</FieldDescription>
-                {!realm ? <FieldDescription>{m.realm_setup_authority()}</FieldDescription> : null}
                 {catalogueOpen ? <SetupContextPickerField picker={picker} disabled={locked} /> : null}
               </div>
             </NativeDisclosure>
