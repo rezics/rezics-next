@@ -39,7 +39,7 @@ export declare function createRealmMembershipTransitions(config: {
     }): Promise<{
         value: {
             accountId: string;
-            principal: import("./membership-inverse.ts").MembershipPrincipal;
+            principal: import("@rezics/auth-contract").MembershipPrincipal;
             reservationId: string;
             transition: {
                 generationId: string;

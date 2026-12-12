@@ -21394,6 +21394,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                             revisionId: string;
                             sha256: string;
                         };
+                        chapterRole?: "bonus" | "main";
                     })[];
                 };
                 params: {};
@@ -21551,6 +21552,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     revisionId: string;
                                     sha256: string;
                                 };
+                                chapterRole?: "bonus" | "main";
                             })[];
                         };
                         params: {
@@ -21698,6 +21700,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                 revisionId: string;
                                 sha256: string;
                             };
+                            chapterRole?: "bonus" | "main";
                         };
                         params: {
                             id: string;
@@ -21850,6 +21853,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     revisionId: string;
                                     sha256: string;
                                 };
+                                chapterRole?: "bonus" | "main";
                             };
                         };
                         params: {
@@ -22136,6 +22140,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                 revisionId: string;
                                 sha256: string;
                             } | null;
+                            chapterRole?: "bonus" | "main" | null;
                         };
                         params: {
                             id: string;

@@ -83,7 +83,9 @@ export function createRealmViewerObservation(
               !realm ||
               !source ||
               realm.headRevisionId !== initial.headRevisionId ||
-              source.head_revision_id !== initial.headRevisionId
+              source.head_revision_id !== initial.headRevisionId ||
+              source.context_id !== initial.contextId ||
+              realm.contextId !== initial.contextId
             )
               throw retry();
             const row =
@@ -202,7 +204,8 @@ export function createRealmViewerObservation(
         // Its original head is a witness, never a refreshed selection.
         const readable = await readRealm(deps, actor, realmId, context);
         if (!readable) return null;
-        if (readable.headRevisionId !== initial.headRevisionId) throw retry();
+        if (readable.headRevisionId !== initial.headRevisionId || readable.contextId !== initial.contextId)
+          throw retry();
         const final = await round();
         if (!final) return null;
         const a = expectedSource,

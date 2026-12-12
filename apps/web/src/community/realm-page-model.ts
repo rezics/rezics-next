@@ -5,10 +5,10 @@ import { isPlatformClosedProblem, PlatformClosedError } from '../kernel/platform
 import type { SessionEnv } from '../session/client';
 import type { ReadCredentialMode } from '../kernel/credential';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
-import { realmClaimSnapshot, type RealmClaimSnapshot } from './realm-claim';
+import type { RealmClaimSnapshot } from './realm-claim';
 import type { RealmHomePresentation } from './realm-home-presentation-native';
 import type { ReadingSchedule } from './reading-schedule';
-import { nativeMembershipEffect, nativeRealmLeaveOwnerReason } from './realm-leave-recovery';
+import { nativeMembershipEffect, nativeRealmLeaveOwnerReason } from './realm-leave-recovery.ts';
 import { formatMyRealmsCurrent, type MyRealmsCurrentRow, type MyRealmsNativePage } from './my-realms-native';
 import {
   bindNativeRealmHomeOperations,
@@ -91,6 +91,7 @@ export type RealmPageData = {
 
 /** Attach localized names for the first semantic type shown beneath each published subject. */
 export async function namePublishedTypes(page: RealmPageData, locale: string): Promise<RealmPageData> {
+  if (!page.realm.published.length) return page;
   const { typeNames } = await import('../subject/definitions.ts');
   const types = [
     ...new Set(page.realm.published.map((subject) => subject.types[0]).filter((type): type is string => Boolean(type))),

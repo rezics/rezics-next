@@ -35,13 +35,28 @@ export function hostedReadingUuid(value: unknown): value is string {
   return typeof value === 'string' && HOSTED_READING_UUID.test(value);
 }
 
+function boundedPosition(value: Record<string, unknown>): value is HostedReadingDocumentPosition {
+  return (
+    typeof value.blockId === 'string' &&
+    value.blockId.length >= 1 &&
+    value.blockId.length <= HOSTED_READING_POSITION_BLOCK_MAX &&
+    value.blockId.isWellFormed() &&
+    !/[\u0000-\u001f\u007f]/.test(value.blockId) &&
+    typeof value.offset === 'number' &&
+    Number.isInteger(value.offset) &&
+    value.offset >= 0 &&
+    value.offset <= HOSTED_READING_POSITION_OFFSET_MAX
+  );
+}
+
 export function hostedReadingPositionFromRow(
   blockId: string | null,
   offset: number | null,
 ): HostedReadingDocumentPosition | null {
   if (blockId === null && offset === null) return null;
-  if (blockId === null || offset === null) throw new TypeError('Hosted reading position columns are unpaired');
-  return { blockId, offset };
+  const position = { blockId, offset };
+  if (!boundedPosition(position)) throw new ProblemError('dependency_unavailable');
+  return position;
 }
 
 export function addressFromRow(row: HostedReadingRow): HostedReadingAddress {
@@ -61,20 +76,9 @@ export function parseHostedReadingPosition(value: unknown): HostedReadingDocumen
   if (value === null || value === undefined) return null;
   if (!record(value)) throw new ProblemError('invalid_request');
   const keys = Object.keys(value);
-  if (keys.length !== 2 || !keys.includes('blockId') || !keys.includes('offset'))
+  if (keys.length !== 2 || !keys.includes('blockId') || !keys.includes('offset') || !boundedPosition(value))
     throw new ProblemError('invalid_request');
-  if (
-    typeof value.blockId !== 'string' ||
-    value.blockId.length < 1 ||
-    value.blockId.length > HOSTED_READING_POSITION_BLOCK_MAX ||
-    !value.blockId.isWellFormed() ||
-    /[\u0000-\u001f\u007f]/.test(value.blockId) ||
-    !Number.isInteger(value.offset) ||
-    (value.offset as number) < 0 ||
-    (value.offset as number) > HOSTED_READING_POSITION_OFFSET_MAX
-  )
-    throw new ProblemError('invalid_request');
-  return { blockId: value.blockId, offset: value.offset as number };
+  return { blockId: value.blockId, offset: value.offset };
 }
 
 export function validateHostedProgressSource(value: unknown): HostedProgressSource {

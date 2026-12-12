@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { serializeDocument } from '@rezics/document';
+import { fromPlainText, serializeDocument } from '@rezics/document';
 import { readRealmSettingsPage } from '../../src/community/settings-page.ts';
 import type { Access } from '../../src/request/access.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import {
   presentationSettingsFixture,
   type PresentationSettingsFixture,
@@ -15,14 +16,14 @@ afterAll(async () => {
   await f?.close();
 });
 
-function read(realmId: string, access = f.base.system.access) {
+async function read(realmId: string, access = f.base.system.access, bearer = f.base.author.bearer) {
+  const context = { pool: f.db.pool, deadline: Date.now() + 30_000 };
+  const actor = await access.authenticate(bearer, context);
   return readRealmSettingsPage(
     { clock: () => new Date(), pool: f.db.pool, access, deadlineNow: () => Date.now() },
-    f.base.system.actors.author.actor,
+    actor,
     realmId,
-    {
-      deadline: Date.now() + 30_000,
-    },
+    context,
   );
 }
 
@@ -67,7 +68,12 @@ test.serial(
       ifMatch: JSON.stringify(s.head),
       available: true,
     });
-    expect(empty.value.operations.boardScheme.method).toBe('PUT');
+    expect(empty.value.operations.changeAddress).toMatchObject({
+      method: 'PUT',
+      path: `/v1/realms/${s.realmId}/address`,
+      ifMatch: JSON.stringify(s.head),
+    });
+    expect(empty.value.operations.reserveMedia.method).toBe('POST');
     expect(await f.snapshot(s)).toEqual(before);
 
     const saved = await f.patch(s, { presentation: s.presentation });
@@ -105,7 +111,6 @@ test.serial(
       head: changed.value.realm.headRevisionId,
       contextId: page.value.snapshot.contextId,
       votes: page.value.snapshot.votes,
-      boardSchemeId: page.value.snapshot.boardSchemeId,
       presentation: s.presentation,
     });
   },
@@ -148,12 +153,15 @@ test.serial(
     const saved = await f.patch(s, { presentation: s.presentation });
     expect(saved.response.status, saved.text).toBe(200);
     const before = await f.snapshot(s);
+    let failedAtSecondRead = false;
     const failed = await read(
       s.realmId,
       atRulesRound(2, async () => {
+        failedAtSecondRead = true;
         throw new Error('Optional selected rules dependency failed');
       }),
     );
+    expect(failedAtSecondRead).toBe(true);
     expect(failed.snapshot.rules).toEqual({ state: 'unavailable', value: null });
     expect(await f.snapshot(s)).toEqual(before);
     expect((await read(s.realmId)).snapshot.rules.state).toBe('available');
@@ -176,6 +184,59 @@ test.serial(
 );
 
 test.serial(
+  'a group without a Context can pin rules and withholds settings if the catalogue is enabled during a read',
+  async () => {
+    const created = await f.call('POST', '/v1/realms', { body: { title: 'Workshop', visibility: 'public' } });
+    expect(created.response.status, created.text).toBe(201);
+    const { realmId, headRevisionId } = created.value.realm;
+    const path = `/v1/realms/${realmId}`;
+    const thread = await f.call('POST', '/v1/threads', {
+      body: {
+        placeId: realmId,
+        title: 'Workshop rules',
+        body: fromPlainText('Share one draft at a time.'),
+        licence: 'CC0-1.0',
+        visibility: 'published',
+        subjectIds: [],
+      },
+    });
+    expect(thread.response.status, thread.text).toBe(201);
+    const { id: postId, revisionId } = thread.value.thread.firstPost;
+    const rules = { postId, revisionId };
+    const saved = await f.call('PATCH', path, {
+      headers: { 'if-match': JSON.stringify(headRevisionId) },
+      body: { presentation: { avatarMediaId: null, bannerMediaId: null, rules } },
+    });
+    expect(saved.response.status, saved.text).toBe(200);
+    const head = saved.value.realm.headRevisionId;
+    const settings = await f.call('GET', `${path}/settings`);
+    expect(settings.response.status, settings.text).toBe(200);
+    expect(settings.value.snapshot).toMatchObject({
+      head,
+      contextId: null,
+      rules: { state: 'available', value: rules },
+    });
+
+    let enabled = false;
+    const access = atRulesRound(2, async () => {
+      const updated = await f.call('PATCH', path, {
+        headers: { 'if-match': JSON.stringify(head) },
+        body: { contextId: GLOBAL_CONTEXT },
+      });
+      expect(updated.response.status, updated.text).toBe(200);
+      enabled = true;
+    });
+    await expect(read(realmId, access)).rejects.toMatchObject({ code: 'not_found' });
+    expect(enabled).toBe(true);
+    expect((await read(realmId)).snapshot).toMatchObject({
+      contextId: GLOBAL_CONTEXT,
+      rules: { state: 'available', value: rules },
+    });
+  },
+  120_000,
+);
+
+test.serial(
   'source and authority mutations during composition withhold the entire settings response',
   async () => {
     for (const mutation of ['realm-head', 'host-head', 'management', 'host-lifecycle'] as const) {
@@ -185,7 +246,8 @@ test.serial(
       s.head = saved.value.realm.headRevisionId;
       // A separately granted manager lets the native owner revoke that manager.
       await f.manage(s, f.base.other);
-      const actor = mutation === 'management' ? f.base.system.actors.other.actor : f.base.system.actors.author.actor;
+      const viewer = mutation === 'management' ? f.base.other : f.base.author;
+      let applied = false;
       const access = atRulesRound(1, async () => {
         if (mutation === 'realm-head') {
           const updated = await f.patch(s, { title: 'Changed during settings composition' });
@@ -209,17 +271,10 @@ test.serial(
           });
           expect(removed.response.status, removed.text).toBe(200);
         }
+        applied = true;
       });
-      await expect(
-        readRealmSettingsPage(
-          { pool: f.db.pool, access, clock: () => new Date(), deadlineNow: () => Date.now() },
-          actor,
-          s.realmId,
-          {
-            deadline: Date.now() + 30_000,
-          },
-        ),
-      ).rejects.toMatchObject({ code: 'not_found' });
+      await expect(read(s.realmId, access, viewer.bearer)).rejects.toMatchObject({ code: 'not_found' });
+      expect(applied, mutation).toBe(true);
     }
   },
   120_000,

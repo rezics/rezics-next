@@ -2,6 +2,7 @@ import type { Actor } from '../request/access.ts';
 import { type AuthoritativeTime, type CommandAuthorization } from '../command/command.ts';
 import { type ContentCommandDependencies } from './commands.ts';
 import type { HostedPointSelectionReads, HostedPublicationPointInput } from './hosted-publication-point-selection.ts';
+import { type ReleaseEvidence } from './hosted-chapter-release-eligibility.ts';
 import { type HostedCommandContext, type HostedCreateInput, type HostedDependencies, type HostedDraftPointInsertInput, type HostedDraftPointRemoveInput, type HostedReviseInput, type HostedPublishInput, type HostedRootAppendInput } from './hosted-chapters-model.ts';
 import { type HostedLanguageSnapshotRow } from './hosted-chapter-languages.ts';
 export type HostedCommandDependencies = HostedDependencies & ContentCommandDependencies;
@@ -53,6 +54,7 @@ export declare function prepareHostedPublicationPointCommand(deps: HostedCommand
         disclosureEligibility: import("./hosted-publication-point-eligibility.ts").HostedPointDisclosureEligibility;
         final(client: import("../request/access.ts").AccessClient): Promise<void>;
     }> & {
+        releaseEvidence: ReleaseEvidence | null;
         languageRows: readonly HostedLanguageSnapshotRow[] | null;
     };
 }>;

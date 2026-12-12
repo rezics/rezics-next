@@ -10,7 +10,7 @@ import {
 
 export type CommunityPresentation = Readonly<{
   realmId: string;
-  contextId: string;
+  contextId: string | null;
   name: string;
   description: string;
   avatar: RealmPresentationOptional<RealmPresentationImage>;
@@ -41,7 +41,7 @@ export function CommunityPresentationSchema() {
     t.Object(
       {
         realmId: id,
-        contextId: id,
+        contextId: t.Union([id, t.Null()]),
         name: t.String(),
         description: t.String(),
         avatar: optional(RealmPresentationImageSchema()),

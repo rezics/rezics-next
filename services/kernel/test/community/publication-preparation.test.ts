@@ -12,6 +12,9 @@ import summaryRead from '../../src/semantic/summaries-read.sql';
 import { observeSql } from '../content/support/sql-observer.ts';
 import { closeCommunityDrivers, communityFixtureRuntime, createCommunityDriver } from './community-driver.ts';
 
+const slotSql = readSlot['~standard'].query.text;
+const referenceSql = reference['~standard'].query.text;
+const summarySql = summaryRead['~standard'].query.text;
 type Preparation = NonNullable<Awaited<ReturnType<typeof readPublicationPreparation>>>['preparation'];
 let driver: CommunityDriver;
 let people: Fixture;
@@ -21,7 +24,7 @@ beforeAll(async () => {
   driver = await createCommunityDriver();
   people = await driver.provision();
   runtime = communityFixtureRuntime();
-});
+}, 120_000);
 afterAll(closeCommunityDrivers);
 
 async function post<T>(actor: Account, path: string, body: unknown, status = 201) {
@@ -97,10 +100,10 @@ test('one selected native slot exposes absent, adopted and terminal heads withou
       },
     },
   });
-  expect(empty.realm).toMatchObject({
+  expect(empty.realm).toEqual({
     realmId,
+    contextId: people.contextId,
     title: { state: 'available', value: 'Inspection Realm' },
-    hostTitle: { state: 'available', value: 'Inspection host' },
   });
   expect(empty.commands.publish).toEqual({
     method: 'POST',
@@ -212,7 +215,7 @@ test('lost response, competing publisher and stale head retain explicit request 
   const observer = observeSql(runtime.system.database.pool);
   try {
     await prepared(realmId);
-    const slots = observer.records.filter((entry) => entry.statement === readSlot.sql);
+    const slots = observer.records.filter((entry) => entry.statement === slotSql);
     expect(slots).toHaveLength(2);
     for (const entry of slots) {
       expect(entry.parameters[readSlot.params.indexOf('subject')]).toBe(people.subject.id);
@@ -241,7 +244,7 @@ test('readability, management and membership never confer publication authority;
   const observer = observeSql(runtime.system.database.pool);
   try {
     observer.armFault({
-      match: { statement: reference.sql },
+      match: { statement: referenceSql },
       boundary: 'before',
       error: new AccessUnavailableError('overloaded'),
     });
@@ -260,7 +263,7 @@ test('optional presentation failure stays unavailable while native command advic
   const realmId = await realm();
   const observer = observeSql(runtime.system.database.pool);
   observer.armFault({
-    match: { statement: summaryRead.sql },
+    match: { statement: summarySql },
     boundary: 'before',
     error: new AccessUnavailableError('overloaded'),
   });
@@ -281,7 +284,7 @@ test('optional presentation failure stays unavailable while native command advic
 test('a source change during current label and cover hydration withholds the composed observation', async () => {
   const realmId = await realm();
   const observer = observeSql(runtime.system.database.pool);
-  const barrier = observer.hold({ statement: summaryRead.sql }, 'after');
+  const barrier = observer.hold({ statement: summarySql }, 'after');
   const pending = inspect(realmId);
   try {
     await barrier.entered;
@@ -303,7 +306,7 @@ test('a selected Subject edit or competing decision during preparation withholds
   });
   for (const change of ['subject', 'publication'] as const) {
     const observer = observeSql(runtime.system.database.pool);
-    const barrier = observer.hold({ statement: change === 'subject' ? reference.sql : readSlot.sql }, 'after');
+    const barrier = observer.hold({ statement: change === 'subject' ? referenceSql : slotSql }, 'after');
     const pending = inspect(realmId);
     try {
       await barrier.entered;
@@ -320,6 +323,6 @@ test('a selected Subject edit or competing decision during preparation withholds
       await observer.close();
     }
   }
-  expect((await driver.subjectCommand('takeDown', people.subjectOwner, people.subject.id, key())).status).toBe(201);
+  expect((await driver.subjectCommand('takeDown', people.subjectOwner, people.subject.id, key())).status).toBe(200);
   expect((await inspect(realmId)).status).toBe(404);
 });

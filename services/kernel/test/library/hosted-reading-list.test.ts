@@ -3,28 +3,16 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import type { Pool, PoolClient } from 'pg';
-import { hostedChaptersFixture } from '../content/support/hosted-chapters-fixture.ts';
-import { nativeOperator } from '../content/support/native-system.ts';
-import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { hostedReadingFixture } from './support/hosted-reading-fixture.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { readHostedReadingExportPage } from '../../src/library/hosted-reading.ts';
 import { peekHostedReadingPort } from '../../src/library/hosted-reading-bind.ts';
-import type { HostedReadingPort } from '../../src/library/contract/hosted-reading.ts';
+import type { HostedReadingAddress, HostedReadingPort } from '../../src/library/contract/hosted-reading.ts';
 
 setDefaultTimeout(180_000);
-let f: Awaited<ReturnType<typeof hostedChaptersFixture>>;
+let f: Awaited<ReturnType<typeof hostedReadingFixture>>;
 beforeAll(async () => {
-  f = await hostedChaptersFixture();
-  const { system } = f.native;
-  const response = await system.kernel.handle(
-    new Request('https://content.test/v1/platform/exposure/reading_progress:open', {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${nativeOperator(system).bearer}`,
-        'idempotency-key': JSON.stringify(crypto.randomUUID()),
-      },
-    }),
-  );
-  expect(response.status, await response.text()).toBe(200);
+  f = await hostedReadingFixture();
 });
 afterAll(async () => {
   restorePositionProjection?.();
@@ -43,22 +31,6 @@ async function mountedHostedReadingList(signal?: AbortSignal) {
     }),
   );
   return { status: response.status, value: (await response.json()) as Record<string, any> };
-}
-
-async function subjectOnRoute(route: number): Promise<string> {
-  let key = crypto.randomUUID();
-  while (anchorRoute(f.native.system.routeKey, `${f.native.author.actor.accountId}\nsubject.create\n${key}`) !== route)
-    key = crypto.randomUUID();
-  const created = await f.native.call(
-    'POST',
-    '/v1/subjects',
-    { type: 'skos:ConceptScheme', labels: { en: `Hosted reading ${crypto.randomUUID()}` } },
-    { key },
-  );
-  expect(created.status, JSON.stringify(created.value)).toBe(201);
-  const subjectId = created.value.subject.id as string;
-  expect(routeOf(subjectId)).toBe(route);
-  return subjectId;
 }
 
 function watchChapterBodyReads(pool: Pool) {
@@ -304,11 +276,11 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     catalogueRoute ^ 0x30,
     catalogueRoute ^ 0x40,
   ];
-  const subjectOne = await subjectOnRoute(subjectRoutes[0]!);
-  const subjectTwo = await subjectOnRoute(subjectRoutes[1]!);
-  const subjectThree = await subjectOnRoute(subjectRoutes[2]!);
-  const subjectFour = await subjectOnRoute(subjectRoutes[3]!);
-  const subjectFive = await subjectOnRoute(subjectRoutes[4]!);
+  const subjectOne = await f.subjectOnRoute(subjectRoutes[0]!);
+  const subjectTwo = await f.subjectOnRoute(subjectRoutes[1]!);
+  const subjectThree = await f.subjectOnRoute(subjectRoutes[2]!);
+  const subjectFour = await f.subjectOnRoute(subjectRoutes[3]!);
+  const subjectFive = await f.subjectOnRoute(subjectRoutes[4]!);
   const subjects = [subjectOne, subjectTwo, subjectThree, subjectFour, subjectFive];
   expect(subjects.map((subjectId) => routeOf(subjectId))).toEqual(subjectRoutes);
   expect(new Set(subjects.map((subjectId) => partitionOf(routeOf(subjectId)!))).size).toBe(subjects.length);
@@ -419,20 +391,17 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
       subjectTwo,
       subjectOne,
     ]);
-    expect(page.value.items.map((item: { address: unknown }) => item.address)).toEqual([
+    const savedAddresses: HostedReadingAddress[] = [
       savedFive.value.address,
       savedFour.value.address,
       savedThree.value.address,
       savedTwo.value.address,
       savedOne.value.address,
-    ]);
-    expect(orderedReads.calls.map(({ address }) => address)).toEqual([
-      savedFive.value.address,
-      savedFour.value.address,
-      savedThree.value.address,
-      savedTwo.value.address,
-      savedOne.value.address,
-    ]);
+    ];
+    expect(page.value.items.map((item: { address: unknown }) => item.address)).toEqual(savedAddresses);
+    expect(orderedReads.calls.map(({ address }) => address)).toStrictEqual(
+      savedAddresses.map(({ documentPosition: _position, ...chapter }) => chapter),
+    );
     expect(page.value.nextCursor).toBeNull();
     expect(orderedReads.calls).toHaveLength(5);
     expect(orderedReads.maximumActive()).toBe(4);
@@ -1015,7 +984,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
 test('checkpoint languages retain the exact published body and advance the existing owner source fence', async () => {
   const opening = await f.native.thread('published', fromPlainText('Language catalogue'));
   const catalogueId = opening.firstPost.id;
-  const subjectId = await subjectOnRoute(routeOf(catalogueId)!);
+  const subjectId = await f.subjectOnRoute(routeOf(catalogueId)!);
   const association = await f.native.revise(opening.firstPost, { subjectIds: [subjectId] });
   expect(association.status, JSON.stringify(association.value)).toBe(200);
   const canonical = await f.native.thread('published', fromPlainText('Canonical chapter'));
@@ -1081,13 +1050,28 @@ test('checkpoint languages retain the exact published body and advance the exist
     documentPosition: { blockId: 'alternate-block', offset: 9 },
     expectedRevision: null,
   };
-  const saved = await ownerCall('PUT', '/v1/libraryHostedReading', input, crypto.randomUUID());
-  expect(saved.status, JSON.stringify(saved.value)).toBe(200);
-  expect(saved.value.address).toMatchObject({
-    bodyLanguage: 'zh-Hans',
-    targetPostId: alternativeTarget.postId,
-    targetRevisionId: alternativeTarget.revisionId,
+  const { documentPosition, expectedRevision: _revision, ...selection } = input;
+  const { subjectId: _subject, ...chapter } = selection;
+  const port = peekHostedReadingPort();
+  if (!port) throw new Error('Hosted reading Content port is not composed');
+  const mutable = port as { validateSelection: HostedReadingPort['validateSelection'] };
+  const validate = port.validateSelection;
+  let injected = false;
+  mutable.validateSelection = async (...args) => {
+    expect(args[1]).toStrictEqual(selection);
+    const result = await validate(...args);
+    if (!result.ok) return result;
+    expect(result.address).toStrictEqual(chapter);
+    // An extra field returned by a faulty adapter must never replace the reader's own position.
+    injected = true;
+    return { ok: true, address: { ...result.address, documentPosition: { blockId: 'other', offset: 99 } } };
+  };
+  const saved = await ownerCall('PUT', '/v1/libraryHostedReading', input, crypto.randomUUID()).finally(() => {
+    mutable.validateSelection = validate;
   });
+  expect(saved.status, JSON.stringify(saved.value)).toBe(200);
+  expect(injected).toBe(true);
+  expect(saved.value.address).toStrictEqual({ ...chapter, documentPosition });
   const afterSave = await sourceFence();
   expect(afterSave > before).toBe(true);
   const laterRevision = await f.native.revise(alternative.firstPost, {
@@ -1117,6 +1101,8 @@ test('checkpoint languages retain the exact published body and advance the exist
   expect(exported.find((row) => row.subject_id === subjectId)).toMatchObject({
     target_post_id: alternativeTarget.postId,
     bodyLanguage: 'zh-Hans',
+    document_block_id: documentPosition.blockId,
+    document_offset: documentPosition.offset,
   });
   const page = await ownerCall('GET', '/v1/libraryHostedReading/checkpoints', undefined);
   expect(page.value.items.find((item: { subjectId: string }) => item.subjectId === subjectId)).toMatchObject({
