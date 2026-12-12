@@ -12635,6 +12635,8 @@
   "rwtaglink_copy": "Copier le lien",
   "rwtaglink_label": "Lien vers l’étiquette",
   "rwtaglink_manual": "La copie automatique a échoué. Sélectionnez le lien et copiez-le manuellement.",
+  "rwtagprev_results": "Page précédente",
+  "rwtagprev_tags": "Page précédente des étiquettes",
   "rwtermsresolve_decisions": "Accéder aux choix par champ",
   "rwtermsresolve_empty": "Valeur vide",
   "rwtermsresolve_jump": "Aller au premier champ à résoudre",

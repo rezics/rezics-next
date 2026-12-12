@@ -12635,6 +12635,8 @@
   "rwtaglink_copy": "複製連結",
   "rwtaglink_label": "標籤連結",
   "rwtaglink_manual": "無法自動複製。請選取連結並手動複製。",
+  "rwtagprev_results": "上一頁",
+  "rwtagprev_tags": "上一頁標籤",
   "rwtermsresolve_decisions": "前往各欄位的處理選項",
   "rwtermsresolve_empty": "空值",
   "rwtermsresolve_jump": "前往第一個待處理的欄位",
