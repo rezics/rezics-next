@@ -1,4 +1,5 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { subjectPublicationReturn } from '../../features/pages/subject-community-navigation';
 import { subjectCommunityVisitReturn } from '../../features/pages/subject-visit-return';
@@ -7,7 +8,9 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
+import { NotFoundPage } from '../../shell/shell';
 import { subjectViewHref } from '../../subject/subject-href';
+import { admittedPublicationReturn, publicationReturnForPlace } from '../../threads/publication-return';
 import { readSubjectPublicationPage } from '../../threads/reads';
 import { loadAdmittedThreadComposer, NewThreadComposition } from '../../threads/new-thread-composition';
 
@@ -29,7 +32,8 @@ export const Route = createFileRoute('/subjects/$id_/publish/$placeId/$kind')({
     );
   },
   validateSearch: (search: Record<string, unknown>) => {
-    const returnTo = subjectCommunityVisitReturn(search.returnTo, getLocale());
+    const returnTo =
+      subjectCommunityVisitReturn(search.returnTo, getLocale()) ?? admittedPublicationReturn(search.returnTo);
     return returnTo ? { returnTo } : {};
   },
   head: ({ match, params }) => {
@@ -42,7 +46,24 @@ export const Route = createFileRoute('/subjects/$id_/publish/$placeId/$kind')({
     return pageHead({ title, robots: 'noindex, nofollow' }, pageHeadContext(match.pathname));
   },
   component: SubjectPublicationComposer,
+  notFoundComponent: SubjectPublicationUnavailable,
 });
+
+function SubjectPublicationUnavailable() {
+  const { kind, placeId } = Route.useParams();
+  const { returnTo } = Route.useSearch();
+  const href = kind === 'question' && publicationReturnForPlace(returnTo, placeId, getLocale());
+  if (!href) return <NotFoundPage />;
+  return (
+    <section className="mx-auto max-w-2xl space-y-4 py-6">
+      <h1 className="text-xl font-semibold">{m.thread_question_write()}</h1>
+      <p role="status">{m.board_start_unavailable()}</p>
+      <a href={href} className={buttonVariants({ variant: 'outline' })}>
+        {m.board_directory_discussion()}
+      </a>
+    </section>
+  );
+}
 
 function SubjectPublicationComposer() {
   const { subject, place, publication, destination, idempotencyKey, readerAdmission } = Route.useLoaderData();
@@ -61,6 +82,7 @@ function SubjectPublicationComposer() {
         ? 'subject-community-feed'
         : 'subject-community-threads';
   const returnHref =
+    (question ? publicationReturnForPlace(returnTo, publication.placeId, locale) : undefined) ??
     subjectPublicationReturn(returnTo, [subject.id], locale) ??
     `${subjectViewHref({ id: subject.id, label }, locale, view, search.toString())}#${anchor}`;
   const placeLabel = place.kind === 'realm' ? place.title : m.rating_population_source_global();
