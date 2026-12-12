@@ -792,7 +792,14 @@ test('a frozen candidate without its producer artifact fails before transport', 
 test('generic driver freezes a separate candidate, preserves environment, cwd, priority, preparation, receipt, and returns', async () => {
   const fixture = candidate({ web: true, output: 'reports/result.txt' });
   const outputPath = join(fixture.root, 'reports/result.txt');
-  const overlay = { LABEL: 'one line\nsecond line', SETTINGS_FILE: join(fixture.root, 'apps/web/settings.json') };
+  const overlay = {
+    LABEL: 'one line\nsecond line',
+    SETTINGS_FILE: join(fixture.root, 'apps/web/settings.json'),
+    // Host runtime settings must disappear from the exact command received by the transport.
+    NODE_OPTIONS: '--trace-warnings',
+    NODE_PATH: '/host/modules',
+    LD_PRELOAD: '/host/local-library.so',
+  };
   writeFileSync(fixture.envFile, JSON.stringify(overlay) + '\n');
   const argv = ['bun', 'run', 'check', 'arg with spaces', 'first\nsecond', ''];
   const received: string[] = [];
@@ -1392,21 +1399,6 @@ test('final settlement follows verified local cleanup and terminal replay never 
   );
   expect(replay).toBe(0);
   expect(replacementCommands).toBe(0);
-});
-
-// Host-local and runtime-injection values are now dropped from the forwarded environment instead of refused.
-test.skip('private environment rejects runtime injection and host executable path authority', async () => {
-  const fixture = candidate();
-  for (const [name, value] of [
-    ['NODE_OPTIONS', '--require /tmp/injected.cjs'],
-    ['NODE_PATH', '/tmp/injected-modules'],
-    ['LD_PRELOAD', '/tmp/injected.so'],
-  ]) {
-    writeFileSync(fixture.envFile, JSON.stringify({ [name]: value }) + '\n');
-    await expect(runCheck(argsFor(fixture, ['bun', 'run', 'check']), { transport: async () => 0 })).rejects.toThrow(
-      name,
-    );
-  }
 });
 
 test('local frozen-worktree cleanup failure keeps final settlement unknown and retains the snapshot', async () => {

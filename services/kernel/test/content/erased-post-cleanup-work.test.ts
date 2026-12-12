@@ -1,6 +1,5 @@
 import { fromPlainText, serializeDocument } from '@rezics/document';
-import { trustedAccessPorts } from '../support/trusted-access.ts';
-import { dropTestDatabase } from '../support/drop-test-database.ts';
+import { closeDatabaseResources } from '../support/drop-test-database.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -16,11 +15,8 @@ if (process.argv.includes('--erased-post-worker')) {
 } else {
   const { afterAll, beforeAll, expect, test } = await import('bun:test');
   const { randomUUID } = await import('node:crypto');
-  const { createAuthService } = await import('@rezics/auth');
-  const { exportJWK, generateKeyPair } = await import('jose');
+  const { openContentHttpAuth } = await import('./support/http-auth.ts');
   const { Pool } = await import('pg');
-  const { readAccount } = await import('../../src/access/account-data.ts');
-  const { createAccess } = await import('../../src/access/index.ts');
   const { createWriteRateLimiter } = await import('../../src/access/write-rate.ts');
   const { EFFECTS_CONSUMER } = await import('../../src/events/effects.ts');
   const { createKernel } = await import('../../src/http/kernel.ts');
@@ -30,11 +26,9 @@ if (process.argv.includes('--erased-post-worker')) {
   const clearAuthor = newId(0x51a1);
   const resumeAuthor = newId(0x52a1);
   const issuer = 'https://erased-post-cleanup.auth.test';
-  const audience = 'https://api.rezics.test';
-  const authDatabase = `erased_post_cleanup_auth_${process.pid}`;
-  const bearers = new Map<string, string>();
+  let bearers: Map<string, string>;
   const pool = new Pool({ connectionString: databaseUrl, max: 4 });
-  let authPool: InstanceType<typeof Pool> | undefined;
+  let auth: Awaited<ReturnType<typeof openContentHttpAuth>>;
   let app: ReturnType<typeof createKernel>;
   const workers: Array<{ kill: () => void; exited: Promise<number> }> = [];
 
@@ -43,103 +37,13 @@ if (process.argv.includes('--erased-post-worker')) {
   }
 
   beforeAll(async () => {
-    const authUrl = new URL(databaseUrl);
-    authUrl.pathname = `/${authDatabase}`;
-    const maintenance = new Pool({ connectionString: new URL('/postgres', databaseUrl).href });
-    try {
-      await maintenance.query(`CREATE DATABASE ${authDatabase}`);
-    } finally {
-      await maintenance.end();
-    }
-    const { migrate } = await import(new URL('../../../auth/scripts/database.ts', import.meta.url).href);
-    migrate(authUrl.href);
-    authPool = new Pool({ connectionString: authUrl.href });
-    const signing = {
-      ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
-      kid: 'erased-post-cleanup',
-      alg: 'ES256',
-    };
-    const authors = [clearAuthor, resumeAuthor];
-    const approvals = new Set(authors);
-    const auth = await createAuthService({
-      database: authPool,
-      issuer,
-      audience,
-      secret: 'erased-post-cleanup-test-only-secret-at-least-32',
-      signing: { activeKid: signing.kid, privateKeys: [signing] },
-      trustedAccess: trustedAccessPorts({
-        async readAccount(id) {
-          const account = await readAccount(pool, routeOf(id)!, id);
-          return (
-            account && {
-              accountId: id,
-              kind: account.kind,
-              state: account.state,
-              authnEpoch: Number(account.minimumAuthnEpoch),
-              automated: false,
-            }
-          );
-        },
-        async authorizeProvisioning(reference) {
-          if (!approvals.delete(reference)) throw new Error('No fixture provisioning approval');
-          return { accountId: reference };
-        },
-      }),
-    });
-    await auth.internal.registerClient({ clientId: 'web', firstParty: true, scopes: actions });
-    for (const id of authors) {
-      await pool.query(
-        `INSERT INTO access.account(route,account_id,kind,state,transaction_id)
-         VALUES ($1,$2,'actor','pending',$2)`,
-        [routeOf(id), id],
-      );
-      await auth.internal.provisionPassword({
-        authorization: id,
-        email: `${id}@example.test`,
-        password: `${id}-password`,
-      });
-      await pool.query(`UPDATE access.account SET state='active' WHERE route=$1 AND account_id=$2`, [routeOf(id), id]);
-      const signed = await auth.handler(
-        new Request(`${issuer}/signin`, {
-          method: 'POST',
-          headers: { origin: issuer, 'content-type': 'application/json' },
-          body: JSON.stringify({
-            email: `${id}@example.test`,
-            password: `${id}-password`,
-            client_id: 'web',
-            scope: actions,
-          }),
-        }),
-      );
-      expect(signed.status).toBe(200);
-      const cookie = signed.headers
-        .getSetCookie()
-        .map((value) => value.split(';')[0])
-        .join('; ');
-      const issued = await auth.handler(
-        new Request(`${issuer}/token`, {
-          method: 'POST',
-          headers: { origin: issuer, 'content-type': 'application/json', cookie },
-          body: '{}',
-        }),
-      );
-      expect(issued.status).toBe(200);
-      bearers.set(id, ((await issued.json()) as { access_token: string }).access_token);
-    }
+    auth = await openContentHttpAuth(pool, { web: actions }, issuer);
+    bearers = await auth.accounts([clearAuthor, resumeAuthor]);
     app = createKernel({
       pool,
       routeKey: Buffer.alloc(32, 4),
       writeRate: createWriteRateLimiter({ secret: 'erased-post-cleanup-rate-secret-at-least-32' }),
-      access: (config) =>
-        createAccess({
-          ...config,
-          auth: {
-            issuer,
-            audience,
-            jwksUrl: `${issuer}/.well-known/jwks.json`,
-            fetch: (url, init) => auth.handler(new Request(url, init)),
-          },
-        }),
+      access: auth.access,
     });
   });
 
@@ -147,14 +51,10 @@ if (process.argv.includes('--erased-post-worker')) {
     const running = workers.splice(0);
     for (const worker of running) worker.kill();
     await Promise.all(running.map((worker) => worker.exited));
-    await authPool?.end();
-    await pool.end();
-    const maintenance = new Pool({ connectionString: new URL('/postgres', databaseUrl).href });
-    try {
-      await dropTestDatabase(maintenance, authDatabase);
-    } finally {
-      await maintenance.end();
-    }
+    await closeDatabaseResources(
+      () => auth?.close(),
+      () => pool.end(),
+    );
   });
 
   async function until(label: string, check: () => Promise<boolean>): Promise<void> {

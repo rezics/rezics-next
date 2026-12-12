@@ -1,38 +1,20 @@
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
-import { Pool } from 'pg';
-import { createAuthHost, type AuthService } from '@rezics/auth';
-import { decodeJwt, exportJWK, generateKeyPair, importJWK, SignJWT } from 'jose';
-import { cloneAuthDatabase } from '../../support/auth-database.ts';
+import type { RegisteredPerson as Person } from '../support/registration-host.ts';
 
 await import('reylo/register');
-const { configureTestReceiptKeys, testReceiptKeys, testReceiptKeysEnv } = await import('../../support/receipt-keys.ts');
+const { gateFixture } = await import('./gate-fixture.ts');
 const { PLATFORM_RESOURCE } = await import('../../../src/access/bootstrap-governance.ts');
-const { createAuthBindings } = await import('../../../src/access/auth-bindings.ts');
-const { createRegistrationPorts } = await import('../../support/registration-ports.ts');
-const { createRegistrationProofBindings } = await import('../../../src/access/registration-proof.ts');
 const accessModule = await import('../../../src/access/index.ts');
-const { createAccess, visibleOperations } = accessModule;
+const { visibleOperations } = accessModule;
 const { GEO_READ_GATE, GEO_IMPORT_GATE, GEO_MANAGE_GATE, requiresExplicitExposureGrant } =
   await import('../../../src/access/gates/catalogue.ts');
 const { createMembershipInverseCommands } = await import('../../../src/access/membership-inverse.ts');
 const { actionLabelOfMountedRoute } = await import('../../../src/http/request.ts');
 const { newId, routeOf } = await import('../../../src/route/route.ts');
-const { createPool } = await import('../../../src/database/pool.ts');
-const { createKernel } = await import('../../../src/http/kernel.ts');
-const appModule = await import('../../../src/http/app.ts');
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const root = new URL('../../../../../', import.meta.url).pathname;
 const tag = Array.from(crypto.getRandomValues(new Uint8Array(6)), (byte) => String.fromCharCode(97 + (byte % 26))).join(
   '',
 );
-const issuer = `https://gate-discovery-${tag}.auth.test`;
-const audience = `https://gate-discovery-${tag}.api.test`;
-const password = 'native platform gate registration password';
-const routeKey = new Uint8Array(32).fill(94);
-const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(95)]]) };
-const receiptKeys = testReceiptKeys();
 const group = 'fixture_group';
 const groupAction = `gate:${group}`;
 const fixtureAction = 'fixture:read';
@@ -59,25 +41,22 @@ const geoFixtures = [GEO_READ_GATE, GEO_IMPORT_GATE, GEO_MANAGE_GATE].map((group
   operationId: `fixture.${group}`,
 }));
 
-type Person = { accountId: string; email: string; bearer: string };
 type Contract = {
   paths: Record<string, Record<string, { operationId?: string }>>;
   components: unknown;
 };
-const pool = createPool(databaseUrl);
-let authDatabase: Awaited<ReturnType<typeof cloneAuthDatabase>>;
-let authPool: Pool;
-let host: Awaited<ReturnType<typeof createAuthHost>>;
-let service: AuthService;
-let access: ReturnType<typeof createAccess>;
-let kernel: ReturnType<typeof createKernel>;
-let signingKey: Awaited<ReturnType<typeof exportJWK>> & { kid: string };
 let clockTime = new Date('2026-06-01T12:00:00.000Z');
 let staff: Person;
 let ordinary: Person;
 let gated: Person;
 let principal: Person;
 let bootstrapped = false;
+
+const fixture = gateFixture('gate-discovery', 94, { domain: 'discovery', origin: `gate-discovery-${tag}` });
+const { pool, person, issue, get, post, grant, delegatedBearer } = fixture;
+type Resources = Awaited<ReturnType<typeof fixture.start>>;
+let access: Resources['access'];
+let kernel: Resources['kernel'];
 
 function operationIds(document: Contract): string[] {
   const ids: string[] = [];
@@ -104,46 +83,6 @@ function mountedOperations(): { operationId: string; exposure: string; action: s
   return operations;
 }
 
-async function issue(email: string, scopes: readonly string[]): Promise<string> {
-  const signed = await service.handler(
-    new Request(`${issuer}/signin`, {
-      method: 'POST',
-      headers: { origin: issuer, 'content-type': 'application/json' },
-      body: JSON.stringify({ email, password, client_id: 'gate-discovery-client', scope: scopes }),
-    }),
-  );
-  expect(signed.status).toBe(200);
-  const cookie = signed.headers
-    .getSetCookie()
-    .map((value) => value.split(';')[0])
-    .join('; ');
-  const response = await service.handler(
-    new Request(`${issuer}/token`, {
-      method: 'POST',
-      headers: { origin: issuer, cookie, 'content-type': 'application/json' },
-      body: '{}',
-    }),
-  );
-  expect(response.status).toBe(200);
-  return ((await response.json()) as { access_token: string }).access_token;
-}
-
-async function person(name: string, scopes: readonly string[]): Promise<Person> {
-  const email = `${name}@discovery.test`;
-  const result = await host.workflows.register({ key: name, handle: name, email, password });
-  return { accountId: result.accountId, email, bearer: await issue(email, scopes) };
-}
-
-async function get(path: string, bearer?: string): Promise<{ response: Response; body: Record<string, unknown> }> {
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      ...(bearer ? { headers: { authorization: `Bearer ${bearer}` } } : {}),
-    }),
-  );
-  const body = (await response.json()) as Record<string, unknown>;
-  return { response, body };
-}
-
 async function documentFor(bearer?: string): Promise<{ response: Response; document: Contract }> {
   const response = await kernel.handle(
     new Request('http://kernel.test/v1/openapi.json', {
@@ -152,53 +91,6 @@ async function documentFor(bearer?: string): Promise<{ response: Response; docum
   );
   const document = (await response.json()) as Contract;
   return { response, document };
-}
-
-async function post(
-  path: string,
-  bearer: string,
-  body?: unknown,
-): Promise<{ response: Response; body: Record<string, unknown> }> {
-  const headers: Record<string, string> = {
-    authorization: `Bearer ${bearer}`,
-    'idempotency-key': JSON.stringify(Bun.randomUUIDv7()),
-  };
-  const init: RequestInit = { method: 'POST', headers };
-  if (body !== undefined) {
-    headers['content-type'] = 'application/json';
-    init.body = JSON.stringify(body);
-  }
-  const response = await kernel.handle(new Request(`http://kernel.test${path}`, init));
-  const result = (await response.json()) as Record<string, unknown>;
-  return { response, body: result };
-}
-
-async function grant(bearer: string, accountId: string, action: string): Promise<void> {
-  const result = await post('/v1/grants', bearer, {
-    resource: PLATFORM_RESOURCE,
-    subject: { kind: 'account', id: accountId },
-    actions: [action],
-    valid: '(,)',
-  });
-  expect(result.response.status, JSON.stringify(result.body)).toBe(201);
-}
-
-async function delegatedBearer(actor: Person, principalId: string): Promise<string> {
-  const route = routeOf(principalId);
-  if (route === null) throw new Error('Expected a routeable principal');
-  const requestId = newId(route);
-  await pool.query(
-    `INSERT INTO access.principal_assignment
-       (route, principal_id, creator_principal_id, request_id, assigned_actor_id, valid, transaction_id)
-     VALUES ($1, $2, $2, $3, $4, '(,)', $5)`,
-    [route, principalId, requestId, actor.accountId, Bun.randomUUIDv7()],
-  );
-  return new SignJWT({
-    ...decodeJwt<Record<string, unknown>>(actor.bearer),
-    requested_by: `urn:rezics:request:${principalId}:${requestId}`,
-  })
-    .setProtectedHeader({ alg: 'ES256', kid: signingKey.kid, typ: 'at+jwt' })
-    .sign(await importJWK(signingKey, 'ES256'));
 }
 
 async function viewerFor(bearer?: string) {
@@ -221,116 +113,46 @@ async function discovered(bearer?: string) {
 }
 
 beforeAll(async () => {
-  configureTestReceiptKeys(pool);
-  const original = appModule.createApp;
-  const composition = spyOn(appModule, 'createApp').mockImplementation((dependencies) => {
-    const app = original(dependencies);
-    const security = [{ bearerAuth: [] }, {}];
-    const gatedDetail = {
-      operationId: 'fixture.gated_read',
-      'x-action': fixtureAction,
-      'x-exposure': `gate:${group}`,
-      security,
-    };
-    const publicDetail = {
-      operationId: 'fixture.public_read',
-      'x-action': fixtureAction,
-      'x-exposure': 'public',
-      security,
-    };
-    app.get('/v1/gated-fixture', { detail: gatedDetail }, () => ({ value: 'gated' }));
-    const siblingDetail = { ...gatedDetail, operationId: 'fixture.gated_inspect', 'x-action': siblingAction };
-    app.get('/v1/gated-sibling', { detail: siblingDetail }, () => ({ value: 'sibling' }));
-    app.get('/v1/public-fixture', { detail: publicDetail }, () => ({ value: 'public' }));
-    for (const fixture of geoFixtures) {
-      const detail = {
-        operationId: fixture.operationId,
-        'x-action': fixtureAction,
-        'x-exposure': `gate:${fixture.group}`,
-        security,
-      };
-      app.get(fixture.path, { detail }, () => ({ value: fixture.group }));
-    }
-    return app;
-  });
-
-  kernel = createKernel({
-    pool,
-    routeKey,
-    tokens,
-    receiptKeys,
+  ({ access, kernel } = await fixture.start(clientScopes, {
     clock: () => new Date(clockTime),
-    writeRate: {
-      async spend() {
-        return { allowed: true as const };
+    modules: [
+      (app) => {
+        const security = [{ bearerAuth: [] }, {}];
+        const gatedDetail = {
+          operationId: 'fixture.gated_read',
+          'x-action': fixtureAction,
+          'x-exposure': `gate:${group}`,
+          security,
+        };
+        const publicDetail = {
+          operationId: 'fixture.public_read',
+          'x-action': fixtureAction,
+          'x-exposure': 'public',
+          security,
+        };
+        app.get('/v1/gated-fixture', { detail: gatedDetail }, () => ({ value: 'gated' }));
+        const siblingDetail = { ...gatedDetail, operationId: 'fixture.gated_inspect', 'x-action': siblingAction };
+        app.get('/v1/gated-sibling', { detail: siblingDetail }, () => ({ value: 'sibling' }));
+        app.get('/v1/public-fixture', { detail: publicDetail }, () => ({ value: 'public' }));
+        for (const fixture of geoFixtures) {
+          const detail = {
+            operationId: fixture.operationId,
+            'x-action': fixtureAction,
+            'x-exposure': `gate:${fixture.group}`,
+            security,
+          };
+          app.get(fixture.path, { detail }, () => ({ value: fixture.group }));
+        }
       },
-    },
-    access: (config) => {
-      access = createAccess({
-        actions: new Map(config.actions),
-        auth: {
-          issuer,
-          audience,
-          jwksUrl: `${issuer}/.well-known/jwks.json`,
-          fetch: async () => service.handler(new Request(`${issuer}/.well-known/jwks.json`)),
-        },
-      });
-      return access;
-    },
-  });
-  composition.mockRestore();
-
-  authDatabase = await cloneAuthDatabase('discovery');
-  authPool = new Pool({ connectionString: authDatabase.url });
-  signingKey = {
-    ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
-    kid: 'gate-discovery',
-  };
-  const registration = createRegistrationProofBindings({ pool, referenceKeys: tokens });
-  const { ports: registrationPorts } = createRegistrationPorts({
-    pool,
-    authPool,
-    routeKey,
-    referenceKeys: tokens,
-  });
-  host = await createAuthHost({
-    database: authPool,
-    systemDatabasePool: authPool,
-    issuer,
-    audience,
-    secret: 'gate-discovery-auth-persistent-secret-32bytes',
-    signing: { activeKid: signingKey.kid, privateKeys: [signingKey] },
-    trustedAccess: createAuthBindings({
-      pool,
-      ...registration,
-      verifyPendingIdentity: registration.verifyNativePendingIdentity,
-    }),
-    access: registrationPorts,
-    stagingKey: new Uint8Array(32).fill(96),
-    maintenanceSchedule: '0 0 1 1 *',
-    executorId: 'gate-discovery-executor',
-  });
-  service = host.service;
-  await service.internal.registerClient({ clientId: 'gate-discovery-client', firstParty: true, scopes: clientScopes });
-  await host.start();
+    ],
+  }));
 
   staff = await person(`d${tag}staff`, clientScopes);
   ordinary = await person(`d${tag}ordinary`, [fixtureAction]);
   gated = await person(`d${tag}tester`, [fixtureAction]);
   principal = await person(`d${tag}principal`, [fixtureAction]);
 
-  const child = Bun.spawn(['bun', 'services/kernel/scripts/bootstrap-governance.ts', '--account', staff.accountId], {
-    cwd: root,
-    env: { ...process.env, DATABASE_URL: databaseUrl, ...testReceiptKeysEnv(receiptKeys) },
-    stdout: 'pipe',
-    stderr: 'pipe',
-  });
-  const [code, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  expect({ code, stdout, stderr }).toEqual({ code: 0, stdout: '', stderr: '' });
+  await fixture.bootstrap(staff.accountId);
   bootstrapped = true;
   await grant(staff.bearer, gated.accountId, groupAction);
   const closed = await post(`/v1/platform/exposure/${group}:close`, staff.bearer);
@@ -338,17 +160,17 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
-  if (bootstrapped && staff) {
-    await pool.query('DELETE FROM access.resource_role_grant WHERE subject_id = $1 AND grant_role = $2', [
-      staff.accountId,
-      'platform.governance',
-    ]);
-    await pool.query('DELETE FROM access.governance_bootstrap WHERE account_id = $1', [staff.accountId]);
+  try {
+    if (bootstrapped && staff) {
+      await pool.query('DELETE FROM access.resource_role_grant WHERE subject_id = $1 AND grant_role = $2', [
+        staff.accountId,
+        'platform.governance',
+      ]);
+      await pool.query('DELETE FROM access.governance_bootstrap WHERE account_id = $1', [staff.accountId]);
+    }
+  } finally {
+    await fixture.close();
   }
-  await host?.stop();
-  if (!host) await authPool?.end();
-  await authDatabase?.close();
-  await pool.end();
 }, 60_000);
 
 test('anonymous callers and ordinary accounts receive only the public contract', async () => {

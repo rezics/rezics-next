@@ -1,8 +1,8 @@
-import { afterAll, expect, spyOn, test } from 'bun:test';
+import { afterAll, expect, test } from 'bun:test';
 import { parseExposure } from '../../../src/access/gates/declaration.ts';
 import { createPool } from '../../../src/database/pool.ts';
-import * as appModule from '../../../src/http/app.ts';
-import { createKernel } from '../../../src/http/kernel.ts';
+import { createApp } from '../../../src/http/app.ts';
+import { createKernel, createKernelActionCatalogue } from '../../../src/http/kernel.ts';
 import { actionCatalogue } from '../../../src/http/request.ts';
 import { testReceiptKeys } from '../../support/receipt-keys.ts';
 
@@ -53,43 +53,41 @@ test('parseExposure accepts public and gate groups and refuses missing malformed
   for (const detail of [undefined, null, false, 1, 'public', [], {}]) expect(() => parseExposure(detail)).toThrow();
 });
 
-test('createKernel refuses to build with a visible route that has no valid x-exposure', () => {
-  const original = appModule.createApp;
-  // Exercise missing and malformed metadata at the mount. The parser owns the full grammar.
-  for (const value of [undefined, 'gate:two-words']) {
-    const compose = spyOn(appModule, 'createApp').mockImplementation((dependencies) => {
-      const app = original(dependencies);
-      const detail = { operationId: 'thing.read', 'x-action': 'thing:read', security: [{}], 'x-exposure': value };
-      app.get('/v1/undeclared', { detail }, () => 'ok');
-      return app;
-    });
-    try {
-      expect(() => createKernel(dependencies)).toThrow('GET /v1/undeclared');
-    } finally {
-      compose.mockRestore();
-    }
-  }
-
-  // Standalone apps retain their existing declaration contract.
+test('Kernel refuses missing and malformed exposure before resolving resource types', () => {
   const detail = { operationId: 'thing.read', 'x-action': 'thing:read', security: [{}] };
-  const standalone = original({ pool }).get('/v1/standalone', { detail }, () => 'ok');
+  // Standalone apps do not enforce the Kernel's exposure declaration.
+  const standalone = createApp({ pool }).get('/v1/standalone', { detail }, () => 'ok');
   expect(actionCatalogue(standalone).has('thing:read')).toBe(true);
-
-  const compose = spyOn(appModule, 'createApp').mockImplementation((dependencies) => {
-    const app = original(dependencies);
-    app.get('/hidden', { detail: { hide: true } }, () => 'ok');
-    return app;
-  });
-  try {
-    expect(() => createKernel(dependencies)).not.toThrow();
-  } finally {
-    compose.mockRestore();
+  for (const value of [undefined, 'gate:two-words']) {
+    expect(() =>
+      createKernelActionCatalogue({
+        ...dependencies,
+        modules: [
+          (app) => {
+            app.get(
+              '/v1/undeclared',
+              {
+                detail: { ...detail, 'x-exposure': value, 'x-resource-types': ['fixture.unresolved'] },
+              },
+              () => 'ok',
+            );
+          },
+        ],
+      }),
+    ).toThrow('GET /v1/undeclared: invalid x-exposure declaration');
   }
 });
 
-test('every route of the production kernel declares a valid x-exposure', () => {
-  const routes = createKernel(dependencies).routes;
-  expect(routes.length).toBeGreaterThan(0);
+test('every visible production route declares a valid exposure and hidden routes are exempt', () => {
+  const routes = createKernel({
+    ...dependencies,
+    modules: [
+      (app) => {
+        app.get('/hidden', { detail: { hide: true } }, () => 'ok');
+      },
+    ],
+  }).routes;
+  expect(routes.some(({ path }) => path === '/hidden')).toBe(true);
   const exposures = new Set<string>();
   for (const route of routes) {
     if (route.hooks.detail?.hide === true) continue;

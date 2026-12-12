@@ -1,6 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
 import { createHmac, randomBytes } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRatingCounter } from '../../src/access/index.ts';
 import { readAccount, readPublicIdentities } from '../../src/access/account-data.ts';
 import { readPublicAccount } from '../../src/access/public-identity.ts';
@@ -74,12 +73,11 @@ test('counting keys reveal only shared controllers and require a composition sec
 
   const projection = await readPublicAccount(pool, routeOf(automated)!, automated);
   const identities = await readPublicIdentities(pool, [routeOf(automated)!], [automated]);
-  expect(JSON.stringify([projection, identities])).not.toContain(count);
-  // The port is composed only for internal consumers; public routes cannot call it.
-  for (const path of ['routes.ts', 'account-routes.ts']) {
-    const file = new URL(`../../src/access/${path}`, import.meta.url);
-    if (await Bun.file(file).exists()) expect(readFileSync(file, 'utf8')).not.toContain('ratingCounter');
-  }
+  expect(projection).toMatchObject({ accountId: automated, operatorAccountId: operator, state: 'active' });
+  expect(identities).toMatchObject([{ id: automated, state: 'active', automated: true, operatorId: operator }]);
+  const disclosed = JSON.stringify([projection, identities]);
+  expect(disclosed).not.toContain(count);
+  expect(disclosed).not.toMatch(/"rating[_-]?counter[^"]*":/i);
 });
 
 test('transfer publishes one atomic counter change at T and preserves earlier keys on replay', async () => {

@@ -3,7 +3,7 @@ import { cp, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Browser, type Page } from 'playwright';
-import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
+import { createStoryRecordedKernelFetch, storyViewerId } from '../src/kernel/fake';
 import { readSessionState } from '../src/session/state';
 import type { SessionEnv } from '../src/session/client';
 import { cleanupAll, withCleanup } from './support/server-custody.ts';
@@ -28,26 +28,16 @@ const routes = [
   ['curate/presentation.tsx', '/curate/presentation'],
   ['realms/index.tsx', '/realms'],
 ] as const;
-const components = [
-  'library/entries-page.tsx',
-  'library/copies-page.tsx',
-  'library/loans-page.tsx',
-  'library/mine-collections-page.tsx',
-  'library/mine-following-page.tsx',
-  'library/progress-page.tsx',
-  'library/progress-session.tsx',
-  'library/logs-progress.tsx',
-  'settings/settings-page.tsx',
-  'community/my-realms-page.tsx',
-  'features/pages/curate-view.tsx',
-  'checkout/order-page.tsx',
-];
 const locales: string[] = await Bun.file(join(app, 'project.inlang/settings.json'))
   .json()
   .then((s) => s.locales);
 let sessionReads = 0;
-let kernelReads = 0;
+const kernelReads: string[] = [];
 let state = 'signed-out';
+function resetReads() {
+  sessionReads = 0;
+  kernelReads.length = 0;
+}
 const recorded = createStoryRecordedKernelFetch();
 const backend = Bun.serve({
   hostname: '127.0.0.1',
@@ -55,9 +45,14 @@ const backend = Bun.serve({
   fetch(request) {
     if (new URL(request.url).pathname === '/session') {
       sessionReads++;
-      return Response.json({ state, csrfToken: state === 'signed-in' ? 'cached-session-csrf' : null });
+      return Response.json(
+        state === 'signed-in'
+          ? { state, subject: storyViewerId, csrfToken: 'cached-session-csrf' }
+          : { state, csrfToken: null },
+      );
     }
-    kernelReads++;
+    const path = new URL(request.url).pathname;
+    kernelReads.push(request.headers.has('authorization') ? 'authenticated ' + path : path);
     return recorded(request);
   },
 });
@@ -278,52 +273,7 @@ afterAll(async () => {
 });
 
 lifetimeTest(
-  'every signed-in route guards beforeLoad and every private or offer head uses pageHead noindex, nofollow',
-  async () => {
-    for (const [file] of routes) {
-      const source = await Bun.file(join(app, 'src/routes', file)).text();
-      if (file === 'library/progress.$id.tsx') {
-        expect(source, file).toMatch(
-          /beforeLoad:\s*async\s*\(args\)\s*=>\s*\{\s*await requireSignedIn\(args\);\s*await prepareExposure\(args\.context\.queryClient\);\s*\}/,
-        );
-      } else if (file === 'library/progress.index.tsx') {
-        expect(source, file).toMatch(
-          /beforeLoad:\s*async\s*\(args\)\s*=>\s*\{\s*await prepareExposure\(args\.context\.queryClient\);\s*\}/,
-        );
-      } else if (file === 'library/index.tsx' || file === 'settings.tsx' || file === 'realms/index.tsx') {
-        expect(source, file).toMatch(/requirePrivatePageAccess/);
-        expect(source, file).toMatch(/beforeLoad:\s*async\s*\(/);
-      } else {
-        expect(source, file).toMatch(/beforeLoad:\s*requireSignedIn/);
-      }
-      expect(source, file).toMatch(/pageHead\(/);
-      expect(source, file).toContain("robots: 'noindex, nofollow'");
-      expect(source, file).not.toMatch(/session\s*===|session\s*!==|SignInPrompt/);
-    }
-    const offer = await Bun.file(join(app, 'src/routes/offers/$id.tsx')).text();
-    expect(offer).toMatch(/pageHead\(/);
-    expect(offer).toContain("robots: 'noindex, nofollow'");
-    expect(offer).not.toContain('requireSignedIn');
-    for (const file of components) {
-      const source = await Bun.file(join(app, 'src', file)).text();
-      expect(source, file).not.toMatch(/SignInPrompt/);
-    }
-  },
-);
-
-test('returning to an offer waits for its current terms', async () => {
-  const offer = await Bun.file(join(app, 'src/routes/offers/$id.tsx')).text();
-  expect(offer).toMatch(/staleTime:\s*0\b/);
-  expect(offer).toMatch(/gcTime:\s*0\b/);
-  expect(offer).toMatch(/shouldReload:\s*true\b/);
-  expect(offer).toContain("staleReloadMode: 'blocking'");
-  const groupings = offer.match(/codeSplitGroupings:\s*([^\n]+)/)?.[1] ?? '';
-  expect(groupings).toContain("['component']");
-  expect(groupings).not.toContain("'loader'");
-});
-
-lifetimeTest(
-  'private pages, My Realms and the public offer produce noindex, nofollow metadata through their route heads',
+  'private pages stay out of search and a returning offer reads current terms before rendering',
   async () => {
     const origin = await site();
     state = 'signed-out';
@@ -336,13 +286,29 @@ lifetimeTest(
       await sessionResponse;
       await page.waitForLoadState('networkidle');
       for (const [file, path] of [...routes, ['offers/$id.tsx', '/offers/example']]) {
-        const head = await page.evaluate(
+        const { head, offer } = await page.evaluate(
           async ({ file, path }) => {
             const route = await import('/src/routes/' + file);
-            return route.Route.options.head({ match: { pathname: path } });
+            const options = route.Route.options;
+            return {
+              head: await options.head({ match: { pathname: path } }),
+              offer:
+                file === 'offers/$id.tsx'
+                  ? {
+                      public: options.beforeLoad === undefined,
+                      staleTime: options.staleTime,
+                      gcTime: options.gcTime,
+                      reload: options.shouldReload,
+                      blocking:
+                        options.loader?.staleReloadMode === 'blocking' && typeof options.loader.handler === 'function',
+                    }
+                  : undefined,
+            };
           },
           { file, path },
         );
+        if (file === 'offers/$id.tsx')
+          expect(offer).toEqual({ public: true, staleTime: 0, gcTime: 0, reload: true, blocking: true });
         expect(head.meta, file).toContainEqual({ name: 'robots', content: 'noindex, nofollow' });
         expect(
           head.meta.some((meta: { title?: string }) => meta.title?.endsWith(' – REZICS')),
@@ -361,7 +327,7 @@ lifetimeTest(
     state = 'signed-out';
     for (const [file, path] of routes) {
       for (const locale of locales) {
-        sessionReads = kernelReads = 0;
+        resetReads();
         const target = `/${locale}${path}?cursor=a%2Fb&extra=keep`;
         const response = await fetch(origin + target, { redirect: 'manual', headers: visitorHeaders() });
         await response.text();
@@ -370,7 +336,7 @@ lifetimeTest(
         expect(location.pathname).toBe('/auth/sign-in');
         expect(location.searchParams.get('return_to')).toBe(target);
         expect(sessionReads, target).toBe(1);
-        expect(kernelReads, target).toBe(0);
+        expect(kernelReads, target).toEqual([]);
       }
     }
   },
@@ -392,7 +358,7 @@ lifetimeTest(
         await page.waitForSelector('html[data-hydrated]');
         await sessionResponse;
         await page.waitForLoadState('networkidle');
-        sessionReads = kernelReads = 0;
+        resetReads();
         const target = `/en${path}?extra=keep%2Fthis`;
         await page.route('**/auth/sign-in?**', (route) =>
           route.fulfill({ status: 200, contentType: 'text/plain', body: 'Sign in' }),
@@ -410,7 +376,7 @@ lifetimeTest(
         const request = await signIn;
         expect(new URL(request.url()).searchParams.get('return_to')).toBe(target);
         expect(sessionReads).toBe(0);
-        expect(kernelReads).toBe(0);
+        expect(kernelReads).toEqual([]);
       }
     }, [{ label: 'Signed-in-routes client navigation browser page', run: () => closePage(page), timeoutMs: 6000 }]);
   },
@@ -418,7 +384,7 @@ lifetimeTest(
 );
 
 lifetimeTest(
-  'a protected server render hydrates the cached session and its CSRF token without another session read',
+  'a protected render hydrates its own session and CSRF token once without seeding the next reader',
   async () => {
     const origin = await site();
     state = 'signed-in';
@@ -426,17 +392,42 @@ lifetimeTest(
       const page = await pageForTest();
       await withCleanup(async () => {
         await page.setExtraHTTPHeaders(visitorHeaders());
-        sessionReads = kernelReads = 0;
+        resetReads();
         await page.goto(origin + '/en/collections/new');
         await page.waitForSelector('html[data-hydrated]');
         await page.waitForLoadState('networkidle');
-        const token = await page.evaluate(async () => {
-          const { sessionCsrfToken } = await import('/src/session/query.ts');
-          return sessionCsrfToken();
+        const observed = await page.evaluate(async (source) => {
+          const { sessionCsrfToken, sessionQuery } = await import(source + '/session/query.ts');
+          const { createDefaultReaderQueryClient } = await import(source + '/shell/default-reader.tsx');
+          const { options } = (
+            window as unknown as { __testRouter: ReturnType<typeof import('../src/router').getRouter> }
+          ).__testRouter;
+          const current = options.context!.queryClient;
+          const next = createDefaultReaderQueryClient();
+          return {
+            csrf: sessionCsrfToken(),
+            subject: current.getQueryData<{ subject: string }>(sessionQuery.queryKey)?.subject,
+            isolated:
+              next.getQueryCache() !== current.getQueryCache() &&
+              next.getQueryData(sessionQuery.queryKey) === undefined,
+            preload: options.defaultPreload,
+            preloadStaleTime: options.defaultPreloadStaleTime,
+            fallbacks: Boolean(
+              options.defaultPendingComponent && options.defaultErrorComponent && options.defaultNotFoundComponent,
+            ),
+          };
+        }, '/src');
+        expect(observed).toEqual({
+          csrf: 'cached-session-csrf',
+          subject: storyViewerId,
+          isolated: true,
+          preload: 'intent',
+          preloadStaleTime: 0,
+          fallbacks: true,
         });
-        expect(token).toBe('cached-session-csrf');
         expect(sessionReads).toBe(1);
-        expect(kernelReads).toBe(0);
+        // The new Collection form can load public definitions, never a second reader's data.
+        for (const path of kernelReads) expect(path).toMatch(/^\/v1\/definitions\/(?:active|releases\/[^/]+)$/);
       }, [{ label: 'Signed-in-routes protected SSR browser page', run: () => closePage(page), timeoutMs: 6000 }]);
     } finally {
       state = 'signed-out';
@@ -471,13 +462,13 @@ lifetimeTest(
   async () => {
     const origin = await site();
     state = 'unavailable';
-    sessionReads = kernelReads = 0;
+    resetReads();
     const response = await fetch(origin + '/en/settings', { redirect: 'manual', headers: visitorHeaders() });
     const html = await response.text();
     expect(response.headers.get('location')).toBeNull();
     expect(html).toContain((await Bun.file(join(app, 'messages/en.json')).json()).error_heading);
     expect(sessionReads).toBe(1);
-    expect(kernelReads).toBe(0);
+    expect(kernelReads).toEqual([]);
     state = 'signed-out';
   },
   timeout,
@@ -500,7 +491,6 @@ function blocked(robots: string, path: string) {
 lifetimeTest(
   'robots.txt is a plain-text server route blocking private paths in every locale while allowing My Realms, offers and public pages',
   async () => {
-    expect(await Bun.file(join(app, 'src/routes/robots[.]txt.ts')).exists()).toBe(true);
     const origin = await site();
     const response = await fetch(origin + '/robots.txt', { headers: visitorHeaders() });
     expect(response.headers.get('content-type')).toMatch(/^text\/plain/);

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { createPageApplication, unbindPageApplication } from '../../src/presentation/page-application.ts';
+import { createPageApplication } from '../../src/presentation/page-application.ts';
 import type { PageExecution } from '../../src/presentation/page-contract.ts';
 import type { PageApplicationPorts } from '../../src/presentation/page-semantic-port.ts';
 import type { PresentationProfile } from '@rezics/composition';
@@ -11,12 +11,7 @@ const published: PresentationProfile = {
   types: [],
   routes: [],
 };
-const working: PresentationProfile = {
-  ...published,
-  routes: [{ route: '/draft', document: { root: { props: {} }, content: [] } }],
-};
-
-function fakePorts(overrides: Partial<PageApplicationPorts> = {}): PageApplicationPorts {
+function fakePorts(): PageApplicationPorts {
   const semantic: PageApplicationPorts['semantic'] = {
     characterDocumentProperties: (_release, type, available) =>
       type === 'wd:Q95074' ? [...available].filter((id) => id === 'schema:description').sort() : [],
@@ -37,7 +32,9 @@ function fakePorts(overrides: Partial<PageApplicationPorts> = {}): PageApplicati
   };
   const profiles: PageApplicationPorts['profiles'] = {
     activeProfile: async () => ({ digest: 'sha256:published', head: 3, profile: published }),
-    readProfile: async () => published,
+    readProfile: async () => {
+      throw new Error('A public overview must not reopen an arbitrary draft by digest');
+    },
     publishProfile: (async () => {
       throw new Error('publishProfile');
     }) as PageApplicationPorts['profiles']['publishProfile'],
@@ -57,12 +54,7 @@ function fakePorts(overrides: Partial<PageApplicationPorts> = {}): PageApplicati
         charge: () => undefined,
       }) as never,
   };
-  return {
-    semantic: overrides.semantic ?? semantic,
-    selected: overrides.selected ?? selected,
-    profiles: overrides.profiles ?? profiles,
-    pageRead: overrides.pageRead ?? pageRead,
-  };
+  return { semantic, selected, profiles, pageRead };
 }
 
 test('constructed instance supplies Character document properties from its Semantic port', () => {
@@ -80,26 +72,6 @@ test('constructed instance supplies Character document properties from its Seman
   expect(
     application.characterPageDocuments(null, undefined, 'schema:Book', subject, ['schema:description']),
   ).toBeNull();
-  expect(application.semanticPageView).toBe(createPageApplication(fakePorts()).semanticPageView);
-});
-
-test('selected published profile is the read authority over a working draft body', async () => {
-  unbindPageApplication();
-  const application = createPageApplication(
-    fakePorts({
-      profiles: {
-        ...fakePorts().profiles,
-        activeProfile: async () => ({ digest: 'sha256:published', head: 3, profile: published }),
-        readProfile: async () => working,
-      },
-    }),
-  );
-  const active = await application.activeProfile({} as never);
-  const workingBody = await application.readProfile({} as never, 'sha256:working');
-  expect(active?.digest).toBe('sha256:published');
-  expect(active?.profile.routes).toEqual([]);
-  expect(workingBody?.routes[0]?.route).toBe('/draft');
-  expect(application.preparePublicSemanticPageMetadata).toBe(application.preparePublicSemanticPageMetadata);
 });
 
 test('a Global guest overview uses its publication snapshot for opening authority before admitting Subject work', async () => {
@@ -114,41 +86,40 @@ test('a Global guest overview uses its publication snapshot for opening authorit
   let allowed = false;
   let profilePresent = true;
   const base = fakePorts();
-  const application = createPageApplication(
-    fakePorts({
-      semantic: {
-        ...base.semantic,
-        async withReadTransaction(target, read) {
-          expect(target).toBe(pool);
-          expect(insideSnapshot).toBe(false);
-          insideSnapshot = true;
-          calls.push('open');
-          try {
-            return await read(client);
-          } finally {
-            insideSnapshot = false;
-            calls.push('close');
-          }
-        },
+  const application = createPageApplication({
+    ...base,
+    semantic: {
+      ...base.semantic,
+      async withReadTransaction(target, read) {
+        expect(target).toBe(pool);
+        expect(insideSnapshot).toBe(false);
+        insideSnapshot = true;
+        calls.push('open');
+        try {
+          return await read(client);
+        } finally {
+          insideSnapshot = false;
+          calls.push('close');
+        }
       },
-      profiles: {
-        ...base.profiles,
-        async activeProfile() {
-          expect(insideSnapshot).toBe(true);
-          calls.push('profile');
-          return profilePresent ? { digest: 'sha256:published', head: 3, profile: published } : null;
-        },
+    },
+    profiles: {
+      ...base.profiles,
+      async activeProfile() {
+        expect(insideSnapshot).toBe(true);
+        calls.push('profile');
+        return profilePresent ? { digest: 'sha256:published', head: 3, profile: published } : null;
       },
-      pageRead: {
-        ...base.pageRead,
-        async readPage() {
-          expect(insideSnapshot).toBe(false);
-          calls.push('subject');
-          return { results: { probe: { status: 404, body: { code: 'not_found' } } }, session: null, documents: {} };
-        },
+    },
+    pageRead: {
+      ...base.pageRead,
+      async readPage() {
+        expect(insideSnapshot).toBe(false);
+        calls.push('subject');
+        return { results: { probe: { status: 404, body: { code: 'not_found' } } }, session: null, documents: {} };
       },
-    }),
-  );
+    },
+  });
   const subject = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
   const read = () =>
     application.readConfiguredPage({
