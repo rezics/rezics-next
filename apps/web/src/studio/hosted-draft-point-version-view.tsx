@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -9,14 +8,9 @@ type Props = { version: PointVersion; locale: Locale; current: () => boolean };
 
 function ManuscriptBody({ version, locale, current }: Props & { version: PointManuscript }) {
   const { view, viewer } = version;
-  const binding = useMemo(() => ({ viewer, locale }), [viewer, locale]);
-  const renderImage = useManuscriptImages(binding, view, current);
+  const renderImage = useManuscriptImages({ viewer, locale }, view, current);
   return (
-    <DocumentBody
-      document={view.body}
-      visitKey={JSON.stringify([version.exact, locale])}
-      {...(renderImage ? { renderImage } : {})}
-    />
+    <DocumentBody document={view.body} visitKey={JSON.stringify([version.exact, locale])} renderImage={renderImage} />
   );
 }
 
