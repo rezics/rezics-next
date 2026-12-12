@@ -136,22 +136,31 @@ type HydratedHostedCandidate<Candidate extends HostedPlacementCandidate> = Reado
   siblingRootId: string | null;
 }>;
 
+async function readCandidateOccurrences<Candidate extends HostedPlacementCandidate>(
+  client: AccessClient,
+  snapshot: HostedVersionSnapshot,
+  candidates: readonly Candidate[],
+  missingMessage: string,
+) {
+  const occurrences = await readHostedVersionOccurrences<HostedVersionPointValue>(
+    client,
+    snapshot,
+    candidates.map((candidate) => candidate.nodeId),
+  );
+  return candidates.map((candidate) => {
+    const occurrence = occurrences.get(candidate.nodeId);
+    if (!occurrence) throw new Error(missingMessage);
+    return { candidate, occurrence };
+  });
+}
+
 async function hydrateCandidates<Candidate extends HostedPlacementCandidate>(
   client: AccessClient,
   snapshot: HostedVersionSnapshot,
   candidates: readonly Candidate[],
   missingMessage: string,
 ): Promise<readonly HydratedHostedCandidate<Candidate>[]> {
-  const occurrences = await readHostedVersionOccurrences<HostedVersionPointValue>(
-    client,
-    snapshot,
-    candidates.map((candidate) => candidate.nodeId),
-  );
-  const selected = candidates.map((candidate) => {
-    const occurrence = occurrences.get(candidate.nodeId);
-    if (!occurrence) throw new Error(missingMessage);
-    return { candidate, occurrence };
-  });
+  const selected = await readCandidateOccurrences(client, snapshot, candidates, missingMessage);
   const roots = await readHostedVersionSiblingRoots(
     client,
     snapshot,
@@ -204,10 +213,21 @@ async function pageChildren(
     ...(afterNodeId === undefined ? {} : { afterNodeId }),
   });
   const window = page.candidates.slice(0, query.limit);
+  // Point replacement changes the occurrence without rewriting sibling nodes.
+  // Use the sibling index for order and the selected snapshot for the chapter pin and languages.
+  const selected = await readCandidateOccurrences(
+    client,
+    snapshot,
+    window,
+    'Hosted version sibling is missing occurrence state',
+  );
+  const placements = selected.map(({ candidate, occurrence }) => {
+    if (occurrence.parentOccurrenceId !== query.parentId)
+      throw new Error('Hosted version sibling belongs to a different parent');
+    return asPlacement(candidate.nodeId, query.parentId, candidate.position, candidate.position, occurrence.value);
+  });
   return {
-    placements: window.map((candidate) =>
-      asPlacement(candidate.nodeId, query.parentId, candidate.position, candidate.position, candidate.value),
-    ),
+    placements,
     origin: -1,
     lastAfter: window.at(-1)?.position ?? null,
     hasMore: page.hasMore,
