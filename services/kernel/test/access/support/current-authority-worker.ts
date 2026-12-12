@@ -1,12 +1,14 @@
+import type { AuthService } from '@rezics/auth';
 import type { Pool, PoolClient } from 'pg';
 import { nativePolicyCatalogueForAccess } from '../../../src/access/policy-core.ts';
 import { resourceRoleCatalogue } from '../../../src/access/resource-roles.ts';
 import { readAccount } from '../../../src/access/account-data.ts';
 import { accessCheck, AuthenticationError, type Access, type Resource } from '../../../src/request/access.ts';
 import { routeOf } from '../../../src/route/route.ts';
+import type { KeyRing } from '../../../src/tokens/seal.ts';
 import type { Evidence } from '../../../../../specs/permission-driver.ts';
 
-export type AuthorityWorkerConfig = {
+type AuthorityWorkerConfig = {
   databaseUrl: string;
   issuer: string;
   audience: string;
@@ -147,7 +149,16 @@ export function instrumentAuthorityEvidence(
   };
 }
 
-export async function startCurrentAuthorityWorker(config: AuthorityWorkerConfig) {
+export async function startCurrentAuthorityWorker({
+  auth,
+  routeKey,
+  referenceKeys,
+  ...options
+}: Pick<AuthorityWorkerConfig, 'databaseUrl' | 'authDatabaseUrl' | 'instant'> & {
+  auth: AuthService;
+  routeKey: Uint8Array;
+  referenceKeys: KeyRing;
+}) {
   let serial = 0;
   let errors = '';
   const pending = new Map<number, { resolve(value: AuthorityReply): void; reject(error: Error): void }>();
@@ -185,23 +196,54 @@ export async function startCurrentAuthorityWorker(config: AuthorityWorkerConfig)
       child.send({ id, input });
     });
   }
+  let relay: ReturnType<typeof Bun.serve> | undefined;
+  async function release() {
+    try {
+      if (child.exitCode === null) child.kill('SIGKILL');
+      await child.exited;
+    } finally {
+      await relay?.stop(true);
+    }
+  }
   try {
-    await send({ kind: 'init', config });
+    const { issuer, audience, jwksUrl } = auth.verifier;
+    relay = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      fetch(request) {
+        if (request.method !== 'GET' || new URL(request.url).pathname !== new URL(jwksUrl).pathname)
+          return new Response(null, { status: 404 });
+        return auth.handler(new Request(jwksUrl, request));
+      },
+    });
+    await send({
+      kind: 'init',
+      config: {
+        ...options,
+        issuer,
+        audience,
+        routeKey: Buffer.from(routeKey).toString('base64url'),
+        referenceKeys: {
+          current: referenceKeys.current,
+          keys: [...referenceKeys.keys].map(([id, key]) => [id, Buffer.from(key).toString('base64url')]),
+        },
+        authRelay: `http://127.0.0.1:${relay.port}`,
+      },
+    });
   } catch (error) {
-    child.kill();
-    await child.exited;
+    await release();
     throw error;
   }
   return {
     send,
     async close() {
-      if (child.exitCode !== null) return;
-      const timeout = setTimeout(() => child.kill(), 10_000);
+      const timeout = setTimeout(() => child.kill('SIGKILL'), 10_000);
       try {
-        await send({ kind: 'stop' });
+        if (child.exitCode === null) await send({ kind: 'stop' });
         await child.exited;
       } finally {
         clearTimeout(timeout);
+        await release();
       }
     },
   };
@@ -294,8 +336,7 @@ async function runWorker() {
       try {
         await runtime.client.close();
       } finally {
-        await runtime.authPool?.end();
-        await runtime.pool.end();
+        await Promise.all([runtime.authPool?.end(), runtime.pool.end()]);
       }
       return { status: 200, body: '' };
     }

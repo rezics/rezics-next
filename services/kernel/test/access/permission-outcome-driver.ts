@@ -307,29 +307,17 @@ export async function createPermissionDriver(): Promise<PermissionDriver> {
   const sessions = new Map<string, Set<Handle>>();
   let nextOrganization = 0;
   let app: ReturnType<typeof createKernel> | undefined;
-  let worker: Awaited<ReturnType<typeof startCurrentAuthorityWorker>> | undefined;
-  let authRelay: ReturnType<typeof Bun.serve> | undefined;
+  let worker: ReturnType<typeof startCurrentAuthorityWorker> | undefined;
 
   const current = () => required(world, 'Permission driver is closed');
   const context = () => ({ pool: current().kernel, deadline: Date.now() + 20_000 });
 
-  async function currentWorker() {
-    if (worker) return worker;
-    authRelay ??= Bun.serve({
-      hostname: '127.0.0.1',
-      port: 0,
-      fetch: (request) => current().service.handler(new Request(`${issuer}${new URL(request.url).pathname}`, request)),
-    });
-    worker = await startCurrentAuthorityWorker({
+  function currentWorker() {
+    worker ??= startCurrentAuthorityWorker({
       databaseUrl: databaseUrl(kernelName),
-      issuer,
-      audience,
-      routeKey: routeKey.toString('base64url'),
-      referenceKeys: {
-        current: referenceKeys.current,
-        keys: [...referenceKeys.keys].map(([id, key]) => [id, Buffer.from(key).toString('base64url')]),
-      },
-      authRelay: `http://127.0.0.1:${authRelay.port}`,
+      auth: current().service,
+      routeKey,
+      referenceKeys,
       ...(controlled ? { instant: controlled.toISOString() } : {}),
     });
     return worker;
@@ -955,9 +943,8 @@ export async function createPermissionDriver(): Promise<PermissionDriver> {
       closed = true;
       try {
         try {
-          await worker?.close();
+          await (await worker)?.close();
         } finally {
-          authRelay?.stop(true);
           await world?.stop();
         }
       } finally {
