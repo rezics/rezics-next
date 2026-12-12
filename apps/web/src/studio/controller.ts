@@ -7,6 +7,7 @@ import { bookChapterOccurrences, bookPublicationTarget, bookTocIndex, bookTocRow
 import {
   sameExact,
   sameBookDocument,
+  type BookConsentSource,
   type BookOrganizerPort,
   type BookStructure,
   type BookStructureChange,
@@ -339,9 +340,9 @@ export class StudioController {
   hasPendingDraftBlock = (): boolean => this.reapplyAttempt !== null;
   canOrganize = (): boolean => Boolean(this.bookPort && this.state.structure?.canOrganize);
   canBindChapterLanguage = (): boolean => this.canOrganize() && this.bookPort?.canBindChapterLanguage?.() === true;
-  createBookSourceConsent = (document: ExactDocument, signal: AbortSignal) =>
+  createBookSourceConsent = (source: BookConsentSource, signal: AbortSignal) =>
     this.current() && this.bookPort?.createSourceConsent
-      ? this.bookPort.createSourceConsent(document, signal)
+      ? this.bookPort.createSourceConsent(source, signal)
       : Promise.resolve({ ok: false as const, error: failure('unavailable') });
   private async run<T>(
     operation: StudioOperation,

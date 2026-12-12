@@ -17,7 +17,7 @@ import {
   type ReactNode,
 } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { getLocale } from '../../paraglide/runtime.js';
+import { getLocale, isLocale } from '../../paraglide/runtime.js';
 import { readerSessionSource, useReaderVisit } from '../../reader/lifetime';
 import type { ReadCredentialMode } from '../../reader/lifetime/contract';
 import { ShellContextNavigation } from '../../shell/contextual-navigation';
@@ -44,6 +44,7 @@ import {
   type HostedBookSource,
 } from './source';
 import { ChapterFind } from './chapter-find';
+import { ChapterManuscriptDetails } from './book-subjects';
 
 const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]';
 const readingControl = 'min-h-11 sm:min-h-8';
@@ -681,6 +682,14 @@ function BookReaderView({
                 returnFromFootnotes
               />
             </article>
+            {!offline && state.state === 'ready' && page.manuscript && isLocale(locale) ? (
+              <ChapterManuscriptDetails
+                key={JSON.stringify(page.address)}
+                manuscript={page.manuscript}
+                locale={locale}
+                isCurrent={isPageCurrent}
+              />
+            ) : null}
             {renderProgress ? (
               <NativeDisclosure
                 className="mx-auto w-full max-w-3xl border-t"
