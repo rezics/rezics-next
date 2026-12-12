@@ -11,6 +11,7 @@
  */
 import en from '../../messages/en.json';
 import { waitForSignedInAccountMenu } from '../support/account-menu.ts';
+import { walkSiteOrigins, type WalkSiteOrigins as Stack } from '../../scripts/walk-origins.ts';
 import { registerWalkReader, signInWalkReader } from '../../scripts/walk-website-browser.ts';
 import { readWalkShowcase, walkSeedEnvironment, waitForSeedIdentity } from '../../scripts/walk-showcase.ts';
 import { walkWebsiteIdentity } from '../../scripts/walk-website.ts';
@@ -41,25 +42,8 @@ const evidenceDir = join(root, '.temp/commerce-walk');
 const buyerJourneys = new Set(['purchase', 'owned-use', 'payment-repair', 'financial-lifecycle']);
 const sellerJourneys = new Set(['offer-management', 'creator-money']);
 
-type Stack = { web: string; issuer: string; kernel: string };
 type Json = Record<string, unknown>;
 type Viewer = 'owner' | 'other' | 'anonymous';
-
-function loopback(variable: string): string {
-  const value = process.env[variable];
-  if (value === undefined) throw new Error(`${variable} is required inside dev-stack walk`);
-  const url = new URL(value);
-  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1') throw new Error(`${variable} must be loopback HTTP`);
-  return url.origin;
-}
-
-function stackOrigins(): Stack {
-  return {
-    web: loopback('REZICS_LOCAL_STACK_WEB_ORIGIN'),
-    issuer: loopback('REZICS_LOCAL_STACK_ISSUER_ORIGIN'),
-    kernel: loopback('REZICS_LOCAL_STACK_KERNEL_ORIGIN'),
-  };
-}
 
 async function child(command: string[], name: string, env: NodeJS.ProcessEnv = process.env): Promise<void> {
   await mkdir(evidenceDir, { recursive: true, mode: 0o700 });
@@ -273,7 +257,10 @@ async function openPage(page: Page, stack: Stack, path: string, viewer: Viewer, 
       // Sales report partial projection coverage even when no rows are visible.
       const notice = offers ? en.creator_offers_empty : en.creator_sales_preparing;
       const denied = offers ? en.creator_offers_denied : en.creator_sales_denied;
-      await main.getByText(notice, { exact: true }).or(main.getByText(denied, { exact: true })).waitFor();
+      await main
+        .getByText(notice, { exact: true })
+        .or(main.getByText(denied, { exact: true }))
+        .waitFor();
       if (await row.count()) throw new VisitFailure('foreign seller record disclosed');
     }
   }
@@ -409,7 +396,7 @@ async function reviewJourneyPages(
 }
 
 async function main() {
-  const stack = stackOrigins();
+  const stack = walkSiteOrigins();
   const revision = sourceRevision();
   const started = Date.now();
   const utc = new Date().toISOString();
