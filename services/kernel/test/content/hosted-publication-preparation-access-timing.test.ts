@@ -89,9 +89,10 @@ test('21-target staged advance prepares final authority after slow foreign attac
     deadline: Date.now() + 120_000,
     requestId: crypto.randomUUID(),
   };
+  const actor = await f.native.authenticate('author', context.deadline);
   const advancing = advanceHostedPublicationPreparation(
     dependencies(access),
-    f.native.author.actor,
+    actor,
     catalogueId,
     stageId,
     f.newOccurrenceIdFor(catalogueId),

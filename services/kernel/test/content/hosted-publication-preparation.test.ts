@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { sealHostedPublicationStaging } from '../../src/content/hosted-publication-staging.ts';
 import { routeOf } from '../../src/route/route.ts';
+import { withStageObservation } from './hosted-publication-preparation-fixture.ts';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 
 setDefaultTimeout(240_000);
@@ -164,20 +165,13 @@ test('progress observes retained preparation without materializing or advancing,
     );
   }
   expect((await native.call('POST', `${stagePath}:progress`, {}, { key: progressKey, other: true })).status).toBe(403);
-  await native.pool.query(
-    `UPDATE content.hosted_publication_staging SET expires_at=clock_timestamp()-interval '1 second'
-    WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
-    [route, catalogueId, stageId],
-  );
-  const expired = await call('progress');
+  const expired = await withStageObservation(native.pool, stageId, 'expired', () => call('progress'));
   expect(expired.status).toBe(200);
   expect(expired.value).toMatchObject({ stage: { state: 'expired' }, candidate: null, candidateReady: false });
   expect((await call('cancel')).value).toEqual(expired.value);
   expect((await call('progress', {}, progressKey)).value).toEqual(retained.value);
-  await native.pool.query(
-    `UPDATE content.hosted_publication_staging SET owner_epoch=owner_epoch+1
-    WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
-    [route, catalogueId, stageId],
+  const changedEpoch = await withStageObservation(native.pool, stageId, 'other-epoch', () =>
+    call('progress', {}, progressKey),
   );
-  expect((await call('progress', {}, progressKey)).status).toBe(404);
+  expect(changedEpoch.status).toBe(404);
 });
