@@ -1,7 +1,8 @@
 import type { KernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { checkDocument } from '@rezics/document';
-import { receiveBoardQuestions, type BoardQuestion } from './board-question-status';
+import { matchesBoardQuestionStatus, receiveBoardQuestions, type BoardQuestion } from './board-question-status';
+import { discussionFilters, discussionSort, type DiscussionFiltersValue } from './discussion-filter-values';
 import { documentExcerpt } from '../features/pages/document-excerpt';
 import { isRecord } from '../features/pages/shared';
 import { readPageAuthors, type PageAuthors } from '../identity/read';
@@ -10,7 +11,11 @@ import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platfo
 const limit = 20;
 const id = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
-export type DiscussionSearch = { sort?: 'hot' | 'new'; cursor?: string };
+export type DiscussionSearch = DiscussionFiltersValue & {
+  sort?: ReturnType<typeof discussionSort>;
+  cursor?: string;
+  expired?: true;
+};
 type DiscussionRow = {
   id: string;
   title: string | null;
@@ -28,6 +33,7 @@ export type DiscussionPage =
       authors: PageAuthors;
       now: string;
       questions: BoardQuestion[];
+      questionsEnabled: boolean;
       rankRefreshedAt: string | null;
     }
   | { state: 'closed' | 'expired' | 'unavailable' };
@@ -35,17 +41,25 @@ export type DiscussionPage =
 export function discussionWindowHref(locale: string, search: DiscussionSearch): string {
   const params = new URLSearchParams();
   if (search.sort) params.set('sort', search.sort);
+  if (search.query) params.set('query', search.query);
+  if (search.questionStatus) params.set('questionStatus', search.questionStatus);
   if (search.cursor) params.set('cursor', search.cursor);
   return `/${locale}/discussions${params.size ? `?${params}` : ''}`;
 }
 
 export function discussionSearch(search: Record<string, unknown>): DiscussionSearch {
-  return {
-    ...(search.sort === 'new' || search.sort === 'hot' ? { sort: search.sort } : {}),
-    ...(typeof search.cursor === 'string' && search.cursor.length > 0 && search.cursor.length <= 4096
-      ? { cursor: search.cursor }
-      : {}),
+  const sort = discussionSort(search.sort);
+  const selection = {
+    ...(sort !== 'new' || search.sort === 'new' ? { sort } : {}),
+    ...discussionFilters(search),
   };
+  if (search.expired === true) return { ...selection, expired: true };
+  if (search.cursor === undefined) return selection;
+  return validCursor(search.cursor) ? { ...selection, cursor: search.cursor } : { ...selection, expired: true };
+}
+
+function validCursor(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 4096 && !/[\u0000-\u001f\u007f]/u.test(value);
 }
 
 function projectDiscussion(value: unknown): DiscussionRow {
@@ -60,7 +74,9 @@ function projectDiscussion(value: unknown): DiscussionRow {
     typeof value.createdAt !== 'string' ||
     !Number.isFinite(Date.parse(value.createdAt)) ||
     (value.title !== null && (typeof value.title !== 'string' || value.title.length > 1024)) ||
-    !isRecord(value.firstPost)
+    !isRecord(value.firstPost) ||
+    value.firstPost.threadId !== value.id ||
+    ('boardId' in value.firstPost && value.firstPost.boardId !== value.boardId)
   )
     throw new TypeError('Invalid Global discussion');
   const available = value.firstPost.availability === 'available';
@@ -81,9 +97,18 @@ export async function readGlobalDiscussions(
   search: DiscussionSearch,
   signal?: AbortSignal,
 ): Promise<DiscussionPage> {
+  if (search.expired) return { state: 'expired' };
+  const { sort = 'new', cursor, query, questionStatus } = search;
   try {
     const result = await client['publication-places']({ placeId: PAGE_GLOBAL_CONTEXT }).threads.get({
-      query: { ...search, sort: search.sort === 'hot' ? 'hot' : 'newest', kind: 'discussion', limit },
+      query: {
+        kind: 'discussion',
+        sort: sort === 'new' ? 'newest' : sort,
+        ...(cursor ? { cursor } : {}),
+        ...(query ? { query } : {}),
+        ...(questionStatus ? { questionStatus } : {}),
+        limit,
+      },
       ...(signal ? { fetch: { signal } } : {}),
     });
     signal?.throwIfAborted();
@@ -99,10 +124,10 @@ export async function readGlobalDiscussions(
       !isRecord(data) ||
       data.placeId !== PAGE_GLOBAL_CONTEXT ||
       !Array.isArray(data.pinnedThreads) ||
-      data.pinnedThreads.length > 5 ||
+      data.pinnedThreads.length > (cursor ? 0 : 5) ||
       !Array.isArray(data.threads) ||
       data.threads.length > limit ||
-      (data.next !== null && (typeof data.next !== 'string' || data.next.length === 0 || data.next.length > 4096))
+      (data.next !== null && (!validCursor(data.next) || data.next === cursor))
     )
       return { state: 'unavailable' };
 
@@ -114,14 +139,19 @@ export async function readGlobalDiscussions(
     };
     const pinnedThreads = data.pinnedThreads.map(projectDiscussion).filter(unique);
     const threads = data.threads.map(projectDiscussion).filter(unique);
+    const questions = receiveBoardQuestions(data.questions, seen);
+    if (
+      (data.questions !== undefined && questions === undefined) ||
+      !matchesBoardQuestionStatus(questions, questionStatus, seen.size)
+    )
+      return { state: 'unavailable' };
     const authors = await readPageAuthors(
       client,
       [...pinnedThreads, ...threads].map((row) => row.authorId),
       signal,
     );
-    const questions = receiveBoardQuestions(data.questions, seen) ?? [];
     const rankRefreshedAt =
-      search.sort === 'hot' &&
+      (sort === 'hot' || sort === 'active') &&
       typeof data.rankRefreshedAt === 'string' &&
       Number.isFinite(Date.parse(data.rankRefreshedAt))
         ? data.rankRefreshedAt
@@ -130,7 +160,8 @@ export async function readGlobalDiscussions(
       state: 'ready',
       pinnedThreads,
       threads,
-      questions,
+      questions: questions ?? [],
+      questionsEnabled: questions !== undefined,
       rankRefreshedAt,
       next: data.next,
       authors,

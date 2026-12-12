@@ -14,6 +14,7 @@ import { publicationWritingScope } from './publication-writing-scope';
 import { ReviewFields } from './review-fields';
 import type { StartedThread, VoteCitation } from './post-writes';
 import type { ThreadPublication, ThreadComposerDestination } from './new-thread-read';
+import { RelatedDiscussions } from './new-thread-related';
 import type { PublicationScope } from './publication-scope';
 import { PageHeading } from '../shell/page-heading';
 import { ShellPathLink } from '../shell/path-link';
@@ -186,6 +187,7 @@ function NewThreadEditor({
     [lifetime, ticket],
   );
   const { placeId, subjectId: primarySubject } = origin.publication;
+  const discussionSubjectIds = discussionSubjects.map(({ id }) => id);
   const publicationScope = { placeId, ...(primarySubject ? { subjectId: primarySubject } : {}) };
   const liveSubmissionContext: ThreadSubmissionContext | undefined = bound
     ? origin.publication.kind === 'review'
@@ -201,7 +203,7 @@ function NewThreadEditor({
         }
       : {
           ...publicationScope,
-          subjectIds: discussionSubjects.map(({ id }) => id),
+          subjectIds: discussionSubjectIds,
           ...(question ? { question: true as const } : {}),
           ...(poll === null ? {} : { poll }),
         }
@@ -333,6 +335,18 @@ function NewThreadEditor({
                 <PostComposer<StartedThread, ThreadSubmissionContext | undefined>
                   initialKey={origin.idempotencyKey}
                   titleRequired
+                  renderTitleSuggestions={
+                    !review && editable && admitted
+                      ? (title, focusTitle) => (
+                          <RelatedDiscussions
+                            placeId={placeId}
+                            title={title}
+                            subjectIds={primarySubject ? [primarySubject, ...discussionSubjectIds] : discussionSubjectIds}
+                            focusTitle={focusTitle}
+                          />
+                        )
+                      : undefined
+                  }
                   opening={{
                     options,
                     context: [
@@ -343,10 +357,7 @@ function NewThreadEditor({
                     ]
                       .filter(Boolean)
                       .join(' · '),
-                    recovery: publicationWritingScope(
-                      origin.publication,
-                      discussionSubjects.map(({ id }) => id),
-                    ),
+                    recovery: publicationWritingScope(origin.publication, discussionSubjectIds),
                     admitted,
                     hasPollDraft: pollDraft !== null,
                   }}

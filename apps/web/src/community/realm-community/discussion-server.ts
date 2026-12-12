@@ -7,21 +7,26 @@ import { readWithin } from '../../kernel/read-deadline';
 import { locales } from '../../paraglide/runtime.js';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
-import { discussionCursor, realmPlace } from './discussion-address';
+import { discussionFilters, discussionSort } from '../../threads/discussion-filter-values';
+import { discussionCursor, realmPlace, type RealmDiscussionSearch } from './discussion-address';
 import { readRealmDiscussions, type RealmDiscussionPage } from './discussion-reader';
 
-type Input = { realmId: string; subject: string | null; locale: string; sort: 'new' | 'hot'; cursor?: string };
+type Input = Omit<RealmDiscussionSearch, 'expired'> & { realmId: string; subject: string | null; locale: string };
 
 function inputOf(input: Input): Input {
   if (
     !realmPlace(input?.realmId) ||
     (input.subject !== null && (typeof input.subject !== 'string' || !input.subject || input.subject.length > 256)) ||
     !locales.some((locale) => locale === input.locale) ||
-    (input.sort !== 'new' && input.sort !== 'hot') ||
+    discussionSort(input.sort) !== input.sort ||
     (input.cursor !== undefined && !discussionCursor(input.cursor))
   )
     throw new Error('Invalid Realm discussion request');
-  return input;
+  const filters = discussionFilters(input);
+  if (filters.query !== input.query || filters.questionStatus !== input.questionStatus)
+    throw new Error('Invalid Realm discussion filter');
+  const { realmId, subject, locale, sort, cursor } = input;
+  return { realmId, subject, locale, sort, ...(cursor ? { cursor } : {}), ...filters };
 }
 
 export const loadRealmDiscussions = createServerFn({ method: 'GET' })

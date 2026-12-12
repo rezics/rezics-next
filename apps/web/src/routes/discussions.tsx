@@ -5,7 +5,7 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useLinkProps, useLocation } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
-import { ArrowRightIcon, ClockIcon, FlameIcon, GlobeIcon, PlusIcon } from 'lucide-react';
+import { ActivityIcon, ArrowRightIcon, ClockIcon, FlameIcon, GlobeIcon, HistoryIcon, PlusIcon } from 'lucide-react';
 import { useContext, useEffect, useRef } from 'react';
 import { kernelClient } from '../kernel/client';
 import { m } from '../paraglide/messages.js';
@@ -18,6 +18,8 @@ import { pageHeadContext } from '../shell/head-context';
 import { PageHeading } from '../shell/page-heading';
 import { ReadingUpdateContext } from '../shell/reading-continuity';
 import { fullDateTime, timeText } from '../threads/byline-time';
+import { discussionFilters, type DiscussionFiltersValue } from '../threads/discussion-filter-values';
+import { DiscussionFilters } from '../threads/discussion-filters';
 import { DiscussionRows } from '../threads/discussion-rows';
 import {
   discussionSearch,
@@ -38,14 +40,14 @@ const readDiscussions = createServerFn({ method: 'GET' })
 
 const discussionQuery = (search: DiscussionSearch) =>
   queryOptions({
-    queryKey: ['global-discussions', search.sort ?? 'new', search.cursor, getLocale()],
+    queryKey: ['global-discussions', getLocale(), search],
     queryFn: ({ signal }) => readDiscussions({ data: search, signal }),
     retry: false,
     refetchOnMount: false,
   });
 
 export const Route = createFileRoute('/discussions')({
-  staticData: { readingWindowSearch: /^(sort|cursor)$/ },
+  staticData: { readingWindowSearch: /^(sort|query|questionStatus|cursor)$/ },
   validateSearch: discussionSearch,
   loaderDeps: ({ search }) => search,
   loader: async ({ context, deps }) => ({
@@ -56,7 +58,7 @@ export const Route = createFileRoute('/discussions')({
   component: GlobalDiscussions,
 });
 
-function StartDiscussion() {
+function StartDiscussion({ returnTo }: { returnTo: string }) {
   const session = useSession();
   const label = (
     <>
@@ -67,13 +69,14 @@ function StartDiscussion() {
   const className = 'h-auto min-h-10 max-w-full whitespace-normal pointer-coarse:min-h-11';
   return session.state === 'signed-out' ? (
     <AccountActionDialog
-      returnTo={`/${getLocale()}/discussions/new/${PAGE_GLOBAL_CONTEXT}`}
+      returnTo={`/${getLocale()}/discussions/new/${PAGE_GLOBAL_CONTEXT}?returnTo=${encodeURIComponent(returnTo)}`}
       trigger={<Button className={className}>{label}</Button>}
     />
   ) : (
     <Link
       to="/discussions/new/$placeId"
       params={{ placeId: PAGE_GLOBAL_CONTEXT }}
+      search={{ returnTo }}
       className={buttonVariants({ className })}
     >
       {label}
@@ -81,15 +84,30 @@ function StartDiscussion() {
   );
 }
 
-function DiscussionSortLink({ option, selected }: { option: 'new' | 'hot'; selected: boolean }) {
-  const Icon = option === 'new' ? ClockIcon : FlameIcon;
+const orders = [
+  { option: 'new', Icon: ClockIcon, label: () => m.board_sort_new() },
+  { option: 'hot', Icon: FlameIcon, label: () => m.board_sort_hot() },
+  { option: 'active', Icon: ActivityIcon, label: () => m.board_sort_active() },
+  { option: 'oldest', Icon: HistoryIcon, label: () => m.board_sort_oldest() },
+] as const;
+
+function DiscussionSortLink({
+  order,
+  selected,
+  filters,
+}: {
+  order: (typeof orders)[number];
+  selected: boolean;
+  filters: DiscussionFiltersValue;
+}) {
+  const { option, Icon, label } = order;
   const link = useLinkProps({
     to: '/discussions',
-    search: option === 'new' ? {} : { sort: option },
+    search: option === 'new' ? filters : { sort: option, ...filters },
     preload: false,
     resetScroll: false,
   });
-  // The router's partial search match would also mark the empty New search current on Hot.
+  // Keep only the committed order current, even when filter values match across sort links.
   return (
     <a
       {...link}
@@ -101,31 +119,45 @@ function DiscussionSortLink({ option, selected }: { option: 'new' | 'hot'; selec
       })}
     >
       <Icon aria-hidden="true" />
-      {option === 'new' ? m.board_sort_new() : m.board_sort_hot()}
+      {label()}
     </a>
   );
 }
 
+function emptyResults(search: DiscussionSearch, next: string | null) {
+  if (next) return m.board_discussion_search_sparse();
+  if (search.cursor) return m.board_discussion_search_end();
+  if (search.questionStatus && !search.query) return m.board_question_empty();
+  return m.board_discussion_search_empty();
+}
+
 function GlobalDiscussions() {
-  // Keep both the rows and their selected sort tied to the committed window until the new loader settles.
+  // Keep the rows, filters and order on the committed window until the new loader settles.
   const { search, result } = Route.useLoaderData();
   const updating = useContext(ReadingUpdateContext);
   const { data = result, refetch, isFetching, isError } = useQuery(discussionQuery(search));
   const page = data.page;
   const locale = getLocale();
   const sort = search.sort ?? 'new';
+  const filters = discussionFilters(search);
+  const filtered = !!(filters.query || filters.questionStatus);
+  const firstPage = { sort, ...filters };
   const state = isError ? 'unavailable' : page.state;
   const retrying = isFetching && state === 'unavailable';
   useLoadingFeedback(retrying);
   const hash = useLocation({ select: (location) => location.hash.replace(/^#/, '') });
   const region = useRef<HTMLElement>(null);
-  const previous = useRef({ sort, cursor: search.cursor });
+  const previous = useRef(search);
   const returnHref = discussionWindowHref(locale, search);
 
   useEffect(() => {
     if (updating || !region.current) return;
-    const cursorChanged = previous.current.sort === sort && previous.current.cursor !== search.cursor;
-    previous.current = { sort, cursor: search.cursor };
+    const cursorChanged =
+      (previous.current.sort ?? 'new') === sort &&
+      previous.current.query === search.query &&
+      previous.current.questionStatus === search.questionStatus &&
+      previous.current.cursor !== search.cursor;
+    previous.current = search;
     const returning = hash.startsWith('discussion-');
     if (!returning && !cursorChanged) return;
     const rows = region.current.querySelectorAll<HTMLElement>('[data-content-item-link="discussion"]');
@@ -145,12 +177,21 @@ function GlobalDiscussions() {
           </p>
           <PageHeading id="global-discussions-title">{m.board_directory_discussion()}</PageHeading>
         </div>
-        {state === 'closed' ? null : <StartDiscussion />}
+        {state === 'closed' ? null : <StartDiscussion returnTo={returnHref} />}
       </header>
+      {state !== 'closed' ? (
+        <DiscussionFilters
+          value={filters}
+          questionsEnabled={state === 'ready' && page.state === 'ready' && page.questionsEnabled}
+          href={(next) => discussionWindowHref(locale, { sort, ...next })}
+          locale={locale}
+        />
+      ) : null}
       <div className="flex flex-wrap items-center justify-between gap-x-4 border-b">
-        <nav aria-label={m.board_sort_label()} className="flex gap-1">
-          <DiscussionSortLink option="new" selected={sort === 'new'} />
-          <DiscussionSortLink option="hot" selected={sort === 'hot'} />
+        <nav aria-label={m.board_sort_label()} className="flex min-w-0 flex-wrap gap-1">
+          {orders.map((order) => (
+            <DiscussionSortLink key={order.option} order={order} selected={order.option === sort} filters={filters} />
+          ))}
         </nav>
         {state === 'ready' && page.state === 'ready' && page.rankRefreshedAt ? (
           <time
@@ -176,10 +217,10 @@ function GlobalDiscussions() {
         ) : null}
         {state === 'expired' ? (
           <div role="status" className="space-y-3 py-6">
-            <p>{m.rw_discussion_expired()}</p>
+            <p>{filtered ? m.board_discussion_search_restart_help() : m.rw_discussion_expired()}</p>
             <Link
               to="/discussions"
-              search={{ sort }}
+              search={firstPage}
               activeOptions={{ exact: true }}
               className={buttonVariants({
                 variant: 'outline',
@@ -207,7 +248,13 @@ function GlobalDiscussions() {
         ) : null}
         {state === 'ready' && page.state === 'ready' ? (
           <>
-            <DiscussionRows key={returnHref} page={page} returnHref={returnHref} verification={data.verification} />
+            {filtered && page.pinnedThreads.length === 0 && page.threads.length === 0 ? (
+              <p role="status" className="py-8 text-sm text-muted-foreground">
+                {emptyResults(search, page.next)}
+              </p>
+            ) : (
+              <DiscussionRows key={returnHref} page={page} returnHref={returnHref} verification={data.verification} />
+            )}
             {page.next || search.cursor ? (
               <nav
                 aria-label={m.rw_discussion_pages()}
@@ -216,7 +263,7 @@ function GlobalDiscussions() {
                 {search.cursor ? (
                   <Link
                     to="/discussions"
-                    search={{ sort }}
+                    search={firstPage}
                     activeOptions={{ exact: true }}
                     className={buttonVariants({
                       variant: 'ghost',
@@ -229,13 +276,13 @@ function GlobalDiscussions() {
                 {page.next ? (
                   <Link
                     to="/discussions"
-                    search={{ sort, cursor: page.next }}
+                    search={{ ...firstPage, cursor: page.next }}
                     className={buttonVariants({
                       variant: 'outline',
                       className: 'ms-auto h-auto min-h-11 max-w-full whitespace-normal',
                     })}
                   >
-                    {m.board_directory_next()}
+                    {filtered ? m.board_discussion_search_next() : m.board_directory_next()}
                     <ArrowRightIcon aria-hidden="true" className="rtl:rotate-180" />
                   </Link>
                 ) : null}

@@ -7,7 +7,7 @@ type PendingFocus = { owner: string; href: string; target: string; entry?: strin
 // A tag query can replace the entire Realm host. Only a single activation crosses that remount.
 const tagArrivals = new WeakMap<AnyRouter, PendingFocus>();
 
-// The shell owns Back for this exact history entry. No cursor or return address enters a Thread link.
+// The shell owns Back for this exact history entry. A Thread breadcrumb has its own validated return.
 export function useDiscoveryNavigation(owner: string, current: () => boolean, settled = true, transfer?: 'tags') {
   const router = useRouter({ warn: false });
   const root = useRef<HTMLDivElement>(null);

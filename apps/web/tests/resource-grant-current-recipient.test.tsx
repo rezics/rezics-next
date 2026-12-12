@@ -45,7 +45,7 @@ for (const boundary of ['handle', 'kind', 'cancel', 'resource', 'actor'] as cons
     const click = async (name: string) => {
       await act(async () => user.click(canvas.getByRole('button', { name })));
     };
-    const page = structuredClone(snapshot);
+    let page = structuredClone(snapshot);
     let pending = Promise.withResolvers<Identity | null>();
     const lookup = mock(() => (pending = Promise.withResolvers<Identity | null>()).promise);
     const save = mock(async (_change: Change) => ({ status: 'saved' as const }));
@@ -62,16 +62,20 @@ for (const boundary of ['handle', 'kind', 'cancel', 'resource', 'actor'] as cons
       else {
         if (boundary === 'cancel') {
           await click(m.access_cancel());
-          const prompt = within(window.document.body as unknown as HTMLElement).getByRole('alertdialog');
-          await act(async () => user.click(within(prompt).getAllByRole('button')[1]!));
+          const prompt = within(document.body).getByRole('alertdialog', { name: m.access_leave_title() });
+          const leave = within(prompt).getByRole('button', { name: m.thread_authoring_leave() });
+          await act(async () => user.click(leave));
         } else {
+          page = structuredClone(page);
           if (boundary === 'resource') page.resource.id = '0192f3a0-6c1e-7b2a-a001-000100000099';
           else page.authority.accountId = page.identities[1]!.id;
           await act(async () => root.render(<ResourceAccessPage initial={{ status: 'ready', page }} io={io} />));
           expect(canvas.queryByLabelText(m.access_handle())).toBeNull();
           expect(within(document.body).queryByRole('alertdialog')).toBeNull();
         }
+        expect(save).not.toHaveBeenCalled();
         await click(m.access_add_grant());
+        expect((canvas.getByLabelText(m.access_handle()) as HTMLInputElement).value).toBe('');
       }
       await act(async () => user.clear(canvas.getByLabelText(m.access_handle())));
       await act(async () => user.type(canvas.getByLabelText(m.access_handle()), 'current'));

@@ -73,6 +73,36 @@ describe('Creator offer publication consumes exact native terms and existing own
       kind: 'choose-edition',
     });
   });
+  test('the seller reads the issued work identity with the current credential and no revision body', async () => {
+    const { creatorSaleEditionReader } = await import('../src/content-editions/sale-review');
+    const calls: Request[] = [];
+    const edition = {
+      ...metadata,
+      identity: {
+        subject: { id: metadata.targetSubjectId, kind: 'available', label: { value: 'Night Train', language: 'en' } },
+        revisionCreatedAt: '2026-10-23T17:05:00.000Z',
+      },
+    };
+    const client = createKernelClient('https://kernel.test', {
+      fetch: (async (input, init) => {
+        calls.push(new Request(input, init));
+        return Response.json(edition);
+      }) as typeof fetch,
+    });
+    const page = await loadCreatorEditor(
+      creatorSaleEditionReader(client),
+      schemaApi,
+      'Bearer seller',
+      edition.editionId,
+      edition.creatorAccountId,
+    );
+    expect(calls).toHaveLength(1);
+    expect(new URL(calls[0]!.url).pathname).toBe(`/v1/contentEditions/${edition.editionId}`);
+    expect(calls[0]!.headers.get('authorization')).toBe('Bearer seller');
+    expect(calls[0]!.headers.get('rezics-edition-identity')).toBe('true');
+    expect(page.kind).toBe('ready');
+    if (page.kind === 'ready') expect(page.edition).toEqual(edition);
+  });
   test('client input cannot supply royalty, source, subject, creator, benefit or money authority', () => {
     expect(validateCreatorOfferMutation(create)).toEqual(create);
     for (const key of [

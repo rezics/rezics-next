@@ -6,6 +6,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { creatorEditionSearch } from '../../../checkout/creator-offer-address';
 import { CreatorOfferEditor } from '../../../checkout/creator-offer-editor';
 import type { CreatorEditorPageData, CreatorOfferGuard } from '../../../checkout/creator-offers';
+import { editionRevisionDate } from '../../../content-editions/edition-identity';
 import { configuredPriceExample } from '../../../kernel/fake/creator-offers';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -37,7 +38,11 @@ const ready = {
     kind: 'ready',
     edition: {
       editionId: id(1),
-      editionRevision: id(2),
+      editionRevision: '2',
+      identity: {
+        subject: { id: id(3), kind: 'available', label: { value: 'Night Train', language: 'en' } },
+        revisionCreatedAt: '2026-10-23T17:05:00.000Z',
+      },
       state: 'published',
       targetSubjectId: id(3),
       creatorAccountId: id(4),
@@ -103,14 +108,27 @@ export const Normal: Story = {
   render: () => <SuppliedEditor />,
   play: async ({ canvasElement }) => {
     const canvas = await editorMain(canvasElement);
-    for (const fact of [m.creator_fixed_version(), ready.editor.edition.licence, m.creator_current_rights()])
-      await expect(canvas.getByText(fact)).toBeVisible();
+    const { identity, editionRevision, licence } = ready.editor.edition;
+    const source = within(canvas.getByRole('region', { name: m.creator_edition() }));
+    await expect(source.getByText(identity.subject.label.value)).toHaveAttribute(
+      'lang',
+      identity.subject.label.language,
+    );
+    for (const fact of [
+      identity.subject.label.value,
+      m.creator_editions_version({ version: editionRevision }),
+      m.edition_identity_revision_date({ date: editionRevisionDate(identity.revisionCreatedAt) }),
+      m.creator_fixed_version(),
+      licence,
+      m.creator_current_rights(),
+    ])
+      await expect(source.getByText(fact)).toBeVisible();
     const digest = canvas.getByText(ready.editor.edition.sha256);
     await expect(digest).not.toBeVisible();
     const title = canvas.getByRole('textbox', { name: m.creator_title() });
     await expect(title).toHaveValue('');
     await userEvent.click(title);
-    await userEvent.type(title, 'My offer title');
+    await userEvent.type(title, 'Night Train — winter collection');
     await userEvent.tab();
     const currency = canvas.getByRole('combobox', { name: m.creator_currency() });
     await expect(currency).toHaveFocus();
@@ -145,7 +163,7 @@ export const Normal: Story = {
     await expect(summary.closest('details')).not.toHaveAttribute('open');
     await expect(digest).not.toBeVisible();
     await expect(summary).toHaveFocus();
-    await expect(title).toHaveValue('My offer title');
+    await expect(title).toHaveValue('Night Train — winter collection');
   },
 };
 
@@ -158,6 +176,13 @@ export const LongTitleAndLicence: Story = {
           ...ready.editor,
           edition: {
             ...ready.editor.edition,
+            identity: {
+              ...ready.editor.edition.identity,
+              subject: {
+                ...ready.editor.edition.identity.subject,
+                label: { value: '夜の航路と冬の海岸線をたどる旅'.repeat(6), language: 'ja' },
+              },
+            },
             licence: longLicence,
           },
         },
@@ -173,6 +198,8 @@ export const LongTitleAndLicence: Story = {
     await userEvent.click(canvas.getByText(m.creator_edition_details_summary()));
     await expect(canvas.getByText(ready.editor.edition.sha256)).toBeVisible();
     await expect(canvas.getByRole('textbox', { name: m.creator_tax_code() })).toBeVisible();
+    const source = canvas.getByRole('region', { name: m.creator_edition() });
+    await expect(source.scrollWidth).toBeLessThanOrEqual(source.clientWidth);
     const details = canvas.getByText(m.creator_edition_details_summary()).closest('details')!;
     await expect(details.scrollWidth).toBeLessThanOrEqual(details.clientWidth);
   },
@@ -233,6 +260,7 @@ export const AuthorityRetired: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Retire supplied authority' }));
     await expect(canvas.getByRole('status')).toHaveTextContent(m.creator_denied());
     await expect(canvas.queryByText(ready.editor.edition.sha256)).toBeNull();
+    await expect(canvas.queryByText(ready.editor.edition.identity.subject.label.value)).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.creator_create() })).toBeNull();
     await expect(canvas.queryByText(m.creator_fixed_version())).toBeNull();
     await expect(canvas.queryByRole('link', { name: m.creator_editions_heading() })).toBeNull();

@@ -10,13 +10,12 @@ import {
 import type { readIdentityIntake } from '../src/features/catalogue/identity-intake';
 
 test('current intent replaces late matches and offers only deliberate navigation or continuation', async () => {
-  const { createRequire } = await import('node:module');
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/new' });
   const globals = {
     window,
     document: window.document,
+    location: window.location,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
     Element: window.Element,
@@ -35,9 +34,8 @@ test('current intent replaces late matches and offers only deliberate navigation
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 
   const { createRoot } = await import('react-dom/client');
-  const testing = require(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { IdentityIntakePanel } = await import('../src/features/catalogue/identity-intake-view');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
@@ -99,10 +97,10 @@ test('current intent replaces late matches and offers only deliberate navigation
   };
   let updateIntent!: (input: IdentityIntakeInput | null) => void;
   const continues: { key: string; unverified: boolean }[] = [];
-  const host = window.document.createElement('main') as unknown as HTMLElement;
-  window.document.body.append(host);
+  const host = document.createElement('main');
+  document.body.append(host);
   const root = createRoot(host);
-  const user = userEvent.setup({ document: window.document, delay: null });
+  const user = userEvent.setup({ document, delay: null });
   function Harness() {
     const [intent, setIntent] = useState<IdentityIntakeInput | null>(initial);
     const [version, setVersion] = useState(0);
@@ -185,8 +183,8 @@ test('current intent replaces late matches and offers only deliberate navigation
     expect(continues).toHaveLength(2);
   } finally {
     await act(async () => root.unmount());
-    window.close();
     setLocale(oldLocale, { reload: false });
+    window.close();
     for (const [key, descriptor] of saved)
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
       else Reflect.deleteProperty(globalThis, key);
