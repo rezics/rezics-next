@@ -111,7 +111,8 @@ test('the subject loader reads the private HTML label snapshot outside the brows
   expect(overview).toContain('useSubjectPersonalReader');
   expect(overview).toContain('useSubjectReactionReader');
   expect(overview).toContain("view: 'overview'");
-  expect(overview).toContain('includeOwnRating: true');
+  expect(overview).toContain("useOperationAdmission('rating.vote_get')");
+  expect(overview).toContain("includeOwnRating: ratingAdmission === 'available'");
   expect(route).not.toContain('loadSubjectLibrarySlot(');
   expect(route).not.toContain('loadReader(');
   expect(route).not.toContain('loadSubjectReactions(');

@@ -173,6 +173,23 @@ per arm. Eight after-adoption openings per arm took 5,916 / 8,104 / 8,104 → 4,
 Twenty additional Context checks were unissued on the control after a duplicate grant failed. The
 candidate issued all 20 but only four passed because the driver looked for labels inside closed Details.
 
+### Optional reads on an open Character page
+
+Production Web on A at `4a2d1b12d7984` completed 73/73 primary steps. The
+[browser ledger](models/browser_visits.py) counted 1,005 Kernel requests in those intervals,
+including 86 responses with status 403. These were 29 offers, 24 personal ratings, 21 Library
+entries and 12 Following requests. The actions can succeed while optional reads are refused.
+An interval may include a response to a request from the previous page. This count excludes
+the separate twenty Context checks and requests outside the sampled intervals.
+
+If authorization stays unchanged, consulting the application's existing viewer exposure
+before mounting the optional purchase regions and before reading the viewer's rating could
+remove at most 53 observed refusals, or 5.27% of the measured requests. This assumes no new
+exposure calls and makes no claim about time saved. Preserve public figures, sign-in,
+independent preferences and the existing native decisions on admitted paths. Any previous
+private answer must retire on withdrawal. Reject a gain that loses a required action,
+substitutes a stale read or moves an equal cost into another observation.
+
 ## F1, F2 and R1 · Reading, returning and voting
 
 On Web `4cbd38d844ead` with Kernel `499fa3b81f485`, 178 of 199 planned steps succeeded. Three source

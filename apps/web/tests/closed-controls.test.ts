@@ -324,8 +324,20 @@ const probes = [
 async function assertProbes(groups: string[], signedIn = true) {
   admitted = groups;
   for (const path of new Set(probes.map((probe) => probe.path))) {
+    const start = calls.length;
     const page = await open(path, signedIn);
     try {
+      if (path === paths.subject) {
+        const requests = calls.slice(start).map((call) => call.path);
+        if (!groups.includes('purchases')) {
+          expect(requests).not.toContain(`/v1/subjects/${subject.subject.id}/offers`);
+          expect(await page.locator('[data-slot="subject-purchase"] a[href$="/entitlements"]').count()).toBe(0);
+        }
+        if (!groups.includes('personal_library')) {
+          const ratings = `/v1/subjects/${subject.subject.id}/ratings/`;
+          expect(requests.some((path) => path.startsWith(ratings) && path.endsWith('/vote'))).toBe(false);
+        }
+      }
       for (const probe of probes.filter((probe) => probe.path === path)) {
         const expected =
           groups.includes(probe.group) &&
@@ -457,9 +469,7 @@ const neverCalled = [
   'payout_statement.get',
   'payout_statement.lines',
   'payout_statement.mark_paid',
-  'entitlement.list',
   'rating.vote_delete',
-  'rating.vote_get',
   'rating.vote_put',
   'rating.source_statistic_put',
 ];

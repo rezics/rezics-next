@@ -22,7 +22,8 @@ import { ReaderNavigationContext, useReaderNavigationHost, useSession } from '..
 import { pageHead, pageLinks, type PagePaths } from '../shell/head.ts';
 import { validatePublicOrigin } from '../shell/origin.ts';
 import '../styles.css';
-import { prepareExposure } from '../kernel/exposure';
+import { Exposure, prepareExposure } from '../kernel/exposure';
+import type { SubjectPurchaseRegions } from '../features/pages/subject-slots';
 import { watchDocumentSession } from '../session/query';
 import { isSignedInPath } from '../session/guard';
 import { createNavigation } from '../shell/navigation';
@@ -176,6 +177,21 @@ const clientLoadRecovery = String.raw`(() => {
 })();
 ${nativeSearchComposition}`;
 
+// Consult the existing viewer observation only where the page actually mounts a region.
+// The private region also retains the slot's signed-in session boundary.
+const siteSubjectRegions = {
+  publicRegion: (props) => (
+    <Exposure operation="subject_offers.list">
+      <subjectPurchaseRegions.publicRegion {...props} />
+    </Exposure>
+  ),
+  privateRegion: (props) => (
+    <Exposure operation="entitlement.list">
+      <subjectPurchaseRegions.privateRegion {...props} />
+    </Exposure>
+  ),
+} satisfies SubjectPurchaseRegions;
+
 /** The site shell and its application providers, also used by the Storybook route canvas. */
 export function ApplicationShell({ children }: { children: ReactNode }) {
   const readerNavigation = useReaderNavigationHost();
@@ -188,7 +204,7 @@ export function ApplicationShell({ children }: { children: ReactNode }) {
             <InboxAmbientProvider ambient={performanceAmbient.inbox}>
               <LocaleNavigationProvider>
                 <RecentSearchBinding>
-                  <AppShell navigation={commerceNavigation} subjectPurchase={subjectPurchaseRegions}>
+                  <AppShell navigation={commerceNavigation} subjectPurchase={siteSubjectRegions}>
                     {children}
                   </AppShell>
                 </RecentSearchBinding>
