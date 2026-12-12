@@ -13,6 +13,10 @@ Decision: the first retained tag read captures the existing encrypted private-en
 mounted import session; label review and apply retries reuse the same envelope and exact command, while assignment
 readback uses a fresh credential after current viewer/CSRF checks.
 
+A page must belong to the requested upload. A mismatch leaves the last admitted window available for exact read
+retry. A missing upload retires its coordinates, mappings and score controls and offers file selection again.
+A denied page clears private evidence and retry coordinates.
+
 ## Native methods
 
 Mounted under `/v1/libraryImports/bangumi` after Commerce dependency `fd3f1482`. Web binds the installed

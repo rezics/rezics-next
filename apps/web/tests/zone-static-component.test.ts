@@ -65,6 +65,8 @@ test('static Zone documents render through the common renderer with localized, k
       );
       expect(html).toContain(staticZoneHomeFake.zone.labels[locale]);
       expect(html).toContain('data-zone-shell');
+      expect(html).toContain(`href="/${locale}"`);
+      expect(html).toContain(`href="/${locale}/zones"`);
       expect(html).toContain('data-zone-page');
       expect(html).toContain(`href="/${locale}/zones/${zone.id}${route ? '/guide' : ''}" aria-current="page"`);
       expect(html.match(/aria-current="page"/g)).toHaveLength(1);
@@ -106,13 +108,14 @@ test('a Zone can open a separately configured page and return to the same home a
     });
     await page.goto('https://zone.example.test' + base);
     expect(await page.getByRole('heading', { name: 'Catalogue index' }).isVisible()).toBe(true);
-    await page.getByRole('navigation').getByRole('link', { name: 'Guide' }).click();
+    const menu = page.locator('[data-shell-secondary-navigation]');
+    await menu.locator(':scope > details > summary').press('Enter');
+    await menu.getByRole('link', { name: 'Guide' }).press('Enter');
     expect(new URL(page.url()).pathname).toBe(base + '/guide');
     expect(await page.getByRole('heading', { name: 'Configured detail' }).isVisible()).toBe(true);
-    await page
-      .getByRole('navigation')
-      .locator('a[href="' + base + '"]')
-      .click();
+    const home = page.locator('[data-zone-masthead] a[data-zone-header-title]');
+    expect(await home.getAttribute('href')).toBe(base);
+    await home.press('Enter');
     expect(new URL(page.url()).pathname).toBe(base);
     expect(await page.getByRole('heading', { name: 'Catalogue index' }).isVisible()).toBe(true);
     expect(requests.map((request) => new URL(request.url).pathname)).toEqual(

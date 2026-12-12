@@ -68,7 +68,7 @@ export function RealmBansExample({ scenario = 'current' }: { scenario?: Scenario
                   id: exampleAccountId,
                   kind: 'actor',
                   state: 'active',
-                  handle: 'river',
+                  handle: 'river-current',
                   displayName: 'River 林',
                   movedTo: 'river-current',
                   automated: false,
@@ -117,6 +117,14 @@ export function RealmBansExample({ scenario = 'current' }: { scenario?: Scenario
           currentEpisode(
             {
               accountId: ban.accountId,
+              account: {
+                state: 'available',
+                accountId: ban.accountId,
+                label: 'River 林',
+                displayName: 'River 林',
+                handle: 'river-current',
+                destination: '/@river-current',
+              },
               reason: ban.reason,
               actor: ban.actor,
               at: ban.at,

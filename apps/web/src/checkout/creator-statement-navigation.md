@@ -28,5 +28,7 @@ An unknown unit stays raw. Line pagination, an empty line page or a failed line 
 The external payment record stays separate, with its existing reference, uncertainty and departure controls.
 
 On desktop and phone, jump to the payment record or source lines without leaving the document or clearing input.
+Keep each heading visible below the shell header and move focus to it. A subsequent page change still requires
+the unsent reference decision. Stay restores reference focus, and Discard continues to the requested page.
 Open two different source disclosures and return to the original directory page. Check a negative adjustment, a
 long payment reference, an unknown historical unit and loss of access with the breakdown open.

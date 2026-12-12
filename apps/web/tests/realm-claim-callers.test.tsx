@@ -27,6 +27,7 @@ const globals = {
   document: window.document,
   navigator: window.navigator,
   location: window.location,
+  scrollTo: window.scrollTo.bind(window),
   HTMLElement: window.HTMLElement,
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLFormElement: window.HTMLFormElement,
@@ -364,8 +365,10 @@ afterAll(async () => {
 test('review panel retires a queued prepare across CSRF readiness replacement and uses only the new token for a fresh confirmation', async () => {
   await mountReview();
   expect(host.textContent).toContain(claimantId);
+  expect(reviewReads).toHaveLength(0);
   await click(m.realm_review_review());
   expect(reviewReads).toHaveLength(1);
+  expect(reviewReads[0]!.input).toEqual({ realmId, inspectRequestId: requestId });
 
   await act(async () => {
     client.setQueryData(sessionQuery.queryKey, { state: 'preparing', subject: reviewerId, csrfToken: null });

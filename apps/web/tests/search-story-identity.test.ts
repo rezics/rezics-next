@@ -91,7 +91,7 @@ async function openStory(visitor: 'Signed In' | 'Signed Out', locale: string): P
   await page.goto(`${origin}/iframe.html?id=${entry.id}&viewMode=story&globals=locale:${locale}`, {
     waitUntil: 'networkidle',
   });
-  await page.getByRole('main').waitFor();
+  await page.locator('[data-search-overlay-results] [data-search-results]').waitFor();
   return page;
 }
 
@@ -139,17 +139,19 @@ test(
       for (const visitor of ['Signed In', 'Signed Out'] as const) {
         const page = await openStory(visitor, locale);
         try {
-          const renderedRows = page.locator('main [data-slot="list-row"]');
+          const renderedRows = page.locator('[data-search-overlay-results] [data-slot="discovery-results"] > li');
           await renderedRows.first().waitFor();
           const rows = await renderedRows.evaluateAll((elements) =>
-            elements.map((element) => element.querySelector<HTMLAnchorElement>('a[href*="/subjects/"]')?.href ?? ''),
+            elements.map(
+              (element) => element.querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"]')?.href ?? '',
+            ),
           );
           const renderedIds = rows.map(subjectIdFromHref);
           expect(renderedIds, `${visitor}, ${locale} rendered subject links`).toEqual(transportIds);
           expect(new Set(renderedIds).size, `${visitor}, ${locale} rendered IDs`).toBe(renderedIds.length);
           for (const [index, subject] of transportSubjects.entries()) {
             const row = renderedRows.nth(index);
-            const title = row.getByRole('link');
+            const title = row.locator('a[data-slot="list-row-link"]');
             expect(Object.values(subject.labels)).toContain(await title.innerText());
             const descriptionValues = Object.values(subject.descriptions ?? {}).filter(Boolean);
             if (descriptionValues.length > 0) {

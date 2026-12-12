@@ -14,6 +14,10 @@ topic rows in the [December 12 directory review](../../../../ref/web/reference-s
 lead with the destination, keep the save time beside it and put private notes and actions underneath.
 Group date sorts by UTC save day within the page. Preserve manual rank even when neighboring dates differ.
 
+While editing a note, show only the draft in that row. On save or cancel, close the editor before showing the
+saved note and return focus to its edit control if the reader has not moved elsewhere. A failed save keeps the
+draft available for another attempt while the reader retains permission to edit.
+
 In Favorites, mark the selected row for removal and offer Undo before sending the command. Confirmation
 removes the saved entry and note. Undo cancels only the pending choice. Neither action changes the source.
 Verify the unavailable row has no source link and retains only the owner's permitted controls on phone and desktop.

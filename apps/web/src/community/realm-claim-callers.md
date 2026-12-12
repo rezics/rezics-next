@@ -36,8 +36,10 @@ The review route binds its loader page to the Realm and the signed-in subject, s
 time. A client loader also carries its QueryClient source identity. The subject and cache markers transfer authentic
 server-rendered loader data through initial hydration without copying the CSRF token into loader data. Once hydrated,
 a replacement session, target, QueryClient or disconnected visit must perform a new current read before showing private
-data. The page is consumed once. Requester status still
-performs one foreground point read per current mount or explicit check. Sparse reviewer pages retain their exact
+data. The page is consumed once. Synchronous Strict Mode replay of an untouched mount keeps that same
+page without a second read. A disconnect hides it immediately and discards pending work. A loader page
+that fails validation for this Realm never seeds the view. The current visit reads its own queue once.
+Requester status still performs one foreground point read per current mount or explicit check. Sparse reviewer pages retain their exact
 opaque continuation and advance by one explicit native page.
 
 The bounded costs remain one generated queue read per page, same-cursor retry or deliberate restart, one reviewer-qualified exact inspection for

@@ -392,5 +392,9 @@ source/HTTP/cleanup acceptance proof remains outstanding.
 controls and exact returns. Directory and member counts describe only the received page; the native catalogue
 supplies no member totals. Contextual rename/delete retain captured revisions and original uncertain commands.
 Assignment and removal show the exact Subject/Label together, separately from Library status and Progress.
+The [2026-12-12 LINUX DO tag directory](../ref/web/reference-structure.md#outside-references) illustrates
+why the name itself opens a shelf even when counts are absent. Keep the prefix control by the list and show
+creation only when admitted. Sign-in preserves the validated prefix and cursor. A broken cursor allows a
+first-page restart with the valid prefix or a complete reset.
 Use the shared UI primitives and tokens. Focused acceptance sources and actual route stories cover these states.
 Ordinary suites and browser checks run in the dev verifier.

@@ -99,9 +99,16 @@ function ioFor(page: AccessSnapshot) {
 function realm(): AccessSnapshot {
   const page = structuredClone(snapshot);
   page.resource.type = 'community.realm';
-  page.roles = [{ id: realmOwnerRole, actions: ['realm:read', 'access:grant'], delegable: true }];
+  page.actions = ['realm:read', 'access:grant'];
+  page.roles = [{ id: realmOwnerRole, actions: page.actions, delegable: true }];
   page.grants = [
-    { ...page.grants[0]!, kind: 'role', role: realmOwnerRole, subject: { kind: 'account', id: managerId } },
+    {
+      ...page.grants[0]!,
+      kind: 'role',
+      role: realmOwnerRole,
+      actions: page.actions,
+      subject: { kind: 'account', id: managerId },
+    },
   ];
   return page;
 }
@@ -301,14 +308,19 @@ test('unavailable retry and current grant/permission retirement remove stale ide
   ] satisfies AccessState[]) {
     current = next;
     await act(async () => user.click(canvas.getByRole('button', { name: m.access_reload() })));
-    expect(host.innerHTML).not.toContain(page.resource.id);
-    expect(host.innerHTML).not.toContain(managerId);
+    expect(
+      canvas.getByRole('heading', { name: m.access_current_grants() }).closest('section')!.getAttribute('aria-busy'),
+    ).toBe('true');
+    expect(canvas.getByText(m.access_acting_as({ name: 'Mira' }))).toBeTruthy();
+    expect(canvas.getByRole('button', { name: m.access_reload() }).getAttribute('aria-disabled')).toBe('true');
     expect(canvas.queryByRole('heading', { name: m.access_transfer_owner() })).toBeNull();
     await act(async () => finish!(current));
     expect(canvas.queryByRole('button', { name: m.access_grant_actions() })).toBeNull();
   }
   expect(canvas.queryByRole('heading', { level: 3 })).toBeNull();
   expect(host.innerHTML).not.toContain('Mira');
+  expect(host.innerHTML).not.toContain(page.resource.id);
+  expect(host.innerHTML).not.toContain(managerId);
   expect(io.read.mock.calls).toHaveLength(4);
   expect(io.lookup.mock.calls).toHaveLength(0);
   expect(io.transfer.mock.calls).toHaveLength(0);
@@ -472,4 +484,56 @@ test('supplied resource identity leads the page without any identity read', asyn
   expect(within(host).getByRole('heading', { name: 'Shared reading (@shared-reading)' })).toBeTruthy();
   expect(io.read.mock.calls).toHaveLength(0);
   expect(io.lookup.mock.calls).toHaveLength(0);
+});
+
+test('review lists only current grantable actions and filters the admitted page without looking up identities', async () => {
+  const page = realm();
+  page.grants.push({
+    ...page.grants[0]!,
+    kind: 'direct',
+    role: null,
+    subject: { kind: 'account', id: readerId },
+    actions: ['realm:ban'],
+    manageable: false,
+  });
+  const io = ioFor(page);
+  await show(<ResourceAccessPage initial={{ status: 'ready', page }} io={io} />);
+  const canvas = within(host);
+  const authority = canvas.getByText(m.rw_access_authority(), { selector: 'summary' });
+  await act(async () => user.click(authority));
+  const advice = within(authority.closest('details')!);
+  expect(advice.getByText('realm:read')).toBeTruthy();
+  expect(advice.getByText(page.authority.clientId)).toBeTruthy();
+  expect(advice.queryByText('realm:ban')).toBeNull();
+  const filter = canvas.getByRole('searchbox', { name: m.rw_access_filter_grants() });
+  await act(async () => user.type(filter, '@aki'));
+  expect(canvas.getAllByRole('heading', { level: 3 }).map((node) => node.textContent)).toEqual(['Aki']);
+  expect(canvas.getByText(m.rw_access_view_only())).toBeTruthy();
+  expect(canvas.queryByRole('button', { name: m.access_grant_actions() })).toBeNull();
+  await act(async () => user.type(filter, 'x'));
+  expect(canvas.getByText(m.rw_access_no_matches())).toBeTruthy();
+  expect(canvas.queryByText(m.access_empty())).toBeNull();
+  await act(async () => user.clear(filter));
+  expect(canvas.getAllByRole('heading', { level: 3 })).toHaveLength(2);
+  expect(io.read).not.toHaveBeenCalled();
+  expect(io.lookup).not.toHaveBeenCalled();
+});
+
+test('a newly read-only grant loses its reviewed editor even if the interval and recipient stay unchanged', async () => {
+  const page = structuredClone(snapshot);
+  const io = ioFor(page);
+  await show(<ResourceAccessPage initial={{ status: 'ready', page: structuredClone(page) }} io={io} />);
+  const canvas = within(host);
+  await act(async () => user.click(canvas.getByRole('button', { name: m.access_grant_actions() })));
+  const edit = await within(document.body).findByText(m.access_edit_grant(), { selector: '[role="menuitem"], button' });
+  await act(async () => user.click(edit));
+  await act(async () => user.click(canvas.getByRole('button', { name: m.access_review_title() })));
+  expect(document.activeElement).toBe(canvas.getByRole('heading', { name: m.access_review_title() }));
+  page.grants[0]!.manageable = false;
+  await act(async () => user.click(canvas.getByRole('button', { name: m.access_reload() })));
+  expect(canvas.queryByRole('button', { name: m.access_review_confirm() })).toBeNull();
+  expect(canvas.queryByRole('form')).toBeNull();
+  expect(canvas.queryByRole('button', { name: m.access_grant_actions() })).toBeNull();
+  expect(canvas.getByText(m.rw_access_view_only())).toBeTruthy();
+  expect(io.save).not.toHaveBeenCalled();
 });

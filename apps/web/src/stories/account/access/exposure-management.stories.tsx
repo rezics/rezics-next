@@ -1,8 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { PlatformExposurePage } from '../../../platform/exposure/page';
 import type { Page } from '../../../platform/exposure/data';
 import { m } from '../../../paraglide/messages.js';
+import { localizeHref } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 
@@ -70,6 +72,7 @@ async function closedPageReady(canvasElement: HTMLElement, refusal: string) {
   await expect(view.getByRole('heading', { level: 1, name: m.exposure_title() })).toBeVisible();
   await expect(view.getByText(m.exposure_current_unavailable())).toBeVisible();
   await expect(view.getByText(refusal)).toBeVisible();
+  await expect(view.queryByRole('link', { name: m.exposure_grants_link() })).toBeNull();
   await expect(view.queryByRole('button', { name: m.exposure_confirm() })).toBeNull();
 }
 
@@ -99,6 +102,10 @@ export const ManagementOnly: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(view.getByText(m.exposure_state_closed())).toBeVisible();
+    await expect(view.getByRole('link', { name: m.exposure_grants_link() })).toHaveAttribute(
+      'href',
+      localizeHref(`/access/${PAGE_GLOBAL_CONTEXT}`),
+    );
     await expect(
       view.queryByRole('button', {
         name: m.exposure_action_group({ action: m.exposure_open(), group: 'collections' }),

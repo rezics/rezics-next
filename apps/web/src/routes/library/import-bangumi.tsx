@@ -1,3 +1,4 @@
+import { AdmittedImportSources } from '../../library/personal-list-import/admitted-sources';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { hasKernelOrigin, kernelClient, preparePrivatePage } from '../../kernel/client';
@@ -32,5 +33,9 @@ function BangumiImportRoute() {
   const { available } = Route.useLoaderData();
   const admitted = useOperation('library_bangumi.preview');
   if (!available || !admitted) return <BangumiUnavailable />;
-  return <PersonalBangumiImportPage />;
+  return (
+    <AdmittedImportSources current="bangumi">
+      <PersonalBangumiImportPage />
+    </AdmittedImportSources>
+  );
 }

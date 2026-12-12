@@ -87,7 +87,11 @@ function searchHit(subject: CandidateSubject) {
       {
         property: 'wdt:P2635',
         label: { en: 'Length' },
-        value: { kind: 'quantity', amount: subject.chapters, unit: subject.chapters === 1 ? 'chapter' : 'chapters' },
+        value: {
+          kind: 'quantity',
+          amount: String(subject.chapters),
+          unit: subject.chapters === 1 ? 'chapter' : 'chapters',
+        },
         source: { label: { en: 'Preview' }, observation },
       },
     ],

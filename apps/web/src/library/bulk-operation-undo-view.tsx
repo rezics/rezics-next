@@ -1,7 +1,17 @@
-import { useEffect, useId, useRef } from 'react';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { useEffect, useId, useRef, useReducer } from 'react';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
+import { PageHeading } from '../shell/page-heading';
+import {
+  OperationDates,
+  OperationReturn,
+  OperationTime,
+  operationAction,
+  operationLayout,
+  phaseLabel,
+} from './bulk-operation-presentation';
 import { EntryRestoreFeedback, EntryUndoForm } from './entry-undo';
 import { undoOperand, type UndoAttempt, type UndoState } from './bulk-operation-undo';
 
@@ -38,10 +48,26 @@ export function BulkOperationUndoView({
   onRetryRead,
   onRestore,
 }: Props) {
-  const operation = state?.operation;
-  const visibleOutcomes = state?.read === 'ready' ? (state.page?.outcomes ?? []) : [];
+  const showAttempts = authorized && state?.read !== 'forbidden';
+  const readable = showAttempts && state?.read !== 'expired';
+  const operation = readable ? state?.operation : undefined;
+  const awaitingRestore =
+    showAttempts && writeAvailable && (busy || [...attempts.values()].some((attempt) => attempt.status !== 'finished'));
+  const visibleOutcomes = operation && state?.page ? state.page.outcomes : [];
+  const [, refreshDeadlines] = useReducer((value) => value + 1, 0);
+  const now = Date.now();
+  const deadline = Math.min(
+    ...visibleOutcomes.map((row) => Date.parse(row.deletion?.restoreUntil ?? '')).filter((end) => end > now),
+  );
+  useEffect(() => {
+    if (!Number.isFinite(deadline)) return;
+    const timeout = setTimeout(refreshDeadlines, Math.min(2_147_483_647, Math.max(1, deadline - Date.now())));
+    return () => clearTimeout(timeout);
+  }, [deadline, now]);
+  const reading = state?.read === 'loading';
+  useLoadingFeedback(reading);
   const visibleOrdinals = new Set(visibleOutcomes.map((outcome) => outcome.ordinal));
-  const detachedAttempts = [...attempts].filter(([ordinal]) => !visibleOrdinals.has(ordinal));
+  const detachedAttempts = showAttempts ? [...attempts].filter(([ordinal]) => !visibleOrdinals.has(ordinal)) : [];
   const idPrefix = useId().replace(/:/g, '');
   const windowHeadingId = `${idPrefix}-window`;
   const effectsHeadingId = `${idPrefix}-effects`;
@@ -161,7 +187,7 @@ export function BulkOperationUndoView({
             else attemptTargets.current.delete(ordinal);
           }}
           tabIndex={-1}
-          className="text-lg font-semibold [overflow-wrap:anywhere]"
+          className="scroll-mt-24 text-sm font-semibold [overflow-wrap:anywhere]"
         >
           {m.library_bulk_undo_restore_attempts()} · <code className="break-all">{ordinal}</code> ·{' '}
           <code className="break-all">{attempt.command.subjectId}</code>
@@ -171,30 +197,48 @@ export function BulkOperationUndoView({
         ) : attempt.status === 'uncertain' ? (
           <>
             <p role="status">{m.library_bulk_undo_uncertain()}</p>
-            <EntryUndoForm
-              undo={attempt.command}
-              retry
-              locale={locale}
-              returnTo={href}
-              csrfToken={attempt.headers.get('x-csrf-token')}
-              disabled={busy || !writeAvailable}
-              onSubmit={(event) => {
-                event.preventDefault();
-                beginRestore(ordinal, () => onRestore(ordinal, true), event.currentTarget);
-              }}
-            />
+            {writeAvailable ? (
+              <EntryUndoForm
+                undo={attempt.command}
+                retry
+                locale={locale}
+                returnTo={href}
+                csrfToken={attempt.headers.get('x-csrf-token')}
+                disabled={busy || reading}
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  beginRestore(ordinal, () => onRestore(ordinal, true), event.currentTarget);
+                }}
+              />
+            ) : null}
           </>
         ) : null}
-        {attempt.result && <EntryRestoreFeedback restore={attempt.result} locale={locale} />}
+        {attempt.status === 'finished' && attempt.result && (
+          <EntryRestoreFeedback restore={attempt.result} locale={locale} />
+        )}
         {attempt.result?.ok && <p role="status">{m.library_bulk_undo_restored()}</p>}
       </section>
     );
   }
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 px-4 py-8 [overflow-wrap:anywhere]">
-      <h1 className="text-2xl font-semibold">{m.library_bulk_undo_title()}</h1>
-      <p>{m.library_bulk_undo_intro()}</p>
+    <main className={operationLayout}>
+      <header className="space-y-2">
+        {!awaitingRestore ? <OperationReturn {...(operation ? { id: operation.id } : {})} /> : null}
+        <PageHeading>{m.library_bulk_undo_title()}</PageHeading>
+        {operation?.action === 'remove_from_library' ? (
+          <p className="max-w-prose">{m.library_bulk_undo_intro()}</p>
+        ) : null}
+      </header>
+      {operation ? (
+        <div className="space-y-3 border-y py-4">
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <span className="font-semibold">{phaseLabel(operation.phase)}</span>
+            <code className="text-xs text-muted-foreground">{operation.id}</code>
+          </div>
+          <OperationDates operation={operation} />
+        </div>
+      ) : null}
       <p role="status">
         {!authorized
           ? m.bulk_operation_forbidden()
@@ -206,84 +250,82 @@ export function BulkOperationUndoView({
                 ? ''
                 : readMessage(state.read)}
       </p>
-      <nav className="flex flex-wrap gap-4" aria-label={m.bulk_operation_results()}>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!authorized || state?.read === 'loading' || busy}
-          onClick={(event) => beginWindowAction(onRead, event.currentTarget)}
-        >
-          {m.managed_refresh()}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!authorized || state?.read === 'loading' || busy || !state?.previous}
-          onClick={(event) => beginWindowAction(onPrevious, event.currentTarget)}
-        >
-          {m.library_window_previous()}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!authorized || state?.read === 'loading' || busy}
-          onClick={(event) => beginWindowAction(onFirst, event.currentTarget)}
-        >
-          {m.library_window_first()}
-        </Button>
-        {state?.readRetry && (
+      {readable ? (
+        <nav className="flex min-w-0 flex-wrap gap-2" aria-label={m.bulk_operation_results()}>
           <Button
+            className={operationAction}
             type="button"
             variant="outline"
             size="sm"
-            disabled={!authorized || busy}
-            onClick={(event) => beginWindowAction(onRetryRead, event.currentTarget)}
+            disabled={!authorized || state?.read === 'loading' || busy}
+            onClick={(event) => beginWindowAction(onRead, event.currentTarget)}
           >
-            {m.library_window_retry()}
+            {m.managed_refresh()}
           </Button>
-        )}
-        {state?.read === 'ready' && state.page?.next && (
           <Button
+            className={operationAction}
             type="button"
             variant="outline"
             size="sm"
-            disabled={!authorized || busy}
-            onClick={(event) => beginWindowAction(onMore, event.currentTarget)}
+            disabled={!authorized || state?.read === 'loading' || busy || !state?.previous}
+            onClick={(event) => beginWindowAction(onPrevious, event.currentTarget)}
           >
-            {m.bulk_operation_more()}
+            {m.library_window_previous()}
           </Button>
-        )}
-      </nav>
-      {state?.failure && <p role="status">{readMessage(state.failure)}</p>}
-      <section className="min-w-0 max-w-full space-y-4 [overflow-wrap:anywhere]" aria-labelledby={windowHeadingId}>
+          <Button
+            className={operationAction}
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!authorized || state?.read === 'loading' || busy}
+            onClick={(event) => beginWindowAction(onFirst, event.currentTarget)}
+          >
+            {m.library_window_first()}
+          </Button>
+          {state?.readRetry && (
+            <Button
+              className={operationAction}
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!authorized || busy}
+              onClick={(event) => beginWindowAction(onRetryRead, event.currentTarget)}
+            >
+              {m.library_window_retry()}
+            </Button>
+          )}
+          {state?.read === 'ready' && state.page?.next && (
+            <Button
+              className={operationAction}
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!authorized || busy}
+              onClick={(event) => beginWindowAction(onMore, event.currentTarget)}
+            >
+              {m.bulk_operation_more()}
+            </Button>
+          )}
+        </nav>
+      ) : null}
+      {readable && state?.failure && <p role="status">{readMessage(state.failure)}</p>}
+      <section
+        aria-busy={reading}
+        className="min-w-0 max-w-full space-y-4 [overflow-wrap:anywhere]"
+        aria-labelledby={windowHeadingId}
+      >
         <h2
           id={windowHeadingId}
           ref={windowHeading}
           tabIndex={-1}
-          className="text-xl font-semibold [overflow-wrap:anywhere]"
+          className={
+            operation ? 'scroll-mt-24 text-xl font-semibold tracking-tight [overflow-wrap:anywhere]' : 'sr-only'
+          }
         >
           {m.bulk_operation_results()}
         </h2>
         {operation && (
           <>
-            <p>
-              <code className="break-all">{operation.id}</code>
-            </p>
-            <dl className="space-y-2">
-              <dt>{m.bulk_operation_phase()}</dt>
-              <dd>{operation.phase}</dd>
-              <dt>{m.bulk_operation_deadline()}</dt>
-              <dd>
-                <time dateTime={operation.expiresAt}>{operation.expiresAt}</time>
-              </dd>
-              <dt>{m.bulk_operation_results_deadline()}</dt>
-              <dd>
-                <time dateTime={operation.resultsExpireAt}>{operation.resultsExpireAt}</time>
-              </dd>
-            </dl>
             {operation.action !== 'remove_from_library' ? (
               <p>{m.library_bulk_undo_other_action()}</p>
             ) : (
@@ -291,17 +333,18 @@ export function BulkOperationUndoView({
                 className="min-w-0 max-w-full space-y-4 [overflow-wrap:anywhere]"
                 aria-labelledby={effectsHeadingId}
               >
-                <h3 id={effectsHeadingId} className="text-xl font-semibold">
+                <h3 id={effectsHeadingId} className="sr-only">
                   {m.library_bulk_undo_native_effects()}
                 </h3>
-                <p className="text-sm text-muted-foreground">{m.bulk_operation_results()}</p>
+
                 {state?.read === 'ready' && visibleOutcomes.length === 0 ? (
                   <EmptyState title={m.bulk_operation_empty_page()} headingLevel={4} density="compact" role="status" />
                 ) : null}
-                <ul className="space-y-4">
+                <ul className="divide-y border-y">
                   {visibleOutcomes.map((outcome) => {
                     const attempt = attempts.get(outcome.ordinal);
-                    const operand = undoOperand(operation, outcome);
+                    const operand = undoOperand(operation, outcome, now);
+                    const expired = outcome.deletion && Date.parse(outcome.deletion.restoreUntil) <= now;
                     const targetId = outcomeTargetId(outcome.ordinal);
                     const labelId = outcomeLabelId(outcome.ordinal);
                     const preparationFailure =
@@ -318,42 +361,49 @@ export function BulkOperationUndoView({
                         }}
                         tabIndex={-1}
                         aria-labelledby={labelId}
-                        className="min-w-0 max-w-full space-y-2 [overflow-wrap:anywhere]"
+                        className="grid min-w-0 scroll-mt-24 items-start gap-3 py-4 [overflow-wrap:anywhere] sm:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]"
                       >
-                        <p id={labelId}>
-                          <code className="break-all">{outcome.ordinal}</code>
-                          {' · '}
-                          <code className="break-all">{outcome.subjectId}</code>
-                          {' · '}
-                          {m.bulk_operation_value({ value: outcome.state })}
-                          {outcome.reason && <> · {m.bulk_operation_value({ value: outcome.reason })}</>}
-                        </p>
-                        {outcome.deletion && (
-                          <p>
-                            {m.library_bulk_undo_deadline()}{' '}
-                            <time dateTime={outcome.deletion.restoreUntil}>{outcome.deletion.restoreUntil}</time>
+                        <div className="min-w-0 space-y-1">
+                          <p id={labelId} className="text-sm font-medium">
+                            <code className="break-all">{outcome.ordinal}</code>
+                            {' · '}
+                            <code className="break-all">{outcome.subjectId}</code>
+                            {' · '}
+                            {m.bulk_operation_value({ value: outcome.state })}
+                            {outcome.reason && <> · {m.bulk_operation_value({ value: outcome.reason })}</>}
                           </p>
-                        )}
-                        {preparationFailure && <p>{readMessage(preparationFailure)}</p>}
-                        {state?.preparing === outcome.ordinal ? (
-                          <p role="status">{m.library_bulk_undo_sending()}</p>
-                        ) : attempt ? (
-                          renderAttempt(outcome.ordinal, attempt)
-                        ) : !attempt && operand && writeAvailable ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={busy || !csrfToken}
-                            onClick={(event) =>
-                              beginRestore(outcome.ordinal, () => onRestore(outcome.ordinal), event.currentTarget)
-                            }
-                          >
-                            {m.editor_undo()}
-                          </Button>
-                        ) : !attempt && outcome.deletion && !operand ? (
-                          <p>{m.library_bulk_undo_expired()}</p>
-                        ) : null}
+                          {outcome.deletion && (
+                            <p className="text-sm text-muted-foreground">
+                              {m.library_bulk_undo_deadline()} <OperationTime value={outcome.deletion.restoreUntil} />
+                            </p>
+                          )}
+                          {preparationFailure && <p>{readMessage(preparationFailure)}</p>}
+                        </div>
+                        <div className="min-w-0 text-sm sm:justify-self-end">
+                          {state?.preparing === outcome.ordinal ? (
+                            <p role="status">{m.library_bulk_undo_sending()}</p>
+                          ) : attempt ? (
+                            renderAttempt(outcome.ordinal, attempt)
+                          ) : !attempt && operand && writeAvailable ? (
+                            <Button
+                              className={operationAction}
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={busy || !csrfToken || state?.read !== 'ready'}
+                              aria-describedby={labelId}
+                              onClick={(event) =>
+                                beginRestore(outcome.ordinal, () => onRestore(outcome.ordinal), event.currentTarget)
+                              }
+                            >
+                              {m.editor_undo()}
+                            </Button>
+                          ) : expired && outcome.state === 'applied' ? (
+                            <p className="text-muted-foreground">{m.library_bulk_undo_expired()}</p>
+                          ) : (
+                            <p className="text-muted-foreground">{m.rw_portability_undo_unavailable()}</p>
+                          )}
+                        </div>
                       </li>
                     );
                   })}

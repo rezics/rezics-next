@@ -601,7 +601,12 @@ function PrivatePageFrame({
       >
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
           {returnLink ?? (
-            <Link to="/knowledge" preload={false} className={`${knowledgeLink} min-h-10 gap-2 text-sm`}>
+            <Link
+              to="/knowledge"
+              activeOptions={{ exact: true }}
+              preload={false}
+              className={`${knowledgeLink} min-h-10 gap-2 text-sm`}
+            >
               <ArrowLeft aria-hidden className="size-4 shrink-0" />
               {m.knowledge_navigation_heading({}, options)}
             </Link>
@@ -1769,6 +1774,7 @@ function PrivateKnowledgeEditor({
           childAddress && (
             <Link
               to="/knowledge/notebooks/$notebookId"
+              activeOptions={{ exact: true }}
               params={{ notebookId: childAddress.notebookId }}
               preload={false}
               className={`${knowledgeLink} min-h-10 gap-2 text-sm`}
@@ -2014,6 +2020,7 @@ function PrivateKnowledgeEditor({
   const returnLink = notebookReturn ?? (
     <Link
       to="/knowledge/notebooks/$notebookId"
+      activeOptions={{ exact: true }}
       params={{ notebookId: head.notebookId }}
       preload={false}
       className={`${knowledgeLink} min-h-10 gap-2 text-sm`}

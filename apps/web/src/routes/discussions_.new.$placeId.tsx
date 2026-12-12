@@ -34,7 +34,11 @@ function DiscussionComposer() {
     <NewThreadComposition
       board={destination}
       publication={publication}
-      publicationLabel={destination.title ?? m.rating_population_source_global()}
+      publicationLabel={
+        destination.realmId
+          ? destination.title?.trim() || m.own_drafts_board_unavailable()
+          : m.rating_population_source_global()
+      }
       idempotencyKey={idempotencyKey}
       readerAdmission={readerAdmission}
       credentialMode={credentialMode}

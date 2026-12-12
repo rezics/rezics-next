@@ -1,3 +1,4 @@
+import { workSectionTarget } from '../../catalogue/work-sections';
 import { m } from '../../../paraglide/messages.js';
 import { actionClass, linkClass } from './hierarchy';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -40,13 +41,13 @@ export function membershipAnnouncement(membership: ConceptMembership, locale: st
   const o = { locale: locale as never };
   switch (membership.state) {
     case 'preparing':
-      return m.concept_explore_hierarchy_preparing({}, o);
+      return m.rw_works_preparing({}, o);
     case 'unavailable':
-      return m.concept_explore_hierarchy_unavailable({}, o);
+      return m.rw_works_unavailable({}, o);
     case 'unsupported':
       return m.concept_explore_inverse_unsupported({}, o);
     case 'lagging':
-      return m.concept_explore_hierarchy_lagging({}, o);
+      return m.rw_works_lagging({}, o);
     case 'available':
       return membership.exactEmpty ? m.concept_tagged_works_title({}, o) : m.concept_explore_page_ready({}, o);
   }
@@ -54,30 +55,34 @@ export function membershipAnnouncement(membership: ConceptMembership, locale: st
 
 function streamHeading(property: MembershipProperty, locale: string) {
   const o = { locale: locale as never };
-  return `${m.concept_tagged_works_property({}, o)} ${property}`;
+  return property === 'schema:genre' ? m.rw_works_genre({}, o) : m.rw_works_keywords({}, o);
 }
 
 function streamStatus(stream: ConceptMembershipStream, locale: string) {
   const o = { locale: locale as never };
-  if (stream.state === 'preparing') return m.concept_explore_hierarchy_preparing({}, o);
-  if (stream.state === 'unavailable') return m.concept_explore_hierarchy_unavailable({}, o);
-  if (stream.state === 'lagging') return m.concept_explore_hierarchy_lagging({}, o);
-  if (stream.exactEmpty) return m.concept_explore_empty({}, o);
-  if (stream.unknownTotal) return m.concept_explore_page_empty({}, o);
-  if (!stream.rows.length && stream.next) return m.concept_explore_page_empty({}, o);
+  if (stream.state === 'preparing') return m.rw_works_preparing({}, o);
+  if (stream.state === 'unavailable') return m.rw_works_unavailable({}, o);
+  if (stream.state === 'lagging') return m.rw_works_lagging({}, o);
+  if (stream.exactEmpty) return m.rw_works_empty({}, o);
+  if (stream.unknownTotal) return m.rw_works_unknown({}, o);
+  if (!stream.rows.length && stream.next) return m.rw_works_sparse({}, o);
   return null;
 }
 
 function WorkLink({ row, href }: { row: ConceptMembershipRow; href: string }) {
   return (
-    <li data-concept-membership-row={row.id} data-concept-membership-property={row.property}>
+    <li
+      className="min-w-0 py-2 wrap-anywhere"
+      data-concept-membership-row={row.id}
+      data-concept-membership-property={row.property}
+    >
       <a className={linkClass} href={href} lang={row.lang ?? undefined} data-concept-target={row.id}>
         {row.label}
       </a>
       {row.citations.map((citation) => (
         <a
           key={citation.url}
-          className={`${linkClass} ms-3 text-sm`}
+          className={`${linkClass} block text-sm text-muted-foreground`}
           href={citation.url}
           data-source-citation={citation.url}
           rel="noreferrer"
@@ -144,11 +149,11 @@ function MembershipStreamReading({
       ) : null}
       {stream.withheld > 0 ? (
         <p role="status" className="text-sm text-muted-foreground">
-          {m.concept_explore_broader_withheld({}, o)}
+          {m.rw_works_withheld({}, o)}
         </p>
       ) : null}
       {stream.rows.length ? (
-        <ul className="list-disc space-y-1 pl-5">
+        <ul className="min-w-0 divide-y divide-border">
           {stream.rows.map((row) => (
             <WorkLink key={`${row.property}:${row.id}`} row={row} href={hrefFor(row)} />
           ))}
@@ -204,8 +209,16 @@ export function ConceptMembershipReading({
   const o = { locale: locale as never };
   if (membership.state === 'unsupported') return null;
   return (
-    <section className="space-y-4" aria-labelledby="concept-membership-heading" data-slot="concept-membership">
-      <h2 id="concept-membership-heading" tabIndex={-1} className="font-sans text-lg font-semibold">
+    <section
+      className="@container min-w-0 space-y-4 border-t border-border pt-5"
+      aria-labelledby="concept-membership-heading"
+      data-slot="concept-membership"
+    >
+      <h2
+        id="concept-membership-heading"
+        tabIndex={-1}
+        className={`${workSectionTarget} font-sans text-xl font-semibold`}
+      >
         {m.concept_tagged_works_title({}, o)}
       </h2>
       {membership.state === 'preparing' || membership.state === 'unavailable' ? (
@@ -220,27 +233,29 @@ export function ConceptMembershipReading({
       ) : null}
       {membership.state === 'available' && membership.exactEmpty ? (
         <p role="status" data-membership-state="empty">
-          {m.concept_explore_empty({}, o)}
+          {m.rw_works_empty({}, o)}
         </p>
       ) : null}
       {membership.withheld > 0 ? (
         <p role="status" className="text-sm text-muted-foreground">
-          {m.concept_explore_broader_withheld({}, o)}
+          {m.rw_works_withheld({}, o)}
         </p>
       ) : null}
-      {membershipProperties.map((property) => (
-        <MembershipStreamReading
-          key={property}
-          stream={membership.streams[property]}
-          locale={locale}
-          hrefFor={hrefFor}
-          {...(busy !== undefined ? { busy } : {})}
-          index={indexFor?.(property) ?? 0}
-          onNext={onNext}
-          onPrevious={onPrevious}
-          onRetry={onRetry}
-        />
-      ))}
+      <div className="grid min-w-0 gap-x-8 gap-y-4 @2xl:grid-cols-2">
+        {membershipProperties.map((property) => (
+          <MembershipStreamReading
+            key={property}
+            stream={membership.streams[property]}
+            locale={locale}
+            hrefFor={hrefFor}
+            {...(busy !== undefined ? { busy } : {})}
+            index={indexFor?.(property) ?? 0}
+            onNext={onNext}
+            onPrevious={onPrevious}
+            onRetry={onRetry}
+          />
+        ))}
+      </div>
     </section>
   );
 }

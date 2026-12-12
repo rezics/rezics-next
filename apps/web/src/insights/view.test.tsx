@@ -100,3 +100,56 @@ test('creator drill-down carries the pinned publication ID and a return to the B
   expect(outline).toContain(m.studio_book_history_release_empty());
   expect(outline).toContain('/insights/studio?days=7&amp;catalogueId=' + id);
 });
+
+test('a partial timeline never turns an unobserved day into zero or marks a case as oldest', () => {
+  const page = read(realm, {
+    ...realm,
+    title: 'Translation workshop',
+    observedAt,
+    more: true,
+    pending: { count: 0, more: true, oldest: null },
+    filings: [
+      {
+        id: report,
+        target: 'post',
+        createdAt: '2026-12-09T22:00:00Z',
+        resolvedAt: '2026-12-09T23:00:00Z',
+        outcome: 'dismissed',
+      },
+    ],
+  });
+  expect(page).toContain('role="toolbar"');
+  expect(page).toContain('aria-current="page"');
+  expect(page).toContain('/insights/realms/' + id + '?days=7');
+  expect(page).toContain(m.rw_insights_bounds());
+  expect(page).not.toContain('>0<');
+  expect(page).not.toContain(m.rw_insights_oldest());
+  expect(page.match(/>\?</g)).toHaveLength(6);
+  expect(page).toContain('≥2');
+  expect(page).toContain(m.rw_insights_filed() + ' ' + m.rw_insights_at_least({ count: '1' }));
+  expect(page).toContain(m.rw_insights_resolved() + ' ' + m.rw_insights_at_least({ count: '1' }));
+  expect(page.match(new RegExp('/moderation/cases/' + report, 'g'))).toHaveLength(2);
+});
+
+test('a known change with an unclassified outline preserves its date, link and uncertainty', () => {
+  const page = read(
+    { kind: 'book', id },
+    {
+      kind: 'book',
+      id,
+      observedAt,
+      title: 'Workshop notes',
+      more: false,
+      changes: [{ id: report, change: 'unclassified', createdAt: '2026-12-07T09:00:00Z' }],
+    },
+  );
+  expect(page).toContain(m.rw_insights_unchecked());
+  expect(page).toContain(m.rw_insights_unclassified());
+  expect(page).toContain(m.rw_insights_unknown());
+  expect(page).toContain('revisionId=' + report);
+  expect(page).toContain('aria-current="page"');
+  expect(page).toContain('/insights/studio?days=7&amp;catalogueId=' + id);
+  expect(page).toContain(m.rw_insights_switch_book());
+  expect(page).toContain(m.rw_studio_overview());
+  expect(page).not.toContain('≥1');
+});

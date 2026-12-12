@@ -1,5 +1,7 @@
+import { workSelectClass } from './work-sections';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { m } from '../../paraglide/messages.js';
@@ -8,6 +10,7 @@ import { EditorFailure, PartValue } from './statement-editor-view';
 import type { FactsCurrent } from './subject-facts';
 import { literaryFields } from './literary-profile';
 import type { LiteraryCurrentVisit } from './literary-current-visit';
+import { StatementReferenceGroups } from './statement-reference-groups';
 import { pageText } from '../pages/shared';
 
 type Assertion = FactsCurrent['public']['subject']['statements'][string][number];
@@ -56,6 +59,7 @@ export function LiteraryCurrentAssertionInspection({
   observe: (next: EditorRead) => void;
 }) {
   const o = { locale: locale as never };
+  const selectId = useId();
   const [selected, setSelected] = useState('');
   const [inspection, setInspection] = useState<{ key: string; selection: string; evidence: string }>();
   const [failure, setFailure] = useState<string | undefined>();
@@ -242,55 +246,62 @@ export function LiteraryCurrentAssertionInspection({
       </p>
     );
 
+  const items = statements.map(({ locator, label, index }) => ({
+    value: locatorKey(locator),
+    label: (label || locator.property) + ' · ' + m.facts_selected_value({ number: index + 1 }, o),
+  }));
   return (
     <section data-literary-assertion-inspection="" className="min-w-0 space-y-3 border-t border-border pt-4">
-      <h3 className="font-semibold">{m.literary_visit_inspect({}, o)}</h3>
-      <label className="block min-w-0 space-y-2">
-        <span>{m.literary_visit_statement({}, o)}</span>
-        <Select
-          value={selected === '' ? null : selected}
-          disabled={busy}
-          onValueChange={(nextSelectValue) => choose(nextSelectValue ?? '')}
+      <div className="flex min-w-0 flex-wrap items-end gap-3">
+        <Field className="min-w-0 flex-1 basis-56">
+          <FieldLabel htmlFor={selectId}>{m.literary_visit_statement({}, o)}</FieldLabel>
+          <Select
+            items={[{ value: null, label: m.correction_choose({}, o) }, ...items]}
+            value={selected === '' ? null : selected}
+            disabled={busy}
+            onValueChange={(nextSelectValue) => choose(nextSelectValue ?? '')}
+          >
+            <SelectTrigger id={selectId} aria-label={m.literary_visit_statement({}, o)} className={workSelectClass}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value={null}>{m.correction_choose({}, o)}</SelectItem>
+                {items.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </Field>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere"
+          disabled={!currentChoice || busy}
+          onClick={(event) => void inspect(event.currentTarget, event.detail)}
         >
-          <SelectTrigger aria-label={m.literary_visit_statement({}, o)} className="w-full min-w-0">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectItem value={null}>{m.correction_choose({}, o)}</SelectItem>
-              {statements.map(({ locator, index, label }) => (
-                <SelectItem key={locator.statement} value={locatorKey(locator)}>
-                  {label || locator.property} · {m.facts_selected_value({ number: index + 1 }, o)}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </label>
-      <Button
-        type="button"
-        variant="outline"
-        disabled={!currentChoice || busy}
-        onClick={(event) => void inspect(event.currentTarget, event.detail)}
-      >
-        {m.literary_visit_inspect({}, o)}
-      </Button>
+          {m.literary_visit_inspect({}, o)}
+        </Button>
+      </div>
       {busy && <p role="status">{m.candidate_loading({}, o)}</p>}
       {failure === 'stale' && <p role="status">{m.literary_visit_currentness({}, o)}</p>}
       {failure && failure !== 'stale' && <EditorFailure reason={failure} locale={locale} />}
       {revealed && currentChoice && (
         <article className="min-w-0 space-y-3 border-t border-border pt-3">
-          <h4 ref={heading} tabIndex={-1} className="font-medium focus-visible:outline-2 focus-visible:outline-ring">
+          <h2 ref={heading} tabIndex={-1} className="font-medium focus-visible:outline-2 focus-visible:outline-ring">
             {currentChoice.label || currentChoice.locator.property} ·{' '}
             {m.facts_selected_value({ number: currentChoice.index + 1 }, o)}
-          </h4>
+          </h2>
           <div className="break-words">
             <PartValue part={revealed.statement} read={read} locale={locale} />
           </div>
           {!!revealed.statement.qualifiers.length && (
             <dl className="space-y-2 text-sm">
               {revealed.statement.qualifiers.map((part, index) => (
-                <div key={index}>
+                <div key={index} className="grid min-w-0 gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,12rem)_1fr]">
                   <dt className="text-muted-foreground">
                     {pageText(read.release.properties[part.property.id]?.labels, locale).text || part.property.id}
                   </dt>
@@ -306,24 +317,12 @@ export function LiteraryCurrentAssertionInspection({
               <NativeDisclosureSummary className="cursor-pointer">
                 {m.correction_references({}, o)}
               </NativeDisclosureSummary>
-              <ol className="space-y-3">
-                {revealed.statement.references.map((reference, index) => (
-                  <li key={index} className="border-s-2 border-border ps-3">
-                    <ul className="space-y-2">
-                      {reference.parts.map((part, partIndex) => (
-                        <li key={partIndex}>
-                          <span className="text-muted-foreground">
-                            {pageText(read.release.properties[part.property.id]?.labels, locale).text ||
-                              part.property.id}
-                            :{' '}
-                          </span>
-                          <PartValue part={part} read={read} locale={locale} />
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                ))}
-              </ol>
+              <StatementReferenceGroups
+                references={revealed.statement.references}
+                locale={locale}
+                label={(id) => pageText(read.release.properties[id]?.labels, locale)}
+                value={(part) => <PartValue part={part} read={read} locale={locale} />}
+              />
             </details>
           )}
         </article>

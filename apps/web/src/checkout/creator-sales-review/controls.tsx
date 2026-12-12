@@ -32,7 +32,7 @@ export function CreatorSalesReviewControls({ review, criteria, visible, change, 
       id="creator-sales-review-heading"
       tabIndex={-1}
       aria-label={m.creator_review_heading()}
-      className="@container/review min-w-0 scroll-mt-24 space-y-2 border-y py-3"
+      className="@container/review min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-2 border-y py-3"
     >
       <p id="creator-sales-review-scope" className="sr-only">
         {m.creator_review_scope()}
@@ -43,7 +43,7 @@ export function CreatorSalesReviewControls({ review, criteria, visible, change, 
         className="grid min-w-0 gap-3 @min-[38rem]/review:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] @min-[38rem]/review:items-end"
       >
         <legend className="sr-only">{m.creator_review_filters()}</legend>
-        <Field className="min-w-0 space-y-2">
+        <Field className="min-w-0 gap-1.5">
           <FieldLabel htmlFor="creator-sales-review-text">{m.creator_review_search()}</FieldLabel>
           <Input
             id="creator-sales-review-text"
@@ -56,7 +56,7 @@ export function CreatorSalesReviewControls({ review, criteria, visible, change, 
             aria-describedby="creator-sales-review-scope"
           />
         </Field>
-        <Field className="min-w-0 space-y-2">
+        <Field className="min-w-0 gap-1.5">
           <FieldLabel htmlFor="creator-sales-review-settlement" className="block text-sm font-medium">
             {m.creator_sale_settlement()}
           </FieldLabel>
@@ -91,11 +91,17 @@ export function CreatorSalesReviewControls({ review, criteria, visible, change, 
           </Select>
         </Field>
       </fieldset>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm">
         <p role="status" aria-live="polite" aria-atomic="true" className="text-muted-foreground tabular-nums">
           {m.rw_creator_page_scope()} · {m.creator_review_count({ visible, received: review.sales.length })}
         </p>
-        <Button variant="ghost" disabled={!current || !filtered} onClick={reset}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-auto min-h-10 max-w-full px-1.5 whitespace-normal"
+          disabled={!current || !filtered}
+          onClick={reset}
+        >
           {m.creator_review_reset()}
         </Button>
       </div>
@@ -105,7 +111,7 @@ export function CreatorSalesReviewControls({ review, criteria, visible, change, 
         <div className="min-w-0 space-y-4">
           <p className="text-sm text-muted-foreground">{m.creator_review_search_hint()}</p>
           <div className="grid min-w-0 gap-4 @min-[38rem]/review:grid-cols-2">
-            <Field className="min-w-0 space-y-2">
+            <Field className="min-w-0 gap-1.5">
               <FieldLabel htmlFor="creator-sales-review-work" className="block text-sm font-medium">
                 {m.creator_sale_work_reference()}
               </FieldLabel>
@@ -133,7 +139,7 @@ export function CreatorSalesReviewControls({ review, criteria, visible, change, 
                 </SelectContent>
               </Select>
             </Field>
-            <Field className="min-w-0 space-y-2">
+            <Field className="min-w-0 gap-1.5">
               <FieldLabel htmlFor="creator-sales-review-offer" className="block text-sm font-medium">
                 {m.creator_sale_offer_reference()}
               </FieldLabel>

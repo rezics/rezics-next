@@ -158,14 +158,18 @@ export function LabelsCurrent({
   const shown = useRef<string | null>(null);
   if (allowed) shown.current = origin.id;
   if (!subject) {
-    if (!hydrated)
+    if (!hydrated || session.state === 'signed-out')
       return (
         <LabelsPageView
-          page={{ ...signedOutPage, ...(initial.page.state ? { state: initial.page.state } : {}) }}
+          page={{
+            ...signedOutPage,
+            ...(!hydrated && initial.page.state ? { state: initial.page.state } : {}),
+            ...(address.query === null ? {} : { query: address.query }),
+          }}
+          {...(address.cursor === null ? {} : { cursor: address.cursor })}
           locale={locale}
         />
       );
-    if (session.state === 'signed-out') return <LabelsPageView page={signedOutPage} locale={locale} />;
     return (
       <LibraryPageStatus locale={locale} title={m.library_labels_heading()}>
         <p role="status">{m.library_labels_unavailable()}</p>

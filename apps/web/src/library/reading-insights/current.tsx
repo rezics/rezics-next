@@ -13,7 +13,7 @@ const nativeReader: InsightsReader = async (year) => {
   return readPrivateInsights({ data: { year } });
 };
 export type InsightsState = InsightsRead | { kind: 'loading' | 'changed' | 'signed-out' | 'invalid' };
-type Reading = { result: InsightsState; current: () => boolean; error?: unknown };
+type Reading = { refreshing?: boolean; result: InsightsState; current: () => boolean; error?: unknown };
 
 /** Payloads never enter Query cache, hydration, storage or a retained private page loader. */
 export function useInsightsReading(year: number | undefined, reader: InsightsReader = nativeReader) {
@@ -55,6 +55,11 @@ export function useInsightsReading(year: number | undefined, reader: InsightsRea
     )
       return;
     attempted.current = true;
+    // A manual refresh can keep this same admitted snapshot until its replacement arrives.
+    const retained =
+      reading?.current() && reading.result.kind === 'ready' && reading.result.value.year === year
+        ? reading.result
+        : null;
     const request = ++generation.current;
     const subject = origin.subject;
     const version = sourceVersion;
@@ -65,7 +70,7 @@ export function useInsightsReading(year: number | undefined, reader: InsightsRea
       origin.current(0) &&
       exposureCurrent() &&
       visit.current();
-    setReading({ result: { kind: 'loading' }, current });
+    setReading({ result: retained ?? { kind: 'loading' }, current, refreshing: retained !== null });
     void reader(year).then(
       (result) => {
         if (!current()) return;
@@ -106,6 +111,7 @@ export function useInsightsReading(year: number | undefined, reader: InsightsRea
                 : { kind: 'loading' };
   return {
     result,
+    refreshing: result.kind === 'ready' && !!reading?.refreshing,
     refresh,
     current: () => !!reading?.current(),
     canRefresh: origin.hydrated && origin.allowed[0] === true && exposureCurrent() && visit.current(),

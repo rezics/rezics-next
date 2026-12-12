@@ -6,6 +6,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
+import { submittedReason } from './report-submission';
 import { reportDecisionReason } from './actions';
 import { createReportReviewAction, type ReportQueueAction, type ReportReviewResult } from './reports-view-action';
 import type { Report, ReportTargetValue, ResolvedReportTarget } from './reports-read';
@@ -29,23 +30,6 @@ function keyboardSource(event: { detail: number; currentTarget: HTMLButtonElemen
 const utcSuffix = /Z$/;
 // Keep the supplied UTC precision, including fractions finer than JavaScript Date's milliseconds.
 const date = (value: string) => value.replace('T', ' ').replace(utcSuffix, ' UTC');
-function submittedReason(reason: string) {
-  switch (reason) {
-    case 'spam':
-      return m.report_spam();
-    case 'illegal':
-      return m.report_illegal();
-    case 'inappropriate':
-      return m.report_inappropriate();
-    case 'off_topic':
-      return m.report_off_topic();
-    case 'other':
-      return m.report_other();
-    default:
-      return reason;
-  }
-}
-
 /** The report, ordinary revision read and current target remain separate disclosure surfaces. */
 export function ReportReviewCard({
   report,
@@ -160,6 +144,9 @@ export function ReportReviewCard({
             ? m.moderation_queue_takedown_confirmed()
             : m.moderation_queue_open();
 
+  // Exact cases require explicit action advice and keep the admitted evidence open.
+  const inspection = currentContext !== undefined;
+
   async function act(action: 'dismiss' | 'take-down', source: HTMLButtonElement | null) {
     if (
       bulkBlocked ||
@@ -168,7 +155,7 @@ export function ReportReviewCard({
       report.outcome ||
       failure ||
       ((!takeDownTarget || takenDown) && action === 'take-down') ||
-      (actionAdvice !== undefined && !actionAdvice[action === 'dismiss' ? 'dismiss' : 'takeDown'])
+      ((inspection || actionAdvice !== undefined) && !actionAdvice?.[action === 'dismiss' ? 'dismiss' : 'takeDown'])
     )
       return;
     setMessage('');
@@ -273,12 +260,59 @@ export function ReportReviewCard({
     realm: m.reporter_status_realm,
   }[targetType]();
 
+  const control = inspection ? `${moderationControl} min-h-11 wrap-anywhere` : moderationControl;
+  const hasRevision = !inspection || !!report.revisionId;
+  const canReview = inspection
+    ? actionAdvice?.dismiss || (actionAdvice?.takeDown && !!takeDownTarget)
+    : contentTarget || actionAdvice?.dismiss;
+  const showTakedownReason = contentTarget && (!inspection || (takeDownTarget && actionAdvice?.takeDown));
+  const comparison = contentTarget ? (
+    <div className={`grid min-w-0 gap-6 border-t pt-5 ${hasRevision ? 'lg:grid-cols-2' : ''}`}>
+      {hasRevision ? (
+        <section aria-labelledby={`${id}-revision`} className="min-w-0 space-y-3">
+          <ContentItemHeading id={`${id}-revision`} level={3} className="text-sm font-semibold">
+            {m.moderation_reported_revision_label()}
+          </ContentItemHeading>
+          {reportedRevisionState && reportedRevisionState !== 'available' ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {reportedRevisionState === 'taken-down'
+                ? m.moderation_target_taken_down()
+                : reportedRevisionState === 'erased'
+                  ? m.moderation_target_deleted()
+                  : reportedRevisionState === 'withheld'
+                    ? m.moderation_target_withheld()
+                    : m.moderation_target_unavailable()}
+            </p>
+          ) : (
+            <div className="min-w-0 border-s-2 ps-3 text-sm leading-7 wrap-anywhere">
+              {moderationTargetContent({ key: `post:${report.target.id}`, kind: 'post', value: revision })}
+            </div>
+          )}
+        </section>
+      ) : null}
+      <section aria-labelledby={`${id}-current`} className="min-w-0 space-y-3">
+        <ContentItemHeading id={`${id}-current`} level={3} className="text-sm font-semibold">
+          {m.moderation_current_target_label()}
+        </ContentItemHeading>
+        {currentContext}
+        {target?.value || !currentContext ? (
+          <div className="min-w-0 border-s-2 ps-3 text-sm leading-7 wrap-anywhere">
+            {moderationTargetContent(target)}
+          </div>
+        ) : null}
+      </section>
+    </div>
+  ) : null;
   return (
-    <ContentItemFrame as="article" className="min-w-0 space-y-6 p-4 sm:p-6" aria-labelledby={`${id}-title`}>
+    <ContentItemFrame
+      as="article"
+      className={inspection ? 'min-w-0 space-y-6 border-t pt-5 wrap-anywhere' : 'min-w-0 space-y-6 p-4 sm:p-6'}
+      aria-labelledby={`${id}-title`}
+    >
       <header className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0 space-y-2">
           <p className="text-xs font-medium text-muted-foreground">
-            {m.moderation_reports_tab()} · {targetKind}
+            {inspection ? m.moderation_queue_submission() : m.moderation_reports_tab()} · {targetKind}
           </p>
           <ContentItemHeading id={`${id}-title`} level={2} className="text-xl font-semibold [overflow-wrap:anywhere]">
             {submittedReason(report.reason)}
@@ -294,17 +328,34 @@ export function ReportReviewCard({
             </time>
           </p>
         </div>
-        <Badge variant="secondary" className="w-fit self-start">
+        <Badge variant="secondary" className="h-auto w-fit max-w-full self-start whitespace-normal wrap-anywhere">
           {status}
         </Badge>
       </header>
-      {currentContext ? (
+      {!contentTarget && currentContext ? (
         <section aria-labelledby={`${id}-current-context`} className="min-w-0 space-y-3 border-t pt-5">
           <ContentItemHeading id={`${id}-current-context`} level={3} className="text-sm font-semibold">
             {m.moderation_current_target_label()}
           </ContentItemHeading>
           {currentContext}
         </section>
+      ) : null}
+      {inspection ? (
+        <>
+          {report.evidence ? (
+            <section aria-labelledby={`${id}-evidence`} className="min-w-0 space-y-2">
+              <ContentItemHeading id={`${id}-evidence`} level={3} className="text-sm font-semibold">
+                {m.moderation_submitted_evidence_label()}
+              </ContentItemHeading>
+              <blockquote className="max-w-prose border-s-2 ps-4 leading-7 whitespace-pre-wrap wrap-anywhere">
+                {report.evidence}
+              </blockquote>
+            </section>
+          ) : (
+            <p className="text-sm text-muted-foreground">{m.moderation_workbench_triage_evidence_absent()}</p>
+          )}
+          {comparison}
+        </>
       ) : null}
       {report.outcome || confirmed ? (
         <ModerationActionRegion title={m.decision_current_outcome()}>
@@ -335,11 +386,11 @@ export function ReportReviewCard({
             ) : null}
           </div>
         </ModerationActionRegion>
-      ) : contentTarget || actionAdvice?.dismiss ? (
+      ) : canReview ? (
         <div className="min-w-0 border-t pt-5">
           <Collapsible>
             <CollapsibleTrigger
-              render={<Button variant="outline" className={moderationControl} />}
+              render={<Button variant="outline" className={control} />}
               disabled={bulkBlocked || pending}
             >
               {m.moderation_queue_review()}
@@ -356,7 +407,7 @@ export function ReportReviewCard({
                   void act('take-down', (event.nativeEvent as SubmitEvent).submitter === source ? source : null);
                 }}
               >
-                {contentTarget ? (
+                {showTakedownReason ? (
                   <p className="text-sm leading-6 text-muted-foreground">{m.moderation_action_review_hint()}</p>
                 ) : null}
                 <ModerationActionTarget
@@ -364,7 +415,15 @@ export function ReportReviewCard({
                   id={report.target.id}
                   reference={{ label: m.moderation_queue_details_report_id(), value: report.id }}
                 />
-                {contentTarget ? (
+                {inspection && takeDownTarget && actionAdvice?.takeDown ? (
+                  <p className="text-sm text-muted-foreground">
+                    {m.rw_casework_current_revision()}{' '}
+                    <code dir="ltr" className="select-text break-all">
+                      {takeDownTarget.expectedRevisionId}
+                    </code>
+                  </p>
+                ) : null}
+                {showTakedownReason ? (
                   <Field>
                     <FieldLabel htmlFor={`${id}-reason`}>{m.moderation_reason_label()}</FieldLabel>
                     <Textarea
@@ -392,7 +451,7 @@ export function ReportReviewCard({
                     <Button
                       type="submit"
                       variant="destructive"
-                      className={moderationControl}
+                      className={control}
                       disabled={!takeDownTarget || blocked || takenDown || actionAdvice?.takeDown === false}
                       onClick={(event) => {
                         submitSource.current = keyboardSource(event);
@@ -404,7 +463,7 @@ export function ReportReviewCard({
                   <Button
                     type="button"
                     variant="outline"
-                    className={moderationControl}
+                    className={control}
                     disabled={blocked || (actionAdvice !== undefined && !actionAdvice.dismiss)}
                     onClick={(event) => void act('dismiss', keyboardSource(event))}
                   >
@@ -426,7 +485,7 @@ export function ReportReviewCard({
                       <Button
                         type="button"
                         variant="outline"
-                        className={moderationControl}
+                        className={control}
                         disabled={bulkBlocked || pending}
                         onClick={(event) => void retry(keyboardSource(event))}
                       >
@@ -436,7 +495,7 @@ export function ReportReviewCard({
                       <Button
                         type="button"
                         variant="outline"
-                        className={moderationControl}
+                        className={control}
                         disabled={pending}
                         onClick={() => void refresh()}
                       >
@@ -463,57 +522,31 @@ export function ReportReviewCard({
           </Collapsible>
         </div>
       ) : null}
-      <section className="min-w-0 space-y-5 border-t pt-5">
-        <section aria-labelledby={`${id}-submission`} className="min-w-0 space-y-3">
-          <ContentItemHeading id={`${id}-submission`} level={3} className="text-sm font-semibold">
-            {m.moderation_queue_submission()}
-          </ContentItemHeading>
-          <dl className="space-y-3 text-sm leading-7">
-            <div>
-              <dt className="text-muted-foreground">{m.moderation_reason_label()}</dt>
-              <dd className="whitespace-pre-wrap font-medium [overflow-wrap:anywhere]">
-                {submittedReason(report.reason)}
-              </dd>
-            </div>
-          </dl>
-          {report.evidence ? (
-            <ModerationDisclosure label={m.moderation_submitted_evidence_label()}>
-              <p className="mt-1 max-w-prose whitespace-pre-wrap text-sm leading-7 [overflow-wrap:anywhere]">
-                {report.evidence}
-              </p>
-            </ModerationDisclosure>
-          ) : null}
-        </section>
-        {contentTarget ? (
-          <div className="grid min-w-0 gap-6 border-t pt-5 lg:grid-cols-2">
-            <section aria-labelledby={`${id}-revision`} className="min-w-0 space-y-3">
-              <ContentItemHeading id={`${id}-revision`} level={3} className="text-sm font-semibold">
-                {m.moderation_reported_revision_label()}
-              </ContentItemHeading>
-              {reportedRevisionState && reportedRevisionState !== 'available' ? (
-                <p role="status" className="text-sm text-muted-foreground">
-                  {reportedRevisionState === 'taken-down'
-                    ? m.moderation_target_taken_down()
-                    : reportedRevisionState === 'erased'
-                      ? m.moderation_target_deleted()
-                      : reportedRevisionState === 'withheld'
-                        ? m.moderation_target_withheld()
-                        : m.moderation_target_unavailable()}
-                </p>
-              ) : null}
-              <div className="min-w-0 border-l-2 pl-3 text-sm leading-7">
-                {moderationTargetContent({ key: `post:${report.target.id}`, kind: 'post', value: revision })}
+      {!inspection ? (
+        <section className="min-w-0 space-y-5 border-t pt-5">
+          <section aria-labelledby={`${id}-submission`} className="min-w-0 space-y-3">
+            <ContentItemHeading id={`${id}-submission`} level={3} className="text-sm font-semibold">
+              {m.moderation_queue_submission()}
+            </ContentItemHeading>
+            <dl className="space-y-3 text-sm leading-7">
+              <div>
+                <dt className="text-muted-foreground">{m.moderation_reason_label()}</dt>
+                <dd className="whitespace-pre-wrap font-medium [overflow-wrap:anywhere]">
+                  {submittedReason(report.reason)}
+                </dd>
               </div>
-            </section>
-            <section aria-labelledby={`${id}-current`} className="min-w-0 space-y-3">
-              <ContentItemHeading id={`${id}-current`} level={3} className="text-sm font-semibold">
-                {m.moderation_current_target_label()}
-              </ContentItemHeading>
-              <div className="min-w-0 border-l-2 pl-3 text-sm leading-7">{moderationTargetContent(target)}</div>
-            </section>
-          </div>
-        ) : null}
-      </section>
+            </dl>
+            {report.evidence ? (
+              <ModerationDisclosure label={m.moderation_submitted_evidence_label()}>
+                <p className="mt-1 max-w-prose whitespace-pre-wrap text-sm leading-7 [overflow-wrap:anywhere]">
+                  {report.evidence}
+                </p>
+              </ModerationDisclosure>
+            ) : null}
+          </section>
+          {comparison}
+        </section>
+      ) : null}
       <ModerationReference
         label={m.moderation_queue_details_reference()}
         fields={[

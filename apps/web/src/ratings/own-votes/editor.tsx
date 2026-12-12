@@ -1,5 +1,5 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import {
@@ -73,6 +73,16 @@ export function OwnVoteEditor({
     isAdmittedVoteAction(entry, entry.actions, 'DELETE') && isAdmittedVoteAction(entry, entry.actions, 'GET');
   const id = useId();
   const helpId = `${id}-scale`;
+  const field = useRef<HTMLInputElement>(null);
+  const edit = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  useLayoutEffect(() => {
+    if (editing && !wasEditing.current) field.current?.focus();
+    const editor = edit.current;
+    if (!editing && wasEditing.current && editor && editor.ownerDocument.activeElement === editor.ownerDocument.body)
+      editor.focus();
+    wasEditing.current = editing;
+  }, [editing]);
   const parsedDraft = draft === '' ? Number.NaN : Number(draft);
   const validDraft =
     Number.isSafeInteger(parsedDraft) &&
@@ -82,7 +92,7 @@ export function OwnVoteEditor({
 
   return (
     <section
-      className="min-w-0 space-y-4 border-s-2 border-primary/40 bg-muted/30 p-4 sm:p-5"
+      className="min-w-0 space-y-3 border-s-2 border-primary py-1 ps-4 sm:ps-5"
       aria-label={m.library_my_ratings_value()}
       data-slot="own-vote-editor"
       aria-busy={busy}
@@ -103,11 +113,19 @@ export function OwnVoteEditor({
       ) : null}
 
       {editing && editable ? (
-        <div className="space-y-3">
+        <form
+          className="flex min-w-0 flex-wrap items-end gap-3"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (validDraft && !locked && !busy) onSave();
+          }}
+        >
           <label className="grid gap-1 text-sm font-medium">
             {m.library_my_ratings_value()}
             <Input
-              className="w-full max-w-sm"
+              ref={field}
+              className="min-h-11 w-32 max-w-full text-lg tabular-nums"
               type="number"
               inputMode="numeric"
               min={entry.question.scale.min}
@@ -115,34 +133,41 @@ export function OwnVoteEditor({
               step={entry.question.scale.displayStep}
               value={draft}
               disabled={locked || busy}
-              aria-describedby={helpId}
+              aria-invalid={!validDraft}
+              aria-describedby={validDraft ? helpId : helpId + ' ' + id + '-error'}
               onChange={(event) => onDraft(event.currentTarget.value)}
             />
           </label>
-          {!validDraft ? <p role="alert">{m.library_my_ratings_choose_value()}</p> : null}
           <div className="flex flex-wrap gap-2">
             <Button
-              className="h-auto min-h-7 max-w-full whitespace-normal wrap-anywhere"
+              className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
               disabled={locked || busy || !validDraft}
-              onClick={onSave}
+              type="submit"
             >
               {m.library_my_ratings_save()}
             </Button>
             <Button
-              className="h-auto min-h-7 max-w-full whitespace-normal wrap-anywhere"
+              className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
               variant="outline"
               disabled={locked || busy}
+              type="button"
               onClick={onCancel}
             >
               {m.library_my_ratings_cancel()}
             </Button>
           </div>
-        </div>
+          {!validDraft ? (
+            <p id={id + '-error'} role="alert" className="w-full text-sm text-destructive">
+              {m.library_my_ratings_choose_value()}
+            </p>
+          ) : null}
+        </form>
       ) : (
         <div className="flex flex-wrap gap-2">
           {editable ? (
             <Button
-              className="h-auto min-h-7 max-w-full whitespace-normal wrap-anywhere"
+              ref={edit}
+              className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
               disabled={locked || busy}
               onClick={onEdit}
             >
@@ -151,7 +176,7 @@ export function OwnVoteEditor({
           ) : null}
           {canClear ? (
             <Button
-              className="h-auto min-h-7 max-w-full whitespace-normal wrap-anywhere"
+              className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
               variant="outline"
               disabled={locked || busy}
               onClick={() => setConfirmingClear(true)}
@@ -170,7 +195,7 @@ export function OwnVoteEditor({
         <div className="flex flex-wrap gap-2">
           {canRetry ? (
             <Button
-              className="h-auto min-h-7 max-w-full whitespace-normal wrap-anywhere"
+              className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
               disabled={busy}
               onClick={onRetry}
             >
@@ -179,7 +204,7 @@ export function OwnVoteEditor({
           ) : null}
           {isAdmittedVoteAction(entry, entry.actions, 'GET') ? (
             <Button
-              className="h-auto min-h-7 max-w-full whitespace-normal wrap-anywhere"
+              className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
               variant="outline"
               disabled={busy}
               onClick={onReview}
@@ -190,7 +215,7 @@ export function OwnVoteEditor({
         </div>
       ) : null}
       <details className="text-xs text-muted-foreground">
-        <NativeDisclosureSummary className="cursor-pointer content-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           {m.library_my_ratings_original_key()}
         </NativeDisclosureSummary>
         <p className="mt-1 break-all" data-slot="own-vote-original-pair">
@@ -205,11 +230,11 @@ export function OwnVoteEditor({
             <AlertDialogDescription>{m.library_my_ratings_confirm_clear_text()}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="h-auto min-h-7 max-w-full whitespace-normal wrap-anywhere">
+            <AlertDialogCancel className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere">
               {m.library_my_ratings_cancel()}
             </AlertDialogCancel>
             <AlertDialogAction
-              className="h-auto min-h-7 max-w-full whitespace-normal wrap-anywhere"
+              className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
               onClick={(event) => {
                 event.preventDefault();
                 setConfirmingClear(false);

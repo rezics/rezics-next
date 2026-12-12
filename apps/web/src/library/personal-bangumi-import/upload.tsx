@@ -9,7 +9,7 @@ import { ImportRetainedUpload } from '../personal-list-import/retained-upload';
 
 export function BangumiUploadForm({
   busy,
-  disabled,
+  disabled = false,
   onUpload,
   onEdit,
   onReopen,
@@ -23,16 +23,11 @@ export function BangumiUploadForm({
   const formatId = useId();
   const attestId = useId();
   const input = useRef<HTMLInputElement>(null);
-  const { edit, read, readFailed } = useImportFileReader(onEdit);
+  const { edit, read, failure } = useImportFileReader(BANGUMI_UPLOAD_BYTES, m.library_bangumi_too_large(), onEdit);
   async function submit() {
     if (busy || disabled) return;
     edit();
     const file = input.current?.files?.[0];
-    if (!file) return;
-    if (file.size > BANGUMI_UPLOAD_BYTES) {
-      onUpload('');
-      return;
-    }
     await read(file, onUpload);
   }
   return (
@@ -50,13 +45,6 @@ export function BangumiUploadForm({
             {m.library_bangumi_attestation()}
           </p>
         </div>
-        <ImportDetails>
-          <p>{m.library_bangumi_not_official()}</p>
-          <p>{m.library_bangumi_not_account()}</p>
-          <p id={formatId} className="text-sm text-muted-foreground">
-            {m.library_bangumi_format({ format: BANGUMI_FORMAT })}
-          </p>
-        </ImportDetails>
         <ImportUploadPanel
           action={
             <ImportAction type="submit" size="lg" disabled={busy || disabled} aria-busy={busy}>
@@ -72,9 +60,17 @@ export function BangumiUploadForm({
             accept="application/json,.json"
             aria-describedby={`${attestId} ${formatId}`}
             disabled={busy || disabled}
-            error={readFailed ? m.library_vndb_file_read_error() : undefined}
+            aria-required
+            {...(failure ? { error: failure } : {})}
           />
         </ImportUploadPanel>
+        <ImportDetails>
+          <p>{m.library_bangumi_not_official()}</p>
+          <p>{m.library_bangumi_not_account()}</p>
+          <p id={formatId} className="text-sm text-muted-foreground">
+            {m.library_bangumi_format({ format: BANGUMI_FORMAT })}
+          </p>
+        </ImportDetails>
       </form>
       {onReopen ? (
         <ImportRetainedUpload

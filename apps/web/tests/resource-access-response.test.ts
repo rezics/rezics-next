@@ -47,3 +47,16 @@ test('public problem code and URI forms distinguish preparation from an unavaila
     expect(await loadAccess(client, 'Bearer actual', resourceId)).toEqual({ status });
   }
 });
+
+test('a ready response for another resource cannot supply a review or a write target', async () => {
+  const methods: string[] = [];
+  const client = createKernelClient('https://kernel.test', {
+    fetch: (async (url, init) => {
+      methods.push(new Request(url, init).method);
+      return Response.json({ ...snapshot, resource: { ...snapshot.resource, id: readerId } });
+    }) as typeof fetch,
+  });
+  expect(await loadAccess(client, 'Bearer actual', resourceId)).toEqual({ status: 'denied' });
+  expect(await writeAccess(client, 'Bearer actual', command)).toEqual({ status: 'denied' });
+  expect(methods).toEqual(['GET', 'GET']);
+});

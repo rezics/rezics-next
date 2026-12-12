@@ -11,6 +11,10 @@ existing owner-only outgoing follow page keeps its signed cursor and writer; all
 `private, no-store`, while its optional FULL Realm destination/action contract is owned by
 [Library and Collections](library-and-collections.md#destinations-and-actions).
 
+The Web report pairs outgoing and target outcomes on wide screens and stacks them in that order on phones.
+Only a ready count can show zero. Only a ready target exposes the exact reference in a disclosure. Invalid
+context allows correction or clearing through the localized GET route while the outgoing read stays independent.
+
 ## Current truth and inspected boundaries
 
 | Existing surface                                                                                     | Actual behavior and limitation                                                                                                                                                                                                                                                                                                                                                                                       |

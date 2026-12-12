@@ -28,7 +28,7 @@ function deferred<T>(): Deferred<T> {
   return { promise, resolve, reject };
 }
 
-const spaceTarget: ContainerTarget = { kind: 'space', id: '0192f3a0-6c1e-7b2a-9d4e-000000000001' };
+const otherRealmTarget: ContainerTarget = { kind: 'realm', id: '0192f3a0-6c1e-7b2a-9d4e-000000000001' };
 const realmTarget: ContainerTarget = { kind: 'realm', id: '0192f3a0-6c1e-7b2a-9d4e-000000000002' };
 const contextId = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
 const head = '0192f3a0-6c1e-7b2a-9d4e-000000000004';
@@ -82,6 +82,7 @@ const { Window } = await import(
 const testWindow = new Window({ url: `https://site.test/en/realms/${realmTarget.id}`, width: 1280, height: 900 });
 const globals = {
   window: testWindow,
+  location: testWindow.location,
   document: testWindow.document,
   navigator: testWindow.navigator,
   HTMLElement: testWindow.HTMLElement,
@@ -179,7 +180,8 @@ async function requestDeparture() {
     await Promise.resolve();
   });
   await flush();
-  return decision;
+  // Keep a pending decision available while the user operates the dialog.
+  return { decision };
 }
 
 async function settle<T>(call: Deferred<T>, value: T) {
@@ -189,8 +191,11 @@ async function settle<T>(call: Deferred<T>, value: T) {
   });
 }
 
+const departureDialog = () => testWindow.document.querySelector('[role="alertdialog"]');
 function button(label: string) {
-  const found = [...host.querySelectorAll('button')].find((candidate) => candidate.textContent?.trim() === label);
+  const found = [...testWindow.document.querySelectorAll('button')].find(
+    (candidate) => candidate.textContent?.trim() === label,
+  );
   expect(found).toBeDefined();
   return found!;
 }
@@ -316,18 +321,18 @@ test('target, locale and readiness changes fence retained old callbacks before r
   expect(reads).toHaveLength(2);
   expect(reads[1]!.data.target).toEqual(realmTarget);
 
-  target = spaceTarget;
-  title = 'Quiet space';
+  target = otherRealmTarget;
+  title = 'Second reading room';
   restrictionCallback = (state) => replacementRestrictions.push(state);
-  testWindow.history.replaceState({}, '', `/fr/realms/by-address/${spaceTarget.id}`);
+  testWindow.history.replaceState({}, '', `/fr/realms/${otherRealmTarget.id}`);
   await paint();
   expect(reads).toHaveLength(3);
-  expect(reads[2]!.data.target).toEqual(spaceTarget);
+  expect(reads[2]!.data.target).toEqual(otherRealmTarget);
 
   await settle(reads[0]!, ready(realmTarget, 'removed', ['restore']));
   await settle(reads[1]!, ready(realmTarget, 'removed', ['restore']));
   expect(host.textContent).not.toContain(m.container_lifecycle_removed_state());
-  await settle(reads[2]!, ready(spaceTarget, 'active', ['remove']));
+  await settle(reads[2]!, ready(otherRealmTarget, 'active', ['remove']));
   await fillReason('Recorded reason');
   await click(m.container_lifecycle_remove());
   await click(m.container_lifecycle_confirm());
@@ -352,7 +357,7 @@ test('target, locale and readiness changes fence retained old callbacks before r
   expect(reads).toHaveLength(readCountBeforeLateChange);
   expect(originalRestrictions).toHaveLength(oldRestrictionsBeforeLateChange);
   expect(replacementRestrictions).toHaveLength(newRestrictionsBeforeLateChange);
-  await settle(reads[3]!, ready(spaceTarget, 'active', ['remove']));
+  await settle(reads[3]!, ready(otherRealmTarget, 'active', ['remove']));
   expect(button(m.container_lifecycle_remove())).toBeDefined();
 });
 
@@ -387,8 +392,20 @@ test('StrictMode replay and healthy rerender keep one caller usable; uncertain r
     (link) => link.textContent === m.container_lifecycle_recovery_open(),
   );
   expect(recoveryLink?.getAttribute('href')).toBe(`/en/my/communities/realm/${realmTarget.id}/recovery`);
+  expect(
+    [...host.querySelectorAll('button')].some(
+      (candidate) => candidate.textContent?.trim() === m.container_lifecycle_restore(),
+    ),
+  ).toBe(false);
   expect(reads).toHaveLength(2);
   await settle(reads[1]!, ready(realmTarget, 'removed', ['restore']));
+  expect(button(m.container_lifecycle_restore()).disabled).toBe(false);
+  expect(recoveryLink?.isConnected).toBe(true);
+  await click(m.container_lifecycle_restore());
+  expect(host.textContent).toContain(m.container_lifecycle_confirm_restore({ title }));
+  await click(m.container_lifecycle_cancel());
+  expect(recoveryLink?.isConnected).toBe(true);
+  expect(changes).toHaveLength(2);
   expect(reads).toHaveLength(2);
   expect(destinations).toHaveLength(0);
 });
@@ -401,13 +418,19 @@ for (const scenario of [
     action: 'remove' as const,
     reason: 'Reviewed reason',
   },
-  { name: 'Space restoration', target: spaceTarget, state: 'removed' as const, action: 'restore' as const, reason: '' },
+  {
+    name: 'Realm restoration',
+    target: otherRealmTarget,
+    state: 'removed' as const,
+    action: 'restore' as const,
+    reason: '',
+  },
 ]) {
   test(`${scenario.name} shares Stay and Leave protection with lifecycle controls`, async () => {
     target = scenario.target;
     await paint();
     await settle(reads[0]!, ready(target, scenario.state, [scenario.action]));
-    expect(await requestDeparture()).toBe(false);
+    expect((await requestDeparture()).decision).toBe(false);
     const actionLabel = scenario.action === 'remove' ? m.container_lifecycle_remove() : m.container_lifecycle_restore();
     if (scenario.reason) await fillReason(scenario.reason);
     await click(actionLabel);
@@ -416,11 +439,11 @@ for (const scenario of [
         ? m.container_lifecycle_confirm_remove({ title })
         : m.container_lifecycle_confirm_restore({ title });
     const reviewed = await requestDeparture();
-    expect(host.textContent).toContain(m.container_lifecycle_leave_title());
-    expect(host.textContent).toContain(m.container_lifecycle_leave_unsaved());
+    expect(departureDialog()?.textContent).toContain(m.container_lifecycle_leave_title());
+    expect(departureDialog()?.textContent).toContain(m.container_lifecycle_leave_unsaved());
     expect(host.textContent).toContain(confirmation);
     await click(m.thread_authoring_stay());
-    expect(await reviewed).toBe(true);
+    expect(await reviewed.decision).toBe(true);
     if (scenario.reason) expect(host.querySelector('textarea')?.value).toBe(scenario.reason);
     await click(m.container_lifecycle_confirm());
     const intent = changes[0]!.data;
@@ -433,29 +456,29 @@ for (const scenario of [
       contextId,
     });
     let pending = await requestDeparture();
-    expect(host.textContent).toContain(m.container_lifecycle_leave_pending());
+    expect(departureDialog()?.textContent).toContain(m.container_lifecycle_leave_pending());
     await click(m.thread_authoring_stay());
-    expect(await pending).toBe(true);
+    expect(await pending.decision).toBe(true);
     expect(changes[0]!.data).toBe(intent);
 
     if (scenario.action === 'remove') {
       await settle(changes[0]!, { kind: 'unavailable' });
       pending = await requestDeparture();
-      expect(host.textContent).toContain(m.container_lifecycle_leave_pending());
+      expect(departureDialog()?.textContent).toContain(m.container_lifecycle_leave_pending());
       await click(m.thread_authoring_stay());
-      expect(await pending).toBe(true);
+      expect(await pending.decision).toBe(true);
       await click(m.container_lifecycle_retry());
       expect(changes).toHaveLength(2);
       expect(changes[1]!.data).toEqual(intent);
       await settle(changes[1]!, confirmed(intent));
       expect(reads).toHaveLength(2);
-      expect(await requestDeparture()).toBe(false);
+      expect((await requestDeparture()).decision).toBe(false);
       await settle(reads[1]!, ready(target, 'removed', ['restore']));
-      expect(await requestDeparture()).toBe(false);
+      expect((await requestDeparture()).decision).toBe(false);
     } else {
       const leaving = await requestDeparture();
       await click(m.thread_authoring_leave());
-      expect(await leaving).toBe(false);
+      expect(await leaving.decision).toBe(false);
       expect(host.querySelector('section')).toBeNull();
       await settle(changes[0]!, confirmed(intent));
       expect(reads).toHaveLength(1);
