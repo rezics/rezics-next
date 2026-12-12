@@ -232,9 +232,20 @@ draft notes. A visitor receives only the selection for the server's current UTC 
 reader checks the referenced works.
 
 Choose a standalone Work list for each ordered feed and a default child for each tab group.
-If the reference disappears, choose a replacement explicitly. A filtered feed links back to
+If the reference disappears, choose a replacement explicitly.
+In a list's Types field, choose Book (Work) or Edition for an individual row, or enter another
+type directly. A feed uses a single Book type without a location filter. In a guide, the editor
+counts up to four exact chapters and three classics separately. An incomplete chapter reference
+stays editable until both identifiers are supplied or cleared.
+
+A filtered feed links back to
 its source controls when the list and feed agree on the applied filters. Clearing them from
 the feed keeps unrelated choices and returns focus to that feed on the new first page.
+
+On pages with multiple readable book sections, **On this page** lists the mounted destinations
+in reading order. A tab group contributes one destination. A jump moves focus within the current
+page. Opening a link in another tab carries the visit's filters, tab choices and continuation
+and requests focus on the named section. A fresh read determines which links are still available.
 
 The middle columns identify code and test boundaries. They do not establish that a particular
 configuration passed an integrated visit or is available to the public. Record that evidence
