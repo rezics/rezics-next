@@ -2545,7 +2545,10 @@ scalar and item-relation decisions, revisions 1/2/3 and unchanged authorized rec
 - Growth check: `test/semantic/expansion.test.ts`: `subject commands and reads stay within budget at 10 and at 100 vertical manifests`, scales `[1, 10, 100]`.
 
 For ordinary anonymous Global Book Detail, the later Summary snapshot reads the selected published packet
-and the exact live inputs for its edition, release and homes in one exchange. Current Access, media and
+and the exact live inputs for its edition, release and homes in one exchange. A changed home revision
+can come from another Subject. Recheck the changed Book or edition selections in that same repeatable
+read, including the current language, representative and image. Discard the packet on a changed selection,
+lineage, home epoch or release. Current Access, media and
 source fences still close the packet. The related-presentation snapshot treats labels as provisional
 until one native Access batch decides both requested originals and Summary targets. A redirect requires
 the decisions for its original and target. Newly selected editions get their own decisions on that snapshot.
