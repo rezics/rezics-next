@@ -260,7 +260,7 @@ export const Unavailable: Story = {
   args: { scenario: 'unavailable' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.correction_retry() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.correction_reload() }));
     await expect(await canvas.findByRole('alert')).toBeVisible();
   },
 };

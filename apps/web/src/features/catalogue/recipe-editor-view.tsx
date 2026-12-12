@@ -937,7 +937,7 @@ function RecipeEditorLive({
                 <EditorFailure locale={locale} reason="unavailable" />
               )}
               <Button className={recipeActionClassName} type="button" disabled={busy} onClick={() => void retryRead()}>
-                {m.correction_retry({}, o)}
+                {m.correction_reload({}, o)}
               </Button>
             </div>
           )}

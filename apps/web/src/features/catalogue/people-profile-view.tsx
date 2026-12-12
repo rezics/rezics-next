@@ -517,7 +517,7 @@ function PeopleProfileEditorLive({
               aria-disabled={query.isFetching || refreshing}
               onClick={reloadCorrection}
             >
-              {m.correction_retry({}, o)}
+              {m.candidate_reload({}, o)}
             </Button>
           </article>
         )}
@@ -713,7 +713,7 @@ function PeopleProfileEditorLive({
             className={peopleActionTarget}
             onClick={() => void client.invalidateQueries({ queryKey: ['session'] })}
           >
-            {m.catalogue_create_retry({}, o)}
+            {m.erasure_retry_session({}, o)}
           </Button>
         )}
         {session === 'signed-out' && (

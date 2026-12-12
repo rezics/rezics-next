@@ -319,7 +319,7 @@ function EditionList({
         </div>
       ) : failure?.reason === 'unavailable' && onRetry ? (
         <Button type="button" variant="outline" className={actionClass} onClick={onRetry}>
-          {m.correction_retry({}, o)}
+          {m.music_context_retry_page({}, o)}
         </Button>
       ) : null}
     </section>
@@ -374,7 +374,7 @@ export function MusicAlbumReader({
       {visit.state === 'empty' ? <p role="status">{stateCopy('empty', locale, 'music')}</p> : null}
       {onRetry && visit.state !== 'ready' && visit.state !== 'loading' ? (
         <Button type="button" variant="outline" className={actionClass} onClick={onRetry}>
-          {m.correction_retry({}, o)}
+          {m.catalogue_create_retry({}, o)}
         </Button>
       ) : null}
       {visit.state === 'ready' || visit.state === 'empty' ? (

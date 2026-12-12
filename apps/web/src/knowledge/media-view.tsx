@@ -147,7 +147,7 @@ function KnowledgeImage({
             setPhase('initial');
           }}
         >
-          {m.correction_retry({}, options)}
+          {m.document_image_retry({}, options)}
         </Button>
       ) : null}
     </figure>

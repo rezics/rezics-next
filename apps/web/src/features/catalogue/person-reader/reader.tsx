@@ -386,7 +386,7 @@ export function ProfileDefinitions({
           }
         }}
       >
-        {m.correction_retry({}, options(locale))}
+        {m.catalogue_create_retry({}, options(locale))}
       </Button>
     </div>
   );

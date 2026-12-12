@@ -537,7 +537,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
       }
       await until(() => host.textContent!.includes(m.correction_unavailable()));
       expect(window.document.activeElement).toBe(outside);
-      const retry = within(host).getByRole('button', { name: m.correction_retry() }) as HTMLButtonElement;
+      const retry = within(host).getByRole('button', { name: m.catalogue_create_retry() }) as HTMLButtonElement;
       const props = Object.keys(retry).find((key) => key.startsWith('__reactProps$'))!;
       const queued = Reflect.get(retry, props).onClick as (event: {
         currentTarget: HTMLButtonElement;
@@ -560,7 +560,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
         await act(async () => deliver({ ok: false, reason: 'concealed' }));
         await until(() => !retry.disabled);
         expect(host.textContent).toContain(m.catalogue_create_concealed());
-        expect(within(host).getByRole('button', { name: m.correction_retry() })).toBe(retry);
+        expect(within(host).getByRole('button', { name: m.catalogue_create_retry() })).toBe(retry);
         expect(window.document.activeElement).toBe(retry);
         response = hold();
         await key(' ');

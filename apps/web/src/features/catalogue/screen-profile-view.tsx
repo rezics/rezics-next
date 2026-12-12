@@ -523,7 +523,7 @@ function ScreenProfileLive({
             disabled={creationPending}
             onClick={(event) => void retryCreation(event)}
           >
-            {m.correction_retry({}, o)}
+            {m.catalogue_create_retry({}, o)}
           </Button>
         )}
       </article>
@@ -918,7 +918,7 @@ function ScreenCorrection({
           {(pending || fetching) && <p role="status">{m.candidate_loading({}, o)}</p>}
           {!current && !pending && (
             <Button type="button" className={screenActionClassName} disabled={fetching} onClick={reload}>
-              {m.correction_retry({}, o)}
+              {m.candidate_reload({}, o)}
             </Button>
           )}
         </div>

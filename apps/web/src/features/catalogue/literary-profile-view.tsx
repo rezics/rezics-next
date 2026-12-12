@@ -710,7 +710,7 @@ function LiteraryProfileLive({
             }}
             onClick={(event) => retryCreation(event.currentTarget, event.detail)}
           >
-            {m.correction_retry({}, o)}
+            {m.catalogue_create_retry({}, o)}
           </Button>
         )}
       </article>

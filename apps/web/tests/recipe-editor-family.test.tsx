@@ -478,10 +478,10 @@ test('Recipe creation and current correction share complete frames with independ
     failCorrectionRead = true;
     const postedBeforeRead = posts(correction, '/candidates').length;
     await click(draft, m.catalogue_create_review_new());
-    await until(() => within(b).queryAllByRole('button', { name: m.correction_retry() }).length > 0);
+    await until(() => within(b).queryAllByRole('button', { name: m.correction_reload() }).length > 0);
     expect(posts(correction, '/candidates')).toHaveLength(postedBeforeRead);
     correction.setScenario('ready');
-    await click(b, m.correction_retry());
+    await click(b, m.correction_reload());
     await until(() => b.textContent!.includes(currentCorrectionIngredientLabel));
     const independentAfterRead = section(b, cookTimeLabel, true);
     await click(independentAfterRead, m.correction_retry());
@@ -613,9 +613,9 @@ test('Recipe creation and current correction share complete frames with independ
     await until(() => within(a).queryAllByRole('button', { name: m.catalogue_create_review_new() }).length > 0);
     expect(posts(creation, '/subjects')).toHaveLength(0);
     await click(a, m.catalogue_create_review_new());
-    await until(() => within(a).queryAllByRole('button', { name: m.correction_retry() }).length > 0);
+    await until(() => within(a).queryAllByRole('button', { name: m.correction_reload() }).length > 0);
     expect(posts(creation, '/subjects')).toHaveLength(0);
-    await click(a, m.correction_retry());
+    await click(a, m.correction_reload());
     await until(() => a.querySelector('form') !== null && a.textContent!.includes(currentIngredientLabel));
     const retainedIngredient = section(a, currentIngredientLabel, true);
     expect(input(retainedIngredient, m.correction_value()).value).toBe('400 ml water');
