@@ -11,6 +11,7 @@ import {
   type ZoneSourceDependencies,
   type ZoneStream,
   type ZoneVerdict,
+  zoneCursorFailure,
   zoneDigest,
   zoneUnavailable,
 } from './membership.ts';
@@ -168,8 +169,20 @@ export async function prepareCompleteBookWindow(
       'id',
       menuRows,
     ),
-    async confirm() {
-      if (!isDeepStrictEqual(current, await observe())) return zoneUnavailable();
+    async confirm(replayRows?: readonly { id: string }[]) {
+      const final = await observe();
+      if (!isDeepStrictEqual(current, final)) {
+        // The in-memory stream cannot observe a withdrawal during hydration.
+        // Only a definite loss in the retained list invalidates that replay.
+        if (
+          replayRows?.some(({ id }) => {
+            const index = ids.indexOf(id);
+            return current.visible[index] === true && final.visible[index] === false;
+          })
+        )
+          return zoneCursorFailure('stale');
+        return zoneUnavailable();
+      }
       await work.run(async (allowance) => ({ work: await window.confirm(allowance) }));
     },
   };

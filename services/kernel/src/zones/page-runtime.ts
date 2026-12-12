@@ -58,7 +58,11 @@ import {
 import { advanceZoneUnion, initialUnionPosition, revalidateZoneUnion, type ZoneReplayPosition } from './union.ts';
 import { zonePageWork, type ZonePagePosition } from './page-work.ts';
 import { readZoneGeoList, zoneGeoTypeList, zoneNativeListCount } from './geo-list.ts';
-import { readBookClassifications, validateBookSelections } from './book-classification.ts';
+import {
+  readBookClassifications,
+  validateBookSelections,
+  type PreparedBookClassifications,
+} from './book-classification.ts';
 import { cataloguePoint, prepareCompleteBookWindow } from './complete-book-window.ts';
 import { readBookEditorial } from './book-editorial.ts';
 import { readZoneBookOrder } from './book-orders.ts';
@@ -631,16 +635,22 @@ async function composeZonePage(
     prepared.push({ key, membership, position: step.position, kind: descriptor.kind });
   }
   let classifications: ZonePageResponse['classifications'];
+  let classificationScan: PreparedBookClassifications | undefined;
   if (catalogue) {
-    const result = await readBookClassifications(dependencies, {
-      ...base,
-      node: catalogue.props.id,
-      ...(completeBooks ? { membership: completeBooks.menu } : {}),
-      filter: typeListFilter(['schema:Book'], catalogue.props.filter),
-      filters: selection?.filters,
-      position,
-      ...(languages ? { languages } : {}),
-    });
+    const result = await readBookClassifications(
+      dependencies,
+      {
+        ...base,
+        node: catalogue.props.id,
+        ...(completeBooks ? { membership: completeBooks.menu } : {}),
+        filter: typeListFilter(['schema:Book'], catalogue.props.filter),
+        filters: selection?.filters,
+        position,
+        replay: !!preparation.replay,
+        ...(languages ? { languages } : {}),
+      },
+      'prepare',
+    );
     if (result.status === 202) {
       if (preparation.replay) return zoneCursorFailure('stale');
       return {
@@ -650,8 +660,28 @@ async function composeZonePage(
         components,
       };
     }
-    classifications = result.entries;
+    if (result.status === 'prepared') classificationScan = result;
+    else classifications = result.entries;
   }
+  const descriptors = plan.reads;
+  const revalidateRows = async (read: (typeof prepared)[number]) => {
+    const descriptor = descriptors[read.key]!;
+    work.select(
+      read.key,
+      descriptor.kind === 'search' && !descriptor.body.geo ? descriptor.body.sort : 'id',
+      readCost(descriptor),
+    );
+    const prior = preparation.replay ? undefined : zoneDigest(read.position);
+    const count = read.position.rows.length;
+    if (await revalidateZoneUnion(read.membership, read.position)) return true;
+    // Only a native negative removes a row. A pending seek can also change the digest.
+    if (preparation.replay) {
+      if (catalogue && read.position.rows.length < count) return zoneCursorFailure('stale');
+      return zoneUnavailable();
+    }
+    if (zoneDigest(read.position) === prior) return zoneUnavailable();
+    return false;
+  };
   // One native summaries batch over actual selected canonical IDs. It is not a Search page surrogate.
   const ids = [...new Set(prepared.flatMap((read) => read.position.rows.map((row) => row.id)))];
   const summaries = await readSubjectSummaries(
@@ -662,16 +692,10 @@ async function composeZonePage(
   for (const read of prepared) {
     const descriptor = plan.reads[read.key]!;
     if (read.position.rows.some((row) => !summaries.get(row.id))) {
-      if (preparation.replay) return zoneUnavailable();
+      if (preparation.replay && !catalogue) return zoneUnavailable();
       // A retained locator can cease to be readable. Only the native current verdict can repair it;
       // missing summary evidence itself says nothing about membership or exhaustion.
-      work.select(
-        read.key,
-        descriptor.kind === 'search' && !descriptor.body.geo ? descriptor.body.sort : 'id',
-        readCost(descriptor),
-      );
-      const prior = zoneDigest(read.position);
-      if (!(await revalidateZoneUnion(read.membership, read.position)) && zoneDigest(read.position) !== prior) {
+      if (!(await revalidateRows(read))) {
         return {
           status: 202,
           value: { next: await preparation.progress(position) },
@@ -679,6 +703,7 @@ async function composeZonePage(
           components,
         };
       }
+      if (preparation.replay) await completeBooks?.confirm(preparation.replay.position.rows);
       return zoneUnavailable();
     }
     const mapped: { id: string; type: string; labels: Record<string, string>; summary: SubjectSummary }[] = [];
@@ -864,15 +889,7 @@ async function composeZonePage(
   }
   // Recheck retained rows after ordinary reads and before cursor publication. Unknown final work can itself advance.
   for (const read of prepared) {
-    const descriptor = plan.reads[read.key]!;
-    work.select(
-      read.key,
-      descriptor.kind === 'search' && !descriptor.body.geo ? descriptor.body.sort : 'id',
-      readCost(descriptor),
-    );
-    const prior = zoneDigest(read.position);
-    if (!(await revalidateZoneUnion(read.membership, read.position))) {
-      if (preparation.replay || zoneDigest(read.position) === prior) return zoneUnavailable();
+    if (!(await revalidateRows(read))) {
       return {
         status: 202,
         value: { next: await preparation.progress(position) },
@@ -881,7 +898,21 @@ async function composeZonePage(
       };
     }
   }
-  await completeBooks?.confirm();
+  await completeBooks?.confirm(preparation.replay?.position.rows);
+  // The unfiltered menu has witnesses outside the selected rows. Verify them after all other page reads.
+  if (classificationScan) {
+    const result = await classificationScan.disclose();
+    if (result.status === 202) {
+      if (preparation.replay) return zoneCursorFailure('stale');
+      return {
+        status: 202,
+        value: { next: await preparation.progress(position) },
+        component: selected.component,
+        components,
+      };
+    }
+    classifications = result.entries;
+  }
   const following =
     !preparation.replay && prepared.some((read) => !read.position.exhausted) ? structuredClone(position) : undefined;
   if (following) {
@@ -928,7 +959,9 @@ async function composeZonePage(
 // Both preparation and direct streams can exhaust a valid native allowance.
 // An invalid reservation or unrelated RangeError is still a programming error.
 function zoneReadFailure(cause: unknown) {
-  return cause instanceof ScopeWorkExceededError ? new ProblemError('semantic_not_ready') : searchOperationProblem(cause);
+  return cause instanceof ScopeWorkExceededError
+    ? new ProblemError('semantic_not_ready')
+    : searchOperationProblem(cause);
 }
 
 /** Preserve native failure reasons while giving every native 503 the page transport's retry profile. */
