@@ -2,82 +2,54 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { pickText } from '@rezics/composition';
-import { RecordingReader } from '../../../features/catalogue/recording-reader/view';
-import { recordingReaderVisit, recordingType } from '../../../features/catalogue/recording-reader/model';
+import { RecordingOverview } from '../../../features/catalogue/recording-reader/overview';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime';
 import { AppShell } from '../../../shell/shell';
-import { albumFixture, albumId, artistId } from '../../../kernel/fake/catalogue-album-profile';
-import { connectionReturnHref } from '../../../features/pages/subject-visit-navigation';
+import { artistId } from '../../../kernel/fake/catalogue-album-profile';
 import { PatternStory } from '../../page';
+import { recordingFixture, recordingId } from './recording-fixture';
 
 function RecordingReaderStory({ admitted = true }: { admitted?: boolean }) {
   const locale = getLocale();
-  const fixture = useMemo(() => {
-    const value = albumFixture('ready', locale);
-    value.publicRead.subject.type = recordingType;
-    value.publicRead.subject.labels = {
-      en: 'Harbour at low tide — live at Harbor Stage',
-      ja: '潮のひいた港 — ハーバーステージでのライブ',
-    };
-    if (!admitted) delete value.release.types[recordingType];
+  const { publicRead, loadRelease, path, returnTo } = useMemo(() => {
+    const fixture = recordingFixture(locale, admitted);
     if (admitted) {
-      const album = value.release.types['schema:MusicAlbum'];
-      if (!album) throw new Error('The fixture release has no album definition');
-      value.release.types[recordingType] = {
-        ...structuredClone(album),
-        bases: ['schema:Thing'],
-        labels: { en: 'recording' },
-        properties: ['schema:contributor', 'schema:datePublished', 'wdt:P179'],
-      };
-      const credits = value.publicRead.subject.statements['schema:contributor']!;
-      credits.push({ ...structuredClone(credits[0]!), id: '123e4567-e89b-42d3-a456-426614174001' });
+      const credits = fixture.publicRead.subject.statements['schema:contributor']!;
+      const second = structuredClone(credits[0]!);
+      second.id = '123e4567-e89b-42d3-a456-426614174001';
+      const position = second.qualifiers.find((part) => part.property.id === 'schema:position');
+      if (!position) throw new Error('The second credit needs its own position');
+      position.value = { type: 'value', content: '2' };
+      credits.push(second);
     }
-    const ensemble = value.publicRead.related[artistId];
-    if (ensemble)
-      ensemble.labels = {
-        ...ensemble.labels,
-        en: `${ensemble.labels.en ?? 'The Harbour Ensemble'} — international recording archive, restoration collective, and performance catalogue — `.repeat(
-          2,
-        ),
-      };
-    return value;
+    return fixture;
   }, [admitted, locale]);
-  const read = fixture.publicRead;
-  const releaseDigest = read.subject.release;
-  const returnTo = connectionReturnHref(albumId, 'Harbour sessions', locale);
-  const currentHref = `/${locale}/subjects/${read.subject.id}/harbour-recording`;
-  const visit = recordingReaderVisit({
-    locale,
-    public: read,
-    release: fixture.release,
-    releaseDigest,
-    ...(admitted
-      ? { bounds: [{ property: 'schema:contributor', loaded: 1, next: 'example-cursor', complete: false }] }
-      : {}),
-  });
-  const title = pickText(read.subject.labels, locale);
+  const title = pickText(publicRead.subject.labels, locale);
   return (
-    <PatternStory path={`/subjects/${read.subject.id}/harbour-recording`} visitor="Signed Out">
+    <PatternStory path={path} visitor="Signed Out">
       <AppShell>
-        <main className="mx-auto w-full max-w-5xl min-w-0 space-y-6 px-4 py-8">
-          <h1 lang={title.lang ?? undefined} className="text-3xl font-semibold">
-            {title.text}
-          </h1>
-          <p>
-            <a className="inline-flex min-h-11 items-center underline underline-offset-4" href={returnTo}>
+        <div className="min-w-0 space-y-5">
+          <header className="space-y-2">
+            <a className="inline-flex min-h-11 items-center text-sm underline underline-offset-4" href={returnTo}>
               {m.recording_reader_return({}, { locale: locale as never })}
             </a>
-          </p>
-          <RecordingReader
-            visit={visit}
-            read={read}
-            release={fixture.release}
+            <h1
+              lang={title.lang ?? undefined}
+              className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]"
+            >
+              {title.text}
+            </h1>
+          </header>
+          <RecordingOverview
+            public={publicRead}
             locale={locale}
             returnTo={returnTo}
-            currentHref={currentHref}
+            currentHref={`/${locale}${path}`}
+            bounds={[{ property: 'schema:contributor', loaded: 2, next: 'example-cursor', complete: false }]}
+            loadRelease={loadRelease}
           />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );
@@ -89,11 +61,10 @@ const meta = {
   component: RecordingReaderStory,
   parameters: {
     layout: 'fullscreen',
-
     docs: {
       description: {
         component:
-          'Illustrative responses: the supported example supplies existing released properties in an in-memory Recording fixture; it is not native publication. The unsupported example explicitly omits MusicRecording from its prepared release, independently of the current bundled catalogue.',
+          'The Recording overview reads the exact bundled definition release through the fixture client. Two credits share a performer. The unsupported example supplies a separate release without MusicRecording.',
       },
     },
   },
@@ -101,39 +72,82 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+async function verifyTargets(container: HTMLElement) {
+  for (const control of container.querySelectorAll('a, button'))
+    await expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+}
+
 async function inspectQualifiedFact({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
-  const rows = [...canvasElement.querySelectorAll<HTMLElement>('[data-recording-statement]')];
-  const credit = rows.find((row) => row.textContent?.includes('Performer'))!;
+  const main = await canvas.findByRole('main');
+  const reader = within(main);
+  const performers = await reader.findAllByRole('link', { name: 'Performer' });
+  await expect(performers).toHaveLength(2);
+  const credit = performers[0]!.closest<HTMLElement>('[data-recording-statement]');
+  if (!credit) throw new Error('The performer must belong to the admitted credit');
+  const rows = [...main.querySelectorAll<HTMLElement>('[data-recording-statement]')];
+  await expect(rows).toHaveLength(4);
+  const date = main.querySelector('time[datetime="2024"]');
+  await expect(date).toBeVisible();
+  const origin = reader.getByRole('link', { name: m.recording_reader_return() }).getAttribute('href');
   const inspect = within(credit).getByRole('button', { name: m.recording_reader_inspect() });
   inspect.focus();
   await userEvent.keyboard('{Enter}');
-  await canvas.findByRole('heading', { name: m.recording_reader_fact_inspection() });
+  const panel = await reader.findByRole('region', { name: m.recording_reader_fact_inspection() });
+  await expect(within(panel).getByRole('heading', { name: m.recording_reader_fact_inspection() })).toBeVisible();
   await expect(document.activeElement).toBe(inspect);
-  await expect(canvas.getByRole('region', { name: m.recording_reader_fact_inspection() })).toHaveTextContent(
-    'Performer',
-  );
-  await expect(canvas.getByRole('region', { name: m.recording_reader_fact_inspection() })).toHaveTextContent(
-    'The Harbour Ensemble',
-  );
+  await expect(panel).toHaveTextContent('Performer');
+  await expect(panel).toHaveTextContent('The Harbour Ensemble');
   await userEvent.tab();
-  await expect(document.activeElement).toBe(within(credit).getByRole('region').querySelector('button'));
+  await expect(document.activeElement).toBe(
+    within(panel).getByRole('button', { name: m.recording_reader_close_inspection() }),
+  );
   await userEvent.keyboard('{Escape}');
   await expect(document.activeElement).toBe(inspect);
+  await expect(panel).not.toBeInTheDocument();
+
+  const statements = new Set<string>();
   for (const row of rows) {
     const opener = within(row).getByRole('button', { name: m.recording_reader_inspect() });
+    opener.scrollIntoView({ block: 'center', behavior: 'instant' });
     const scroll = window.scrollY;
     await userEvent.click(opener);
-    const detail = canvas.getByRole('region', { name: m.recording_reader_fact_inspection() });
+    const detail = reader.getByRole('region', { name: m.recording_reader_fact_inspection() });
     await expect(opener.nextElementSibling).toBe(detail);
     await expect(document.activeElement).toBe(opener);
     await expect(window.scrollY).toBe(scroll);
-    await expect(canvas.getAllByRole('region', { name: m.recording_reader_fact_inspection() })).toHaveLength(1);
+    await expect(reader.getAllByRole('region', { name: m.recording_reader_fact_inspection() })).toHaveLength(1);
+    const source = new URL(within(detail).getByRole<HTMLAnchorElement>('link', { name: m.value_why() }).href);
+    const statement = row.dataset.recordingStatement!;
+    statements.add(statement);
+    await expect(source.pathname).toContain(`/subjects/${recordingId}/`);
+    await expect(source.pathname).toMatch(/\/value$/);
+    await expect(source.searchParams.get('statement')).toBe(statement);
+    const via = source.searchParams.get('via');
+    if (!via) throw new Error('A value explanation must return to its recording statement');
+    const back = new URL(via, window.location.origin);
+    await expect(back.hash).toBe(`#recording-statement-${statement}`);
+    await expect(back.searchParams.get('via')).toBe(origin);
+    if (row.contains(date)) {
+      await expect(source.searchParams.get('property')).toBe('schema:datePublished');
+      await expect(detail).toHaveTextContent(date!.getAttribute('title')!);
+    }
+    if (source.searchParams.get('property') === 'schema:contributor') {
+      const artist = within(detail).getByRole<HTMLAnchorElement>('link', { name: /The Harbour Ensemble/ });
+      await expect(artist.pathname).toContain(`/subjects/${artistId}/`);
+      await expect(new URL(artist.href).searchParams.get('via')).toBe(via);
+    }
+    await verifyTargets(detail);
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
     await userEvent.click(within(detail).getByRole('button', { name: m.recording_reader_close_inspection() }));
     await expect(document.activeElement).toBe(opener);
+    await expect(detail).not.toBeInTheDocument();
   }
-  for (const control of canvasElement.querySelectorAll('main :is(a, button)'))
-    await expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  await expect(statements.size).toBe(rows.length);
+  const relations = reader.getByRole<HTMLAnchorElement>('link', { name: m.subject_relations() });
+  await expect(relations.pathname).toMatch(/\/relations$/);
+  await expect(new URL(relations.href).searchParams.get('via')).toContain(`/subjects/${recordingId}/`);
+  await verifyTargets(main);
   await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
 }
 
@@ -141,4 +155,14 @@ export const AdmittedExample: Story = {
   args: { admitted: true },
   play: inspectQualifiedFact,
 };
-export const CurrentReleaseUnsupported: Story = { args: { admitted: false } };
+export const CurrentReleaseUnsupported: Story = {
+  args: { admitted: false },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.recording_reader_unsupported());
+    await expect(canvas.queryByRole('button', { name: m.recording_reader_inspect() })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: m.value_why() })).toBeNull();
+    await expect(canvas.getByRole('link', { name: m.subject_details() })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: m.subject_relations() })).toBeVisible();
+  },
+};

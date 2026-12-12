@@ -4,7 +4,7 @@ import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
-import type { RecordingReleaseRead } from '../src/features/catalogue/recording-reader/read';
+import { readRecordingRelease, type RecordingReleaseRead } from '../src/features/catalogue/recording-reader/read';
 import type { RecordingReleaseLoader } from '../src/features/catalogue/recording-reader/review/release';
 import { albumFixture, albumId, artistId, seriesId } from '../src/kernel/fake/catalogue-album-profile';
 import { recordingType } from '../src/features/catalogue/recording-reader/model';
@@ -155,6 +155,55 @@ async function activateByKeyboard(target: HTMLElement) {
     await tick();
   });
 }
+
+test('the first session read keeps the accepted recording release and exact date evidence until replacement', async () => {
+  const fixture = albumFixture('ready', 'en');
+  const subject = fixture.publicRead.subject;
+  subject.type = recordingType;
+  const date = subject.statements['schema:datePublished']![0]!;
+  const outer = connectionReturnHref(seriesId, 'Harbour concerts', 'en');
+  const view = await mount({
+    read: fixture.publicRead,
+    currentHref: currentAddress(outer),
+    returnTo: outer,
+    loadRelease: (digest) => readRecordingRelease(fixture.client, digest),
+  });
+  try {
+    const row = view.host.querySelector<HTMLElement>(`[data-recording-statement="${date.id}"]`)!;
+    const time = row.querySelector('time')!;
+    expect(time.getAttribute('datetime')).toBe('2024');
+    const opener = row.querySelector('button')!;
+    await activateByKeyboard(opener);
+    await act(async () => {
+      await view.client.fetchQuery({
+        queryKey: sessionQueryKey,
+        queryFn: async () => ({ state: 'signed-out', csrfToken: null }),
+      });
+      await tick();
+    });
+    expect(document.activeElement).toBe(opener);
+    const panel = row.querySelector<HTMLElement>('#recording-fact-inspection')!;
+    expect(panel.isConnected).toBe(true);
+    expect(panel.textContent).toContain(time.title);
+    const source = new URL(panel.querySelector<HTMLAnchorElement>('a[href*="/value?"]')!.href);
+    expect(source.searchParams.get('property')).toBe('schema:datePublished');
+    expect(source.searchParams.get('statement')).toBe(date.id);
+    expect(source.searchParams.get('via')).toEndWith(`#recording-statement-${date.id}`);
+    expect(fixture.calls.map((call) => call.path)).toEqual([
+      `/v1/definitions/releases/${encodeURIComponent(subject.release)}`,
+    ]);
+
+    await act(async () => {
+      view.client.setQueryData(sessionQueryKey, { state: 'signed-in', subject: 'viewer-a', csrfToken: 'credential-a' });
+      await tick();
+    });
+    expect(view.host.querySelector('[data-recording-statement]')).toBeNull();
+    expect(view.host.querySelector('#recording-fact-inspection')).toBeNull();
+    expect(view.host.querySelector('[role="alert"]')?.textContent).toContain(m.recording_reader_unavailable());
+  } finally {
+    await view.close();
+  }
+});
 
 test('a failed release can be retried deliberately before exact fact and source inspection', async () => {
   const fixture = recordingFixture();

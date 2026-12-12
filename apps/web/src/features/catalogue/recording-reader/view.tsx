@@ -3,11 +3,13 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { pickText, type SelectedContext } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
+import { X } from 'lucide-react';
 import { useCallback, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { subjectVisitReturn, withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { CandidateValue } from '../../pages/data';
+import { ReadingOverviewContext } from '../../pages/reading-overview';
 import { relationTargetHref } from '../../pages/edition-work';
 import { PlainLink, type PageLink } from '../../pages/shared';
 import { ValueExplanationEntry } from '../value-explanation-entry';
@@ -84,7 +86,9 @@ function qualifierList({
     ];
   });
   return notes.length ? (
-    <ul className="space-y-1 border-s border-border/60 ps-3 text-sm text-muted-foreground">{notes}</ul>
+    <ul className="space-y-1 border-s border-border/60 ps-3 text-sm text-muted-foreground [&_a]:inline-flex [&_a]:min-h-11 [&_a]:max-w-full [&_a]:items-center">
+      {notes}
+    </ul>
   ) : null;
 }
 
@@ -207,15 +211,17 @@ function FieldGroup({
                       tabIndex={-1}
                       className="grid min-w-0 items-start gap-x-5 gap-y-2 rounded-sm py-3 first:pt-0 last:pb-0 focus:outline-2 focus:outline-offset-2 focus:outline-ring sm:grid-cols-[minmax(0,1fr)_fit-content(38%)]"
                     >
-                      {valueContent({
-                        field,
-                        fact,
-                        read,
-                        release,
-                        locale,
-                        ...(context ? { context } : {}),
-                        link: VisitLink,
-                      })}
+                      <ReadingOverviewContext.Provider value={true}>
+                        {valueContent({
+                          field,
+                          fact,
+                          read,
+                          release,
+                          locale,
+                          ...(context ? { context } : {}),
+                          link: VisitLink,
+                        })}
+                      </ReadingOverviewContext.Provider>
                       <button
                         type="button"
                         className={cn(buttonActionClass, 'justify-self-start')}
@@ -281,7 +287,7 @@ function FactInspection({
       id="recording-fact-inspection"
       aria-labelledby="recording-fact-inspection-heading"
       tabIndex={-1}
-      className="col-span-full min-w-0 space-y-4 border-s-2 border-border py-2 ps-4 focus:outline-2 focus:outline-offset-2 focus:outline-ring [overflow-wrap:anywhere]"
+      className="col-span-full min-w-0 space-y-2 border-s-2 border-border pb-2 ps-4 focus:outline-2 focus:outline-offset-2 focus:outline-ring [overflow-wrap:anywhere]"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
           event.preventDefault();
@@ -290,29 +296,33 @@ function FactInspection({
         }
       }}
     >
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-        <h3 id="recording-fact-inspection-heading" className="min-w-0 text-lg font-semibold [overflow-wrap:anywhere]">
+      <div className="flex min-w-0 items-center justify-between gap-3">
+        <h3 id="recording-fact-inspection-heading" className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">
           {m.recording_reader_fact_inspection({}, options(locale))}
         </h3>
-        <button type="button" className={buttonActionClass} onClick={onClose}>
-          {m.recording_reader_close_inspection({}, options(locale))}
+        <button
+          type="button"
+          aria-label={m.recording_reader_close_inspection({}, options(locale))}
+          className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'size-11 shrink-0')}
+          onClick={onClose}
+        >
+          <X aria-hidden="true" />
         </button>
       </div>
-      <div className="space-y-2">
-        <p className="min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]">{groupLabel}</p>
-        <p className="text-sm [overflow-wrap:anywhere]">
-          {m.recording_reader_direction({ field: field.label.text }, options(locale))}
-        </p>
-      </div>
-      <dl className="grid min-w-0 gap-x-4 gap-y-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
-        <dt className="text-sm font-medium text-muted-foreground [overflow-wrap:anywhere]">
-          {m.recording_reader_direction_label({}, options(locale))}
-        </dt>
-        <dd className="min-w-0 [overflow-wrap:anywhere]">
-          <span lang={pickText(read.subject.labels, locale).lang ?? undefined}>{subjectTitle}</span>
-          <span aria-hidden="true" className="px-2">
-            →
-          </span>
+      <dl className="min-w-0 space-y-1">
+        <dt className="sr-only">{m.recording_reader_released_field({}, options(locale))}</dt>
+        <dd className="text-sm text-muted-foreground">
+          {groupLabel} · <span lang={field.label.lang ?? undefined}>{field.label.text}</span>
+        </dd>
+        <dt className="sr-only">{m.recording_reader_direction_label({}, options(locale))}</dt>
+        <dd className="min-w-0 space-y-1">
+          <p className="sr-only">{m.recording_reader_direction({ field: field.label.text }, options(locale))}</p>
+          <p className="font-medium" lang={pickText(read.subject.labels, locale).lang ?? undefined}>
+            {subjectTitle}
+            <span aria-hidden="true" className="ms-2">
+              ↓
+            </span>
+          </p>
           {valueContent({
             field,
             fact,
@@ -323,14 +333,8 @@ function FactInspection({
             link: returnValue,
           })}
         </dd>
-        <dt className="text-sm font-medium text-muted-foreground [overflow-wrap:anywhere]">
-          {m.recording_reader_released_field({}, options(locale))}
-        </dt>
-        <dd lang={field.label.lang ?? undefined} className="min-w-0 [overflow-wrap:anywhere]">
-          {field.label.text}
-        </dd>
       </dl>
-      <div className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2 [&_a]:ms-0">
+      <div className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-2 [&_a]:ms-0 [&_a]:min-h-11">
         <ValueExplanationEntry
           id={read.subject.id}
           title={subjectTitle}
@@ -537,12 +541,6 @@ export function RecordingReader({
               </li>
             ))}
           </ul>
-          <Link
-            className={`${navigationActionClass}`}
-            href={withSubjectVisitReturn(relations, currentAddress ?? '', locale)}
-          >
-            {m.subject_relations({}, options(locale))}
-          </Link>
         </section>
       ) : null}
 

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { useConsentFocus } from './statement-consent-focus';
 import { PageHeading } from '../../shell/page-heading';
 import { m } from '../../paraglide/messages.js';
 import {
@@ -30,55 +29,51 @@ export function AlbumCurrentVisitGate({
   renderCorrection: () => ReactNode;
 }) {
   const [chosenGlobal, setChosenGlobal] = useState(false);
-  const focus = useConsentFocus();
   const returnLink = useRef<HTMLAnchorElement>(null);
   const o = { locale: locale as never };
   const returnHref = albumCurrentVisitReturnHref(origin, token);
   if (!returnHref) return <AlbumCurrentVisitUnsupported id={id} slug={slug} locale={locale} />;
-  if (chosenGlobal)
-    return (
-      <div className="mx-auto w-full min-w-0 max-w-4xl pt-5">
-        <a ref={returnLink} className={`${publicLinkClass} mx-4 min-h-10 sm:mx-6`} href={returnHref}>
-          {m.album_current_return_original({}, o)}
-        </a>
-        {renderCorrection()}
-      </div>
-    );
   const context = origin.context.label || m.subject_context_global({}, o);
   return (
-    <article
+    <div
       data-album-current-visit={origin.subject.id}
-      className="mx-auto w-full max-w-4xl space-y-5 px-4 py-8 sm:px-6"
+      className="mx-auto w-full min-w-0 max-w-4xl pt-5 [overflow-wrap:anywhere]"
     >
-      <header className="space-y-3">
-        <PageHeading className="font-sans">{m.album_current_visit_title({}, o)}</PageHeading>
-        <p className="max-w-prose break-words [overflow-wrap:anywhere]" lang={locale}>
-          {m.album_current_origin({ subject: origin.subject.label, context }, o)}
-        </p>
-        <a className={publicLinkClass} href={origin.address}>
+      <header className="space-y-3 px-4 sm:px-6">
+        {!chosenGlobal && (
+          <>
+            <PageHeading className="font-sans">{m.album_current_visit_title({}, o)}</PageHeading>
+            <p className="max-w-prose" lang={locale}>
+              {m.album_current_origin({ subject: origin.subject.label, context }, o)}
+            </p>
+          </>
+        )}
+        <a ref={returnLink} className={`${publicLinkClass} min-h-11`} href={chosenGlobal ? returnHref : origin.address}>
           {m.album_current_return_original({}, o)}
         </a>
       </header>
-      <section className="space-y-3 border-t border-border pt-4">
-        <p role="status" className="max-w-prose text-sm text-muted-foreground">
-          {m.album_current_global_boundary({}, o)}
-        </p>
-        <Button
-          type="button"
-          className="h-auto min-h-7 max-w-full whitespace-normal break-words"
-          onClick={(event) => {
-            focus.begin(
-              event,
-              () => true,
-              () => returnLink.current,
-            );
-            setChosenGlobal(true);
-          }}
-        >
-          {m.album_current_global_choice({}, o)}
-        </Button>
-      </section>
-    </article>
+      {chosenGlobal ? (
+        renderCorrection()
+      ) : (
+        <section className="mx-4 mt-5 space-y-3 border-t border-border pt-4 sm:mx-6">
+          <p role="status" className="max-w-prose text-sm text-muted-foreground">
+            {m.album_current_global_boundary({}, o)}
+          </p>
+          <Button
+            type="button"
+            className="h-auto min-h-11 max-w-full whitespace-normal break-words"
+            onClick={(event) => {
+              // Transfer keyboard focus while both controls are still mounted.
+              if (event.detail === 0 && event.currentTarget.ownerDocument.activeElement === event.currentTarget)
+                returnLink.current?.focus();
+              setChosenGlobal(true);
+            }}
+          >
+            {m.album_current_global_choice({}, o)}
+          </Button>
+        </section>
+      )}
+    </div>
   );
 }
 
