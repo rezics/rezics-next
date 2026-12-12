@@ -194,16 +194,19 @@ export function projectWriting(candidate: unknown, title: string | null, facts: 
   const text = documentText(body);
   let textCodePoints = 0;
   for (const _point of text) textCodePoints++;
-  const outline: { id: string | null; kind: OutlineKind; level: number | null; label: string; ordinal: number }[] = [];
+  type Entry = Omit<InspectionOutlineEntry, 'label'> & { label: string };
+  const headings: Entry[] = [];
+  const blocks: Entry[] = [];
   let outlineTotal = 0;
   let nodes = 0;
   let images = 0;
+  let firstExcessImage: string | null = null;
   let media = 0;
   let mentions = 0;
   let links = 0;
   const attachmentNodes = new Map<string, string>();
-  type Work = { node: DocumentNode; top: number | null; heading: number | null; topLevel: boolean };
-  const stack: Work[] = [{ node: body.doc, top: null, heading: null, topLevel: false }];
+  type Work = { node: DocumentNode; top: Entry | null; heading: Entry | null; topLevel: boolean; concealed: boolean };
+  const stack: Work[] = [{ node: body.doc, top: null, heading: null, topLevel: false, concealed: false }];
   while (stack.length) {
     const work = stack.pop()!;
     const node = work.node;
@@ -212,21 +215,29 @@ export function projectWriting(candidate: unknown, title: string | null, facts: 
     let heading = work.heading;
     if (work.topLevel || node.type === 'heading') {
       const ordinal = ++outlineTotal;
-      let entry: number | null = null;
-      if (outline.length < writingInspectionLimits.outline) {
-        entry = outline.length;
-        outline.push({
+      // Reserve room for later sections without retaining every paragraph in a long draft.
+      const isHeading = node.type === 'heading';
+      const full = headings.length + blocks.length === writingInspectionLimits.outline;
+      let entry: Entry | null = null;
+      if (!full || (isHeading && blocks.length > 0)) {
+        if (full) blocks.pop();
+        entry = {
           id: typeof node.attrs?.id === 'string' ? node.attrs.id : null,
           kind: outlineKind(node.type),
           level: node.type === 'heading' ? Number(node.attrs?.level ?? 1) : null,
           label: '',
           ordinal,
-        });
+        };
+        if (isHeading) headings.push(entry);
+        else blocks.push(entry);
       }
       if (work.topLevel) top = entry;
       if (node.type === 'heading') heading = entry;
     }
-    if (node.type === 'image') images++;
+    if (node.type === 'image') {
+      images++;
+      if (images === replyImageLimit + 1 && typeof node.attrs?.id === 'string') firstExcessImage = node.attrs.id;
+    }
     if (node.type === 'media') media++;
     if (
       (node.type === 'image' || node.type === 'media') &&
@@ -246,28 +257,23 @@ export function projectWriting(candidate: unknown, title: string | null, facts: 
     }
     if (node.type === 'mention') mentions++;
     for (const mark of node.marks ?? []) if (mark.type === 'link') links++;
-    const label =
-      node.type === 'text'
-        ? (node.text ?? '')
-        : node.type === 'mention'
-          ? '@'
-          : node.type === 'hardBreak'
-            ? ' '
-            : node.type === 'image'
-              ? String(node.attrs?.alt ?? '')
-              : node.type === 'media'
-                ? String(node.attrs?.caption ?? '')
-                : node.type.startsWith('extension')
-                  ? String(node.attrs?.fallback ?? '')
-                  : '';
+    // The outline has no disclosure state. Keep hidden text and media metadata out of
+    // both visible links and repair button names, including excerpts of enclosing blocks.
+    const concealed = work.concealed || !!node.marks?.some((mark) => mark.type === 'spoiler');
+    let label = '';
+    if (concealed) label = work.concealed ? '' : ' … ';
+    else if (node.type === 'text') label = node.text ?? '';
+    else if (node.type === 'mention') label = '@';
+    else if (node.type === 'hardBreak') label = ' ';
     if (label) {
-      if (top !== null) outline[top]!.label = appendLabel(outline[top]!.label, label);
-      if (heading !== null && heading !== top) outline[heading]!.label = appendLabel(outline[heading]!.label, label);
+      if (top) top.label = appendLabel(top.label, label);
+      if (heading && heading !== top) heading.label = appendLabel(heading.label, label);
     }
     const children = node.content ?? [];
     for (let n = children.length - 1; n >= 0; n--)
-      stack.push({ node: children[n]!, top, heading, topLevel: node.type === 'doc' });
+      stack.push({ node: children[n]!, top, heading, topLevel: node.type === 'doc', concealed });
   }
+  const outline = [...blocks, ...headings].sort((a, b) => a.ordinal - b.ordinal);
   const issues: InspectionIssue[] = [];
   let issueTotal = 0;
   const issue = (item: InspectionIssue) => {
@@ -277,7 +283,7 @@ export function projectWriting(candidate: unknown, title: string | null, facts: 
   if (!hasDocumentContent(body)) issue({ kind: 'empty', id: null });
   if (title !== null && !title.trim()) issue({ kind: 'title-empty', id: null });
   if (title !== null && title.length > threadTitleCodeUnitLimit) issue({ kind: 'title-size', id: null });
-  if (images > replyImageLimit) issue({ kind: 'images', id: null, count: images });
+  if (images > replyImageLimit) issue({ kind: 'images', id: firstExcessImage, count: images });
   if (facts.sending) issue({ kind: 'sending', id: null });
   if (facts.unknown) issue({ kind: 'unknown', id: null });
   if (facts.pendingUploads) issue({ kind: 'upload', id: null, count: facts.pendingUploads });
@@ -349,7 +355,7 @@ export class WritingInspection {
   private factsKey = '';
   private body: DocumentSnapshot | null = null;
   private selection: Range | null = null;
-  private focusPlan: { revision: number; id?: string; title?: boolean } | null = null;
+  private focusPlan: { revision: number; id?: string | null; title?: boolean } | null = null;
   private retired = false;
   private epoch = 0;
   constructor(private source: InspectionSource) {
@@ -479,7 +485,7 @@ export class WritingInspection {
     this.focusPlan = { revision: this.source.revision() };
     this.publish({ ...this.state, open: false });
   };
-  repair = (id?: string, title = false, token = this.epoch) => {
+  repair = (id?: string | null, title = false, token = this.epoch) => {
     if (!this.current()) return;
     if (!this.matches(token)) return;
     this.focusPlan = { revision: this.revision, ...(id === undefined ? {} : { id }), title };
@@ -494,18 +500,30 @@ export class WritingInspection {
     const editor = this.source.editor();
     if (!editor?.isConnected) return false;
     let range: Range | null = null;
-    let missing = false;
+    let missing = plan.id === null;
     if (plan.id) {
       const node = [...editor.querySelectorAll<HTMLElement>('[data-block-id]')].find(
         (node) => node.getAttribute('data-block-id') === plan.id,
       );
       if (node) {
-        range = editor.ownerDocument.createRange();
-        range.selectNodeContents(node);
-        range.collapse(true);
         node.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+        // Media atoms are non-editable. Only the direct properties button is a repair
+        // target. Nested buttons can disclose an image and must never be activated.
+        if (node.matches('figure[contenteditable="false"]')) {
+          const properties = node.querySelector<HTMLButtonElement>(':scope > button:enabled');
+          if (properties) {
+            this.selection = null;
+            return properties;
+          }
+          missing = true;
+        } else {
+          range = editor.ownerDocument.createRange();
+          range.selectNodeContents(node);
+          range.collapse(true);
+        }
       } else missing = true;
     } else if (
+      !missing &&
       this.selection &&
       editor.contains(this.selection.startContainer) &&
       editor.contains(this.selection.endContainer)
