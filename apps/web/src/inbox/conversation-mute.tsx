@@ -25,7 +25,7 @@ export function ConversationMute({
       <Button
         type="button"
         variant="ghost"
-        className="h-auto min-h-7 max-w-full whitespace-normal wrap-anywhere"
+        className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
         aria-expanded={expanded}
         aria-controls={expanded ? id : undefined}
         onClick={onToggle}
@@ -114,7 +114,7 @@ function ConversationMuteControl({ owner, noticeId, threadId }: MuteTarget) {
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal wrap-anywhere"
+          className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
           aria-disabled={pending}
           onClick={() => {
             if (!pending && visit.current)

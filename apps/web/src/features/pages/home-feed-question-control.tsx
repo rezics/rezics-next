@@ -88,10 +88,13 @@ export function HomeFeedQuestionControl({
             if (question) void choices.select(question);
           }}
         >
-          <SharedSelect.SelectTrigger id={id} className="max-w-full">
+          <SharedSelect.SelectTrigger id={id} className="min-w-0 max-w-full">
             <SharedSelect.SelectValue />
           </SharedSelect.SelectTrigger>
-          <SharedSelect.SelectContent portalContainer={dialog}>
+          <SharedSelect.SelectContent
+            portalContainer={dialog}
+            className="[&_[data-slot=select-item]>span:first-child]:min-w-0 [&_[data-slot=select-item]>span:first-child]:whitespace-normal [&_[data-slot=select-item]>span:first-child]:wrap-anywhere"
+          >
             <SharedSelect.SelectGroup>
               {showAll ? (
                 <SharedSelect.SelectItem value={null}>{m.home_question_all({}, options)}</SharedSelect.SelectItem>

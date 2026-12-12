@@ -67,21 +67,14 @@ export function renderInboxCatchUp(
         : unread === 1
           ? m.inbox_notice_unread()
           : m.inbox_unread_count({ count: String(unread) });
-    const contextId = `inbox-conversation-${encodeURIComponent(entry.threadId)}`;
     return (
       <li key={`conversation:${entry.threadId}`} className="min-w-0">
-        <p id={contextId} className="px-3 pt-3 wrap-anywhere sm:px-4">
-          <span className="font-semibold">{title}</span>{' '}
-          <span className="text-sm text-muted-foreground">{unreadLabel}</span>
-        </p>
         <details data-inbox-conversation="">
-          <NativeDisclosureSummary
-            aria-describedby={contextId}
-            className="mx-3 my-1 text-sm text-primary sm:mx-4"
-            moreLabel={m.disclosure_show_more()}
-            lessLabel={m.disclosure_show_less()}
-          />
-          <ol aria-label={title} className="divide-y divide-border border-t border-border">
+          <NativeDisclosureSummary className="min-h-11 cursor-pointer rounded-md px-2 py-3 text-sm wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+            <bdi className="text-base font-semibold">{title}</bdi>{' '}
+            <span className="ms-2 text-muted-foreground">{unreadLabel}</span>
+          </NativeDisclosureSummary>
+          <ol aria-label={title} className="ms-2 space-y-1 border-s ps-2 sm:ms-4 sm:ps-3">
             {entry.notices.map(renderNotice)}
           </ol>
         </details>

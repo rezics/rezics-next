@@ -217,7 +217,7 @@ export function SubjectOfferComparison({
       id={reading.id}
       aria-labelledby={`${reading.id}-heading`}
       data-offer-comparison=""
-      className="min-w-0 space-y-6 border-t border-border pt-5"
+      className="@container/comparison min-w-0 space-y-6 border-t border-border pt-5 wrap-anywhere"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
           event.preventDefault();
@@ -248,7 +248,7 @@ export function SubjectOfferComparison({
       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
         {m.subject_choice_column_order({}, { locale })}
       </p>
-      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2">
+      <div className="grid min-w-0 items-start gap-6 @min-[44rem]/comparison:grid-cols-2">
         <ComparisonOperand
           offer={first.offer}
           position={1}

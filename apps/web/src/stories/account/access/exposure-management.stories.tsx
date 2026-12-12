@@ -135,8 +135,14 @@ export const UncertainCommand: Story = {
     await userEvent.click(
       view.getByRole('button', { name: m.exposure_action_group({ action: m.exposure_open(), group: 'collections' }) }),
     );
+    const review = view.getByRole('region', { name: m.exposure_confirm_title() });
+    await expect(review).toHaveFocus();
+    await expect(within(review).getByText(m.exposure_open_effect({ group: 'collections' }))).toBeVisible();
     await userEvent.click(view.getByRole('button', { name: m.exposure_confirm() }));
     await expect(view.getByText(m.exposure_uncertain())).toBeVisible();
     await expect(view.getByRole('button', { name: m.exposure_retry() })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(view.queryByRole('button', { name: m.exposure_cancel() })).toBeNull();
+    await expect(view.getByRole('button', { name: m.exposure_retry() })).toBeEnabled();
   },
 };

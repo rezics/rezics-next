@@ -1,5 +1,15 @@
 import type { MouseEvent, ReactNode } from 'react';
-import { ArrowRight, ChevronRight, Plus, Settings, ShieldCheck } from 'lucide-react';
+import {
+  ArrowRight,
+  BadgeCheck,
+  Bot,
+  Building2,
+  ChevronRight,
+  Plus,
+  RefreshCw,
+  Settings,
+  ShieldCheck,
+} from 'lucide-react';
 import { Avatar, AvatarFallback } from '@rezics/ui/shadcn/avatar';
 import { initials } from '@rezics/ui/avatar-initials';
 import { reviewHref, verificationHref } from '../../account-verification/links';
@@ -75,10 +85,23 @@ function publicProfileHref(handle: string) {
   return `/${getLocale()}/@${encodeURIComponent(handle)}`;
 }
 
-function IdentityAvatar({ account }: { account: Identity }) {
+function IdentityAvatar({ account, personal = false }: { account: Identity; personal?: boolean }) {
   return (
-    <Avatar aria-hidden="true" size="lg" className={account.kind === 'organization' ? 'rounded-xl' : ''}>
-      <AvatarFallback className="bg-primary/10 font-semibold text-primary">
+    <Avatar
+      aria-hidden="true"
+      size="lg"
+      className={cn(
+        personal && 'data-[size=lg]:size-14',
+        account.kind === 'organization' && 'rounded-lg after:rounded-lg',
+      )}
+    >
+      <AvatarFallback
+        className={cn(
+          'font-semibold',
+          personal && 'bg-primary text-lg text-primary-foreground',
+          account.kind === 'organization' && 'rounded-lg',
+        )}
+      >
         {initials(account.displayName || account.handle || '')}
       </AvatarFallback>
     </Avatar>
@@ -139,10 +162,18 @@ function ManagementIdentityRow({
   );
 }
 
-function Frame({ title, children }: { title: string; children: ReactNode }) {
+function Frame({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <article className="mx-auto w-full max-w-4xl min-w-0 space-y-5 pb-8 wrap-anywhere sm:space-y-6">
-      <PageHeading>{title}</PageHeading>
+    <article
+      className={cn(
+        '@container mx-auto w-full min-w-0 space-y-5 pb-8 wrap-anywhere sm:space-y-6',
+        !action && 'max-w-4xl',
+      )}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <PageHeading>{title}</PageHeading>
+        {action}
+      </div>
       {children}
     </article>
   );
@@ -276,7 +307,10 @@ function Responsibilities({
     >
       <ContentSectionHeader>
         <ContentSectionTitle>
-          <ContentItemHeading level={2}>{m.managed_operated_title()}</ContentItemHeading>
+          <ContentItemHeading level={2} className="flex items-center gap-2 text-lg font-semibold">
+            <Bot aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+            {m.managed_operated_title()}
+          </ContentItemHeading>
         </ContentSectionTitle>
       </ContentSectionHeader>
       <ContentSectionBody className="space-y-4">
@@ -338,108 +372,130 @@ export function ManagedAccountsPage({
     );
   const create = page.organizationsAvailable === true ? issuerPage(page.issuer, '/organizations/new') : null;
   const account = page.value.viewer.account;
+  const identityLink = cn(
+    linkClass,
+    'gap-2 rounded-md px-2 text-sm font-medium no-underline hover:bg-accent hover:text-accent-foreground',
+  );
   return (
-    <Frame title={m.managed_title()}>
-      <section aria-label={m.managed_your_account()} className="flex min-w-0 items-start gap-3 sm:gap-4">
-        <IdentityAvatar account={account} />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center justify-between gap-x-2">
-            <ContentItemHeading level={2} className="min-w-0 text-base font-semibold sm:text-xl">
-              <a
-                href={managementHref(account, cursors)}
-                className={cn(linkClass, 'gap-1 text-foreground no-underline hover:underline')}
-              >
-                {name(account)}
-                <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
-              </a>
-            </ContentItemHeading>
-            <a className={actionClass} href={`/${getLocale()}/settings#account`}>
-              <Settings aria-hidden="true" />
+    <Frame
+      title={m.managed_title()}
+      action={
+        <Button className={retryClass} variant="ghost" onClick={retry}>
+          <RefreshCw aria-hidden="true" />
+          {m.managed_refresh()}
+        </Button>
+      }
+    >
+      <div className="grid min-w-0 items-start gap-5 border-t border-border pt-5 @4xl:grid-cols-[16rem_minmax(0,1fr)] @4xl:gap-9 @4xl:pt-7">
+        <section aria-label={m.managed_your_account()} className="grid min-w-0 gap-3 @4xl:gap-5">
+          <div className="flex min-w-0 items-center gap-3 @4xl:flex-col @4xl:items-start">
+            <IdentityAvatar account={account} personal />
+            <div className="min-w-0">
+              <ContentItemHeading level={2} className="text-lg font-semibold @4xl:text-xl">
+                <a
+                  href={managementHref(account, cursors)}
+                  className={cn(linkClass, 'gap-1 text-foreground no-underline hover:underline')}
+                >
+                  {name(account)}
+                  <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+                </a>
+              </ContentItemHeading>
+              {account.handle && (
+                <a
+                  className={cn(linkClass, 'text-sm text-muted-foreground no-underline hover:underline')}
+                  href={publicProfileHref(account.handle)}
+                >
+                  @{account.handle}
+                </a>
+              )}
+            </div>
+          </div>
+          <div className="-mx-2 flex min-w-0 flex-wrap gap-x-2 @4xl:grid @4xl:gap-1">
+            <a className={identityLink} href={`/${getLocale()}/settings#account`}>
+              <Settings aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               {m.settings_heading()}
             </a>
-          </div>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-5 text-sm">
-            {account.handle && (
-              <a className={linkClass} href={publicProfileHref(account.handle)}>
-                @{account.handle}
-              </a>
-            )}
-            <a className={linkClass} href={verificationHref(account.id)}>
+            <a className={identityLink} href={verificationHref(account.id)}>
+              <BadgeCheck aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               {m.av_my_verification()}
             </a>
           </div>
-        </div>
-      </section>
-      {reviewer && (
-        <div className="border-t border-border pt-3">
-          <a
-            className={cn(linkClass, 'gap-2 font-medium')}
-            href={reviewHref()}
-            onClick={(event) => {
-              if (!reviewer()) event.preventDefault();
-            }}
+          {reviewer && (
+            <div className="border-t border-border pt-3">
+              <a
+                className={cn(linkClass, 'gap-2 text-sm font-medium')}
+                href={reviewHref()}
+                onClick={(event) => {
+                  if (!reviewer()) event.preventDefault();
+                }}
+              >
+                <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
+                {m.av_review_title()}
+                <ArrowRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+              </a>
+            </div>
+          )}
+        </section>
+        <div className="min-w-0 space-y-6 @4xl:border-s @4xl:border-border @4xl:ps-9">
+          <ContentSection
+            role="region"
+            aria-label={m.managed_organizations_title()}
+            tabIndex={-1}
+            data-management-feed="organizationsCursor"
+            className={cn(regionClass, '@4xl:border-t-0 @4xl:pt-0')}
           >
-            <ShieldCheck aria-hidden="true" className="size-5 shrink-0" />
-            {m.av_review_title()}
-            <ArrowRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-          </a>
+            <ContentSectionHeader className="flex flex-wrap items-center justify-between gap-x-2">
+              <ContentSectionTitle>
+                <ContentItemHeading level={2} className="flex items-center gap-2 text-lg font-semibold">
+                  <Building2 aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+                  {m.managed_organizations_title()}
+                </ContentItemHeading>
+              </ContentSectionTitle>
+              {create && (
+                <a className={cn(linkClass, 'gap-1 text-sm font-medium no-underline hover:underline')} href={create}>
+                  <Plus aria-hidden="true" className="size-4 shrink-0" />
+                  {m.managed_create_organization()}
+                </a>
+              )}
+            </ContentSectionHeader>
+            <ContentSectionBody className="space-y-4">
+              {page.value.organizations.state === 'preparing' ? (
+                <p role="status">{m.managed_preparing_text()}</p>
+              ) : page.value.organizations.items.length ? (
+                <ul className="divide-y divide-border/60">
+                  {page.value.organizations.items.map(({ account, role, navigation }) => (
+                    <ManagementIdentityRow
+                      key={account.id}
+                      account={account}
+                      management
+                      href={navigation?.state === 'admitted' ? managementHref(account, cursors) : undefined}
+                      showHandle={navigation?.state !== 'concealed'}
+                      handleHref={
+                        account.handle && navigation?.state !== 'concealed'
+                          ? publicProfileHref(account.handle)
+                          : undefined
+                      }
+                      state={role === 'owner' ? m.managed_owner() : m.managed_member()}
+                    />
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-muted-foreground">
+                  {page.value.organizations.next ? m.managed_no_current_page() : m.managed_no_organizations()}
+                </p>
+              )}
+              <WindowControls
+                navigation={navigation}
+                cursor={page.value.organizations.next}
+                field="organizationsCursor"
+                cursors={cursors}
+              />
+            </ContentSectionBody>
+          </ContentSection>
+          <Responsibilities directory page={page.value.responsibilities} cursors={cursors} navigation={navigation} />
+          <AutomationEntries issuer={page.issuer} />
         </div>
-      )}
-      <ContentSection
-        role="region"
-        aria-label={m.managed_organizations_title()}
-        tabIndex={-1}
-        data-management-feed="organizationsCursor"
-        className={regionClass}
-      >
-        <ContentSectionHeader className="flex flex-wrap items-center justify-between gap-x-2">
-          <ContentSectionTitle>
-            <ContentItemHeading level={2}>{m.managed_organizations_title()}</ContentItemHeading>
-          </ContentSectionTitle>
-          {create && (
-            <a className={cn(linkClass, 'gap-1 text-sm font-medium no-underline hover:underline')} href={create}>
-              <Plus aria-hidden="true" className="size-4 shrink-0" />
-              {m.managed_create_organization()}
-            </a>
-          )}
-        </ContentSectionHeader>
-        <ContentSectionBody className="space-y-4">
-          {page.value.organizations.state === 'preparing' ? (
-            <p role="status">{m.managed_preparing_text()}</p>
-          ) : page.value.organizations.items.length ? (
-            <ul className="divide-y divide-border/60">
-              {page.value.organizations.items.map(({ account, role, navigation }) => (
-                <ManagementIdentityRow
-                  key={account.id}
-                  account={account}
-                  management
-                  href={navigation?.state === 'admitted' ? managementHref(account, cursors) : undefined}
-                  showHandle={navigation?.state !== 'concealed'}
-                  handleHref={
-                    account.handle && navigation?.state !== 'concealed' ? publicProfileHref(account.handle) : undefined
-                  }
-                  state={role === 'owner' ? m.managed_owner() : m.managed_member()}
-                />
-              ))}
-            </ul>
-          ) : (
-            <p className="text-muted-foreground">
-              {page.value.organizations.next ? m.managed_no_current_page() : m.managed_no_organizations()}
-            </p>
-          )}
-          <WindowControls
-            navigation={navigation}
-            cursor={page.value.organizations.next}
-            field="organizationsCursor"
-            cursors={cursors}
-          />
-        </ContentSectionBody>
-      </ContentSection>
-      <Responsibilities directory page={page.value.responsibilities} cursors={cursors} navigation={navigation} />
-      <AutomationEntries issuer={page.issuer} />
-      <Button className={retryClass} variant="outline" onClick={retry}>
-        {m.managed_refresh()}
-      </Button>
+      </div>
     </Frame>
   );
 }

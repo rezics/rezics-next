@@ -313,7 +313,7 @@ async function enterCaption(host: HTMLElement) {
   const input = host.querySelector('input:not([type="number"])');
   if (!(input instanceof window.HTMLInputElement)) throw new Error('Expected caption input');
   await act(async () => setValue(input, 'Translation clarity'));
-  await act(async () => button(host, m.realm_question_review_definition()).click());
+  await act(async () => button(host, m.rw_governance_review_caption()).click());
   await act(async () => button(host, m.realm_question_caption_save()).click());
 }
 
@@ -457,6 +457,31 @@ test('unknown question command retries its frozen intent and a late acknowledgem
     await waitForWork();
     expect(departures.at(-1)?.dirty).toBe(false);
     expect(departures.at(-1)?.locked).toBe(false);
+  } finally {
+    await view.cleanup();
+  }
+});
+
+test('a denied caption command withdraws the inspection and requires a new read before editing', async () => {
+  captureFactory = async () => intent;
+  const view = mount();
+  try {
+    await act(async () => view.render('caption-denied'));
+    await waitForWork();
+    await act(async () => reads[0]!.resolve(readyRead()));
+    await waitForWork();
+    await enterCaption(view.host);
+    await waitForWork();
+    await act(async () => sends[0]!.resolve({ kind: 'denied' }));
+    await waitForWork();
+    expect(view.host.textContent).toContain(m.home_questions_denied());
+    expect(view.host.textContent).not.toContain(observedPage.selected!.question.meaning);
+    expect(view.host.querySelector('#realm-question-selected-heading')).toBeNull();
+    expect(view.host.querySelector('input')).toBeNull();
+    await act(async () => button(view.host, m.home_questions_retry()).click());
+    await waitForWork();
+    expect(reads).toHaveLength(2);
+    expect(sends).toHaveLength(1);
   } finally {
     await view.cleanup();
   }

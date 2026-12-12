@@ -1,0 +1,238 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import {
+  conversationDiscussion,
+  conversationLong,
+  conversationUntitled,
+  largeConversationThread,
+  otherAuthorsQuestionThread,
+  questionThread,
+  resetQuestionExamples,
+  seedAcceptedQuestionAnswer,
+  unansweredQuestionThread,
+} from '../../../kernel/fake/board-conversation';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { discussionWindowHref } from '../../../threads/publication-discussions';
+import { threadLocation } from '../../../threads/thread-href';
+import { PageStory } from '../../page';
+
+const hotCursor = 'translation group/hot+next==';
+const newCursor = 'translation group/new+next==';
+const newest = [largeConversationThread, conversationLong, unansweredQuestionThread, otherAuthorsQuestionThread];
+const hot = [otherAuthorsQuestionThread, largeConversationThread, conversationLong, unansweredQuestionThread];
+const second = [questionThread, conversationUntitled];
+const authors = [
+  [conversationDiscussion.authorId, 'Mira Okabe', 'mira'],
+  [conversationLong.authorId, 'Jonas Lind', 'jonas'],
+  [largeConversationThread.authorId, 'A reader with a long name who keeps detailed notes', 'careful_reader'],
+  [questionThread.authorId, 'Casey Reader', 'casey'],
+].map(([id, displayName, handle]) => ({ id, displayName, handle, state: 'active', kind: 'actor', automated: false }));
+
+type Scenario = 'normal' | 'empty' | 'sparse' | 'unavailable' | 'delayed';
+let releaseHot: (() => void) | undefined;
+
+function directory(scenario: Scenario) {
+  return () => {
+    resetQuestionExamples();
+    seedAcceptedQuestionAnswer(1);
+    const previous = globalThis.fetch;
+    let failed = false;
+    const recorded = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      const { origin, pathname, searchParams } = new URL(request.url);
+      if (origin !== storyKernelOrigin || request.method !== 'GET') return previous(input, init);
+      if (pathname === '/v1/accounts' && searchParams.has('ids')) {
+        const ids = searchParams.get('ids')!.split(',');
+        return Response.json({
+          accounts: authors.filter((author) => author.id && ids.includes(author.id)),
+          next: null,
+        });
+      }
+      if (pathname !== `/v1/publication-places/${PAGE_GLOBAL_CONTEXT}/threads`) return previous(input, init);
+      const rank = searchParams.get('sort') === 'hot';
+      const next = rank ? hotCursor : newCursor;
+      const cursor = searchParams.get('cursor');
+      if (cursor && cursor !== next) return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+      if (scenario === 'unavailable' && !failed) {
+        failed = true;
+        return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
+      }
+      if (rank && scenario === 'delayed' && !cursor) {
+        await new Promise<void>((resolve) => {
+          releaseHot = resolve;
+        });
+      }
+      const blank = scenario === 'empty' || (scenario === 'sparse' && !cursor);
+      const threads = blank ? [] : cursor ? second : rank ? hot : newest;
+      return Response.json({
+        placeId: PAGE_GLOBAL_CONTEXT,
+        pinnedThreads: blank || cursor ? [] : [conversationDiscussion],
+        threads,
+        questions: threads.flatMap(({ id }) => {
+          if (id === unansweredQuestionThread.id) return [{ threadId: id, status: 'no-public-replies' }];
+          if (id === questionThread.id || id === otherAuthorsQuestionThread.id)
+            return [{ threadId: id, status: 'answered' }];
+          return [];
+        }),
+        next: scenario === 'empty' || cursor ? null : next,
+        rankRefreshedAt: rank && threads.length ? '2026-12-01T09:30:00.000Z' : null,
+      });
+    }) as typeof fetch;
+    globalThis.fetch = recorded;
+    return () => {
+      releaseHot?.();
+      releaseHot = undefined;
+      if (globalThis.fetch === recorded) globalThis.fetch = previous;
+      resetQuestionExamples();
+    };
+  };
+}
+
+const meta = {
+  title: 'Community/Discussions/Global',
+  id: 'pages-community-global-discussions',
+  component: PageStory,
+  parameters: { layout: 'fullscreen' },
+  args: {
+    visitor: 'Signed Out',
+    path: '/discussions',
+    prepareSessionOnEntry: true,
+    prepareFixture: directory('normal'),
+  },
+} satisfies Meta<typeof PageStory>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const NewDiscussions: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const pins = await canvas.findByRole('region', { name: m.board_pin_section_heading() });
+    await expect(within(pins).getByRole('link', { name: conversationDiscussion.title! })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: conversationLong.title! })).toBeVisible();
+    await expect(canvas.getByText(m.board_question_answered())).toBeVisible();
+    await expect(canvas.getByText(m.board_question_no_public_replies())).toBeVisible();
+    await expect(canvas.getAllByRole('link', { name: 'Mira Okabe' })[0]).toHaveAttribute(
+      'href',
+      `/${getLocale()}/@mira`,
+    );
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+  },
+};
+export const HotDiscussions: Story = {
+  args: { visitor: 'Signed In', credentialMode: 'session', path: '/discussions?sort=hot' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('link', { name: m.board_start_thread() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/discussions/new/${PAGE_GLOBAL_CONTEXT}`,
+    );
+  },
+};
+export const Empty: Story = { args: { prepareFixture: directory('empty') } };
+export const Sparse: Story = { args: { prepareFixture: directory('sparse') } };
+export const Expired: Story = { args: { path: '/discussions?sort=hot&cursor=expired' } };
+export const Unavailable: Story = { args: { prepareFixture: directory('unavailable') } };
+
+export const DiscussionMenuInteraction: Story = {
+  tags: ['interaction'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const pins = within(await canvas.findByRole('region', { name: m.board_pin_section_heading() }));
+    const more = pins.getByRole('button', { name: m.report_more() });
+    more.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await screen.findByText(m.report_copy())).toBeVisible();
+    await expect(screen.queryByText(m.thread_content_edit())).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(more).toHaveFocus());
+    await expect(pins.getByRole('link', { name: conversationDiscussion.title! })).toBeVisible();
+  },
+};
+
+export const GuestStartInteraction: Story = {
+  tags: ['interaction'],
+  play: async ({ canvasElement }) => {
+    const start = await within(canvasElement).findByRole('button', { name: m.board_start_thread() });
+    await userEvent.click(start);
+    const dialog = await screen.findByRole('dialog', { name: m.account_action_dialog_title() });
+    await expect(within(dialog).getByRole('link', { name: m.account_sign_in() })).toHaveAttribute(
+      'href',
+      expect.stringContaining(encodeURIComponent(`/${getLocale()}/discussions/new/${PAGE_GLOBAL_CONTEXT}`)),
+    );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(start).toHaveFocus());
+  },
+};
+
+export const ExpiredRestartInteraction: Story = {
+  tags: ['interaction'],
+  args: { path: '/discussions?sort=hot&cursor=expired' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText(m.rw_discussion_expired());
+    await userEvent.click(canvas.getByRole('link', { name: m.board_directory_restart() }));
+    await canvas.findByRole('region', { name: m.board_pin_section_heading() });
+    await expect(canvas.getByRole('link', { name: m.board_sort_hot() })).toHaveAttribute('aria-current', 'page');
+    await expect(canvasElement.querySelector('ol [data-content-item-link="discussion"]')).toHaveAccessibleName(
+      otherAuthorsQuestionThread.title!,
+    );
+  },
+};
+
+export const RetryInteraction: Story = {
+  tags: ['interaction'],
+  args: { prepareFixture: directory('unavailable') },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_section_retry() }));
+    await expect(await canvas.findByRole('link', { name: conversationLong.title! })).toBeVisible();
+    await expect(canvas.queryByText(m.rw_discussion_unavailable())).toBeNull();
+  },
+};
+
+export const SortAndReturnInteraction: Story = {
+  tags: ['interaction'],
+  args: { prepareFixture: directory('delayed') },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const sort = within(await canvas.findByRole('navigation', { name: m.board_sort_label() }));
+    const hotLink = sort.getByRole('link', { name: m.board_sort_hot() });
+    await userEvent.click(hotLink);
+    await waitFor(() => expect(releaseHot).toBeDefined());
+    try {
+      await expect(hotLink).toHaveFocus();
+      await expect(hotLink).not.toHaveAttribute('aria-current');
+      await waitFor(() => expect(canvasElement.querySelector('[data-slot="loading-feedback"]')).toBeVisible());
+      await expect(sort.getByRole('link', { name: m.board_sort_new() })).toHaveAttribute('aria-current', 'page');
+      await expect(canvas.getByRole('link', { name: largeConversationThread.title! })).toBeVisible();
+    } finally {
+      releaseHot?.();
+    }
+    await waitFor(() => expect(hotLink).toHaveAttribute('aria-current', 'page'));
+    await expect(sort.getByRole('link', { name: m.board_sort_new() })).not.toHaveAttribute('aria-current');
+    await waitFor(() =>
+      expect(canvasElement.querySelector('ol [data-content-item-link="discussion"]')).toHaveAccessibleName(
+        otherAuthorsQuestionThread.title!,
+      ),
+    );
+    await userEvent.click(canvas.getByRole('link', { name: m.board_directory_next(), exact: true }));
+    const question = await canvas.findByRole('link', { name: questionThread.title! });
+    const origin = discussionWindowHref(getLocale(), { sort: 'hot', cursor: hotCursor });
+    await expect(question).toHaveAttribute(
+      'href',
+      threadLocation(getLocale(), questionThread, undefined, undefined, undefined, origin),
+    );
+    await expect(canvas.queryByRole('region', { name: m.board_pin_section_heading() })).toBeNull();
+    await userEvent.click(question);
+    await canvas.findByRole('heading', { level: 1, name: questionThread.title! });
+    const breadcrumb = within(canvasElement.querySelector<HTMLElement>('[data-slot="conversation-navigation"]')!);
+    const back = breadcrumb.getByRole('link', { name: m.board_directory_global() });
+    await expect(back).toHaveAttribute('href', `${origin}#discussion-${questionThread.id}`);
+    await userEvent.click(back);
+    await waitFor(() => expect(canvas.getByRole('link', { name: questionThread.title! })).toHaveFocus());
+    await expect(canvas.getByRole('link', { name: m.board_sort_hot() })).toHaveAttribute('aria-current', 'page');
+  },
+};

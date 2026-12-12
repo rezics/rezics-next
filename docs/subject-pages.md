@@ -1493,7 +1493,19 @@ the generated native Context creation method. No-setting creation remains the de
 by native create as `{id,release}` plus the released inherit/suppress defaults; the returned Context DTO is not an
 Item.
 
-Empty directory pages with continuation use page-local copy; exhausted later pages offer restart with the same search and filter, while only an exhausted first page uses directory-empty or no-matches copy.
+Search narrows the Active or Deleted list in the same directory. Each row opens the named Context and identifies Global or
+community scope. Deleted rows show the supplied purge date when disclosed. Empty pages with continuation use
+page-local copy. Exhausted later pages offer restart with the same search and filter. Clearing an empty search
+keeps the selected filter and drops the cursor. Only an exhausted first page can report an empty directory.
+
+An active Context leads with Subject review. Wide layouts place the picker beside the saved policy.
+Phones put the picker first. Deletion and restoration stay separate from Subject review. Personal pages
+link back to Editorial Contexts. Catalogue entries with a validated Subject and slug also offer a return to
+that Subject. Neither path transfers permission.
+
+Names, policy selection and review share one creation draft across widths. Filtering policies keeps the selected
+option available even outside the matching page. Enter in that filter never creates a Context. If the chosen
+policy disappears, withhold its preview and require a new selection or an explicit return to built-in defaults.
 
 `/{locale}/my/contexts/{id}` reads the native Context and read-only settings/defaults. A disclosed subject picker
 links to the existing subject Context review with the selected Context; reading grants no acceptance or adoption.

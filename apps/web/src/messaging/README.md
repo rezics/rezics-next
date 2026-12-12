@@ -25,3 +25,24 @@ The [Kernel Messaging contract](../../../../services/kernel/src/messaging/README
 message retention behavior. [Page stories](../../../../docs/development/page-stories.md#appswebsrcroutesmessagestsx) exercise
 illustrative contract responses through the routed workspace. The previous REZICS conversation flow is recorded
 in the Kernel contract.
+
+## Choosing and returning to a conversation
+
+Messages and the notification Inbox are independent destinations. A wide workspace keeps the selected link beside
+the reader. In a narrow workspace, Messages returns to the same loaded list and focuses the originating link or,
+if it disappeared, the list heading. Opening the directory never chooses a reader or advances a read marker.
+The [December 12 desktop review](../../../../ref/web/reference-structure.md#outside-references) found that GitHub
+Discussions keeps the selection visible alongside its results. Here that association applies to the selected
+conversation. Selecting a private conversation requires a deliberate visit because visibility can mark it read.
+
+The directory uses at most 120 Unicode code points from the latest message already disclosed for an active,
+open conversation. Pending requests show their direction and status. Only the request reader shows its first
+message. A closed conversation with readable history has no composer. Leaving a direct conversation requires
+confirmation.
+
+Within one mounted visit, switching conversations keeps unsent replies and retry identities by conversation
+and membership. Restore them only after history admission. An interrupted send needs a deliberate retry.
+Leaving Messages, losing authority or replacing membership retires the corresponding local text. Enter inserts
+a line break. Control or Command with Enter submits outside text composition, and Send returns focus to the field.
+Check the routed Phone Return and Switch Readers stories at 390 and 1440 pixels, including a failed send and
+cancelling departure. Check Read Only and No Membership for missing actions.

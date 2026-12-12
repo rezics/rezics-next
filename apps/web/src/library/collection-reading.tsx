@@ -1,10 +1,12 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { CoverGrid } from '@rezics/ui/cover-card';
 import { MemberReadingDetail, MemberReadingItem } from '@rezics/ui/list-presentation';
-import { Menu, type MenuEntry } from '@rezics/ui/menu';
+import { collectionPagePositions, type CollectionPageOrder } from './collection-page-order';
+import { CollectionMemberFinder } from './collection-member-finder';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
-import { EllipsisIcon, Share2Icon } from 'lucide-react';
-import { useEffect, useId, useState, type MouseEvent, type ReactNode } from 'react';
+import { Share2Icon } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { pageText } from '../features/pages/shared';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -43,41 +45,13 @@ export function CollectionReadingTools({ actions, details }: { actions: ReactNod
   );
 }
 
-/** Current product actions only; missing Collection social producers never become pin/follow writes. */
-export function CollectionReadActions({
-  onShare,
-  entries = [],
-  primaryShare = true,
-}: {
-  primaryShare?: boolean;
-  onShare: () => void | Promise<void>;
-  entries?: MenuEntry[];
-}) {
+/** A dynamic result page has its own share action and visit-bound failure handling. */
+export function CollectionReadActions({ onShare }: { onShare: () => void | Promise<void> }) {
   return (
-    <>
-      {primaryShare ? (
-        <Button type="button" variant="outline" onClick={onShare}>
-          <Share2Icon aria-hidden="true" />
-          {m.library_collection_share()}
-        </Button>
-      ) : null}
-      {entries.length || !primaryShare ? (
-        <Menu
-          title={m.library_collection_actions()}
-          backLabel={m.library_collection_cancel()}
-          trigger={
-            <Button type="button" aria-label={m.library_collection_actions()} size="icon" variant="ghost">
-              <EllipsisIcon aria-hidden="true" />
-            </Button>
-          }
-          entries={
-            primaryShare
-              ? entries
-              : [{ type: 'item', label: m.library_collection_share(), onSelect: onShare }, ...entries]
-          }
-        />
-      ) : null}
-    </>
+    <Button type="button" variant="outline" onClick={onShare}>
+      <Share2Icon aria-hidden="true" />
+      {m.library_collection_share()}
+    </Button>
   );
 }
 
@@ -85,6 +59,7 @@ export function CollectionReadActions({
 export function CollectionReadMembers<Member extends CollectionReadMember>({
   members,
   layout = 'list',
+  order = 'original',
   pageReady = true,
   exactOccurrence = false,
   pageKey: suppliedPageKey,
@@ -106,6 +81,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
 }: {
   members: readonly Member[];
   layout?: 'grid' | 'list';
+  order?: CollectionPageOrder;
   pageReady?: boolean;
   exactOccurrence?: boolean;
   pageKey?: string;
@@ -126,6 +102,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   onCopy: (member: Member) => void | Promise<void>;
 }) {
   const locale = getLocale();
+  const region = useRef<HTMLElement>(null);
   const pageKey = suppliedPageKey ?? collectionReadingPageKey(currentHref, currentHref ?? '/', 0, members);
   const positionScope =
     suppliedPositionScope === undefined ? collectionPositionScopeFromAddress(currentHref) : suppliedPositionScope;
@@ -185,14 +162,24 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   }, [selectionCurrent]);
 
   const visibleMemberCount = members.length - (hideFinished ? completedPositions.size : 0);
-  const items = members.map((member, index) => {
-    if (hideFinished && completedPositions.has(index)) return null;
+  const labels = members.map(({ subject }) =>
+    subject?.label ? pageText(libraryTitleValue(subject.label), locale) : undefined,
+  );
+  const positions = collectionPagePositions(
+    labels.map((label) => label?.text),
+    order,
+    locale,
+  ).filter((index) => !hideFinished || !completedPositions.has(index));
+  const titleAt = (index: number) =>
+    labels[index]?.text || (members[index]!.subject ? m.subject_value_unlabelled() : m.library_subject_unavailable());
+  const items = positions.map((index) => {
+    const member = members[index]!;
     const subject = member.subject;
     const occurrenceHref = memberReturnHref?.(member) ?? currentHref;
     // Render-only keys never create native occurrence identity for a filtered projection.
     const key = member.id ? `occurrence:${member.id}` : `display-only:${index}`;
-    const titleValue = subject?.label ? pageText(libraryTitleValue(subject.label), locale) : undefined;
-    const title = titleValue?.text || (subject ? m.subject_value_unlabelled() : m.library_subject_unavailable());
+    const titleValue = labels[index];
+    const title = titleAt(index);
     const occurrenceLabel = exactOccurrence ? title : m.library_member_occurrence({ title, position: index + 1 });
     const presentation = subject && listPresentations?.[subject.type];
     const sharedNote = exactOccurrence && subject && member.note?.trim() ? member.note : null;
@@ -299,19 +286,19 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   if (!visibleMemberCount && !missingOccurrence && !completedPositions.size) return null;
 
   return (
-    <section aria-label={m.library_collection_members()} data-slot="collection-reading-region" className="space-y-3">
+    <section
+      ref={region}
+      aria-label={m.library_collection_members()}
+      data-slot="collection-reading-region"
+      className="min-w-0 space-y-2"
+    >
       {completedPositions.size > 0 && viewerProjection?.state === 'current' ? (
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
+        <label className="flex min-h-10 w-fit cursor-pointer items-center gap-3 text-sm">
+          <Checkbox
             checked={hideFinished}
-            onChange={(event) => {
-              setFinishedFilter(
-                event.currentTarget.checked
-                  ? { pageKey, source: returnSource, rows: viewerProjection.rows }
-                  : undefined,
-              );
-              if (event.currentTarget.checked && completedPositions.has(selectedIndex)) setSelection(undefined);
+            onCheckedChange={(checked) => {
+              setFinishedFilter(checked ? { pageKey, source: returnSource, rows: viewerProjection.rows } : undefined);
+              if (checked && completedPositions.has(selectedIndex)) setSelection(undefined);
             }}
           />
           {m.library_collection_hide_finished_books()}
@@ -328,9 +315,20 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
         </p>
       ) : null}
       {visibleMemberCount && !exactOccurrence && positionScope ? (
-        <p data-slot="collection-reading-position-scope" className="text-sm text-muted-foreground">
-          {collectionPositionScopeMessage(positionScope)}
-        </p>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <p data-slot="collection-reading-position-scope" className="text-xs leading-relaxed text-muted-foreground">
+            {collectionPositionScopeMessage(positionScope)}
+          </p>
+          {visibleMemberCount > 1 && (
+            <CollectionMemberFinder
+              key={JSON.stringify([pageKey, layout, order, hideFinished, locale])}
+              items={positions.map((index) => ({ position: index + 1, title: titleAt(index) }))}
+              target={(index) =>
+                region.current?.querySelectorAll<HTMLElement>('[data-collection-occurrence-availability]')[index]
+              }
+            />
+          )}
+        </div>
       ) : null}
       {visibleMemberCount === 0 ? null : layout === 'grid' ? (
         <div

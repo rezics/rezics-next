@@ -47,8 +47,12 @@ unreadable destination does not change the recorded sale or guarantee a current 
 Back preserve the sales address/cursor; no private metadata or arbitrary return URL enters the public destination.
 The sale's `orderId` stays a sale reference and never becomes a buyer-only order link.
 
-Creator Offers and Royalty Statements remain adjacent navigation; inspection also prepares the ordinary statement
-list destination without a period or line claim. Statements have independent period and line
+The admitted reader places creator work in the [shared workspace menu](../shell/README.md#current-workspace-navigation).
+Use the current viewer's exposure for each destination. Offers requires `offer.list`, Sales requires
+`commerce_sale.list` and Statements requires `payout_statement.list`. The signed-in Studio link returns to
+`/studio` without carrying a private selection. An unconfirmed viewer, missing exposure or withdrawn page
+contributes no workspace. Inspection offers the ordinary statement list only with statement admission, without a
+period or line claim. Statements have independent period and line
 authority. No delivered relation associates a sale with a specific statement, and a paid purchase never proves
 creator payout. Commerce retains offer, sales, settlement and payout contracts; buyer entitlement and payment
 controls keep their existing owners. This visit introduces no new native method, statement join, financial engine,
@@ -130,3 +134,21 @@ exact identifiers remain inspectable without an additional read. Sale work/offer
 journey, using supplied targetSubjectId/offerId and each public destination's own admission; a sale reference never
 supplies a buyer-private order destination. Source and story delivery leave native, browser and promotion acceptance
 independent.
+
+## Creator workspace acceptance
+
+The [2026-12-12 reference review](../../../../ref/web/reference-structure.md) distinguishes the creator's
+decision in YouTube Studio from community-wide measurement. Here the creator returns to a specific offer, inspects
+a recorded purchase or reads a monthly statement. Use the same rail and phone menu for these tasks. A page of
+purchases cannot supply a creator-wide result.
+
+- With Sales alone, inspect a sale and return to Studio. Neither the menu nor inspection offers Statements.
+  With both grants, open the ordinary statement list. Repeat after withdrawal and confirm the selection and menu retire.
+- Search titles and narrow payment state beside the results. Keep work and offer reference filters in the disclosure.
+  Announce matching and received counts together with page scope. Compare different currencies, hide both selected
+  rows by filtering and clear the comparison without changing the native page. If filtering removed the inspection
+  opener, Close returns focus to the filter region.
+- From Offers, inspect a delisted namesake using the exact supplied ID and revision. Escape returns to its trigger.
+  New offer leads to the creator's existing Editions or publication. An admitted fixed Edition leads to the draft.
+  Leaving for Studio from an edited draft uses the same Stay or Leave decision as leaving for another offer.
+  Closing the phone menu or changing layout keeps the form mounted.

@@ -45,6 +45,19 @@ function DraftsPage({ prepareFixture }: { prepareFixture: PreparePageFixture }) 
 
 export const Inventory: Story = {
   render: () => <DraftsPage prepareFixture={inventoryFixture} />,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const list = await view.findByRole('list', { name: m.own_drafts_title() });
+    await expect(view.getByText(m.rw_drafts_queue_hint())).toBeVisible();
+    await expect(within(list).getByRole('button', { name: m.own_drafts_inspect() })).toHaveAccessibleDescription(
+      entry.title!,
+    );
+    await expect(within(list).getByRole('link', { name: m.own_drafts_open_studio() })).toHaveAttribute(
+      'href',
+      expect.stringContaining(entry.id),
+    );
+    await expect(view.queryByText(ownDraftStoryBody)).not.toBeInTheDocument();
+  },
 };
 
 export const Empty: Story = {
@@ -82,5 +95,40 @@ export const ViewerMismatch: Story = {
     ).not.toBeInTheDocument();
     await expect(canvas.queryByRole('button', { name: m.own_drafts_inspect() })).not.toBeInTheDocument();
     await expect(canvas.queryByText(ownDraftStoryBody)).not.toBeInTheDocument();
+  },
+};
+
+export const ResumeAndKeepWriting: Story = {
+  tags: ['interaction'],
+  render: () => <DraftsPage prepareFixture={inventoryFixture} />,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const overlay = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await view.findByRole('button', { name: m.own_drafts_inspect() }));
+    await userEvent.click(await view.findByRole('button', { name: m.own_drafts_use_server() }));
+    const editor = await view.findByRole('textbox', { name: m.own_drafts_body_heading() });
+    await expect(editor).toHaveTextContent(ownDraftStoryBody);
+    await userEvent.click(editor);
+    await userEvent.keyboard('{End}{Enter}I found the earlier translation in a second-hand bookshop.');
+    const inspect = view.getByRole('button', { name: m.thread_inspection_open() });
+    await waitFor(() => expect(view.getByRole('button', { name: m.thread_edit_save() })).toBeEnabled());
+    await userEvent.click(inspect);
+    const dialog = await overlay.findByRole('dialog', { name: m.thread_inspection_open() });
+    const reader = await within(dialog).findByRole('region', { name: m.thread_inspection_reader() });
+    await expect(reader).toHaveTextContent(m.own_drafts_server_source());
+    await expect(reader).toHaveTextContent('earlier translation');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(editor).toHaveFocus());
+    const back = view.getByRole('button', { name: m.own_drafts_return() });
+    await userEvent.click(back);
+    const exit = await overlay.findByRole('alertdialog', { name: m.thread_authoring_leave_title() });
+    await userEvent.click(within(exit).getByRole('button', { name: m.thread_authoring_stay() }));
+    await waitFor(() => expect(back).toHaveFocus());
+    await expect(editor).toHaveTextContent('earlier translation');
+    await expect(view.getByRole('button', { name: m.own_drafts_publish() })).toBeEnabled();
+    await userEvent.click(back);
+    await userEvent.click(await overlay.findByRole('button', { name: m.thread_authoring_leave() }));
+    await waitFor(() => expect(view.getByRole('button', { name: m.own_drafts_inspect() })).toHaveFocus());
+    await expect(view.queryByText(/earlier translation/)).not.toBeInTheDocument();
   },
 };

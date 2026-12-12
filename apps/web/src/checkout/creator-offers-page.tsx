@@ -1,3 +1,4 @@
+import { CreatorCommerceNavigation } from './creator-commerce-navigation';
 import { createContext, useContext, useId, useLayoutEffect, useRef, useState } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { CreatorOfferDraftNavigation, CreatorOfferDraftState } from './creator-offer-draft-navigation';
@@ -306,7 +307,7 @@ function OfferCommands({
         aria-label={m.creator_offer_controls_manage_offer({ title: observed.title })}
         aria-disabled={keepOpen}
         aria-describedby={keepOpen ? `${controlsId}-retained` : undefined}
-        className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+        className="h-auto min-h-10 max-w-full whitespace-normal text-start"
         onClick={() => {
           if (!keepOpen) setOpen((value) => !value);
         }}
@@ -338,7 +339,7 @@ function OfferCommands({
               event.preventDefault();
               void change('reprice');
             }}
-            className="space-y-4"
+            className="space-y-4 border-s-2 border-border ps-4"
           >
             <CreatorPriceField
               rule={rule}
@@ -387,9 +388,8 @@ function OfferCommands({
                 </Button>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="destructive"
                   disabled={!editable || frozen}
-
                   onClick={() => void change('delist')}
                 >
                   {m.creator_delist()}
@@ -400,13 +400,7 @@ function OfferCommands({
         )}
         {result && <p role={result.kind === 'saved' ? 'status' : 'alert'}>{creatorNotice(result.kind)}</p>}
         {(requiresReview || (result?.kind === 'saved' && !confirmed)) && confirmOffer && (
-          <Button
-            type="button"
-            variant="outline"
-
-            disabled={checking}
-            onClick={() => void refreshSaved(requiresReview)}
-          >
+          <Button type="button" variant="outline" disabled={checking} onClick={() => void refreshSaved(requiresReview)}>
             {checking
               ? m.creator_offers_preparing()
               : requiresReview
@@ -488,19 +482,17 @@ export function CreatorOffersPage({
   return (
     <CreatorOfferDraftNavigation>
       <CreatorOfferWorkspace>
-        <section
-          className="mx-auto max-w-5xl min-w-0 space-y-6 text-foreground"
-          aria-labelledby="creator-offers-heading"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-4">
+        <section className="min-w-0 space-y-5 text-foreground" aria-labelledby="creator-offers-heading">
+          {page.kind === 'ready' && <CreatorCommerceNavigation section="offers" locale={locale} sectionHref={href} />}
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <PageHeading id="creator-offers-heading">{m.creator_offers_heading()}</PageHeading>
             <div className="flex min-w-0 flex-wrap gap-2">
-              {data && (
-                <a href={`/${locale}/creator/offers/new`} className={buttonVariants({ variant: 'outline' })}>
+              {page.kind === 'ready' && data?.selling && (
+                <a href={`/${locale}/creator/offers/new`} className={buttonVariants()}>
                   {m.creator_new_offer()}
                 </a>
               )}
-              {page.kind !== 'preparing' &&
+              {page.kind === 'ready' &&
                 (onRefresh ? (
                   <Button variant="outline" onClick={onRefresh} disabled={refreshing}>
                     {m.creator_offers_refresh()}
@@ -512,7 +504,9 @@ export function CreatorOffersPage({
                 ))}
             </div>
           </div>
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.creator_offers_intro()}</p>
+          {page.kind === 'ready' && (
+            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.creator_offers_intro()}</p>
+          )}
           {page.kind !== 'ready' ? (
             <CreatorOfferWorkspacePanel role={page.kind === 'preparing' ? 'status' : 'alert'} className="space-y-3">
               <p>{notice}</p>
@@ -524,129 +518,150 @@ export function CreatorOffersPage({
             </CreatorOfferWorkspacePanel>
           ) : (
             <>
-              {offers.length === 0 ? (
-                <CreatorOfferWorkspacePanel role="status" className="space-y-2">
-                  <p className="font-medium">{cursor ? m.creator_offers_page_empty() : m.creator_offers_empty()}</p>
-                  <p className="text-sm text-muted-foreground">{m.creator_offers_empty_hint()}</p>
-                </CreatorOfferWorkspacePanel>
-              ) : (
-                <OfferJourney.Provider
-                  value={{ retain, release, confirmOffer: onConfirm, registerManagement: reading.registerManagement }}
-                >
-                  <CreatorOfferWorkspacePanel className="space-y-3">
-                    <ul className="min-w-0 space-y-3">
-                      {offers.map((offer) => (
-                        <ContentItem
-                          key={offer.id}
-                          data-offer-state={offer.state}
-                          title={offer.title}
-                          headingLevel={2}
-                          {...(offer.state === 'active' &&
-                          offerPageAvailable &&
-                          page.offers.some((current) => current.id === offer.id && current.state === 'active')
-                            ? { href: `/${locale}/offers/${offer.id}` }
-                            : {})}
-                          className="p-3 sm:[&>div]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] [&_h2]:line-clamp-3 [&_h2]:break-words [&_h2]:[overflow-wrap:anywhere]"
-                          metadata={
-                            <div className="min-w-0 space-y-2">
-                              <p className="font-serif text-lg tabular-nums">
-                                {formatMinorAmount(
-                                  locale,
-                                  offer.currency,
-                                  offer.unitAmountMinor,
-                                  recordedMoneyUnit(offer),
-                                ) ?? m.creator_offers_amount_unavailable()}{' '}
-                              </p>
-                              <p>
-                                {recordedTaxBehavior(offer) === 'exclusive'
-                                  ? m.commerce_before_tax()
-                                  : m.commerce_tax_unknown()}
-                              </p>
-                              <p className="leading-relaxed">
-                                {offer.contentEdition === null
-                                  ? m.creator_offers_unknown()
-                                  : m.creator_offers_captured()}
-                              </p>
-                            </div>
-                          }
-                          state={
-                            <p className="text-sm font-medium">
-                              {offer.state === 'active' ? m.creator_offers_active() : m.creator_offers_delisted()}
-                            </p>
-                          }
-                          preview={<CreatorOfferRowOverview offer={offer} />}
-                          actions={
-                            <div className="min-w-0 max-w-sm space-y-2">
-                              <CreatorOfferWorkspaceDisclosure title={m.commerce_full_title()}>
-                                <p className="break-words text-sm [overflow-wrap:anywhere]">{offer.title}</p>
-                              </CreatorOfferWorkspaceDisclosure>
-                              <CreatorOfferWorkspaceDisclosure title={m.creator_offers_technical_details()}>
-                                <dl className="space-y-2 py-2 text-sm">
-                                  <div>
-                                    <dt className="font-medium">{m.creator_offers_offer_id()}</dt>
-                                    <dd className="break-all">
-                                      <code>{offer.id}</code>
-                                    </dd>
-                                  </div>
-                                  <div>
-                                    <dt className="font-medium">{m.creator_offers_offer_revision()}</dt>
-                                    <dd>
-                                      <code>{offer.revision}</code>
-                                    </dd>
-                                  </div>
-                                  {offer.contentEdition !== null && (
-                                    <div>
-                                      <dt className="font-medium">{m.creator_offers_edition_locator()}</dt>
-                                      <dd className="break-all">
-                                        <code>{`${offer.contentEdition.benefit.resource.route}/${offer.contentEdition.benefit.resource.id}`}</code>
-                                      </dd>
-                                    </div>
+              <div
+                className={
+                  reading.observed
+                    ? 'grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'
+                    : 'min-w-0'
+                }
+              >
+                <div className="min-w-0">
+                  {offers.length === 0 ? (
+                    <CreatorOfferWorkspacePanel role="status" className="space-y-2">
+                      <p className="font-medium">
+                        {cursor || page.next ? m.creator_offers_page_empty() : m.creator_offers_empty()}
+                      </p>
+                      <p className="text-sm text-muted-foreground">{m.creator_offers_empty_hint()}</p>
+                    </CreatorOfferWorkspacePanel>
+                  ) : (
+                    <OfferJourney.Provider
+                      value={{
+                        retain,
+                        release,
+                        confirmOffer: onConfirm,
+                        registerManagement: reading.registerManagement,
+                      }}
+                    >
+                      <CreatorOfferWorkspacePanel className="space-y-3">
+                        <ul className="min-w-0 divide-y divide-border border-y">
+                          {offers.map((offer) => (
+                            <ContentItem
+                              key={offer.id}
+                              data-offer-state={offer.state}
+                              title={offer.title}
+                              headingLevel={2}
+                              {...(offer.state === 'active' &&
+                              offerPageAvailable &&
+                              page.offers.some((current) => current.id === offer.id && current.state === 'active')
+                                ? { href: `/${locale}/offers/${offer.id}` }
+                                : {})}
+                              forceOverlay={reading.selected(offer)}
+                              className="py-5 [&_h2]:line-clamp-3 [&_h2]:wrap-anywhere"
+                              context={m.creator_inspect_row_basis({ revision: offer.revision })}
+                              metadata={
+                                <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+                                  <p className="text-base font-semibold text-foreground tabular-nums">
+                                    {formatMinorAmount(
+                                      locale,
+                                      offer.currency,
+                                      offer.unitAmountMinor,
+                                      recordedMoneyUnit(offer),
+                                    ) ?? m.creator_offers_amount_unavailable()}{' '}
+                                  </p>
+                                  <p>
+                                    {recordedTaxBehavior(offer) === 'exclusive'
+                                      ? m.commerce_before_tax()
+                                      : m.commerce_tax_unknown()}
+                                  </p>
+                                  <p className="basis-full leading-relaxed">
+                                    {offer.contentEdition === null
+                                      ? m.creator_offers_unknown()
+                                      : m.creator_offers_captured()}
+                                  </p>
+                                </div>
+                              }
+                              state={
+                                <p className="text-sm font-medium">
+                                  {offer.state === 'active' ? m.creator_offers_active() : m.creator_offers_delisted()}
+                                </p>
+                              }
+                              preview={<CreatorOfferRowOverview offer={offer} />}
+                              actions={
+                                <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 [&_details[open]]:basis-full">
+                                  <CreatorOfferWorkspaceDisclosure title={m.commerce_full_title()}>
+                                    <p className="break-words text-sm [overflow-wrap:anywhere]">{offer.title}</p>
+                                  </CreatorOfferWorkspaceDisclosure>
+                                  <CreatorOfferWorkspaceDisclosure title={m.creator_offers_technical_details()}>
+                                    <dl className="space-y-2 py-2 text-sm">
+                                      <div>
+                                        <dt className="font-medium">{m.creator_offers_offer_id()}</dt>
+                                        <dd className="break-all">
+                                          <code>{offer.id}</code>
+                                        </dd>
+                                      </div>
+                                      <div>
+                                        <dt className="font-medium">{m.creator_offers_offer_revision()}</dt>
+                                        <dd>
+                                          <code>{offer.revision}</code>
+                                        </dd>
+                                      </div>
+                                      {offer.contentEdition !== null && (
+                                        <div>
+                                          <dt className="font-medium">{m.creator_offers_edition_locator()}</dt>
+                                          <dd className="break-all">
+                                            <code>{`${offer.contentEdition.benefit.resource.route}/${offer.contentEdition.benefit.resource.id}`}</code>
+                                          </dd>
+                                        </div>
+                                      )}
+                                    </dl>
+                                  </CreatorOfferWorkspaceDisclosure>
+                                  <CreatorOfferInspectionTrigger offer={offer} reading={reading} />
+                                  {retained[offer.id] && (
+                                    <RetainedOfferObservation
+                                      observed={offer}
+                                      received={page.offers.find((current) => current.id === offer.id)}
+                                      locale={locale}
+                                    />
                                   )}
-                                </dl>
-                              </CreatorOfferWorkspaceDisclosure>
-                              <CreatorOfferInspectionTrigger offer={offer} reading={reading} />
-                              {retained[offer.id] && (
-                                <RetainedOfferObservation
-                                  observed={offer}
-                                  received={page.offers.find((current) => current.id === offer.id)}
-                                  locale={locale}
-                                />
-                              )}
-                            </div>
-                          }
-                          trailing={
-                            data && (
-                              <div className="w-full min-w-0 max-w-sm">
-                                <OwnedOfferControls offer={offer} data={data} locale={locale} guard={guard} />
-                              </div>
-                            )
-                          }
-                        />
-                      ))}
-                    </ul>
-                  </CreatorOfferWorkspacePanel>
-                </OfferJourney.Provider>
+                                </div>
+                              }
+                              trailing={
+                                data && (
+                                  <div className="w-full min-w-0">
+                                    <OwnedOfferControls offer={offer} data={data} locale={locale} guard={guard} />
+                                  </div>
+                                )
+                              }
+                            />
+                          ))}
+                        </ul>
+                      </CreatorOfferWorkspacePanel>
+                    </OfferJourney.Provider>
+                  )}
+                </div>
+                <CreatorOfferInspection
+                  reading={reading}
+                  locale={locale}
+                  restartHref={creatorOffersHref(locale)}
+                  retained={reading.observed ? retained[reading.observed.id] : undefined}
+                  managementAvailable={!!data}
+                  offerPageAvailable={offerPageAvailable}
+                />
+              </div>
+              {(cursor || page.next) && (
+                <nav aria-label={m.creator_offers_pagination({}, messageOptions)} className="flex flex-wrap gap-3">
+                  {cursor && (
+                    <a href={creatorOffersHref(locale)} className={buttonVariants({ variant: 'outline' })}>
+                      {m.creator_offers_restart({}, messageOptions)}
+                    </a>
+                  )}
+                  {page.next && (
+                    <a href={creatorOffersHref(locale, page.next)} className={buttonVariants({ variant: 'outline' })}>
+                      {m.creator_offers_next({}, messageOptions)}
+                    </a>
+                  )}
+                </nav>
               )}
-              <CreatorOfferInspection
-                reading={reading}
-                locale={locale}
-                restartHref={creatorOffersHref(locale)}
-                retained={reading.observed ? retained[reading.observed.id] : undefined}
-                managementAvailable={!!data}
-                offerPageAvailable={offerPageAvailable}
-              />
-              <nav aria-label={m.creator_offers_pagination({}, messageOptions)} className="flex flex-wrap gap-3">
-                {cursor && (
-                  <a href={creatorOffersHref(locale)} className={buttonVariants({ variant: 'outline' })}>
-                    {m.creator_offers_restart({}, messageOptions)}
-                  </a>
-                )}
-                {page.next && (
-                  <a href={creatorOffersHref(locale, page.next)} className={buttonVariants({ variant: 'outline' })}>
-                    {m.creator_offers_next({}, messageOptions)}
-                  </a>
-                )}
-              </nav>
             </>
           )}
         </section>

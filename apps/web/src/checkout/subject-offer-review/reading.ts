@@ -165,10 +165,8 @@ export function useSubjectOfferReading({
     clear() {
       if (!current()) return;
       const state = live.current.selection;
-      const trigger =
-        state.mode?.kind === 'inspect'
-          ? state.mode.operand.trigger
-          : (state.mode?.trigger ?? state.operands[0]?.trigger);
+      // Clearing removes the comparison controls. Return to a row that stays mounted.
+      const trigger = state.operands[0]?.trigger;
       commit({ ...state, mode: null, operands: [] });
       connected(trigger);
     },
