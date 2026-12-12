@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 import { chromium, type Browser, type Page } from 'playwright';
 
+import { chooseBrowserSelect } from './support/browser-select';
 import { startDevServer } from './support/dev-server';
 const timeout = 300_000;
 const clientId = 'rezics-website';
@@ -45,6 +46,7 @@ const json = (body: unknown, status = 200, problem = false) =>
   });
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
+const logNote = 'A quiet chapter.\n\n  ' + 'unbroken'.repeat(55);
 const stamp = '2026-04-02T15:04:05.000Z';
 const subjectId = id(1);
 const subject = { id: subjectId, label: 'Night watch', type: 'book', types: ['schema:Book'] };
@@ -522,7 +524,7 @@ const fake = Bun.serve({
             sessionState: 'active',
             startedAt: stamp,
             completedAt: null,
-            note: 'A quiet chapter.',
+            note: logNote,
             publishedAt: stamp,
             subject: { ...subject, cover },
             account: { handle: 'mira', displayName: 'Mira Okabe' },
@@ -688,6 +690,7 @@ async function open(
   path: string,
   javaScriptEnabled = true,
   waitUntil: 'domcontentloaded' | 'networkidle' = 'networkidle',
+  hasTouch = false,
 ): Promise<{ page: Page; access: string }> {
   person ??= signIn(path);
   const auth = await person;
@@ -696,6 +699,7 @@ async function open(
   const context = await browser.newContext({
     viewport: { width: 1280, height: 860 },
     reducedMotion: 'reduce',
+    hasTouch,
     javaScriptEnabled,
   });
   await context.addCookies([
@@ -757,7 +761,7 @@ test(
     try {
       const rows = main(page).locator('ol > li');
       expect(await rows.count()).toBe(5);
-      const row = rows.first();
+      const row = rows.filter({ has: page.locator('a[href$="/library/progress/' + id(20) + '"]') });
       expect(await row.locator('[data-slot="cover"]').count()).toBe(1);
       expect(await row.innerText()).toContain('Book');
       expect(await row.getByText('Active', { exact: true }).count()).toBe(1);
@@ -766,7 +770,6 @@ test(
       expect(await row.getByRole('link').count()).toBe(1);
       expect(await row.getByRole('link').getAttribute('href')).toContain(`/library/progress/${id(20)}`);
       expect(await row.getByRole('link').innerText()).toContain('Night watch');
-      expect(await row.locator('.work-title').count()).toBe(0);
       const start = main(page).locator('[data-progress-start] > summary');
       expect(await start.innerText()).toBe('Start tracking');
       expect(
@@ -840,7 +843,7 @@ test(
       await main(page).locator('[data-progress-start] > summary').press('Enter');
       await main(page).getByRole('radio', { name: 'Amount', exact: true }).check();
       const unit = main(page).getByRole('combobox', { name: 'Unit', exact: true });
-      await unit.selectOption('chapter');
+      await chooseBrowserSelect(unit, 'Chapter');
       await main(page).getByRole('textbox', { name: 'Total', exact: true }).fill('240');
       await main(page).getByRole('button', { name: 'Start', exact: true }).click();
       await page.waitForURL(new RegExp(`/library/progress/${id(80)}`));
@@ -858,12 +861,54 @@ test(
 );
 
 test(
+  'touch can reach the session menu without following the row, and pagination has room for a fingertip',
+  async () => {
+    layoutSeed();
+    const path = '/en/library/progress?subjectId=' + subjectId;
+    const { page } = await open(path, true, 'networkidle', true);
+    try {
+      expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+      const menu = main(page)
+        .locator('li')
+        .filter({ has: page.locator('a[href$="/library/progress/' + id(20) + '"]') })
+        .getByRole('button', { name: 'More actions' });
+      const refresh = main(page).getByRole('button', { name: 'Refresh', exact: true });
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 860 });
+        for (const control of [refresh, menu]) {
+          await control.scrollIntoViewIfNeeded();
+          const reachable = await control.evaluate((node) => {
+            const box = node.getBoundingClientRect();
+            const x = box.x + box.width / 2;
+            const y = box.y + box.height / 2;
+            return [-21, 21].every(
+              (offset) =>
+                node.contains(document.elementFromPoint(x, y + offset)) &&
+                node.contains(document.elementFromPoint(x + offset, y)),
+            );
+          });
+          expect(reachable).toBe(true);
+        }
+      }
+      const box = (await menu.boundingBox())!;
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2 - 21);
+      const sheet = page.getByRole('dialog', { name: 'More actions' });
+      await sheet.getByText('Open subject page', { exact: true }).waitFor();
+      expect(new URL(page.url()).pathname).toBe('/en/library/progress');
+    } finally {
+      await page.context().close();
+    }
+  },
+  timeout,
+);
+
+test(
   'progress row and session Work titles use the interface font',
   async () => {
     layoutSeed();
     const { page: indexPage } = await open(`/en/library/progress?subjectId=${subjectId}`);
     try {
-      const rowTitle = main(indexPage).locator('ol > li').first().getByRole('link');
+      const rowTitle = main(indexPage).locator('a[href$="/library/progress/' + id(20) + '"]');
       const rowFont = await rowTitle.evaluate((element) => getComputedStyle(element).fontFamily);
       const interfaceFont = await indexPage.locator('body').evaluate((element) => getComputedStyle(element).fontFamily);
       const titleFont = await indexPage.evaluate(() =>
@@ -877,7 +922,7 @@ test(
 
     const { page: sessionPage } = await open(`/en/library/progress/${id(20)}`);
     try {
-      const headingTitle = main(sessionPage).locator('article > header p.text-2xl');
+      const headingTitle = main(sessionPage).getByRole('link', { name: 'Night watch', exact: true });
       const headingFont = await headingTitle.evaluate((element) => getComputedStyle(element).fontFamily);
       const interfaceFont = await sessionPage
         .locator('body')
@@ -896,17 +941,11 @@ test(
 
 test('Unit and Total share the same field geometry at phone and desktop widths', async () => {
   layoutSeed();
-  const serverRendered = await open(`/en/library/progress?subjectId=${subjectId}`, false, 'domcontentloaded');
-  try {
-    expect(await serverRendered.page.locator('select[name="unit"]').count()).toBe(1);
-  } finally {
-    await serverRendered.page.context().close();
-  }
   const { page } = await open(`/en/library/progress?subjectId=${subjectId}`, true, 'domcontentloaded');
   try {
     await main(page).locator('[data-progress-start] > summary').click();
     const unit = main(page).getByRole('combobox', { name: 'Unit', exact: true });
-    expect(await main(page).locator('select[name="unit"]').count()).toBe(1);
+    expect(await unit.innerText()).toContain('Page');
     for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 860 });
       const geometry = await page.evaluate(() => {
@@ -923,7 +962,6 @@ test('Unit and Total share the same field geometry at phone and desktop widths',
       });
       expect(geometry.unit).toEqual(geometry.total);
       expect(geometry.unitLabel.top).toBe(geometry.totalLabel.top);
-      expect(await unit.count()).toBe(1);
     }
   } finally {
     await page.context().close();
@@ -937,8 +975,8 @@ test('the progress form stays closed after hydration when viewer exposure omits 
   const { page } = await open(`/en/library/progress?subjectId=${subjectId}`);
   try {
     expect(viewerExposureReads).toBeGreaterThan(readsBefore);
-    await page.waitForFunction(() => !document.querySelector('select[name="unit"]'));
-    expect(await main(page).locator('select[name="unit"]').count()).toBe(0);
+    await main(page).locator('[data-progress-start]').waitFor({ state: 'hidden' });
+    expect(await main(page).getByRole('button', { name: 'Start', exact: true }).count()).toBe(0);
   } finally {
     viewerExposureGroups = ['reading_progress'];
     await page.context().close();
@@ -946,7 +984,7 @@ test('the progress form stays closed after hydration when viewer exposure omits 
 });
 
 test(
-  "the session page shows the subject's cover from the page's reads, its state and progress in one header, change history entries with their relative time and the locator and position as separate labelled parts, an empty section as a muted line with the same spacing as the others, and log authors as the name and @handle",
+  'session history separates locator and position, and the credited log opens once with an expandable note',
   async () => {
     layoutSeed();
     const { page } = await open(`/en/library/progress/${id(20)}`);
@@ -960,7 +998,6 @@ test(
         expect(await main(page).getByRole('heading', { level: 2, name, exact: true }).count()).toBe(1);
       }
       expect(await main(page).locator('summary #publish-log-heading').textContent()).toBe('Publish a reading log');
-      expect(await header.locator('p.text-2xl').getAttribute('class')).not.toContain('work-title');
       expect(await main(page).getByRole('button', { name: 'Update progress', exact: true }).count()).toBe(1);
       const changes = main(page).getByRole('region', { name: 'Change history', exact: true });
       expect(await changes.locator('time').getAttribute('datetime')).toBe(stamp);
@@ -969,7 +1006,6 @@ test(
       expect(await changes.locator('dd').allTextContents()).toEqual(['Part 2, chapter 14', '42']);
       expect(await main(page).getByRole('textbox', { name: 'Locator', exact: true }).count()).toBe(0);
       const empty = main(page).getByRole('region', { name: 'Completed units', exact: true });
-      expect(await empty.locator('p').getAttribute('class')).toContain('text-muted-foreground');
       expect(await empty.innerText()).toContain('No units have been completed yet.');
       expect(await empty.innerText()).not.toContain('No progress sessions');
       const gap = await empty.evaluate(
@@ -977,23 +1013,24 @@ test(
       );
       expect(gap).toBeGreaterThanOrEqual(16);
       expect(await main(page).evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-      expect(await main(page).getByText('Mira Okabe', { exact: true }).count()).toBe(1);
-      expect(await main(page).getByText('@mira', { exact: true }).getAttribute('class')).toContain(
-        'text-muted-foreground',
-      );
-      const published = main(page).getByRole('region', { name: 'Published logs', exact: true }).locator('ol > li');
-      const log = published.first();
-      const byline = log.locator('p').first();
-      expect(await byline.evaluate((el) => getComputedStyle(el).display)).toBe('flex');
-      expect(await byline.evaluate((el) => getComputedStyle(el).flexWrap)).toBe('nowrap');
-      expect(await byline.locator('time').count()).toBe(1);
+      const published = main(page).getByRole('region', { name: 'Published logs', exact: true });
+      const log = published.getByRole('listitem');
+      const author = 'Mira Okabe @mira';
+      const title = log.getByRole('heading', { name: author, exact: true });
+      const titleBox = await title.boundingBox();
+      expect(titleBox!.height).toBeGreaterThan(1);
+      expect(await log.locator('time').getAttribute('datetime')).toBe(stamp);
       expect(await log.locator('[data-slot="cover"]').count()).toBe(0);
       expect(await log.getByText('Night watch', { exact: true }).count()).toBe(0);
-      expect(await log.innerText()).toContain('A quiet chapter.');
-      const readLinks = log.getByRole('link', { name: 'Read log', exact: true });
-      expect(await readLinks.count()).toBe(2);
-      expect(await readLinks.nth(0).getAttribute('href')).toContain('/en/logs/');
-      expect(await readLinks.nth(1).getAttribute('href')).toContain('/en/logs/');
+      const link = log.getByRole('link');
+      expect(await link.getAttribute('href')).toBe('/en/logs/' + id(700));
+      const note = log.getByText('A quiet chapter.');
+      expect(await note.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+      await log.getByRole('button', { name: 'Read full note' }).click();
+      expect(await note.innerText()).toBe(logNote);
+      expect(await note.evaluate((el) => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth)).toBe(
+        true,
+      );
       await main(page).getByRole('button', { name: 'Update progress', exact: true }).click();
       expect(await page.getByRole('heading', { name: 'Update progress', exact: true }).count()).toBe(1);
       expect(await page.getByRole('textbox', { name: 'Locator', exact: true }).inputValue()).toBe('Part 2, chapter 14');
@@ -1053,7 +1090,8 @@ test(
           if (path.includes('?')) {
             await main(plain).locator('[data-progress-start] > summary').press('Enter');
             expect(await main(plain).getByRole('combobox', { name: 'Subject', exact: true }).count()).toBe(1);
-            expect(await main(plain).locator('select[name="unit"]').count()).toBe(1);
+            const unit = main(plain).getByRole('combobox', { name: 'Unit', exact: true });
+            expect(await unit.innerText()).toContain('Page');
           } else
             expect(
               await main(plain).getByRole('region', { name: 'Change history', exact: true }).locator('time').count(),

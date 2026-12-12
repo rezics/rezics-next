@@ -169,11 +169,8 @@ test('disclosed Subject navigation survives read-only active and completed rows;
     operations.clear();
     for (const state of ['active', 'completed'] as const) {
       await render(state);
-      expect(host.querySelector('[data-content-item-primary]')).toBeNull();
+      expect(host.querySelector('a[href*="/library/progress/"]')).toBeNull();
       expect(menu()).not.toBeNull();
-      expect(menu()!.classList.contains('size-6')).toBe(true);
-      expect(menu()!.classList.contains('max-md:hitbox-[11px]')).toBe(true);
-      expect(menu()!.classList.contains('pointer-coarse:hitbox-[11px]')).toBe(true);
       await open();
       const destination = within(document.body).getByRole('menuitem', { name: m.library_progress_open_subject() });
       expect(destination.getAttribute('href')).toBe(subjectHref({ id: subject.id, label: subject.label }, 'en').href);

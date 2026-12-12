@@ -637,10 +637,11 @@ test('mounted visit refreshes pristine props and preserves a later field edit th
 
     await click(m.library_progress_measures_refresh());
     const volumeInput = inputs()[1]!;
-    const propsKey = Object.keys(volumeInput).find((key) => key.startsWith('__reactProps$'))!;
-    await act(async () =>
-      Reflect.get(volumeInput, propsKey).onChange({ target: { value: '7' }, currentTarget: { value: '7' } }),
-    );
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(volumeInput, '7');
+      volumeInput.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    expect(volumeInput.value).toBe('7');
     await act(async () => {
       finishRefresh({ signedIn: true, idempotencyKey: 'read', session: saved(5, '12', '1') });
     });

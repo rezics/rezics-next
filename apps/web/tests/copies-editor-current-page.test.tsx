@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
+import { chooseSelect, selectOptions } from './support/select';
 import { waitFor, within } from '@testing-library/dom';
 import { dirname } from 'node:path';
 import { act, createContext, useContext, useLayoutEffect, type ComponentProps, type ReactNode } from 'react';
@@ -329,8 +330,6 @@ function field(label: string) {
 }
 
 test('switching copy kind replaces status choices and submits the new pair once', async () => {
-  const { userEvent } = await import('storybook/test');
-  const user = userEvent.setup({ document });
   const page = pageOf();
   page.profile = {
     kinds: [
@@ -350,17 +349,15 @@ test('switching copy kind replaces status choices and submits the new pair once'
   const ui = within(form());
   const status = ui.getByRole('combobox', { name: m.library_copy_status() });
   expect(status.textContent).toContain('On shelf');
-  const choose = async (trigger: HTMLElement, choice: string, options: string[]) => {
-    await act(async () => user.click(trigger));
-    const menu = within(document.body);
-    expect((await menu.findAllByRole('option')).map((option) => option.textContent)).toEqual(options);
-    await act(async () => user.click(menu.getByRole('option', { name: choice })));
-  };
-  await choose(status, 'On loan', ['On shelf', 'On loan']);
-  await choose(ui.getByRole('combobox', { name: m.library_copy_kind() }), 'Digital', ['Print', 'Digital']);
+  const options = async (trigger: HTMLElement) => (await selectOptions(trigger)).map((item) => item.textContent);
+  expect(await options(status)).toEqual(['On shelf', 'On loan']);
+  await chooseSelect(status, 'On loan');
+  const kind = ui.getByRole('combobox', { name: m.library_copy_kind() });
+  expect(await options(kind)).toEqual(['Print', 'Digital']);
+  await chooseSelect(kind, 'Digital');
   const next = ui.getByRole('combobox', { name: m.library_copy_status() });
   expect(next.textContent).toContain('Available');
-  await choose(next, 'Available', ['Available']);
+  expect(await options(next)).toEqual(['Available']);
   await click(m.library_copy_add_submit(), form());
   expect(calls.create).toHaveLength(1);
   expect(latest('create').input).toMatchObject({

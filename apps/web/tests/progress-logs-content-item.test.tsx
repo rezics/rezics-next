@@ -117,7 +117,6 @@ test('Published progress log items preserve immutable supplied snapshots and adm
     const primary = within(rows[0]!).getByRole('link', { name: author });
     expect(primary.getAttribute('href')).toBe(`/en/logs/${encodeURIComponent(first.id)}`);
     expect(primary.getAttribute('aria-labelledby')).toBe(heading.id);
-    expect(heading.closest('[aria-hidden="true"], .sr-only')).toBeNull();
     expect(rows[0]!.querySelectorAll('a')).toHaveLength(1);
     expect(rows[0]!.querySelector('[data-content-item-slot="preview"] p')?.textContent).toBe(first.note);
     const fallback = within(rows[1]!).getByRole('heading', { level: 3, name: m.thread_author_deleted() });
@@ -126,7 +125,6 @@ test('Published progress log items preserve immutable supplied snapshots and adm
     );
     const note = rows[1]!.querySelector('[data-content-item-slot="preview"] p')!;
     expect(note.textContent).toBe(deleted.note);
-    expect(note.classList.contains('whitespace-pre-wrap')).toBe(true);
     for (const [index, log] of [first, deleted].entries()) {
       const time = rows[index]!.querySelector('time')!;
       expect(time.getAttribute('datetime')).toBe(log.publishedAt);
@@ -137,11 +135,11 @@ test('Published progress log items preserve immutable supplied snapshots and adm
     const more = within(region).getByRole('link', { name: m.library_logs_more() });
     const continuation = new URL(more.getAttribute('href')!, window.location.origin);
     expect(continuation.pathname).toBe(`/en/library/progress/${profileSession.id}`);
-    expect([...continuation.searchParams]).toEqual([
-      ['logs', next],
-      ['changes', search.changes],
-      ['units', search.units],
-    ]);
+    expect(Object.fromEntries(continuation.searchParams)).toEqual({
+      logs: next,
+      changes: search.changes,
+      units: search.units,
+    });
 
     await act(async () => show({ ...page, logs: [deleted, first] }));
     expect(region.querySelectorAll('ol > li')[0]).toBe(rows[1]);
