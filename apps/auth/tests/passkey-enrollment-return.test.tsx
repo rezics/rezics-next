@@ -155,7 +155,7 @@ test('pagehide after registration dispatch restores an unknown review without pu
     ),
   );
   expect(host.textContent).not.toContain('Late key');
-  expect(host.textContent).not.toContain(m.auth_security_passkey_added());
+  expect(host.textContent).not.toContain(m.auth_security_passkey_history_acknowledged());
 
   await flush(() => button(host, m.auth_security_passkey_check_current())!.click());
   expect(reviewedAccounts).toEqual([initial.kind === 'ready' ? initial.accountId : '']);
@@ -177,7 +177,7 @@ test('pagehide after registration dispatch restores an unknown review without pu
   );
   expect(host.textContent).toContain(m.auth_security_inventory_truncated());
   expect(host.textContent).toContain(m.auth_security_passkey_registration_reviewed());
-  expect(host.textContent).not.toContain(m.auth_security_passkey_added());
+  expect(host.textContent).not.toContain(m.auth_security_passkey_history_acknowledged());
   expect(host.querySelector('[data-passkey-enrollment-history]')?.textContent).toContain(
     m.auth_security_passkey_history_unknown(),
   );
