@@ -71,9 +71,12 @@ The same model works across fields. Two recordings of one composition can credit
 
 ## Reading and publishing
 
-An author starts *Night Train* in Studio, saves a private chapter and chooses which revision goes in
-the outline. They can publish the book without opening a discussion. When they correct a paragraph,
-readers keep seeing the published text until the author selects and releases the correction.
+An author starts *Night Train* in Studio. They publish a short introduction while the first chapter is
+still a private draft. Readers can already open the introduction from a shared link. The author can
+link a character entry or start a discussion later. Neither is required to publish the book.
+
+The author chooses which saved chapter goes in the outline and releases it. When they correct a
+paragraph, readers keep seeing the published text until the author selects and releases the correction.
 
 The author can also include a Post from the workshop. Its author keeps control over that text. Withdrawing
 permission for a private Post hides it even in an older release. The original chapters remain readable.

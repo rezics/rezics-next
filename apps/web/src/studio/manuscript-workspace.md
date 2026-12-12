@@ -25,13 +25,49 @@ update just the selected occurrence after a fresh document check against the rev
 write against the observed outline revision. The return to the outline reads the current owner and outline page.
 A stale draft or outline requires a new review. Copy any unsaved text before discarding it.
 
+## Reuse an earlier version
+
+Open **Version history** and choose **Inspect version**. You can inspect a version while editing. To reuse it,
+finish any uploads and save your current edits first, or discard them through **Close editor** and reopen the
+document. A published opening must be withdrawn before it can be edited.
+
+Compare **Current saved draft** and **Selected version**, then choose **Copy into working draft**. Studio checks
+the exact version and its private images again. The title, text, licence and Subject references become unsaved
+changes in the same document. A changed draft or unavailable source prevents the copy.
+
+Review the working copy and choose **Save draft** to create a new revision. Save still requires the current
+saved revision you started from. Copying and saving leave the outline, visibility and releases unchanged.
+
 ## Opening visibility and publication
 
-**Book opening** edits the title, opening text, licence and Subject references. **Review visibility** shows the
-saved version and explains the effect of the choice. Publishing the opening can restore access to previously
-eligible releases. To change a published opening, withdraw it first. This suspends public access while retaining
-the draft and releases. Each confirmed visibility decision advances the opening revision. Reopen the Book after
+**Book opening** edits the title, opening text, licence and optional Subject references.
+**Review visibility** shows the saved version and explains the effect of the choice. You can publish
+the opening before releasing a single chapter. In **My Books**, open the published introduction in
+the [public reader](../books/reader/README.md#book-opening) and share that address. Readers can follow
+the references they have permission to see. Private chapter drafts stay in Studio.
+
+To change a published opening, withdraw it first. This suspends public access to the opening and chapters
+while retaining the draft and releases. Each confirmed visibility decision advances the opening revision.
+Publishing the opening again can restore access to previously eligible releases. Reopen the Book after
 changing visibility to continue with Studio’s separate chapter release review.
+
+## Permanent erasure
+
+Withdrawal lets you publish again. Erasure permanently removes access to the source and starts
+background cleanup. For a single placement, remove the entry from the outline instead.
+
+- Open **Book opening** to review erasure of the whole Book. This includes unplaced chapters,
+  private drafts and version histories. Readers lose access to all releases. Reused Posts stay with
+  their authors.
+- Open a document from **Chapter drafts** to review erasure of that chapter. Every placement,
+  translation and release using any of its versions loses access to that text. Other chapters keep
+  their own identities.
+
+Finish edits and uploads first. Choose the erasure review link, check the Book, document and current
+version, then acknowledge the consequences and confirm. Opening a review link or refreshing it
+cannot erase anything. A changed document requires a fresh review. If the result is unknown,
+stay on the review page and retry the same request to recover its receipt. A missing document
+does not confirm erasure. [Erasure and recovery](../../../../services/kernel/src/content/manuscript-protection.md#erasure-and-recovery)
 
 ## Recovery and private access
 

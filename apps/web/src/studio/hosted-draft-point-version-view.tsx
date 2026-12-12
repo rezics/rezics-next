@@ -6,6 +6,25 @@ import { releaseSelectionCopy } from './hosted-release-selection-copy';
 import { useManuscriptImages } from './manuscript-editor-media';
 import type { PointManuscript, PointVersion } from './hosted-draft-point-version';
 
+export function HostedPointOccurrence({ item, locale }: { item: EditableHostedChapter['item']; locale: Locale }) {
+  const options = { locale };
+  return (
+    <>
+      <dt>{m.studio_draft_point_occurrence({}, options)}</dt>
+      <dd>
+        <bdi className="block">{item.occurrenceId}</bdi>
+        <bdi>{item.title}</bdi>
+        <span className="studio-help block">
+          {m.studio_draft_point_position({ position: new Intl.NumberFormat(locale).format(item.position) }, options)}
+          {' · '}
+          {m.studio_draft_point_parent({}, options)}:{' '}
+          <bdi>{item.parentId ?? m.studio_draft_point_root({}, options)}</bdi>
+        </span>
+      </dd>
+    </>
+  );
+}
+
 export function HostedPointPin({ item, locale }: { item: EditableHostedChapter['item']; locale: Locale }) {
   const copy = releaseSelectionCopy[locale];
   const { target, selectedLanguage } = item;

@@ -475,7 +475,7 @@ export async function openHostedStudio(
         },
         port,
         bookPort: book,
-        ...(selected.threadId === null ? { chapterLanguageOwner: confirmed.value } : {}),
+        chapterLanguageOwner: confirmed.value,
         bookHistory: { native, accountId: options.accountId, catalogueId: options.catalogueId, isCurrent: current },
         hostedReleaseReader: releaseReader,
       },

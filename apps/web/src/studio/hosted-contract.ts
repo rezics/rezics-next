@@ -312,6 +312,41 @@ export type HostedOwnerBinding = v.InferOutput<typeof hostedOwnerBinding>;
 export type HostedOwnerInventory = v.InferOutput<typeof hostedOwnerInventoryResponse>;
 export type HostedOwnedBook = v.InferOutput<typeof hostedOwnerBookResponse>;
 
+const language = hostedBindLanguage.entries.language;
+const languageCursor = v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(4096)));
+export const hostedDraftLanguageRequest = v.strictObject({
+  catalogueId: hostedId,
+  revisionId: hostedId,
+  occurrenceId: hostedId,
+  expectedViewer: hostedOwnerViewer,
+  query: v.union([v.strictObject({ cursor: languageCursor }), v.strictObject({ language })]),
+});
+const draftRevision = { ...revision, kind: v.literal('structure'), sourceRevisionId: v.null() };
+export const hostedDraftLanguagePage = v.strictObject({
+  ...draftRevision,
+  occurrenceId: hostedId,
+  items: v.pipe(
+    v.array(v.strictObject({ language, title, target: hostedTarget, isDefault: v.boolean() })),
+    v.maxLength(20),
+  ),
+  nextCursor: languageCursor,
+});
+export const hostedDraftLanguageMetadata = v.strictObject({
+  ...draftRevision,
+  occurrence: v.strictObject({
+    ...address,
+    kind: v.literal('chapter'),
+    availability: v.literal('available'),
+    title,
+    target: hostedTarget,
+    selectedLanguage: v.exactOptional(v.nullable(language)),
+  }),
+});
+export type HostedDraftLanguageRequest = v.InferOutput<typeof hostedDraftLanguageRequest>;
+export type HostedDraftLanguages =
+  | v.InferOutput<typeof hostedDraftLanguagePage>
+  | v.InferOutput<typeof hostedDraftLanguageMetadata>;
+
 export const hostedRootAppendRequest = v.pipe(
   v.strictObject({
     catalogueId: hostedId,
