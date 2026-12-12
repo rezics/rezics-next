@@ -13,6 +13,7 @@ import {
   type HostedOwnerViewer,
 } from './hosted-contract';
 import { HostedHistoryDisclosure } from './hosted-history-view';
+import { manuscriptCopy } from './manuscript-editor-copy';
 import { type HostedInventoryVisit, hostedOwnerBookHref } from './hosted-inventory';
 
 const bookActionClass =
@@ -79,8 +80,14 @@ function BookRow({
       </div>
       {section === 'works' ? (
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-primary">
+          {book.threadId === null ? (
+            <a className={bookActionClass} href={localizeHref(href, options)}>
+              {manuscriptCopy[locale].openBook}
+            </a>
+          ) : null}
           <a className={bookActionClass} href={localizeHref(hostedOwnerBookHref(book, page.viewer, true), options)}>
             {m.studio_root_append_entry({}, options)}
+            {book.threadId === null ? ` · ${m.studio_book_picker_saved({}, options)}` : null}
           </a>
           <a className={bookActionClass} href={localizeHref(`${href}&points=1`, options)}>
             {m.studio_draft_point_entry({}, options)}
