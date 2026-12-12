@@ -50,6 +50,16 @@ export declare const PROBLEMS: {
         readonly title: 'Command Result Erased';
         readonly retryable: false;
     };
+    readonly template_unavailable: {
+        readonly status: 410;
+        readonly title: 'Templates Unavailable';
+        readonly retryable: false;
+    };
+    readonly template_read_only: {
+        readonly status: 409;
+        readonly title: 'Template Is Read Only';
+        readonly retryable: false;
+    };
     readonly too_many_events: {
         readonly status: 422;
         readonly title: 'Too Many Events';

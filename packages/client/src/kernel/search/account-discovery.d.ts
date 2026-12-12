@@ -158,7 +158,7 @@ export declare function createDiscoveryProjection(options: {
         }>;
     }>[] | undefined>;
     ownerPosition: (kind: DiscoveryMetadataKind, partition: number) => Promise<bigint>;
-    metadataProducers: Readonly<Partial<Record<import("./discovery-api.ts").DiscoveryOwnerKind, Readonly<{
+    metadataProducers: Readonly<Partial<Record<"collection" | "realm" | "review" | "template", Readonly<{
         kind: DiscoveryMetadataKind;
         owner: 'commerce' | 'content';
         pageCapabilityWitness?: 'none';

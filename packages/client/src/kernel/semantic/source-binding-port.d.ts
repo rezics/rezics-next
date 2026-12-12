@@ -120,7 +120,7 @@ export type SourceBindingCustodyExecution = Readonly<{
     ownRows: readonly Readonly<{
         original: string;
         terminal: string;
-        metadataKind?: 'collection' | 'review' | 'realm';
+        metadataKind?: 'collection' | 'review' | 'realm' | 'template';
     }>[];
 }>;
 export type SourceBindingCustodyResult = Readonly<{
