@@ -143,8 +143,8 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
   );
   const placementDirty =
     placementTitle !== undefined && !state.placementRevision && title !== (placement?.title ?? saved?.title);
-  const upload = useMemo(
-    () => (selection.kind !== 'create' ? manuscriptUploader(visit, binding, selection.catalogueId) : undefined),
+  const imageUploads = useMemo(
+    () => (selection.kind === 'create' ? {} : manuscriptUploader(visit, binding, selection.catalogueId)),
     [visit, binding, selection],
   );
   const leave = () => {
@@ -291,7 +291,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
             disabled={busy}
             renderImage={renderImage}
             mediaVisitKey={imageSource?.revisionId}
-            {...(upload ? { upload } : {})}
+            {...imageUploads}
             onUploadState={(value) => visit.uploadState(value !== 'ready')}
             onSnapshotPending={() => visit.edit({}, 'pending')}
             onSnapshotError={(raw) => visit.edit({}, 'invalid', raw)}
