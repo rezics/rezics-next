@@ -175,6 +175,8 @@ changes outside `tools/goal/` in a separate task targeting `dev`; integrating a 
 does not make it live. Follow the [control-plane landing mechanics](../../tools/goal/README.md#integration-promotion-culprit-isolation-and-attempt-fencing).
 
 Use the [contribution workflow](../../CONTRIBUTING.md#worktree-lifecycle) for worktrees and cleanup.
+Keep ongoing benchmark work on a named branch. Follow [temporary checkout cleanup](../../CONTRIBUTING.md#temporary-checkouts)
+for isolated runs and record any remaining holds at task closeout.
 Address Git operations explicitly to the assigned worktree and preserve other writers' unfinished changes.
 [Direct source integration](#direct-source-integration) owns source merging. The controller retains promotion;
 publication keeps its existing owner. Ref updates preserve the current head and peers' required changes.
