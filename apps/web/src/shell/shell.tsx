@@ -108,10 +108,15 @@ function useHydrated(): boolean {
 }
 
 function Logo() {
+  const zone = useShellZoneHeader()?.origin;
   return (
-    <Link to="/" aria-label="REZICS" className="hidden shrink-0 items-center gap-2 px-1.5 md:flex">
+    <Link
+      to="/"
+      aria-label="REZICS"
+      className={cn('min-h-10 shrink-0 items-center gap-2 rounded-sm md:flex md:px-1.5', zone ? 'flex' : 'hidden')}
+    >
       <RezicsMark />
-      <span className="font-extrabold text-[15px] text-foreground tracking-[0.28em]">REZICS</span>
+      <span className="hidden font-extrabold text-[15px] text-foreground tracking-[0.28em] md:inline">REZICS</span>
     </Link>
   );
 }

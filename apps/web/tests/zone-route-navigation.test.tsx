@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { chromium } from 'playwright';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { SecondaryNavigation, secondarySearchLinks } from '../src/shell/secondary-navigation';
+import { SecondaryNavigation, secondarySearchLinks, zoneMenuPrefix } from '../src/shell/secondary-navigation';
 import { zoneRouteHref } from '../src/zones/destinations';
 import { zoneNavigationDestinations } from '../src/zones/navigation';
 
@@ -31,6 +31,17 @@ function html(current?: string) {
     />,
   );
 }
+
+test('Zone menus fill the available row in order and reclaim the chevron when all entries fit', () => {
+  const widths = [69.5, 80.25, 141, 33];
+  expect(zoneMenuPrefix(widths, 109, 40)).toBe(0);
+  expect(zoneMenuPrefix(widths, 109.5, 40)).toBe(1);
+  expect(zoneMenuPrefix(widths, 189.75, 40)).toBe(2);
+  expect(zoneMenuPrefix(widths, 323.5, 40)).toBe(2);
+  expect(zoneMenuPrefix(widths, 323.75, 40)).toBe(4);
+  expect(zoneMenuPrefix([401, 60], 360, 40)).toBe(0);
+  expect(zoneMenuPrefix([], 0, 40)).toBe(0);
+});
 
 test('groups disclosed routes under their nearest disclosed parent in route order', () => {
   const destinations = zoneNavigationDestinations(navigation, locale, 'guide/history/releases');
@@ -77,6 +88,8 @@ test('nested routes disclose with a keyboard in the shared navigation without Ja
     await page.setContent(html('guide/history/releases'));
     const nav = page.locator('[data-shell-secondary-navigation]');
     const overview = nav.locator(':scope > details > summary');
+    expect(await overview.getAttribute('aria-label')).toBe('區域導覽');
+    expect(await overview.textContent()).toBe('');
     const guide = nav.locator('summary').filter({ hasText: /^Guide$/ });
     const history = nav.locator('summary').filter({ hasText: /^History$/ });
     const destination = nav.getByRole('link', { name: 'Releases' });

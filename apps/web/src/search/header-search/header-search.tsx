@@ -202,8 +202,8 @@ export type HeaderSearchProps = {
   suggestionRatio?: ((suggestion: SuggestionResult['subjects'][number]) => CoverRatio | undefined) | undefined;
   /** Reserved named empty action slot. No action is rendered. */
   slots?: { ask?: null };
-  /** Choose the shell's full search, an icon trigger, or an explicitly full-screen sheet. */
-  presentation?: 'responsive' | 'icon' | 'sheet';
+  /** A measured Zone slot can fit the scoped input even on a phone. Opening still uses the phone sheet. */
+  presentation?: 'responsive' | 'field' | 'icon' | 'sheet';
   /** Show the server-rendered GET field while the shell is starting, including on a phone. */
   nativeEntry?: boolean;
   /** Opt in only for the default ShellSearch owner; isolated instances never claim the document shortcut. */
@@ -277,6 +277,7 @@ type ViewProps = Pick<
   syntaxError?: TextDiagnostic | undefined;
   usesSearchQueryLimit?: boolean;
   iconTrigger?: boolean;
+  inlineField?: boolean;
   triggerRef?: RefObject<HTMLButtonElement | null>;
   recent?: React.ReactNode;
 };
@@ -321,6 +322,7 @@ export function HeaderSearchView({
   syntaxError,
   usesSearchQueryLimit,
   iconTrigger = false,
+  inlineField = false,
   nativeEntry = false,
   keyboardShortcut = false,
 }: ViewProps) {
@@ -468,7 +470,7 @@ export function HeaderSearchView({
                 'w-full min-w-0 justify-start text-start text-muted-foreground lg:hidden',
               ),
           'transition-none',
-          (expanded || nativeEntry) && 'hidden',
+          (expanded || nativeEntry || inlineField) && 'hidden',
         )}
       >
         <Search aria-hidden="true" className="shrink-0 text-muted-foreground" />
@@ -523,7 +525,7 @@ export function HeaderSearchView({
                     )
                   : cn(
                       'rounded-md border border-input',
-                      !nativeEntry && 'hidden',
+                      !nativeEntry && !inlineField && 'hidden',
                       anchored &&
                         'overflow-hidden lg:absolute lg:inset-x-0 lg:top-0 lg:block motion-safe:transition-[border-radius,background-color,box-shadow] motion-safe:duration-150 motion-safe:ease-out',
                       anchored && expanded
@@ -540,7 +542,12 @@ export function HeaderSearchView({
               data-search-composer
               className={cn('min-w-0', expanded && !anchored && !resultsOpen && 'flex min-h-0 flex-1 flex-col')}
             >
-              <div className={cn('flex min-w-0 shrink-0 items-center gap-2 px-2', anchored && 'lg:h-9')}>
+              <div
+                className={cn(
+                  'flex min-w-0 shrink-0 items-center gap-2 px-2',
+                  anchored && (inlineField ? 'h-9' : 'lg:h-9'),
+                )}
+              >
                 {expanded ? (
                   <Button
                     type="button"
@@ -601,12 +608,15 @@ export function HeaderSearchView({
                   value={query}
                   autoComplete="off"
                   maxLength={byteLimit ? undefined : 256}
-                  className="transition-none"
+                  className={cn('transition-none', inlineField && anchored && 'min-w-20')}
                 />
                 {keyboardShortcut && (
                   <Kbd
                     aria-hidden="true"
-                    className={cn('hidden shrink-0 text-foreground', !phoneSheet && 'lg:inline-flex')}
+                    className={cn(
+                      'hidden shrink-0 text-foreground',
+                      !phoneSheet && (!inlineField || modal) && 'lg:inline-flex',
+                    )}
                   >
                     Ctrl/⌘ K
                   </Kbd>
@@ -1242,7 +1252,9 @@ function HeaderSearchController({
     } else {
       const prior = priorFocus.current;
       const fallback =
-        window.matchMedia(compactSearch).matches || presentation !== 'responsive' ? trigger.current : input.current;
+        presentation === 'field' || (presentation === 'responsive' && !window.matchMedia(compactSearch).matches)
+          ? input.current
+          : trigger.current;
       const target =
         prior?.isConnected &&
         prior !== prior.ownerDocument.body &&
@@ -1281,7 +1293,10 @@ function HeaderSearchController({
     const shortcut = (event: KeyboardEvent) => {
       const field = input.current;
       const entry =
-        overlayOpen || state.expanded || (presentation !== 'icon' && !window.matchMedia(compactSearch).matches)
+        overlayOpen ||
+        state.expanded ||
+        presentation === 'field' ||
+        (presentation !== 'icon' && !window.matchMedia(compactSearch).matches)
           ? field
           : trigger.current;
       if (composing || !field || !entry || !canEnterHeaderSearch(event, field, entry)) return;
@@ -1447,6 +1462,7 @@ function HeaderSearchController({
     <HeaderSearchView
       id={id}
       iconTrigger={presentation === 'icon'}
+      inlineField={presentation === 'field'}
       nativeEntry={nativeEntry}
       keyboardShortcut={keyboardShortcut}
       history={history}

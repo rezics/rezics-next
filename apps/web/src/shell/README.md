@@ -269,22 +269,28 @@ account internals or navigation destinations. All control copy uses the existing
 ## Zone navigation
 
 `ZoneShell` supplies `SecondaryNavigation` with an optional local trail and the disclosed route tree. A Zone can supply
-an authored menu with groups and branch landing links. Desktop exposes the main branches in a horizontal bar
-and opens adjacent columns for their children. The phone sheet uses the same tree with an explicit back control.
+an authored menu with groups and branch landing links. Both header layouts measure the controls and keep the
+longest prefix that fits in order. Only the remaining entries go behind a down chevron with the menu’s accessible
+name. The chevron disappears when the whole row fits. Inline branches open columns that wrap in narrow panels.
+The overflow menu keeps the same groups, landing pages and current links in its desktop dropdown or phone sheet.
+If resizing moves a focused control off the row, focus follows it to the chevron. If the chevron disappears,
+focus moves to the first newly exposed destination.
 The admitted links also provide page suggestions to the shared [header search](../search/README.md). The active
 branch identifies the current page.
 Breadcrumb rendering is off by default.
 
 The platform header appears on entry. The Zone hero groups the artwork or avatar, linked title and local
-menu. Its upper end holds the Zone toolbar, where admitted actions include Follow and More. The toolbar
-stays mounted in the hero when the menu moves. The active Zone's avatar supplies the browser tab icon.
+menu. Its upper end holds the Zone toolbar, where a linked count and admitted actions such as Follow and
+More can wrap beneath the name. The toolbar stays mounted in the hero when the menu moves. The active Zone's avatar supplies the browser tab icon.
 Native links remain available before hydration. Global exits belong to platform navigation. The only trails in
 the Zone reader describe a local hierarchy.
 
 `AppShell` uses the [saved Zone header mode](../../../../docs/zones.md). In `replace`, scrolling past the
-hero replaces the platform layout with one row. The Zone mark, name and local destinations take the leading
-space. A search icon opens the existing composer, retaining the scope and draft. Notifications and the
-account menu remain available. Admitted messages move to the account menu. Scrolling back restores the
+hero replaces the platform layout with one row. The REZICS home link stays in place, using its mark alone
+on phones. The Zone identity sits beside it. Local destinations get priority after reserving the search button
+and session controls. The scoped search field takes the remaining space and becomes an icon only when the
+input and scope chip no longer fit. Both presentations keep the same composer, scope and draft. Sign in for
+guests, notifications for members and the account menu remain available. Admitted messages move to the account menu. Scrolling back restores the
 platform layout and the menu beneath the Zone title. Open and keyboard-focused controls hold the presentation.
 In `auto-hide`, the header and hero slide out on downward scroll and return on upward scroll. Both modes
 honor reduced motion.
