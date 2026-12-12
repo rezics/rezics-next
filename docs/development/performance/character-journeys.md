@@ -283,6 +283,50 @@ artifacts directory and `--table ledger|visits|pairs|fields|terminal|evidence`.
 The first five outputs are retained here. The last breaks out both Board
 observations, including the additional checks for a Realm.
 
+### Does committing an empty locator receipt with membership help?
+
+A replayed the width-one offer on four fresh clones in control, inline,
+inline, control order. Each clone retained 252 direct credits and 504
+Overviews split equally between both entry readers. The only treatment was
+the reverse membership receiver in `80bf55da7d6df`. All 3,024 visits have
+[ordered charges](models/position_runs.csv). The [wrapper](models/position_receipt.csv)
+returned no resource samples and exited 1. All four assertion sets failed.
+This is diagnostic evidence.
+
+| Receiver | Overview offers | Discussion HTTP 503 | Entry withheld on 200 | Usable | By 100 ms | All-offer p50 / p95 / p99 ms | SQL |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| Control | 1,008 | 51 | 0 | 957 | 112 | 152 / — / — | 273,083 |
+| Inline | 1,008 | 34 | 1 | 973 | 150 | 136 / 453 / — | 272,769 |
+
+A dash means that the required rank did not receive a usable page. Among
+usable pages alone the same percentiles were 150 / 432 / 553 and
+135 / 409 / 484 ms respectively. Keeping every scheduled visit in the
+comparison prevents a fast error response from improving the tail.
+
+Every [503](models/position_losses.csv) crossed a change of Subject position
+on the forward traversal. Keep that comparison. One signed inline visit
+confirmed the Subject but lost its current posting entry after both authorized
+Board observations. The differing entry field is unknown. The [pairs](models/position_pairs.csv)
+gained five and eleven usable Overviews. All 504 direct reads per treatment
+passed, with 434 and 437 timely. Direct timings also moved. The [visits](models/position_visits.csv)
+do not isolate a latency effect.
+
+[Control windows](models/position_windows.csv) contained 19 failures crossing
+only eligible empty receipts. Inline had none. Its [worker](models/position_probes.csv)
+paid 144 probes for 132 audited pairs. The other 12 provisional insertions
+earn no commit credit. Of the 34 remaining failures, [16 to 21](models/position_writers.csv)
+crossed only standalone locator advances of unproved origin. Resolve their
+original producers before extending this optimization. Neither removal nor
+lost-checkpoint recovery was exercised. The [reducer](models/character_positions.py)
+keeps each lost visit behind the valid answers in the original denominator.
+
+Run the reducer against the returned journey directory with `--out` pointing
+to a new directory. This receipt exits 1 after exporting the loss tables. It
+does not establish qualification or attribute the entire latency change to
+locator work. Only four of the 34 remaining conflicts were inside the original
+100 ms. Even if those four were free to correct within their observed times,
+854 of 1,008 Overviews would still be late or unusable.
+
 ## What does an approved correction cost?
 
 The [editor race](../../../services/kernel/test/community/character-edit-race-http.test.ts) offers
