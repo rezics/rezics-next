@@ -21,6 +21,10 @@ token returned by the kernel. Use `onSession` to observe token changes, for exam
 The declarations in `src/kernel/` are generated through managed compiler placement by
 `bun run --cwd services/kernel typecheck --emit-client`.
 
+Atlas publications and private exploration use the shared document contracts through the same Eden
+client. The installed route types in `src/atlas.ts` yield to the corresponding mounted declarations as
+the managed generator publishes them. See [World atlases](../../docs/atlas.md).
+
 Use [Launcher preferences](../../docs/launcher/cloud-sync.md) through `readLauncherPreferences(client, accountId)`
 and `writeLauncherPreferences(client, accountId, { expectedVersion, launcher, key })`. Both accept an optional
 final abort signal. Supply an authorized client per viewer and a raw UUID for each new change. The helper quotes

@@ -1,5 +1,6 @@
 import { treaty, type Treaty } from '@elysia/eden';
 import type { Static } from 'typebox';
+import type { AtlasAccounts, AtlasPublications } from './atlas.ts';
 import type { CommunityPollDirectoryRoutes } from './community-poll-directory.ts';
 import type { RealmThreadTagRoutes } from './realm-thread-tags.ts';
 import type {
@@ -345,6 +346,7 @@ type ClientApp = Elysia<
           | 'hostedCatalogues'
           | 'knowledge'
           | 'accounts'
+          | 'atlases'
           | 'paymentMethods'
           | 'realms'
         > & {
@@ -355,7 +357,8 @@ type ClientApp = Elysia<
           feedItems: InstalledFeedRoutes;
           hostedCatalogues: InstalledHostedCatalogueRoutes;
           knowledge: KnowledgePortabilityRoutes<KnowledgeCollaborationRoutes>;
-          accounts: KnowledgePortabilityAccounts<InstalledAccountRoutes>;
+          atlases: AtlasPublications<Routes>;
+          accounts: AtlasAccounts<KnowledgePortabilityAccounts<InstalledAccountRoutes>>;
           paymentMethods: InstalledBuyerPaymentMethodRoutes;
         }
       : KernelType['~Routes'][Prefix];
