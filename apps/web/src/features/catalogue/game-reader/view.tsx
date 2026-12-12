@@ -583,7 +583,6 @@ function GameWindow({
         <GameExternalLinks
           key={window.revision}
           subject={page.public.subject}
-          digest={page.digest}
           fields={page.destinationFields}
           locale={locale}
           current={current}

@@ -43,13 +43,17 @@ Editors choose **Browser play URL** (`rezics:gamePlayUrl`), **Download URL** (`s
 A work holds links for the work. Put edition-specific links and the published `schema:softwareVersion` on the
 exact game release (`wd:Q20631656`). Cite the relevant source on the statement and use ordinary candidate review.
 
-Work actions appear before Editions. The release overview and its release companion read only that release's
-own statements. They show one unambiguous version when supplied. Each action displays its destination host
-and any distinct HTTPS source hosts from the same statement. No edition hydration, network probe, in-page
-execution, account grant or copy change occurs. The separately curated Launcher review keeps its own admission.
+Work actions appear before Editions. Primary edition cards open the public release overview in the same locale
+and Realm. The explicit correction link keeps the signed-in release companion and its curated installation review.
+Both read only the release's own statements and show one unambiguous version when supplied.
+Each action displays its destination host
+and any distinct HTTPS source hosts from the same statement. When an action has multiple choices on one host,
+show their paths. Number identical paths in reading order, keeping queries and fragments out of the label.
+No edition hydration, network probe, in-page execution, account grant or copy change occurs.
 
-Select the preferred rank before checking eligibility. Only unspoiled concrete statements whose property,
-datatype and accepting digest match the current reading can supply these actions. Keep historical or gated
+Select the preferred rank before checking eligibility. Only unspoiled concrete statements accepted under
+the holder’s own definition release can supply these actions. Independently require the reading’s catalogue
+to admit the Type, property and datatype. An unrelated activation does not repin a holder. Keep historical or gated
 values in the ordinary evidence path. Neither identity URLs, homepages, descriptions, gallery videos, nor a
 work membership can supply a play, download or store action. Validate HTTPS again before rendering, keep the
 parsed host and href together, and open the exact URL in a separate tab without an opener, referrer or appended

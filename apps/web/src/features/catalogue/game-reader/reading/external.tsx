@@ -12,12 +12,12 @@ import { useReaderFocus } from './focus';
 
 type Props = {
   subject: SubjectRead['subject'];
-  digest: string;
   locale: string;
 };
 
 export function GameReleaseLinks({
   source,
+  digest,
   reader,
   realm,
   spoiler,
@@ -25,17 +25,27 @@ export function GameReleaseLinks({
   ...props
 }: Props & {
   source: object;
+  digest: string;
   reader: string | null;
   realm?: string | undefined;
   spoiler?: number | undefined;
   definitions: Pick<Release, 'types' | 'properties'>;
 }) {
-  const { subject, digest, locale } = props;
+  const { subject, locale } = props;
   const reading = useSubjectCommunityReading({
     source,
     reader,
     spoiler,
-    descriptor: JSON.stringify([subject.id, subject.context, subject.type, subject.revision, digest, locale, realm]),
+    descriptor: JSON.stringify([
+      subject.id,
+      subject.context,
+      subject.type,
+      subject.revision,
+      subject.release,
+      digest,
+      locale,
+      realm,
+    ]),
   });
   return reading.available && subject.type === gameReleaseType ? (
     <GameExternalLinks
@@ -49,12 +59,11 @@ export function GameReleaseLinks({
 
 export function GameExternalLinks({
   subject,
-  digest,
   locale,
   fields,
   current,
 }: Props & { fields: readonly string[]; current: () => boolean }) {
-  const reading = gameExternalReading(subject, fields, digest);
+  const reading = gameExternalReading(subject, fields);
   if (!reading.links.length && !reading.version) return null;
   return <GameActions reading={reading} current={current} locale={locale} />;
 }
@@ -92,8 +101,8 @@ function GameActions({
       {reading.links.length > 0 && (
         <>
           <ul className="flex min-w-0 flex-wrap gap-3">
-            {reading.links.map(({ id, property, url, sources }) => (
-              <li key={id} className="min-w-0 space-y-1">
+            {reading.links.map(({ id, property, url, sources, path, ordinal }) => (
+              <li key={id} className="min-w-0 max-w-full space-y-1">
                 <a
                   {...external}
                   className={cn(
@@ -103,10 +112,12 @@ function GameActions({
                   )}
                   href={url.href}
                 >
-                  <span className="min-w-0">
+                  <span className="min-w-0 wrap-anywhere whitespace-normal">
                     {labels[property]}
                     <bdi className="block text-xs font-normal" dir="ltr">
                       {url.host}
+                      {path}
+                      {ordinal && ` (${ordinal})`}
                     </bdi>
                   </span>
                   <ExternalLink aria-hidden="true" />

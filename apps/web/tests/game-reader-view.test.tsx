@@ -686,3 +686,42 @@ test('reader replacement fences a pending comparison retry and its former releas
     await mounted.close();
   }
 });
+
+test('signed-out edition cards and demo panels preserve the Realm on the public overview address', async () => {
+  const { GameDemoBundlesContext } = await import('../src/features/catalogue/game-reader/reading/demo-bundles');
+  const fixture = gameExample();
+  const initial = await fixture.read();
+  const realm = '00000000-0000-4000-8000-00000000c314';
+  const path = `/en/subjects/${editionId}/harbour-trial-japanese-windows`;
+  const mounted = await ui();
+  try {
+    const reader = (
+      <GameReader
+        {...fixture.address}
+        locale="en"
+        realm={realm}
+        reader={null}
+        source={fixture}
+        transport={fixture.read}
+        reading={isolatedWorkReading}
+        initial={initial}
+        community={<div />}
+      />
+    );
+    await mounted.renderContent(reader);
+    const preview = mounted.host.querySelector('[data-slot="game-edition-preview"] a');
+    expect(preview?.getAttribute('href')).toBe(`${path}?realm=${realm}`);
+    expect(mounted.host.querySelector(`a[href="${path}/release?realm=${realm}"]`)).not.toBeNull();
+    await mounted.renderContent(
+      <GameDemoBundlesContext.Provider
+        value={{ work: fixture.address.id, basePrice: { original: 20, current: 18 }, bundles: [] }}
+      >
+        {reader}
+      </GameDemoBundlesContext.Provider>,
+    );
+    const demo = mounted.host.querySelector('[data-slot="game-demo-bundles"] a');
+    expect(demo?.getAttribute('href')).toBe(`${path}?realm=${realm}`);
+  } finally {
+    await mounted.close();
+  }
+});

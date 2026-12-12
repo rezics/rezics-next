@@ -382,6 +382,10 @@ primary.statements['rezics:gamePlayUrl'] = [
 gameReleases[0]!.statements['schema:softwareVersion'] = [gameStatement('schema:softwareVersion', '1.0')];
 gameReleases[0]!.statements['schema:downloadUrl'] = [
   gameStatement('schema:downloadUrl', 'https://files.north-quay.example/harbour/pc/1.0'),
+  gameStatement(
+    'schema:downloadUrl',
+    'https://files.north-quay.example/harbour/pc/1.0/HarbourLightsStandaloneWindowsOfflineEdition.zip',
+  ),
 ];
 gameReleases[1]!.statements['schema:softwareVersion'] = [gameStatement('schema:softwareVersion', '1.2')];
 gameReleases[1]!.statements['rezics:gameStoreUrl'] = [

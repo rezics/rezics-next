@@ -1,7 +1,7 @@
 import { useContext } from 'react';
 import { pickText } from '@rezics/composition';
 import { m } from '../../../../paraglide/messages.js';
-import { subjectHref, subjectViewHref } from '../../../../subject/subject-href';
+import { subjectHref } from '../../../../subject/subject-href';
 import { contextHref } from '../../../pages/context-navigation';
 import { spoilerLevel } from '../../../pages/shared';
 import { readGameRequirementEditions } from '../../game-requirements/read';
@@ -29,10 +29,7 @@ export function GameEditionPreview({
     <ul className="min-w-0 divide-y divide-border" data-slot="game-edition-preview">
       {editions.map((edition) => (
         <li key={edition.id}>
-          <GameDestination
-            href={contextHref(subjectViewHref(edition, locale, 'release'), realm)}
-            lang={edition.language}
-          >
+          <GameDestination href={contextHref(subjectHref(edition, locale).href, realm)} lang={edition.language}>
             {edition.label}
           </GameDestination>
         </li>
