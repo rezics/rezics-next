@@ -12181,7 +12181,7 @@
   "rwimportsteps_visit": "如果你重新開啟了本頁，請先查看書庫。重新上傳會開始另一次復原。",
   "rwinviteresult_accepted": "已接受訊息請求。",
   "rwinviteresult_check": "查看狀態",
-  "rwinviteresult_check_failed": "暫時無法取得目前狀態，請稍後再查看。"
+  "rwinviteresult_check_failed": "暫時無法取得目前狀態，請稍後再查看。",
   "rwinviteresult_checking": "正在查看狀態…",
   "rwinviteresult_declined": "已拒絕訊息請求。",
   "rwinviteresult_direct_hint": "接受後會開啟對話。拒絕後會移除此請求。",
