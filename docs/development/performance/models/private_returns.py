@@ -386,6 +386,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("logs", nargs="+", type=Path, help="One independent check.log per arm, in offer order")
     cli.add_argument("--out", required=True, type=Path)
+    cli.add_argument("--inbox-only", action="store_true", help="Only J7 was scheduled in each supplied log")
     args = cli.parse_args()
     out, seen = defaultdict(list), set()
     for arm, path in enumerate(args.logs, 1):
@@ -393,7 +394,11 @@ def main():
         if fingerprint in seen:
             cli.error("Duplicate log input. Supply a single copy of each independent arm.")
         seen.add(fingerprint)
-        author(out, arm, data, terminal_fields(data, bad, case, 0))
+        if args.inbox_only:
+            if bad[0] or any(tag.startswith("manuscript-") for tag, _ in data) or any(k[0] == 0 for k in case):
+                cli.error("The inbox-only selection cannot omit an observed author or guest offer.")
+        else:
+            author(out, arm, data, terminal_fields(data, bad, case, 0))
         inbox(out, arm, data, terminal_fields(data, bad, case, 1), fault)
     aggregated(out)
     args.out.mkdir(parents=True, exist_ok=True)
