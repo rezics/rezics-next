@@ -73,7 +73,7 @@ export function parsedPrice(text: string, rule?: ConfiguredSaleCurrencyRule): nu
 
 function priceIssueText(issue: CreatorPriceIssue, locale: string, rule?: ConfiguredSaleCurrencyRule): string {
   const format = (minor: number) =>
-    rule ? (formatMinorAmount(locale, rule.currency, minor, rule.unit) ?? String(minor)) : String(minor);
+    rule ? (formatMinorAmount(locale, rule.currency, minor, rule.unit, 'summary') ?? String(minor)) : String(minor);
   switch (issue) {
     case 'malformed-decimal':
       return m.creator_price_malformed_decimal();
@@ -155,7 +155,7 @@ export function CreatorPriceField({
   const id = useId();
   const validation = rule ? validateCreatorPrice(text, rule) : null;
   const raw = validation?.kind === 'valid' ? validation.amountMinor : null;
-  const preview = rule && raw !== null ? formatMinorAmount(locale, rule.currency, raw, rule.unit) : null;
+  const preview = rule && raw !== null ? formatMinorAmount(locale, rule.currency, raw, rule.unit, 'summary') : null;
   const issue = policyUnavailable
     ? 'policy-unavailable'
     : text
@@ -189,8 +189,8 @@ export function CreatorPriceField({
           <>
             <p>
               {m.creator_price_range({
-                min: formatMinorAmount(locale, rule.currency, rule.minAmountMinor, rule.unit) ?? '',
-                max: formatMinorAmount(locale, rule.currency, rule.maxAmountMinor, rule.unit) ?? '',
+                min: formatMinorAmount(locale, rule.currency, rule.minAmountMinor, rule.unit, 'summary') ?? '',
+                max: formatMinorAmount(locale, rule.currency, rule.maxAmountMinor, rule.unit, 'summary') ?? '',
               })}
             </p>
             <p>

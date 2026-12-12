@@ -82,8 +82,13 @@ export function OfferObservationSummary({
       <div>
         <dt>{m.creator_inspect_price_label()}</dt>
         <dd>
-          {formatMinorAmount(locale, offer.currency, offer.unitAmountMinor, recordedMoneyUnit(offer)) ??
-            `${m.creator_offers_amount_unavailable()} ${offer.currency.toUpperCase()}`}
+          {formatMinorAmount(
+            locale,
+            offer.currency,
+            offer.unitAmountMinor,
+            recordedMoneyUnit(offer),
+            'summary-with-code',
+          ) ?? m.creator_offers_amount_unavailable()}
           <p className="mt-1 text-muted-foreground">
             {original && <span className="sr-only">{m.creator_inspect_command_tax()} </span>}
             {recordedTaxBehavior(offer) === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}
@@ -165,7 +170,6 @@ export function RetainedOfferObservation({
       <p>
         {received ? m.creator_inspect_row_received({ revision: received.revision }) : m.creator_inspect_row_missing()}
       </p>
-      <p className="text-muted-foreground">{m.creator_inspect_row_review()}</p>
       {received && (
         <details className="min-w-0">
           <NativeDisclosureSummary className="cursor-pointer content-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
@@ -187,28 +191,30 @@ export function ChangedOfferReview({
   locale,
   restartHref,
   review,
-  headingId,
+  retained,
+  managementAvailable,
 }: {
   observed: CreatorOffer;
   status: OfferReviewStatus;
   locale: string;
   restartHref: string;
   review(): void;
-  headingId: string;
+  retained: boolean;
+  managementAvailable: boolean;
 }) {
   if (status.kind === 'same') return null;
   if (status.kind === 'missing') {
     return (
       <section className="min-w-0 space-y-3" aria-label={m.creator_inspect_missing_heading()}>
-        <h3 id={headingId} tabIndex={-1} className="font-semibold focus-visible:outline-2 focus-visible:outline-ring">
-          {m.creator_inspect_missing_heading()}
-        </h3>
+        <h3 className="font-semibold">{m.creator_inspect_missing_heading()}</h3>
         <p role="status" className="max-w-prose text-sm leading-relaxed">
           {m.creator_inspect_missing_meaning()}
         </p>
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          {m.creator_inspect_missing_command()}
-        </p>
+        {retained && (
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+            {m.creator_inspect_missing_command()}
+          </p>
+        )}
         <a href={restartHref} className={buttonVariants({ variant: 'outline' })}>
           {m.creator_offers_restart()}
         </a>
@@ -218,11 +224,13 @@ export function ChangedOfferReview({
   return (
     <section className="min-w-0 space-y-4" aria-label={m.creator_inspect_changed_heading()}>
       <div className="space-y-2">
-        <h3 id={headingId} tabIndex={-1} className="font-semibold focus-visible:outline-2 focus-visible:outline-ring">
-          {m.creator_inspect_changed_heading()}
-        </h3>
+        <h3 className="font-semibold">{m.creator_inspect_changed_heading()}</h3>
         <p role="status" className="max-w-prose text-sm leading-relaxed">
-          {m.creator_inspect_changed_meaning()}
+          {retained
+            ? m.creator_inspect_review_command_notice()
+            : managementAvailable && status.current.state === 'active'
+              ? m.rwpriceproof_changed()
+              : m.creator_inspect_changed_meaning()}
         </p>
       </div>
       <ul className="list-disc space-y-1 ps-5 text-sm" aria-label={m.creator_inspect_changes_label()}>
@@ -247,16 +255,13 @@ export function ChangedOfferReview({
           </section>
         </div>
       </details>
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-        {m.creator_inspect_review_command_notice()}
-      </p>
       <Button
         type="button"
         variant="outline"
         className="h-auto min-h-11 max-w-full whitespace-normal text-start sm:min-h-9"
         onClick={review}
       >
-        {m.creator_inspect_review_received()}
+        {m.rwpriceproof_review({ revision: status.current.revision })}
       </Button>
     </section>
   );

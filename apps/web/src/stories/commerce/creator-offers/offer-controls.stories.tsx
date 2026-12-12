@@ -152,12 +152,16 @@ export const ReviewRetainedPrice: Story = {
     await userEvent.click(trigger);
     await userEvent.click(view.getByRole('button', { name: 'Receive a new recorded price' }));
     const panel = within(document.getElementById(trigger.getAttribute('aria-controls')!)!);
-    await userEvent.click(panel.getByRole('button', { name: m.creator_inspect_review_received() }));
+    await userEvent.click(panel.getByRole('button', { name: m.rwpriceproof_review({ revision: revision + 1 }) }));
     await expect(panel.getByRole('heading', { level: 2 })).toHaveFocus();
     const price = panel.getByRole('region', { name: m.creator_inspect_price_heading() });
-    await expect(price).toHaveTextContent(formatMinorAmount(getLocale(), currency, 1550, moneyUnit)!);
+    await expect(price).toHaveTextContent(
+      formatMinorAmount(getLocale(), currency, 1550, moneyUnit, 'summary-with-code')!,
+    );
     const original = within(panel.getByRole('region', { name: m.creator_inspect_return_heading() }));
-    await expect(original.getByText(formatMinorAmount(getLocale(), currency, unitAmountMinor, moneyUnit)!)).toBeVisible();
+    await expect(
+      original.getByText(formatMinorAmount(getLocale(), currency, unitAmountMinor, moneyUnit, 'summary-with-code')!),
+    ).toBeVisible();
     await expect(original.getByText(m.creator_inspect_acquisition_meaning(), { selector: 'dd' })).toBeVisible();
     const manage = original.getByRole('button', { name: m.creator_inspect_go_management() });
     manage.focus();

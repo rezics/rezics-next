@@ -569,9 +569,8 @@ export function CreatorOffersPage({
                                       offer.currency,
                                       offer.unitAmountMinor,
                                       recordedMoneyUnit(offer),
-                                      'summary',
+                                      'summary-with-code',
                                     ) ?? m.creator_offers_amount_unavailable()}
-                                    {recordedMoneyUnit(offer) && ` ${offer.currency.toUpperCase()}`}
                                   </p>
                                   <p>
                                     {recordedTaxBehavior(offer) === 'exclusive'

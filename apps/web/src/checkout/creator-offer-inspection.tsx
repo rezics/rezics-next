@@ -9,72 +9,6 @@ import { formatMinorAmount } from './money';
 import { recordedMoneyUnit, recordedTaxBehavior } from './money-schema';
 import { CreatorOfferWorkspaceDisclosure, CreatorOfferWorkspacePanel } from './creator-offer-workspace';
 
-/** Local reading shortcuts move focus within this inspection without changing its address or draft. */
-function InspectionContents({ reading }: { reading: CreatorOfferReading }) {
-  function focus(part: string) {
-    if (!reading.current()) return;
-    const target = document.getElementById(`${reading.inspectionId}-${part}`);
-    if (!target?.isConnected) return;
-    const references = part === 'references' ? target.closest('details') : null;
-    if (references) references.open = true;
-    target.focus();
-  }
-  return (
-    <nav aria-label={m.creator_inspect_contents()} className="flex flex-wrap gap-2 border-t pt-4">
-      {reading.status?.kind !== 'same' && (
-        <Button
-          type="button"
-          variant="link"
-          className="h-auto min-h-9 px-1 whitespace-normal text-start"
-          onClick={() => focus('changes')}
-        >
-          {m.creator_inspect_jump_changes()}
-        </Button>
-      )}
-      <Button
-        type="button"
-        variant="link"
-        className="h-auto min-h-9 px-1 whitespace-normal text-start"
-        onClick={() => focus('price')}
-      >
-        {m.creator_inspect_jump_price()}
-      </Button>
-      <Button
-        type="button"
-        variant="link"
-        className="h-auto min-h-9 px-1 whitespace-normal text-start"
-        onClick={() => focus('terms')}
-      >
-        {m.creator_inspect_jump_terms()}
-      </Button>
-      <Button
-        type="button"
-        variant="link"
-        className="h-auto min-h-9 px-1 whitespace-normal text-start"
-        onClick={() => focus('references')}
-      >
-        {m.creator_inspect_jump_references()}
-      </Button>
-      <Button
-        type="button"
-        variant="link"
-        className="h-auto min-h-9 px-1 whitespace-normal text-start"
-        onClick={() => focus('management')}
-      >
-        {m.creator_inspect_jump_management()}
-      </Button>
-      <Button
-        type="button"
-        variant="link"
-        className="h-auto min-h-9 px-1 whitespace-normal text-start"
-        onClick={() => focus('reading')}
-      >
-        {m.creator_inspect_jump_reading()}
-      </Button>
-    </nav>
-  );
-}
-
 /** The inspection trigger and original management controls remain connected in the same keyed row. */
 export function CreatorOfferInspectionTrigger({
   offer,
@@ -119,11 +53,18 @@ export function CreatorOfferInspection({
   const retainedDifferences = retained?.id === offer.id ? offerDifferences(retained, offer) : [];
   const originalCommand = retainedDifferences.length ? retained : null;
   // Public navigation is offered only for an unchanged active observation of this received page.
-  const publicHref =
-    offerPageAvailable && status.kind === 'same' && offer.state === 'active' ? `/${locale}/offers/${offer.id}` : null;
+  const publicActive = status.kind === 'same' && offer.state === 'active';
+  const publicHref = offerPageAvailable && publicActive ? `/${locale}/offers/${offer.id}` : null;
   // Untouched controls follow the received row. A draft or retry keeps its own exact observation.
   const managementOffer = retained ?? (status.kind === 'same' ? offer : null);
   const canManage = managementAvailable && managementOffer?.state === 'active';
+  const amount = formatMinorAmount(
+    locale,
+    offer.currency,
+    offer.unitAmountMinor,
+    recordedMoneyUnit(offer),
+    'summary-with-code',
+  );
   return (
     <section
       id={reading.inspectionId}
@@ -152,28 +93,21 @@ export function CreatorOfferInspection({
           >
             {offer.title}
           </h2>
-          <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2 [&_dt]:font-medium [&_dd]:mt-1">
-            <div className="min-w-0 sm:col-span-2">
-              <dt>{m.creator_offers_offer_id()}</dt>
-              <dd className="break-all">
-                <code>{offer.id}</code>
-              </dd>
-            </div>
-            <div>
+          <dl className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm [&_dt]:text-muted-foreground">
+            <div className="flex items-baseline gap-2">
               <dt>{m.creator_offers_offer_revision()}</dt>
               <dd className="tabular-nums">{offer.revision}</dd>
             </div>
-            <div>
+            <div className="flex items-baseline gap-2">
               <dt>{m.creator_inspect_status_label()}</dt>
               <dd>{offer.state === 'active' ? m.creator_offers_active() : m.creator_offers_delisted()}</dd>
             </div>
           </dl>
         </header>
 
-        <InspectionContents reading={reading} />
-
         <ChangedOfferReview
-          headingId={`${reading.inspectionId}-changes`}
+          retained={!!retained}
+          managementAvailable={managementAvailable}
           observed={offer}
           status={status}
           locale={locale}
@@ -181,145 +115,62 @@ export function CreatorOfferInspection({
           review={reading.reviewCurrent}
         />
 
-        <section className="min-w-0 space-y-3 border-t pt-5" aria-label={m.creator_inspect_price_heading()}>
-          <h3
-            id={`${reading.inspectionId}-price`}
-            tabIndex={-1}
-            className="text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {m.creator_inspect_price_heading()}
-          </h3>
-          <p className="text-xl font-semibold tabular-nums">
-            {formatMinorAmount(locale, offer.currency, offer.unitAmountMinor, recordedMoneyUnit(offer)) ??
-              `${m.creator_offers_amount_unavailable()} ${offer.currency.toUpperCase()}`}
-          </p>
-          <p className="text-sm">
-            {recordedTaxBehavior(offer) === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}
-          </p>
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-            {m.creator_inspect_price_meaning()}
-          </p>
-          {!recordedMoneyUnit(offer) && (
-            <p className="max-w-prose text-sm leading-relaxed">{m.creator_inspect_unknown_money()}</p>
-          )}
-        </section>
-
-        <div className="min-w-0 border-t pt-5">
-          <CapturedOfferTerms offer={offer} headingId={`${reading.inspectionId}-terms`} />
-        </div>
-        <CapturedOfferReferences offer={offer} summaryId={`${reading.inspectionId}-references`} />
-
-        <section className="min-w-0 space-y-4 border-t pt-5" aria-label={m.creator_inspect_return_heading()}>
-          <h3
-            id={`${reading.inspectionId}-management`}
-            tabIndex={-1}
-            className="text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {m.creator_inspect_return_heading()}
-          </h3>
-          {originalCommand ? (
-            <div className="@container/summary min-w-0 space-y-3">
-              <p className="font-medium">{m.creator_inspect_command_original()}</p>
-              <p className="max-w-prose text-sm leading-relaxed">{m.creator_inspect_command_original_meaning()}</p>
-              <OfferObservationSummary
-                offer={originalCommand}
-                locale={locale}
-                original
-                differences={retainedDifferences}
-              />
-              <CapturedOfferReferences offer={originalCommand} />
-              <CreatorOfferWorkspaceDisclosure title={m.creator_inspect_command_terms()}>
-                <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-                  {m.creator_inspect_command_terms_notice()}
-                </p>
-                <CapturedOfferTerms offer={originalCommand} />
-              </CreatorOfferWorkspaceDisclosure>
-            </div>
-          ) : !retained && status.kind === 'changed' ? (
-            <p className="max-w-prose text-sm leading-relaxed">
-              {managementAvailable && status.current.state === 'active'
-                ? m.rwpriceproof_changed()
-                : m.creator_inspect_changed_meaning()}
+        <section className="min-w-0 space-y-1 border-t pt-4" aria-label={m.creator_inspect_price_heading()}>
+          <h3 className="text-sm font-medium text-muted-foreground">{m.creator_inspect_price_heading()}</h3>
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+            <p className="text-xl font-semibold tabular-nums">{amount ?? m.creator_offers_amount_unavailable()}</p>
+            <p className="text-sm">
+              {recordedTaxBehavior(offer) === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}
             </p>
-          ) : !retained && status.kind === 'missing' ? (
-            <a href={restartHref} className={buttonVariants({ variant: 'outline' })}>
-              {m.creator_offers_restart()}
-            </a>
-          ) : (
-            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-              {m.creator_inspect_management_meaning()}
-            </p>
-          )}
-          <div className="flex flex-wrap gap-3">
-            {!retained && status.kind === 'changed' && (
-              <Button
-                type="button"
-                className="h-auto min-h-11 max-w-full whitespace-normal text-start sm:min-h-9"
-                onClick={reading.reviewCurrent}
-              >
-                {m.rwpriceproof_review({ revision: status.current.revision })}
-              </Button>
-            )}
-            {canManage && (
-              <Button
-                type="button"
-                className="h-auto min-h-11 max-w-full whitespace-normal text-start sm:min-h-9"
-                onClick={reading.focusManagement}
-              >
-                {m.creator_inspect_go_management()}
-              </Button>
-            )}
-            {(retained || status.kind !== 'missing') && (
-              <Button
-                type="button"
-                variant="outline"
-                className="h-auto min-h-11 max-w-full whitespace-normal text-start sm:min-h-9"
-                onClick={() => reading.close()}
-              >
-                {m.creator_inspect_back_row()}
-              </Button>
-            )}
           </div>
-          {offer.state === 'delisted' && (
-            <p className="max-w-prose text-sm leading-relaxed">{m.creator_inspect_delisted_meaning()}</p>
-          )}
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-            {m.creator_inspect_command_recovery()}
-          </p>
         </section>
 
-        <section className="min-w-0 space-y-3 border-t pt-5" aria-label={m.creator_inspect_reading_heading()}>
-          <h3
-            id={`${reading.inspectionId}-reading`}
-            tabIndex={-1}
-            className="text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {m.creator_inspect_reading_heading()}
-          </h3>
-          <p className="max-w-prose text-sm leading-relaxed">{m.creator_inspect_reading_meaning()}</p>
-          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-            {m.creator_inspect_reader_distinction()}
-          </p>
-          {publicHref && (
-            <a
-              href={publicHref}
-              className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-7 whitespace-normal' })}
-            >
-              {m.creator_inspect_public_offer()}
-            </a>
-          )}
-          {!publicHref && (
-            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-              {offer.state === 'delisted'
-                ? m.creator_inspect_public_delisted()
-                : status.kind === 'missing'
-                  ? m.creator_inspect_public_missing()
-                  : status.kind === 'changed'
-                    ? m.creator_inspect_public_changed()
-                    : m.creator_inspect_public_withheld()}
-            </p>
-          )}
-        </section>
+        <CapturedOfferTerms offer={offer} />
+        <CapturedOfferReferences offer={offer} />
+
+        {(originalCommand || canManage || publicActive) && (
+          <section className="min-w-0 space-y-4 border-t pt-4" aria-label={m.creator_inspect_return_heading()}>
+            {originalCommand && (
+              <div className="@container/summary min-w-0 space-y-3">
+                <h3 className="text-lg font-semibold">{m.creator_inspect_command_original()}</h3>
+                <OfferObservationSummary
+                  offer={originalCommand}
+                  locale={locale}
+                  original
+                  differences={retainedDifferences}
+                />
+                <CapturedOfferReferences offer={originalCommand} />
+                <CreatorOfferWorkspaceDisclosure title={m.creator_inspect_command_terms()}>
+                  <CapturedOfferTerms offer={originalCommand} />
+                </CreatorOfferWorkspaceDisclosure>
+              </div>
+            )}
+            <div className="flex min-w-0 flex-wrap items-baseline gap-3">
+              {canManage && (
+                <Button
+                  type="button"
+                  className="h-auto min-h-11 max-w-full whitespace-normal text-start sm:min-h-9"
+                  onClick={reading.focusManagement}
+                >
+                  {m.creator_inspect_go_management()}
+                </Button>
+              )}
+              {publicHref ? (
+                <a
+                  href={publicHref}
+                  className={buttonVariants({
+                    variant: 'outline',
+                    className: 'h-auto min-h-11 whitespace-normal sm:min-h-9',
+                  })}
+                >
+                  {m.creator_inspect_public_offer()}
+                </a>
+              ) : publicActive ? (
+                <p className="text-sm text-muted-foreground">{m.creator_inspect_public_withheld()}</p>
+              ) : null}
+            </div>
+          </section>
+        )}
       </CreatorOfferWorkspacePanel>
     </section>
   );

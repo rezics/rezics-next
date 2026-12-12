@@ -104,12 +104,16 @@ export function useCreatorOfferReading({ page, locale, cursor, guard }: ReadingP
     },
     close,
     reviewCurrent() {
-      const previous = live.current.selection;
-      const received = live.current.page;
-      if (!current() || !previous || received.kind !== 'ready') return;
-      const latest = received.offers.find((offer) => offer.id === previous.observed.id);
-      if (!latest) return;
-      const next = { ...previous, observed: latest };
+      // The button names one received revision. A later refresh needs its own review.
+      if (
+        !selected ||
+        status?.kind !== 'changed' ||
+        !current() ||
+        live.current.selection !== selected ||
+        live.current.page !== page
+      )
+        return;
+      const next = { ...selected, observed: status.current };
       live.current.selection = next;
       setSelection(next);
     },

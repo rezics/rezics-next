@@ -209,7 +209,13 @@ export const LongTitle: Story = {
     const row = link.closest('li')!;
     await expect(within(row).getByRole('heading', { name: offer.title })).toBeVisible();
     await expect(row).toHaveTextContent(
-      formatMinorAmount(getLocale(), offer.currency, offer.unitAmountMinor, recordedMoneyUnit(offer))!,
+      formatMinorAmount(
+        getLocale(),
+        offer.currency,
+        offer.unitAmountMinor,
+        recordedMoneyUnit(offer),
+        'summary-with-code',
+      )!,
     );
     await expect(within(row).getByText(m.creator_offers_active(), { exact: true })).toBeVisible();
     const summary = within(row).getByText(m.commerce_full_title(), { exact: true });

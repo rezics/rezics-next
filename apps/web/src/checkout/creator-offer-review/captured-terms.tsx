@@ -2,12 +2,17 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, type Locale } from '../../paraglide/runtime.js';
 import type { ContentEditionTerms } from '../benefit';
+import { formatMinorAmount } from '../money';
+import { recordedMoneyUnit } from '../money-schema';
 
 /** The sanitized terms shared by public discovery and private owned-offer reading. */
 type CapturedOffer = {
   id: string;
   revision: number;
   targetSubjectId: string;
+  currency: string;
+  unitAmountMinor: number;
+  moneyUnit?: unknown;
   contentEdition: ContentEditionTerms | null;
 };
 
@@ -57,9 +62,8 @@ export function CapturedOfferTerms({
       <dl className="grid min-w-0 gap-4 @min-[32rem]:grid-cols-2">
         <div className="min-w-0 space-y-2">
           <dt className="font-semibold">{m.creator_inspect_licence_label({}, { locale })}</dt>
-          <dd className="space-y-2 text-sm leading-relaxed">
-            <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{terms.source.licence}</p>
-            <p className="text-muted-foreground">{m.creator_inspect_licence_meaning({}, { locale })}</p>
+          <dd className="whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">
+            {terms.source.licence}
           </dd>
         </div>
         <div className="min-w-0 space-y-2">
@@ -75,9 +79,6 @@ export function CapturedOfferTerms({
           <dd className="text-lg font-medium tabular-nums">{terms.quantity}</dd>
         </div>
       </dl>
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-        {m.creator_inspect_current_access({}, { locale })}
-      </p>
     </section>
   );
 }
@@ -93,6 +94,9 @@ export function CapturedOfferReferences({
   locale?: Locale;
 }) {
   const terms = offer.contentEdition;
+  const unit = recordedMoneyUnit(offer);
+  const price = formatMinorAmount(locale, offer.currency, offer.unitAmountMinor, unit);
+  const summary = formatMinorAmount(locale, offer.currency, offer.unitAmountMinor, unit, 'summary');
   return (
     <details className="min-w-0 border-t border-border pt-2">
       <NativeDisclosureSummary
@@ -115,6 +119,12 @@ export function CapturedOfferReferences({
               <code>{offer.revision}</code>
             </dd>
           </div>
+          {price && price !== summary && (
+            <div>
+              <dt>{m.creator_inspect_price_label({}, { locale })}</dt>
+              <dd className="tabular-nums">{price}</dd>
+            </div>
+          )}
           <div>
             <dt>{m.creator_inspect_subject_reference({}, { locale })}</dt>
             <dd>
