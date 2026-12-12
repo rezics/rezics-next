@@ -51,63 +51,71 @@ export function CollectionHeader({
 }) {
   const { id, title, presentationKind, cover, coverSource, typeRatios, listPresentations } = collection;
   return (
-    <header data-slot="collection-hero" className="min-w-0 space-y-3 py-4">
-      <div className="flex min-w-0 items-start gap-3">
-        <div className="w-16 shrink-0 sm:w-24" data-collection-cover-source={coverSource}>
-          <Cover
-            subject={{ id, title, types: [] }}
-            cover={cover ?? null}
-            size="fill"
-            src={coverSrc}
-            decorative
-            ratio={collectionMemberRatio(
-              presentationKind ? { type: presentationKind } : null,
-              typeRatios,
-              listPresentations,
-            )}
-          />
-        </div>
-        <div className="min-w-0 flex-1 space-y-2">
-          <PageHeading
-            ref={headingRef}
-            tabIndex={headingRef ? -1 : undefined}
-            className="text-2xl leading-tight sm:text-3xl"
-          >
-            {title}
-          </PageHeading>
-          {curator !== undefined ? (
-            <div className="flex min-w-0 text-sm text-muted-foreground" data-collection-owner>
-              {curatorHref ? (
-                <a href={curatorHref} className="min-w-0 [overflow-wrap:anywhere] hover:text-foreground">
-                  <AccountRef account={curator} avatar />
-                </a>
-              ) : (
-                <AccountRef account={curator} avatar />
-              )}
-            </div>
-          ) : null}
-        </div>
-      </div>
-      {memberCount != null || visibility || updatedAt ? (
-        <MetaLine
-          className="block text-sm leading-5 text-muted-foreground"
-          items={[
-            memberCount == null ? null : m.library_member_count({ count: memberCount }),
-            visibility ? visibilityLabel(visibility) : null,
-            updatedAt ? (
-              <span>
-                {m.library_collection_updated()} <RelativeTime value={updatedAt} locale={getLocale()} />
-              </span>
-            ) : null,
-          ]}
+    <header
+      data-slot="collection-hero"
+      className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 py-2 sm:gap-x-6 sm:py-3"
+    >
+      <div className="w-16 shrink-0 sm:w-24 sm:row-span-3" data-collection-cover-source={coverSource}>
+        <Cover
+          subject={{ id, title, types: [] }}
+          cover={cover ?? null}
+          size="fill"
+          src={coverSrc}
+          decorative
+          ratio={collectionMemberRatio(
+            presentationKind ? { type: presentationKind } : null,
+            typeRatios,
+            listPresentations,
+          )}
         />
+      </div>
+      <div className="min-w-0 flex-1 space-y-2">
+        <PageHeading
+          ref={headingRef}
+          tabIndex={headingRef ? -1 : undefined}
+          className="max-w-3xl text-2xl leading-tight sm:text-3xl lg:text-4xl"
+        >
+          {title}
+        </PageHeading>
+        {curator !== undefined ? (
+          <div className="flex min-w-0 text-sm text-muted-foreground" data-collection-owner>
+            {curatorHref ? (
+              <a href={curatorHref} className="min-w-0 [overflow-wrap:anywhere] hover:text-foreground">
+                <AccountRef account={curator} avatar />
+              </a>
+            ) : (
+              <AccountRef account={curator} avatar />
+            )}
+          </div>
+        ) : null}
+        {memberCount != null || visibility || updatedAt ? (
+          <MetaLine
+            className="block text-sm leading-5 text-muted-foreground"
+            items={[
+              memberCount == null ? null : m.library_member_count({ count: memberCount }),
+              visibility ? visibilityLabel(visibility) : null,
+              updatedAt ? (
+                <span>
+                  {m.library_collection_updated()} <RelativeTime value={updatedAt} locale={getLocale()} />
+                </span>
+              ) : null,
+            ]}
+          />
+        ) : null}
+      </div>
+      {description || attribution ? (
+        <div className="col-span-full min-w-0 max-w-prose space-y-2 sm:col-start-2">
+          {description ? <CollectionDescriptionReader description={description} /> : null}
+          {attribution}
+        </div>
       ) : null}
-      {description ? <CollectionDescriptionReader description={description} /> : null}
-      {attribution}
-      <div data-slot="collection-actions" className="flex min-w-0 flex-wrap items-center gap-2">
+      <div
+        data-slot="collection-actions"
+        className="col-span-full flex min-w-0 flex-wrap items-center gap-2 sm:col-start-2 [&_button]:max-w-full [&_button]:whitespace-normal"
+      >
         {actions}
       </div>
-      {children}
+      {children ? <div className="col-span-full min-w-0 space-y-3">{children}</div> : null}
     </header>
   );
 }

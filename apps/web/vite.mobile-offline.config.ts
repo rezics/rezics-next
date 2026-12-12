@@ -1,9 +1,9 @@
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, type Plugin, type UserConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { ensureMessagesReady } from './scripts/messages-ready';
+import { ensureMessagesReady } from './scripts/messages-ready.ts';
 
 const appRoot = fileURLToPath(new URL('.', import.meta.url));
 
@@ -21,7 +21,7 @@ function offlineAssetManifest(): Plugin {
   };
 }
 
-export default defineConfig(async () => {
+export default defineConfig(async (): Promise<UserConfig> => {
   if (await ensureMessagesReady(appRoot)) throw new Error('Web messages are unavailable for offline packaging');
   return {
     root: appRoot,
@@ -36,7 +36,7 @@ export default defineConfig(async () => {
       modulePreload: { polyfill: false },
       rolldownOptions: {
         input: resolve(appRoot, 'mobile-offline.html'),
-        output: { sanitizeFileName: (name) => name.replace(/[^a-zA-Z0-9._-]/g, '_') },
+        output: { sanitizeFileName: (name: string) => name.replace(/[^a-zA-Z0-9._-]/g, '_') },
       },
     },
   };

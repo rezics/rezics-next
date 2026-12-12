@@ -1,6 +1,5 @@
 import { defaultReader } from '../../../subject/reader';
 import type { ProfileReading } from '../../../accounts/public-profile/reader-presentation/adapter';
-import preferences from '../../../kernel/recorded/settings-preferences.json';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { PublicProfilePage } from '../../../accounts/public-profile/page';
@@ -117,12 +116,9 @@ function Example({
                 reading: {
                   state: readingState,
                   response: readingState,
-                  reader:
-                    readingState === 'ready'
-                      ? { spoilerLevel: preferences.spoilerLevel, suitability: preferences.suitability }
-                      : defaultReader,
+                  reader: readingState === 'ready' ? { spoilerLevel: 1, suitability: 'blur' } : defaultReader,
                   ...(readingState !== 'conservative' ? { retry: () => {} } : {}),
-                } as ProfileReading,
+                } satisfies ProfileReading,
               }
             : {})}
           locale={locale}
@@ -150,7 +146,10 @@ type Story = StoryObj<typeof meta>;
 function contributionRows(canvasElement: HTMLElement, slot: string) {
   const list = canvasElement.querySelector<HTMLElement>(`[data-slot="${slot}-items"]`);
   if (!list) throw new Error(`Missing public contribution list: ${slot}`);
-  return Array.from(list.children) as HTMLElement[];
+  return Array.from(list.children, (row) => {
+    if (!(row instanceof HTMLLIElement)) throw new Error('Expected a contribution list item');
+    return row;
+  });
 }
 
 async function titleDestination(row: HTMLElement, title: string, href: string, primaryName = title) {
@@ -159,7 +158,7 @@ async function titleDestination(row: HTMLElement, title: string, href: string, p
   await expect(heading).toBeVisible();
   await expect(heading).toHaveAttribute('data-content-item-slot', 'title');
   await expect(view.getAllByRole('heading', { level: 3 })).toHaveLength(1);
-  const primary = await view.findByRole('link', { name: primaryName, exact: true });
+  const primary = await view.findByRole('link', { name: primaryName });
   await expect(primary).toHaveAttribute('href', href);
   if (primaryName === title) await expect(primary).toHaveAttribute('aria-labelledby', heading.id);
   await expect(primary.querySelector('a, button')).toBeNull();
@@ -182,7 +181,6 @@ async function postDestinations(
   );
   const conversation = within(row).getByRole('link', {
     name: m.profile_contribution_open_thread({ title }),
-    exact: true,
   });
   await expect(conversation).toHaveAttribute('href', thread);
   return { primary, conversation };
@@ -203,11 +201,14 @@ function captureActivityReturnPage(page: PageStoryContext) {
   };
 }
 
+const activityQuery = 'from=reading%2Bgroup&tag=one&tag=two';
+const activityFragment = '#account-posts';
+
 function routedActivityReturn() {
   return (
     <PageStory
       visitor="Signed Out"
-      path={`/@${activityReturnProfile.handle}/posts`}
+      path={`/@${activityReturnProfile.handle}/posts?${activityQuery}${activityFragment}`}
       prepareFixture={installActivityReturnFixture}
       onReady={captureActivityReturnPage}
     />
@@ -221,21 +222,25 @@ async function openLaterActivity({ canvasElement, userEvent }: ActivityInteracti
   const heading = () => canvas.findByRole('heading', { name: activityReturnProfile.name, level: 1 });
   const posts = async () => {
     await heading();
-    return canvas.findByRole('region', { name: m.subject_posts(), exact: true });
+    return canvas.findByRole('region', { name: m.subject_posts() });
   };
   const postName = m.profile_contribution_open_post({ title: activityReturnPost.title });
   const threadName = m.profile_contribution_open_thread({ title: activityReturnPost.title });
-  const exact = async () => within(await posts()).findByRole('link', { name: postName, exact: true });
-  const conversation = async () => within(await posts()).findByRole('link', { name: threadName, exact: true });
+  const exact = async () => within(await posts()).findByRole('link', { name: postName });
+  const conversation = async () => within(await posts()).findByRole('link', { name: threadName });
   const first = within(await posts());
   await expect(
     await first.findByRole('link', { name: m.profile_contribution_open_post({ title: activityReturnFirstTitle }) }),
   ).toBeVisible();
-  await userEvent.click(await first.findByRole('link', { name: m.threads_next_page(), exact: true }));
+  const next = await first.findByRole('link', { name: m.threads_next_page() });
+  const laterHref = `/${getLocale()}/@${activityReturnProfile.handle}/posts?${activityQuery}&cursor=${encodeURIComponent(activityReturnCursor)}${activityFragment}`;
+  await expect(next).toHaveAttribute('href', laterHref);
+  await userEvent.click(next);
   await exact();
   if (!activityReturnPage) throw new Error('Missing routed profile Activity preview');
   const { router } = activityReturnPage;
   const origin = router.history.location;
+  expect(origin.href).toBe(laterHref);
   expect(new URL(origin.href, 'https://rezics.invalid').searchParams.get('cursor')).toBe(activityReturnCursor);
   await waitFor(() => expect(router.state.resolvedLocation?.state.__TSR_key).toBe(origin.state.__TSR_key));
 
@@ -243,10 +248,11 @@ async function openLaterActivity({ canvasElement, userEvent }: ActivityInteracti
   const leave = async (link: HTMLElement) => {
     await expect(link).toHaveFocus();
     const href = link.getAttribute('href');
+    if (!href) throw new Error('The focused contribution must have a public destination');
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByRole('heading', { name: activityReturnPost.title, level: 1 })).toBeVisible();
     expect(router.state.location.publicHref).toBe(href);
-    return new URL(href!, 'https://rezics.invalid');
+    return new URL(href, 'https://rezics.invalid');
   };
   const back = () => document.defaultView!.history.back();
   const checkOrigin = () => {
@@ -304,7 +310,7 @@ export const RoutedActivityBackAfterWithdrawal: Story = {
     const recovery = await list.findByText(m.profile_contribution_return_recovered());
     await waitFor(() => expect(recovery).toHaveFocus());
     await expect(recovery).toBeVisible();
-    await expect(list.queryByRole('link', { name: postName, exact: true })).not.toBeInTheDocument();
+    await expect(list.queryByRole('link', { name: postName })).not.toBeInTheDocument();
     await expect(list.getAllByRole('listitem')).toHaveLength(1);
     checkOrigin();
   },
@@ -352,7 +358,7 @@ export const RecordedContributions: Story = {
       );
       await expect(within(row).getAllByRole('link')).toHaveLength(3);
       if (index === 0) {
-        const author = within(row).getByRole('link', { name: 'Mira Okabe', exact: true });
+        const author = within(row).getByRole('link', { name: 'Mira Okabe' });
         primary.focus();
         const openPost = fn((event: Event) => event.preventDefault());
         primary.addEventListener('click', openPost, { once: true });
@@ -467,7 +473,7 @@ export const DiscussionAndIndependentExcerpts: Story = {
       await expect(getComputedStyle(link).zIndex).toBe('10');
       await expect(excerpt.closest('[data-slot="list-row-control"]')).toBeNull();
       await expect(primary.contains(link)).toBe(false);
-      const beforeExcerpt = post?.conversation ?? within(row).getByRole('link', { name: 'Mira Okabe', exact: true });
+      const beforeExcerpt = post?.conversation ?? within(row).getByRole('link', { name: 'Mira Okabe' });
       beforeExcerpt.focus();
       await userEvent.tab();
       await expect(link).toHaveFocus();
@@ -521,7 +527,7 @@ async function independentClippedExcerpts(canvasElement: HTMLElement, threadSlot
     await expect(getComputedStyle(reference).position).toBe('relative');
     await expect(getComputedStyle(reference).zIndex).toBe('10');
     await expect(primary.contains(reference)).toBe(false);
-    const beforeExcerpt = post?.conversation ?? within(row).getByRole('link', { name: 'Mira Okabe', exact: true });
+    const beforeExcerpt = post?.conversation ?? within(row).getByRole('link', { name: 'Mira Okabe' });
     beforeExcerpt.focus();
     await userEvent.tab();
     await expect(reference).toHaveFocus();
@@ -754,7 +760,7 @@ export const LargeCollectionsPagination: Story = {
     const previousName = m.prq_previous();
     const section = () => within(canvasElement.querySelector<HTMLElement>('[data-slot="account-collections"]')!);
     const next = async () => {
-      const link = await section().findByRole('link', { name: nextName, exact: true });
+      const link = await section().findByRole('link', { name: nextName });
       await waitFor(() => expect(link).not.toHaveAttribute('aria-disabled', 'true'));
       return link;
     };
@@ -770,7 +776,7 @@ export const LargeCollectionsPagination: Story = {
     const collectionHeading = () => section().getByRole('heading', { level: 2, name: m.subject_collections() });
     await expect(currentCursor()).toBeNull();
     await expect(firstNext).toHaveAttribute('href', `?cursor=${encodeURIComponent(first.next!)}`);
-    await expect(section().queryByRole('link', { name: previousName, exact: true })).toBeNull();
+    await expect(section().queryByRole('link', { name: previousName })).toBeNull();
     await expect(contributionRows(canvasElement, 'account-collections')).toHaveLength(largeCollectionPageSize);
     await useKeyboard(firstNext);
     await view.findByRole('heading', { name: secondTitle });
@@ -778,7 +784,7 @@ export const LargeCollectionsPagination: Story = {
     await expect(view.queryByRole('heading', { name: initialTitle })).toBeNull();
     await expect(contributionRows(canvasElement, 'account-collections')).toHaveLength(largeCollectionPageSize);
     await waitFor(() => expect(collectionHeading()).toHaveFocus());
-    const previous = await section().findByRole('link', { name: previousName, exact: true });
+    const previous = await section().findByRole('link', { name: previousName });
     await expect(previous).toHaveAttribute('href', '?');
     await useKeyboard(previous);
     await view.findByRole('heading', { name: initialTitle });
@@ -788,7 +794,7 @@ export const LargeCollectionsPagination: Story = {
 
     await useKeyboard(await next());
     await view.findByRole('heading', { name: secondTitle });
-    await section().findByRole('link', { name: previousName, exact: true });
+    await section().findByRole('link', { name: previousName });
     const exposureKey = ['exposure', 'anonymous'];
     const exposure = queryClient.getQueryData<{ state: 'ready'; admitted: string[] }>(exposureKey)!;
     await expect(exposure.admitted).toContain('collections');
@@ -798,14 +804,14 @@ export const LargeCollectionsPagination: Story = {
     });
     try {
       await waitFor(async () => {
-        await expect(section().queryByRole('link', { name: nextName, exact: true })).toBeNull();
-        await expect(section().queryByRole('link', { name: previousName, exact: true })).toBeNull();
+        await expect(section().queryByRole('link', { name: nextName })).toBeNull();
+        await expect(section().queryByRole('link', { name: previousName })).toBeNull();
       });
     } finally {
       queryClient.setQueryData(exposureKey, exposure);
     }
     await next();
     await expect(currentCursor()).toBe(first.next);
-    await expect(section().queryByRole('link', { name: previousName, exact: true })).toBeNull();
+    await expect(section().queryByRole('link', { name: previousName })).toBeNull();
   },
 };

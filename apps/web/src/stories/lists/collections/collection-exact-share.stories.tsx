@@ -55,7 +55,7 @@ function captureLocatorVisit({ router }: PageStoryContext) {
 }
 
 function inspect(occurrence: HTMLElement, label: string) {
-  return within(occurrence).getByRole('button', { name: `${m.collection_reading_inspect()}: ${label}`, exact: true });
+  return within(occurrence).getByRole('button', { name: `${m.collection_reading_inspect()}: ${label}` });
 }
 
 async function expectSharedNote(occurrence: HTMLElement) {
@@ -77,7 +77,7 @@ async function copyShare(detail: HTMLElement, click: (button: HTMLElement) => Pr
     value: { writeText: async (value: string) => void copied.push(value) },
   });
   try {
-    await click(within(detail).getByRole('button', { name: m.collection_reading_share_from_here(), exact: true }));
+    await click(within(detail).getByRole('button', { name: m.collection_reading_share_from_here() }));
     await expect(await within(detail).findByText(m.collection_reading_copy_done())).toBeVisible();
     await expect(copied).toHaveLength(1);
     return new URL(copied[0]!);
@@ -111,7 +111,7 @@ export const ShareFromCollection: Story = {
     await expect(parent.reads).toHaveLength(0);
 
     await userEvent.click(inspect(second!, secondLabel));
-    const detail = await within(second!).findByRole('region', { name: secondLabel, exact: true });
+    const detail = await within(second!).findByRole('region', { name: secondLabel });
     const note = within(detail).getByText(duplicateNoteText, { exact: true });
     await expect(note).toBeVisible();
     const copied = await copyShare(detail, (button) => userEvent.click(button));
@@ -163,7 +163,7 @@ export const ReadExactOccurrence: Story = {
     await expect(occurrence).toHaveAttribute('id', fragment.slice(1));
     await expect(occurrence.closest('[data-collection-members]')).toHaveAttribute('data-collection-layout', 'list');
 
-    const subject = within(occurrence).getByRole('link', { name: title, exact: true });
+    const subject = within(occurrence).getByRole('link', { name: title });
     const subjectAddress = new URL(subject.getAttribute('href')!, window.location.origin);
     await expect(subjectAddress.pathname).toContain(`/subjects/${original.subjectId}/`);
     await expect(subjectAddress.searchParams.get('via')).toBe(returnHref);
@@ -174,7 +174,7 @@ export const ReadExactOccurrence: Story = {
     opener.focus();
     await userEvent.keyboard('{Enter}');
     await expect(opener).toHaveAttribute('aria-expanded', 'true');
-    const detail = await within(occurrence).findByRole('region', { name: title, exact: true });
+    const detail = await within(occurrence).findByRole('region', { name: title });
     await expectSharedNote(occurrence);
     await expect(main.queryByText(original.note!, { exact: true })).toBeNull();
     const copied = await copyShare(detail, async (button) => {
@@ -185,7 +185,7 @@ export const ReadExactOccurrence: Story = {
     await userEvent.keyboard('{Escape}');
     await expect(opener).toHaveFocus();
     await expect(opener).toHaveAttribute('aria-expanded', 'false');
-    await expect(within(occurrence).queryByRole('region', { name: title, exact: true })).toBeNull();
+    await expect(within(occurrence).queryByRole('region', { name: title })).toBeNull();
     await expectSharedNote(occurrence);
 
     await expect(exact.reads).toContainEqual(pointRead);
@@ -194,7 +194,7 @@ export const ReadExactOccurrence: Story = {
     await userEvent.keyboard('{Enter}');
     const back = await waitFor(() => {
       const link = canvas
-        .getAllByRole('link', { name: m.recording_reader_return(), exact: true })
+        .getAllByRole('link', { name: m.recording_reader_return() })
         .find((candidate) => candidate.getAttribute('href') === returnHref);
       expect(link).toBeDefined();
       return link!;
@@ -268,12 +268,12 @@ function unavailableAfterVisit(disposition: 'withdrawn' | 'private'): Story {
       await expect(occurrence).toHaveAttribute('id', fragment.slice(1));
       await expectSharedNote(occurrence);
       await expect(fixture.reads).toContainEqual(pointRead);
-      await userEvent.click(within(occurrence).getByRole('link', { name: title, exact: true }));
+      await userEvent.click(within(occurrence).getByRole('link', { name: title }));
       await waitFor(() => {
         const href = `/${getLocale()}${publicPath}${fragment}`;
         expect(
           canvas
-            .getAllByRole('link', { name: m.recording_reader_return(), exact: true })
+            .getAllByRole('link', { name: m.recording_reader_return() })
             .some((link) => link.getAttribute('href') === href),
         ).toBe(true);
       });
@@ -300,8 +300,11 @@ function unavailableAfterVisit(disposition: 'withdrawn' | 'private'): Story {
 export const WithdrawnAfterVisit = unavailableAfterVisit('withdrawn');
 export const PrivateAfterVisit = unavailableAfterVisit('private');
 
-function contextLink(page: ReturnType<typeof within>) {
-  return page.findByRole('link', { name: m.collection_reading_find_in_collection(), exact: true });
+async function contextLink(page: ReturnType<typeof within>) {
+  const link = await page.findByRole('link', { name: m.collection_reading_find_in_collection() });
+  if (!(link instanceof HTMLAnchorElement) || !link.getAttribute('href'))
+    throw new Error('The Collection context link must have a destination');
+  return link;
 }
 
 async function expectReadingOrder(canvasElement: HTMLElement, memberIds: string[]) {
@@ -326,7 +329,7 @@ export const FindExactOccurrenceInCollection: Story = {
   ),
   play: async ({ canvas, canvasElement, globals, userEvent }) => {
     await expectReadingOrder(canvasElement, [original.id]);
-    const more = await canvas.findByRole('link', { name: m.library_collection_more(), exact: true });
+    const more = await canvas.findByRole('link', { name: m.library_collection_more() });
     await userEvent.click(more);
     const [source] = await expectReadingOrder(canvasElement, [duplicate.id]);
     await expect(locator.listCursors).toContain(null);
@@ -334,7 +337,7 @@ export const FindExactOccurrenceInCollection: Story = {
 
     const label = m.library_member_occurrence({ title, position: 1 });
     await userEvent.click(inspect(source!, label));
-    const details = await within(source!).findByRole('region', { name: label, exact: true });
+    const details = await within(source!).findByRole('region', { name: label });
     const copied = await copyShare(details, (button) => userEvent.click(button));
     const shareAddress = `/${getLocale()}${publicPath}${fragment}`;
     await expect(`${copied.pathname}${copied.search}${copied.hash}`).toBe(shareAddress);
@@ -370,6 +373,7 @@ export const FindExactOccurrenceInCollection: Story = {
 
     locatorHistory!.back();
     const returnAction = await contextLink(canvas);
+    await expect(returnAction.href).toBe(target.href);
     locator.reorder();
     const readsBeforeReorder = locator.contextReads.length;
     await activate(returnAction);
@@ -404,7 +408,7 @@ function contextUnavailableAfterVisit(disposition: 'withdrawn' | 'private'): Sto
       const [, occurrence] = await expectReadingOrder(canvasElement, [original.id, duplicate.id]);
       await waitFor(() => expect(occurrence).toHaveFocus());
       await expect(fixture.contextReads).toContainEqual(pointRead);
-      const subject = within(occurrence!).getByRole('link', { name: title, exact: true });
+      const subject = within(occurrence!).getByRole('link', { name: title });
       await userEvent.click(subject);
       await waitFor(() => {
         expect(history?.location.pathname).toContain(`/subjects/${duplicate.subjectId}/`);

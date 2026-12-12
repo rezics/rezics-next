@@ -5,7 +5,7 @@ import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { useCollectionCurrentAdmission } from './collection-current-admission';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -58,6 +58,14 @@ function CollectionAddMembersForm({
   ready,
 }: CollectionAddMembersProps & { currentCsrf: () => string | null; retained: () => boolean; ready: boolean }) {
   const closed = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
+  const entered = useRef(false);
+  useLayoutEffect(() => {
+    if (ready && !entered.current) {
+      entered.current = true;
+      form.current?.querySelector<HTMLElement>('[role=combobox]')?.focus();
+    }
+  }, [ready]);
   const currentCsrf = () => (closed.current ? null : admittedCsrf());
   function close() {
     if (!currentCsrf()) return;
@@ -156,6 +164,7 @@ function CollectionAddMembersForm({
 
   return (
     <form
+      ref={form}
       hidden={!ready}
       className="min-w-0 space-y-3 border-t border-border pt-4 [overflow-wrap:anywhere]"
       onSubmit={(event) => void add(event)}

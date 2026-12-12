@@ -53,7 +53,15 @@ export const AdmittedMemberships: Story = {
     const canvas = within(canvasElement);
     const memberships = await canvas.findAllByRole('button', { name: new RegExp(m.album_tracks_inspect()) });
     await expect(memberships.length).toBe(3);
-    await userEvent.click(memberships[0]!);
+    const chosen = memberships[2]!;
+    chosen.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvasElement.querySelector('[data-slot="album-track-inspection"]')?.closest('li')).toBe(
+      chosen.closest('li'),
+    );
+    await userEvent.keyboard('{Escape}');
+    await expect(chosen).toHaveFocus();
+    await userEvent.click(chosen);
     const target = await canvas.findByRole('link', { name: m.album_tracks_open() });
     await expect(target).toHaveAttribute('target', '_blank');
     await expect(canvasElement.querySelector('[data-slot="album-track-inspection"]')).not.toBeNull();
@@ -67,7 +75,7 @@ export const UnavailableContinuation: Story = {
   args: { scenario: 'continuation-unavailable' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const membership = await canvas.findByRole('button', { name: new RegExp(m.album_tracks_inspect()) });
+    const membership = (await canvas.findAllByRole('button', { name: new RegExp(m.album_tracks_inspect()) }))[0]!;
     await userEvent.click(membership);
     const next = await canvas.findByRole('button', { name: m.work_parts_more() });
     await userEvent.click(next);

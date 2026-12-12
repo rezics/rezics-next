@@ -315,7 +315,7 @@ function Responsibilities({
       </ContentSectionHeader>
       <ContentSectionBody className="space-y-4">
         {page.items.length ? (
-          <ul className="divide-y divide-border/60">
+          <ul className="space-y-2 px-1">
             {page.items.map((item) => (
               <ManagementIdentityRow
                 key={item.reservationId}
@@ -372,10 +372,7 @@ export function ManagedAccountsPage({
     );
   const create = page.organizationsAvailable === true ? issuerPage(page.issuer, '/organizations/new') : null;
   const account = page.value.viewer.account;
-  const identityLink = cn(
-    linkClass,
-    'gap-2 rounded-md px-2 text-sm font-medium no-underline hover:bg-accent hover:text-accent-foreground',
-  );
+  const identityLink = cn(linkClass, 'gap-2 rounded-sm text-sm font-medium no-underline hover:underline');
   return (
     <Frame
       title={m.managed_title()}
@@ -410,7 +407,7 @@ export function ManagedAccountsPage({
               )}
             </div>
           </div>
-          <div className="-mx-2 flex min-w-0 flex-wrap gap-x-2 @4xl:grid @4xl:gap-1">
+          <div className="flex min-w-0 flex-wrap gap-x-4 @4xl:grid @4xl:gap-1">
             <a className={identityLink} href={`/${getLocale()}/settings#account`}>
               <Settings aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               {m.settings_heading()}
@@ -462,7 +459,7 @@ export function ManagedAccountsPage({
               {page.value.organizations.state === 'preparing' ? (
                 <p role="status">{m.managed_preparing_text()}</p>
               ) : page.value.organizations.items.length ? (
-                <ul className="divide-y divide-border/60">
+                <ul className="space-y-2 px-1">
                   {page.value.organizations.items.map(({ account, role, navigation }) => (
                     <ManagementIdentityRow
                       key={account.id}
@@ -603,7 +600,7 @@ export function AccountManagementPage({
             {value.members.state === 'denied' ? (
               <p>{m.managed_holders_denied()}</p>
             ) : value.members.items.length ? (
-              <ul className="divide-y divide-border/60">
+              <ul className="space-y-2 px-1">
                 {value.members.items.map((item) => (
                   <ManagementIdentityRow
                     key={item.accountId}

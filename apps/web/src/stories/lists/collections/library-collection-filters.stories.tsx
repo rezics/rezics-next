@@ -144,6 +144,15 @@ export const ActualCombined: Story = {
     await canvas.findByRole('heading', { level: 1, name: 'A filtered reading list' });
     await canvas.findByRole('link', { name: 'Snow Country' });
     await expect(canvas.queryByRole('link', { name: 'A harem novel at the boundary' })).toBeNull();
+    const remove = canvasElement.querySelector<HTMLAnchorElement>(
+      '[data-collection-remove-filter="schema:wordCount"]',
+    )!;
+    await expect(remove).toBeVisible();
+    const remaining = new URL(remove.href).searchParams;
+    await expect(remaining.has('f.schema:keywords')).toBe(true);
+    await expect(remaining.has('r.schema:wordCount')).toBe(false);
+    await expect(remaining.has('cursor')).toBe(false);
+    await expect(canvas.queryByRole('combobox', { name: m.rw_collections_page_order() })).toBeNull();
     await selectedState(canvasElement, 'combined');
     const fields = within(await within(document.body).findByRole('dialog', { name: m.collection_filters() }));
     await expect(await fields.findByDisplayValue('999999999999999')).toBeVisible();

@@ -1,4 +1,5 @@
-import { Link } from '@tanstack/react-router';
+import { keepSearch } from '../../../subject/subject-href';
+import { isLocale, type Locale } from '../../../paraglide/runtime.js';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useLayoutEffect } from 'react';
@@ -10,7 +11,7 @@ import type {
   ContributionWindowAction,
   ContributionWindowOwner,
 } from '../../../features/pages/account-profile-port';
-import { useContributionWindowRoute } from './route';
+import { ContributionLink, useContributionWindowRoute } from './route';
 import {
   beginContributionWindowMove,
   consumeContributionWindowFocus,
@@ -37,7 +38,7 @@ export function contributionWindowHref(input: {
 }): string {
   const retained = rawQueryWithoutCursor(input.search);
   if (input.cursor !== null) retained.push(`cursor=${encodeURIComponent(input.cursor)}`);
-  return `${input.pathname}${retained.length ? `?${retained.join('&')}` : ''}${input.hash}`;
+  return keepSearch(input.pathname, retained.join('&'), input.hash);
 }
 
 function linkAction(
@@ -50,8 +51,6 @@ function linkAction(
   source: HTMLElement,
   event: ReactMouseEvent<HTMLAnchorElement>,
 ) {
-  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)
-    return;
   beginContributionWindowMove({
     owner,
     cursor,
@@ -74,7 +73,7 @@ export function ContributionWindowControls({
   region,
 }: ContributionControlsInput) {
   const route = useContributionWindowRoute();
-  const href = route ? `${route.pathname}${route.search}${route.hash}` : '';
+  const href = route ? keepSearch(route.pathname, route.search, route.hash) : '';
   const destination = (target: ContributionCoordinate) =>
     route ? contributionWindowHref({ ...route, cursor: target }) : '';
   const snapshot =
@@ -96,7 +95,7 @@ export function ContributionWindowControls({
 
   if (!route || !owner.published || failure === 'denied' || !showNavigation) return null;
 
-  const currentOptions = { locale: owner.locale as never };
+  const currentOptions: { locale: Locale } = { locale: isLocale(owner.locale) ? owner.locale : 'en' };
   const firstHref = destination(null);
   const previousHref = previous === undefined ? undefined : destination(previous);
   const nextHref = next === null ? undefined : destination(next);
@@ -104,10 +103,9 @@ export function ContributionWindowControls({
   return (
     <nav aria-label={title} className="mt-4 flex flex-wrap gap-2" data-slot="contribution-window-navigation">
       {previous !== undefined && previousHref && (
-        <Link
+        <ContributionLink
           data-slot="previous-page"
           data-window-action="previous"
-          to={previousHref}
           href={previousHref}
           className={controlClass}
           onClick={(event) =>
@@ -115,32 +113,30 @@ export function ContributionWindowControls({
           }
         >
           {m.public_account_previous_page({}, currentOptions)}
-        </Link>
+        </ContributionLink>
       )}
       {firstAvailable && (
-        <Link
+        <ContributionLink
           data-slot="first-page"
           data-window-action="first"
-          to={firstHref}
           href={firstHref}
           className={controlClass}
           onClick={(event) => linkAction('first', owner, cursor, href, null, firstHref, event.currentTarget, event)}
         >
           {m.public_account_start_again({}, currentOptions)}
-        </Link>
+        </ContributionLink>
       )}
       {outcome === 'admitted' && next !== null && nextHref && (
-        <Link
+        <ContributionLink
           data-slot="continuation"
           data-window-action="next"
           rel="next"
-          to={nextHref}
           href={nextHref}
           className={controlClass}
           onClick={(event) => linkAction('next', owner, cursor, href, next, nextHref, event.currentTarget, event)}
         >
           {m.threads_next_page({}, currentOptions)}
-        </Link>
+        </ContributionLink>
       )}
       {retryAvailable && (
         <Button

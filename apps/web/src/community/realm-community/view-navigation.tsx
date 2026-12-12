@@ -100,8 +100,16 @@ function PageLinks({
         list && 'w-full px-2 hover:bg-accent',
       )}
     >
-      <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-      <span>{label()}</span>
+      <Icon
+        aria-hidden
+        className={cn(
+          'size-4 shrink-0 text-muted-foreground',
+          !list && navigation.view !== 'home' && 'hidden sm:block',
+        )}
+      />
+      <span className={navigation.view === to ? 'underline decoration-2 underline-offset-4' : undefined}>
+        {label()}
+      </span>
       {list ? (
         <ArrowRightIcon aria-hidden className="ms-auto size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
       ) : null}
