@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
-import { fromPlainText, serializeDocument } from '@rezics/document';
+import { deletionBody as body, deletionPosts } from './support/post-deletion.ts';
 import { decodeJwt, SignJWT } from 'jose';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { clearErasedPostRevisions } from '../../src/content/erased-post-cleanup.ts';
@@ -19,8 +19,16 @@ const routeKey = new Uint8Array(32).fill(7);
 const author = newId(route);
 const other = newId(0x7311);
 const moderator = newId(0x7311);
-const actions = ['post:erase', 'post:read', 'thread:read', 'board:read', 'moderation:takedown', 'account:read'];
-const body = Buffer.from(serializeDocument(fromPlainText('Authored sentinel')));
+const actions = [
+  'post:erase',
+  'post:read',
+  'thread:read',
+  'board:read',
+  'moderation:takedown',
+  'account:read',
+  'subject:read',
+];
+let fixture: ReturnType<typeof deletionPosts>;
 let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
 let app: ReturnType<typeof createKernel>;
 let auth: Awaited<ReturnType<typeof openContentHttpAuth>>;
@@ -28,6 +36,7 @@ let bearers: Map<string, string>;
 
 beforeAll(async () => {
   db = await openGrowthDatabase();
+  fixture = deletionPosts(db.admin, route, author, moderator);
   auth = await openContentHttpAuth(db.admin, { web: actions }, 'https://author-delete.auth.test');
   bearers = await auth.accounts([author, other, moderator]);
   app = createKernel({
@@ -48,72 +57,6 @@ afterAll(async () => {
   );
 });
 
-async function fixture(
-  owner = author,
-  count = 1,
-  parent?: { board: string; thread: string; post: string },
-  reviewSubject?: string,
-  subjects: string[] = [],
-) {
-  const board = parent?.board ?? newId(0x6b31),
-    thread = parent?.thread ?? newId(route),
-    post = newId(route),
-    revision = newId(route);
-  const client = await db.admin.connect();
-  try {
-    await client.query('BEGIN');
-    if (!parent) {
-      await client.query(
-        `INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-        VALUES ($1,$2,$3,'Board','published',1,$2)`,
-        [routeOf(board), board, newId(route)],
-      );
-      await client.query(
-        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,kind,review_subject_id, publication_place_id, publication_audience_id)
-        VALUES ($1,$2,$3,$4,'Opening title','published',1,$2,$5,$6,$7,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-        [route, thread, owner, board, post, reviewSubject ? 'review' : 'discussion', reviewSubject ?? null],
-      );
-    }
-    await client.query(
-      `INSERT INTO content.post(route,thread_id,post_id,reply_to_post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id)
-      VALUES ($1,$2,$3,$4,$5,$6,'published',1,$6)`,
-      [route, thread, post, parent?.post ?? null, owner, revision],
-    );
-    await client.query(
-      `INSERT INTO content.revision(route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id)
-      SELECT $1,$2,$3,r.revision_id,$5,sha256($5),'Authored sentinel','CC-BY-4.0',$8::uuid[],$6,'available',$4
-      FROM unnest($7::uuid[]) AS r(revision_id)`,
-      [
-        route,
-        thread,
-        post,
-        revision,
-        body,
-        board,
-        Array.from({ length: count }, (_, index) => (index === 0 ? revision : newId(route))),
-        reviewSubject ? [reviewSubject] : subjects,
-      ],
-    );
-    await client.query(
-      `INSERT INTO access.resource_role_grant(route,resource_id,subject_id,grant_role,valid,transaction_id)
-      VALUES ($1,$2,$3,'content.post.owner','(,)',$2)`,
-      [route, post, owner],
-    );
-    await client.query(
-      `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-      VALUES ($1,$2,$3,'moderation:takedown','(,)',$2)`,
-      [route, post, moderator],
-    );
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-  return { board, thread, post, revision };
-}
 async function request(
   path: string,
   method = 'GET',
@@ -221,14 +164,13 @@ test("a deleted post's revisions are purged only after 30 days by bounded durabl
 test('restoring a review whose slot now holds another live review answers 409', async () => {
   now = new Date();
   const subject = newId(route);
-  const f = await fixture(author, 1, undefined, subject);
+  const f = await fixture(author, 1, undefined, { kind: 'review', id: subject });
   expect((await request(`/posts/${f.post}`, 'DELETE', author)).status).toBe(204);
   const replacement = newId(route);
   await db.admin.query(
-    `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,kind,review_subject_id,review_live, publication_place_id, publication_audience_id)
-    VALUES ($1,$2,$3,$4,'Replacement','published',1,$2,'review',$5,true,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-    [route, replacement, author, f.board, subject],
+    `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,kind,review_subject_id,review_live,publication_place_id,published_at)
+     VALUES ($1,$2,$3,$4,'Replacement','published',1,$2,'review',$5,true,$6,transaction_timestamp())`,
+    [route, replacement, author, f.board, subject, GLOBAL_CONTEXT],
   );
   expect((await request(`/posts/${f.post}:restore`, 'POST', author)).status).toBe(409);
   expect((await (await request(`/posts/${f.post}`)).json()).post.removed).toBe(true);
@@ -601,16 +543,16 @@ test('soft delete retains its authorized receipt replay while restore requires c
   expect((await revisions(f.post))[0].body).toEqual(body);
 });
 
-test('restoring an opening post re-admits board, subject, author and reaction reads', async () => {
+test('restoring an opening post re-admits place, subject, author and reaction reads', async () => {
   now = new Date();
   const subject = newId(route);
-  const f = await fixture(author, 3, undefined, undefined, [subject]);
+  const f = await fixture(author, 3, undefined, { kind: 'discussion', id: subject });
   await db.admin.query(
     "INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id) VALUES ($1,$2,'schema:Book',$2)",
     [route, subject],
   );
   await db.admin.query(
-    `INSERT INTO content.board_thread(route,board_id,thread_id,created_at,source_epoch,source_position)
+    `INSERT INTO content.publication_policy_thread(route,board_id,thread_id,created_at,source_epoch,source_position)
     VALUES ($1,$2,$3,now(),1,1)`,
     [routeOf(f.board), f.board, f.thread],
   );
@@ -630,7 +572,7 @@ test('restoring an opening post re-admits board, subject, author and reaction re
     [route, f.post],
   );
   const paths = [
-    `/boards/${f.board}/threads`,
+    `/publication-places/${GLOBAL_CONTEXT}/threads?kind=discussion`,
     `/subjects/${subject}/threads?place=${GLOBAL_CONTEXT}&kind=discussion`,
     `/accounts/${author}/threads`,
   ];
@@ -664,7 +606,7 @@ test('restoring an opening post re-admits board, subject, author and reaction re
 
 test('restoring a review with an empty slot makes that same review live again', async () => {
   now = new Date();
-  const f = await fixture(author, 2, undefined, newId(route));
+  const f = await fixture(author, 2, undefined, { kind: 'review', id: newId(route) });
   const before = await revisions(f.post);
   expect((await request(`/posts/${f.post}`, 'DELETE', author)).status).toBe(204);
   expect((await request(`/posts/${f.post}:restore`, 'POST', author)).status).toBe(204);
