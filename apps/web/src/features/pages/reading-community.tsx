@@ -66,11 +66,13 @@ export function ReadingCommunity({
   });
   if (!links.length) return null;
   // A Realm on Questions chooses a publication place. Never infer that choice from a scoped reading.
+  const discussion = community?.regions.discussion;
   const questions =
     reading.available &&
-    community?.regions.discussion?.state !== 'closed' &&
+    discussion?.state === 'ready' &&
+    discussion.context.place.kind === 'global' &&
     !navigation.realm &&
-    navigation.base.startsWith(`/${locale}/subjects/`) ? (
+    navigation.base.startsWith(`/${locale}/subjects/${discussion.context.subjectId}/`) ? (
       <a
         href={subjectUrlForView({ href: navigation.base }, 'questions')}
         className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-sm text-sm font-medium wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"

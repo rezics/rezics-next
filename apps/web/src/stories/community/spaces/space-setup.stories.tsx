@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import * as v from 'valibot';
 import type { SetupCommand } from '../../../community/realm-setup';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import recording from '../../../kernel/recorded/realm.json';
@@ -53,26 +54,35 @@ const classification = {
   purgeAfter: null,
 };
 
+const addressCheck = v.object({
+  resources: v.strictTuple([v.object({ type: v.literal('community.realm'), id: v.literal(recording.realm.realmId) })]),
+});
+const creation = v.strictObject({
+  title: v.literal(title),
+  summary: v.literal(summary),
+  visibility: v.literal('protected'),
+  contextId: v.literal(classification.id),
+}) satisfies v.GenericSchema<Omit<Extract<SetupCommand, { step: 'realm' }>, 'step' | 'key'>>;
+
 /** Only Storybook's kernel receives these illustrative reads and the local creation receipt. */
 function prepareSetup() {
   const previous = globalThis.fetch;
-  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input instanceof Request ? input.clone() : input, init);
-    const url = new URL(request.url);
+  async function fetcher(input: RequestInfo | URL, init?: RequestInit) {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
     if (url.origin !== storyKernelOrigin) return previous(input, init);
+    const request = new Request(input, init);
+    if (request.headers.get('authorization') !== 'Bearer recorded-story-token') return previous(request);
     if (request.method === 'GET' && url.pathname === `/v1/realms/${recording.realm.realmId}`)
       return Response.json({ realm: recording.realm });
     if (request.method === 'POST' && url.pathname === '/v1/viewerActions') {
-      const body = (await request.clone().json()) as { resources?: { id: string; type: string }[] };
-      const resource = body.resources?.[0];
-      if (
-        body.resources?.length === 1 &&
-        resource?.type === 'community.realm' &&
-        resource.id === recording.realm.realmId
-      )
+      const check = v.safeParse(addressCheck, await request.clone().json());
+      if (check.success)
         return Response.json({
           resources: [
-            { ...resource, viewerActions: [{ action: 'realm:manage', operations: ['realm_address.change'] }] },
+            {
+              ...check.output.resources[0],
+              viewerActions: [{ action: 'realm:manage', operations: ['realm_address.change'] }],
+            },
           ],
         });
     }
@@ -81,20 +91,14 @@ function prepareSetup() {
     if (request.method === 'GET' && url.pathname === `/v1/contexts/${classification.id}`)
       return Response.json({ context: classification });
     if (request.method === 'POST' && url.pathname === '/v1/realms') {
-      const draft = (await request.json()) as Omit<Extract<SetupCommand, { step: 'realm' }>, 'step' | 'key'>;
-      if (
-        !request.headers.has('idempotency-key') ||
-        draft.title !== title ||
-        draft.summary !== summary ||
-        draft.visibility !== 'protected' ||
-        draft.contextId !== classification.id
-      )
+      const draft = v.safeParse(creation, await request.json());
+      if (!request.headers.has('idempotency-key') || !draft.success)
         return Response.json({ code: 'invalid_request' }, { status: 400 });
-      return Response.json({ realm: { ...recording.realm, ...draft, address: null } }, { status: 201 });
+      return Response.json({ realm: { ...recording.realm, ...draft.output, address: null } }, { status: 201 });
     }
-    return previous(input, init);
-  }) as typeof fetch;
-  globalThis.fetch = fetcher;
+    return previous(request);
+  }
+  globalThis.fetch = Object.assign(fetcher, { preconnect: previous.preconnect });
   return () => {
     if (globalThis.fetch === fetcher) globalThis.fetch = previous;
   };

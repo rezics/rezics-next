@@ -113,9 +113,16 @@ function example(domain: ReadingExampleDomain, state: ReadingExampleState): Stor
       await expect(headers).toHaveLength(1);
       await expect(within(headers[0]!).getByRole('button', { name: m.report_more() })).toBeVisible();
       await expect(title.textContent).not.toMatch(/schema:|wd:/);
+      const base = subjectHref({ id: fixture.identity.id, label: fixture.identity.title }, getLocale()).href;
+      const questions = canvas.getByRole('link', { name: m.subject_questions() });
+      await expect(questions).toHaveAttribute('href', `${base}/questions`);
+      await expect(questions.closest('[data-slot="reading-community"]')).toBeInTheDocument();
+      await expect(canvasElement.querySelector('[data-slot="view-tabs"] a[href$="/questions"]')).toBeNull();
       if (state === 'rich') {
         await canvas.findByText('A quiet story with a lasting afterglow');
-        await expect(canvas.queryByText('Notes for a second visit')).not.toBeInTheDocument();
+        const fourthReview = canvas.queryByText('Notes for a second visit');
+        if (domain === 'book') await expect(fourthReview).toBeVisible();
+        else await expect(fourthReview).not.toBeInTheDocument();
       }
     },
   };

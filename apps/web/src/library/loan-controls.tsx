@@ -111,7 +111,7 @@ export function LoanControls({
   };
   const voidCopy = loanVoidCopy(getLocale());
   const openLoan = loan && loan.state !== 'returned' && loan.state !== 'voided';
-  const canUpdate = !exactRefresh || originating.isCurrent('copy.update');
+  const canUpdate = originating.isCurrent('copy.update');
   const canExtend = openLoan && canUpdate && loan.actions.extend.allowed;
   const canReturn = openLoan && canUpdate && loan.actions.return.allowed;
   const canVoid = openLoan && canUpdate && loan.actions.void?.allowed === true;
@@ -141,7 +141,7 @@ export function LoanControls({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal"
+          className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
           disabled={disabled}
           onClick={(event) => !disabled && machine.current() && onRefresh(event.currentTarget)}
         >
@@ -157,7 +157,7 @@ export function LoanControls({
           {copy && !loan ? (
             <Button
               type="button"
-              className="h-auto min-h-7 max-w-full whitespace-normal"
+              className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
               disabled={disabled || !today || !originating.isCurrent('copy.create')}
               onClick={(event) => choose('create', event.currentTarget)}
             >
@@ -168,7 +168,7 @@ export function LoanControls({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal"
+              className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
               disabled={disabled || !today || !originating.isCurrent('copy.update')}
               onClick={(event) => choose('extend', event.currentTarget)}
             >
@@ -178,7 +178,7 @@ export function LoanControls({
           {canReturn ? (
             <Button
               type="button"
-              className="h-auto min-h-7 max-w-full whitespace-normal"
+              className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
               disabled={disabled || !today || !originating.isCurrent('copy.update')}
               onClick={(event) => choose('return', event.currentTarget)}
             >
@@ -189,7 +189,7 @@ export function LoanControls({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal"
+              className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
               disabled={disabled || !originating.isCurrent('copy.update')}
               onClick={(event) => choose('void', event.currentTarget)}
             >
@@ -202,7 +202,7 @@ export function LoanControls({
                 ? voidCopy.voided
                 : loan.state === 'returned'
                   ? m.library_loans_returned()
-                  : exactRefresh && loan.actions.return.reason !== 'copy_unavailable'
+                  : !canUpdate || (exactRefresh && loan.actions.return.reason !== 'copy_unavailable')
                     ? m.library_loan_exact_read_only()
                     : m.library_loans_copy_unavailable_action()}
             </p>
@@ -211,7 +211,7 @@ export function LoanControls({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal"
+              className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
               disabled={!canEdit}
               onClick={(event) =>
                 !disabled && machine.snapshot().phase === 'idle' && machine.current() && onRefresh(event.currentTarget)
@@ -225,7 +225,7 @@ export function LoanControls({
           <form
             key={loan.id}
             data-slot="loan-calendar-form"
-            className="grid max-w-prose justify-items-start gap-3"
+            className="grid min-w-0 max-w-prose justify-items-start gap-3 border-t border-border pt-4"
             onSubmit={(event) => {
               event.preventDefault();
               if (
@@ -274,7 +274,7 @@ export function LoanControls({
             <Button
               type="submit"
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal"
+              className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
               disabled={disabled}
             >
               {m.library_loans_calendar_download()}
@@ -285,7 +285,7 @@ export function LoanControls({
       {operation ? (
         <form
           data-slot="loan-command-form"
-          className="min-w-0 space-y-4 rounded-lg border border-border bg-background p-4"
+          className="min-w-0 max-w-2xl space-y-4 border-s-2 border-border ps-4 [overflow-wrap:anywhere]"
           onSubmit={(event) => {
             event.preventDefault();
             if (!canEdit || !machine.current()) return;
@@ -388,7 +388,7 @@ export function LoanControls({
               ) : null}
               <Button
                 type="button"
-                className="h-auto min-h-7 max-w-full whitespace-normal"
+                className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
                 disabled={disabled}
                 onClick={() => {
                   prepareReceiptFocus();
@@ -406,7 +406,7 @@ export function LoanControls({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto min-h-7 max-w-full whitespace-normal"
+                  className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
                   onClick={() => machine.correct()}
                 >
                   {m.library_loans_correct()}
@@ -415,7 +415,7 @@ export function LoanControls({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal"
+                className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
                 onClick={(event) => machine.current() && onRefresh(event.currentTarget)}
               >
                 {m.library_loans_refresh()}
@@ -427,7 +427,7 @@ export function LoanControls({
               <Button
                 type="submit"
                 variant={operation === 'void' ? 'destructive' : 'default'}
-                className="h-auto min-h-7 max-w-full whitespace-normal"
+                className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
                 disabled={disabled || (operation === 'void' && !canVoid)}
               >
                 {operation === 'create'
@@ -441,7 +441,7 @@ export function LoanControls({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal"
+                className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
                 onClick={back}
               >
                 {m.library_loans_back()}

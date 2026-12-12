@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { parseSearch } from '../../router-search';
 import { searchUrlIntake } from '../../search/search-params';
 import { realmSearchRequest } from '../../search/search-request';
-import { geoAddress, queryForSearch, worldBounds } from './model';
+import { geoAddress, queryForSearch, withoutGeoCursor, worldBounds } from './model';
 import { geoSearchVisitFromAddress, geoSearchVisitHref, readGeoSearchVisit } from './search-handoff';
 
 const origin = 'https://rezics.example';
@@ -45,7 +45,7 @@ function mapVisit() {
   const address = parseSearch(url.search);
   const view = geoSearchVisitFromAddress(address);
   if (!view?.searchVisit) throw new Error('Expected a canonical Search visit in the map address');
-  return { state, url, address, view };
+  return { state, url, address, view, searchVisit: view.searchVisit };
 }
 
 test('the map hands the complete authored geographic visit to ordinary Subject Search', () => {
@@ -66,7 +66,7 @@ test('the map hands the complete authored geographic visit to ordinary Subject S
 });
 
 test('Back restores the map camera and independent cursor, and sharing drops the cursor', () => {
-  const { view } = mapVisit();
+  const { view, searchVisit } = mapVisit();
   const position = { lon: 139.75, lat: 35.67, z: 12.5, selected: venue };
   const href = geoAddress({ ...view, ...position, cursor: mapCursor }, 'en');
   const address = new URL(href, origin);
@@ -78,11 +78,11 @@ test('Back restores the map camera and independent cursor, and sharing drops the
   if (!reopened) throw new Error('Expected the exact map window to reopen');
   expect(queryForSearch(reopened)).toEqual({
     search: {},
-    searchVisit: view.searchVisit,
+    searchVisit,
     window: { kind: 'viewport', bbox: worldBounds },
     cursor: mapCursor,
   });
-  const shared = new URL(geoAddress({ ...reopened, cursor: undefined }, 'en'), origin);
+  const shared = new URL(geoAddress(withoutGeoCursor(reopened), 'en'), origin);
   expect(shared.searchParams.has('mapCursor')).toBe(false);
   expect(geoSearchVisitFromAddress(parseSearch(shared.search))).toEqual({ ...view, ...position });
 });

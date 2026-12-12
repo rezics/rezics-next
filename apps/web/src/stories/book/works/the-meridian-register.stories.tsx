@@ -54,7 +54,7 @@ export const PublishedLightNovel: Story = {
   },
 };
 
-export const WebLightNovel: Story = {
+export const WebLightNovel = {
   name: 'Contents · 1,000 Web chapters',
   tags: ['interaction'],
   render: () => <CatalogueStory series={novelCatalogueStress} />,
@@ -68,14 +68,14 @@ export const WebLightNovel: Story = {
       await canvas.findByRole('link', { name: catalogueStressChapterTitle(novelCatalogueStress, 1) }),
     ).toBeVisible();
   },
-};
+} satisfies Story;
 
 export const WebChapterOneThousand: Story = {
   name: 'Interaction · nested windows and chapter 1,000',
   tags: ['interaction'],
   render: () => <CatalogueStory series={novelCatalogueStress} />,
   play: async (context) => {
-    await WebLightNovel.play!(context);
+    await WebLightNovel.play(context);
     const canvas = within(context.canvasElement);
     const first = canvas.getByRole('link', { name: catalogueStressChapterTitle(novelCatalogueStress, 1) });
     const firstBranch = within(first.closest<HTMLElement>('[data-slot="hosted-contents-branch"]')!);
@@ -90,7 +90,8 @@ export const WebChapterOneThousand: Story = {
     ).toBeVisible();
 
     const volumeOne = canvas.getByRole('button', { name: catalogueStressVolume(1) });
-    const root = volumeOne.closest('[data-slot="hosted-contents-branch"]')! as HTMLElement;
+    const root = volumeOne.closest<HTMLElement>('[data-slot="hosted-contents-branch"]');
+    if (!root) throw new Error('The first volume must belong to the hosted contents branch');
     await userEvent.click(volumeOne);
     await expand(within(root), m.book_reader_more());
     const finalVolume = await canvas.findByRole('button', { name: catalogueStressVolume(25) });
@@ -110,6 +111,14 @@ export const WebChapterOneThousand: Story = {
     ).toBeVisible();
   },
 };
+
+function chapterReturn(chapter: HTMLElement) {
+  const href = chapter.getAttribute('href');
+  if (!href) throw new Error('Expected a chapter destination');
+  const address = new URL(href, window.location.origin).searchParams.get('workReturn');
+  if (!address) throw new Error('The chapter must carry its work return address');
+  return { address, url: new URL(address, window.location.origin) };
+}
 
 export const SharedChapterAndStandaloneVolume: Story = {
   name: 'Interaction · shared chapter and standalone volume',
@@ -135,8 +144,7 @@ export const SharedChapterAndStandaloneVolume: Story = {
     const inlineChapter = await branch.findByRole('link', { name: chapterTitle });
     const inVolume = exactTarget(inlineChapter);
     await expect(inVolume.post).toBeTruthy();
-    const inlineHref = new URL(inlineChapter.getAttribute('href')!, window.location.origin);
-    const inlineReturn = new URL(inlineHref.searchParams.get('workReturn')!, window.location.origin);
+    const inlineReturn = chapterReturn(inlineChapter).url;
     await expect(inlineReturn.pathname).toContain(`/subjects/${novelCatalogueStress.id}/`);
     await expect(inlineReturn.searchParams.has('cursor')).toBe(true);
     await expect(inlineReturn.searchParams.get('focus')).toMatch(/^series-works:/);
@@ -162,12 +170,11 @@ export const SharedChapterAndStandaloneVolume: Story = {
     const standaloneChapter = await canvas.findByRole('link', { name: chapterTitle });
     const standalone = exactTarget(standaloneChapter);
     await expect(standalone).toEqual(inVolume);
-    const standaloneHref = new URL(standaloneChapter.getAttribute('href')!, window.location.origin);
-    const standaloneReturn = new URL(standaloneHref.searchParams.get('workReturn')!, window.location.origin);
+    const standaloneReturn = chapterReturn(standaloneChapter).url;
     await expect(standaloneReturn.pathname).toContain(`/subjects/${subject.id}/`);
     await expect(standaloneReturn.hash).toBe('#book-contents-chapters');
     await userEvent.click(standaloneChapter);
-    await userEvent.click(await canvas.findByRole('link', { name: m.publication_back(), exact: true }));
+    await userEvent.click(await canvas.findByRole('link', { name: m.publication_back() }));
     await atView(context, 'contents');
     await expect(await canvas.findByRole('tab', { name: m.book_contents_web() })).toHaveAttribute(
       'aria-selected',
@@ -202,9 +209,9 @@ export const InlineChapterReturnsToPublishedWindow: Story = {
 
     const volume = catalogueStressVolumeSubject(novelCatalogueStress, 15);
     const branch = await openPublishedChapters(canvas, volume.label);
-    const originalRow = canvas.getByRole('link', { name: volume.label, exact: true });
+    const originalRowId = canvas.getByRole('link', { name: volume.label }).id;
     const ranked = volumeOrder(canvasElement);
-    await expect(ranked.indexOf(originalRow.id)).toBe(2);
+    await expect(ranked.indexOf(originalRowId)).toBe(2);
     await expect(canvas.queryByRole('link', { name: firstVolume.label })).toBeNull();
 
     const part = await branch.findByRole('button', { name: catalogueStressPartLabel(1) });
@@ -213,17 +220,14 @@ export const InlineChapterReturnsToPublishedWindow: Story = {
     await expect(part).toHaveAttribute('aria-expanded', 'true');
     const chapter = await branch.findByRole('link', { name: catalogueStressChapterTitle(novelCatalogueStress, 561) });
     exactTarget(chapter);
-    const destination = new URL(chapter.getAttribute('href')!, window.location.origin);
-    const returnAddress = destination.searchParams.get('workReturn');
-    if (!returnAddress) throw new Error('The inline chapter must carry its work return address');
-    const workReturn = new URL(returnAddress, window.location.origin);
+    const { address: returnAddress, url: workReturn } = chapterReturn(chapter);
     await expect(workReturn.pathname).toContain(`/subjects/${novelCatalogueStress.id}/`);
     await expect(workReturn.searchParams.get('cursor')).toBe(cursor);
     await expect(workReturn.searchParams.get('node')).toBe(pageTwo.searchParams.get('node'));
     await expect(workReturn.hash).toBe('#literary-reader');
     const focus = workReturn.searchParams.get('focus');
-    await expect(focus).toBeTruthy();
-    await expect(originalRow.id).toBe(`literary-row-${encodeURIComponent(focus!)}`);
+    if (!focus) throw new Error('The return address must identify the original volume row');
+    await expect(originalRowId).toBe(`literary-row-${encodeURIComponent(focus)}`);
 
     for (let step = 0; step < 32 && chapter.ownerDocument.activeElement !== chapter; step++) await userEvent.tab();
     await expect(chapter).toHaveFocus();
@@ -235,14 +239,14 @@ export const InlineChapterReturnsToPublishedWindow: Story = {
       ),
     ).toBeVisible();
     const returnLabel = m.publication_back();
-    const navigation = within(await canvas.findByRole('navigation', { name: returnLabel, exact: true }));
-    const readerReturn = navigation.getByRole('link', { name: returnLabel, exact: true });
+    const navigation = within(await canvas.findByRole('navigation', { name: returnLabel }));
+    const readerReturn = navigation.getByRole('link', { name: returnLabel });
     await expect(readerReturn).toHaveAttribute('href', returnAddress);
     await userEvent.click(readerReturn);
 
     await atView(context, 'contents');
-    const returned = await canvas.findByRole('link', { name: volume.label, exact: true });
-    await expect(returned).toHaveAttribute('id', originalRow.id);
+    const returned = await canvas.findByRole('link', { name: volume.label });
+    await expect(returned).toHaveAttribute('id', originalRowId);
     await expect(volumeOrder(canvasElement)).toEqual(ranked);
     await waitFor(() => expect(returned).toHaveFocus());
   },
