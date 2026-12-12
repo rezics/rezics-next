@@ -1331,7 +1331,6 @@ export function SubjectPage({
           {bookVisit ? (
             <BookRatingsAuthoring
               {...bookVisit}
-              subjectTitle={subjectPageTitle(page, locale)}
               reviewNode={typeof bookReviewNode === 'string' ? bookReviewNode : undefined}
             />
           ) : (

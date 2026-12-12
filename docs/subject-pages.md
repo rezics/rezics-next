@@ -244,6 +244,14 @@ change or clear one rating from either place. Both controls show the same value,
 Signed-out readers return to the same work after signing in. The public average and count remain separate
 beside the title and link to the distribution.
 
+The Book Overview places one **Write a Review** link beside the rating under **What do you think?**
+On narrow screens it follows the stars. Show the reader’s available portrait or a reading illustration.
+The link opens the dedicated review page for the displayed Subject and the place admitted by the review list.
+Guests sign in on the way to that page. Returning restores the review section of the same Book visit.
+The full Reviews tab places the same link by the list heading and preserves its search, filters and cursor.
+Publication choices and the draft belong on the review page. Keep withheld or denied contributions and
+retry guidance with their source in the review list.
+
 Place the [resource More menu](development/feature-design.md#shared-interface-components) at the top end of
 the Book overview, outside the sticky cover column. Save, copy and report target the displayed Subject.
 The Reading actions disclosure holds sharing, reactions, following and footprint recording. Escape closes the disclosure and returns focus to its summary. Nested dialogs,

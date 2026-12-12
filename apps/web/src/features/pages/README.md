@@ -566,6 +566,14 @@ proportion. One `BookRatingProvider` owns the question, reader, pending vote and
 star controls under the cover and in Ratings and Reviews. Both placements show the selected value and
 lock while a request is pending. A rejected write restores both controls. An uncertain write keeps the
 original request available for retry from either placement. A confirmed zero remains visible.
+
+`BookRatingsAuthoring` uses current review entry advice for the mounted Subject and place. The overview
+opens the dedicated composer with `subjectPublicationHref`, preserving `communityRegionReturnTo` through
+sign-in and the public Thread. A matching community identity can supply the reader’s portrait. The fallback
+requires no profile request. The review list retains denial and retry messages and omits a second invitation.
+The full literary Reviews view uses the same `BookWriteReviewLink` beside the list heading, preserving
+the mounted list query, cursor and region.
+
 Audience, the configured media Realm and up to three admitted Realm choices show their own count and scale.
 Changing the selection updates the figure and distribution together. The expanded comparison and personal
 controls retain their existing rating providers, recovery and ownership.

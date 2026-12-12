@@ -35,6 +35,7 @@ import {
   communityRegionLinks,
   communityRegionReturnTo,
 } from './subject-community-navigation';
+import { websiteSignInHref } from '../../session/return-target';
 import { SignInPrompt } from '../../threads/write-prompts';
 import { SubjectCommunityPreview } from './subject-community-preview';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
@@ -309,6 +310,50 @@ function followBookReviewLink(
   if (!href) return;
   event.preventDefault();
   void router.navigate({ href, resetScroll });
+}
+
+export function BookWriteReviewLink({
+  subjectId,
+  locale,
+  placeId,
+  returnTo,
+  guest,
+  current,
+}: {
+  subjectId: string;
+  locale: string;
+  placeId: string;
+  returnTo: string | undefined;
+  guest: boolean;
+  current: () => boolean;
+}) {
+  const router = useRouter({ warn: false });
+  const options = { locale: locale as never };
+  const composer = subjectPublicationHref({
+    locale,
+    placeId,
+    subjectId,
+    kind: 'review',
+    ...(returnTo ? { returnTo } : {}),
+  });
+  return (
+    <a
+      id="write-review"
+      data-slot="book-write-review"
+      href={guest ? websiteSignInHref(composer) : composer}
+      aria-label={guest ? m.thread_review_sign_in({}, options) : undefined}
+      className={cn(
+        buttonVariants(),
+        'h-auto min-h-11 max-w-full rounded-full bg-foreground px-7 py-3 text-base font-semibold whitespace-normal text-background wrap-anywhere hover:bg-foreground/85',
+      )}
+      onClick={(event) => {
+        if (!current()) event.preventDefault();
+        else if (!guest) followBookReviewLink(router, true, event);
+      }}
+    >
+      {m.subject_book_review_write({}, options)}
+    </a>
+  );
 }
 
 function BookReviewSearch({
@@ -604,6 +649,14 @@ export function SubjectCommunityRegion({
     return stop;
   }, [bookReviews, paged, currentHref, reading.key, reading.available, router]);
   const review = kind === 'review';
+  // One invitation belongs beside the rating on Overview or beside the heading on full Reviews.
+  const bookEntry =
+    bookReviews &&
+    region.state === 'ready' &&
+    region.entry?.state === 'current' &&
+    (region.entry.action === 'allowed' || region.entry.action === 'sign-in')
+      ? { placeId: region.context.place.id, guest: region.entry.action === 'sign-in' || community?.reader === null }
+      : undefined;
   const title =
     bookReviews && !paged
       ? m.subject_book_community_reviews({}, options)
@@ -703,6 +756,16 @@ export function SubjectCommunityRegion({
         <StreamHeading ref={heading} tabIndex={-1} level={headingLevel} id={`${id}-title`} className={headingClass}>
           {title}
         </StreamHeading>
+        {bookEntry && paged && (
+          <BookWriteReviewLink
+            locale={locale}
+            subjectId={subject.id}
+            placeId={bookEntry.placeId}
+            returnTo={returnTo}
+            guest={bookEntry.guest}
+            current={community?.reader ? reading.privateActionsCurrent : reading.isCurrent}
+          />
+        )}
         {!bookReviews && !paged && region.state === 'ready' && (
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 [&_a]:min-h-11">
             {!review && questionsHref && (
@@ -933,7 +996,7 @@ export function SubjectCommunityRegion({
           })}
         </FeedRows>
       )}
-      {region.state === 'ready' && !realmDiscussion && (
+      {region.state === 'ready' && !realmDiscussion && !bookEntry && (
         <CommunityEntryPanel
           entry={region.entry}
           subject={subject}

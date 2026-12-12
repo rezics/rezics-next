@@ -22,6 +22,23 @@ function coverActions({ canvasElement }: { canvasElement: HTMLElement }) {
   return within(canvasElement.querySelector<HTMLElement>('[data-slot="subject-primary-actions"]')!);
 }
 
+export const ReviewInvitation: Story = {
+  name: 'Rate or write a review',
+  render: () => <ClassicBookStory />,
+  play: async (context) => {
+    await classicBookReady()(context);
+    const canvas = within(context.canvasElement);
+    const section = await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() });
+    const invitation = within(section);
+    await expect(invitation.getByRole('heading', { name: m.subject_book_review_prompt() })).toBeVisible();
+    const stars = await invitation.findByRole('group', { name: m.subject_book_rate_label() });
+    await expect(within(stars).getAllByRole('button', { pressed: false })).toHaveLength(5);
+    await expect(await invitation.findByRole('link', { name: m.subject_book_review_write() })).toBeVisible();
+    await expect(section.querySelector('textarea, [contenteditable=true]')).toBeNull();
+    section.scrollIntoView({ block: 'start', behavior: 'instant' });
+  },
+};
+
 export const MemberReadback: Story = {
   parameters: { __id: 'pages-library-books--member-readback' },
   name: 'Saved rating and reading status',
@@ -48,6 +65,12 @@ export const ReviewSearch: Story = {
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByRole('link', { name: bookReviewTitles[10]! })).toBeVisible();
     await expect(canvas.getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue('reading aloud');
+    const link = await canvas.findByRole('link', { name: m.subject_book_review_write() });
+    const composer = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
+    const origin = new URL(composer.searchParams.get('returnTo')!, composer);
+    await expect(origin.searchParams.get('q')).toBe('reading aloud');
+    await expect(origin.hash).toBe(`#${link.closest('[data-slot=review-list]')!.id}`);
+    await expect(context.canvasElement.querySelector('#review-realm-heading')).toBeNull();
   },
 };
 
@@ -55,7 +78,13 @@ export const PermissionLimited: Story = {
   parameters: { __id: 'pages-library-books--permission-limited' },
   name: 'Member with limited contribution permission',
   render: () => <BookStory state="limited" />,
-  play: bookReady,
+  play: async (context) => {
+    await bookReady(context);
+    const canvas = within(context.canvasElement);
+    const reviews = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
+    await expect(await within(reviews).findByText(m.subject_community_entry_denied())).toBeVisible();
+    await expect(context.canvasElement.querySelector('[data-slot=book-write-review]')).toBeNull();
+  },
 };
 
 export const RateBook: Story = {

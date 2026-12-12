@@ -33,7 +33,10 @@ export function bookRatingText(score: number, locale: string) {
 function StarMark({ portion, filledBase = false }: { portion: number; filledBase?: boolean }) {
   return (
     <span data-slot="book-rating-mark" className="relative block size-[1em]" aria-hidden="true">
-      <Star className={cn('size-full', filledBase && 'fill-current text-muted-foreground/40')} />
+      <Star
+        strokeWidth={filledBase ? 2 : 1.25}
+        className={cn('size-full', filledBase && 'fill-current text-muted-foreground/40')}
+      />
       <span className="absolute inset-y-0 start-0 overflow-hidden" style={{ width: `${portion * 100}%` }}>
         <Star className="size-[1em] max-w-none fill-current" />
       </span>
@@ -84,7 +87,7 @@ export function BookRatingStars({
     const displayed = locked ? rated : (preview ?? rated);
     const portion = Math.max(0, Math.min(1, displayed - star + 1));
     const mark = (
-      <span className="block text-[1.75rem] sm:text-[2rem]">
+      <span className="block text-[length:var(--book-star-size,1.75rem)] sm:text-[length:var(--book-star-size,2rem)]">
         <StarMark portion={portion} />
       </span>
     );
@@ -136,7 +139,7 @@ export function BookRatingStars({
     >
       {state.kind === 'signed-out' ? (
         <a
-          className="flex w-full max-w-full flex-col items-center gap-1.5 rounded-md text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex w-full max-w-full flex-col items-center gap-1.5 rounded-md text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
           href={websiteSignInHref(returnTo)}
           aria-label={m.subject_rating_control_signed_out({}, options)}
         >

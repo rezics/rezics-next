@@ -18,9 +18,9 @@ const { m } = await import('../src/paraglide/messages.js');
 const realm = '01a17a3b-0884-721b-91ef-d7ffd7bb58e7';
 const subjectId = communitySubject.id;
 
-test('a Global review opens the Subject composer and returns to the supplied reviews window', async () => {
+async function renderGlobalReviews(bookReviews = false, guest = false) {
   const thread = communityThread('review');
-  const entry = communityCurrentEntry('review', communitySubject);
+  const entry = communityCurrentEntry('review', communitySubject, GLOBAL, guest ? 'sign-in' : 'allowed');
   const request: CommunityRequest = {
     kind: 'subjectThreads',
     id: subjectId,
@@ -38,6 +38,7 @@ test('a Global review opens the Subject composer and returns to the supplied rev
     component: () => (
       <SubjectCommunityRegion
         id="reviews"
+        bookReviews={bookReviews}
         kind="review"
         region={region}
         authors={{}}
@@ -56,8 +57,25 @@ test('a Global review opens the Subject composer and returns to the supplied rev
   const links = [...html.matchAll(/href="([^"]*\/publish\/[^"]+)"/g)].map((match) => match[1]!);
   const returnTo = `${href}?cursor=older%2Breviews&node=reviews#subject-community-reviews`;
   const composer = `/en/subjects/${subjectId}/publish/${GLOBAL}/review`;
-  expect(links).toEqual([`${composer}?returnTo=${encodeURIComponent(returnTo)}`]);
+  return { html, links, composer: `${composer}?returnTo=${encodeURIComponent(returnTo)}` };
+}
+
+test('a Global review opens the Subject composer and returns to the supplied reviews window', async () => {
+  const { html, links, composer } = await renderGlobalReviews();
+  expect(links).toEqual([composer]);
   expect(html).toContain(m.subject_community_review({}, { locale: 'en' }));
+});
+
+test('full Book Reviews keeps a single direct creation link and returns guests to the same review window', async () => {
+  const member = await renderGlobalReviews(true);
+  expect(member.links).toEqual([member.composer]);
+  expect(member.html).toContain(m.subject_book_review_write({}, { locale: 'en' }));
+  const guest = await renderGlobalReviews(true, true);
+  expect(guest.html).toContain(`href="/auth/sign-in?return_to=${encodeURIComponent(guest.composer)}"`);
+  for (const { html } of [member, guest]) {
+    expect(html.match(/data-slot="book-write-review"/g)).toHaveLength(1);
+    expect(html).not.toContain('data-slot="community-entry"');
+  }
 });
 
 test('discussion entry binds current policy and action to the requested Subject, place and kind', () => {
