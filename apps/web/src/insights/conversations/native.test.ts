@@ -101,13 +101,42 @@ test('one authenticated author window preserves native order, public counts and 
   expect(Object.fromEntries(url.searchParams)).toEqual({ kind: 'discussion', limit: '20' });
 });
 
-test('a protected review retains only its public observation, even on the twentieth row', async () => {
+test('only the disclosed thread publication dates an opening, independently of public activity', async () => {
+  const publishedAt = '2026-11-12T11:45:18.654321Z';
+  const dated = opening(7);
+  const undated = opening(9);
+  const replies = { ...activity, count: { kind: 'exact', value: 2 }, lastActivityAt };
+  const api = kernel({
+    threads: [
+      { ...dated, publishedAt, conversationActivity: { state: 'withheld' } },
+      { ...undated, firstPost: { ...undated.firstPost, publishedAt }, conversationActivity: replies },
+    ],
+    next: null,
+  });
+  const result = await api.read();
+  expect(result).toEqual({
+    kind: 'ready',
+    selection,
+    observedAt: now.toISOString(),
+    items: [
+      { id: dated.id, title: dated.title, publishedAt, activity: { state: 'withheld' } },
+      { id: undated.id, title: undated.title, activity: replies },
+    ],
+    next: null,
+  });
+  if (result.kind === 'ready') expect(result.items[1]).not.toHaveProperty('publishedAt');
+  expect(api.reads).toHaveLength(1);
+});
+
+test('a protected review retains its publication and public observation even on the twentieth row', async () => {
+  const publishedAt = '2026-11-04T19:58:12Z';
   const threads = Array.from({ length: 20 }, (_, n) => {
     const row = opening(n);
     return {
       ...row,
       kind: 'review',
       visibility: 'protected',
+      publishedAt,
       firstPost: { ...row.firstPost, visibility: 'protected' },
       conversationActivity: activity,
       reviewContext: { citation: { state: 'withheld' } },
@@ -119,7 +148,7 @@ test('a protected review retains only its public observation, even on the twenti
     kind: 'ready',
     selection: input,
     observedAt: now.toISOString(),
-    items: threads.map(({ id, title }) => ({ id, title, activity })),
+    items: threads.map(({ id, title }) => ({ id, title, publishedAt, activity })),
     next: null,
   });
   expect(api.reads).toHaveLength(1);
@@ -135,7 +164,7 @@ test('sparse pages neither refill nor expose draft, withheld, erased or taken-do
   const gone = opening(4);
   const threads = [
     { ...opening(1), availability: 'erased' },
-    { ...opening(2), visibility: 'draft' },
+    { ...opening(2), visibility: 'draft', publishedAt: 'not disclosed' },
     { ...row, firstPost: { ...row.firstPost, availability: 'withheld', body: null, removed: true } },
     { ...gone, firstPost: { id: gone.firstPost.id, threadId: gone.id, parentId: null, availability: 'erased' } },
     { ...opening(5), visibility: 'taken_down' },
@@ -161,6 +190,10 @@ test('a mixed, oversized or malformed page cannot disclose even a valid prefix',
     { ...row, visibility: 'unknown' },
     { ...row, removed: true },
     { ...row, title: 'x'.repeat(1025) },
+    ...[null, 0, '', 'yesterday', '2026-11-04', '2026-02-29T16:30:00Z'].map((publishedAt) => ({
+      ...row,
+      publishedAt,
+    })),
     { ...row, firstPost: null },
     ...[
       { id: other.firstPost.id },

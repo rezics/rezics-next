@@ -1940,6 +1940,7 @@ export declare const BoardThreadsQuerySchema: import("typebox").TObject<{
     limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
     sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">, import("typebox").TLiteral<"active">, import("typebox").TLiteral<"hot">]>>;
     query: import("typebox").TOptional<import("typebox").TString>;
+    questionsOnly: import("typebox").TOptional<import("typebox").TLiteral<"yes">>;
     questionStatus: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"no-public-replies">, import("typebox").TLiteral<"unaccepted">, import("typebox").TLiteral<"answered">]>>;
 }>;
 export declare function BoardThreadsResponseSchema(): import("typebox").TObject<{
@@ -2192,6 +2193,8 @@ export declare function BoardOpeningCardSchema(): import("typebox").TObject<{
 export declare const BoardPageQuerySchema: import("typebox").TObject<{
     cursor: import("typebox").TOptional<import("typebox").TString>;
     sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"new">, import("typebox").TLiteral<"active">, import("typebox").TLiteral<"hot">]>>;
+    query: import("typebox").TOptional<import("typebox").TString>;
+    questionsOnly: import("typebox").TOptional<import("typebox").TLiteral<"yes">>;
     questionStatus: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"no-public-replies">, import("typebox").TLiteral<"unaccepted">, import("typebox").TLiteral<"answered">]>>;
 }>;
 export declare function BoardPageResponseSchema(): import("typebox").TObject<{

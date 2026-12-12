@@ -238,9 +238,19 @@ type directly. A feed uses a single Book type without a location filter. In a gu
 counts up to four exact chapters and three classics separately. An incomplete chapter reference
 stays editable until both identifiers are supplied or cleared.
 
+The [editing canvas](../apps/web/src/features/pages/book-canvas.tsx) describes the current
+list, feed source, order, effective page size and default tab. The source picker and canvas
+use the same candidate lists. Moving a Work list into a tab group makes it ineligible as a
+feed source. Renaming the list keeps the existing binding. Public collection count orders
+by inclusion in public Collections and does not measure readership. The canvas makes no
+reader requests.
+
 A filtered feed links back to
 its source controls when the list and feed agree on the applied filters. Clearing them from
 the feed keeps unrelated choices and returns focus to that feed on the new first page.
+At the limit of 16 reader filters across the page, each filter group explains how to clear
+a choice and links to the next selected list with current controls. When a selected list is
+unavailable, the reader can explicitly reset the visit without seeing its former title.
 
 On pages with multiple readable book sections, **On this page** lists the mounted destinations
 in reading order. A tab group contributes one destination. A jump moves focus within the current

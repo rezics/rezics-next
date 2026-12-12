@@ -231,23 +231,32 @@ const feedback = {
   unavailable: m.realm_reading_schedule_unknown,
 } satisfies Record<ReadingScheduleSave, () => string>;
 
-export function ReadingScheduleEditor({
-  application,
-  realmId,
-  head,
-  schedule,
-}: {
+type ScheduleEditorProps = {
   application: CommunityVisitApplication;
   realmId: string;
   head: string;
   schedule: ReadingScheduleEntry[];
-}) {
+};
+
+export function ReadingScheduleEditor(props: ScheduleEditorProps) {
+  const lifetime = useRealmPageLifetime();
+  const owner = [lifetime?.scopeKey, props.realmId, props.head, props.application.session.subject];
+  return <ScheduleForm key={JSON.stringify(owner)} {...props} />;
+}
+
+function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorProps) {
   const heading = useId();
   const lifetime = useRealmPageLifetime();
   const router = useRouter();
   const { subject, csrfToken } = application.session;
   const { locale } = application;
-  const [draft, setDraft] = useState(() => schedule.map(meetingDraft));
+  // Keep removed rows in position but exclude them from validation, dirty checks and delivery.
+  const [rows, setRows] = useState(() => schedule.map(meetingDraft));
+  const [removed, setRemoved] = useState<string[]>([]);
+  const draft = rows.filter((row) => !removed.includes(row.id));
+  const full = draft.length >= maxReadingMeetings;
+  const [notice, setNotice] = useState('');
+  const focusTarget = useRef<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ReadingScheduleSave | null>(null);
   const mounted = useRef(false);
@@ -299,12 +308,54 @@ export function ReadingScheduleEditor({
       pending: m.rw_realm_pending_schedule(),
     },
   );
+
   function change(id: string, fields: Partial<Pick<MeetingDraft, 'date' | 'reading' | 'edition'>>) {
-    setDraft((rows) => rows.map((row) => (row.id === id ? { ...row, ...fields } : row)));
+    if (!editable()) return;
+    setRows((rows) => rows.map((row) => (row.id === id ? { ...row, ...fields } : row)));
     setResult(null);
   }
 
   const current = () => mounted.current && (lifetime?.current() ?? true);
+
+  const editable = () => current() && !locked && !writing.current && !pending.current && !refreshing.current;
+
+  useEffect(() => {
+    const target = focusTarget.current;
+    focusTarget.current = null;
+    if (!target || !mounted.current || (lifetime && !lifetime.current())) return;
+    const control = document.getElementById(target);
+    control?.focus({ preventScroll: true });
+    control?.scrollIntoView({ block: 'center' });
+  }, [rows, removed, lifetime]);
+
+  function announce(target: string, message: string) {
+    focusTarget.current = target;
+    setNotice(message);
+    setResult(null);
+  }
+
+  function add() {
+    if (!editable() || full) return;
+    const id = crypto.randomUUID();
+    if (rows.some((row) => row.id === id)) return;
+    setRows([...rows, { id, date: '', reading: '', edition: null }]);
+    announce(`${heading}-date-${id}`, m.rm_edit_added());
+  }
+
+  function remove(id: string) {
+    if (!editable() || !draft.some((row) => row.id === id)) return;
+    // Bound recovery even when the same slot is repeatedly filled and cleared.
+    const recent = [...removed, id].slice(-maxReadingMeetings);
+    setRows(rows.filter((row) => !removed.includes(row.id) || recent.includes(row.id)));
+    setRemoved(recent);
+    announce(`${heading}-undo-${id}`, m.rm_edit_removed());
+  }
+
+  function undo(id: string) {
+    if (!editable() || full || !removed.includes(id)) return;
+    setRemoved(removed.filter((key) => key !== id));
+    announce(`${heading}-date-${id}`, m.rm_edit_restored());
+  }
 
   async function refresh() {
     if (refreshing.current || writing.current || pending.current || !current()) return;
@@ -347,6 +398,9 @@ export function ReadingScheduleEditor({
       };
       pending.current = command;
     }
+    setRows(draft);
+    setRemoved([]);
+    setNotice('');
     writing.current = true;
     setBusy(true);
     let outcome: ReadingScheduleSave = 'unavailable';
@@ -369,49 +423,78 @@ export function ReadingScheduleEditor({
       <h2 id={heading} className="font-semibold">
         {m.realm_reading_schedule_edit()}
       </h2>
-      {draft.map(({ id, date, reading, edition }) => (
-        <fieldset key={id} className="grid min-w-0 gap-3 border-t border-border py-3 sm:grid-cols-2" disabled={locked}>
-          <legend className="pe-2 text-sm font-medium">{edition?.title || m.realm_reading_schedule_meeting()}</legend>
-          <CalendarDayField
-            id={`${heading}-date-${id}`}
-            label={m.realm_reading_schedule_date()}
-            value={date}
+      <p role="status" aria-atomic="true" className="sr-only">
+        {notice && `${notice} ${draft.length}/${maxReadingMeetings}`}{' '}
+        {full && !locked ? m.rm_edit_full({ limit: maxReadingMeetings }) : null}
+      </p>
+      {rows.map(({ id, date, reading, edition }) =>
+        removed.includes(id) ? (
+          <div key={id} className="flex flex-wrap items-center gap-2 border-t py-3 text-sm">
+            <span id={`${heading}-removed-${id}`} className="min-w-0 wrap-anywhere">
+              {m.rm_edit_removed()} {date} {edition?.title || reading || m.realm_reading_schedule_meeting()}
+            </span>
+            <Button
+              id={`${heading}-undo-${id}`}
+              type="button"
+              variant="outline"
+              className="h-auto min-h-11 max-w-full whitespace-normal"
+              aria-describedby={`${heading}-removed-${id}`}
+              disabled={locked || full}
+              onClick={() => undo(id)}
+            >
+              {m.rm_edit_undo()}
+            </Button>
+            {full && <span>{m.rm_edit_full({ limit: maxReadingMeetings })}</span>}
+          </div>
+        ) : (
+          <fieldset
+            key={id}
+            className="grid min-w-0 gap-3 border-t border-border py-3 sm:grid-cols-2"
             disabled={locked}
-            required
-            onChange={(value) => change(id, { date: value })}
-          />
-          <EntityPicker
-            label={m.realm_reading_schedule_choose()}
-            search={search}
-            src={application.coverSrc}
-            value={edition ? [edition] : []}
-            preserveSelectionOnSearch
-            disabled={locked}
-            onValueChange={(items) => change(id, { edition: items[0] ?? null })}
-          />
-          <label className="grid gap-1.5 text-sm sm:col-span-2">
-            {m.realm_reading_schedule_reading()}
-            <textarea
-              className="min-h-16 w-full rounded-md border bg-background p-2"
-              maxLength={300}
-              value={reading}
-              onChange={(event) => change(id, { reading: event.target.value })}
-            />
-          </label>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="justify-self-start"
-            onClick={() => {
-              setDraft((rows) => rows.filter((row) => row.id !== id));
-              setResult(null);
-            }}
           >
-            {m.realm_reading_schedule_remove()}
-          </Button>
-        </fieldset>
-      ))}
+            <legend className="max-w-full pe-2 text-sm font-medium wrap-anywhere">{edition?.title || m.realm_reading_schedule_meeting()}</legend>
+            {!edition && schedule.some((entry) => entry.id === id && !entry.edition) && (
+              <p className="text-sm sm:col-span-2">{m.realm_reading_schedule_edition_unavailable()}</p>
+            )}
+            <CalendarDayField
+              id={`${heading}-date-${id}`}
+              label={m.realm_reading_schedule_date()}
+              value={date}
+              disabled={locked}
+              required
+              onChange={(value) => change(id, { date: value })}
+            />
+            <EntityPicker
+              label={m.realm_reading_schedule_choose()}
+              search={search}
+              src={application.coverSrc}
+              value={edition ? [edition] : []}
+              preserveSelectionOnSearch
+              disabled={locked}
+              onValueChange={(items) => change(id, { edition: items[0] ?? null })}
+            />
+            <label className="grid gap-1.5 text-sm sm:col-span-2">
+              {m.realm_reading_schedule_reading()}
+              <textarea
+                className="min-h-16 w-full rounded-md border bg-background p-2"
+                maxLength={300}
+                value={reading}
+                onChange={(event) => change(id, { reading: event.target.value })}
+              />
+            </label>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="min-h-11 justify-self-start"
+              onClick={() => remove(id)}
+            >
+              {m.realm_reading_schedule_remove()}
+            </Button>
+          </fieldset>
+        ),
+      )}
+      {full && !locked && <p className="text-sm">{m.rm_edit_full({ limit: maxReadingMeetings })}</p>}
       {result ? (
         <p role="status" className="text-sm">
           {feedback[result]()}
@@ -429,12 +512,9 @@ export function ReadingScheduleEditor({
             <Button
               type="button"
               variant="outline"
-              disabled={locked || draft.length >= maxReadingMeetings}
-              onClick={() => {
-                const row = { id: crypto.randomUUID(), date: '', reading: '', edition: null };
-                setDraft((rows) => [...rows, row]);
-                setResult(null);
-              }}
+              className="h-auto min-h-11 max-w-full whitespace-normal"
+              disabled={locked || full}
+              onClick={add}
             >
               {m.realm_reading_schedule_add()}
             </Button>
