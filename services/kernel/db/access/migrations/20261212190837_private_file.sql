@@ -15,7 +15,7 @@ CREATE TABLE access.private_file (
   account_id uuid NOT NULL,
   snapshot_id uuid NOT NULL,
   profile_id text NOT NULL CHECK (profile_id ~ '^[A-Za-z0-9_-]{1,128}$'),
-  kind text NOT NULL CHECK (kind IN ('vn-save','minecraft-world')),
+  kind text NOT NULL CHECK (kind IN ('vn-save','minecraft-world','local-save')),
   world_id text CHECK (world_id ~ '^[A-Za-z0-9_-]{1,128}$'),
   parent_id uuid,
   size_bytes bigint NOT NULL CHECK (size_bytes BETWEEN 1 AND 2147483648),

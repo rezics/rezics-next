@@ -2,15 +2,16 @@ import { isVisualNovelSaveRoot, type Instance, type RestorePreview, type Snapsho
 import { MetaLine } from '@rezics/ui/meta-line';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useCallback, useState } from 'react';
-import type { SaveAction, SaveReview, StoredSave } from '../shared/saves-cloud';
+import { privateSaveKind, saveKindNames, type SaveAction, type SaveReview, type StoredSave } from '../shared/saves-cloud';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import type { CloudProps } from './cloud-props';
 import { formatSize, RestoreReview, saveFolderNames, SnapshotDetails } from './saves';
 
 function details(save: StoredSave) {
-  const scope = save.worldId ? 'World ' + (save.worldName ?? save.worldId.slice(0, 10)) : 'Visual novel';
+  const scope = save.worldId ? 'World ' + (save.worldName ?? save.worldId.slice(0, 10)) : saveKindNames[save.kind];
   return [
     scope,
     new Date(save.createdAt).toLocaleString(),
@@ -29,10 +30,11 @@ function TransferReview({
   review: SaveReview;
   instance: Instance;
   disabled: boolean;
-  apply(parentId: string | null): void;
+  apply(parentId: string | null, confirmedFolder: boolean): void;
   cancel(): void;
 }) {
   const [parent, setParent] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
   const remove = review.action === 'delete';
   const upload = review.action === 'upload' ? review : undefined;
   const chooseBase = upload && !upload.matching && upload.parents.length > 0;
@@ -47,6 +49,26 @@ function TransferReview({
     <div className="version-list stack wrap-anywhere" aria-label="Cloud backup review">
       <h3>{remove ? 'Delete cloud copy?' : upload ? 'Review upload' : 'Review download'}</h3>
       <MetaLine items={[instance.name, 'Profile ' + review.profileId]} />
+      {review.folder && (
+        <div className="grid gap-2">
+          <strong>{upload ? 'Backed up from' : 'Save folder on this computer'}</strong>
+          <code className="select-all">
+            <bdi>{review.folder}</bdi>
+          </code>
+          {upload?.files && (
+            <>
+              <ul className="max-h-48 overflow-auto" aria-label="Files in this backup">
+                {upload.files.map((file) => (
+                  <li key={file.name}>
+                    <bdi>{file.name}</bdi> · {file.name.endsWith('/') ? 'Folder' : formatSize(file.bytes)}
+                  </li>
+                ))}
+              </ul>
+              <p>Check every file. Saves can contain private data even when Launcher recognizes their names.</p>
+            </>
+          )}
+        </div>
+      )}
       {review.action === 'upload' ? (
         <>
           <SnapshotDetails snapshot={review.local} />
@@ -99,12 +121,20 @@ function TransferReview({
           </p>
         </>
       )}
+      {review.folder && upload?.matching?.state !== 'complete' && (
+        <label className="flex items-center gap-2">
+          <Checkbox checked={confirmed} disabled={disabled} onCheckedChange={setConfirmed} />
+          {upload
+            ? 'I checked these files. They contain only this game’s saves.'
+            : 'This folder is dedicated to this game’s saves.'}
+        </label>
+      )}
       <div className="actions">
         {upload?.matching?.state !== 'complete' && (
           <Button
             variant={remove ? 'destructive' : 'default'}
-            disabled={disabled || Boolean(chooseBase && !parent)}
-            onClick={() => apply(parent === 'separate' ? null : parent)}
+            disabled={disabled || Boolean(chooseBase && !parent) || Boolean(review.folder && !confirmed)}
+            onClick={() => apply(parent === 'separate' ? null : parent, confirmed)}
           >
             {remove
               ? 'Delete cloud copy'
@@ -136,6 +166,8 @@ function Backups({ api, instance, openGame, refresh }: CloudProps & { instance: 
   const action = useAction();
   const disabled = action.pending || inventory.pending;
   const minecraft = instance.kind === 'minecraft';
+  const localGame = instance.kind === 'local';
+  const needsFolder = localGame && !data?.folder;
   const worlds = (data?.worlds ?? []).map((w) => ({ value: w.id, label: w.name }));
 
   function begin(kind: SaveAction, id: string) {
@@ -147,11 +179,11 @@ function Backups({ api, instance, openGame, refresh }: CloudProps & { instance: 
     });
   }
 
-  function apply(parentId: string | null) {
+  function apply(parentId: string | null, confirmedFolder: boolean) {
     if (!review) return;
     void action.run(async () => {
       try {
-        const result = await api.applyCloudSave(review.ticket, parentId);
+        const result = await api.applyCloudSave(review.ticket, parentId, confirmedFolder);
         if (result) {
           setImported(result);
           setStatus('Added to Save history. Live saves are unchanged.');
@@ -236,6 +268,30 @@ function Backups({ api, instance, openGame, refresh }: CloudProps & { instance: 
               Refresh
             </Button>
           </div>
+          {localGame && (
+            <div className="grid gap-2 wrap-anywhere">
+              {data.folder ? (
+                <p>
+                  Selected save folder · <bdi className="select-all">{data.folder}</bdi>
+                </p>
+              ) : (
+                <p role="status">
+                  Open game details and choose a dedicated Save folder in Settings, even if you use the default
+                  saves folder. Check that the game is available and no other installation uses that folder.
+                </p>
+              )}
+              <p className="muted">
+                Choose a folder with only this game’s saves, such as .sav and .dat files. Programs, links,
+                suspected credentials and unsupported files block transfer. The archive must fit in 2 GiB.
+              </p>
+              {!!data.excluded && (
+                <p className="muted">
+                  {data.excluded} {data.excluded === 1 ? 'backup stays' : 'backups stay'} in local Save history.
+                  Only eligible backups from this installation’s selected folder appear here.
+                </p>
+              )}
+            </div>
+          )}
           <p>Every generation stays until deleted. Review the same backup to resume an interrupted transfer.</p>
           {data.remote.length === 0 && <p className="muted">No cloud backups for this profile yet.</p>}
           {data.remote.some((s) => s.diverged) && (
@@ -263,7 +319,7 @@ function Backups({ api, instance, openGame, refresh }: CloudProps & { instance: 
                         <Button
                           size="sm"
                           variant="outline"
-                          disabled={disabled}
+                          disabled={disabled || needsFolder}
                           onClick={() => begin('download', save.snapshotId)}
                         >
                           Review download
@@ -303,17 +359,28 @@ function Backups({ api, instance, openGame, refresh }: CloudProps & { instance: 
             )}
             <Button
               variant="outline"
-              disabled={disabled || (minecraft && !worlds.some((w) => w.value === world))}
+              disabled={disabled || needsFolder || (minecraft && !worlds.some((w) => w.value === world))}
               onClick={() =>
                 void action.run(async () => {
                   if (minecraft && !world) return;
-                  await api.createSnapshot(
+                  const created = await api.createSnapshot(
                     instanceId,
                     undefined,
                     minecraft && world ? { kind: 'world', id: world } : undefined,
                   );
-                  setStatus('Local backup created. Choose Review upload to send it to private storage.');
-                  inventory.reload();
+                  if (localGame) {
+                    setStatus('Local backup created in Save history.');
+                    const updated = await api.listCloudSaves(instanceId);
+                    inventory.accept(updated);
+                    setStatus(
+                      updated.local.some((row) => row.id === created.id)
+                        ? 'Local backup created. Review the files before uploading.'
+                        : 'Backup kept in local Save history. Check for unsupported files or a changed save folder.',
+                    );
+                  } else {
+                    setStatus('Local backup created. Choose Review upload to send it to private storage.');
+                    inventory.reload();
+                  }
                 })
               }
             >
@@ -324,7 +391,7 @@ function Backups({ api, instance, openGame, refresh }: CloudProps & { instance: 
             </Button>
           </div>
           {minecraft && <p className="muted">Only single-world backups can be uploaded.</p>}
-          {!data.local.length && <p>No eligible backups yet. Close the game and create one to upload.</p>}
+          {!data.local.length && !needsFolder && <p>No eligible backups yet. Close the game and create one to upload.</p>}
           <ul className="rows">
             {data.local.slice(0, limit).map((s) => (
               <li className="row-item" key={s.id}>
@@ -353,10 +420,10 @@ export function CloudPanel(props: CloudProps) {
   return (
     <section className="stack" aria-label="Cloud saves">
       <h2>Cloud saves</h2>
-      {instance && instance.kind !== 'local' ? (
+      {instance && privateSaveKind(instance) ? (
         <Backups key={instance.id} {...props} instance={instance} />
       ) : (
-        <p>Select a linked visual novel or Minecraft installation to manage its private backups.</p>
+        <p>Select a linked imported game, visual novel or Minecraft installation to manage its private backups.</p>
       )}
     </section>
   );

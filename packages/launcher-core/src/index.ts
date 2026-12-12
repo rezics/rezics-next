@@ -117,6 +117,22 @@ type AutomaticBackupResult = { snapshot: Snapshot } | { snapshot: null; priorFai
 
 export type Launcher = LauncherApi & {
   library: GameLibraryStore;
+  localCloudHistory(id: string): ReturnType<Saves['localCloudHistory']>;
+  checkLocalCloudFolder(id: string, revision: string): Promise<void>;
+  exportLocalCloudSnapshot(
+    id: string,
+    snapshotId: string,
+    destination: string,
+    revision: string,
+    signal: AbortSignal,
+  ): Promise<string>;
+  importLocalCloudSnapshot(
+    id: string,
+    source: string,
+    revision: string,
+    signal: AbortSignal,
+    beforeCommit: () => Promise<void>,
+  ): Promise<Snapshot>;
   portableMinecraftMods(id: string, signal: AbortSignal): ReturnType<typeof portableMinecraftMods>;
   libraryImport: ReturnType<typeof createLibraryImport>;
   minecraftFolders: MinecraftFolders;
@@ -181,6 +197,7 @@ export { visualNovelInstallationKey } from './visual-novel-discovery.ts';
 export { createRezicsLibraryReader } from './rezics-library.ts';
 export { parseMinecraftUpgradeSelection } from './minecraft-upgrade.ts';
 export { minecraftWorldImportName } from './world-transfer.ts';
+export { LocalSaveProblem, localSaveChanged } from './local-cloud-save.ts';
 export { cloudWorldId, encodeCloudSave, decodeCloudSave } from './cloud-save.ts';
 
 const preparationInProgress = 'Wait for Minecraft preparation to finish before playing.';
@@ -339,6 +356,9 @@ export function createLauncher(options: LauncherOptions): Launcher {
       async (selection) => scopedSaveRoots(instance, await instances.saveRoots(instance), selection, true),
       instance.kind,
       options.linuxRenameDirectory,
+      instance.kind === 'local'
+        ? { game: instance, dataDir: root, activeGames: () => instances.activeRecords() }
+        : undefined,
     );
   const modStore = (id: string) =>
     new InstalledStore(join(instances.directory(id), 'installed-mods'), join(instances.gamePath(id), 'mods'));
@@ -1874,6 +1894,20 @@ export function createLauncher(options: LauncherOptions): Launcher {
       ),
     setSnapshotPinned: (id, snapshotId, pinned) => withSaveStore(id, (saves) => saves.setPinned(snapshotId, pinned)),
     deleteSnapshot: (id, snapshotId) => withSaveStore(id, (saves) => saves.delete(snapshotId)),
+    localCloudHistory: (id) => withSaveStore(id, (saves) => saves.localCloudHistory()),
+    checkLocalCloudFolder: (id, revision) =>
+      withSaveStore(id, async (saves) => {
+        await saves.checkLocalCloudFolder(revision);
+      }),
+    exportLocalCloudSnapshot: (id, snapshotId, destination, revision, signal) =>
+      withSaveStore(id, (saves) => saves.exportSnapshot(snapshotId, destination, { revision, signal })),
+    importLocalCloudSnapshot: (id, source, revision, signal, beforeCommit) =>
+      withSaves(
+        id,
+        (saves, roots, instance) =>
+          saves.importSnapshot(source, instance.kind, async () => roots, { revision, signal, beforeCommit }),
+        false,
+      ),
     exportSnapshot: (id, snapshotId, destination) =>
       withSaveStore(id, (saves) => saves.exportSnapshot(snapshotId, destination)),
     importSnapshot: (id, source) =>

@@ -29,7 +29,7 @@ function cloud() {
   return { read, write, records };
 }
 
-async function device(storage: ReturnType<typeof cloud>, prefix: string) {
+async function device(storage: ReturnType<typeof cloud>, prefix: string, fetcher?: typeof fetch) {
   const root = resolve(import.meta.dir, '../../.temp');
   await mkdir(root, { recursive: true });
   const dataDir = await mkdtemp(join(root, 'profiles-'));
@@ -70,14 +70,21 @@ async function device(storage: ReturnType<typeof cloud>, prefix: string) {
     },
     flush: async () => {},
   };
-  const { handlers } = createCloud({
-    core,
-    sync,
-    dataDir,
-    catalogUrl,
-    currentAccount: () => ({ accountId: account, signal: controller.signal }),
-    changed() {},
-  } as unknown as CloudContext);
+  const { handlers } = createCloud(
+    {
+      core,
+      sync,
+      dataDir,
+      catalogUrl,
+      currentAccount: () => ({ accountId: account, signal: controller.signal }),
+      authorize: async (scopes: string[]) => {
+        expect(scopes).toEqual(['private_file:read']);
+        return { accountId: account, signal: controller.signal, token: 'synthetic' };
+      },
+      changed() {},
+    } as unknown as CloudContext,
+    fetcher,
+  );
   async function create(suffix: string, patch: string) {
     const review = await handlers.reviewPortableProfile(account, {
       kind: 'profile',
@@ -88,7 +95,7 @@ async function device(storage: ReturnType<typeof cloud>, prefix: string) {
     await handlers.applyPortableProfile(account, review.key, 'push');
     return review.id;
   }
-  return { dataDir, handlers, create, local, writes, collections, controller };
+  return { dataDir, handlers, create, local, writes, collections, controller, instances };
 }
 
 test('two editions of one Subject travel between computers only by deliberate one-to-one links', async () => {
@@ -216,4 +223,48 @@ test('missing loaders, withdrawn files and digest drift block reconstruction, ve
   expect(applied).toBe(false);
   await exact.step!.apply();
   expect(applied).toBe(true);
+});
+
+test('recovering a cleared profile verifies the local game family and surviving backup before linking', async () => {
+  const storage = cloud();
+  const id = crypto.randomUUID();
+  const backup = {
+    profileId: id,
+    snapshotId: crypto.randomUUID(),
+    worldId: null,
+    parentId: null,
+    generation: 1,
+    nextChunk: 1,
+    bytes: 5,
+    sha256: 'c'.repeat(64),
+    createdAt: new Date().toISOString(),
+    kind: 'vn-save',
+    state: 'complete',
+  };
+  const pc = await device(
+    storage,
+    'local',
+    Object.assign(async () => Response.json({ snapshots: [backup], quotaBytes: 8 * 1024 ** 3, usedBytes: 5 }), {
+      preconnect: fetch.preconnect,
+    }),
+  );
+  const game = pc.instances[0]!;
+  game.kind = 'local';
+  const recover = () =>
+    pc.handlers.reviewPortableProfile(account, {
+      id,
+      kind: 'profile',
+      instanceId: game.id,
+      draft: { label: 'Orbit', edition: 'Deluxe', patch: '' },
+    });
+  await expect(recover()).rejects.toThrow('game type');
+  backup.kind = 'local-save';
+  const proposal = await recover();
+  backup.state = 'deleting';
+  await expect(pc.handlers.applyPortableProfile(account, proposal.key, 'push')).rejects.toThrow('game type');
+  expect(await lookupProfile(pc.dataDir, catalogUrl, account, game.id)).toBeUndefined();
+  backup.state = 'complete';
+  await pc.handlers.applyPortableProfile(account, (await recover()).key, 'push');
+  expect(await lookupProfile(pc.dataDir, catalogUrl, account, game.id)).toBe(id);
+  expect(storage.read({ kind: 'profile', id }).value).toMatchObject({ kind: 'local', edition: 'Deluxe' });
 });

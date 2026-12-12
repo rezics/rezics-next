@@ -18,6 +18,7 @@ import type {
   ProfileReview,
   ProfileSelection,
 } from '../shared/profiles-cloud';
+import { privateSaveKind } from '../shared/saves-cloud';
 import type { CloudContext } from './cloud-context';
 import { readBindings, writeBindings, type Binding } from './profile-bindings';
 import { reviewMods } from './profile-mods';
@@ -94,7 +95,7 @@ type Action = () => Promise<unknown>;
 type Actions = Partial<Record<ProfileChoice, Action>>;
 type Plan = { review: ProfileReview; proof: unknown; actions: Actions };
 
-function planner(ctx: CloudContext, account: string, signal: AbortSignal) {
+function planner(ctx: CloudContext, account: string, signal: AbortSignal, fetcher: typeof fetch) {
   async function publish<K extends keyof ApplicationDataValues>(
     base: ApplicationDataRecord<K>,
     value: ApplicationDataValues[K] | null,
@@ -188,13 +189,15 @@ function planner(ctx: CloudContext, account: string, signal: AbortSignal) {
         const recover = !!selection.id && !profile && ((!owner && !current) || current?.profileId === id);
         if (recover) {
           const access = await ctx.authorize(['private_file:read']);
+          if (access.accountId !== account) throw new ReviewError(changed);
           const client = createKernelClient(new URL(ctx.catalogUrl).origin, {
+            fetch: fetcher,
             headers: { authorization: 'Bearer ' + access.token },
           });
           const { snapshots } = await listPrivateFiles(client, account, access.signal);
-          const expected = game.kind === 'minecraft' ? 'minecraft-world' : 'vn-save';
+          const expected = privateSaveKind(game);
           if (
-            game.kind === 'local' ||
+            !expected ||
             !snapshots.some((item) => item.profileId === id && item.kind === expected && item.state !== 'deleting')
           )
             throw new ReviewError('Choose a profile ID from a backup for this game type.');
@@ -328,7 +331,7 @@ async function boundary<T>(work: () => Promise<T>) {
   }
 }
 
-export function createCloud(ctx: CloudContext) {
+export function createCloud(ctx: CloudContext, fetcher: typeof fetch = fetch) {
   let pending:
     | { selection: ProfileSelection; account: string; signal: AbortSignal; review: ProfileReview; proof: unknown }
     | undefined;
@@ -372,7 +375,7 @@ export function createCloud(ctx: CloudContext) {
       return boundary(async () => {
         const signal = active(account);
         const selection = selectionFor(input);
-        const { review, proof } = await planner(ctx, account, signal)(selection, randomUUID());
+        const { review, proof } = await planner(ctx, account, signal, fetcher)(selection, randomUUID());
         signal.throwIfAborted();
         pending = { selection, account, signal, review, proof };
         return review;
@@ -394,7 +397,7 @@ export function createCloud(ctx: CloudContext) {
         pending = undefined;
         try {
           const signal = active(account);
-          const plan = await planner(ctx, account, signal)(prior.selection, key);
+          const plan = await planner(ctx, account, signal, fetcher)(prior.selection, key);
           if (!isDeepStrictEqual(plan.review, prior.review) || !isDeepStrictEqual(plan.proof, prior.proof))
             throw new ReviewError(changed);
           signal.throwIfAborted();

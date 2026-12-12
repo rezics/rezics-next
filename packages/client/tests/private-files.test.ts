@@ -86,3 +86,19 @@ test('reject path or metadata injection before sending, and reject a mismatched 
     message: 'Private file request failed (403).',
   });
 });
+
+test('local saves round-trip in mixed inventory and cannot carry a world ID', async () => {
+  const local: PrivateFileInput = { ...input, snapshotId: crypto.randomUUID(), kind: 'local-save' };
+  const copy = { ...current, ...local, generation: 3 };
+  const inventory = { snapshots: [copy, current], usedBytes: 6, quotaBytes: 8 * 1024 ** 3 };
+  const { client, requests } = fixture([
+    copy,
+    inventory,
+    { ...inventory, snapshots: [{ ...copy, worldId: 'unexpected' }, current] },
+  ]);
+  await expect(beginPrivateFile(client, account, { ...local, worldId: 'world' })).rejects.toMatchObject({ status: 400 });
+  expect(requests).toHaveLength(0);
+  expect(await beginPrivateFile(client, account, local)).toEqual(copy);
+  expect(await listPrivateFiles(client, account)).toEqual(inventory);
+  await expect(listPrivateFiles(client, account)).rejects.toMatchObject({ status: 502 });
+});

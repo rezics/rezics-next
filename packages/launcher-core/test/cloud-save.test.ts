@@ -32,7 +32,7 @@ async function checkpoint() {
   return { root, folder, release, world, sibling, store, record, bytes, roots };
 }
 
-async function unpack(bytes: Buffer, expected = scope) {
+async function unpack(bytes: Buffer, expected: Parameters<typeof decodeCloudSave>[2] = scope) {
   const dir = await directories.create();
   const handle = await open(join(await directories.create(), 'download'), 'wx+');
   try {
@@ -82,4 +82,51 @@ test('rejects all-world backups, another profile, mismatched worlds, traversal a
   await expect(store.importSnapshot(await unpack(altered), 'minecraft', async () => roots)).rejects.toThrow('manifest');
   expect(await store.list()).toEqual(before);
   expect(await readFile(join(world, 'level.dat'), 'utf8')).toBe('original');
+});
+
+test('a local archive needs exactly one selected root and cannot be relabeled as a VN save', async () => {
+  const root = await directories.create();
+  const path = join(root, 'saves');
+  await mkdir(path);
+  const slot = join(path, 'slot.sav');
+  await writeFile(slot, 'safe content');
+  const local = { profileId: randomUUID(), kind: 'local-save', worldId: null } as const;
+  const vn = { ...local, kind: 'vn-save' } as const;
+  const store = new Saves(join(root, 'instance'), async () => [{ id: 'selected', path }], 'local');
+  async function make(id: string) {
+    const snapshot = await store.create([{ id, path }], undefined);
+    return store.exportSnapshot(snapshot.id, root);
+  }
+  await expect(encodeCloudSave(await make('local'), local, signal)).rejects.toThrow('scope');
+  const source = await make('selected');
+  const encoded = await encodeCloudSave(source, local, signal);
+  const bytes = await buffer(encoded.content());
+  expect(encoded.files).toEqual([{ name: 'slot.sav', bytes: 12 }]);
+  await expect(unpack(bytes, vn)).rejects.toThrow('scope');
+  await expect(unpack(bytes, { ...local, worldId: 'world' })).rejects.toThrow('scope');
+  await expect(unpack(bytes, { ...local, profileId: randomUUID() })).rejects.toThrow('scope');
+  const header = JSON.parse(bytes.toString('utf8', 4, 4 + bytes.readUInt32BE()));
+  header.manifest.snapshot.bytes = 2 * 1024 ** 3 + 1;
+  header.manifest.roots[0].bytes = header.manifest.snapshot.bytes;
+  const oversized = Buffer.from(JSON.stringify(header));
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(oversized.length);
+  await expect(unpack(Buffer.concat([length, oversized]), local)).rejects.toThrow('scope');
+  const legacy = await encodeCloudSave(source, vn, signal);
+  await expect(unpack(await buffer(legacy.content()), local)).rejects.toThrow('scope');
+  for (const [original, replacement] of [
+    ['slot.sav', 'game.exe'],
+    ['slot.sav', '../x.sav'],
+    ['safe content', 'MZprogram...'],
+    ['safe content', 'password=123'],
+  ] as const) {
+    const altered = Buffer.from(bytes);
+    altered.write(replacement, altered.indexOf(original));
+    await expect(unpack(altered, local)).rejects.toThrow();
+  }
+  for (const contents of ['MZbinary', '#!/bin/sh', 'token=private', '-----BEGIN OPENSSH PRIVATE KEY-----']) {
+    await writeFile(slot, contents);
+    const unsafe = await encodeCloudSave(await make('selected'), local, signal);
+    await expect(buffer(unsafe.content())).rejects.toThrow('credentials');
+  }
 });
