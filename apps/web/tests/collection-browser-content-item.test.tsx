@@ -2,18 +2,12 @@ import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
-import {
-  browseCollectionTitle,
-  CollectionBrowseList,
-  CollectionCopyMenu,
-  type CollectionBrowseRecord,
-} from '../src/library/collection-browser';
+import type { CollectionBrowseRecord } from '../src/library/collection-browser';
 import recordedMembers from '../src/kernel/recorded/library-collection-members.json';
 import { m } from '../src/paraglide/messages.js';
 import { setLocale } from '../src/paraglide/runtime.js';
 import { subjectHref } from '../src/subject/subject-href';
 
-// UNRUN: composed assertions for integration; DOM interaction is not browser or native proof.
 test('Collection browser shares item anatomy with honest preview states exact destinations and independent copy controls', async () => {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -41,6 +35,8 @@ test('Collection browser shares item anatomy with honest preview states exact de
     MouseEvent: window.MouseEvent,
     PointerEvent: window.PointerEvent,
     CSS: window.CSS,
+    scrollTo: window.scrollTo.bind(window),
+    matchMedia: window.matchMedia.bind(window),
     getComputedStyle: window.getComputedStyle.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
@@ -49,6 +45,8 @@ test('Collection browser shares item anatomy with honest preview states exact de
   const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const { browseCollectionTitle, CollectionBrowseList, CollectionCopyMenu } =
+    await import('../src/library/collection-browser');
   const require = createRequire(import.meta.url);
   const storybook = createRequire(require.resolve('storybook/test'));
   const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
@@ -63,6 +61,21 @@ test('Collection browser shares item anatomy with honest preview states exact de
   const root = createRoot(host as unknown as HTMLElement);
   const show = (node: ReactNode) =>
     act(async () => root.render(<RouterContextProvider router={router}>{node}</RouterContextProvider>));
+  // The shared menu imports its panel on first use, then mounts the controls in a portal.
+  const chooseCopy = async () => {
+    const findCopy = () =>
+      [...window.document.querySelectorAll<HTMLElement>('[role="menuitem"], button')].find(
+        (control) => control.textContent === m.library_collection_copy(),
+      );
+    for (let count = 0; count < 100 && !findCopy(); count++) {
+      await act(async () => {
+        await Bun.sleep(10);
+      });
+    }
+    const copy = findCopy();
+    expect(copy).toBeDefined();
+    await act(async () => user.click(copy!));
+  };
   const destinations: string[] = [];
   host.addEventListener('click', (event) => {
     const anchor = (event.target as HTMLElement).closest('a');
@@ -108,11 +121,7 @@ test('Collection browser shares item anatomy with honest preview states exact de
     expect(trigger.closest('a')).toBeNull();
     trigger.focus();
     await act(async () => user.keyboard('{Enter}'));
-    const copy = [...window.document.querySelectorAll<HTMLElement>('[role="menuitem"], button')].find(
-      (control) => control.textContent === m.library_collection_copy(),
-    )!;
-    expect(copy).toBeDefined();
-    await act(async () => user.click(copy));
+    await chooseCopy();
     expect(copied).toEqual([collection.id]);
     expect(destinations).toEqual([]);
 
@@ -157,10 +166,7 @@ test('Collection browser shares item anatomy with honest preview states exact de
     await act(async () => user.click(subjects[0]!));
     expect(destinations).toEqual([expectedSubjects[0]!]);
     await act(async () => user.click(preview.querySelector('button')!));
-    const previewCopy = [...window.document.querySelectorAll<HTMLElement>('[role="menuitem"], button')].find(
-      (control) => control.textContent === m.library_collection_copy(),
-    )!;
-    await act(async () => user.click(previewCopy));
+    await chooseCopy();
     expect(copied).toEqual([collection.id, collection.id]);
     expect(destinations).toEqual([expectedSubjects[0]!]);
 
