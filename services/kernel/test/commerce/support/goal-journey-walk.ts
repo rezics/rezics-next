@@ -843,10 +843,28 @@ const entryFacts: Runner = async (ctx) => {
 
 const profiles: Runner = async (ctx) => {
   const rec = new Recorder(ctx.kernel, ctx.owner.bearer);
-  const listed = await rec.expect('active profile', 'GET', '/v1/presentation/active', [200, 404]);
+  const path = `/v1/libraryEntries/${ctx.identities.workId}/state-history`;
+  const history = await rec.expect('Library profile at entry creation', 'GET', path, [200]);
+  const changes = history.value.changes;
+  rec.check(
+    history,
+    Array.isArray(changes) &&
+      changes.some(
+        (change) =>
+          change.afterState === 'in_progress' &&
+          change.afterProfilePin.provenance === 'profile' &&
+          change.afterProfilePin.profileId === 'visual-novel.reading',
+      ),
+    'entry pinned to the Visual Novel profile',
+  );
+  await rec.expect('other reader has no entry history', 'GET', path, [404], { bearer: ctx.other.bearer });
+  const listed = await rec.expect('active presentation', 'GET', '/v1/presentation/active', [200, 404]);
   const digest = typeof listed.value.digest === 'string' ? listed.value.digest : undefined;
-  if (digest) await rec.expect('read profile', 'GET', `/v1/presentation/profiles/${digest}`, [200, 403, 404]);
-  return { persona: 'owner', steps: rec.steps, pages: ['/settings'] };
+  if (digest) {
+    const profile = await rec.expect('read active presentation', 'GET', `/v1/presentation/profiles/${digest}`, [200]);
+    rec.check(profile, profile.value.digest === digest, 'same active presentation');
+  }
+  return { persona: 'owner', steps: rec.steps, pages: [`/subjects/${ctx.identities.workId}`, '/settings'] };
 };
 
 const labels: Runner = async (ctx) => {
@@ -957,7 +975,8 @@ const copiesAndLoans: Runner = async (ctx) => {
 const everythingAndFilters: Runner = async (ctx) => {
   const rec = new Recorder(ctx.kernel, ctx.owner.bearer);
   await rec.expect('everything', 'GET', '/v1/libraryEntries', [200], { query: { limit: '20' } });
-  await rec.expect('shelf summary', 'GET', '/v1/libraryShelfSummary', [200, 404]);
+  const shelf = await rec.expect('shelf summary', 'GET', '/v1/libraryShelfSummary', [200]);
+  rec.check(shelf, nested(shelf.value, 'tabs.in_progress.total') === 1, 'one work in progress');
   await rec.expect('anonymous library', 'GET', '/v1/libraryEntries', [401, 403], { bearer: undefined });
   return { persona: 'owner', steps: rec.steps, pages: ['/library'] };
 };
@@ -1087,7 +1106,12 @@ const undoAndArchive: Runner = async (ctx) => {
 const personalHistory: Runner = async (ctx) => {
   const rec = new Recorder(ctx.kernel, ctx.owner.bearer);
   await rec.expect('history', 'GET', '/v1/progressSessions', [200]);
-  await rec.expect('consumption summary', 'GET', '/v1/libraryConsumptionSummary', [200, 404]);
+  const summary = await rec.expect('consumption summary', 'GET', '/v1/libraryConsumptionSummary', [200]);
+  rec.check(
+    summary,
+    summary.value.scope === 'retained_native_sessions' && summary.value.completedOccurrences === '0',
+    'partial progress does not count as a completion',
+  );
   await rec.expect('anonymous history', 'GET', '/v1/progressSessions', [401, 403], { bearer: undefined });
   return { persona: 'owner', steps: rec.steps, pages: ['/library/history', '/library/logs'] };
 };
