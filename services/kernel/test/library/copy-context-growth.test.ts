@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from 'bun:test';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { assertGrowthAccessPaths, checkGrowth, openGrowthDatabase, seed, type Population } from '../support/growth.ts';
-import { collectionListFactsPopulation } from './support/collection-list-facts-fixture.ts';
+import { listFactsPopulation } from '../semantic/support/list-facts-growth.ts';
 import { createCopyListContextFixture } from './copy-list-context-fixture.ts';
 
 test('FULL Copies page growth includes 64/512/4096 unrelated Semantic facts and private copy rows', async () => {
@@ -20,7 +20,7 @@ test('FULL Copies page growth includes 64/512/4096 unrelated Semantic facts and 
     const mergeTarget = await f.create('schema:Book', {}, { en: 'Current identity target' });
     await f.checked('POST', '/v1/platform/exposure/subject_identity:open', {}, 'operator');
     await f.checked('POST', '/v1/subjects:merge', { subjects: [book, mergeTarget] });
-    const semantic = collectionListFactsPopulation(f, book);
+    const semantic = listFactsPopulation(f, book);
     const account = f.accounts.reader;
     const route = routeOf(account)!;
     const loanAccount = f.accounts.editor;

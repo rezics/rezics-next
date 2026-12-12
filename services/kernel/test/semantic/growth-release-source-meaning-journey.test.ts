@@ -1,147 +1,10 @@
 import { expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
-import { bundledDigest } from '@rezics/definitions/bundled';
-import { tupleRoute } from '../../src/content/imported-contract.ts';
-import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { statementSlotId } from '../../src/semantic/item.ts';
-import { assertGrowthAccessPaths, checkGrowth, seed, type GrowthReport, type Population } from '../support/growth.ts';
-import { citedValue, listRouteKey, type ListPresentationFixture } from './support/list-presentation-fixture.ts';
-
-function allPaths(report: GrowthReport) {
-  const relations = [
-    ...new Set(report.samples.flatMap((sample) => sample.repetitions.flatMap((cost) => Object.keys(cost.relations)))),
-  ];
-  assertGrowthAccessPaths(report.name, report.samples, relations);
-  for (const sample of report.samples) {
-    for (const backends of sample.backendRepetitions) expect(new Set(backends).size).toBeLessThanOrEqual(1);
-    expect(sample.cost.plans).toBeGreaterThan(0);
-  }
-  console.info(`GROWTH_SAMPLES ${JSON.stringify(report)}`);
-}
-
-function population(f: ListPresentationFixture, anchor: string): Population {
-  return {
-    name: 'release-source-meaning-unrelated',
-    hotPartition: partitionOf(routeOf(anchor)!),
-    hotShare: 1,
-    rows({ route, ordinal }) {
-      const subject = newId(route),
-        candidate = newId(route),
-        transaction = randomUUID();
-      const property = 'schema:keywords',
-        slot = statementSlotId(subject, property);
-      const source = 'release_growth',
-        external_id = `unrelated-${ordinal}`;
-      return {
-        'semantic.subject': [
-          {
-            route,
-            subject_id: subject,
-            type: 'skos:Concept',
-            current_release: bundledDigest,
-            recorded_transaction_id: transaction,
-          },
-        ],
-        'semantic.revision': [
-          {
-            route,
-            subject_id: subject,
-            revision: 1,
-            kind: 'create',
-            release: bundledDigest,
-            recorded_transaction_id: transaction,
-          },
-          {
-            route,
-            subject_id: subject,
-            revision: 2,
-            kind: 'propose',
-            release: bundledDigest,
-            recorded_transaction_id: randomUUID(),
-          },
-        ],
-        'semantic.candidate': [
-          {
-            route,
-            subject_id: subject,
-            candidate_id: candidate,
-            slot_id: slot,
-            property,
-            rank: 'normal',
-            statement: { ...citedValue(property, subject), qualifiers: [], rank: 'normal' },
-            release: bundledDigest,
-            revision: 2,
-            origin: 'proposal',
-            view_order: 0,
-          },
-        ],
-        'semantic.fact': [
-          {
-            route,
-            subject_id: subject,
-            slot_id: slot,
-            log_seq: 1,
-            kind: 'statement',
-            property,
-            operation: 'expand',
-            body: {},
-            recorded_transaction_id: transaction,
-          },
-        ],
-        'semantic.adoption': [
-          {
-            route,
-            subject_id: subject,
-            slot_id: slot,
-            context_id: GLOBAL_CONTEXT,
-            head: 1,
-            mode: 'replace',
-            selection: [],
-            revision: 2,
-          },
-        ],
-        'access.account': [
-          { route, account_id: newId(route), kind: 'actor', state: 'active', transaction_id: transaction },
-        ],
-        'access.resource_grant': [
-          {
-            route,
-            resource_id: subject,
-            subject_id: f.accounts.reader,
-            action: 'subject:read',
-            valid: '(,)',
-            transaction_id: transaction,
-          },
-        ],
-        'editorial.write_basis': [
-          {
-            partition_no: partitionOf(route),
-            transaction_id: transaction,
-            epoch: 1,
-            position: ordinal + 1,
-            principal_kind: 'account',
-            principal_id: f.accounts.editor,
-            client_id: 'web',
-          },
-        ],
-        'content.source_fences': [
-          {
-            route: tupleRoute(listRouteKey, source, external_id),
-            source,
-            external_id,
-            field_group: 'facts',
-            taken_down: false,
-            security_revision: 1,
-          },
-        ],
-      };
-    },
-  };
-}
+import { checkGrowth, seed } from '../support/growth.ts';
+import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
+import { assertListGrowthPaths, unrelatedFacts } from './support/list-facts-growth.ts';
 
 test('fixed-page native work stays bounded at 64, 512 and 4096 unrelated source concepts', async () => {
-  const { createListPresentationFixture } = await import('./support/list-presentation-fixture.ts');
   const f = await createListPresentationFixture({ poolMax: 1 });
   try {
     const work = await f.create('wd:Q689445', {}, { en: 'Requested visual-novel work' });
@@ -161,7 +24,14 @@ test('fixed-page native work stays bounded at 64, 512 and 4096 unrelated source 
       expected_head: null,
     });
     await f.drain();
-    const data = population(f, release);
+    const data = unrelatedFacts(f, release, {
+      name: 'release-source-meaning-unrelated',
+      type: 'skos:Concept',
+      property: 'schema:keywords',
+      value: (subject) => subject,
+      source: 'release_growth',
+      prefix: 'unrelated',
+    });
     const report = await checkGrowth(f.db, {
       name: 'Requested release slots among unrelated source concepts',
       scales: [64, 512, 4096],
@@ -185,7 +55,7 @@ test('fixed-page native work stays bounded at 64, 512 and 4096 unrelated source 
         return {};
       },
     });
-    allPaths(report);
+    assertListGrowthPaths(report);
   } finally {
     await f.close();
   }
