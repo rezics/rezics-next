@@ -1,15 +1,17 @@
 import * as v from 'valibot';
+import { isEnabledContentVote } from '@rezics/client';
+import { storyAccountId } from './identities';
 import type { HomeQuestion, HomeQuestionPage } from '../../features/pages/home-feed-questions';
 import type { FeedItem, FeedPage } from '../../features/pages/home-feed-read';
 import { interfaceDiscussionFeed } from './realm-home-interface';
 import { book, bookLong, bookShort, bookSummary } from '../fixtures/book-showcase';
-import { littlePrinceRealm, littlePrinceSummary } from './little-prince-readers';
+import { littlePrinceRealm, littlePrinceSummary, littlePrinceWork } from './little-prince-readers';
 import { documentText } from '@rezics/document';
 import { communityAuthor, communityThread } from './subject-community';
 import { cardReadingItems } from './feed-card-reading';
 import { QUESTION } from '../../ratings/question-ids';
 import { homeRatingScale } from '../../features/feed/home-work-library/contract';
-import { collectionReviewCard } from './a-collection-review';
+import { collectionReviewCard, collectionReviewIds } from './a-collection-review';
 import { bookReviewMembers, reviewDate } from '../fixtures/collection-showcase';
 import { discoveryExample } from './search-discovery';
 import type { DiscoveryKinds } from '../../search/discovery';
@@ -25,6 +27,8 @@ export type HomeFeedStory =
   | 'reading'
   | 'long-reading'
   | 'reading-unavailable'
+  | 'reading-voted'
+  | 'votes-unavailable'
   | 'public-owners'
   | 'cards'
   | 'long-cards'
@@ -51,6 +55,60 @@ export type HomeFeedStory =
   | 'expired-page';
 let selected: HomeFeedStory = 'mixed';
 let homeActive = false;
+type Vote = 'upvote' | 'downvote';
+const votesByReader = new Map<string, Map<string, Vote>>();
+const followsByReader = new Map<string, Set<string>>();
+let revision = 1;
+
+function readingFixture(story: HomeFeedStory) {
+  return (
+    story === 'reading' ||
+    story === 'long-reading' ||
+    story === 'reading-unavailable' ||
+    story === 'reading-voted' ||
+    story === 'votes-unavailable' ||
+    story === 'cards' ||
+    story === 'long-cards'
+  );
+}
+
+function readerVotes() {
+  const reader = storyAccountId();
+  let votes = votesByReader.get(reader);
+  if (!votes) {
+    votes = new Map<string, Vote>();
+    if (selected === 'reading-voted') votes.set(littlePrinceWork.id, 'upvote');
+    votesByReader.set(reader, votes);
+  }
+  return votes;
+}
+
+function readerFollows() {
+  const reader = storyAccountId();
+  let follows = followsByReader.get(reader);
+  if (!follows) {
+    follows = new Set<string>([collectionReviewIds.books]);
+    followsByReader.set(reader, follows);
+  }
+  return follows;
+}
+
+function readingVotes(id: string, personal: boolean, active: boolean) {
+  const kind = personal && active ? (readerVotes().get(id) ?? null) : null;
+  const counts =
+    id === littlePrinceWork.id
+      ? { upvote: 42, downvote: 1 }
+      : id === book.id || id === bookLong.id
+        ? { upvote: 17, downvote: 2 }
+        : { upvote: 3, downvote: 0 };
+  if (active)
+    for (const votes of votesByReader.values()) {
+      const vote = votes.get(id);
+      if (vote) counts[vote]++;
+    }
+  return { kind, counts };
+}
+
 let spaceReads = 0;
 let questionCursorFailures = 0;
 let continuation: { requests: URL[]; wait: Promise<void>; release: () => void } | undefined;
@@ -77,6 +135,9 @@ export function holdHomeFeedContinuation() {
 export function selectHomeFeedStory(state: HomeFeedStory = 'mixed', active = true) {
   continuation?.release();
   selected = state;
+  votesByReader.clear();
+  followsByReader.clear();
+  revision = 1;
   spaceReads = 0;
   questionCursorFailures = 0;
   homeActive = active;
@@ -115,13 +176,25 @@ function readingPage(
   state: HomeFeedStory,
   continued: Extract<FeedItem, { source: 'continue' }>,
 ): FeedPage {
-  const votes = (targetId: string, upvote: number, downvote: number) => ({
-    target: { targetKind: 'subject' as const, targetId },
-    counts: { state: 'available' as const, values: { upvote, ...(downvote ? { downvote } : {}) }, asOf: null },
-    ...(personal
-      ? { viewer: { state: 'available' as const, kind: null }, action: 'allowed' as const }
-      : { action: 'sign_in' as const }),
-  });
+  const active = state === selected && homeActive;
+  const votes = (targetId: string) => {
+    const target = { targetKind: 'subject' as const, targetId };
+    if (state === 'votes-unavailable')
+      return {
+        target,
+        counts: { state: 'unavailable' },
+        viewer: { state: 'unavailable' },
+        action: 'unavailable',
+      } as const;
+    const { kind, counts } = readingVotes(targetId, personal, active);
+    return {
+      target,
+      counts: { state: 'available' as const, values: counts, asOf: null },
+      ...(personal
+        ? { viewer: { state: 'available' as const, kind }, action: 'allowed' as const }
+        : { action: 'sign_in' as const }),
+    };
+  };
   function work(id: string): FeedItem {
     const { cover, ...summary } = bookSummary(id, locale);
     return {
@@ -131,13 +204,14 @@ function readingPage(
       key: { owner: 'semantic', kind: summary.type, route: Number.parseInt(id.slice(24, 28), 16), id },
       summary: {
         ...summary,
-        subjectReactions: id === bookShort.id ? votes(id, 3, 0) : votes(id, 17, 2),
+        subjectReactions: votes(id),
         cover: cover && { ...cover, credit: v.parse(credit, cover.credit) },
       },
       destination: { kind: 'subject', id, title: summary.label.value },
     };
   }
   const review = communityThread('review');
+  const reviewVotes = readingVotes(review.id, personal, active);
   const realm = littlePrinceRealm;
   const featured = work(state === 'long-reading' ? bookLong.id : book.id);
   const shelf = readingCollection(locale);
@@ -153,11 +227,11 @@ function readingPage(
         id: review.id,
         kind: 'review',
         reactionTarget: { targetKind: 'thread', targetId: review.id },
-        reactions: { upvote: 3 },
+        reactions: reviewVotes.counts,
         reactionAdvice: personal
           ? { target: { targetKind: 'thread', targetId: review.id }, state: 'current', allowed: ['upvote', 'downvote'] }
           : { target: { targetKind: 'thread', targetId: review.id }, state: 'sign_in' },
-        ...(personal ? { viewerReaction: null } : {}),
+        ...(personal ? { viewerReaction: reviewVotes.kind } : {}),
         title: review.title,
         author: { displayName: communityAuthor.displayName, handle: communityAuthor.handle },
         excerpt: documentText(review.firstPost.body),
@@ -191,11 +265,12 @@ function readingPage(
     };
   if (!personal) return page;
   const discussion = interfaceDiscussionFeed();
+  const followed = active ? readerFollows() : new Set([shelf.key.id]);
   const entry = entries.libraryEntries.find((item) => item.subjectId === sessions.progressSessions[0]!.subjectId)!;
   return {
     ...page,
     feedItems: [
-      { ...continued, summary: { ...continued.summary, subjectReactions: votes(continued.summary.id, 42, 1) } },
+      { ...continued, summary: { ...continued.summary, subjectReactions: votes(continued.summary.id) } },
       discussion.item,
       ...discovery,
     ],
@@ -231,10 +306,15 @@ function readingPage(
         {
           targetType: 'collection',
           targetId: shelf.key.id,
-          following: true,
-          actions: { follow: false, unfollow: false },
+          following: followed.has(shelf.key.id),
+          actions: { follow: true, unfollow: true },
         },
-        { targetType: 'realm', targetId: realm.realmId, following: false, actions: { follow: false, unfollow: false } },
+        {
+          targetType: 'realm',
+          targetId: realm.realmId,
+          following: followed.has(realm.realmId),
+          actions: { follow: true, unfollow: true },
+        },
       ],
     },
   };
@@ -265,12 +345,7 @@ export function homeFeedStoryPage(
   const label = { value: labels[locale] ?? labels.en!, language: labels[locale] ? locale : 'en' };
   const { subject: sessionSubject, ...session } = sessions.progressSessions[0]!;
   const cards = state === 'cards' || state === 'long-cards';
-  const reading =
-    cards ||
-    state === 'reading' ||
-    state === 'long-reading' ||
-    state === 'reading-unavailable' ||
-    state === 'public-owners';
+  const reading = readingFixture(state) || state === 'public-owners';
   const prince = reading ? littlePrinceSummary([locale]) : undefined;
   const continuedSummary = prince
     ? { ...prince, cover: { ...prince.cover, credit: v.parse(credit, prince.cover.credit) } }
@@ -476,7 +551,92 @@ const kindPageRequest = v.object({
   kindPage: v.object({ cursor: v.optional(v.string()), metadataOnly: v.literal(true) }),
 });
 
+function readingRoutes(): FakeRoute[] {
+  const active = () => homeActive && readingFixture(selected);
+  const subject = (id: string) =>
+    selected !== 'votes-unavailable' &&
+    (id === littlePrinceWork.id ||
+      id === (selected === 'long-reading' ? bookLong.id : book.id) ||
+      (id === bookShort.id && selected !== 'cards' && selected !== 'long-cards'));
+  const watermark = () => ({ epoch: 1, position: String(revision) });
+  return [
+    ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({
+      method,
+      path: /^\/v1\/follows\/([^/]+)$/,
+      story: ({ request, match }) => {
+        const id = match?.[1];
+        if (!active() || !id || (id !== littlePrinceRealm.realmId && id !== collectionReviewIds.books)) return;
+        if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+        const follows = readerFollows();
+        if (method === 'PUT') follows.add(id);
+        if (method === 'DELETE') follows.delete(id);
+        return {
+          status: 200,
+          follow: {
+            targetId: id,
+            targetType: id === littlePrinceRealm.realmId ? 'realm' : 'collection',
+            state: follows.has(id) ? 'following' : 'unfollowed',
+            reason: 'explicit',
+            updatedAt: reviewDate,
+          },
+        };
+      },
+    })),
+    ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({
+      method,
+      path: /^\/v1\/(subjects|threads)\/([^/]+)\/reaction$/,
+      story: async ({ request, match }) => {
+        const id = match?.[2];
+        if (!active() || !id || (match?.[1] === 'subjects' ? !subject(id) : id !== communityThread('review').id))
+          return;
+        if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+        const votes = readerVotes();
+        if (method === 'GET') return { status: 200, kind: votes.get(id) ?? null };
+        if (method === 'PUT') {
+          const parsed = v.safeParse(v.object({ kind: v.string() }), await request.json());
+          const kind = parsed.success && parsed.output.kind;
+          if (!isEnabledContentVote(kind)) return { status: 400, code: 'invalid_reaction' };
+          if (!active() || votesByReader.get(storyAccountId()) !== votes) return;
+          votes.set(id, kind);
+        } else votes.delete(id);
+        revision++;
+        return { status: 204 };
+      },
+    })),
+    {
+      method: 'GET',
+      path: /^\/v1\/subjects\/([^/]+)\/reactions$/,
+      story: ({ request, match }) => {
+        const id = match?.[1];
+        if (!active() || !id || !subject(id)) return;
+        const { counts } = readingVotes(id, request.headers.has('authorization'), true);
+        return {
+          status: 200,
+          watermark: watermark(),
+          counts: Object.entries(counts).map(([kind, count]) => ({ kind, count })),
+        };
+      },
+    },
+    {
+      method: 'GET',
+      path: /^\/v1\/threads\/([^/]+)$/,
+      story: ({ request, match }) => {
+        if (!active()) return;
+        const thread = communityThread('review');
+        if (match?.[1] !== thread.id) return;
+        const { kind, counts } = readingVotes(thread.id, request.headers.has('authorization'), true);
+        return {
+          status: 200,
+          thread: { ...thread, reactions: counts, viewerReaction: kind },
+          reactionsAsOf: watermark(),
+        };
+      },
+    },
+  ];
+}
+
 export const routes: FakeRoute[] = [
+  ...readingRoutes(),
   {
     method: 'GET',
     path: '/v1/rating-questions',

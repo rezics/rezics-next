@@ -314,7 +314,6 @@ describe('Storybook catalogue', () => {
       'pages-community-zones-explore--home',
       'zones-realm-directory--home',
       'zones-zone-directory--home',
-      'components-feeds-shared-results--my-realms-summaries',
     ]) {
       expect(entries[id]?.tags, id).toBeDefined();
       expect(entries[id]?.tags, id).not.toContain('dev');
