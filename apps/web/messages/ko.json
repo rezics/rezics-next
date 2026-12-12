@@ -12213,6 +12213,7 @@
   "rwcontextselect_review_help": "이 컨텍스트에서 같은 대상을 엽니다. 값을 승인하는 권한과 선택하는 권한은 별도로 확인합니다.",
   "rwcontextselect_status": "컨텍스트 상태",
   "rwcopyreceipt_loan_id": "대출 ID",
+  "rwcountshelf_followers": "이 컬렉션의 팔로워 수 보기",
   "rwcreatorreply_changed": "계정이 변경되었습니다. 첫 페이지에서 이 계정이 작성한 글을 확인하세요.",
   "rwcreatorreply_denied": "이 계정으로는 여기에서 답글 현황을 확인할 수 없습니다.",
   "rwcreatorreply_discussions": "토론",
