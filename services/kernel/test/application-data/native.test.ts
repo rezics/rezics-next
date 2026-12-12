@@ -17,15 +17,17 @@ import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { createLifecycleCommands, LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
+import { encodeReceiptKey } from '../../src/command/receipt-key.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { installIdentityGrants } from '../support/trusted-grants.ts';
 
 const pool = createPool(process.env.DATABASE_URL!);
 afterAll(() => pool.end());
+const receiptKeys = testReceiptKeys();
 const pair = await generateKeyPair('ES256');
 const jwk = { ...(await exportJWK(pair.publicKey)), kid: 'app-data', alg: 'ES256' };
 const auth = {
@@ -38,7 +40,7 @@ const auth = {
 const kernel = createKernel({
   pool,
   routeKey: new Uint8Array(32).fill(63),
-  receiptKeys: testReceiptKeys(),
+  receiptKeys,
   access: (config) => createAccess({ ...config, auth }),
   writeRate: createWriteRateLimiter({
     secret: 'application-data-write-rate-secret-32bytes',
@@ -113,6 +115,34 @@ async function exposedSaves(client: KernelClient) {
 }
 
 const createSettings = () => ({ ...settings, generation: 0, expectedRevision: 0, value: settingsValue, key: uuid() });
+
+async function expectPrivateChanges(
+  accountId: string,
+  app: 'launcher' | 'game_saves',
+  committedKeys: string[],
+  privateValues: string[],
+) {
+  const kind = 'application_data.' + app;
+  const principal = { kind: 'account', id: accountId } as const;
+  const { rows } = await pool.query(
+    `SELECT r.idempotency_key, r.response, e.event_count, e.type, e.subject, e.data
+     FROM core.receipt r LEFT JOIN core.outbox e USING (partition_no, epoch, position)
+     WHERE r.partition_no=$1 AND r.principal_kind='account' AND r.principal_id=$2 AND r.command_kind=$3`,
+    [partitionOf(routeOf(accountId)!), accountId, kind],
+  );
+  // A replay keeps its first receipt. A missing event must leave the receipt visible to this check.
+  expect(rows.map((row) => row.idempotency_key).sort()).toEqual(
+    committedKeys.map((key) => encodeReceiptKey(receiptKeys, kind, principal, key)).sort(),
+  );
+  for (const row of rows) {
+    expect(row.event_count).toBe(1);
+    expect(row.type).toBe('com.rezics.application-data.changed.v1');
+    expect(row.subject).toBeNull();
+    expect(row.data).toEqual({});
+  }
+  const responses = JSON.stringify(rows.map((row) => row.response));
+  for (const value of privateValues) expect(responses).not.toContain(value);
+}
 
 test('the direct product gate, application client, account and separate scopes are checked even on replay', async () => {
   const id = await person(false);
@@ -253,7 +283,8 @@ test('an export is one consistent review, and clear invalidates even a queued cr
     status: 409,
   });
   const reviewed = await exportApplicationData(client, id);
-  await writeApplicationData(client, id, { ...initial, expectedRevision: 1, key: uuid(), value: null });
+  const removal = { ...initial, expectedRevision: 1, key: uuid(), value: null };
+  await writeApplicationData(client, id, removal);
   await expect(exportApplicationData(client, id, { cursor: partial.cursor })).rejects.toMatchObject({ status: 409 });
   await expect(clearApplicationData(client, id, { cursor: reviewed.cursor, key: uuid() })).rejects.toMatchObject({
     status: 409,
@@ -266,15 +297,14 @@ test('an export is one consistent review, and clear invalidates even a queued cr
   });
   expect((await writeApplicationData(client, id, journal)).revision).toBe(1);
   expect((await listApplicationData(client, id)).items).toEqual([]);
-  expect((await writeApplicationData(client, id, { ...initial, key: uuid(), generation: 1 })).revision).toBe(1);
-  const receipts = await pool.query('SELECT response FROM core.receipt WHERE principal_id=$1', [id]);
-  expect(JSON.stringify(receipts.rows)).not.toContain(journal.value.notes);
-  expect(JSON.stringify(receipts.rows)).not.toContain(journal.id);
-  const events = await pool.query(
-    "SELECT subject,data FROM core.outbox WHERE type='com.rezics.application-data.changed.v1'",
+  const recreated = { ...initial, key: uuid(), generation: 1 };
+  expect((await writeApplicationData(client, id, recreated)).revision).toBe(1);
+  await expectPrivateChanges(
+    id,
+    'launcher',
+    [initial.key, journal.key, removal.key, clear.key, recreated.key],
+    [journal.value.notes, journal.id],
   );
-  expect(events.rows.length).toBeGreaterThan(0);
-  for (const row of events.rows) expect(row.data).toEqual({});
 });
 
 test('only one concurrent edit of a record commits, quotas bound new keys and bytes, a damaged row fails closed', async () => {
@@ -440,10 +470,12 @@ test('slots share a revision and replay never restores an erased save or affects
   await expect(writeGameSave(web, id, { ...game, key: uuid() })).rejects.toMatchObject({ status: 409 });
   expect(await readGameSave(web, id, game.gameKey)).toEqual({ ...deleted, value: null, writable: true });
   expect((await readGameSave(web, id, other.gameKey)).value).toEqual(other.value);
-  const receipts = await pool.query('SELECT response FROM core.receipt WHERE principal_id=$1', [id]);
-  expect(receipts.rows.length).toBeGreaterThan(0);
-  expect(JSON.stringify(receipts.rows)).not.toContain(game.gameKey);
-  expect(JSON.stringify(receipts.rows)).not.toContain(game.value.slots[0]!.data);
+  await expectPrivateChanges(
+    id,
+    'game_saves',
+    [game.key, other.key, winner.key, deletion.key],
+    [game.gameKey, game.value.slots[0]!.data],
+  );
   await pool.query(
     `UPDATE application_data.record SET value='{"slots":[{"name":"auto","data":"Zh=="}]}'
      WHERE account_id=$1 AND app='game_saves' AND record_id=$2`,
