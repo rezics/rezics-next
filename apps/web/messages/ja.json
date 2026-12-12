@@ -12156,6 +12156,7 @@
   "rwrulesread_current": "この Realm では、このリビジョンをルールとして採用しています。",
   "rwrulesread_different": "この Realm では、この投稿の別のリビジョンをルールとして採用しています。",
   "rwrulesread_view": "現在のルールを読む",
+  "rwsearchshare_url": "検索リンク",
   "rwshelfspot_page_links": "ページ移動へ",
   "rwstatement_units": "記録された金額の単位と小数点以下の桁数",
   "rwtermsresolve_decisions": "項目ごとの選択へ",
