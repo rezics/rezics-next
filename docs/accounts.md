@@ -728,14 +728,11 @@ for optional kinds. Sending a reviewed reset requires current reset advice. Fail
 defaults. Unavailable unread data must be distinct from real zero. Current count measures capped stored
 candidates, not the Access-filtered visible inbox population.
 
-Reading, notification, shelf, editor and [portable Launcher preferences](launcher/cloud-sync.md) share
-one current envelope and version. Saving or clearing the Launcher section requires the owner's explicit
-choice. Extension favorites convey no permission to install, run or grant access. Reading defaults are
-`spoilerLevel: 0` and `suitability: blur`; supported spoiler levels are 0/1/2 and suitability is blur/show. Summaries
-remain spoiler-safe. Reading Reset is ordinary PATCH of those defaults under the reviewed `expectedVersion`,
-with `account:update`, never another permission. Shelf stores only saved overrides; absent parts inherit consumer
-defaults, URL choices take precedence and `shelf: null` resets stored overrides. Native catalogue values do not
-promise that a consumer executes every choice. Unknown or malformed advice is unavailable, not guessed defaults.
+Reading, notifications, shelf, editor and [Launcher](launcher/cloud-sync.md) share one preferences version.
+Reading defaults to `spoilerLevel: 0` (0/1/2) and `suitability: blur` (blur/show). Summaries remain spoiler-safe.
+Reset uses PATCH with those defaults, the reviewed `expectedVersion` and `account:update`. Shelf stores only
+overrides. URL choices take precedence, absent fields inherit consumer defaults and `shelf: null` resets
+overrides. A consumer may implement only part of the catalogue. Unknown or malformed advice stays unavailable.
 
 Preferences are self-only, including an operator-opened session acting as its automated account. Another account's
 grant does not bypass equality. GET needs `account:read`; PATCH needs `account:update`, the shared expected version,

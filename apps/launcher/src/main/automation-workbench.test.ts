@@ -3,7 +3,10 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { createLauncherHost } from './host';
 
-const script = resolve(import.meta.dir, '../../scripts/host.ts');
+const hostCommand =
+  process.env.REZICS_TEST_PACKAGED_HOST === '1'
+    ? [resolve(import.meta.dir, '../../.temp/installers/win-unpacked/rezics-launcher-host.exe')]
+    : [process.execPath, resolve(import.meta.dir, '../../scripts/host.ts')];
 const examples = resolve(import.meta.dir, '../../../../examples/launcher/extensions');
 
 async function folder() {
@@ -17,8 +20,9 @@ function terminal(root: string, profile: string, endpoint = 'https://api.example
     const file = join(root, 'command.json');
     if (typeof input === 'object') await writeFile(file, JSON.stringify(input));
     const args = input === undefined ? [] : [typeof input === 'string' ? input : file];
-    const child = Bun.spawn([process.execPath, script, '--data-dir', join(root, profile), command, ...args], {
+    const child = Bun.spawn([...hostCommand, '--data-dir', join(root, profile), command, ...args], {
       cwd: root,
+      windowsHide: true,
       env: { ...process.env, REZICS_CATALOG_URL: endpoint },
       stdin: credential ? Buffer.from(credential) : 'ignore',
       stdout: 'pipe',

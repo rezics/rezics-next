@@ -50,6 +50,27 @@ file used only for sorting. For packaged builds, native Overlay behavior and lic
 launches, follow the [Launcher acceptance checks](../../apps/launcher/README.md). This run needs no REZICS
 account, game installation or GitHub publication.
 
+## Standalone Windows command
+
+After building the Windows x64 Overlay, run the bundled CLI tests against an unpacked candidate on
+Windows. The first run through a game and its loader exercises author validation, packing, IPC with
+a test host, the local script engine and recovery after the host closes. The second uses a loopback
+fixture and two profiles for settings sync. Neither needs an installer, public service or desktop input.
+
+```powershell
+bun run --cwd apps/launcher package:windows --unpacked
+$env:REZICS_TEST_PACKAGED_HOST = '1'
+try {
+  bun test ./apps/launcher/src/main/automation-workbench.test.ts
+} finally {
+  Remove-Item Env:REZICS_TEST_PACKAGED_HOST
+}
+```
+
+The package step uses the current workspace Bun directly on Windows x64, including a pinned canary.
+The [Bun CPU requirements](https://bun.com/docs/installation#cpu-requirements) describe the single
+x64 runtime and runtime selection of instruction sets. Cross-builds still target Windows x64.
+
 ## Evidence
 
 Each run prints its own `apps/launcher/.temp/desktop-checks/run-*` directory. Inspect `result.json` for

@@ -3349,12 +3349,10 @@ Anonymous viewers use these defaults locally.
 
   The column is `jsonb NOT NULL DEFAULT '{}'` with a check that it is an object of at most 16,384 bytes.
 
-- [Launcher preferences](../../../../docs/launcher/cloud-sync.md) travel in `launcher`. The optional `overlay`
-  object supplies both `enabled` and a supported shortcut. Optional `favoriteExtensions` lists at most
-  100 distinct namespaced IDs in order. [Validation](launcher-preferences.ts) and the
-  [HTTP schema](launcher-preferences-schema.ts) admit only these portable values. PATCH omits this section
-  to keep it, supplies a complete replacement, or sends `null` to clear it to `{}`. A corrupt stored value
-  fails the read before an unrelated write could clear it. The row check caps the object at 16,384 bytes.
+- [Launcher settings](../../../../docs/launcher/cloud-sync.md) use `launcher` for Overlay and ordered
+  extension favorites. [Validation](launcher-preferences.ts) and the [schema](launcher-preferences-schema.ts)
+  restrict the object to portable values. Replace it as a unit or clear with `null`. Corrupt storage fails
+  the read. The column limit is 16,384 bytes.
 
 - `notifications` maps every optional in-app notification kind to its effective boolean, using the saved override
   or the catalogue default. [`notification-kinds.ts`](notification-kinds.ts) is the frozen catalogue: `reply`,
@@ -3372,26 +3370,22 @@ Anonymous viewers use these defaults locally.
   version and writes no preference row. Storage is `jsonb NOT NULL DEFAULT '{}'`, checked to be an object of at most
   2,048 bytes.
 
-`GET /v1/accounts/{accountId}/preferences` returns both settings, `shelf` (`{}` when nothing was saved, including
-when the account has no row), `editor`, `launcher`, `notifications`, `version` and `page`, plus additive Reading fields on the same
-envelope. `page` is the in-memory catalogue projection of each kind's optional/default/enabled meaning plus admitted
-`edit`/`reset` actions whose `expectedVersion` equals `page.version`. It is not stored. A successful self-read
-advertises catalogue edit and reset; PATCH still requires `account:update`. Reading uses `viewerState` (`current` on a
-successful owner read), `allowedActions.read` / `allowedActions.update`, and `reading` with bounded supported
-spoiler/suitability choices, the effective confirmed pair, and native defaults `{ spoilerLevel: 0, suitability:
-"blur" }`. The same envelope adds `shelfAdvice`: native stored-value catalogues (layouts, tabs, sort fields and
-directions, grid sizes, table columns), limits (`maxLayouts` 32, `scopeMaxLength` 256, the stored-scope pattern),
-`effective` equal to the stored `shelf`, and `defaults` `{}` because Access stores only what was saved. Absent parts
-inherit; `shelf: null` is the reset patch that restores that empty stored shelf. Shelf edit and reset use the shared
-`allowedActions.update` decision, not a second action or version model. Native stored choices such as rating or
-creator are not a claim that Library currently executes them. Those fields are display guidance: they do not grant
-platform exposure, authentication, or a second preference version. Command-time `account:update` authorization,
-original receipts, History and the shared account version stay on the existing PATCH. A successful GET with
-`update.allowed: false` is a readable owner whose Reading and shelf edit is currently disallowed. `PATCH` accepts
-`expectedVersion` (required, a nonnegative integer) and any of the settings, `shelf`, `editor`, `launcher` and `notifications`. Omitted
-settings keep their current values. Stale versions answer 409 with the current catalogue `page` so the notifications
-viewer can review a still-valid draft. A successful PATCH returns the same envelope; replayed historical values keep
-current Reading and shelf action advice from the authorization that admitted the replay.
+`GET /v1/accounts/{accountId}/preferences` returns the reading pair, `shelf`, `editor`, `launcher`,
+`notifications` and one `version`. The owner sees `viewerState: current`, `allowedActions.read` and
+`allowedActions.update`. A read can succeed while edits are denied. Advice grants no additional authority.
+
+- `page` projects each notification kind's optional, default and enabled states and its available edit
+  and reset actions in memory. Their `expectedVersion` equals `page.version`.
+- `reading` supplies supported choices, confirmed values and the defaults above.
+- `shelfAdvice` covers layouts, tabs, sorts, directions, grid sizes, columns, the scope pattern
+  and limits (`maxLayouts` 32, `scopeMaxLength` 256). Its `effective` value is the stored shelf.
+  Missing overrides inherit. Both `defaults` and a new or reset shelf are `{}`. Library may implement
+  only part of the catalogue.
+
+PATCH requires `account:update` and a nonnegative `expectedVersion`. Omitted fields stay unchanged.
+A stale writer receives 409 and the current `page` to review the notification draft. Success returns
+the same envelope. Replay preserves the original receipt and History. Reading and shelf advice reflects
+the authorization that admitted the replay.
 
 `shelf` in a PATCH is a JSON Merge Patch (RFC 7396) applied to the stored shelf: an object merges key by key, `null`
 removes that key (a part such as `gridSize`, or one `layouts` or `sorts` entry), and an array (`tableColumns`) replaces
