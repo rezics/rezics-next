@@ -10,6 +10,8 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { CandidateValue } from '../pages/scalar-value';
 import { subjectHref } from '../../subject/subject-href';
 import { m } from '../../paraglide/messages.js';
+import { candidateContext } from './candidate-context';
+import { valueExplanationHref } from './value-explanation';
 import { StatementConsentNavigation } from './statement-consent-navigation';
 import { useConsentFocus } from './statement-consent-focus';
 import {
@@ -26,6 +28,8 @@ import {
 
 const consentAction =
   'h-auto min-h-7 max-md:min-h-11 pointer-coarse:min-h-11 max-w-full py-3 whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const consentDestination =
+  'inline-flex min-h-11 min-w-0 max-w-full items-center text-sm font-medium wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-8';
 
 export function StatementConsentLink({
   address,
@@ -67,6 +71,20 @@ type ConsentConfirmation = {
   observation: number;
   epoch: number;
 };
+
+/** Only the independently returned public statement can supply an explanation address. */
+function publicResultFor(
+  address: ConsentAddress,
+  value: ConsentPublic | undefined,
+  terminal: boolean,
+): ConsentPublic | undefined {
+  if (value?.state !== 'present') return value;
+  if (terminal) return { state: 'pending' };
+  if (value.statement.id !== address.candidate || value.statement.property.id !== address.property)
+    return { state: 'conflict' };
+  return value;
+}
+
 function PublicResult({ value, locale }: { value: ConsentPublic; locale: string }) {
   const options = { locale: locale as never };
   return (
@@ -157,7 +175,9 @@ function StatementConsentPageLive({
   const session = useRef<string | undefined>(initial?.ok ? initial.session : undefined);
   const current = read?.ok ? read : undefined;
   const terminal = current?.terminal || result?.kind === 'retracted';
-  const publicRead = result?.public ?? current?.public;
+  const publicRead = publicResultFor(address, result?.public ?? current?.public, terminal);
+  const subject = { id: address.id, label: publicLabel ?? '' };
+  const backHref = subjectHref(subject, locale).href;
   const candidate = current?.candidate;
   const attempt = candidate && current?.disclosure && !candidate.statement.references.length && !terminal;
   const actions = current?.actions;
@@ -171,6 +191,19 @@ function StatementConsentPageLive({
     return !!attempt && (operation === 'disclose' ? canDisclose : canRetract);
   }
   const uncertain = !!request.current;
+  const explanation =
+    publicRead?.state === 'present' && !uncertain && !busy
+      ? valueExplanationHref(
+          {
+            id: subject.id,
+            title: subject.label,
+            property: publicRead.statement.property.id,
+            statement: publicRead.statement.id,
+            context: candidateContext,
+          },
+          locale,
+        )
+      : undefined;
   const assertion = current ? consentAssertion(current, address, locale) : undefined;
   const observedAtRender = observation.current;
   const actionEpochAtRender = actionEpoch.current;
@@ -437,7 +470,7 @@ function StatementConsentPageLive({
       <SubjectEditHeading
         title={m.statement_consent_title({}, options)}
         identity={{
-          href: subjectHref({ id: address.id, label: publicLabel ?? '' }, locale).href,
+          href: backHref,
           label: publicLabel || m.sources_back({}, options),
         }}
       >
@@ -711,18 +744,33 @@ function StatementConsentPageLive({
           <p role="status">{m.statement_consent_shared({}, options)}</p>
         </ContentItemFrame>
       )}
-      {publicRead && (
-        <>
-          <PublicResult value={publicRead} locale={locale} />
-          <Button
-            variant="outline"
-            className={`${consentAction} self-start`}
-            disabled={busy || uncertain}
-            onClick={() => void refreshPublic(observedAtRender, actionEpochAtRender)}
+      {publicRead && <PublicResult value={publicRead} locale={locale} />}
+      {(publicRead || failure || (read && !read.ok)) && (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2">
+          {publicRead && (
+            <Button
+              variant="outline"
+              className={consentAction}
+              disabled={busy || uncertain}
+              onClick={() => void refreshPublic(observedAtRender, actionEpochAtRender)}
+            >
+              {m.statement_consent_refresh_public({}, options)}
+            </Button>
+          )}
+          <nav
+            aria-label={m.statement_consent_title({}, options)}
+            className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1"
           >
-            {m.statement_consent_refresh_public({}, options)}
-          </Button>
-        </>
+            {explanation && (
+              <a className={consentDestination} href={explanation} referrerPolicy="no-referrer">
+                {m.value_why({}, options)}
+              </a>
+            )}
+            <a className={consentDestination} href={backHref} referrerPolicy="no-referrer">
+              {m.sources_back({}, options)}
+            </a>
+          </nav>
+        </div>
       )}
     </article>
   );

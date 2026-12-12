@@ -4,6 +4,8 @@ import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import type { ConsentCommand, ConsentRead, ConsentTransport } from '../src/features/catalogue/statement-consent';
 import { consentFixture } from '../src/kernel/fake/statement-consent';
+import { candidateContext } from '../src/features/catalogue/candidate-context';
+import { subjectHref } from '../src/subject/subject-href';
 import { isStatementConsentDeparture } from '../src/features/catalogue/statement-consent-navigation';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
@@ -122,6 +124,17 @@ test('Statement consent composes the complete family with isolated confirmation,
     if (!read.ok || !read.candidate?.consentIdentity) throw new Error('Expected the declared admitted assertion');
     return structuredClone(read);
   };
+  function expectDestinations(fixture: ReturnType<typeof consentFixture>, canInspect: boolean, publicLabel = '') {
+    const { id, property, candidate } = fixture.address;
+    const home = subjectHref({ id, label: publicLabel }, 'en').href;
+    const query = new URLSearchParams({ property, statement: candidate, context: candidateContext });
+    const links = [...host.querySelectorAll('article nav a')];
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ...(canInspect ? [[m.value_why(), `${home}/value?${query}`]] : []),
+      [m.sources_back(), home],
+    ]);
+    for (const link of links) expect(link.getAttribute('referrerpolicy')).toBe('no-referrer');
+  }
   const deferred = () => {
     let resolve!: () => void;
     const promise = new Promise<void>((yes) => {
@@ -275,12 +288,37 @@ test('Statement consent composes the complete family with isolated confirmation,
       const fixture = consentFixture(scenario);
       const initial = await fixture.transport.read();
       await show(panel(fixture, fixture.transport, initial));
+      expectDestinations(fixture, false);
       expect(host.innerHTML).not.toContain('The person behind the name');
       expect(host.innerHTML).not.toContain(fixture.address.slot!.target!);
       if (scenario !== 'identity-withheld') {
         expect(host.innerHTML).not.toContain('River Ink');
         expect(host.querySelector('[data-consent-part="assertion"], [data-consent-part="public"]')).toBeNull();
       }
+    }
+
+    const visible = consentFixture('public');
+    const currentPublic = await prepared(visible);
+    if (currentPublic.public.state !== 'present') throw new Error('Expected a public assertion');
+    await show(
+      <StatementConsentPage
+        key={++generation}
+        address={visible.address}
+        locale="en"
+        publicLabel="River Ink"
+        transport={visible.transport}
+        initial={currentPublic}
+      />,
+    );
+    expectDestinations(visible, true, 'River Ink');
+    for (const mismatch of ['statement', 'property'] as const) {
+      const stale = structuredClone(currentPublic.public);
+      if (mismatch === 'statement') stale.statement.id = crypto.randomUUID();
+      else stale.statement.property.id = 'schema:name';
+      await show(panel(visible, visible.transport, { ...currentPublic, public: stale }));
+      expectDestinations(visible, false);
+      expect(host.textContent).toContain(m.candidate_public_unconfirmed());
+      expect(host.textContent).not.toContain(m.statement_consent_public());
     }
 
     const lost = consentFixture('lost-response');
@@ -319,6 +357,7 @@ test('Statement consent composes the complete family with isolated confirmation,
       cache: 'no-store',
     });
     expect(host.textContent).toContain(m.statement_consent_uncertain());
+    expectDestinations(lost, false);
     for (const readAction of [m.statement_consent_retry_page(), m.statement_consent_restart()])
       expect([...host.querySelectorAll('button')].some((node) => node.textContent === readAction)).toBe(false);
     expect(checkbox(host).hasAttribute('data-disabled')).toBe(true);
@@ -328,6 +367,7 @@ test('Statement consent composes the complete family with isolated confirmation,
     expect(uncertainDeparture.defaultPrevented).toBe(true);
     await click(button(host, m.candidate_retry()));
     await until(() => host.textContent!.includes(m.statement_consent_shared()));
+    expectDestinations(lost, true);
     const confirmedDeparture = new window.Event('beforeunload', { cancelable: true });
     window.dispatchEvent(confirmedDeparture);
     expect(confirmedDeparture.defaultPrevented).toBe(false);
@@ -483,8 +523,10 @@ test('Statement consent composes the complete family with isolated confirmation,
     const terminal = consentFixture('lagging-retraction');
     await show(panel(terminal));
     await open();
+    expectDestinations(terminal, true);
     await confirm('retract');
     await until(() => !!host.querySelector('[data-consent-part="terminal"]'));
+    expectDestinations(terminal, false);
     expect(host.textContent).toContain(m.statement_consent_terminal());
     expect(host.textContent).toContain(m.statement_consent_pending());
     expect(host.querySelector('dd, [data-consent-part="assertion"], [data-consent-part="confirmation"]')).toBeNull();
@@ -504,6 +546,7 @@ test('Statement consent composes the complete family with isolated confirmation,
     await click(button(host, m.statement_consent_refresh_public()));
     await until(() => !button(host, m.statement_consent_refresh_public()).disabled);
     expect(terminal.calls).toHaveLength(beforeTerminalRefresh + 1);
+    expectDestinations(terminal, false);
     expect(host.textContent).toContain(m.statement_consent_pending());
 
     for (const scenario of ['pending', 'read-unavailable'] as const) {
@@ -516,6 +559,7 @@ test('Statement consent composes the complete family with isolated confirmation,
         scenario === 'pending' ? m.statement_consent_absent() : m.candidate_public_unconfirmed(),
       );
       expect(host.textContent).not.toContain(m.statement_consent_public());
+      expectDestinations(fixture, false);
     }
 
     // Retirement covers each asynchronous path using the actual lifetime wrapper and declared fixture.
