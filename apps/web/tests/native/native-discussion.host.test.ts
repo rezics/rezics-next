@@ -2,6 +2,7 @@ import { expect } from 'bun:test';
 import { execFileSync } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
 import type { Locator, Page } from 'playwright';
 import { expect as browserExpect } from 'playwright/test';
@@ -11,7 +12,6 @@ import { prepareNativeAuthMessages, startAuthStack } from './auth-stack.ts';
 import { nativeTest } from './lifecycle.ts';
 import { createNativeDiscussionFixture } from './native-discussion-fixture.ts';
 import { waitForRealmMembership } from './native-realms-spaces-fixture.ts';
-import { createPublishAttachmentWorkPlace } from './publish-attachment-reply-fixture.ts';
 import { startNativeWebStack, type NativeKernelRequest, type NativeWebStack } from './stack.ts';
 
 const timeout = 900_000;
@@ -119,7 +119,6 @@ nativeTest('a second signed-in browser resumes and clears the exact private disc
   await prepareNativeAuthMessages();
   const positionStack = await startNativeWebStack();
   const positionAuth = await startAuthStack(positionStack, { preparedMessages: true, useHeadlessShell: true });
-  const { placeId } = await createPublishAttachmentWorkPlace(positionStack);
   const replyText = 'A reply to continue reading on another device';
   const send = (path: string, value: object) =>
     positionStack.kernel(
@@ -136,7 +135,7 @@ nativeTest('a second signed-in browser resumes and clears the exact private disc
     );
   const { thread } = await responseJson<{ thread: { id: string; title: string } }>(
     await send('/v1/threads', {
-      placeId,
+      placeId: PAGE_GLOBAL_CONTEXT,
       title: 'Resume a discussion',
       body: fromPlainText('Opening a discussion'),
       visibility: 'published',
@@ -390,8 +389,10 @@ nativeTest(
     await alicePage.reload({ waitUntil: 'domcontentloaded' });
     await hydrate(alicePage);
     await alicePage.getByText('Alice revised native reply', { exact: true }).waitFor();
+    // The anonymous rendering can show the revision before Alice's personal reading has arrived.
+    await alicePage.locator('#reply').waitFor({ state: 'visible' });
     const reloadedPostSlot = alicePage.locator(`#post-${aliceReply!.id}`);
-    expect(await reloadedPostSlot.getByRole('button', { name: 'More actions' }).count()).toBe(1);
+    await browserExpect(reloadedPostSlot.getByRole('button', { name: 'More actions' })).toBeVisible();
     const aliceAccount = bylineIdentities.get(fixture.aliceId)!;
     expect(await reloadedPostSlot.innerText()).toContain(aliceAccount.displayName || `@${aliceAccount.handle}`);
     const aliceReloadRequests = (await requestsNow()).slice(aliceReloadStart);
@@ -408,8 +409,10 @@ nativeTest(
 
     await bobPage.goto(`${stack.web}/en/threads/${createdThreadId}`, { waitUntil: 'domcontentloaded' });
     await hydrate(bobPage);
+    await bobPage.locator('#reply').waitFor({ state: 'visible' });
     const bobReplySlot = bobPage.locator(`#post-${aliceReply!.id}`);
     await bobReplySlot.getByRole('button', { name: 'More actions' }).click();
+    await browserExpect(bobPage.getByRole('menuitem', { name: 'Copy link', exact: true })).toBeVisible();
     expect(await bobPage.getByRole('menuitem', { name: 'Edit', exact: true }).count()).toBe(0);
     const bobRevision = await stack.kernel(
       `/v1/posts/${aliceReply!.id}/revisions`,
@@ -543,7 +546,7 @@ nativeTest(
       },
       'alice',
     );
-    expect(banResponse.status).toBeLessThan(300);
+    expect(banResponse.status).toBe(200);
     await waitFor(
       async () => (await stack.kernel(`/v1/threads/${fixture.banThread.id}`, undefined, 'bob')).status,
       (status) => status === 404,
