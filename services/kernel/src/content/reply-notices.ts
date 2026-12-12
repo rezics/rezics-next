@@ -1,35 +1,16 @@
 import { accessClock } from '../access/access-clock.ts';
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
-import { AccessUnavailableError, classifyUnavailability, throwAccessUnavailable } from '../access/unavailable.ts';
 import type { Access } from '../request/access.ts';
 import type { Effect } from '../events/effects.ts';
-import { withBoundedReadConnection } from '../database/pool.ts';
-import { readPartition } from '../partition/partition.ts';
-import { newId, partitionOf, routeOf } from '../route/route.ts';
+import { newId, routeOf } from '../route/route.ts';
 import { CONTENT_EVENTS, type ContentEventData } from './events.ts';
 import { finalizeOptionalNotice } from './notices.ts';
 import { deadlineFor } from '../request/deadline.ts';
-import { postReadableByAccount } from './reads.ts';
+import { postNoticeReadable, readPostNoticeSource } from './post-notice-source.ts';
 import readRecipient from './read-reply-notice-recipient.sql';
 
 const postPublished = 'com.rezics.content.post.published.v1';
-
-function boundedReadOptions(deadline: number) {
-  return {
-    deadlineError: () => new AccessUnavailableError('deadline'),
-    mapError(error: unknown) {
-      try {
-        throwAccessUnavailable(error, deadline);
-      } catch (mapped) {
-        return mapped;
-      }
-      return error;
-    },
-    isUncertainError: (error: unknown) => classifyUnavailability(error) !== undefined,
-    isUncertainSettledQueryError: () => true,
-  };
-}
 
 /** registerEffects records this entire outcome in its single effect.run DBOS step.
  * A denied send returns successfully, so workflow replay never reevaluates it. */
@@ -45,27 +26,18 @@ export function createReplyNoticeEffect(pool: Pool, access: Access): Effect {
       if (route === null || routeOf(data.itemId) !== route || routeOf(data.revisionId) !== route)
         throw new TypeError('Invalid reply notice content route');
       const deadline = deadlineFor(5000);
-      const recipient = await withBoundedReadConnection(
-        pool,
-        deadline,
-        async (client) => {
-          const anchor = await readPartition(client, partitionOf(route));
-          if (!anchor || anchor.writeState === 'moved') throw new Error('Content partition is unavailable');
-          return readRecipient.run(client, {
-            route,
-            thread_id: data.threadId,
-            post_id: data.itemId,
-            revision_id: data.revisionId,
-            actor_id: data.actorId,
-          });
-        },
-        boundedReadOptions(deadline),
+      const recipient = await readPostNoticeSource(pool, route, deadline, (client) =>
+        readRecipient.run(client, {
+          route,
+          thread_id: data.threadId,
+          post_id: data.itemId,
+          revision_id: data.revisionId,
+          actor_id: data.actorId,
+        }),
       );
       if (!recipient || recipient.author_account_id === data.actorId) return;
       const accountId = recipient.author_account_id;
-      const readable = await postReadableByAccount({ pool, access }, accountId, data.threadId, data.itemId, {
-        deadline,
-      });
+      const readable = await postNoticeReadable(pool, access, accountId, route, data, deadline);
       await finalizeOptionalNotice(
         pool,
         {

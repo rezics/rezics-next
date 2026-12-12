@@ -13,6 +13,7 @@ import { ShellContextNavigation } from '../../shell/contextual-navigation';
 import { shellNavigationLinkClass } from '../../shell/navigation-view';
 import { PageHeading } from '../../shell/page-heading';
 import { WorkspaceSectionButton } from '../../shell/workspace-section';
+import { QuestionStatus } from '../../threads/discussion-rows';
 import { threadLocation } from '../../threads/thread-href';
 import { count, dates } from '../format';
 import { DurationSelector, PeriodLabel } from '../period';
@@ -33,6 +34,46 @@ function time(at: string) {
   return label + ' UTC';
 }
 
+function FollowUp({ page }: { page: Observation }) {
+  const { locale, realmId } = page.selection;
+  const heading = useId();
+  return (
+    <nav aria-labelledby={heading} className="mb-5 space-y-2 border-b pb-4">
+      <h2 id={heading} className="text-lg font-semibold">{m.rw_activity_active()}</h2>
+      <p className={subtle}>
+        {m.rw_activity_active_scope()} {page.questions !== undefined && m.rw_activity_active_status()}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        {page.questions !== undefined && (
+          <>
+            <span className="text-sm font-medium">{m.board_question_heading()}</span>
+            {(['no-public-replies', 'unaccepted'] as const).map((questionStatus) => (
+              <a
+                key={questionStatus}
+                data-history-return-key={questionStatus}
+                className={outline}
+                href={realmDiscussionsHref(locale, realmId, 'active', undefined, { questionStatus })}
+              >
+                {questionStatus === 'no-public-replies'
+                  ? m.board_question_no_public_replies()
+                  : m.board_question_unaccepted()}
+              </a>
+            ))}
+          </>
+        )}
+        <a
+          className={page.questions === undefined ? outline : back}
+          href={realmDiscussionsHref(locale, realmId, 'active')}
+          data-history-return-key="active"
+        >
+          {m.rw_discover_all()} <span className="sr-only">({m.board_sort_active()})</span>
+          <ChevronRightIcon aria-hidden />
+        </a>
+      </div>
+    </nav>
+  );
+}
+
 type Controls = { filters: Filters; onFilter: (filters: Filters) => void };
 
 function DiscussionList({ page, filters, onFilter, busy }: Controls & { page: Observation; busy: boolean }) {
@@ -41,6 +82,7 @@ function DiscussionList({ page, filters, onFilter, busy }: Controls & { page: Ob
   const { realmId, locale, cursor } = page.selection;
   const comparison = compareDiscussions(page, days);
   const selected = comparison[window];
+  const questions = new Map(page.questions?.map(({ threadId, status }) => [threadId, status] as const));
   const scale = selected.count.partial ? 0 : Math.max(comparison.current.count.value, comparison.previous.count.value);
   const paged = !!cursor || !!page.next;
 
@@ -117,23 +159,27 @@ function DiscussionList({ page, filters, onFilter, busy }: Controls & { page: Ob
       <div id={listId} className="min-w-0">
         {selected.rows.length ? (
           <FeedRows aria-label={dates(selected.period, locale)}>
-            {selected.rows.map((row) => (
-              <ContentItem
-                key={row.id}
-                primaryLinkDataSlot={row.id}
-                headingLevel={3}
-                title={row.title?.trim() || m.threads_untitled()}
-                href={threadLocation(locale, row)}
-                metadata={
-                  <>
-                    <time dateTime={row.publishedAt}>{time(row.publishedAt)}</time>
-                    {row.pinned && <Badge variant="secondary">{m.board_pin_badge()}</Badge>}
-                  </>
-                }
-                railPlacement="beside"
-                trailing={<ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />}
-              />
-            ))}
+            {selected.rows.map((row) => {
+              const status = questions.get(row.id);
+              return (
+                <ContentItem
+                  key={row.id}
+                  primaryLinkDataSlot={row.id}
+                  headingLevel={3}
+                  title={row.title?.trim() || m.threads_untitled()}
+                  href={threadLocation(locale, row)}
+                  metadata={
+                    <>
+                      <time dateTime={row.publishedAt}>{time(row.publishedAt)}</time>
+                      {row.pinned && <Badge variant="secondary">{m.board_pin_badge()}</Badge>}
+                      {status && <QuestionStatus status={status} />}
+                    </>
+                  }
+                  railPlacement="beside"
+                  trailing={<ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />}
+                />
+              );
+            })}
           </FeedRows>
         ) : (
           <p role="status" className="py-5">
@@ -260,6 +306,7 @@ export function ParticipationView({ owner, realmId, result, busy, current, filte
         )}
         {page && (
           <div onClick={navigation.visit} onAuxClick={navigation.guard} onContextMenu={navigation.guard}>
+            <FollowUp page={page} />
             <DiscussionList
               page={page}
               busy={busy}

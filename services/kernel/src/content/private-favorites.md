@@ -14,7 +14,18 @@ topic rows in the [December 12 directory review](../../../../ref/web/reference-s
 lead with the destination, keep the save time beside it and put private notes and actions underneath.
 Group date sorts by UTC save day within the page. Preserve manual rank even when neighboring dates differ.
 
-While editing a note, show only the draft in that row. On save or cancel, close the editor before showing the
+Filter the current page by saved note text and by discussion, exact post or unavailable source. Match private
+notes even when the source is withheld. Keep the filters when paging and report matches against the current
+page only. An empty page or a page with no matches keeps its available paging controls. After removing the
+last entry on the final page, return to the previous known page or restart when its cursor is unknown.
+
+On same-tab Back from a source, restore the filters and up to 20 previous page addresses only for the same
+live reader and history entry. Focus the saved row after disclosure is rechecked, or the heading if the row
+has gone or no longer matches. Respect focus changes while loading. Keep filter text in memory only, outside
+URLs, history state, query keys, requests and persistent storage. A fresh load reads only the addressed page.
+
+Keep one note editor open at a time. Save or cancel before changing the list or following a source in the
+same tab. While editing a note, show only the draft in that row. On save or cancel, close the editor before showing the
 saved note and return focus to its edit control if the reader has not moved elsewhere. A failed save keeps the
 draft available for another attempt while the reader retains permission to edit.
 

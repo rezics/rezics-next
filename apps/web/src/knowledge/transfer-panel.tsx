@@ -5,6 +5,7 @@ import type { KnowledgePublicReusePreview } from './public-read';
 import { KnowledgeReuseProvenance } from './reference-view';
 import type { KnowledgeTransferBinding, KnowledgeTransferSource } from './transfer';
 import {
+  knowledgeExportFilename,
   KnowledgeTransferVisit,
   type KnowledgeTransferOperations,
   type KnowledgeTransferSaver,
@@ -149,7 +150,19 @@ export function KnowledgeTransferEntry({
             <KnowledgeReuseProvenance provenance={publicPreview.provenance} locale={locale} />
           ) : null}
           {canExport ? (
+            <div id={`${heading}-export`} className="max-w-prose space-y-2 text-sm leading-relaxed">
+              <bdi dir="ltr" className="block font-mono text-xs">{knowledgeExportFilename(source)}</bdi>
+              <p>{m.knowledge_transfer_export_scope({}, options)}</p>
+              <p>
+                {source.representation === 'public'
+                  ? m.knowledge_transfer_export_public({}, options)
+                  : m.knowledge_transfer_export_authoring({}, options)}
+              </p>
+            </div>
+          ) : null}
+          {canExport ? (
             <Button
+              aria-describedby={`${heading}-export`}
               type="button"
               variant="outline"
               className={control}

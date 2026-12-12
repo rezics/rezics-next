@@ -8,8 +8,10 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
 import { Byline } from './byline';
+import { CopyDiscussionLink } from './copy-discussion-link';
 import { NativeDocumentImage } from './document-media';
 import type { ExactRevisionIdentity, ExactRevisionState } from './exact-revision';
+import { exactRevisionHref } from './exact-revision-href';
 import { revisionDocumentImage } from './exact-revision-media';
 import { RevisionProvenance } from './revision-provenance-view';
 import { HistoryReturnLink } from './revision-return/history-return-link';
@@ -173,7 +175,21 @@ export function ExactRevisionView({
           </Collapsible>
         </section>
       ) : null}
-      {historyReturn && threadReturn ? <footer className="border-t pt-3">{threadReturn}</footer> : null}
+      {returnHref ? (
+        <footer className="space-y-1 border-t pt-3 text-sm">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <p className="min-w-0 grow basis-56 text-muted-foreground">{m.exact_revision_permalink_hint()}</p>
+            <CopyDiscussionLink href={exactRevisionHref(identity, locale)} copyOnly />
+          </div>
+          {historyReturn ? (
+            threadReturn
+          ) : (
+            <a href={returnHref} className={returnLink}>
+              {m.exact_revision_open_post()}
+            </a>
+          )}
+        </footer>
+      ) : null}
       {historyReturn === null && (
         <p role="status" className="border-t pt-3 text-sm text-muted-foreground">
           {m.revision_return_unavailable()}

@@ -61,6 +61,10 @@ const initial = (): KnowledgeTransferSnapshot => ({
   receipt: null,
 });
 
+export function knowledgeExportFilename({ representation, documentId, revisionId }: KnowledgeTransferSource) {
+  return `knowledge-${representation}-${documentId}-${revisionId}.json`;
+}
+
 /** Local download is a request to the browser, not proof that the person saved a file. */
 export const browserKnowledgeTransferSaver: KnowledgeTransferSaver = (bytes, filename) => {
   const url = URL.createObjectURL(new Blob([bytes], { type: 'application/json' }));
@@ -183,7 +187,7 @@ export class KnowledgeTransferVisit {
   saveAgain() {
     if (!this.current() || this.bytes === null) return;
     try {
-      this.download ??= this.saver(this.bytes, `knowledge-${this.source.documentId}-${this.source.revisionId}.json`);
+      this.download ??= this.saver(this.bytes, knowledgeExportFilename(this.source));
       this.download.save();
       this.publish({ exportState: 'saved' });
     } catch {

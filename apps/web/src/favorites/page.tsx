@@ -1,7 +1,8 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useBlocker, useRouter } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { RouteState } from '../shell/route-state';
@@ -14,9 +15,19 @@ import {
   useFavoritesReader,
   type FavoritesReader,
 } from './current';
-import { FavoritesList } from './list';
+import { FavoritesList, type FavoriteFilters } from './list';
 
 type FavoritesNavigation = { address: FavoriteAddress; change: (address: FavoriteAddress) => void };
+
+// One same-tab departure per live reader. Never serialize private filter text into history.
+type FavoriteReturn = {
+  key: string;
+  href: string;
+  pages: FavoriteAddress[];
+  filters: FavoriteFilters;
+  entryId: string;
+};
+const returns = new WeakMap<FavoritesReader['snapshot'], FavoriteReturn>();
 
 export function FavoritesPage(props: FavoritesNavigation) {
   const reader = useFavoritesReader();
@@ -34,10 +45,32 @@ export function FavoritesPage(props: FavoritesNavigation) {
 
 function CurrentFavoritesPage({ reader, address, change }: FavoritesNavigation & { reader: FavoritesReader }) {
   const { sort = 'manual', cursor } = address;
-  const [pages, setPages] = useState<FavoriteAddress[]>([]);
+  const router = useRouter();
+  const [arrival] = useState(() => {
+    const saved = returns.get(reader.snapshot);
+    const location = router.history.location;
+    return saved && saved.key === location.state.__TSR_key && saved.href === location.href ? saved : undefined;
+  });
+  useEffect(() => {
+    returns.delete(reader.snapshot);
+  }, [reader.snapshot]);
+  const [pages, setPages] = useState<FavoriteAddress[]>(arrival?.pages ?? []);
+  const [editing, setEditing] = useState(false);
+  useBlocker({
+    shouldBlockFn: () => {
+      if (!editing || !reader.current()) return false;
+      document.querySelector<HTMLTextAreaElement>('[data-favorite-editor]')?.focus();
+      return true;
+    },
+    enableBeforeUnload: editing,
+  });
   function first() {
     setPages([]);
     change(favoriteAddress({ sort }));
+  }
+  function previous() {
+    change(pages.at(-1) ?? favoriteAddress({ sort }));
+    setPages((history) => history.slice(0, -1));
   }
   const canUpdate = useFavoriteAdmission('update') === 'available' && !!reader.csrfToken;
   const canRemove = useFavoriteAdmission('remove') === 'available' && !!reader.csrfToken;
@@ -90,6 +123,29 @@ function CurrentFavoritesPage({ reader, address, change }: FavoritesNavigation &
 
   return (
     <FavoritesList
+      initialFilters={arrival?.filters}
+      returnEntry={arrival?.entryId}
+      onEditing={setEditing}
+      onVisit={(event, entryId, filters) => {
+        if (
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        const href = event.currentTarget.getAttribute('href');
+        if (!href) return;
+        event.preventDefault();
+        if (!reader.current() || query.isPlaceholderData || command.busy) return;
+        const location = router.history.location;
+        const key = location.state.__TSR_key;
+        if (key && !editing && location.href === router.state.resolvedLocation?.publicHref)
+          returns.set(reader.snapshot, { key, href: location.href, pages, filters, entryId });
+        void router.navigate({ href });
+      }}
       entries={page?.entries ?? []}
       sort={query.data?.sort ?? sort}
       loading={query.isFetching || !page}
@@ -105,10 +161,7 @@ function CurrentFavoritesPage({ reader, address, change }: FavoritesNavigation &
         setPages([]);
         change(favoriteAddress({ sort: next }));
       }}
-      onPrevious={() => {
-        change(pages.at(-1) ?? favoriteAddress({ sort }));
-        setPages((previous) => previous.slice(0, -1));
-      }}
+      onPrevious={previous}
       onNext={() => {
         const next = page?.nextCursor;
         if (!next) return;
@@ -117,7 +170,8 @@ function CurrentFavoritesPage({ reader, address, change }: FavoritesNavigation &
       }}
       onCommand={(action, onSuccess) => {
         void command.run(action, () => {
-          if (action.kind === 'move' || (action.kind === 'remove' && page?.entries.length === 1 && cursor)) first();
+          if (action.kind === 'move') first();
+          if (action.kind === 'remove' && page?.entries.length === 1 && cursor && !page.nextCursor) previous();
           onSuccess?.();
         });
       }}

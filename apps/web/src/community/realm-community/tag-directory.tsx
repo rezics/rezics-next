@@ -5,6 +5,7 @@ import { cn } from '@rezics/ui/utils';
 import { ArrowRight, ChevronsLeft, Hash } from 'lucide-react';
 import { useId } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { useTagFilter } from './tag-filter';
 import { selectTag, tagsHref, type RealmTagAddress } from './tag-address';
 
 export const tagPaging = cn(
@@ -25,7 +26,9 @@ export function TagDirectory({
 }) {
   const heading = useId();
   const numbers = new Intl.NumberFormat(locale);
-  const { tagCursor, ...selection } = address;
+  const { matches, control } = useTagFilter(page.tags, (tag) => tag.name, m.realm_tags_filter_names(), locale);
+  const { tagCursor, ...requested } = address;
+  const selection = page.selection ? requested : {};
   return (
     <section aria-labelledby={heading} className="@container/tags min-w-0 space-y-4" data-slot="realm-tags-directory">
       <div className="space-y-1">
@@ -40,20 +43,22 @@ export function TagDirectory({
         </h2>
         <p className="text-sm leading-relaxed text-muted-foreground">{m.rw_discover_tags()}</p>
       </div>
-      {page.tags.length ? (
+      {control}
+      {matches.length ? (
         <ul
           role="list"
           className="grid min-w-0 grid-cols-1 gap-x-10 @min-[24rem]/tags:gap-y-1 @min-[48rem]/tags:grid-cols-2"
         >
-          {page.tags.map(({ id, name, minimumTopicCount }) => {
+          {matches.map(({ id, name, minimumTopicCount }) => {
             const selected = page.selection?.id === id;
             const label = `${heading}-${id}`;
             return (
               <ListRow key={id} className="min-w-0">
                 <a
-                  href={tagsHref(path, selectTag(address, id))}
+                  href={tagsHref(path, selected ? address : selectTag(address, id))}
+                  data-discovery-heading={`tag-${id}`}
                   aria-current={selected ? 'true' : undefined}
-                  data-history-return-key={id}
+                  data-history-return-key={`tag-${id}`}
                   data-discovery-focus="results"
                   aria-labelledby={label}
                   aria-describedby={minimumTopicCount ? `${label}-count` : undefined}
@@ -83,11 +88,11 @@ export function TagDirectory({
             );
           })}
         </ul>
-      ) : (
+      ) : !page.tags.length ? (
         <p role="status" className="py-4 text-sm text-muted-foreground">
-          {tagCursor || page.nextTagCursor ? m.rw_discovery_qa_empty() : m.realm_tags_empty()}
+          {m.rw_discovery_qa_empty()}
         </p>
-      )}
+      ) : null}
       {tagCursor || page.nextTagCursor ? (
         <nav
           aria-label={m.subject_tags()}
