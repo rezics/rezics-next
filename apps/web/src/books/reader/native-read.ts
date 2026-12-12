@@ -11,10 +11,11 @@ import { carriesSession } from '../../session/csrf';
 import {
   DOCUMENT_MEDIA_LIMIT,
   loadDocumentMedia,
+  loadManuscriptDocumentMedia,
   type DocumentImagePresentation,
 } from '../../threads/document-media';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
-import { createHostedCatalogueApi, hostedId } from './native-api';
+import { createHostedCatalogueApi, hostedBodySchema, hostedId } from './native-api';
 import { bookLanguagePreferenceSchema } from './address';
 import { bookLanguagePreferenceWithinBounds } from './languages';
 import { nativeBookRequestWithinBounds, readHostedBook } from './native-mapper';
@@ -36,19 +37,20 @@ const selection = v.strictObject({
       v.check((value) => bookLanguagePreferenceWithinBounds({ language: value, preferredLanguages: [] })),
     ),
   ),
-  body: v.strictObject({
-    postId: hostedId,
-    revisionId: hostedId,
-    sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
-  }),
+  body: hostedBodySchema,
 });
 const publication = v.strictObject({ id: hostedId, structureRevisionId: hostedId, releaseRevisionId: hostedId });
-export const nativeBookChapterAddressSchema = v.strictObject({
-  kind: v.literal('chapter'),
-  publication,
-  selection,
-  languagePreference: v.exactOptional(bookLanguagePreferenceSchema),
-});
+export const nativeBookChapterAddressSchema = v.pipe(
+  v.strictObject({
+    kind: v.literal('chapter'),
+    publication,
+    selection,
+    languagePreference: v.exactOptional(bookLanguagePreferenceSchema),
+  }),
+  v.check(
+    ({ publication, selection }) => !('documentId' in selection.body) || selection.body.documentId !== publication.id,
+  ),
+);
 const request = v.strictObject({
   address: v.variant('kind', [
     nativeBookChapterAddressSchema,
@@ -127,14 +129,18 @@ export const readNativeHostedBook = createServerFn({ method: 'GET' })
           releaseRevisionId: data.currentReleaseRevisionId,
           structureRevisionId: data.currentStructureRevisionId,
         },
-        async (document, threadId) => {
+        async (document, target) => {
           const ids = [...documentPhotoAlts(document.doc, true).keys()]
             .filter((id) => v.is(hostedId, id))
             .slice(0, DOCUMENT_MEDIA_LIMIT);
           if (!ids.length) return;
-          const media = await loadDocumentMedia(client, ids, authorization, incoming.signal);
+          const media =
+            'documentId' in target
+              ? await loadManuscriptDocumentMedia(client, ids, target, authorization, incoming.signal)
+              : await loadDocumentMedia(client, ids, authorization, incoming.signal);
+          const containerId = 'documentId' in target ? target.catalogueId : target.threadId;
           if (media.kind === 'ready')
-            chapterImages = [...media.images.values()].filter((image) => image.containerId === threadId);
+            chapterImages = [...media.images.values()].filter((image) => image.containerId === containerId);
         },
       );
       if (

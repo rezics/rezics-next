@@ -1,5 +1,5 @@
 import type { KernelClient } from '@rezics/client';
-import { hostedBookHref } from './address';
+import { bodySearch, hostedBookHref } from './address';
 import type { HostedDiscoveryPage } from './discovery';
 import { createHostedCatalogueApi, type HostedOccurrence, type HostedPage, type HostedRead } from './native-api';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -52,7 +52,7 @@ export async function readHostedSubjectBranch(
   return result;
 }
 
-/** Each link preserves its placement and the exact shared native Post opening selected there. */
+/** Each link preserves its placement and its exact published source. */
 export function hostedSubjectChapterHref(
   subjectId: string,
   catalogue: HostedSubjectCatalogue,
@@ -65,9 +65,7 @@ export function hostedSubjectChapterHref(
     view: 'chapter',
     release: catalogue.revisionId,
     occurrence: row.occurrenceId,
-    bodyPost: row.target.postId,
-    bodyRevision: row.target.revisionId,
-    bodySha256: row.target.sha256,
+    ...bodySearch(row.target),
     ...(row.selectedLanguage ? { bodyLanguage: row.selectedLanguage } : {}),
     ...(row.parentId ? { returnParent: row.parentId } : {}),
     ...(cursor ? { returnCursor: cursor } : {}),

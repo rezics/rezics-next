@@ -7,6 +7,7 @@ import {
   bookPageMatches,
   sameSelection,
   type BookAncestor,
+  type BookBodySelection,
   type BookChapterAddress,
   type BookContentsAddress,
   type BookContentsPage,
@@ -17,16 +18,18 @@ import {
   type BookReadResult,
   type BookSelection,
 } from './source';
-import type {
-  HostedCatalogueApi,
-  HostedFailure,
-  HostedMetadata,
-  HostedOccurrence,
-  HostedPage,
-  HostedQuery,
-  HostedRead,
-  HostedResolution,
-  HostedRevision,
+import {
+  chapterTargetInBook,
+  type HostedTarget,
+  type HostedCatalogueApi,
+  type HostedFailure,
+  type HostedMetadata,
+  type HostedOccurrence,
+  type HostedPage,
+  type HostedQuery,
+  type HostedRead,
+  type HostedResolution,
+  type HostedRevision,
 } from './native-api';
 
 export const HOSTED_BOOK_PAGE_LIMIT = 20;
@@ -76,16 +79,19 @@ function sameRevision(a: HostedRevision, b: HostedRevision) {
     a.sourceRevisionId === b.sourceRevisionId
   );
 }
-export function bookSelectionFromNative(row: HostedOccurrence): BookSelection | null {
-  return row.availability === 'available' && row.kind === 'chapter'
+export function bodyFromHostedTarget(target: HostedTarget): BookBodySelection {
+  return {
+    ...('documentId' in target ? { documentId: target.documentId } : { postId: target.postId }),
+    revisionId: target.revisionId,
+    sha256: target.sha256,
+  };
+}
+export function bookSelectionFromNative(row: HostedOccurrence, catalogueId: string): BookSelection | null {
+  return row.availability === 'available' && row.kind === 'chapter' && chapterTargetInBook(row.target, catalogueId)
     ? {
         occurrenceId: row.occurrenceId,
         ...(row.selectedLanguage ? { bodyLanguage: row.selectedLanguage } : {}),
-        body: {
-          postId: row.target.postId,
-          revisionId: row.target.revisionId,
-          sha256: row.target.sha256,
-        },
+        body: bodyFromHostedTarget(row.target),
       }
     : null;
 }
@@ -128,7 +134,7 @@ export function mapHostedBookOccurrence(
       kind: 'container',
       contents: contents(publication, row.occurrenceId, selected, languagePreference),
     };
-  const selection = bookSelectionFromNative(row);
+  const selection = bookSelectionFromNative(row, publication.id);
   requireCondition(selection);
   return { ...base, title: row.title, kind: 'chapter', chapter: chapter(publication, selection, languagePreference) };
 }
@@ -144,7 +150,7 @@ export function mapHostedBookNavigation(
   const row = page.items[0];
   if (!row) return { state: page.nextCursor === null ? 'end' : 'unavailable' };
   requireCondition(row.kind === 'chapter' && row.occurrenceId !== occurrenceId);
-  const selection = bookSelectionFromNative(row);
+  const selection = bookSelectionFromNative(row, publication.id);
   return selection && row.availability === 'available'
     ? { state: 'available', title: row.title, address: chapter(publication, selection, languagePreference) }
     : { state: 'unavailable' };
@@ -161,7 +167,7 @@ export async function decodeHostedBookDocument(
     ('selectedLanguage' in resolution && resolution.selectedLanguage !== (selection.bodyLanguage ?? null)) ||
     body.encoding !== 'base64' ||
     body.sha256 !== selection.body.sha256 ||
-    !sameSelection(bookSelectionFromNative(resolution.occurrence), selection) ||
+    !sameSelection(bookSelectionFromNative(resolution.occurrence, resolution.catalogueId), selection) ||
     body.canonicalBytes.length > Math.ceil(2097152 / 3) * 4
   )
     return null;
@@ -197,6 +203,14 @@ async function parallelInOrder<T, U>(first: Promise<T>, second: Promise<U>): Pro
   return [value, later.value];
 }
 
+type ChapterImageSource =
+  | { threadId: string }
+  | (Extract<HostedTarget, { documentId: string }> & {
+      publicationId: string;
+      occurrenceId: string;
+      language?: string;
+    });
+
 export async function readHostedBook(
   api: HostedCatalogueApi,
   request: BookReadRequest,
@@ -204,7 +218,7 @@ export async function readHostedBook(
   signal: AbortSignal,
   current: () => boolean = () => true,
   expectedCurrent?: Readonly<{ releaseRevisionId: string; structureRevisionId: string }>,
-  readChapterImages?: (document: DocumentSnapshot, threadId: string) => Promise<void>,
+  readChapterImages?: (document: DocumentSnapshot, target: ChapterImageSource) => Promise<void>,
 ): Promise<BookReadResult> {
   try {
     requireCondition(
@@ -303,7 +317,7 @@ export async function readHostedBook(
       }));
     }
     async function selectedOccurrence(selection: BookSelection, exact: HostedMetadata) {
-      requireCondition(sameSelection(bookSelectionFromNative(exact.occurrence), selection));
+      requireCondition(sameSelection(bookSelectionFromNative(exact.occurrence, publication.id), selection));
       const currentOccurrence = sameRevision(now, frozen)
         ? exact
         : await metadata(selection.occurrenceId, now, {
@@ -370,7 +384,18 @@ export async function readHostedBook(
       );
       if (readChapterImages) {
         live();
-        await readChapterImages(document, exact.occurrence.target.threadId);
+        const { target } = exact.occurrence;
+        await readChapterImages(
+          document,
+          'documentId' in target
+            ? {
+                ...target,
+                publicationId: exact.revisionId,
+                occurrenceId: selection.occurrenceId,
+                ...(selection.bodyLanguage ? { language: selection.bodyLanguage } : {}),
+              }
+            : { threadId: target.threadId },
+        );
       }
       result = {
         state: 'ready',

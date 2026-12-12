@@ -1,8 +1,8 @@
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import * as v from 'valibot';
 import { locales, type Locale } from '../../paraglide/runtime.js';
-import { hostedBookHref } from './address';
-import { hostedId } from './native-api';
+import { bodySearch, hostedBookHref } from './address';
+import { hostedId, hostedTargetSchema } from './native-api';
 import {
   bookPublicationFromNative,
   bookSelectionFromNative,
@@ -43,7 +43,7 @@ const manifestSchema = v.strictObject({
       position: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
       title: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
       selectedLanguage: optionalLanguage,
-      target: v.strictObject({ threadId: hostedId, postId: hostedId, revisionId: hostedId, sha256: digest }),
+      target: hostedTargetSchema,
     }),
     document: v.strictObject({
       encoding: v.literal('base64'),
@@ -71,9 +71,7 @@ export function offlineBookHref(address: BookChapterAddress, locale: Locale): st
     view: 'chapter',
     release: publication.releaseRevisionId,
     occurrence: selection.occurrenceId,
-    bodyPost: selection.body.postId,
-    bodyRevision: selection.body.revisionId,
-    bodySha256: selection.body.sha256,
+    ...bodySearch(selection.body),
     ...(selection.bodyLanguage ? { bodyLanguage: selection.bodyLanguage } : {}),
   });
 }
@@ -87,7 +85,7 @@ export async function createOfflineHostedBookSource(value: unknown): Promise<Off
   if (!parsed.success) return null;
   const { locale, publicationTitle, resolution } = parsed.output;
   const publication = bookPublicationFromNative(resolution);
-  const selection = bookSelectionFromNative(resolution.occurrence);
+  const selection = bookSelectionFromNative(resolution.occurrence, resolution.catalogueId);
   if (!publication || !selection) return null;
   const document = await decodeHostedBookDocument(resolution, selection);
   if (document?.profile !== 'text') return null;

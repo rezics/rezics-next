@@ -6,9 +6,17 @@ function selection(href: string) {
   const url = new URL(href, 'https://reader.invalid');
   return JSON.stringify([
     url.pathname,
-    ...['view', 'subject', 'release', 'occurrence', 'bodyLanguage', 'bodyPost', 'bodyRevision', 'bodySha256'].map(
-      (field) => url.searchParams.get(field),
-    ),
+    ...[
+      'view',
+      'subject',
+      'release',
+      'occurrence',
+      'bodyLanguage',
+      'bodyPost',
+      'bodyDocument',
+      'bodyRevision',
+      'bodySha256',
+    ].map((field) => url.searchParams.get(field)),
   ]);
 }
 

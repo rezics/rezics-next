@@ -19,7 +19,7 @@ const sourceRevision = id(3);
 const document = fromPlainText('A lantern lights the pier.');
 const bytes = new TextEncoder().encode(serializeDocument(document));
 const sha256 = Buffer.from(await crypto.subtle.digest('SHA-256', bytes)).toString('hex');
-const metadata: HostedMetadata = {
+const metadata = {
   catalogueId: edition.catalogueId,
   revisionId: edition.release,
   sourceRevisionId: sourceRevision,
@@ -34,10 +34,11 @@ const metadata: HostedMetadata = {
     title: '码头',
     target: { threadId: id(5), postId: id(6), revisionId: id(7), sha256 },
   },
-};
+} satisfies HostedMetadata;
 
-function fixture() {
+function fixture(source: 'post' | 'document' = 'post') {
   let row: HostedMetadata = metadata;
+  let replacement: HostedMetadata | undefined;
   let bodyChecks = 0;
   const missing = async () => ({ state: 'not-found' as const });
   const api: HostedCatalogueApi = {
@@ -54,7 +55,7 @@ function fixture() {
         kind: 'publication',
         revisionId: edition.release,
         language: 'zh-Hans',
-        targetPostId: id(6),
+        ...(source === 'document' ? { targetDocumentId: id(6) } : { targetPostId: id(6) }),
         targetRevisionId: id(7),
         targetSha256: sha256,
       });
@@ -62,7 +63,7 @@ function fixture() {
       return {
         state: 'ready',
         value: {
-          ...row,
+          ...(replacement ?? row),
           selectedLanguage: 'zh-Hans',
           document: {
             encoding: 'base64',
@@ -80,6 +81,9 @@ function fixture() {
     setRow(value: HostedMetadata) {
       row = value;
     },
+    setBody(value: HostedMetadata) {
+      replacement = value;
+    },
     bodyChecks: () => bodyChecks,
   };
 }
@@ -93,10 +97,35 @@ test('Narrata content uses the authorized native publication, language and exact
   if (title.status !== 'ok' || !title.href) throw new Error('Missing authorized chapter link');
   const href = new URL(title.href, 'https://example.test');
   expect(href.pathname).toBe(`/zh-Hant/books/${edition.catalogueId}/read`);
+  expect(href.searchParams.get('bodyPost')).toBe(id(6));
+  expect(href.searchParams.has('bodyDocument')).toBe(false);
   expect(href.searchParams.get('bodyRevision')).toBe(id(7));
   expect(href.searchParams.get('bodyLanguage')).toBe('zh-Hans');
   expect(await chapter.read.item('label', 'title')).toMatchObject({ status: 'ok', payload: { text: '港湾灯火' } });
   expect(chapter.bodyChecks()).toBe(1);
+});
+
+test('Narrata pins original documents to the bound publication and refuses source substitution', async () => {
+  const chapter = fixture('document');
+  const target = { catalogueId: edition.catalogueId, documentId: id(6), revisionId: id(7), sha256 };
+  const original = { ...metadata, occurrence: { ...metadata.occurrence, target } };
+  chapter.setRow(original);
+  expect(await chapter.read.allChaptersAvailable()).toBe(true);
+  const label = await chapter.read.item('label', 'chapter.quay');
+  if (label.status !== 'ok' || !label.href) throw new Error('Missing document link');
+  const href = new URL(label.href, 'https://example.test');
+  expect(href.searchParams.get('bodyDocument')).toBe(id(6));
+  expect(href.searchParams.has('bodyPost')).toBe(false);
+  expect(href.searchParams.get('bodyRevision')).toBe(id(7));
+  expect(href.searchParams.get('bodySha256')).toBe(sha256);
+  expect(await chapter.read.item('body', 'quay')).toMatchObject({ status: 'document', document });
+
+  chapter.setBody(metadata);
+  expect(await chapter.read.item('body', 'quay')).toEqual({ status: 'unavailable' });
+  chapter.setRow({ ...metadata, occurrence: { ...metadata.occurrence, target: { ...target, catalogueId: id(9) } } });
+  expect(await chapter.read.allChaptersAvailable()).toBe(false);
+  expect(await chapter.read.item('label', 'chapter.quay')).toEqual({ status: 'unavailable' });
+  expect(chapter.bodyChecks()).toBe(2);
 });
 
 test('Narrata refuses withheld or changed native chapter coordinates', async () => {
