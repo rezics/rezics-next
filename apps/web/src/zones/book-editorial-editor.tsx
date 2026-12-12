@@ -12,6 +12,10 @@ import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
+import { BookEditorialChapter } from './book-editorial-chapter';
+import { BookEditorialCollection } from './book-editorial-collection';
+import { BookEditorialWork } from './book-editorial-work';
+import { isZoneSubjectId } from './destinations';
 
 const names: Record<ZoneLanguage, Record<BookEditorialSection, string>> = {
   en: { featured: 'Featured works', daily: 'Daily pick', themed: 'Themed lists', guide: 'Reading guide' },
@@ -49,7 +53,14 @@ export function BookEditorialEntries({
         {names[locale][section]} ({value.length}/{limit})
       </legend>
       {value.map((entry, index) => {
+        const pairedWork = !!(
+          section === 'guide' &&
+          entry.workId &&
+          isZoneSubjectId(entry.workId) &&
+          (entry.catalogueId || entry.chapterId)
+        );
         function replace(next: BookEditorialEntry) {
+          if (readOnly) return;
           onChange(value.map((item) => (item.id === entry.id ? next : item)));
         }
         function target(
@@ -59,7 +70,10 @@ export function BookEditorialEntries({
         ) {
           const fieldId = `${id}-${entry.id}-${key}`;
           const duplicate =
-            key === 'day' && !!entry.day && value.some((item) => item.id !== entry.id && item.day === entry.day);
+            (key === 'day' || (key === 'workId' && section === 'featured')) &&
+            !!entry[key] &&
+            value.some((item) => item.id !== entry.id && item[key] === entry[key]);
+          const locked = key === 'workId' && pairedWork;
           return (
             <Field data-invalid={duplicate}>
               <FieldLabel htmlFor={fieldId}>
@@ -70,19 +84,26 @@ export function BookEditorialEntries({
                 id={fieldId}
                 type={key === 'day' ? 'date' : 'text'}
                 value={entry[key] ?? ''}
+                readOnly={locked}
                 aria-required={required}
                 aria-invalid={duplicate}
-                aria-describedby={duplicate ? `${fieldId}-overlap` : undefined}
+                aria-describedby={duplicate ? `${fieldId}-overlap` : locked ? `${fieldId}-locked` : undefined}
                 onChange={(event) => {
+                  if (locked) return;
                   const next = { ...entry };
                   if (event.target.value) next[key] = event.target.value;
                   else delete next[key];
                   replace(next);
                 }}
               />
+              {locked && (
+                <p id={`${fieldId}-locked`} className="text-sm text-muted-foreground">
+                  {m.book_curate_locked({}, options)}
+                </p>
+              )}
               {duplicate && (
                 <FieldError id={`${fieldId}-overlap`}>
-                  {m.correction_date({}, options)} (UTC) · {m.library_bangumi_label_outcome_duplicate({}, options)}
+                  {key === 'day' ? m.book_curate_duplicate_day({}, options) : m.book_curate_duplicate_work({}, options)}
                 </FieldError>
               )}
             </Field>
@@ -98,6 +119,7 @@ export function BookEditorialEntries({
               <Textarea
                 id={fieldId}
                 rows={2}
+                maxLength={280}
                 dir="auto"
                 lang={language}
                 value={entry.note[language] ?? ''}
@@ -117,11 +139,57 @@ export function BookEditorialEntries({
               {names[locale][section]} {index + 1}
             </legend>
             {section === 'daily' && target('day', `${m.correction_date({}, options)} (UTC)`, true)}
+            {section !== 'themed' && !readOnly && (
+              <BookEditorialWork
+                locale={locale}
+                workId={entry.workId}
+                locked={pairedWork}
+                onSelect={(workId) => {
+                  if (!pairedWork) replace({ ...entry, workId });
+                }}
+              />
+            )}
             {section !== 'themed' && target('workId', `${m.subject_work({}, options)} ID`, true)}
-            {(section === 'featured' || section === 'themed') &&
-              target('collectionId', m.library_saved_query_management_collection_id({}, options), section === 'themed')}
+            {(section === 'featured' || section === 'themed') && (
+              <>
+                <BookEditorialCollection
+                  locale={locale}
+                  workId={section === 'featured' ? entry.workId : undefined}
+                  collectionId={entry.collectionId}
+                  disabled={!!readOnly}
+                  onSelect={(collectionId) => {
+                    const next = { ...entry };
+                    if (collectionId) next.collectionId = collectionId;
+                    else delete next.collectionId;
+                    replace(next);
+                  }}
+                />
+                {target(
+                  'collectionId',
+                  m.library_saved_query_management_collection_id({}, options),
+                  section === 'themed',
+                )}
+              </>
+            )}
             {section === 'guide' && (
               <>
+                <BookEditorialChapter
+                  key={JSON.stringify([locale, entry.workId])}
+                  locale={locale}
+                  workId={entry.workId}
+                  catalogueId={entry.catalogueId}
+                  chapterId={entry.chapterId}
+                  disabled={!!readOnly}
+                  onSelect={(chapter) => {
+                    const next = { ...entry };
+                    if (chapter) Object.assign(next, chapter);
+                    else {
+                      delete next.catalogueId;
+                      delete next.chapterId;
+                    }
+                    replace(next);
+                  }}
+                />
                 {target('catalogueId', `${m.studio_book_catalogue({}, options)} ID`, !!entry.chapterId)}
                 {target(
                   'chapterId',

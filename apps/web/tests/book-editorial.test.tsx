@@ -5,6 +5,8 @@ import { editorConfig } from '../src/features/pages/editor-config';
 import { zoneEditorFixture } from '../src/features/zones/editor/fixture';
 import { ZoneEditorSession } from '../src/features/zones/editor/model';
 import { BookEditorialEntries, withBookEditorialEditor } from '../src/zones/book-editorial-editor';
+import { editorialChapterTarget } from '../src/zones/book-editorial-chapter';
+import { hostedBookHref } from '../src/books/reader/address';
 
 const first = { id: 'a', workId: '018f0000-0000-7000-8000-00a000000001', note: { en: 'First.', ja: '最初。' } };
 const second = { id: 'b', workId: '018f0000-0000-7000-8000-00a000000002', note: { en: 'Second.' } };
@@ -30,6 +32,7 @@ test('the Zone form exposes only the exact references and localized notes for ea
   expect(featured).toContain('最初。');
   expect(featured).toContain('First.');
   expect(featured).toContain('editorial-a-collectionId');
+  expect(featured).toContain('本を探す');
   expect(featured).not.toContain('editorial-a-day');
   const day = '2028-02-29';
   const daily = fields('daily', [
@@ -44,6 +47,38 @@ test('the Zone form exposes only the exact references and localized notes for ea
   const guide = fields('guide', [first]);
   expect(guide).toContain('editorial-a-catalogueId');
   expect(guide).toContain('editorial-a-chapterId');
+});
+
+test('the guide keeps only catalogue and occurrence from a chapter link issued to the selected Work', () => {
+  const origin = 'https://books.test';
+  const catalogue = '018f0000-0000-7000-8000-00a000000003';
+  const occurrence = '018f0000-0000-7000-8000-00a000000004';
+  const release = '018f0000-0000-7000-8000-00a000000005';
+  const bodyRevision = '018f0000-0000-7000-8000-00a000000006';
+  const expected = { catalogueId: catalogue, chapterId: occurrence };
+  for (const body of [{ bodyPost: second.workId }, { bodyDocument: second.workId }]) {
+    const pin = { ...body, bodyRevision, bodySha256: 'e'.repeat(64) };
+    const card = hostedBookHref(catalogue, 'ja', {
+      view: 'chapter',
+      subject: first.workId,
+      release,
+      occurrence,
+      ...pin,
+    });
+    const reader = hostedBookHref(catalogue, 'en', {
+      release,
+      occurrence,
+      ...pin,
+      view: 'chapter',
+      returnCursor: 'next',
+    });
+    expect(editorialChapterTarget(origin + card, first.workId, origin)).toEqual(expected);
+    expect(editorialChapterTarget(reader, first.workId, origin)).toEqual(expected);
+    expect(editorialChapterTarget(card, second.workId, origin)).toBeUndefined();
+    for (const invalid of [origin + '.elsewhere' + card, card + '&extra=yes', card + '&occurrence=' + occurrence]) {
+      expect(editorialChapterTarget(invalid, first.workId, origin)).toBeUndefined();
+    }
+  }
 });
 
 test('a separate editor reloads ordered choices while a stale session keeps its own draft and cannot publish', async () => {
