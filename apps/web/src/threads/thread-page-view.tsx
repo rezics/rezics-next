@@ -13,7 +13,6 @@ import { RevisionProvenance } from './revision-provenance-view';
 import { ReviewRatingSelection } from './review-rating-selection';
 import { exactRevisionHref, exactRevisionRoute } from './exact-revision-href';
 import { PostHistory } from './post-history';
-import type { ConversationReplyCount } from './activity';
 import { ReplyIcon } from 'lucide-react';
 import { FeedActionBar } from '../features/feed/action-bar';
 import { Byline } from './byline';
@@ -24,7 +23,6 @@ import type { PageAuthors } from '../identity/read';
 import type { ReactionKind } from '@rezics/ui/reactions';
 import { undoToast } from '@rezics/ui/undo-toast';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
 import { PostReadingFrame } from './post-reading-frame';
 import { ThreadPostReadingBody } from './post-reading-body';
 import type { DocumentMentions } from '../document-body';
@@ -855,7 +853,6 @@ export function ThreadReadingPost({
   onOpeningPostChange,
   replyParents,
   replyParentReader,
-  replyCount,
   firstReplyAnchor,
   replyPending,
   replyUnavailable = false,
@@ -898,7 +895,6 @@ export function ThreadReadingPost({
   onOpeningPostChange: (restored: boolean) => void;
   replyParents: ReplyParents;
   replyParentReader?: ReplyParentReader | undefined;
-  replyCount?: ConversationReplyCount | undefined;
   firstReplyAnchor?: string | undefined;
   replyPending: boolean;
   replyUnavailable?: boolean;
@@ -1359,42 +1355,30 @@ export function ThreadReadingPost({
             <p className="mr-auto min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
               {m.thread_history_licence()}: {post.licence}
             </p>
-            <Collapsible className="contents">
-              <CollapsibleTrigger
-                aria-controls={`revision-details-${post.id}`}
-                render={<Button variant="ghost" size="sm" />}
+            <div className="order-last min-w-0 basis-full pt-2 empty:hidden">
+              <RevisionProvenance
+                revision={post}
+                subjects={subjects}
+                currentVote={ownsPost ? (currentVote ?? null) : null}
+                review={review}
+                showLicence={false}
+                publishedCitations={publishedCitationsForPost(composed?.reviewContext, post)}
+                reviewTarget={
+                  composed?.reviewContext?.source.postId === post.id &&
+                  composed.reviewContext.source.revisionId === post.revisionId
+                    ? composed.reviewContext.target
+                    : undefined
+                }
+              />
+            </div>
+            {post.revisionId ? (
+              <a
+                href={exactRevisionHref({ postId: post.id, revisionId: post.revisionId }, getLocale())}
+                className="inline-flex min-h-9 items-center text-sm underline underline-offset-4 pointer-coarse:min-h-11"
               >
-                {m.thread_provenance_heading()}
-              </CollapsibleTrigger>
-              <CollapsibleContent
-                id={`revision-details-${post.id}`}
-                keepMounted
-                className="order-last min-w-0 basis-full space-y-3 pt-3"
-              >
-                <RevisionProvenance
-                  revision={post}
-                  subjects={subjects}
-                  currentVote={ownsPost ? (currentVote ?? null) : null}
-                  review={review}
-                  showLicence={false}
-                  publishedCitations={publishedCitationsForPost(composed?.reviewContext, post)}
-                  reviewTarget={
-                    composed?.reviewContext?.source.postId === post.id &&
-                    composed.reviewContext.source.revisionId === post.revisionId
-                      ? composed.reviewContext.target
-                      : undefined
-                  }
-                />
-                {post.revisionId ? (
-                  <a
-                    href={exactRevisionHref({ postId: post.id, revisionId: post.revisionId }, getLocale())}
-                    className="text-sm underline underline-offset-4"
-                  >
-                    {m.exact_revision_heading()}
-                  </a>
-                ) : null}
-              </CollapsibleContent>
-            </Collapsible>
+                {m.exact_revision_heading()}
+              </a>
+            ) : null}
             {showHistory ? (
               <PostHistory
                 postId={post.id}
@@ -1439,7 +1423,6 @@ export function ThreadReadingPost({
                 }
               : undefined
           }
-          replyCount={replyCount}
           replyUnavailable={replyUnavailable}
           reply={
             target.kind === 'thread'

@@ -59,12 +59,11 @@ test('two exact revisions retain their original document/block identity, licence
     if (page.state !== 'ready') throw new Error('Expected the exact revision');
     expect(page.revision).toEqual(revision);
     const html = markup(page, revision.revisionId);
-    expect(html).toContain(`href="${threadLocation('en', page.thread, undefined, revision.id)}"`);
     expect(html).toContain(revision.licence);
     expect(html).toContain(page.thread.title!);
     expect(html.indexOf(revision.licence)).toBeLessThan(html.indexOf('data-slot="document-body"'));
     expect(html.includes(m.exact_revision_different_head())).toBe(page.thread.differentHead);
-    expect(html.includes(m.exact_revision_read_only())).toBe(!page.thread.differentHead);
+    expect(html.split(`href="${threadLocation('en', page.thread, undefined, revision.id)}"`)).toHaveLength(2);
     expect(html).toContain(revision.subjectIds[0]!);
     expect(html).toContain(
       m.thread_provenance_vote({

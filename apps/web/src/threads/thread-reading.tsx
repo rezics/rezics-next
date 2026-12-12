@@ -47,7 +47,6 @@ import { useReplyLock } from './reply-lock';
 import { AuthorErasureEntry } from './author-erasure-entry';
 import { authorErasureSessionIsReady, authorErasureSessionSource } from './author-erasure-lifetime';
 import { ThreadActivity } from './thread-activity/view';
-import { conversationActivity } from './activity';
 import type { SlowModeVisitOwner } from './slow-mode/contract';
 import { mentionsForThreadPost } from './thread-page-context';
 import { AcceptedAnswerCard } from './accepted-answer-card';
@@ -392,7 +391,6 @@ export function ThreadReading({
   const observationMatches = !page.composed || threadPageViewerMatches(page.composed, signedInViewer ?? null);
   // A public page can stay readable while the signed-in reader gets a cursor of their own.
   const cursorPending = session === 'signed-in' && page.composed?.viewer.kind === 'anonymous';
-  const comments = conversationActivity(page.conversationActivity);
   const replyAdvised =
     !page.composed ||
     (observationMatches &&
@@ -900,11 +898,6 @@ export function ThreadReading({
                       onChange={updatePost}
                       target={firstPost ? { kind: 'thread', id: thread.id } : { kind: 'post', id: post.id }}
                       firstReplyAnchor={firstPost ? firstReply?.anchorId : undefined}
-                      replyCount={
-                        firstPost && pageCurrent && observationMatches && comments.state === 'current'
-                          ? comments.count
-                          : undefined
-                      }
                       counts={firstPost ? (thread.reactions ?? {}) : 'reactions' in post ? (post.reactions ?? {}) : {}}
                       value={reactionKinds.find((kind) => kind === reactionValue) ?? null}
                       signedIn={commandSession === 'signed-in'}

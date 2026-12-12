@@ -126,6 +126,7 @@ async function readingVisit({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
   await expect(canvasElement.querySelectorAll('[data-history-summary]')).toHaveLength(10);
   await expect(canvasElement.querySelector('[data-history-inspector]')).toBeNull();
+  await userEvent.click(canvas.getByText(m.revision_history_about()));
   await expect(canvas.getByText(m.revision_history_loaded_help())).toBeVisible();
   const choose = canvas.getByLabelText(m.revision_history_choose());
   await selectSharedOption(choose, m.thread_history_version({ number: '8' }));

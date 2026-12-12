@@ -141,13 +141,13 @@ test('the production discussion composition keeps full canonical documents, shar
 
   expect(html).toContain(finalParagraph);
   expect(html).toContain('data-slot="content-item-frame"');
-  expect(html).toContain('data-content-item-slot="title"');
-  expect(html).toContain(`<h1 class="text-4xl font-semibold tracking-tight text-balance">${page.thread.title}</h1>`);
+  expect(html).toContain(`>${page.thread.title}</h1>`);
   expect(html).toContain(m.thread_posts_heading());
   expect(item).toContain('data-slot="document-body"');
   expect(item).toContain(`${m.thread_history_licence()}: ${opening.licence}`);
   expect(item).toContain(m.thread_history_show());
-  expect(item).toContain(m.thread_provenance_heading());
+  expect(item).toContain(m.conversation_post_details());
+  expect(item).toContain(m.exact_revision_heading());
   expect(item).toContain(m.thread_reading_share());
   expect(item).toContain(m.thread_reply_to_post());
   expect(item).toContain(m.thread_content_more_actions());

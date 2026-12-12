@@ -4,6 +4,7 @@ import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { m } from '../src/paraglide/messages.js';
 import type { DocumentImagePresentation } from '../src/threads/document-media';
+import { PostImageGallery } from '../src/threads/post-image-gallery';
 import { NativeDocumentImage } from '../src/threads/document-media-image';
 
 const { Window } = await import(
@@ -65,6 +66,19 @@ describe('Document image attribution interface', () => {
     expect(html).toContain('focus-visible:outline-2');
     expect(html).toContain('[overflow-wrap:anywhere]');
     expect(html.match(/<a\b/g)).toHaveLength(1);
+  });
+
+  test.each([1, 2])('a %i-photo feed preview links only to the post, including required credits', (count) => {
+    const href = '/en/threads/source';
+    const images = [
+      { image, alt },
+      { image: { ...image, id: image.containerId, credit: { ...image.credit!, obligations: [] } }, alt: 'Village' },
+    ].slice(0, count);
+    const html = renderToStaticMarkup(<PostImageGallery images={images} href={href} locale="en" />);
+    expect(html.match(/href="\/en\/threads\/source"/g)).toHaveLength(count);
+    expect(html).not.toContain(viaUrl);
+    expect(html).not.toContain(rightsHolder);
+    expect(html).not.toContain('CC-BY-4.0');
   });
 
   test('explains an omitted image while keeping its identity and private credit out of the fallback', () => {

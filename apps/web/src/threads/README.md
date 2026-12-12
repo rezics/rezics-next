@@ -140,7 +140,9 @@ when Content supplies that projection. Opening searches accept up to 256 UTF-16 
 retains the filters. Changing either restarts the native cursor. A sparse page can still have a next page.
 Global keeps the committed rows and selection together while loading. Its anonymous page supplies at most five
 first-page pins and twenty ordinary results with one batched identity read. Ranking time belongs to Active and
-Hot. Reply counts belong to the admitted Thread activity read.
+Hot. A supplied answer status identifies a question in the row. A repeated title adds no excerpt.
+Thread activity gives the public reply count once, including zero and lower bounds. The opening post's
+discussion link still jumps to the first readable reply or the conversation heading.
 
 Global, Realm and Subject discussion rows offer Save and Watch from the current reading window. The
 first personal read belongs to opening the corresponding control. A Subject quotation has its own
@@ -565,7 +567,8 @@ verifier owns deferred execution; keep unexecuted checks unverified and existing
 
 `PostReadingFrame` owns the byline-to-body hierarchy and the visible permalink/focus surface; its action and reply
 context slots consume the existing controls unchanged. The action row after the body uses the installed `FeedActionBar` detail port
-for reactions, share and the single post-specific reply action; licence, history and provenance follow in Post details.
+for reactions, share and the single post-specific reply action. Post details gives direct access to the recorded
+revision alongside licence, history and available provenance.
 Share and reply are not repeated in that footer. `ThreadPostReadingBody` passes the complete snapshot to the
 existing `DocumentBody` and `NativeDocumentImage`, with a single exact-document media index. The current document's
 post, thread, revision, digest and declared media must all match the supplied disclosure. A replacement revision
@@ -589,7 +592,11 @@ Inspection keeps the same rendered block in authored order; table overflow stays
 reports only a completed clipboard write or offers the same selected code for manual copying. Concealed spoiler content,
 an unavailable post, or an unsupported table structure keeps its ordinary renderer without a second preview or inspector.
 
-Long links and table cells wrap; native media keeps its supplied alt text, credit and unavailability/retry behavior.
+Long links and table cells wrap. Feed photos and expanded browse rows link directly to the post without captions
+or credit badges. Open posts, selected history entries and immutable revisions group image credits in Sources
+below the document. Each disclosed image supplies its own entry regardless of licence or obligations. Concealment,
+failure or replacement removes the entry. The image inspector leads with the selected image's credit. Standalone
+document readers retain their native caption. Alt text and retry stay with the image.
 Spoiler and image-recovery controls retain phone targets and keyboard focus. Detail documents stay selectable and
 complete. The exact-revision page uses the same body composition and its existing localized return-to-post link;
 opening provenance/history never substitutes a current head for the selected immutable revision.
@@ -669,7 +676,8 @@ native response provides no body summary, so there are no body-derived previews 
 Decision: histories initially show collapsed rows; exact immutable links open in another tab so the original
 history, selected inspector, focus and reading position survive the visit without persistent storage.
 
-The loaded-only navigator, row inspection controls and Previous/Next never fetch. A single active inspector
+Multiple loaded revisions enable the navigator. Selecting a version enables movement between those revisions.
+These controls never fetch. A single active inspector
 reuses the existing document/media renderer and provenance view. Closing it removes the full document from the
 DOM without changing that revision's availability. Removed bodies retain only the admitted metadata and an
 honest explanation. The review citation and the author's differing current vote remain separate facts.
