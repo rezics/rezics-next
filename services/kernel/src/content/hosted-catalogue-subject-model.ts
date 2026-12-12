@@ -7,7 +7,7 @@ export type HostedSubjectCatalogueItem = Readonly<{
   revisionId: string;
   kind: 'publication';
   sourceRevisionId: string | null;
-  threadId: string;
+  threadId: string | null;
   title?: string;
 }>;
 
@@ -26,14 +26,9 @@ export type HostedSubjectCatalogueQuery = Readonly<{
 export type HostedSubjectCatalogueRow = Readonly<{
   route: number;
   catalogue_id: string;
-  thread_id: string;
+  thread_id: string | null;
   publication_id: string;
 }>;
-
-/** A current public selection is a published catalogue Post with a non-empty publication. */
-export function isCurrentPublicCatalogueCandidate(row: HostedSubjectCatalogueRow): boolean {
-  return typeof row.publication_id === 'string' && row.publication_id.length > 0;
-}
 
 export function hostedSubjectPageLimit(limit: number | undefined): number {
   const value = limit ?? HOSTED_PAGE_LIMIT;

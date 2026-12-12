@@ -250,9 +250,10 @@ test('registered appeal projection, resolution notification and replay retain bo
         const before = fixture.runnerPhases.length;
         await fixture.completeRegisteredCommand(principal, key, kind);
         const phases = fixture.runnerPhases.slice(before).filter((entry) => entry.subject === record.appealId);
-        expect(phases.filter((entry) => entry.effect === 'content_moderation_appeal')).toHaveLength(
-          phase === 'replay' ? 0 : 1,
-        );
+        // The registered decision consumer dispatches appeal notices. The independent
+        // locator must also settle before an erased account can clear its frontier.
+        for (const name of ['content_moderation_decision', 'content_party_locator'])
+          expect(phases.filter((entry) => entry.effect === name)).toHaveLength(phase === 'replay' ? 0 : 1);
       };
       const name = `appeal registered ${phase} ${axis}`;
       const report = await checkGrowth(fixture.db, {

@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import { boundedReadWindow } from '../database/bounded-read-window.ts';
 import { routeOf } from '../route/route.ts';
-import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
+import type { CursorBinding } from '../tokens/cursor.ts';
+import { readHostedReleaseCursor, writeHostedReleaseCursor } from './hosted-release-cursor.ts';
 import { hostedViewerKey } from './hosted-catalogue-subject-cursor.ts';
 import { listHostedCataloguesForSubject, hostedSubjectPageLimit } from './hosted-catalogue-subject.ts';
 import {
@@ -47,11 +48,11 @@ export type HostedChapterRelease = Readonly<{
   title: string;
   chapterRole?: HostedChapterRole;
   language: string | null;
-  targetPostId: string;
   targetRevisionId: string;
   targetSha256: string;
   releasedAt: string;
-}>;
+}> &
+  (Readonly<{ targetPostId: string }> | Readonly<{ targetDocumentId: string }>);
 export type HostedChapterReleasePage = Readonly<{
   items: readonly HostedChapterRelease[];
   nextCursor: string | null;
@@ -112,21 +113,20 @@ type Frontier = { before: ChapterReleasePosition | null; emitted: Set<string>; i
 function resume(deps: HostedDependencies, binding: CursorBinding, token?: string): Frontier {
   const now = deps.clock().getTime();
   if (token === undefined) return { before: null, emitted: new Set(), issuedAt: now };
-  const cursor = decodeCursor(deps.tokens, binding, token, now);
-  if (!cursor.ok || cursor.after.length !== 5) throw new InvalidHostedCursorError();
-  const [releasedAt, occurrenceId, workId, emitted, issuedAt] = cursor.after;
+  const cursor = readHostedReleaseCursor(deps.tokens, binding, token, now);
+  if (cursor.after.length !== 4) throw new InvalidHostedCursorError();
+  const [releasedAt, occurrenceId, workId, emitted] = cursor.after;
   if (
     typeof releasedAt !== 'string' ||
     typeof occurrenceId !== 'string' ||
     typeof workId !== 'string' ||
-    typeof emitted !== 'string' ||
-    typeof issuedAt !== 'number'
+    typeof emitted !== 'string'
   )
     throw new InvalidHostedCursorError();
   return {
     before: { releasedAt, occurrenceId, workId },
     emitted: new Set(emitted ? emitted.split(',') : []),
-    issuedAt,
+    issuedAt: cursor.issuedAt,
   };
 }
 
@@ -146,8 +146,13 @@ async function disclose(
     );
     const { occurrence } = result.value;
     if (
+      result.value.catalogueId !== catalogueId ||
+      result.value.revisionId !== revisionId ||
+      occurrence.occurrenceId !== occurrenceId ||
       occurrence.availability !== 'available' ||
       occurrence.kind !== 'chapter' ||
+      ('documentId' in occurrence.target &&
+        (occurrence.target.catalogueId !== catalogueId || occurrence.target.documentId === catalogueId)) ||
       (language !== null && occurrence.selectedLanguage !== language)
     )
       return null;
@@ -161,7 +166,9 @@ async function disclose(
       title: occurrence.title,
       ...('chapterRole' in result && result.chapterRole !== undefined ? { chapterRole: result.chapterRole } : {}),
       language: occurrence.selectedLanguage ?? null,
-      targetPostId: occurrence.target.postId,
+      ...('documentId' in occurrence.target
+        ? { targetDocumentId: occurrence.target.documentId }
+        : { targetPostId: occurrence.target.postId }),
       targetRevisionId: occurrence.target.revisionId,
       targetSha256: occurrence.target.sha256,
     };
@@ -188,7 +195,7 @@ async function finishStream(deps: HostedDependencies, stream: Stream, context: R
     const result = await stream.finish(async (client) => {
       if ((await hostedCatalogue(client, catalogueId))?.publication_id !== revisionId) throw new ContentNotFoundError();
     });
-    return result.post.visibility === 'published' ? result.anchor : null;
+    return result.opening.visibility === 'published' ? result.anchor : null;
   } catch (error) {
     if (error instanceof ContentNotFoundError) return null;
     throw error;
@@ -298,21 +305,11 @@ export async function listHostedChapterReleases(
   const more = candidates.slice(index).some((row) => !frontier.emitted.has(row.workId));
   const nextCursor =
     last && more
-      ? encodeCursor(
-          deps.tokens,
-          binding,
-          {
-            epoch: last.stream.epoch,
-            after: [
-              last.releasedAt,
-              last.occurrenceId,
-              last.workId,
-              [...frontier.emitted].join(','),
-              frontier.issuedAt,
-            ],
-          },
-          frontier.issuedAt,
-        )
+      ? writeHostedReleaseCursor(deps.tokens, binding, {
+          epoch: last.stream.epoch,
+          after: [last.releasedAt, last.occurrenceId, last.workId, [...frontier.emitted].join(',')],
+          issuedAt: frontier.issuedAt,
+        })
       : null;
   return { value: { items: items.filter((item) => disclosed.has(item.workId)), nextCursor }, anchors };
 }

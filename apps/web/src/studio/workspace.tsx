@@ -24,6 +24,7 @@ import { useDraftEditPosition } from './draft-edit-position';
 import { DraftWordTargetSettings, maxDraftWordTarget, useDraftWordTarget } from './draft-word-target';
 import { workspaceEditorLabels, workspaceFailureMessage } from './workspace-language';
 import { BookOrganizer } from './book-organizer';
+import { bookDocumentCopy } from './book-document-copy';
 import { BookOutlineImport } from './book-outline-import-view';
 import { BookCatalogueSubjects } from './book-catalogue-subjects';
 import { outlineHeadingBlocks, type OutlineReviewRow } from './book-outline-import';
@@ -242,7 +243,9 @@ function StudioWorkbenchVisit({
   const previousPost = useRef(postId);
   const placedPosts = new Set(
     state.structure?.placements.flatMap((placement) =>
-      placement.target.kind === 'chapter' ? [placement.target.document.postId] : [],
+      placement.target.kind === 'chapter' && 'postId' in placement.target.document
+        ? [placement.target.document.postId]
+        : [],
     ),
   );
   const draftDocuments = state.documents.items.filter((document) => !placedPosts.has(document.postId));
@@ -1359,9 +1362,11 @@ function StudioWorkbenchVisit({
             <section className="studio-empty">
               <h2>{m.studio_workspace_empty_heading({}, options)}</h2>
               <p>
-                {input.canCreateDraft
-                  ? m.studio_workspace_empty_create({}, options)
-                  : m.studio_workspace_empty_open({}, options)}
+                {input.profile.kind === 'book' && input.profile.manuscript
+                  ? bookDocumentCopy[locale].edit
+                  : input.canCreateDraft
+                    ? m.studio_workspace_empty_create({}, options)
+                    : m.studio_workspace_empty_open({}, options)}
               </p>
             </section>
           )}

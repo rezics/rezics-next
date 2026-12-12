@@ -1,7 +1,9 @@
 import * as v from 'valibot';
 import { readWithin } from '../../kernel/read-deadline';
-import { parseSearch } from '../../router-search';
-import { hostedBookHref, hostedBookVisitSchema } from './address';
+import { parseCanonicalChapterHref } from './address';
+import { nativeBookSelection } from './languages';
+import { bookSelectionFromNative } from './native-mapper';
+import { sameSelection } from './source';
 import { hostedId, type HostedCatalogueApi, type HostedQuery } from './native-api';
 import { createOfflineHostedBookSource, type OfflineHostedBookManifest } from './offline-source';
 
@@ -26,43 +28,14 @@ type OfferReader = Pick<HostedCatalogueApi, 'body' | 'catalogue'>;
 type OfferReaderFactory = (locale: OfflineHostedBookManifest['locale'], signal: AbortSignal) => OfferReader | undefined;
 
 function exactOffer({ href, authorId }: Offer) {
-  let parsedHref: URL;
-  try {
-    parsedHref = new URL(href, 'https://offer.invalid');
-  } catch {
-    return;
-  }
-  const [, locale, , catalogueId] = parsedHref.pathname.split('/');
-  const address = v.safeParse(hostedBookVisitSchema, {
-    catalogueId,
-    locale,
-    search: parseSearch(parsedHref.search),
-  });
-  if (!address.success) return;
-  const { release, occurrence, bodyPost, bodyRevision, bodySha256, bodyLanguage } = address.output.search;
-  if (!release || !occurrence || !bodyPost || !bodyRevision || !bodySha256) return;
-  const canonical = hostedBookHref(address.output.catalogueId, address.output.locale, {
-    view: 'chapter',
+  const chapter = parseCanonicalChapterHref(href);
+  if (!chapter) return;
+  const {
+    input: { catalogueId, locale },
     release,
-    occurrence,
-    bodyPost,
-    bodyRevision,
-    bodySha256,
-    ...(bodyLanguage ? { bodyLanguage } : {}),
-  });
-  if (href !== canonical) return;
-  return {
-    href,
-    catalogueId: address.output.catalogueId,
-    locale: address.output.locale,
-    release,
-    occurrence,
-    bodyPost,
-    bodyRevision,
-    bodySha256,
-    bodyLanguage,
-    authorId,
-  };
+    selection,
+  } = chapter;
+  return { href, catalogueId, locale, release, selection, authorId };
 }
 
 /** Each configured chapter must have its own exact canonical address and author opt-in. */
@@ -106,14 +79,11 @@ export async function offlineBookOfferResponse(
         const publication = { kind: 'publication', revisionId: offer.release } as const;
         const exactBody: HostedQuery = {
           ...publication,
-          targetPostId: offer.bodyPost,
-          targetRevisionId: offer.bodyRevision,
-          targetSha256: offer.bodySha256,
-          ...(offer.bodyLanguage ? { language: offer.bodyLanguage } : {}),
+          ...nativeBookSelection(offer.selection),
         };
         const [title, body] = await Promise.all([
           api.catalogue(offer.catalogueId, { ...publication, includeTitle: '1' }),
-          api.body(offer.catalogueId, offer.occurrence, exactBody),
+          api.body(offer.catalogueId, offer.selection.occurrenceId, exactBody),
         ]);
         if (title.state === 'unavailable' || body.state === 'unavailable')
           return new Response(null, { status: 503, headers });
@@ -132,16 +102,13 @@ export async function offlineBookOfferResponse(
           value.revisionId !== offer.release ||
           !value.sourceRevisionId ||
           catalogue.sourceRevisionId !== value.sourceRevisionId ||
-          value.selectedLanguage !== (offer.bodyLanguage ?? null) ||
+          value.selectedLanguage !== (offer.selection.bodyLanguage ?? null) ||
           occurrence.kind !== 'chapter' ||
           occurrence.availability !== 'available' ||
-          occurrence.occurrenceId !== offer.occurrence ||
-          occurrence.target.postId !== offer.bodyPost ||
-          occurrence.target.revisionId !== offer.bodyRevision ||
-          occurrence.target.sha256 !== offer.bodySha256 ||
+          !sameSelection(bookSelectionFromNative(occurrence, offer.catalogueId), offer.selection) ||
           document?.authorId !== offer.authorId ||
           document.licence !== 'CC0-1.0' ||
-          document.sha256 !== offer.bodySha256
+          document.sha256 !== offer.selection.body.sha256
         )
           return new Response(null, { status: 404, headers });
 
@@ -160,7 +127,8 @@ export async function offlineBookOfferResponse(
         };
         const download = await createOfflineHostedBookSource(manifest);
         if (!download) return new Response(null, { status: 404, headers });
-        const languageMatches = (download.address.selection.bodyLanguage ?? null) === (offer.bodyLanguage ?? null);
+        const languageMatches =
+          (download.address.selection.bodyLanguage ?? null) === (offer.selection.bodyLanguage ?? null);
         download.retire();
         return languageMatches ? Response.json(manifest, { headers }) : new Response(null, { status: 404, headers });
       },

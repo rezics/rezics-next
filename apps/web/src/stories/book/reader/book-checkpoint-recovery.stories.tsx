@@ -24,6 +24,7 @@ function recoveryTransport(
   chapter: BookChapterAddress,
   pending: (complete: () => void) => void,
 ): CheckpointTransport {
+  if (!('postId' in chapter.selection.body)) throw new Error('Expected an illustrative Post chapter');
   const saved: CheckpointView = {
     state: 'saved',
     subjectId: ids.post,

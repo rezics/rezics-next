@@ -6,15 +6,13 @@ import {
   runCommand,
   type AuthoritativeTime,
   type CommandAuthorization,
+  type CommandTransaction,
 } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
-import {
-  ContentNotFoundError,
-  RevisionPreconditionError,
-  hostedPostAuthorization,
-  type ContentCommandDependencies,
-} from './commands.ts';
+import { ContentNotFoundError, RevisionPreconditionError, type ContentCommandDependencies } from './commands.ts';
+import { hostedCatalogueAuthorization } from './hosted-catalogue-authorization.ts';
+import { validateHostedTarget } from './hosted-target.ts';
 import { prepareHostedPublicationPoint, type HostedPublicationPointPreparation } from './hosted-publication-point.ts';
 import type { HostedPointSelectionReads, HostedPublicationPointInput } from './hosted-publication-point-selection.ts';
 import { commitHostedVersionPublicationPoint } from './hosted-version-publication-write.ts';
@@ -51,6 +49,31 @@ import {
 import { HOSTED_PLACEMENT_LIMIT } from './hosted-chapters-limits.ts';
 
 export type HostedCommandDependencies = HostedDependencies & ContentCommandDependencies;
+
+/** Create an empty outline in the same command as the author's opening manuscript. */
+export async function initializeManuscriptCatalogue(
+  tx: CommandTransaction,
+  catalogueId: string,
+  revisionId: string,
+  transactionId: string,
+  time: AuthoritativeTime,
+) {
+  const route = routeOf(catalogueId);
+  if (route === null || routeOf(revisionId) !== route) throw new InvalidHostedStructureError();
+  await tx.query(
+    `INSERT INTO content.hosted_catalogue(route,catalogue_id,manuscript_id,head_revision_id)
+       VALUES ($1,$2,$2,$3)`,
+    [route, catalogueId, revisionId],
+  );
+  await commitHostedDirectSelection(tx, catalogueId, [], {
+    kind: 'structure',
+    revisionId,
+    transactionId,
+    recordedAt: authoritativeTimeValue(time),
+    expectedDraftRevisionId: revisionId,
+  });
+}
+
 type Mutation =
   | { kind: 'create'; input: HostedCreateInput }
   | { kind: 'revise'; input: HostedReviseInput }
@@ -140,15 +163,9 @@ export async function prepareHostedPublicationPointCommand(
     key: context.idempotencyKey,
     digest: requestDigest(kind, actor, { catalogueId, input: operation.input }),
   };
-  const base = hostedPostAuthorization(deps, actor, initial.thread_id, catalogueId, context, receipt);
+  const base = hostedCatalogueAuthorization(deps, actor, initial.thread_id, catalogueId, context);
   const namespaceId = newId(route);
-  const preparedByTime = new WeakMap<
-    AuthoritativeTime,
-    HostedPublicationPointPreparation & {
-      releaseEvidence: ReleaseEvidence | null;
-      languageRows: readonly HostedLanguageSnapshotRow[] | null;
-    }
-  >();
+  const preparedByTime = new WeakMap<AuthoritativeTime, HostedPublicationPointPreparation>();
   const authorization: CommandAuthorization = {
     ...base,
     async prepare(attempt) {
@@ -156,25 +173,6 @@ export async function prepareHostedPublicationPointCommand(
         actor,
         deadline: context.deadline,
       });
-      const languages = await prepareHostedChapterLanguageRows(
-        deps,
-        catalogueId,
-        prepared.selection.changedPlacements,
-        { actor, deadline: context.deadline },
-        HOSTED_PLACEMENT_LIMIT,
-      );
-      await validateHostedChapterAttachments(deps, languages.placements, { actor, deadline: context.deadline });
-      const releaseEvidence = languages.rows.length
-        ? await prepareHostedChapterReleases(
-            deps,
-            catalogueId,
-            initial.thread_id,
-            namespaceId,
-            [],
-            languages.rows,
-            context.deadline,
-          )
-        : null;
       // Mint current write authority after selection and foreign attachment reads.
       const evidence = await base.prepare!(attempt);
       const frozen = new Map(
@@ -195,16 +193,7 @@ export async function prepareHostedPublicationPointCommand(
               draftChapter: frozen.get(prepared.selection.draftChapter.occurrenceId) ?? prepared.selection.draftChapter,
               changedPlacements: [...frozen.values()],
             };
-      preparedByTime.set(attempt.time, {
-        ...prepared,
-        selection,
-        releaseEvidence,
-        languageRows: prepared.selection.changedPlacements.some(
-          (placement) => placement.kind === 'chapter' && placement.bodyLanguages !== undefined,
-        )
-          ? languages.rows
-          : null,
-      });
+      preparedByTime.set(attempt.time, { ...prepared, selection });
       return evidence;
     },
   };
@@ -277,7 +266,7 @@ export async function publishHostedPublicationPoint(
               ]
             : [],
         ),
-        ...((await prepared.releaseEvidence?.(tx)) ?? []),
+        ...(prepared.languageRows ?? []),
       ];
       try {
         await commitHostedVersionPublicationPoint(tx, {
@@ -336,12 +325,13 @@ async function mutate(
     throw new InvalidHostedStructureError('Invalid expected publication');
   const initial = (await snapshot(deps, catalogueId, context, (client) => hostedCatalogue(client, catalogueId))).value;
   const threadId = mutation.kind === 'create' ? mutation.input.threadId : initial?.thread_id;
-  if (!threadId || routeOf(threadId) !== route) throw new ContentNotFoundError();
+  if (threadId === undefined || (threadId === null ? mutation.kind === 'create' : routeOf(threadId) !== route))
+    throw new ContentNotFoundError();
   const authored =
     mutation.kind === 'publish'
       ? null
       : orderHostedPlacements(
-          route,
+          catalogueId,
           mutation.kind === 'append'
             ? [
                 {
@@ -362,7 +352,7 @@ async function mutate(
     key: context.idempotencyKey,
     digest: requestDigest(kind, actor, { catalogueId, input: mutation.input }),
   };
-  const base = hostedPostAuthorization(deps, actor, threadId, catalogueId, context, receipt);
+  const base = hostedCatalogueAuthorization(deps, actor, threadId, catalogueId, context);
   const prepared = new WeakMap<AuthoritativeTime, readonly OrderedHostedPlacement[]>();
   const releaseEvidence = new WeakMap<AuthoritativeTime, ReleaseEvidence>();
   const preparedLanguages = new WeakMap<AuthoritativeTime, readonly HostedLanguageSnapshotRow[] | null>();
@@ -394,7 +384,7 @@ async function mutate(
           placements,
           { actor, deadline: context.deadline },
         );
-      await validateHostedChapterAttachments(deps, placements, { actor, deadline: context.deadline });
+      await validateHostedChapterAttachments(deps, placements, { actor, deadline: context.deadline }, catalogueId);
       let languageRows: readonly HostedLanguageSnapshotRow[] | null = null;
       if (mutation.kind === 'publish') {
         const languages = await prepareHostedChapterLanguageRows(
@@ -404,7 +394,12 @@ async function mutate(
           { actor, deadline: context.deadline },
           HOSTED_PLACEMENT_LIMIT,
         );
-        await validateHostedChapterAttachments(deps, languages.placements, { actor, deadline: context.deadline });
+        await validateHostedChapterAttachments(
+          deps,
+          languages.placements,
+          { actor, deadline: context.deadline },
+          catalogueId,
+        );
         if (placements.some((placement) => placement.kind === 'chapter' && placement.bodyLanguages !== undefined)) {
           languageRows = languages.rows;
           placements = freezeHostedChapterLanguageNamespaces(placements, revisionId);
@@ -553,18 +548,25 @@ async function mutatePoint(
   assertPointRoutes(route, input);
   const initial = (await snapshot(deps, catalogueId, context, (client) => hostedCatalogue(client, catalogueId))).value;
   const threadId = initial?.thread_id;
-  if (!threadId || routeOf(threadId) !== route) throw new ContentNotFoundError();
+  if (threadId === undefined || (threadId !== null && routeOf(threadId) !== route)) throw new ContentNotFoundError();
+  if (input.operation === 'insert' && input.placement.kind === 'chapter')
+    validateHostedTarget(input.placement.target, catalogueId);
   const kind = `content.hosted-catalogue.${input.operation === 'insert' ? 'insert-draft-point' : 'remove-draft-point'}`;
   const receipt = {
     kind,
     key: context.idempotencyKey,
     digest: requestDigest(kind, actor, { catalogueId, input }),
   };
-  const base = hostedPostAuthorization(deps, actor, threadId, catalogueId, context, receipt);
+  const base = hostedCatalogueAuthorization(deps, actor, threadId, catalogueId, context);
   const authorization: CommandAuthorization = {
     ...base,
     async prepare(attempt) {
-      await validateHostedChapterAttachments(deps, pointAttachments(input), { actor, deadline: context.deadline });
+      await validateHostedChapterAttachments(
+        deps,
+        pointAttachments(input),
+        { actor, deadline: context.deadline },
+        catalogueId,
+      );
       // Mint short-lived Access evidence only after exact attachment admission.
       return base.prepare!(attempt);
     },

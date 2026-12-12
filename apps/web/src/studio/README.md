@@ -1,5 +1,13 @@
 # Studio
 
+In **My Books**, choose **New book** to [write an original Book](manuscript-workspace.md).
+The opening and chapters are private documents. Saving a chapter, choosing a version for the outline
+and releasing that version are separate steps. None requires a discussion.
+
+An author can also [start from a discussion or include a Post](#hosted-author-inventory).
+The Post keeps its own author and access rules, including when it appears beside original chapters.
+The device drafts and discussion composer below apply to Post drafts.
+
 ## Device drafts
 
 An invited author can unlock device recovery for a private, editable Studio draft. Studio verifies the explicit
@@ -49,12 +57,10 @@ The preview allows one ZIP-based EPUB of up to 32 MiB and 2,048 entries, at most
 selected source document. Expanded selected input and canonical draft documents have separate 16 MiB totals.
 Each Text snapshot must fit the native 2 MiB body limit. Invalid, unsupported and over-limit input fail before writing.
 
-Studio creates regular private chapter Posts with the Book's selected board, licence and Subjects, then appends the
-confirmed exact Post revisions to the current structure. Each step keeps its own native idempotency key. A lost
-response retries that same step during the visit. A definitive head change requires the author to continue from the
-current draft, retaining chapters already saved. Completed steps stay visible in progress. A failed placement can
-leave its created Post in the account's private draft inventory. The import adds no release or publication consent.
-The existing Hosted publication review selects and reads the exact imported chapter revisions.
+For an original Book, Studio saves each chapter in that Book's private drafts. For a Book started from
+a discussion, it saves a private Post in the discussion's home. The author can recover a saved chapter
+even if placement fails. See [chapter sources, placement and recovery](hosted-import-write.md).
+Import leaves publication and reuse consent unchanged.
 
 [Preview cases](hosted-import-preview.test.ts) · [Write recovery cases](hosted-import-write.test.ts) ·
 [Native import and publication journey](../../tests/native/hosted-book-journey.host.test.ts)
@@ -99,6 +105,9 @@ draft row and offers publication review with the new title after the current Thr
 agree with the submitted edit. A title change keeps the Thread ID.
 
 ## Structured initial drafts
+
+This section describes the Post composer. [Original Book operations](manuscript-contract.md)
+use the author's own manuscript and outline.
 
 Decision: native creation uses the installed shared rich editor and its admitted `DocumentSnapshot` from the first
 keystroke. Write and private preview retain one editor lifetime; pending or invalid snapshots cannot create or preview
@@ -589,7 +598,7 @@ Move review freezes the catalogue, expected head, source occurrence, parent/befo
 idempotency key, CSRF and session/locale intent. A move preserves the occurrence identity and saved chapter versions;
 it moves a part's subtree without loading its descendants. Native decides cycles, depth, admission and adjacent
 no-op behavior. Removal separately reviews the chosen occurrence and explicitly removes its whole subtree from the
-draft without inventing a count or erasing saved Posts and historical versions. Switching operations retains only
+draft without inventing a count or erasing saved documents and historical versions. Switching operations retains only
 the active source and placement anchors, rather than accumulating selections from previous tasks.
 
 The chapter picker reads only the deliberate selection through `post-document-port.ts`. The page displays its
@@ -627,10 +636,11 @@ Account, session incarnation, source, credential, locale and departure retire se
 fence late results and focus. Shared wrapping controls and eight-locale point and draft-command messages retain
 the existing Studio appearance. Review/recovery requests keyboard focus only while the initiating focus remains;
 subsequent focus, pointer or Tab movement cancels that request. An available chapter on the bounded draft outline
-opens the shared private Studio editor and revision comparison for that Post. Saving leaves the outline and release
-selections intact. To change the outline selection, the author can explicitly read the current saved draft of that
-same Post before reviewing the update. Book history and staged release preparation are reachable from the bounded
-tools.
+opens its own private editor. An original chapter opens the manuscript editor for this Book and document. An
+explicitly reused Post opens the Post editor. Saving either leaves the outline pin and release intact. After
+an explicit manuscript repin, Studio clears the old selection and rereads the owner head and one outline page.
+A failed observation offers a read retry without repeating the repin. Book history and staged release
+preparation remain reachable from the bounded tools.
 
 Continuation acceptance source extends `studio-hosted-draft-points.test.tsx` and the delivered
 `studio-hosted-root-append.test.tsx`: fresh-head continuation, repeated activation, failed/denied read retry,
@@ -660,10 +670,17 @@ legacy parity, compilation and promoted-commit acceptance remain unverified, sep
 
 ## Review and publish one exact chapter
 
-Draft updates freeze expected draft revision, occurrence, title and explicit target (null for a part). Kind and target
-Post identity remain permanent. The existing saved draft picker can select another saved version of that Post;
-reading the current occurrence uses the exact revision reader, with saved body, timestamp, revision and digest.
-Other Posts cannot satisfy update review. An update changes only the draft; publication is a separate task.
+Draft updates freeze the expected draft revision, occurrence, title and explicit target (null for a part).
+A chapter keeps its source throughout editing and replacement. For a reused Post, the saved draft picker can
+select another version of that same Thread and Post. For an original chapter, changing its outline title
+preserves the pinned version. Use the chapter editor to select a different version of that document.
+
+In a mixed Book each chapter determines its own read and consent path. Studio reads a manuscript pin by
+Book, document and revision with the current author session. The document must belong to this Book and
+differ from its opening. A mismatched author, source, revision or digest prevents review. The author sees
+the exact body and licence with a notice when a newer draft exists. Only the placement title enters the
+outline. Publication requires a separate confirmation that the selected version will become public.
+Source consent controls apply only to reused Posts and clear when the author selects a manuscript.
 
 Point publication requires an existing non-null public pointer. It reads exact publication metadata and owns one
 replacing draft window and one replacing public window, each capped at 20 body-free rows with explicit continuation
@@ -678,8 +695,8 @@ chapter, keeps its public title/parent/order and freezes only the exact changed 
 A 412 retains choices but refresh invalidates every prior anchor observation and body review, even if pointers
 happen to match. A fresh intent needs reobserved anchors and an explicit exact-version read. Unknown results lock
 the original key, operands, CSRF and session/locale binding for replay after later heads. Current native catalogue
-eligibility and exact-source consent remain authoritative; refusal guides the author to resolve the source with its
-owner and deliberately rereview, without inventing a consent endpoint or publishing the source Post.
+eligibility and any required Post consent remain authoritative. A refused manuscript review directs the
+author to check the Book opening and chapter availability before refreshing.
 
 HTTP200 confirmation survives failed readback. Exact receipt metadata and a single outline window are read separately;
 retry reading never reissues publication. A fresh matching owner pointer, nonempty bounded confirmed evidence and
@@ -772,6 +789,24 @@ verification is changed-file formatting and diff review; compiler, acceptance, b
 
 ## Native author outline
 
+A Book can start with its own private manuscript opening or an explicitly selected discussion Post. Studio
+compares the opening kind, revision and visibility as well as the outline and release heads when it opens the
+workspace. An original has no opening Post. Authors edit it and its chapter drafts in the manuscript tools.
+The shared outline still offers moves, titles, language associations, removal and release selection. Only a
+deliberately chosen Post opens the discussion editor or supplies Post disclosure consent.
+
+A chapter pins either a Book and document or a Thread and Post, plus the revision and SHA-256 digest. Manuscripts
+must belong to this Book and cannot use its opening as a chapter. Moving or renaming a chapter preserves all
+four operands. Repinning changes only the exact version of the same source. A private save leaves placements
+and releases unchanged. An author can reuse the same source in several occurrences and mix both kinds in one Book.
+
+The author publishes the original opening separately before reviewing a chapter release. Review identifies the
+selected manuscript versions that will become readable with the release. Publishing a Book leaves reused Posts
+at their existing visibility. Each full-outline edit and publication uses the current owner account and
+authentication epoch, CSRF protection, expected heads and a stable command key. Studio compares the returned
+occurrences and exact source identities with the submitted selection, including on recovery. An unconfirmed
+readback keeps the original command available for retry.
+
 Decision: Book Studio reads the installed private author outline stream, with one bounded request per page,
 including nested and empty parts. It first admits the requested current or exact draft/release revision, then sends
 the same catalogue, kind, pinned revision and limit with every opaque continuation. The existing credential-bearing
@@ -861,7 +896,23 @@ uses changed-file formatting and the affected Web typecheck.
 
 ## Hosted author inventory
 
-Decision: Book Studio requests the installed owner list with `scope=all-homes` through the existing session-bound
+The **Works** section at `/studio?books=1` offers [New book](manuscript-workspace.md) as soon as the current
+author inventory confirms the viewer. This works on empty, sparse and populated pages. A continuation or
+temporary paging failure keeps the creation form mounted. The form uses the current session, CSRF token
+and confirmed account and authentication epoch. Overview and Publication history show the same catalogue
+links without mounting creation tools.
+
+**Open book** and the inventory title both open the confirmed catalogue with the viewer comparison.
+For an original, the workspace starts with an empty Post list. The author can work on the opening and
+chapter drafts even when the complete outline is too large to edit at once. The bounded outline editor,
+append and release tools use the same catalogue. Returning to Works starts a fresh inventory visit.
+
+Only a discussion-backed opening loads a Post on entry. Choosing to reuse a discussion opens its own
+draft picker or attached Post. Resolving a new manuscript pin checks the exact revision, digest, author
+and catalogue independently of the working head. An opening cannot become a chapter. Book history shows
+the saved document or Post identity for each available chapter and keeps withheld slots anonymous.
+
+Book Studio requests the installed owner list with `scope=all-homes` through the existing session-bound
 BFF. It retains the native scope, account and authentication epoch. Only a native `same-home` response enables
 same-home continuation; errors never trigger an inferred fallback. A page contains at most 20 visible books.
 Coverage is shown independently of rows and pagination: `partial` means indexing can still reveal books,
@@ -1121,16 +1172,18 @@ Ordinary acceptance, native, browser, Storybook and broader suites remain deferr
 
 Decision: a dedicated action beside the publication panel uses the shared localized `HostedBookReaderLink` and
 pins the current confirmed nonempty release in `release`. It never selects the draft or an implicit latest release.
-The owner-only read is insufficient: the catalogue Post must be published and one anonymous native catalogue
-metadata read must admit that exact publication. This read uses the existing generated operation without author
+The Book opening must be public, whether it is an original manuscript or a Post. Studio also requires one
+anonymous native catalogue metadata read to admit that exact publication. The generated operation uses no author
 credentials, chapter bodies, outline hydration or per-entry requests. The destination performs normal current
 reader admission again. Private/protected catalogues, denied/unavailable public reads, draft-only Books and empty
 withdrawal manifests have no action.
 
 When the workbench also has the matching complete release manifest, it offers a named chapter in a new tab.
 It prefers an exact saved document match and otherwise names the first released chapter. The link pins the release,
-occurrence, body Post, revision, digest and disclosed body language. An empty manifest, a replaced release or
-bounded metadata alone supplies no chapter coordinates. Reader admission runs at the destination.
+occurrence, revision, digest and disclosed body language. It carries either `bodyPost` for a reused Post or
+`bodyDocument` for a manuscript in the Book identified by the route. Studio withholds chapter links for an empty,
+replaced or mismatched manifest, including any manuscript from another Book or the opening itself.
+Bounded metadata alone supplies no chapter coordinates. Reader admission runs at the destination.
 
 The action is a visit-local projection bound by `hosted-workspace.ts`. Fresh owner observations reconfirm or remove
 it; starting a publication command clears it. Only the verified release and matching owner pointer can restore it,
@@ -1277,8 +1330,12 @@ The final Activate action is separate. Progress, pass identity and decimal count
 Before activation, Studio can compare the sealed candidate with its expected current publication. Each explicit
 page reads Content's authorized comparison for the same catalogue, stage and candidate generation. Studio matches
 the returned source revision and publication before showing added, changed or removed chapter-language targets.
+Both sides must identify a Post in its Thread or a chapter document of this Book. Studio preserves the returned
+order. A details-only change requires matching source kind, source IDs, revision and digest.
 Unavailable entries carry no language or body metadata. A page can contain no changes and still have a continuation.
-Comparison reads never advance the authority pass or send an activation command.
+Comparison reads never advance the authority pass or send an activation command. If the opening is private,
+the author must explicitly make it public before retrying. An original Book uses its opening visibility control.
+A Book started from a Post keeps the article publication flow.
 
 An ambiguous command retains its original body, idempotency key, viewer comparison and CSRF credential in memory for
 exact replay. Reading a current publication cannot settle that command. Once activation is acknowledged, current

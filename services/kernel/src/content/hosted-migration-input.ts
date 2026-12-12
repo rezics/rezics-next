@@ -12,6 +12,7 @@ import { ContentNotFoundError, hostedPostAuthorization, RevisionPreconditionErro
 import { discloseHostedTargetMetadata, hostedTargetKey } from './hosted-chapters-disclosure.ts';
 import type { HostedCommandDependencies } from './hosted-chapters-commands.ts';
 import type { HostedCommandContext } from './hosted-chapters-model.ts';
+import { hostedStoredTarget } from './hosted-version-target.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
 import { snapshot } from './reads.ts';
 import {
@@ -74,6 +75,7 @@ type BaseEntryRow = {
   kind: 'part' | 'chapter';
   thread_id: string | null;
   post_id: string | null;
+  document_id: string | null;
   target_revision_id: string | null;
   sha256: string | null;
 };
@@ -168,19 +170,13 @@ async function admittedCatalogue(
   actor: Actor,
   catalogueId: string,
   context: HostedCommandContext,
-  receipt: Readonly<{ kind: string; key: string; digest: Uint8Array }>,
 ) {
   requireAccount(actor);
   const observed = await snapshot(dependencies, catalogueId, context, (client) => hostedCatalogue(client, catalogueId));
-  if (!observed.value || routeOf(observed.value.thread_id) !== routeOf(catalogueId)) throw new ContentNotFoundError();
-  const authorization = hostedPostAuthorization(
-    dependencies,
-    actor,
-    observed.value.thread_id,
-    catalogueId,
-    context,
-    receipt,
-  );
+  // This retired input captures only retained Post catalogues. A manuscript starts ordered.
+  if (!observed.value?.thread_id || routeOf(observed.value.thread_id) !== routeOf(catalogueId))
+    throw new ContentNotFoundError();
+  const authorization = hostedPostAuthorization(dependencies, actor, observed.value.thread_id, catalogueId, context);
   return { route: routeFor(catalogueId), threadId: observed.value.thread_id, authorization };
 }
 
@@ -268,7 +264,7 @@ export async function captureHostedMigrationInput(
     key: context.idempotencyKey,
     digest: requestDigest(CAPTURE_KIND, actor, request),
   };
-  const admission = await admittedCatalogue(dependencies, actor, input.catalogueId, context, receipt);
+  const admission = await admittedCatalogue(dependencies, actor, input.catalogueId, context);
   return runCommand<HostedMigrationInputCaptureResult>(
     dependencies.pool,
     {
@@ -539,7 +535,7 @@ export async function advanceHostedMigrationInput(
     key: context.idempotencyKey,
     digest: requestDigest(PAGE_KIND, actor, receiptInput),
   };
-  const admission = await admittedCatalogue(dependencies, actor, catalogueId, context, receipt);
+  const admission = await admittedCatalogue(dependencies, actor, catalogueId, context);
   const committed = await runCommand<PageCommit>(
     dependencies.pool,
     {
@@ -613,7 +609,7 @@ async function selectBaseEntries(
   return (
     await tx.query<BaseEntryRow>(
       `SELECT p.ordinal::text,p.occurrence_id,p.parent_id,p.position,p.title,p.title_redacted,o.kind,
-              o.thread_id,o.post_id,p.target_revision_id,encode(p.body_sha256,'hex') AS sha256
+              o.thread_id,o.post_id,o.document_id,p.target_revision_id,encode(p.body_sha256,'hex') AS sha256
        FROM content.hosted_placement p
        JOIN content.hosted_occurrence o
          ON o.route=p.route AND o.catalogue_id=p.catalogue_id AND o.occurrence_id=p.occurrence_id
@@ -636,7 +632,7 @@ async function selectPrefixEntries(
   const upper = end.segment === 'prefix' ? end.afterOffset : source.highWater;
   return (
     await tx.query<PrefixEntryRow>(
-      `SELECT a.append_offset::text,a.occurrence_id,a.title,a.title_redacted,o.kind,o.thread_id,o.post_id,
+      `SELECT a.append_offset::text,a.occurrence_id,a.title,a.title_redacted,o.kind,o.thread_id,o.post_id,o.document_id,
               a.target_revision_id,encode(a.body_sha256,'hex') AS sha256
        FROM content.hosted_append a
        JOIN content.hosted_occurrence o
@@ -665,12 +661,7 @@ function baseEntry(row: BaseEntryRow, source: HostedMigrationSourceIdentity): Ho
     return availableTitle(row.title, row.title_redacted)
       ? { ...common, availability: 'available', kind: 'part', title: row.title }
       : { ...common, availability: 'unavailable', kind: 'part' };
-  const target = {
-    threadId: row.thread_id!,
-    postId: row.post_id!,
-    revisionId: row.target_revision_id!,
-    sha256: row.sha256!,
-  };
+  const target = hostedStoredTarget(source.catalogueId, row);
   return availableTitle(row.title, row.title_redacted)
     ? { ...common, availability: 'available', kind: 'chapter', title: row.title, target }
     : { ...common, availability: 'unavailable', kind: 'chapter' };
@@ -686,12 +677,7 @@ function prefixEntry(row: PrefixEntryRow, source: HostedMigrationSourceIdentity)
     ordinal: Number(BigInt(source.basePlacementCount) + offset),
   };
   if (row.kind !== 'chapter') throw new Error('Hosted append source contains a non-chapter occurrence');
-  const target = {
-    threadId: row.thread_id!,
-    postId: row.post_id!,
-    revisionId: row.target_revision_id!,
-    sha256: row.sha256!,
-  };
+  const target = hostedStoredTarget(source.catalogueId, row);
   return availableTitle(row.title, row.title_redacted)
     ? { ...common, availability: 'available', kind: 'chapter', title: row.title, target }
     : { ...common, availability: 'unavailable', kind: 'chapter' };
@@ -708,13 +694,7 @@ async function readCommittedPage(
   requireAccount(actor);
   const ownerAccountId = actor.accountId;
   const route = routeFor(catalogueId, inputId);
-  const request = { catalogueId, inputId, committed };
-  const readReceipt = {
-    kind: PAGE_KIND,
-    key: context.idempotencyKey,
-    digest: requestDigest(`${PAGE_KIND}.read`, actor, request),
-  };
-  const admission = await admittedCatalogue(dependencies, actor, catalogueId, context, readReceipt);
+  const admission = await admittedCatalogue(dependencies, actor, catalogueId, context);
   const read = await runCommand<HostedMigrationInputPageResult>(
     dependencies.pool,
     {
@@ -808,7 +788,7 @@ async function readCommittedPage(
     }
   }
 
-  const finalAdmission = await admittedCatalogue(dependencies, actor, catalogueId, context, readReceipt);
+  const finalAdmission = await admittedCatalogue(dependencies, actor, catalogueId, context);
   const final = await runCommand<HostedMigrationInputPageResult>(
     dependencies.pool,
     {
@@ -880,7 +860,7 @@ export async function releaseHostedMigrationInput(
     key: context.idempotencyKey,
     digest: requestDigest(RELEASE_KIND, actor, { catalogueId, inputId, request }),
   };
-  const admission = await admittedCatalogue(dependencies, actor, catalogueId, context, receipt);
+  const admission = await admittedCatalogue(dependencies, actor, catalogueId, context);
   return runCommand<HostedMigrationInputReleaseResult>(
     dependencies.pool,
     {

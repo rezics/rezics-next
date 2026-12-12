@@ -9,7 +9,7 @@ import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { CONTENT_EVENTS } from './events.ts';
 import { lockErasureFence } from './erasure-fence.ts';
-import { eraseAccountModerationItem } from './account-erasure-moderation.ts';
+import { eraseAccountModerationItem, type PartyKind } from './account-erasure-moderation.ts';
 import { markAccountErasureFound } from './account-erasure-progress.ts';
 
 export function partyRoute(id: string): number {
@@ -44,8 +44,11 @@ export async function partyPartition<T>(
   });
 }
 
+const manuscriptDecisionType = 'com.rezics.content.manuscript.restricted.v1';
 const decisionType = 'com.rezics.content.moderation.takedown.v1';
 const revisionDecisionType = 'com.rezics.content.moderation.revision-restricted.v1';
+const appealCreated = 'com.rezics.content.moderation.appeal-created.v1';
+const appealResolved = 'com.rezics.content.moderation.appeal-resolved.v1';
 const operationType = 'com.rezics.content.author-erasure.requested.v1';
 
 /** Commit-event projection, like author_item: read the source, release it, then
@@ -55,16 +58,32 @@ const operationType = 'com.rezics.content.author-erasure.requested.v1';
 export function createPartyLocatorEffect(pool: Pool): Effect {
   return {
     name: 'content_party_locator',
-    types: [decisionType, revisionDecisionType, operationType],
+    types: [decisionType, revisionDecisionType, manuscriptDecisionType, operationType, appealCreated, appealResolved],
     async run(event) {
       if (
-        (event.type !== decisionType && event.type !== revisionDecisionType && event.type !== operationType) ||
+        (event.type !== decisionType &&
+          event.type !== revisionDecisionType &&
+          event.type !== manuscriptDecisionType &&
+          event.type !== operationType &&
+          event.type !== appealCreated &&
+          event.type !== appealResolved) ||
         !Value.Check(CONTENT_EVENTS()[event.type], event.data)
       )
         throw new TypeError('Invalid party locator event');
       const data = event.data as Record<string, string>;
-      const decisionEvent = event.type === decisionType || event.type === revisionDecisionType;
-      const ownerRoute = partyRoute((decisionEvent ? data.targetId : data.operationId)!);
+      const kind: PartyKind =
+        event.type === appealCreated
+          ? 'appellant'
+          : event.type === appealResolved
+            ? 'resolver'
+            : event.type === operationType
+              ? 'operation'
+              : 'decision';
+      const appeal = kind === 'appellant' || kind === 'resolver';
+      const ownerRoute = partyRoute(
+        (appeal ? data.appealId : kind === 'operation' ? data.operationId : data.targetId)!,
+      );
+      if (appeal && data.appealId !== event.subject) throw new TypeError('Invalid appeal locator subject');
       const source = /^urn:rezics:log:(\d+)\.([1-9][0-9]*)$/.exec(event.source);
       if (
         !source ||
@@ -73,7 +92,6 @@ export function createPartyLocatorEffect(pool: Pool): Effect {
         BigInt(event.sequence) < 1n
       )
         throw new TypeError('Invalid party locator source');
-      const kind = decisionEvent ? 'decision' : 'operation';
       const record = await partyPartition(pool, ownerRoute, async (client) => {
         const anchor = await readPartition(client, partitionOf(ownerRoute));
         if (
@@ -81,6 +99,20 @@ export function createPartyLocatorEffect(pool: Pool): Effect {
           (Number(source[2]) === anchor!.epoch && BigInt(event.sequence) > anchor!.position)
         )
           throw new Error('Party locator source is unavailable');
+        if (appeal) {
+          const {
+            rows: [row],
+          } = await client.query<{ id: string; due: string; parties: (string | null)[] }>(
+            kind === 'appellant'
+              ? `SELECT appeal_id AS id, created_at::text AS due, ARRAY[appellant_account_id] AS parties
+                   FROM content.moderation_appeal WHERE route=$1 AND appeal_id=$2`
+              : `SELECT appeal_id AS id, resolved_at::text AS due, ARRAY[resolver_account_id] AS parties
+                   FROM content.moderation_appeal WHERE route=$1 AND appeal_id=$2 AND outcome IS NOT NULL`,
+            [ownerRoute, data.appealId],
+          );
+          if (!row) throw new Error('Appeal locator source is missing');
+          return row;
+        }
         if (kind === 'decision') {
           const {
             rows: [row],
@@ -104,9 +136,27 @@ export function createPartyLocatorEffect(pool: Pool): Effect {
         if (!row) throw new Error('Party locator operation source is missing');
         return row;
       });
-      for (const accountId of new Set(record.parties.filter((id): id is string => id !== null))) {
+      const locator = `${kind}:${ownerRoute}:${record.id}`;
+      const parties = new Set(record.parties.filter((id): id is string => id !== null));
+      if (appeal) {
+        const home = (event.data as { partyRoute: number }).partyRoute;
+        if (!parties.size) {
+          // A crash may follow the source commit but precede board cleanup or late
+          // acknowledgement. Only an open obligation can resume that exact party.
+          const pending = await partyPartition(pool, home, (client) =>
+            client.query<{ account_id: string }>(
+              `SELECT account_id FROM access.erasure_late_item WHERE route=$1 AND participant='content'
+               AND locator=$2 AND resolved_at IS NULL LIMIT 2`,
+              [home, locator],
+            ),
+          );
+          if (pending.rows.length > 1) throw new Error('Ambiguous late appeal party');
+          if (pending.rows[0]) parties.add(pending.rows[0].account_id);
+        }
+        for (const id of parties) if (partyRoute(id) !== home) throw new TypeError('Mismatched appeal party route');
+      }
+      for (const accountId of parties) {
         const accountRoute = partyRoute(accountId);
-        const locator = `${kind}:${ownerRoute}:${record.id}`;
         const result = await runCommand(pool, { partition: partitionOf(accountRoute) }, async (tx) => {
           if (await lockErasureFence(tx, accountId)) {
             await recordLateErasureItem(tx, { accountId, participant: 'content', locator });
@@ -137,7 +187,7 @@ export function createPartyLocatorEffect(pool: Pool): Effect {
               { pool },
               accountId,
               {
-                kind: kind as 'decision' | 'operation',
+                kind,
                 dueAt: record.due,
                 ownerRoute,
                 ownerId: record.id,

@@ -8,7 +8,8 @@ import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import { readStudioAuthoringAdmission } from './authoring-admission';
-import type { HostedOwnedBook } from './hosted-contract';
+import { hostedOpeningVisibility, type HostedOwnedBook } from './hosted-contract';
+import { hostedImportCopy } from './hosted-import-copy';
 import { hostedImportTransport } from './hosted-import-actions';
 import {
   HostedImportError,
@@ -23,7 +24,6 @@ import { hostedOwnerBookHref } from './hosted-inventory';
 import { useStudioAuthoringAdmission } from './use-studio-authoring-admission';
 import { workbenchCopy } from './workbench-copy';
 
-const heading = 'Import Book chapters';
 type Props = {
   owner: HostedOwnedBook;
   source: HistoricalReaderSource | null;
@@ -34,20 +34,8 @@ type Props = {
 type ChapterRow = { id: number; chapter: HostedImportChapter; title: string; include: boolean; hasBody: boolean };
 type Review = { proposal: HostedImportPreview; rows: ChapterRow[] };
 
-const errors = {
-  unsupported: 'Choose one EPUB or one or more Markdown chapter files.',
-  invalid: 'The selected files could not be read as chapters.',
-  limit: 'The selected files exceed the chapter or document size limits.',
-};
-const noticeLabels = {
-  media: 'Media omitted from the draft',
-  language: 'Language needs review',
-  link: 'Link needs review',
-  markup: 'Formatting needs review',
-};
-
 export function HostedBookImportLink({ owner, locale }: Pick<Props, 'owner' | 'locale'>) {
-  const privateBook = owner.item.postVisibility === 'draft';
+  const privateBook = hostedOpeningVisibility(owner.item) === 'draft';
   const admission = useStudioAuthoringAdmission(privateBook ? owner.viewer.accountId : null, 'studio_book_import');
   if (admission !== 'available') return null;
   return (
@@ -55,13 +43,14 @@ export function HostedBookImportLink({ owner, locale }: Pick<Props, 'owner' | 'l
       className="studio-skip"
       href={localizeHref(hostedOwnerBookHref(owner.item, owner.viewer) + '&import=1', { locale })}
     >
-      {heading}
+      {hostedImportCopy[locale].heading}
     </a>
   );
 }
 
 export function HostedBookImportEntry({ accountId, owner, source, csrfToken, locale }: Props) {
-  const privateBook = owner.item.postVisibility === 'draft' && accountId === owner.viewer.accountId;
+  const copy = hostedImportCopy[locale];
+  const privateBook = hostedOpeningVisibility(owner.item) === 'draft' && accountId === owner.viewer.accountId;
   const admit = useStudioAuthoringAdmission(privateBook ? (accountId ?? null) : null, 'studio_book_import');
   const returnHref = localizeHref(hostedOwnerBookHref(owner.item, owner.viewer), { locale });
   const visitKey = JSON.stringify([source?.id, accountId, owner.item.catalogueId, owner.viewer.authnEpoch]);
@@ -76,10 +65,10 @@ export function HostedBookImportEntry({ accountId, owner, source, csrfToken, loc
       data-slot={mayMount && source && csrfToken ? 'hosted-book-import' : undefined}
       className="studio-stack mx-auto max-w-4xl p-4"
     >
-      <h1>{heading}</h1>
+      <h1>{copy.heading}</h1>
       <p>{owner.item.title}</p>
       <a className="studio-skip" href={returnHref}>
-        Return to the Book draft
+        {copy.back}
       </a>
       {mayMount && source && csrfToken ? (
         <AuthoringDepartureBoundary sessionBound={false} navigationMessages={workbenchCopy[locale].departure}>
@@ -93,9 +82,7 @@ export function HostedBookImportEntry({ accountId, owner, source, csrfToken, loc
           />
         </AuthoringDepartureBoundary>
       ) : (
-        <p role="status">
-          {privateBook && admit === 'unknown' ? 'Checking import access…' : 'Chapter import is unavailable.'}
-        </p>
+        <p role="status">{privateBook && admit === 'unknown' ? copy.checking : copy.unavailable}</p>
       )}
     </section>
   );
@@ -114,6 +101,7 @@ function HostedBookImportVisit({
   returnHref: string;
   locale: Locale;
 }) {
+  const copy = hostedImportCopy[locale];
   const [origin] = useState(() => source.read());
   const isCurrent = () => {
     const now = source.read();
@@ -156,7 +144,7 @@ function HostedBookImportVisit({
     if (visit.current?.snapshot().kind !== 'idle' || !isCurrent()) return;
     const field = event.currentTarget.elements.namedItem('chapter-files');
     if (!(field instanceof HTMLInputElement) || !field.files?.length) return;
-    if (field.files.length > hostedImportLimits.chapters) return setError(errors.limit);
+    if (field.files.length > hostedImportLimits.chapters) return setError(copy.limit);
     const files = Array.from(field.files);
     preview.current?.abort();
     const request = new AbortController();
@@ -170,7 +158,7 @@ function HostedBookImportVisit({
         signal: request.signal,
       });
       if (request.signal.aborted || !isCurrent()) return;
-      if (admission !== 'available') return setError('Chapter import is unavailable.');
+      if (admission !== 'available') return setError(copy.unavailable);
       const proposal = await previewHostedImport(files, request.signal);
       if (request.signal.aborted || !isCurrent()) return;
       const rows = proposal.chapters.map((chapter, index) => {
@@ -181,7 +169,7 @@ function HostedBookImportVisit({
       setActive(rows[0]?.id);
     } catch (reason) {
       if (!request.signal.aborted && isCurrent())
-        setError(reason instanceof HostedImportError ? errors[reason.code] : errors.invalid);
+        setError(reason instanceof HostedImportError ? copy[reason.code] : copy.invalid);
     } finally {
       if (preview.current === request) {
         preview.current = null;
@@ -216,6 +204,7 @@ function HostedBookImportVisit({
   return (
     <ImportReview
       writer={writer}
+      original={owner.item.threadId === null}
       {...{ id, inspect, review, updateRow, move, active, setActive, error, loading, returnHref, locale }}
       reset={() => {
         setReview(undefined);
@@ -227,6 +216,7 @@ function HostedBookImportVisit({
 
 function ImportReview({
   writer,
+  original,
   id,
   inspect,
   review,
@@ -241,6 +231,7 @@ function ImportReview({
   locale,
 }: {
   writer: HostedImportVisit;
+  original: boolean;
   id: string;
   inspect: (event: FormEvent<HTMLFormElement>) => Promise<void>;
   review: Review | undefined;
@@ -254,10 +245,10 @@ function ImportReview({
   returnHref: string;
   locale: Locale;
 }) {
+  const copy = hostedImportCopy[locale];
   const state = useSyncExternalStore(writer.subscribe, writer.snapshot, writer.snapshot);
   const writing = state.kind === 'preparing' || state.kind === 'creating' || state.kind === 'placing';
   const recovery = state.kind === 'failed' && state.recovery !== 'none';
-  const denied = state.kind === 'failed' && state.error.kind === 'denied';
   const editable = state.kind === 'idle';
   const selected = review?.rows.filter(({ include }) => include) ?? [];
   const visible = review?.rows.find((row) => row.id === active);
@@ -267,7 +258,7 @@ function ImportReview({
   return (
     <>
       <form className="studio-stack" onSubmit={(event) => void inspect(event)}>
-        <label htmlFor={id}>EPUB or chapter Markdown files</label>
+        <label htmlFor={id}>{copy.files}</label>
         <Input
           id={id}
           name="chapter-files"
@@ -279,15 +270,20 @@ function ImportReview({
           onChange={reset}
         />
         <Button type="submit" className="w-fit" variant="outline" disabled={!editable || loading}>
-          {loading ? 'Reading files…' : 'Preview chapters'}
+          {loading ? copy.reading : copy.preview}
         </Button>
       </form>
       {error ? <p role="alert">{error}</p> : null}
-      {review && state.kind !== 'ended' && !denied ? (
+      {state.kind === 'ended' ? <p role="status">{copy.unavailable}</p> : null}
+      {review && state.kind !== 'ended' ? (
         <section className="studio-stack">
-          <h2>{review.proposal.title ?? 'Chapter mapping'}</h2>
-          {review.proposal.language ? <p>{`Detected Book language ${review.proposal.language}`}</p> : null}
-          <ImportNotices notices={review.proposal.notices} />
+          <h2>{review.proposal.title ?? copy.mapping}</h2>
+          {review.proposal.language ? (
+            <p>
+              {copy.bookLanguage} {review.proposal.language}
+            </p>
+          ) : null}
+          <ImportNotices locale={locale} notices={review.proposal.notices} />
           <ol className="studio-stack">
             {review.rows.map((row, index) => (
               <li key={row.id} data-slot="hosted-import-chapter" className="studio-stack rounded-md border p-3">
@@ -299,7 +295,7 @@ function ImportReview({
                   />
                   <span className="break-all">{row.chapter.source}</span>
                 </label>
-                <label htmlFor={`${id}-title-${row.id}`}>Chapter title</label>
+                <label htmlFor={`${id}-title-${row.id}`}>{copy.title}</label>
                 <Input
                   id={`${id}-title-${row.id}`}
                   value={row.title}
@@ -307,9 +303,13 @@ function ImportReview({
                   disabled={!editable || !row.hasBody}
                   onChange={(event) => updateRow(row.id, { title: event.target.value })}
                 />
-                {row.chapter.language ? <p>{`Detected chapter language ${row.chapter.language}`}</p> : null}
-                {!row.hasBody ? <p>This source has no importable chapter text.</p> : null}
-                <ImportNotices notices={row.chapter.notices} />
+                {row.chapter.language ? (
+                  <p>
+                    {copy.chapterLanguage} {row.chapter.language}
+                  </p>
+                ) : null}
+                {!row.hasBody ? <p>{copy.empty}</p> : null}
+                <ImportNotices locale={locale} notices={row.chapter.notices} />
                 <div className="studio-action-row">
                   <Button
                     variant="outline"
@@ -317,7 +317,7 @@ function ImportReview({
                     disabled={!editable || index === 0}
                     onClick={() => move(row.id, -1)}
                   >
-                    Move earlier
+                    {copy.earlier}
                   </Button>
                   <Button
                     variant="outline"
@@ -325,7 +325,7 @@ function ImportReview({
                     disabled={!editable || index === review.rows.length - 1}
                     onClick={() => move(row.id, 1)}
                   >
-                    Move later
+                    {copy.later}
                   </Button>
                   <Button
                     variant="outline"
@@ -333,57 +333,64 @@ function ImportReview({
                     aria-pressed={active === row.id}
                     onClick={() => setActive(row.id)}
                   >
-                    Preview this chapter
+                    {copy.show}
                   </Button>
                 </div>
               </li>
             ))}
           </ol>
           {visible ? (
-            <section aria-label="Chapter preview">
+            <section aria-label={copy.chapterPreview}>
               <h3>{visible.title}</h3>
               <DocumentBody document={visible.chapter.document} locale={locale} />
             </section>
           ) : null}
+          <p className="studio-help" id={`${id}-destination`}>
+            {original ? copy.original : copy.discussion}
+          </p>
           {editable ? (
             <Button
               className="w-fit"
+              aria-describedby={`${id}-destination`}
               disabled={!canStart}
               onClick={() =>
                 void writer.start(selected.map(({ title, chapter }) => ({ title, document: chapter.document })))
               }
             >
-              Import selected chapters
+              {copy.submit}
             </Button>
           ) : null}
-          <p className="studio-help">
-            Chapters are added to the private Book in the order shown. Review the Book in Studio before publishing.
-          </p>
         </section>
       ) : null}
-      {writing || state.kind === 'failed' ? (
-        <p role="status">{`${state.completed} of ${state.total} chapters added`}</p>
-      ) : null}
+      {writing || state.kind === 'failed' ? <p role="status">{copy.progress(state.completed, state.total)}</p> : null}
       {state.kind === 'failed' ? (
         <div className="studio-stack">
-          <p role="alert">{state.error.message}</p>
+          <p role="alert">
+            {state.error.kind === 'uncertain'
+              ? copy.uncertain
+              : state.error.kind === 'stale'
+                ? copy.stale
+                : state.error.kind === 'unavailable'
+                  ? copy.unavailable
+                  : copy.rejected}
+          </p>
           {state.recovery === 'retry' ? (
             <Button variant="outline" onClick={() => void writer.retry()}>
-              Retry import
+              {copy.retry}
             </Button>
           ) : null}
           {state.recovery === 'refresh' ? (
             <Button variant="outline" onClick={() => void writer.continueAtCurrentHead()}>
-              Continue from current draft
+              {copy.resume}
             </Button>
           ) : null}
         </div>
       ) : null}
       {state.kind === 'ready' ? (
         <p role="status">
-          {`${state.completed} of ${state.total} chapters added to the private Book. `}
+          {copy.complete(state.completed, state.total)}{' '}
           <a className="studio-skip" href={returnHref}>
-            Review the Book draft
+            {copy.review}
           </a>
         </p>
       ) : null}
@@ -391,13 +398,13 @@ function ImportReview({
   );
 }
 
-function ImportNotices({ notices }: { notices: readonly HostedImportNotice[] }) {
+function ImportNotices({ notices, locale }: { locale: Locale; notices: readonly HostedImportNotice[] }) {
   if (!notices.length) return null;
   return (
     <ul className="list-disc pl-5">
       {notices.map((notice) => (
         <li key={JSON.stringify(notice)}>
-          {noticeLabels[notice.kind]} <span className="break-all">{notice.value}</span>
+          {hostedImportCopy[locale][notice.kind]} <span className="break-all">{notice.value}</span>
         </li>
       ))}
     </ul>

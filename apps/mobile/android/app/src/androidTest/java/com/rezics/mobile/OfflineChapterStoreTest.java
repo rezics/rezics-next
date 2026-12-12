@@ -12,6 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.List;
@@ -60,6 +61,60 @@ public final class OfflineChapterStoreTest {
         resumed.remove(original.chapter());
         assertNull(store.readLastHref());
         assertNull(store.read(original.chapter()));
+    }
+
+    @Test
+    public void restoresManuscriptAndPostIndependentlyEvenWithIdenticalBodyIds() throws Exception {
+        Fixture original = manuscript();
+        Fixture reused = fixture(2);
+        String viewer = id(40);
+        store.write(original.chapter(), original.manifest());
+        OfflineChapterStore.LocalPosition position = store.writePosition(
+            original.chapter(), viewer, new JSONObject().put("blockId", "first-passage").put("offset", 4)
+        );
+        assertNull(store.read(reused.chapter()));
+        assertThrows(IllegalArgumentException.class, () -> store.write(original.chapter(), reused.manifest()));
+        assertThrows(IllegalArgumentException.class, () -> store.write(reused.chapter(), original.manifest()));
+        store.write(reused.chapter(), reused.manifest());
+
+        OfflineChapterStore resumed = new OfflineChapterStore(testDirectory, ORIGIN);
+        assertEquals(2, resumed.list().size());
+        assertEquals(position, resumed.readPosition(original.chapter(), viewer));
+        assertNull(resumed.readPosition(original.chapter(), id(41)));
+        assertNull(resumed.readPosition(reused.chapter(), viewer));
+        assertNull(new OfflineChapterStore(testDirectory, "https://another.test").readLastHref());
+        resumed.remove(reused.chapter());
+        assertEquals(original.chapter().href(), resumed.readLastHref());
+        assertEquals(original.manifest().toString(), resumed.read(original.chapter()).toString());
+    }
+
+    @Test
+    public void refusesWrongCatalogueLanguageAndBytesBeforeReplacingOrReopening() throws Exception {
+        Fixture original = manuscript();
+        store.write(original.chapter(), original.manifest());
+        for (String key : new String[] { "catalogueId", "documentId", "revisionId", "sha256", "postId", "threadId" }) {
+            JSONObject replacement = manuscript().manifest();
+            JSONObject target = replacement.getJSONObject("resolution").getJSONObject("occurrence").getJSONObject("target");
+            target.put(key, key.equals("sha256") ? "0".repeat(64) : id(99));
+            assertThrows(IllegalArgumentException.class, () -> store.write(original.chapter(), replacement));
+        }
+        JSONObject wrongLanguage = manuscript().manifest();
+        wrongLanguage.getJSONObject("resolution").getJSONObject("occurrence").put("selectedLanguage", "fr");
+        assertThrows(IllegalArgumentException.class, () -> store.write(original.chapter(), wrongLanguage));
+        JSONObject corrupt = manuscript().manifest();
+        corrupt.getJSONObject("resolution").getJSONObject("document").put("canonicalBytes", "YQ==");
+        assertThrows(IllegalArgumentException.class, () -> store.write(original.chapter(), corrupt));
+        assertEquals(original.manifest().toString(), store.read(original.chapter()).toString());
+
+        File file = new File(testDirectory, "offline-chapter.json");
+        JSONObject record = new JSONObject().put("origin", ORIGIN).put("href", original.chapter().href());
+        for (JSONObject invalid : new JSONObject[] { corrupt, fixture(2).manifest(), wrongLanguage }) {
+            Files.write(file.toPath(), record.put("manifest", invalid).toString().getBytes(StandardCharsets.UTF_8));
+            OfflineChapterStore reopened = new OfflineChapterStore(testDirectory, ORIGIN);
+            assertNull(reopened.readLastHref());
+            assertNull(reopened.read(original.chapter()));
+            assertTrue(reopened.list().isEmpty());
+        }
     }
 
     @Test
@@ -180,18 +235,30 @@ public final class OfflineChapterStoreTest {
     private static Fixture fixture(
         int release, int occurrenceId, String publicationTitle, String chapterTitle, String text
     ) throws Exception {
+        return fixture(release, occurrenceId, publicationTitle, chapterTitle, text, false);
+    }
+
+    private static Fixture manuscript() throws Exception {
+        return fixture(2, 4, "Headland", "The first boat", TEXT, true);
+    }
+
+    private static Fixture fixture(
+        int release, int occurrenceId, String publicationTitle, String chapterTitle, String text, boolean manuscript
+    ) throws Exception {
         byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
         String hash = hex(MessageDigest.getInstance("SHA-256").digest(bytes));
-        String post = id(occurrenceId + 3);
+        String bodyId = id(occurrenceId + 3);
         String revision = id(occurrenceId + 4);
         String href = "/en/books/" + id(1) + "/read?view=chapter&release=" + id(release) + "&occurrence="
-            + id(occurrenceId) + "&bodyPost=" + post + "&bodyRevision=" + revision + "&bodySha256=" + hash
+            + id(occurrenceId) + (manuscript ? "&bodyDocument=" : "&bodyPost=") + bodyId
+            + "&bodyRevision=" + revision + "&bodySha256=" + hash
             + "&bodyLanguage=en";
         OfflineChapterStore.Chapter chapter = OfflineChapterStore.parseHref(ORIGIN, href);
         assertNotNull(chapter);
 
-        JSONObject target = new JSONObject().put("threadId", id(6)).put("postId", post)
-            .put("revisionId", revision).put("sha256", hash);
+        JSONObject target = new JSONObject().put("revisionId", revision).put("sha256", hash);
+        if (manuscript) target.put("catalogueId", id(1)).put("documentId", bodyId);
+        else target.put("threadId", id(6)).put("postId", bodyId);
         JSONObject occurrence = new JSONObject().put("kind", "chapter").put("availability", "available")
             .put("occurrenceId", id(occurrenceId)).put("parentId", JSONObject.NULL).put("position", 0)
             .put("title", chapterTitle).put("selectedLanguage", "en").put("target", target);

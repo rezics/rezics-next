@@ -6,6 +6,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ExactVersionDetails } from './revisions';
 import { bookTocRows } from './book-toc';
+import { bookDocumentCopy } from './book-document-copy';
 import { BookPublicationSelection } from './book-publication-selection';
 import type { StudioController, StudioState } from './controller';
 import {
@@ -65,6 +66,7 @@ export function StudioPublication({
   const blocked = Boolean(state.busy) || unresolved;
   const unsaved = selected?.dirty || selected?.snapshotPending || selected?.invalid || selected?.uploading;
   const book = Boolean(state.structure);
+  const privateOpening = controller.input.profile.kind === 'book' && controller.input.profile.manuscript === 'draft';
   let hasTarget = false;
   try {
     hasTarget = Boolean(controller.publicationTarget());
@@ -94,6 +96,7 @@ export function StudioPublication({
         {book ? m.studio_release_book_help({}, options) : m.studio_release_article_help({}, options)}
       </p>
       {!controller.input.canPublish ? <p>{m.studio_release_unavailable({}, options)}</p> : null}
+      {privateOpening ? <p className="studio-help">{bookDocumentCopy[locale].opening}</p> : null}
       {book ? <BookPublicationSelection controller={controller} state={state} /> : null}
       {unsaved ? <p>{m.studio_release_save_first({}, options)}</p> : null}
       {book && !hasTarget ? <p>{m.studio_release_select_chapters({}, options)}</p> : null}
@@ -146,12 +149,19 @@ export function StudioPublication({
           ) : null}
           <ol className="studio-review-entries">
             {review.entries.map((entry) => (
-              <li key={entry.occurrenceId ?? entry.document.postId}>
+              <li
+                key={
+                  entry.occurrenceId ?? ('postId' in entry.document ? entry.document.postId : entry.document.documentId)
+                }
+              >
                 <strong>{entry.title}</strong>
                 <ExactVersionDetails exact={entry.document} />
               </li>
             ))}
           </ol>
+          {review.entries.some(({ document }) => 'documentId' in document) ? (
+            <p>{bookDocumentCopy[locale].release}</p>
+          ) : null}
           {review.notices.map((notice, index) => (
             <p key={index}>{notice}</p>
           ))}
@@ -201,7 +211,7 @@ export function StudioPublication({
         type="button"
         className="h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
         variant={review ? 'outline' : 'default'}
-        disabled={blocked || !hasTarget || Boolean(unsaved) || !controller.input.canPublish}
+        disabled={blocked || privateOpening || !hasTarget || Boolean(unsaved) || !controller.input.canPublish}
         onClick={() => void controller.reviewPublication()}
       >
         {review ? m.studio_release_refresh({}, options) : m.studio_release_review({}, options)}
@@ -249,7 +259,12 @@ export function StudioPublication({
                   <NativeDisclosureSummary>{m.studio_release_included({}, options)}</NativeDisclosureSummary>
                   <ol>
                     {publication.entries.map((entry) => (
-                      <li key={entry.occurrenceId ?? entry.document.postId}>
+                      <li
+                        key={
+                          entry.occurrenceId ??
+                          ('postId' in entry.document ? entry.document.postId : entry.document.documentId)
+                        }
+                      >
                         {entry.title}
                         <ExactVersionDetails exact={entry.document} />
                       </li>

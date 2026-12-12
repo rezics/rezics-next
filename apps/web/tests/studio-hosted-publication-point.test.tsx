@@ -2,9 +2,11 @@ import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { fromPlainText } from '@rezics/document';
 import { createKernelClient } from '@rezics/client';
+import type { ManuscriptNative, ManuscriptView } from '../src/studio/manuscript-contract';
 import type { StudioResult, StudioRevision } from '../src/studio/contract';
 import type {
   HostedOwnedBook,
+  HostedTarget,
   HostedOutlineWindowRequest,
   HostedOutlineWindowPage,
   HostedPublicationPointRequest,
@@ -19,6 +21,7 @@ const { getByRole, queryByRole } = await import('@testing-library/dom');
 const { HostedPublicationPointVisit, publicationPointReady } = await import('../src/studio/hosted-publication-point');
 const { HostedPublicationPointView } = await import('../src/studio/hosted-publication-point-view');
 const { HostedDraftPointVisit, draftPointReady } = await import('../src/studio/hosted-draft-points');
+const { HostedDraftPointView } = await import('../src/studio/hosted-draft-point-view');
 const { HostedDraftPicker } = await import('../src/studio/hosted-draft-picker');
 const { createHostedBookNative, hostedFailure } = await import('../src/studio/hosted-native');
 const { HostedReleaseReaderLinkProjection } = await import('../src/studio/hosted-release-reader-link');
@@ -54,7 +57,11 @@ const replacement = {
   target: { ...target, revisionId: id(14), sha256: 'b'.repeat(64) },
 };
 const receipt = { catalogueId: id(1), revisionId: id(9) };
-function fixture() {
+// Deliberately use the same raw ID, revision and digest as the Post in this mixed Book.
+const pin = { catalogueId: id(1), documentId: target.postId, revisionId: target.revisionId, sha256: target.sha256 };
+const original = { ...chapter, occurrenceId: id(35), parentId: null, title: 'Original chapter', target: pin };
+const previous = { ...pin, revisionId: id(36), sha256: 'c'.repeat(64) };
+function fixture(mixed?: { draft?: HostedTarget; released?: HostedTarget }) {
   let observation: HistoricalReaderObservation = {
     sourceId: 'session',
     generation: 1,
@@ -89,6 +96,21 @@ function fixture() {
       createdAt: '2026-11-13T09:00:00Z',
     },
   };
+  if (mixed) {
+    owner = {
+      ...owner,
+      item: {
+        catalogueId: id(1),
+        threadId: null,
+        documentRevisionId: id(3),
+        title: 'Mixed book',
+        visibility: 'published',
+        headRevisionId: id(4),
+        publicationId: id(5),
+        createdAt: '2026-11-13T09:00:00Z',
+      },
+    };
+  }
   const revision: StudioRevision = {
     exact: target,
     title: 'Later Post title',
@@ -111,8 +133,14 @@ function fixture() {
           items: cursor
             ? []
             : metadata.kind === 'structure'
-              ? [part, chapter]
-              : [publicPart, before, ancestorBefore, replacement],
+              ? [part, chapter, ...(mixed ? [{ ...original, target: mixed.draft ?? pin }] : [])]
+              : [
+                  publicPart,
+                  before,
+                  ancestorBefore,
+                  replacement,
+                  ...(mixed ? [{ ...original, target: mixed.released ?? previous }] : []),
+                ],
           nextCursor: cursor ? null : 'opaque+/=next',
         }),
     ),
@@ -120,6 +148,18 @@ function fixture() {
       ok(receipt),
     ),
   };
+  const document: ManuscriptView = {
+    ...pin,
+    body: fromPlainText('Original saved bytes.', 'blocks'),
+    title: 'Internal working title',
+    headRevisionId: id(37),
+    authorId: owner.viewer.accountId,
+    visibility: 'draft',
+    subjectIds: [],
+    licence: 'CC BY',
+  };
+  const readDocument = mock(async (..._args: Parameters<ManuscriptNative['readDocument']>) => ok(document));
+  const consent = mock(async () => hostedFailure('denied', 'Unused'));
   const readVersion = mock(async () => ok(revision));
   const admit = mock(async () => true);
   const visit = new HostedPublicationPointVisit({
@@ -129,6 +169,7 @@ function fixture() {
     csrfToken: 'original-csrf',
     native,
     readVersion,
+    ...(mixed ? { manuscripts: { readDocument }, consent } : {}),
     admit,
   });
   const state = () => {
@@ -143,6 +184,9 @@ function fixture() {
     source,
     owner,
     revision,
+    readDocument,
+    manuscript: document,
+    consent,
     readVersion,
     admit,
     changeOwner: (head: string, publication: string) => {
@@ -387,7 +431,7 @@ test('draft update preserves kind and Post, pins exact title/target, and invalid
 });
 
 test('generated point transports POST receipt-only commands and metadata never drain outline pages', async () => {
-  const calls: { url: URL; init?: RequestInit }[] = [];
+  const calls: { url: URL; init: RequestInit | undefined }[] = [];
   const native = createHostedBookNative(
     createKernelClient('https://kernel.invalid', {
       fetch: (async (input: string | URL | Request, init?: RequestInit) => {
@@ -489,4 +533,183 @@ test('clearing a reader-link confirmation fences a late anonymous response in th
   await pending;
   expect(projection.snapshot()).toBeNull();
   f.visit.dispose();
+});
+
+test('mixed outline routes consent only to the reviewed Post and publishes the exact manuscript pin', async () => {
+  const f = fixture({});
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  try {
+    await prepare(f);
+    await act(async () => root.render(<HostedPublicationPointView visit={f.visit} locale="en" />));
+    expect(getByRole(host, 'button', { name: 'Permit this version for this Book' })).toBeDefined();
+    expect(f.readDocument).not.toHaveBeenCalled();
+    await act(async () => {
+      f.visit.cancelReview();
+      f.visit.observeDraft(original.occurrenceId);
+      f.visit.root();
+      await f.visit.readVersion();
+      f.visit.review();
+      await f.visit.sourceConsent!.issue();
+    });
+    expect(f.visit.admitsPost(target.postId)).toBe(false);
+    expect(f.readVersion).toHaveBeenCalledTimes(1);
+    expect(f.consent).not.toHaveBeenCalled();
+    expect(f.readDocument.mock.calls[0]![0]).toEqual({
+      expectedViewer: f.owner.viewer,
+      locale: 'en',
+      catalogueId: pin.catalogueId,
+      documentId: pin.documentId,
+      revisionId: pin.revisionId,
+    });
+    expect(f.state().intent?.request).toMatchObject({ kind: 'publish', body: { target: pin } });
+    expect(host.textContent).toContain('Original saved bytes.');
+    expect(host.textContent).not.toContain('Internal working title');
+    expect(host.textContent).toContain('A newer draft exists');
+    expect(host.textContent).toContain('Confirming makes this exact chapter version public');
+    expect(host.textContent).toContain('CC BY');
+    expect(host.textContent).not.toContain('Permission for this saved version');
+    await act(async () => {
+      f.visit.cancelReview();
+      f.visit.observePublic(original.occurrenceId, 'replacement');
+      f.visit.review();
+      await f.visit.submit();
+    });
+    const [request, , csrf] = f.native.writePublicationPoint.mock.calls[0]!;
+    expect(request.kind).toBe('replace');
+    expect(request.expectedViewer).toEqual(f.owner.viewer);
+    expect(request.body).toEqual({
+      expectedRevisionId: id(4),
+      expectedPublicationId: id(5),
+      occurrenceId: original.occurrenceId,
+      target: pin,
+    });
+    expect(csrf).toBe('original-csrf');
+    expect(f.consent).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    f.visit.dispose();
+  }
+});
+
+test('replacement rejects another document, Book or Post even with the same occurrence', async () => {
+  for (const released of [target, { ...previous, documentId: id(99) }, { ...previous, catalogueId: id(99) }]) {
+    const f = fixture({ released });
+    await f.visit.refresh();
+    f.visit.observeDraft(original.occurrenceId);
+    f.visit.observePublic(original.occurrenceId, 'replacement');
+    await f.visit.readVersion();
+    f.visit.review();
+    expect(f.state().intent).toBeNull();
+    expect(f.readVersion).not.toHaveBeenCalled();
+    f.visit.dispose();
+  }
+});
+
+test('invalid chapter addresses and mismatched exact manuscript reads withhold bytes and block review', async () => {
+  for (const draft of [
+    { ...pin, catalogueId: id(99) },
+    { ...pin, documentId: pin.catalogueId },
+  ]) {
+    const f = fixture({ draft });
+    await f.visit.refresh();
+    f.visit.observeDraft(original.occurrenceId);
+    await f.visit.readVersion();
+    f.visit.review();
+    expect(f.readDocument).not.toHaveBeenCalled();
+    expect(f.readVersion).not.toHaveBeenCalled();
+    expect(f.state()).toMatchObject({ version: null, intent: null });
+    f.visit.dispose();
+  }
+  const f = fixture({});
+  await f.visit.refresh();
+  f.visit.observeDraft(original.occurrenceId);
+  for (const change of [
+    { authorId: id(99) },
+    { documentId: id(99) },
+    { catalogueId: id(99) },
+    { revisionId: id(37) },
+    { sha256: 'b'.repeat(64) },
+  ]) {
+    f.readDocument.mockImplementationOnce(async () => ok({ ...f.manuscript, ...change }));
+    await f.visit.readVersion();
+    f.visit.review();
+    expect(f.state()).toMatchObject({ phase: 'rejected', version: null, intent: null });
+    expect(f.visit.sourceConsent!.snapshot().kind).toBe('inactive');
+  }
+  f.visit.dispose();
+});
+
+test('original outline title review preserves the pin, suppresses the Post picker and retires stale choices on repin', async () => {
+  const f = fixture({});
+  const post = mock(async () => hostedFailure('unavailable', 'Unused'));
+  const picker = new HostedDraftPicker({
+    viewer: f.owner.viewer,
+    source: f.source,
+    locale: 'en',
+    isCurrent: () => true,
+    reader: { list: async () => 'unavailable', resume: async () => 'unavailable' },
+    readDocument: post,
+  });
+  const write = mock(async () => hostedFailure('stale', 'Changed'));
+  const visit = new HostedDraftPointVisit({
+    owner: f.owner,
+    source: f.source,
+    locale: 'en',
+    csrfToken: 'csrf',
+    picker,
+    native: { ...f.native, writeDraftPoint: write },
+    manuscripts: { readDocument: f.readDocument },
+    readVersion: post,
+    readTarget: post,
+    readDraft: post,
+  });
+  const active = () => {
+    const state = visit.snapshot();
+    if (state.kind !== 'active') throw new Error('Expected active draft');
+    return state;
+  };
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  try {
+    await active().outline.load();
+    expect(visit.chapterForEditor(original.occurrenceId)?.item.target).toEqual(pin);
+    visit.observe(original.occurrenceId, 'update');
+    await visit.readCurrentDraft();
+    await visit.readUpdateVersion();
+    visit.setTitle('Public chapter title');
+    await visit.review();
+    expect(active().intent?.request).toMatchObject({
+      kind: 'update',
+      body: { occurrenceId: original.occurrenceId, target: pin, title: 'Public chapter title' },
+    });
+    await act(async () => root.render(<HostedDraftPointView visit={visit} locale="en" />));
+    expect(host.textContent).toContain('Original saved bytes.');
+    expect(host.textContent).not.toContain('Open a saved account draft');
+    expect(host.textContent).not.toContain('Use the current saved draft');
+    expect(post).not.toHaveBeenCalled();
+    await act(async () => {
+      await visit.submit();
+      await visit.refreshHead();
+      visit.observe(original.occurrenceId, 'update');
+      await visit.review();
+    });
+    expect(active().intent).toBeNull();
+    expect(active().choice.manuscript).toBeNull();
+    await act(async () => visit.readUpdateVersion());
+    expect(draftPointReady(active())).toBe(true);
+    f.native.readOwn.mockImplementationOnce(async () => hostedFailure('denied', 'Unavailable'));
+    await act(async () => visit.refresh());
+    expect(active()).toMatchObject({ phase: 'next-edit', intent: null, choice: { manuscript: null, update: null } });
+    f.changeOwner(id(38), id(5));
+    await act(async () => visit.nextEdit());
+    expect(active()).toMatchObject({ phase: 'idle', head: id(38) });
+    expect(write).toHaveBeenCalledTimes(1);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    visit.dispose();
+    f.visit.dispose();
+  }
 });

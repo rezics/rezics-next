@@ -5,7 +5,8 @@ import type { Locale } from '../paraglide/runtime.js';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import type { StudioFailure, StudioPort, StudioSelection } from './contract';
-import type { HostedOwnedBook } from './hosted-contract';
+import { ManuscriptChapterEditor } from './manuscript-workspace';
+import type { HostedOwnedBook, HostedPostTarget } from './hosted-contract';
 import type { EditableHostedChapter, HostedDraftPointVisit } from './hosted-draft-points';
 import { createPostDocumentPort } from './post-document-port';
 import { StudioWorkspace } from './workspace';
@@ -28,11 +29,13 @@ type HostedChapterStudioProps = {
   narrataChoices?: NarrataChoiceBinding | undefined;
 };
 
-/** One observed occurrence authorizes asking the existing private Post port for one chapter head. */
+/** An observed chapter opens only its own source editor. */
 export function HostedChapterStudio(props: HostedChapterStudioProps) {
+  const target = props.chapter.item.target;
+  if ('documentId' in target) return <ManuscriptChapterEditor {...props} />;
   return (
     <AuthoringDepartureBoundary sessionBound={false} navigationMessages={workbenchCopy[props.locale].departure}>
-      <HostedChapterStudioVisit {...props} />
+      <HostedChapterStudioVisit {...props} target={target} />
     </AuthoringDepartureBoundary>
   );
 }
@@ -46,13 +49,13 @@ function HostedChapterStudioVisit({
   locale,
   onBack,
   narrataChoices,
-}: HostedChapterStudioProps) {
+  target,
+}: HostedChapterStudioProps & { target: HostedPostTarget }) {
   const [read, setRead] = useState<ChapterRead>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const back = useRef<HTMLButtonElement>(null);
   const state = useSyncExternalStore(outline.subscribe, outline.snapshot, outline.snapshot);
   const catalogueId = owner.item.catalogueId;
-  const target = chapter.item.target;
   const departure = useAuthoringDeparture(
     false,
     false,

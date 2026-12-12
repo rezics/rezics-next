@@ -21,7 +21,7 @@ import {
   lockAndComparePublicationAuthorityHomes,
 } from '../../src/database/publication-authority.ts';
 import { issueRevisionDisclosure, revokeRevisionDisclosure } from '../../src/content/revision-disclosure.ts';
-import type { HostedChapterTarget, HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
+import type { HostedPostTarget, HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { seedGovernanceAuthority } from './support/disclosure-fixtures.ts';
@@ -226,7 +226,7 @@ async function publicationId(catalogueId: string): Promise<string | null> {
   return result.rows[0]?.publication_id ?? null;
 }
 
-async function changeTargetVisibility(target: HostedChapterTarget, visibility: 'draft' | 'published' | 'taken_down') {
+async function changeTargetVisibility(target: HostedPostTarget, visibility: 'draft' | 'published' | 'taken_down') {
   await secondPool.query(
     `UPDATE content.post SET visibility=$3,security_revision=security_revision+1
      WHERE route=$1 AND thread_id=$2 AND post_id=$4`,
@@ -234,12 +234,15 @@ async function changeTargetVisibility(target: HostedChapterTarget, visibility: '
   );
 }
 
-async function changeBoardVisibility(boardId: string, visibility: 'published' | 'protected') {
-  await secondPool.query(
-    `UPDATE content.board SET visibility=$3,security_revision=security_revision+1
-     WHERE route=$1 AND board_id=$2`,
-    [routeOf(boardId), boardId, visibility],
+async function sourcePolicyId(target: HostedPostTarget) {
+  const {
+    rows: [policy],
+  } = await secondPool.query<{ board_id: string }>(
+    'SELECT board_id FROM content.thread WHERE (route,thread_id)=($1,$2)',
+    [routeOf(target.threadId), target.threadId],
   );
+  if (!policy) throw new Error('The source Thread has no publication policy');
+  return policy.board_id;
 }
 
 async function expectAuthorityBump(home: number, mutate: (client: PoolClient) => Promise<void>) {
@@ -272,7 +275,7 @@ async function publicationAuthorityEpoch(home: number): Promise<bigint> {
   return BigInt(epoch);
 }
 
-async function postSecurityRevision(target: HostedChapterTarget): Promise<bigint> {
+async function postSecurityRevision(target: HostedPostTarget): Promise<bigint> {
   const result = await secondPool.query<{ security_revision: string }>(
     `SELECT security_revision::text FROM content.post WHERE route=$1 AND post_id=$2`,
     [routeOf(target.postId), target.postId],
@@ -282,7 +285,7 @@ async function postSecurityRevision(target: HostedChapterTarget): Promise<bigint
   return BigInt(revision);
 }
 
-async function activeRevisionRestrictionCount(target: HostedChapterTarget): Promise<number> {
+async function activeRevisionRestrictionCount(target: HostedPostTarget): Promise<number> {
   const result = await secondPool.query<{ count: number }>(
     `SELECT count(*)::integer AS count FROM content.post_revision_restriction
      WHERE route=$1 AND revision_id=$2 AND lifted_at IS NULL`,
@@ -291,7 +294,7 @@ async function activeRevisionRestrictionCount(target: HostedChapterTarget): Prom
   return result.rows[0]!.count;
 }
 
-async function restrictRevision(target: HostedChapterTarget, mode: 'public' | 'hard', context = commandContext()) {
+async function restrictRevision(target: HostedPostTarget, mode: 'public' | 'hard', context = commandContext()) {
   const deps = dependencies(f.native.pool);
   return nativeRequest(f.native.system.actors.moderator, deps.pool, context, (actor, request) =>
     restrictPostRevision(
@@ -303,7 +306,7 @@ async function restrictRevision(target: HostedChapterTarget, mode: 'public' | 'h
   );
 }
 
-async function reverseLatestRevisionRestriction(target: HostedChapterTarget) {
+async function reverseLatestRevisionRestriction(target: HostedPostTarget) {
   const decision = (
     await secondPool.query<{ decision_id: string }>(
       `SELECT decision_id FROM content.moderation_decision
@@ -462,7 +465,12 @@ test('21-target authority restarts after cross-home consent revoke and activates
   expect(current.value.candidateGenerationId).toBe(originalGenerationId);
   expect(current.value.checkedTargetCount).toBe('22');
 
-  await changeBoardVisibility(f.native.board.id, 'protected');
+  const policyId = await sourcePolicyId(victim);
+  const changed = await secondPool.query(
+    'UPDATE content.publication_policy SET security_revision=security_revision+1 WHERE route=$1 AND board_id=$2',
+    [routeOf(policyId), policyId],
+  );
+  expect(changed.rowCount).toBe(1);
   const beforeContainerRestartEvents = await activationEventCounts(catalogueId);
   const staleContainer = await activateCandidate(activationDeps, f.native.author, catalogueId, candidate.stageId);
   expect(staleContainer.value).toMatchObject({ state: 'restart', restartRequired: true });
@@ -472,7 +480,6 @@ test('21-target authority restarts after cross-home consent revoke and activates
     progress: beforeContainerRestartEvents.progress + 1,
   });
   expect(await publicationId(catalogueId)).toBe(releaseA.revisionId);
-  await changeBoardVisibility(f.native.board.id, 'published');
   current = await advanceActivation(activationDeps, f.native.author, catalogueId, candidate.stageId);
   expect(current.value).toMatchObject({ state: 'checking', checkedTargetCount: '20', totalTargetCount: '22' });
   current = await advanceActivation(activationDeps, f.native.author, catalogueId, candidate.stageId);
@@ -940,19 +947,13 @@ test('source, container, earliest erasure, and community lifecycle invalidators 
     );
   });
 
-  const {
-    rows: [policy],
-  } = await f.native.pool.query<{ board_id: string }>(
-    'SELECT board_id FROM content.thread WHERE (route,thread_id)=($1,$2)',
-    [routeOf(source.threadId), source.threadId],
-  );
-  expect(policy).toBeDefined();
-  const policyRoute = routeOf(policy!.board_id)!;
+  const policyId = await sourcePolicyId(source);
+  const policyRoute = routeOf(policyId)!;
   await expectAuthorityBump(partitionOf(policyRoute), async (client) => {
     await client.query(
       `UPDATE content.publication_policy SET security_revision=security_revision+1
        WHERE route=$1 AND board_id=$2`,
-      [policyRoute, policy!.board_id],
+      [policyRoute, policyId],
     );
   });
 

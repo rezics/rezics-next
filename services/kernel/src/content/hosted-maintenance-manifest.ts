@@ -1,5 +1,6 @@
 /** Read-only input for one-time development maintenance. The public application reads ordered selections. */
 import type { AccessClient } from '../request/access.ts';
+import { hostedStoredTarget } from './hosted-version-target.ts';
 import { routeOf } from '../route/route.ts';
 import {
   HOSTED_PLACEMENT_LIMIT,
@@ -19,20 +20,19 @@ export type HostedPlacementRow = {
   position: number;
   ordinal: number;
   title: string | null;
-  kind: 'part' | 'chapter';
   thread_id: string | null;
   post_id: string | null;
   target_revision_id: string | null;
   sha256: string | null;
-};
+} & ({ kind: 'part'; document_id?: null } | { kind: 'chapter'; document_id: string | null });
 export const HOSTED_PLACEMENT_SELECT = `
-  SELECT p.occurrence_id,p.parent_id,p.position,p.ordinal,p.title,o.kind,o.thread_id,o.post_id,
+  SELECT p.occurrence_id,p.parent_id,p.position,p.ordinal,p.title,o.kind,o.thread_id,o.post_id,o.document_id,
     p.target_revision_id,encode(p.body_sha256,'hex') AS sha256
   FROM content.hosted_placement p
   JOIN content.hosted_occurrence o USING (route,catalogue_id,occurrence_id)
   WHERE p.route=$1 AND p.catalogue_id=$2 AND p.revision_id=$3`;
 
-export function hostedPlacement(row: HostedPlacementRow): OrderedHostedPlacement {
+export function hostedPlacement(catalogueId: string, row: HostedPlacementRow): OrderedHostedPlacement {
   // Terminal payload tombstones must never become editable placements or labels.
   if (row.title === null) throw new Error('Redacted hosted placement is unavailable');
   const base = {
@@ -42,19 +42,18 @@ export function hostedPlacement(row: HostedPlacementRow): OrderedHostedPlacement
     ordinal: row.ordinal,
     title: row.title,
   };
-  if (row.kind === 'part') return { ...base, kind: 'part' };
-  if (!row.thread_id || !row.post_id || !row.target_revision_id || !row.sha256)
-    throw new Error('Invalid hosted chapter binding');
-  return {
-    ...base,
-    kind: 'chapter',
-    target: {
-      threadId: row.thread_id,
-      postId: row.post_id,
-      revisionId: row.target_revision_id,
-      sha256: row.sha256,
-    },
-  };
+  if (row.kind === 'part') {
+    if (
+      row.thread_id !== null ||
+      row.post_id !== null ||
+      row.document_id != null ||
+      row.target_revision_id !== null ||
+      row.sha256 !== null
+    )
+      throw new InvalidHostedStructureError('Unexpected chapter binding on a part');
+    return { ...base, kind: 'part' };
+  }
+  return { ...base, kind: 'chapter', target: hostedStoredTarget(catalogueId, row) };
 }
 /** Append offsets cross the PostgreSQL bigint boundary as decimal text. Do not
  * decode them through pg's number parser: rounding there loses exact old links.
@@ -65,13 +64,18 @@ type HostedAppendReadRow = {
   title: string | null;
   thread_id: string | null;
   post_id: string | null;
+  document_id: string | null;
   target_revision_id: string;
   sha256: string;
 };
 
-function appendedPlacement(row: HostedAppendReadRow, descriptor: HostedAppendDescriptor): OrderedHostedPlacement {
+function appendedPlacement(
+  catalogueId: string,
+  row: HostedAppendReadRow,
+  descriptor: HostedAppendDescriptor,
+): OrderedHostedPlacement {
   const offset = BigInt(row.append_offset);
-  return hostedPlacement({
+  return hostedPlacement(catalogueId, {
     ...row,
     parent_id: null,
     kind: 'chapter',
@@ -98,7 +102,7 @@ export async function hostedReadPlacement(
       occurrenceId,
     ])
   ).rows[0];
-  if (row) return hostedPlacement(row);
+  if (row) return hostedPlacement(id, row);
   if (!descriptor || descriptor.highWater < 0n) return null;
   const appended = await appendExact.run(client, {
     route: routeOf(id)!,
@@ -107,7 +111,7 @@ export async function hostedReadPlacement(
     occurrence_id: occurrenceId,
     high_water: descriptor.highWater.toString(),
   });
-  return appended ? appendedPlacement(appended, descriptor) : null;
+  return appended ? appendedPlacement(id, appended, descriptor) : null;
 }
 
 export type HostedPlacementPageQuery = Readonly<{
@@ -144,7 +148,7 @@ async function hostedBasePage(
     `${HOSTED_PLACEMENT_SELECT}${condition} ORDER BY ${order} LIMIT $5`,
     values,
   );
-  return result.rows.map(hostedPlacement);
+  return result.rows.map((row) => hostedPlacement(id, row));
 }
 
 /** There are exactly two non-overlapping address ranges: all base positions
@@ -173,7 +177,7 @@ export async function hostedReadPlacementPage(
   };
   const rows =
     query.mode === 'previous' ? await appendPrevious.run(client, parameters) : await appendNext.run(client, parameters);
-  const append = rows.map((row) => appendedPlacement(row, descriptor));
+  const append = rows.map((row) => appendedPlacement(id, row, descriptor));
   return (query.mode === 'previous' ? [...append, ...base] : [...base, ...append]).slice(0, query.limit);
 }
 
@@ -199,7 +203,7 @@ export async function hostedReleasePlacements(
       [routeOf(id), id, descriptor?.baseRevisionId ?? revisionId, occurrenceIds],
     )
   ).rows;
-  const base = rows.map(hostedPlacement);
+  const base = rows.map((row) => hostedPlacement(id, row));
   if (!descriptor || descriptor.highWater < 0n) return base;
   const appended = await appendRelease.run(client, {
     route: routeOf(id)!,
@@ -208,5 +212,5 @@ export async function hostedReleasePlacements(
     occurrence_ids: [...occurrenceIds],
     high_water: descriptor.highWater.toString(),
   });
-  return [...base, ...appended.map((row) => appendedPlacement(row, descriptor))];
+  return [...base, ...appended.map((row) => appendedPlacement(id, row, descriptor))];
 }

@@ -18,6 +18,7 @@ import { DBOS_SCHEMA, WORK_APPLICATION, createWorkClient, type WorkClient } from
 import { WORK_QUEUES } from '../../src/work/queues.ts';
 import type { WorkContext, WorkService } from '../../src/work/registry.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
+import { rateLimitBudgets } from '../../src/access/write-rate-budgets.ts';
 import resourceRoles from '../../src/access/resource-roles.json';
 import {
   assertGrowthAccessPaths,
@@ -36,13 +37,14 @@ const sessionKeys = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(92)
 const accessActions = [...new Set(Object.values(resourceRoles.roles).flat())];
 const ownerScopes = ['realm:manage', 'realm:read', 'realm:ban'];
 const memberScopes = ['realm:join', 'realm:read'];
+const writeBudget = rateLimitBudgets(process.env.KERNEL_WRITE_RATE_OVERRIDES ?? '{}')['new-account'].write;
 const scales = [256, 1024, 4096] as const;
 const bounds = { rows: 'constant', statements: 'constant', blocks: 'logarithmic' } as const;
 const created = '2020-01-01 00:00:00+00';
 const historyStart = Date.UTC(2000, 0, 1);
 
 type Realm = { realmId: string };
-type Person = { accountId: string; bearer: string };
+type Person = { accountId: string; scopes: readonly string[]; bearer: string };
 type CallOptions = { bearer?: string; body?: unknown; key?: string };
 type PopulationMode = 'neighbor' | 'cursor' | 'history';
 
@@ -54,7 +56,6 @@ let serviceStarters: Array<() => WorkService | Promise<WorkService>> = [];
 let removalBarrier: Promise<void> | undefined;
 let kernel: ReturnType<typeof createKernel>;
 let production: ProductionAccess;
-let ownerId: string;
 let owner: Person;
 let realm: Realm;
 let neighbor: Realm;
@@ -125,7 +126,22 @@ async function createPerson(scopes: readonly string[], accountId = newId(route))
      VALUES ($1,$2,'actor','active',$2)`,
     [routeOf(accountId), accountId],
   );
-  return { accountId, bearer: await production.mint(accountId, scopes, 'realm-ban-boundary') };
+  return { accountId, scopes, bearer: await production.mint(accountId, scopes, 'realm-ban-boundary') };
+}
+
+// Even GET /bans spends a write unit before authorization. Pace the same fresh account between
+// samples, outside the measured request. Never retry a measured refusal or reset a counter.
+async function prepareRequests(actor: Person, units: number) {
+  const { rows } = await db.pool.query<{ seconds: number }>(
+    `SELECT ceil(extract(epoch FROM expires_at - statement_timestamp()))::int AS seconds
+       FROM access.write_rate_counter
+      WHERE route = $1 AND account_id = $2 AND family = 'write'
+        AND expires_at > statement_timestamp() AND count > $3`,
+    [routeOf(actor.accountId), actor.accountId, writeBudget.maximum - units],
+  );
+  if (rows[0]) await Bun.sleep(rows[0].seconds * 1000);
+  // Several windows can outlast a fixture bearer. Keep the actor, client and scope ceiling fixed.
+  actor.bearer = await production.mint(actor.accountId, actor.scopes, 'realm-ban-boundary');
 }
 
 async function call(method: string, path: string, options: CallOptions = {}) {
@@ -255,7 +271,7 @@ function banPopulation(name: string, target: Realm, mode: PopulationMode): Popul
               account_id: historyKey,
               valid: `[${new Date(start).toISOString()},${new Date(start + 1000).toISOString()})`,
               reason: 'Retained history',
-              actor: ownerId,
+              actor: owner.accountId,
               transaction_id: newId(targetRoute),
             },
           ],
@@ -270,7 +286,7 @@ function banPopulation(name: string, target: Realm, mode: PopulationMode): Popul
             account_id: accountId,
             valid: '[2020-01-01,)',
             reason: 'Unrelated population',
-            actor: ownerId,
+            actor: owner.accountId,
             transaction_id: newId(targetRoute),
           },
         ],
@@ -301,8 +317,9 @@ async function measure(
   name: string,
   population: Population,
   operation: () => Promise<void>,
-  options: { prepare?: () => Promise<void>; warmup?: () => Promise<void> } = {},
+  options: { actor?: Person; units?: number; prepare?: () => Promise<void>; warmup?: () => Promise<void> } = {},
 ): Promise<void> {
+  const pace = () => prepareRequests(options.actor ?? owner, options.units ?? 1);
   const report = await checkGrowth(db, {
     name,
     scales,
@@ -311,8 +328,14 @@ async function measure(
     async grow(_database, scale, previous) {
       await seed(db, population, { from: previous, to: scale });
     },
-    ...(options.prepare === undefined ? {} : { prepare: async () => options.prepare!() }),
-    ...(options.warmup === undefined ? {} : { warmup: async () => options.warmup!() }),
+    async prepare() {
+      await pace();
+      await options.prepare?.();
+    },
+    async warmup() {
+      await pace();
+      await (options.warmup ?? operation)();
+    },
     operation,
   });
   assertReport(report);
@@ -409,17 +432,11 @@ beforeAll(async () => {
     access: production.access,
     writeRate: createWriteRateLimiter({ secret: 'realm-ban-boundaries-write-rate-secret-32' }),
   });
-  ownerId = newId(route);
-  await db.admin.query(
-    `INSERT INTO access.account (route, account_id, kind, state, transaction_id)
-     VALUES ($1,$2,'actor','active',$2)`,
-    [routeOf(ownerId), ownerId],
-  );
-  owner = { accountId: ownerId, bearer: await production.mint(ownerId, ownerScopes, 'realm-ban-boundary') };
+  owner = await createPerson(ownerScopes);
   realm = { realmId: newId(route) };
   neighbor = { realmId: newId(route) };
-  await prepareRealm(realm, ownerId, newId(route));
-  await prepareRealm(neighbor, ownerId, newId(route));
+  await prepareRealm(realm, owner.accountId, newId(route));
+  await prepareRealm(neighbor, owner.accountId, newId(route));
 });
 
 afterAll(async () => {
@@ -451,6 +468,7 @@ test.serial(
     const marker = idAt(route, Date.UTC(2028, 0, 1), 0);
     const first = idAt(route, Date.UTC(2030, 0, 1), 1);
     const second = idAt(route, Date.UTC(2030, 0, 1), 2);
+    await prepareRequests(owner, 4);
     for (const accountId of [marker, first, second]) {
       await createPerson(memberScopes, accountId);
       const result = await call('PUT', `/v1/realms/${realm.realmId}/bans/${accountId}`, {
@@ -498,7 +516,10 @@ test.serial(
       ['population', neighbor, 'neighbor'],
       ['history', realm, 'history'],
     ] as const) {
-      await measure(`Realm ban denied operations ${axis}`, banPopulation(`ban-denied-${axis}`, target, mode), denied);
+      await measure(`Realm ban denied operations ${axis}`, banPopulation(`ban-denied-${axis}`, target, mode), denied, {
+        actor: outsider,
+        units: 2,
+      });
     }
 
     let pendingMember: Person;
@@ -514,7 +535,7 @@ test.serial(
         `Realm ban pending removal and settlement ${axis}`,
         banPopulation(`ban-removal-${axis}`, target, mode),
         async () => banWhilePending(pendingMember!),
-        { prepare, warmup },
+        { units: 2, prepare, warmup },
       );
     }
   },

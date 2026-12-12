@@ -1,4 +1,4 @@
-import { coverSrc } from '../media/cover-src';
+import { documentImageSrc } from '../media/manuscript';
 import type { DocumentImagePresentation } from './document-media';
 
 export type DocumentImageInspectionMode = 'fit' | 'actual';
@@ -26,5 +26,5 @@ export function selectDocumentImageInspectionVariant(
       largestArea = area;
     }
   }
-  return largest ? { ...largest, src: coverSrc(image.id, largest.format, largest.width) } : null;
+  return largest ? { ...largest, src: documentImageSrc(image, largest) } : null;
 }

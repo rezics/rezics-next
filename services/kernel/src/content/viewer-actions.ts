@@ -4,6 +4,7 @@ import type { AccessClient, ReadDecisions } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import type { AuthoritativeTime } from '../command/command.ts';
+import { manuscriptActionCandidates } from './manuscript-authority.ts';
 import sources from './viewer-actions.sql';
 import containers from './viewer-actions-containers.sql';
 import editions from './viewer-actions-edition.sql';
@@ -213,6 +214,40 @@ function resource(kind: Kind): ViewerActionResource {
   };
 }
 
-export const contentViewerActionResources: ViewerActionResources = new Map(
-  (['thread', 'post', 'edition'] as const).map((kind) => [`content.${kind}`, resource(kind)]),
-);
+// Private editing advice has no public floor. The endpoint checks read and
+// each mounted operation against the same source snapshot and authoritative time.
+const manuscript: ViewerActionResource = {
+  readAction: 'manuscript:read',
+  async read() {
+    throw new Error('Manuscript viewer actions require native preparation');
+  },
+  async prepare({ pool, access, actor, deadline }) {
+    const action = 'manuscript:revise';
+    const decisions = await prepareReadDecisions(access, {
+      actor,
+      actions: new Set([action]),
+      context: { pool, deadline },
+    });
+    return {
+      readAction: 'manuscript:read',
+      async read(client, ids, _at, time) {
+        if (!time) throw new Error('Manuscript viewer actions require the shared read time');
+        const candidates = await manuscriptActionCandidates(client, actor, ids);
+        const owners = await allowed(
+          decisions,
+          client,
+          time,
+          action,
+          'content.manuscript',
+          candidates.map((id) => ({ id, public: false })),
+        );
+        return Object.fromEntries([...owners].map((id) => [id, false]));
+      },
+    };
+  },
+};
+
+export const contentViewerActionResources: ViewerActionResources = new Map<string, ViewerActionResource>([
+  ...(['thread', 'post', 'edition'] as const).map((kind) => [`content.${kind}`, resource(kind)] as const),
+  ['content.manuscript', manuscript],
+]);

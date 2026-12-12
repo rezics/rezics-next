@@ -1,7 +1,7 @@
 import { fromPlainText } from '@rezics/document';
 import type { CloudEvent } from '../../../src/events/log.ts';
 import { createSubjectThreadEffect } from '../../../src/content/subject-thread-index.ts';
-import type { HostedChapterTarget } from '../../../src/content/hosted-chapters-model.ts';
+import type { HostedPostTarget } from '../../../src/content/hosted-chapters-model.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import { postPublicationFixture, type PublicationPost } from './post-publication-fixture.ts';
 import { retainedHostedData } from './hosted-retained-data.ts';
@@ -16,7 +16,7 @@ export async function hostedChaptersFixture() {
     const route = routeOf(catalogue.firstPost.id);
     if (route === null) throw new Error('Hosted fixture catalogue has no route');
 
-    const target = (thread: ThreadPost): HostedChapterTarget => {
+    const target = (thread: ThreadPost): HostedPostTarget => {
       const post = thread.firstPost as PublicationPost & { sha256: string };
       return { threadId: thread.id, postId: post.id, revisionId: post.revisionId, sha256: post.sha256 };
     };
@@ -51,7 +51,7 @@ export async function hostedChaptersFixture() {
         { key },
       );
       if (created.status !== 201) throw new Error(`Hosted discovery Subject creation failed (${created.status})`);
-      const id = created.value.id as string;
+      const id = created.value.subject.id as string;
       if (routeOf(id) !== expectedRoute) throw new Error('Hosted discovery Subject did not use its selected route');
       if (partitionOf(routeOf(id)!) === excludedPartition)
         throw new Error('Hosted discovery Subject did not use its selected partition');

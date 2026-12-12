@@ -1,3 +1,5 @@
+import { manuscriptMediaQuery, type ManuscriptMediaSelection } from '../media/manuscript';
+export type { ManuscriptMediaSelection } from '../media/manuscript';
 import { parseKnowledgeMediaSelection, type KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import type { KernelClient } from '@rezics/client';
 import type { MediaImportRequest } from '@rezics/definitions/media-import';
@@ -9,6 +11,7 @@ export { NativeDocumentImage } from './document-media-image';
 export type DocumentImagePresentation = Readonly<{
   id: string;
   containerId: string;
+  manuscript?: ManuscriptMediaSelection;
   digest: string;
   width: number;
   height: number;
@@ -68,19 +71,22 @@ export async function loadDocumentMedia(
   authorization?: string | null,
   signal?: AbortSignal,
   knowledge?: KnowledgeMediaSelection,
+  manuscript?: ManuscriptMediaSelection,
 ): Promise<DocumentMediaRead> {
   if (ids.length > DOCUMENT_MEDIA_LIMIT || new Set(ids).size !== ids.length || ids.some((value) => !v.is(id, value)))
     return { kind: 'unavailable' };
-  if (knowledge !== undefined && !parseKnowledgeMediaSelection(knowledge)) return { kind: 'unavailable' };
+  if (knowledge !== undefined && (manuscript || !parseKnowledgeMediaSelection(knowledge)))
+    return { kind: 'unavailable' };
   if (!ids.length) return { kind: 'ready', images: new Map() };
   try {
+    if (manuscript) manuscriptMediaQuery(manuscript);
     // The exact declared POST /v1/media/presentations, through the original client's native transport.
     // A client without this producer surface stays unavailable; there is no alternate source or refill.
     const endpoint = member(member(client, 'media'), 'presentations');
     const post = member(endpoint, 'post');
     if (typeof post !== 'function') return { kind: 'unavailable' };
     const result: unknown = await Reflect.apply(post, endpoint, [
-      { ids: [...ids], ...(knowledge ? { knowledge } : {}) },
+      { ids: [...ids], ...(knowledge ? { knowledge } : {}), ...(manuscript ? { manuscript } : {}) },
       {
         ...(authorization ? { headers: { authorization } } : {}),
         fetch: { cache: 'no-store', redirect: 'manual', ...(signal ? { signal } : {}) },
@@ -94,12 +100,13 @@ export async function loadDocumentMedia(
       if (
         !ids.includes(image.id) ||
         images.has(image.id) ||
-        (knowledge !== undefined && image.containerId !== knowledge.documentId)
+        (knowledge !== undefined && image.containerId !== knowledge.documentId) ||
+        (manuscript !== undefined && image.containerId !== manuscript.catalogueId)
       )
         return { kind: 'unavailable' };
       const variants = new Set(image.variants.map((variant) => `${variant.format}:${variant.width}`));
       if (variants.size !== image.variants.length) return { kind: 'unavailable' };
-      images.set(image.id, image);
+      images.set(image.id, manuscript ? { ...image, manuscript } : image);
     }
     return { kind: 'ready', images };
   } catch {
@@ -116,4 +123,25 @@ export function loadKnowledgeDocumentMedia(
   signal?: AbortSignal,
 ): Promise<DocumentMediaRead> {
   return loadDocumentMedia(client, ids, authorization, signal, knowledge);
+}
+
+/** Keep the source pinned through responsive images, retry and inspection. */
+export function loadManuscriptDocumentMedia(
+  client: KernelClient,
+  ids: readonly string[],
+  manuscript: ManuscriptMediaSelection,
+  authorization?: string | null,
+  signal?: AbortSignal,
+): Promise<DocumentMediaRead> {
+  const { catalogueId, documentId, revisionId, sha256, publicationId, occurrenceId, language } = manuscript;
+  const selected = {
+    catalogueId,
+    documentId,
+    revisionId,
+    sha256,
+    ...(publicationId === undefined ? {} : { publicationId }),
+    ...(occurrenceId === undefined ? {} : { occurrenceId }),
+    ...(language === undefined ? {} : { language }),
+  };
+  return loadDocumentMedia(client, ids, authorization, signal, undefined, selected);
 }

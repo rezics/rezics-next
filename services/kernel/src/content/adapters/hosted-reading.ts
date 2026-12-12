@@ -1,23 +1,29 @@
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import type { Actor } from '../../request/access.ts';
 import { ContentNotFoundError } from '../reads.ts';
-import { InvalidHostedStructureError } from '../hosted-chapters-model.ts';
+import { validateHostedTarget } from '../hosted-target.ts';
+import {
+  InvalidHostedStructureError,
+  type HostedDependencies,
+  type HostedOccurrenceView,
+  type HostedRevisionView,
+} from '../hosted-chapters-model.ts';
 import {
   readHostedCatalogue,
   resolveHostedOccurrence,
   resolveHostedOccurrenceMetadata,
 } from '../hosted-chapters-reads.ts';
-import type { HostedDependencies } from '../hosted-chapters-model.ts';
 import { hasHostedReadingSubjectAssociation } from '../hosted-reading-association.ts';
 import {
   hostedChapterAddress,
+  matchesHostedReadingTarget,
   type HostedChapterAddress,
   type HostedReadingMetadata,
   type HostedReadingPort,
   type HostedReadingResume,
   type HostedReadingValidation,
 } from '../../library/contract/hosted-reading.ts';
-import { hostedReadingUnavailable } from '../hosted-reading-shape.ts';
+import { hostedChapterShape, hostedReadingUnavailable } from '../hosted-reading-shape.ts';
 
 export {
   hostedReadingPositionIsBounded,
@@ -25,22 +31,51 @@ export {
   hostedReadingUnavailable,
 } from '../hosted-reading-shape.ts';
 
-function hostedChapterShape(address: HostedChapterAddress): boolean {
-  return (
-    typeof address.catalogueId === 'string' &&
-    typeof address.publicationRevisionId === 'string' &&
-    typeof address.occurrenceId === 'string' &&
-    typeof address.targetPostId === 'string' &&
-    typeof address.targetRevisionId === 'string' &&
-    (address.bodyLanguage === undefined ||
-      (typeof address.bodyLanguage === 'string' && canonicalLanguageKey(address.bodyLanguage) === address.bodyLanguage)) &&
-    typeof address.targetSha256 === 'string' &&
-    /^[0-9a-f]{64}$/.test(address.targetSha256)
-  );
+function exactSelection(address: HostedChapterAddress) {
+  return {
+    revisionId: address.publicationRevisionId,
+    kind: 'publication' as const,
+    ...('targetDocumentId' in address
+      ? { targetDocumentId: address.targetDocumentId }
+      : { targetPostId: address.targetPostId }),
+    targetRevisionId: address.targetRevisionId,
+    targetSha256: address.targetSha256,
+    ...(address.bodyLanguage === undefined ? {} : { language: address.bodyLanguage }),
+  };
 }
 
-function unavailable(occurrenceId: string, kind: HostedReadingResume['kind'] = 'unknown'): HostedReadingResume {
-  return hostedReadingUnavailable(occurrenceId, kind);
+/** Keep the metadata and byte paths on the same exact publication, occurrence and source variant. */
+function exactMetadata(
+  address: HostedChapterAddress,
+  value: HostedRevisionView & { occurrence: HostedOccurrenceView },
+): HostedReadingMetadata {
+  const { occurrence } = value;
+  if (
+    value.catalogueId !== address.catalogueId ||
+    value.kind !== 'publication' ||
+    value.revisionId !== address.publicationRevisionId ||
+    occurrence.occurrenceId !== address.occurrenceId
+  )
+    return hostedReadingUnavailable(address.occurrenceId);
+  if (occurrence.availability !== 'available' || occurrence.kind !== 'chapter')
+    return hostedReadingUnavailable(address.occurrenceId, occurrence.kind);
+  const { target } = occurrence;
+  validateHostedTarget(target, address.catalogueId);
+  if (
+    (address.bodyLanguage !== undefined && occurrence.selectedLanguage !== address.bodyLanguage) ||
+    !matchesHostedReadingTarget(address, target)
+  )
+    return hostedReadingUnavailable(address.occurrenceId, 'chapter');
+  return {
+    availability: 'available',
+    occurrenceId: occurrence.occurrenceId,
+    parentId: occurrence.parentId,
+    position: occurrence.position,
+    kind: 'chapter',
+    title: occurrence.title,
+    ...(occurrence.selectedLanguage == null ? {} : { bodyLanguage: occurrence.selectedLanguage }),
+    target,
+  };
 }
 
 async function resolve(
@@ -54,43 +89,18 @@ async function resolve(
       deps,
       address.catalogueId,
       address.occurrenceId,
-      {
-        revisionId: address.publicationRevisionId,
-        kind: 'publication',
-        targetPostId: address.targetPostId,
-        targetRevisionId: address.targetRevisionId,
-        targetSha256: address.targetSha256,
-        ...(address.bodyLanguage === undefined ? {} : { language: address.bodyLanguage }),
-      },
+      exactSelection(address),
       { actor, deadline },
     );
-    const occurrence = result.value.occurrence;
-    if (result.value.revisionId !== address.publicationRevisionId || occurrence.occurrenceId !== address.occurrenceId)
-      return unavailable(address.occurrenceId);
-    if (occurrence.availability !== 'available' || occurrence.kind !== 'chapter' || !result.value.document)
-      return unavailable(address.occurrenceId, occurrence.kind);
-    if (
-      (address.bodyLanguage !== undefined && occurrence.selectedLanguage !== address.bodyLanguage) ||
-      occurrence.target.postId !== address.targetPostId ||
-      occurrence.target.revisionId !== address.targetRevisionId ||
-      occurrence.target.sha256 !== address.targetSha256 ||
-      result.value.document.sha256 !== address.targetSha256
-    )
-      return unavailable(address.occurrenceId, 'chapter');
-    return {
-      availability: 'available',
-      occurrenceId: occurrence.occurrenceId,
-      parentId: occurrence.parentId,
-      position: occurrence.position,
-      kind: 'chapter',
-      title: occurrence.title,
-      ...(occurrence.selectedLanguage == null ? {} : { bodyLanguage: occurrence.selectedLanguage }),
-      target: occurrence.target,
-      document: result.value.document,
-    };
+    const metadata = exactMetadata(address, result.value);
+    if (metadata.availability !== 'available') return metadata;
+    const { document } = result.value;
+    if (!document || document.sha256 !== address.targetSha256)
+      return hostedReadingUnavailable(address.occurrenceId, 'chapter');
+    return { ...metadata, document };
   } catch (error) {
     if (error instanceof ContentNotFoundError || error instanceof InvalidHostedStructureError)
-      return unavailable(address.occurrenceId);
+      return hostedReadingUnavailable(address.occurrenceId);
     throw error;
   }
 }
@@ -113,6 +123,8 @@ export function createNativeHostedReadingPort(deps: HostedDependencies): HostedR
         );
         const { occurrence } = value;
         if (
+          value.catalogueId !== catalogueId ||
+          value.kind !== 'publication' ||
           !value.sourceRevisionId ||
           occurrence.occurrenceId !== occurrenceId ||
           occurrence.availability !== 'available' ||
@@ -120,6 +132,7 @@ export function createNativeHostedReadingPort(deps: HostedDependencies): HostedR
           !(await hasHostedReadingSubjectAssociation(deps, context.actor, subjectId, catalogueId, deadline))
         )
           return null;
+        validateHostedTarget(occurrence.target, catalogueId);
         // An exact occurrence in a former publication can remain readable after withdrawal.
         const current = await readHostedCatalogue(deps, catalogueId, { kind: 'publication' }, context);
         if (current.value.revisionId !== value.revisionId) return null;
@@ -128,7 +141,9 @@ export function createNativeHostedReadingPort(deps: HostedDependencies): HostedR
           releaseRevisionId: value.revisionId,
           title: occurrence.title,
           language: occurrence.selectedLanguage ?? null,
-          targetPostId: occurrence.target.postId,
+          ...('documentId' in occurrence.target
+            ? { targetDocumentId: occurrence.target.documentId }
+            : { targetPostId: occurrence.target.postId }),
           targetRevisionId: occurrence.target.revisionId,
           targetSha256: occurrence.target.sha256,
         };
@@ -171,7 +186,7 @@ export function createNativeHostedReadingPort(deps: HostedDependencies): HostedR
       };
     },
     async resolveExact(actor, address, deadline): Promise<HostedReadingResume> {
-      if (!hostedChapterShape(address)) return unavailable(address.occurrenceId);
+      if (!hostedChapterShape(address)) return hostedReadingUnavailable(address.occurrenceId);
       return resolve(deps, actor as Actor, address, deadline);
     },
     async readMetadata(actor, address, deadline): Promise<HostedReadingMetadata> {
@@ -181,42 +196,10 @@ export function createNativeHostedReadingPort(deps: HostedDependencies): HostedR
           deps,
           address.catalogueId,
           address.occurrenceId,
-          {
-            revisionId: address.publicationRevisionId,
-            kind: 'publication',
-            targetPostId: address.targetPostId,
-            targetRevisionId: address.targetRevisionId,
-            targetSha256: address.targetSha256,
-            ...(address.bodyLanguage === undefined ? {} : { language: address.bodyLanguage }),
-          },
+          exactSelection(address),
           { actor: actor as Actor, deadline },
         );
-        const occurrence = result.value.occurrence;
-        if (
-          result.value.revisionId !== address.publicationRevisionId ||
-          occurrence.occurrenceId !== address.occurrenceId
-        )
-          return hostedReadingUnavailable(address.occurrenceId);
-        if (occurrence.availability !== 'available')
-          return hostedReadingUnavailable(address.occurrenceId, occurrence.kind);
-        if (occurrence.kind !== 'chapter') return hostedReadingUnavailable(address.occurrenceId, 'part');
-        if (
-          (address.bodyLanguage !== undefined && occurrence.selectedLanguage !== address.bodyLanguage) ||
-          occurrence.target.postId !== address.targetPostId ||
-          occurrence.target.revisionId !== address.targetRevisionId ||
-          occurrence.target.sha256 !== address.targetSha256
-        )
-          return hostedReadingUnavailable(address.occurrenceId, 'chapter');
-        return {
-          availability: 'available',
-          occurrenceId: occurrence.occurrenceId,
-          parentId: occurrence.parentId,
-          position: occurrence.position,
-          kind: 'chapter',
-          title: occurrence.title,
-          ...(occurrence.selectedLanguage == null ? {} : { bodyLanguage: occurrence.selectedLanguage }),
-          target: occurrence.target,
-        };
+        return exactMetadata(address, result.value);
       } catch (error) {
         if (error instanceof ContentNotFoundError || error instanceof InvalidHostedStructureError)
           return hostedReadingUnavailable(address.occurrenceId);

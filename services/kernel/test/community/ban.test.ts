@@ -199,7 +199,8 @@ async function createRealm(visibility: 'public' | 'protected', title: string): P
 }
 
 async function footprint(): Promise<Footprint> {
-  // The production worker schedules unrelated maintenance while HTTP refusals and retries run.
+  // Membership settlement does not drain asynchronous locator or discovery projections.
+  // Count the command families directly, including the account-side inverse and follow.
   const result = await admin.query<Footprint>(`SELECT
     (SELECT count(*)::int FROM community.realm_member) AS members,
     (SELECT count(*)::int FROM community.realm_member_terminal) AS terminals,
@@ -209,9 +210,11 @@ async function footprint(): Promise<Footprint> {
     (SELECT count(*)::int FROM community.realm_ban) AS bans,
     (SELECT count(*)::int FROM access.resource_denial) AS denials,
     (SELECT count(*)::int FROM core.receipt
-      WHERE command_kind LIKE 'community.realm.%' OR command_kind = 'library.follow.membership') AS receipts,
+      WHERE command_kind LIKE 'community.realm.%' OR command_kind LIKE 'access.membership-inverse-%'
+         OR command_kind = 'library.follow.membership') AS receipts,
     (SELECT count(*)::int FROM core.outbox
-      WHERE type LIKE 'com.rezics.community.%' OR type = 'com.rezics.library.follow.updated.v1') AS events,
+      WHERE type LIKE 'com.rezics.community.realm.%' OR type LIKE 'com.rezics.access.membership-inverse-%'
+         OR type = 'com.rezics.library.follow.updated.v1') AS events,
     (SELECT count(*)::int FROM dbos.workflow_status
       WHERE name IN ('community.join', 'community.leave', 'accounts.membership')) AS workflows`);
   return result.rows[0]!;

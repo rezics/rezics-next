@@ -59,7 +59,8 @@ export function exactTarget(link: HTMLElement) {
   const post = searchParams.get('bodyPost');
   const revision = searchParams.get('bodyRevision');
   const digest = searchParams.get('bodySha256');
-  if (!occurrence || !post || !revision || !digest) throw new Error('Expected an exact native chapter destination');
+  if (!occurrence || !post || searchParams.has('bodyDocument') || !revision || !digest)
+    throw new Error('Expected an exact Post chapter destination');
   return { occurrence, post, revision, digest };
 }
 
