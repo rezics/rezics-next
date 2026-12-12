@@ -18,7 +18,7 @@ function AlbumContentsStory({ scenario = 'admitted' }: { scenario?: AlbumTrackEx
   return (
     <PatternStory path={`/subjects/${exampleAddress.id}/harbour-sessions`} visitor="Signed Out">
       <AppShell>
-        <main className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
+        <div className="mx-auto min-w-0 max-w-5xl space-y-6">
           <h1 className="text-3xl font-semibold">Harbour sessions</h1>
           <AlbumTrackReader
             {...exampleAddress}
@@ -27,7 +27,7 @@ function AlbumContentsStory({ scenario = 'admitted' }: { scenario?: AlbumTrackEx
             reader={null}
             transport={fixture.read}
           />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );
@@ -54,11 +54,22 @@ export const AdmittedMemberships: Story = {
     const memberships = await canvas.findAllByRole('button', { name: new RegExp(m.album_tracks_inspect()) });
     await expect(memberships.length).toBe(3);
     const chosen = memberships[2]!;
+    await expect(chosen.closest('li')).toHaveTextContent('Disc 2');
     chosen.focus();
     await userEvent.keyboard('{Enter}');
     await expect(canvasElement.querySelector('[data-slot="album-track-inspection"]')?.closest('li')).toBe(
       chosen.closest('li'),
     );
+    const credit = await canvas.findByRole('link', { name: /Mara Lin/ });
+    await expect(credit.closest('li')).toBe(chosen.closest('li'));
+    await expect(credit).toHaveAttribute('target', '_blank');
+    await expect(credit).toHaveAttribute('rel', 'noopener');
+    credit.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    credit.focus();
+    await userEvent.keyboard('{Enter}');
+    credit.blur();
+    window.dispatchEvent(new Event('focus'));
+    await expect(credit).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     await expect(chosen).toHaveFocus();
     await userEvent.click(chosen);

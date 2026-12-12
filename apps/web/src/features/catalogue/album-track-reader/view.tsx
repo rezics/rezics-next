@@ -1,4 +1,5 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ExternalLink } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { MusicListingRow } from '../music-listing-row';
@@ -6,12 +7,14 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { CandidateValue } from '../../pages/data';
+import { pageText, type Snak } from '../../pages/shared';
 import { contextHref } from '../../pages/context-navigation';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
+import { albumUuid } from '../contract/album';
 import type { AlbumTrackAddress, AlbumTrackRead, AlbumTrackTransport } from './model';
 
 const action = 'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
-const link = cn(buttonVariants({ variant: 'link' }), action, 'underline');
+const link = cn(buttonVariants({ variant: 'link' }), action, 'min-h-11 underline sm:min-h-9');
 type Ready = Extract<AlbumTrackRead, { ok: true }>;
 type Failure = Extract<AlbumTrackRead, { ok: false }>;
 type Props = {
@@ -127,7 +130,10 @@ export function AlbumTrackWindow({
   });
 
   const returnFocus = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (event.detail === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey) origin.current = event.currentTarget;
+    origin.current =
+      event.detail === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
+        ? event.currentTarget
+        : null;
   };
   useEffect(() => {
     const restore = () => {
@@ -135,7 +141,7 @@ export function AlbumTrackWindow({
       origin.current = null;
       if (!current() || !target) return;
       if (target.isConnected && (document.activeElement === target || document.activeElement === document.body))
-        target.focus();
+        target.focus({ preventScroll: true });
       else if (!target.isConnected && document.activeElement === document.body) focusHeading();
     };
     window.addEventListener('focus', restore);
@@ -221,6 +227,7 @@ export function AlbumTrackWindow({
 
   const closeInspection = () => {
     const opener = selectionOpener.current;
+    origin.current = null;
     selectionOpener.current = null;
     setSelectedKey(null);
     if (current() && opener?.isConnected) opener.focus();
@@ -245,6 +252,36 @@ export function AlbumTrackWindow({
     const holderLabel = selected.holder === id ? page.album.label.text : (summary?.label?.value ?? '');
     const holder = contextHref(subjectHref({ id: selected.holder, label: holderLabel }, locale).href, realm);
     const correction = contextHref(`${holder.split('?')[0]}/relation-edit`, realm);
+    // Only this membership's disclosed summaries can supply a related destination.
+    const evidenceValue = (snak: Snak) => {
+      if (snak.property.data_type !== 'wikibase-item' || snak.value.type !== 'value')
+        return <CandidateValue snak={snak} related={selected.related} locale={locale} />;
+      const target = snak.value.content;
+      const related =
+        typeof target === 'string' && Object.hasOwn(selected.related, target) ? selected.related[target] : undefined;
+      const label = pageText(related?.labels, locale);
+      if (!label.text.trim()) return <span className="text-muted-foreground">{m.subject_value_unlabelled({}, o)}</span>;
+      if (typeof target !== 'string' || !albumUuid.test(target))
+        return <span lang={label.lang ?? undefined}>{label.text}</span>;
+      return (
+        <a
+          className={cn(link, 'gap-1.5 px-0')}
+          href={contextHref(subjectHref({ id: target, label: label.text }, locale).href, realm)}
+          target="_blank"
+          rel="noopener"
+          onClick={returnFocus}
+          title={m.catalogue_context_new_tab({}, o)}
+        >
+          <span className="min-w-0" lang={label.lang ?? undefined}>{label.text}</span>
+          <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="sr-only">{m.catalogue_context_new_tab({}, o)}</span>
+        </a>
+      );
+    };
+    const targetLabel =
+      page.stream.direction === 'forward'
+        ? { text: summary.label?.value, lang: summary.label?.language }
+        : page.album.label;
     return (
       <section
         data-slot="album-track-inspection"
@@ -270,42 +307,39 @@ export function AlbumTrackWindow({
             {m.candidate_close({}, o)}
           </button>
         </header>
-        <p className="text-sm text-muted-foreground">
-          {page.stream.direction === 'forward' ? m.work_parts_order_forward({}, o) : m.work_parts_order_inverse({}, o)}
-        </p>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <a className={link} href={targetHref} target="_blank" rel="noopener" onClick={returnFocus}>
-            {m.album_tracks_open({}, o)}
-          </a>
-          <p className="text-sm">
-            <span>{m.album_tracks_kind({}, o)}: </span>
-            <span lang={type?.lang ?? undefined}>{type?.text || summary.type}</span>
-          </p>
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <a className={cn(link, 'px-0')} href={targetHref} target="_blank" rel="noopener" onClick={returnFocus}>
+              {m.album_tracks_open({}, o)}
+            </a>
+            <p className="text-sm">
+              <span>{m.album_tracks_kind({}, o)}: </span>
+              <span lang={type?.lang ?? undefined}>{type?.text || summary.type}</span>
+            </p>
+          </div>
+          <p className="text-sm text-muted-foreground">{m.album_tracks_return({}, o)}</p>
         </div>
         {selected.statement ? (
           <div className="space-y-3">
             <h4 className="font-medium">{m.album_tracks_membership({}, o)}</h4>
+            <p className="text-sm text-muted-foreground">
+              {page.stream.direction === 'forward' ? m.work_parts_order_forward({}, o) : m.work_parts_order_inverse({}, o)}
+            </p>
             <div>
               <p className="text-sm text-muted-foreground">{m.album_tracks_target({}, o)}</p>
-              <CandidateValue
-                snak={selected.statement}
-                related={selected.statement.value.type === 'value' ? {} : selected.related}
-                locale={locale}
-              />
+              <p lang={targetLabel.lang ?? undefined}>{targetLabel.text || m.subject_value_unlabelled({}, o)}</p>
             </div>
             {selected.statement.qualifiers.length ? (
-              <dl className="space-y-2">
+              <dl className="grid min-w-0 gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                 {selected.statement.qualifiers.map((snak, index) => (
-                  <div key={index}>
+                  <div key={index} className="grid min-w-0 items-baseline sm:col-span-2 sm:grid-cols-subgrid">
                     <dt
                       className="text-sm text-muted-foreground"
                       lang={page.labels[snak.property.id]?.lang ?? undefined}
                     >
                       {page.labels[snak.property.id]?.text || snak.property.id}
                     </dt>
-                    <dd>
-                      <CandidateValue snak={snak} related={selected.related} locale={locale} />
-                    </dd>
+                    <dd className="min-w-0">{evidenceValue(snak)}</dd>
                   </div>
                 ))}
               </dl>
@@ -322,9 +356,7 @@ export function AlbumTrackWindow({
                         <dt lang={page.labels[snak.property.id]?.lang ?? undefined}>
                           {page.labels[snak.property.id]?.text || snak.property.id}
                         </dt>
-                        <dd>
-                          <CandidateValue snak={snak} related={selected.related} locale={locale} />
-                        </dd>
+                        <dd className="min-w-0">{evidenceValue(snak)}</dd>
                       </div>
                     ))}
                   </dl>
@@ -449,6 +481,7 @@ export function AlbumTrackWindow({
                     onClose={closeInspection}
                     onInspect={(event) => {
                       if (!current() || busy) return;
+                      origin.current = null;
                       selectionOpener.current = event.currentTarget;
                       keyboardSelection.current = event.detail === 0;
                       setSelectedKey(key);
@@ -473,7 +506,6 @@ export function AlbumTrackWindow({
             </p>
             <p>{m.album_tracks_scope({}, o)}</p>
           </details>
-          <p className="text-sm text-muted-foreground">{m.album_tracks_return({}, o)}</p>
         </>
       ) : null}
       {page && !page.next && page.stream ? <p role="status">{m.album_tracks_complete({}, o)}</p> : null}
