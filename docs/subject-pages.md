@@ -1529,6 +1529,11 @@ uses generated `POST /v1/contexts` with its data-language label and existing nat
 retains the returned identity and rereads `GET /v1/contexts/{id}` before offering the existing subject review link.
 Creating a Context does not publish a catalogue or website or change the Realm reader's selected Context.
 
+With a supplied Subject and slug, the public return remains available even when the Context cannot be read.
+The review link uses that Subject and the current readable Context. It disappears during an unresolved command,
+on a failed read and for a retained tombstone. A missing lifecycle response leaves the current reading available
+without an Active label. Review permissions and lifecycle actions are evaluated independently.
+
 A readable community Context offers an explicit deletion request and confirmation; it does not assert ownership.
 Global is communal and offers no deletion. Generated `DELETE /v1/contexts/{id}` and
 `POST /v1/contexts/{id}:restore` recheck native current resource-owner grants, independently of creation history.
