@@ -219,7 +219,11 @@ export function ThreadReadingHeader({
         </div>
       </div>
       <div data-slot="conversation-subject-context" className="min-w-0 space-y-3 empty:hidden">
-        <ThreadSubjects subjects={page.subjects} />
+        <ThreadSubjects
+          subjects={page.subjects}
+          realm={publicationReturnCurrent && publication?.kind === 'realm' ? publication.id : undefined}
+          placeReturn={origin}
+        />
         <ThreadReviewContext
           context={page.reviewContext}
           thread={page.thread}

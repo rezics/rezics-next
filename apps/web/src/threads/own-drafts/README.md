@@ -63,6 +63,12 @@ on a phone. Keep missing or unavailable rules inline without reserving a second 
 the body. The direct preview shows the supplied writing and destination first. Return restores the editor
 selection when the same writing is still current.
 
+An author can save a new discussion or Subject question privately in the account. The opening needs a title
+and body. This choice and an attached poll are mutually exclusive, including an unfinished poll. A review
+does not offer this choice. Saving binds the draft visibility to the original request and retry. Only an
+acknowledged draft matching the author, place, writing and references leads to the private drafts list.
+Draft titles stay out of the shared thread slug cache. Publishing requires a separate author action.
+
 A new discussion, question or review can opt into the existing [browser recovery](../README.md#browser-only-writing-recovery).
 Its storage key includes the account, explicit place, post kind, required Subject and up to 16 sorted, distinct
 additional Subject IDs. New publications have a separate identity from a selected native draft or reply. The

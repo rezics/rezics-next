@@ -436,7 +436,7 @@ function NewThreadEditor({
                       const thread = result.thread;
                       const post = thread.firstPost;
                       const subjects = draft.subjectId
-                        ? [draft.subjectId, ...draft.subjectIds]
+                        ? [draft.subjectId, ...draft.subjectIds.filter((id) => id !== draft.subjectId)]
                         : draft.subjectIds;
                       if (
                         thread.visibility !== 'draft' ||
