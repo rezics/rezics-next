@@ -97,3 +97,12 @@ export async function addCitationPart(group: Locator, label: string, value: stri
   });
   await part.getByRole('textbox').fill(value);
 }
+
+export async function chooseFood(page: Page) {
+  const { m } = await import('../../src/paraglide/messages.js');
+  await chooseBrowserSelect(page.locator('#create-type-search-mode'), m.catalogue_create_type_exact_id());
+  const query = page.locator('#create-type-query');
+  await query.fill('wd:Q2095');
+  await query.press('Enter');
+  await page.getByRole('button', { name: m.catalogue_create_type_select() }).click();
+}
