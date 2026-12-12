@@ -11,6 +11,7 @@ import { Field, FieldContent, FieldTitle } from '@rezics/ui/shadcn/field';
 import { Switch } from '@rezics/ui/shadcn/switch';
 import { m } from '../paraglide/messages.js';
 import { ProfileFeedback } from './profile';
+import { usePublicActivityNavigation } from './profile-navigation';
 import { profileChanges, profilePatchAdmitted, profileFieldAdmitted } from './profile-model';
 import type { ProfileEditor } from './profile-write';
 import { useProfileEditor } from './profile-write-query';
@@ -18,7 +19,8 @@ import type { SettingsContentFailureReader } from './ports/content';
 import { usePreferenceRetry } from './preferences';
 
 export function PublicViewsSection({ mediaFailure }: { mediaFailure: SettingsContentFailureReader }) {
-  const { editor, readable, writable } = useProfileEditor(mediaFailure);
+  const { editor, readable, writable, isCurrent } = useProfileEditor(mediaFailure);
+  usePublicActivityNavigation(editor, writable, isCurrent);
   return <PublicViewsCard editor={editor} readable={readable} writable={writable} />;
 }
 

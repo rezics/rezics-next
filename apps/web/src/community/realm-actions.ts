@@ -369,7 +369,8 @@ function validatePublicationShelf(
 ): ReturnType<typeof validateShelf> & { category?: RealmPublicationCategory } {
   const shelf = validateShelf(input);
   if (!input || typeof input !== 'object' || !('category' in input) || input.category === undefined) return shelf;
-  if (input.category !== 'characters') throw new Error('Invalid Realm publication category');
+  if (input.category !== 'characters' && input.category !== 'works' && input.category !== 'concepts')
+    throw new Error('Invalid Realm publication category');
   return { ...shelf, category: input.category };
 }
 
@@ -384,15 +385,14 @@ export const readRealmPublications = createServerFn({ method: 'GET' })
     });
     if (result.value.kind !== 'page') return { ...result.value, readerOrigin: result.readerOrigin };
     const { typeNames } = await import('../subject/definitions');
-    const names = await typeNames(
-      [...new Set(result.value.items.flatMap((subject) => subject.types.slice(0, 1)))],
-      requestLocale(request) ?? 'en',
-    );
+    const primary = (subject: PublishedSubject) => subject.primaryType ?? subject.types[0];
+    const types = result.value.items.map(primary).filter((type) => type !== undefined);
+    const names = await typeNames([...new Set(types)], requestLocale(request) ?? 'en');
     return {
       ...result.value,
       readerOrigin: result.readerOrigin,
       items: result.value.items.map((subject) => {
-        const typeName = names.get(subject.types[0] ?? '');
+        const typeName = names.get(primary(subject) ?? '');
         return { ...subject, ...(typeName ? { typeName } : {}) };
       }),
     };

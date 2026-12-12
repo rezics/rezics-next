@@ -268,6 +268,7 @@ export function InboxRows({
           const context = hiddenLegacyItem ? undefined : (item.context ?? inboxTargetContext(item.target));
           const retryNotice = uncertainNoticeId === item.id;
           const noticePending = pendingNoticeId === item.id;
+          const confirmed = confirmedNoticeId === item.id && !item.unread;
           const chosenAction =
             onMarkSeen && (item.unread || retryNotice) ? (
               <NoticeAcknowledgement
@@ -332,14 +333,14 @@ export function InboxRows({
                     ) : null}
                     <span
                       data-content-item-slot="state"
-                      role={confirmedNoticeId === item.id ? 'status' : undefined}
-                      aria-hidden={href && confirmedNoticeId !== item.id ? true : undefined}
+                      role={confirmed ? 'status' : undefined}
+                      aria-hidden={href && !confirmed ? true : undefined}
                       className="ms-auto flex min-w-0 items-center gap-1.5 text-xs"
                     >
                       {item.unread ? (
                         <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
                       ) : null}
-                      {confirmedNoticeId === item.id ? m.inbox_notice_marked_seen() : readState}
+                      {confirmed ? m.inbox_notice_marked_seen() : readState}
                     </span>
                   </div>
                   <div data-content-item-slot="title">
@@ -666,6 +667,15 @@ export function ViewerInboxPage({
     visibleItems.length > 0 &&
     episodeOwnerCurrent();
   const hasUnread = visibleItems.some((item) => item.unread);
+  // A receipt confirms the original range. A refresh can show newer arrivals or a different page.
+  let rangeConfirmation: string | null = null;
+  if (seenConfirmed) {
+    rangeConfirmation = m.rwnoticeseen_accepted();
+    if (page && !pageQuery.isFetching) {
+      if (hasUnread) rangeConfirmation = m.rwnoticeseen_remaining();
+      else if (visibleItems[0]?.id === markedThrough.current) rangeConfirmation = m.inbox_triage_marked();
+    }
+  }
   const detailHref = (noticeId: string) =>
     inboxNoticeDetailHref(noticeId, {
       selection,
@@ -1101,6 +1111,7 @@ export function ViewerInboxPage({
     seenIntent.current = intent;
     seenRecovery.current = null;
     setSeenRecoveryView(null);
+    setNoticeConfirmedId(null);
     setSeenConfirmed(false);
     void sendSeenAttempt(intent, false, pageIntent);
   };
@@ -1219,6 +1230,7 @@ export function ViewerInboxPage({
     noticeRecovery.current = null;
     setNoticeAttemptView(attempt);
     setNoticeRecoveryView(null);
+    setSeenConfirmed(false);
     setNoticeConfirmedId(null);
     void sendNoticeSeenAttempt(attempt, event);
   };
@@ -1409,6 +1421,22 @@ export function ViewerInboxPage({
   const showPageFailure = failed && !recoveringPageObservation;
   const noticeAttemptRowVisible =
     noticeAttemptView !== null && visibleItems.some((item) => item.id === noticeAttemptView.noticeId);
+  const findUnconfirmedNotice = () => {
+    if (
+      !active.current ||
+      !episodeOwnerCurrent() ||
+      pageIntentRef.current !== pageIntent ||
+      !noticeAttemptView ||
+      noticeRecovery.current?.attempt !== noticeAttemptView
+    )
+      return;
+    const row = noticeRow(noticeAttemptView.noticeId);
+    if (!row) return;
+    revealInboxConversation(row);
+    const target = row.querySelector<HTMLButtonElement>('[data-inbox-notice-action]:not(:disabled)') ?? row;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'center' });
+  };
   const emptyPageTitle =
     appliedSelection === 'unread'
       ? m.inbox_triage_no_unread_loaded()
@@ -1455,6 +1483,19 @@ export function ViewerInboxPage({
   ) : null;
   const acknowledgementRecovery = (
     <>
+      {noticeFailure && noticeAttemptRowVisible ? (
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <p role="status">{m.inbox_seen_unavailable()}</p>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+            onClick={findUnconfirmedNotice}
+          >
+            {m.rwnoticeseen_find()}
+          </Button>
+        </div>
+      ) : null}
       {noticeAttemptView && !noticeAttemptRowVisible ? (
         <section
           role="status"
@@ -1508,7 +1549,7 @@ export function ViewerInboxPage({
               disabled={observationWaiting || pageQueryFetching(pageIntent) || checkingAccess || !episodeOwnerCurrent()}
               onClick={retryPage}
             >
-              {m.inbox_retry()}
+              {m.rwnoticeseen_reload()}
             </Button>
           ) : null}
         </section>
@@ -1522,6 +1563,9 @@ export function ViewerInboxPage({
           aria-busy={checkingAccess || markingPending}
           className="mt-4 space-y-2"
         >
+          <p id={`${boundaryId}-range`} className="text-sm font-medium">
+            {m.rwnoticeseen_range()}
+          </p>
           <p>{m.inbox_seen_unavailable()}</p>
           <p>{acknowledgementFailureMessage(seenFailure, 'range')}</p>
           <p>{m.inbox_seen_readable()}</p>
@@ -1542,10 +1586,7 @@ export function ViewerInboxPage({
               {m.inbox_check_access()}
             </Button>
             {offerSeenRetry ? (
-              <fieldset className="min-w-0 max-w-full space-y-2">
-                <legend className={seenNeedsAccess ? 'sr-only' : 'text-sm text-muted-foreground'}>
-                  {seenNeedsAccess ? m.inbox_seen_retry() : m.inbox_retry()}
-                </legend>
+              <fieldset aria-labelledby={`${boundaryId}-range`} className="min-w-0 max-w-full">
                 <Button
                   variant="outline"
                   className="h-auto min-h-11 max-w-full whitespace-normal"
@@ -1711,7 +1752,11 @@ export function ViewerInboxPage({
                       </Button>
                     </div>
                   ) : null}
-                  {seenConfirmed ? <p role="status">{m.inbox_triage_marked()}</p> : null}
+                  {rangeConfirmation ? (
+                    <p role="status" className="max-w-prose text-sm wrap-anywhere">
+                      {rangeConfirmation}
+                    </p>
+                  ) : null}
                   {received.history.length > 0 || (cursor !== undefined && !failed && page) ? (
                     <div
                       role="group"
@@ -1759,6 +1804,7 @@ export function ViewerInboxPage({
               </div>
             </section>
           ) : null}
+          {acknowledgementRecovery}
           {triagePage && !hasUnread && !pageQuery.isFetching ? (
             <p role="status" className="mt-2 text-sm text-muted-foreground">
               {m.inbox_triage_no_unread_loaded()}
@@ -1838,7 +1884,6 @@ export function ViewerInboxPage({
               />
             )
           ) : null}
-          {acknowledgementRecovery}
           {(pageQuery.isFetching && readable && !continuing) ||
           failure ||
           (failed ? showPageFailure && !seenNeedsAccess : readable?.next) ? (

@@ -297,6 +297,7 @@ function StudioWorkbenchVisit({
         }
       : undefined);
   const unresolved = controller.hasUnresolvedCommand();
+  const pendingLanguage = controller.pendingLanguageChange();
   const pendingDraftBlock = controller.hasPendingDraftBlock();
   const disconnect = useRef<(() => void) | null>(null);
   function unresolvedDeparture() {
@@ -599,8 +600,9 @@ function StudioWorkbenchVisit({
   }
   function openOrganization(request: BookOrganizationRequest) {
     const same = organization.draft && sameOrganizationRequest(organization.draft.request, request);
-    if (blocked && !(same && organization.pending)) return;
-    if (same && organization.pending) {
+    const recovering = same && (organization.pending || (request.kind === 'language' && pendingLanguage));
+    if (blocked && !recovering) return;
+    if (recovering) {
       showOrganization(request);
       return;
     }
@@ -761,7 +763,18 @@ function StudioWorkbenchVisit({
             {state.issue.message !== workspaceFailureMessage(state.issue.kind, locale) ? (
               <p>{state.issue.message}</p>
             ) : null}
-            {unresolved ? (
+            {pendingLanguage ? (
+              canvas !== 'organize' ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={Boolean(state.operation)}
+                  onClick={() => showOrganization({ kind: 'language', occurrenceId: pendingLanguage.occurrenceId })}
+                >
+                  {m.studio_book_language_heading({}, options)}
+                </Button>
+              ) : null
+            ) : unresolved ? (
               <Button
                 type="button"
                 variant="outline"

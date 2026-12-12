@@ -1,6 +1,7 @@
 import type { PublicationThreadsResponse, RealmThreadTagPage } from '@rezics/client';
 import { fakeAdmitted } from '../fake-admissions';
 import type { FakeRoute } from '../fake-modules';
+import { peopleReadingId } from './people-reading';
 import { interfaceRealmDiscussionThreads, interfaceRealmId, newestRealmDiscussions } from './realm-home-interface';
 
 // Illustrative native windows for the Readers Across Languages route stories.
@@ -21,9 +22,52 @@ const concepts = [
   }),
 }));
 export const translationTag = concepts[4]!;
+export const japaneseConcept = { id: peopleReadingId(41), name: 'Japanese' };
+// The existing release-fidelity edition is a catalogue hit, but cannot identify a tag.
+const japaneseEdition = {
+  id: '00000000-0000-4000-8000-00000000a101',
+  type: 'bf:Instance',
+  labels: { en: 'Japanese paperback' },
+  summary: null,
+};
 const expired = { status: 400, code: 'invalid_cursor' };
 
+// Only the mounted discovery story supplies these global hits. The Realm's threadTags
+// read still decides whether a selected Concept has any matching discussions.
+let lookups: string[] | undefined;
+export function prepareTagSuggestions() {
+  const visit: string[] = [];
+  lookups = visit;
+  return () => {
+    if (lookups === visit) lookups = undefined;
+  };
+}
+
+export function tagSuggestionQueries() {
+  return lookups?.slice();
+}
+
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/subjects:suggest',
+    story: ({ request }) => {
+      if (!lookups || !fakeAdmitted.includes('realm_thread_tags')) return;
+      const params = new URL(request.url).searchParams;
+      const query = params.get('q')?.trim() ?? '';
+      lookups.push(query);
+      const concept = [translationTag, japaneseConcept].find(({ name }) => name === query);
+      if (!concept) return;
+      const limit = Number(params.get('limit'));
+      if (!Number.isInteger(limit) || limit < 1 || limit > 10 || params.has('filter')) return;
+      const hit = { id: concept.id, type: 'skos:Concept', labels: { en: concept.name }, summary: null };
+      return {
+        status: 200,
+        as_of: new Date().toISOString(),
+        subjects: (concept === japaneseConcept ? [japaneseEdition, hit] : [hit]).slice(0, limit),
+      };
+    },
+  },
   {
     method: 'GET',
     path: `/v1/realms/${interfaceRealmId}/polls`,

@@ -1,4 +1,5 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -10,25 +11,66 @@ import {
   providerContextLabel,
   type ProviderContextSource,
   type ProviderContextChoice,
+  type ProviderContextLookup,
 } from './provider-context-choice';
 import { globalReviewContext } from './provider-queue';
 import { providerAlwaysCurrent, useProviderVisit } from './provider-visit';
 import { m } from '../../paraglide/messages.js';
 
+function ContextReference({ value, label, expanded }: { value: string; label: string; expanded: boolean }) {
+  const address = (
+    <bdi dir="ltr" className="select-all font-mono text-xs wrap-anywhere">
+      {value}
+    </bdi>
+  );
+  if (expanded)
+    return (
+      <p className="min-w-0 text-sm text-muted-foreground">
+        {label} · {address}
+      </p>
+    );
+  return (
+    <NativeDisclosure
+      className="text-muted-foreground"
+      label={
+        <>
+          {label} · <bdi dir="ltr">…{value.slice(-8)}</bdi>
+        </>
+      }
+    >
+      {address}
+    </NativeDisclosure>
+  );
+}
+
 export function ProviderContextChoiceField({
   source,
   locale,
+  selected,
+  editing,
+  onEditingChange,
+  initialLookup,
+  remember,
   onChange,
   current = providerAlwaysCurrent,
 }: {
   source: ProviderContextSource;
   locale: string;
+  selected: ProviderContextChoice | null;
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
+  initialLookup: ProviderContextLookup;
+  remember: (lookup: ProviderContextLookup) => void;
   onChange: (choice: ProviderContextChoice | null) => void;
   current?: () => boolean;
 }) {
   const id = useId();
   const visit = useProviderVisit(current, source);
-  const [query, setQuery] = useState('');
+  const [lookup, setLookup] = useState(initialLookup);
+  const { query, pages } = lookup;
+  const open = !selected || editing;
+  const field = useRef<HTMLFieldSetElement>(null);
+  const focus = useRef<'search' | 'change' | 'results' | null>(null);
   const [page, setPage] = useState<ContextChoices>();
   const [phase, setPhase] = useState<'idle' | 'loading' | 'ready' | 'denied' | 'unavailable' | 'query' | 'cursor'>(
     'idle',
@@ -40,26 +82,52 @@ export function ProviderContextChoiceField({
   const generation = sequence.current;
   const selectionGeneration = resolution.current;
   const o = { locale: locale as never };
+  useEffect(() => {
+    if (!focus.current || !visit.live()) return;
+    if (!field.current?.matches(':disabled'))
+      field.current?.querySelector<HTMLElement>(`[data-choice-focus="${focus.current}"]`)?.focus();
+    focus.current = null;
+  });
+  function save(next: ProviderContextLookup) {
+    setLookup(next);
+    remember(next);
+  }
+  function cancel() {
+    if (!visit.live() || !selected || generation !== sequence.current) return;
+    sequence.current++;
+    resolution.current++;
+    setPage(undefined);
+    setPhase('idle');
+    setResolving(false);
+    onEditingChange(false);
+    focus.current = 'change';
+  }
   const message =
     phase === 'denied'
-      ? m.provider_scope_denied({}, o)
+      ? selected
+        ? m.setup_context_denied({}, o)
+        : m.provider_scope_denied({}, o)
       : phase === 'query'
         ? m.provider_scope_query_invalid({}, o)
         : phase === 'cursor'
           ? m.provider_scope_cursor_invalid({}, o)
           : phase === 'loading'
-            ? m.prq_loading({}, o)
+            ? resolving
+              ? m.rwqueuechoice_checking({}, o)
+              : m.setup_context_searching({}, o)
             : phase === 'unavailable'
-              ? m.prq_unavailable({}, o)
+              ? m.rwqueuechoice_unavailable({}, o)
               : '';
-  async function search(cursor?: string) {
+  async function search(target: ProviderContextLookup['pages'] = [undefined], resume = false) {
     if (!visit.live() || generation !== sequence.current) return;
+    const cursor = target.at(-1);
     const invalid = contextChoiceInput({ query, ...(cursor !== undefined ? { cursor } : {}) });
     resolution.current++;
     setResolving(false);
     const version = ++sequence.current;
     setPage(undefined);
     if (invalid) {
+      save({ query, pages: [] });
       setPhase(invalid.field === 'cursor' ? 'cursor' : 'query');
       return;
     }
@@ -67,9 +135,12 @@ export function ProviderContextChoiceField({
     try {
       const result = await source.search({ query, ...(cursor !== undefined ? { cursor } : {}) });
       if (!visit.live() || version !== sequence.current) return;
-      if ('kind' in result)
+      if ('kind' in result) {
+        if (result.kind !== 'unavailable') save({ query, pages: [] });
         setPhase(result.kind === 'invalid' ? (result.field === 'cursor' ? 'cursor' : 'query') : result.kind);
-      else {
+      } else {
+        save({ query, pages: target });
+        if (!resume) focus.current = 'results';
         setPage(result);
         setPhase('ready');
       }
@@ -88,110 +159,214 @@ export function ProviderContextChoiceField({
     try {
       const result = await source.resolve(target);
       if (!visit.live() || version !== resolution.current) return;
-      if ('kind' in result) setPhase(result.kind === 'invalid' ? 'unavailable' : result.kind);
-      else if (result.context.id !== target || result.context.state !== 'active') setPhase('denied');
-      else {
-        const selected = providerContextLabel(result, locale, m.prq_global({}, o));
-        onChange({ ...selected, label: selected.label || m.provider_scope_unnamed({}, o) });
+      if ('kind' in result || result.context.id !== target || result.context.state !== 'active') {
+        const denied = !('kind' in result) || result.kind === 'denied';
+        focus.current = 'search';
+        if (denied) save({ query, pages: [] });
+        setPhase(denied ? 'denied' : 'unavailable');
+      } else {
+        const resolved = providerContextLabel(result, locale, m.prq_global({}, o));
+        const choice = { ...resolved, label: resolved.label || m.provider_scope_unnamed({}, o) };
+        focus.current = 'change';
+        onChange({ ...choice, showReference: ambiguous(choice) });
         setPhase('idle');
       }
     } catch {
-      if (visit.live() && version === resolution.current) setPhase('unavailable');
+      if (visit.live() && version === resolution.current) {
+        focus.current = 'search';
+        setPhase('unavailable');
+      }
     } finally {
       if (visit.live() && version === resolution.current) setResolving(false);
     }
   }
+  const rows =
+    page?.contexts.map((context) => ({
+      id: context.id,
+      label:
+        context.id === globalReviewContext
+          ? m.prq_global({}, o)
+          : pickText(context.labels, locale).text || m.provider_scope_unnamed({}, o),
+    })) ?? [];
+  function ambiguous(choice: ProviderContextChoice) {
+    return (
+      choice.label === m.provider_scope_unnamed({}, o) ||
+      choice.label === m.prq_global({}, o) ||
+      rows.some((other) => other.id !== choice.id && other.label === choice.label) ||
+      (selected !== null && selected.id !== choice.id && selected.label === choice.label)
+    );
+  }
   return (
     <FieldSet
+      ref={field}
       className="col-span-full flex min-w-0 flex-col gap-2 @min-[56rem]/queue:col-span-1"
       aria-busy={resolving || phase === 'loading'}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && selected && open && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          cancel();
+        }
+      }}
     >
       <FieldLegend className="sr-only">{m.provider_scope_context({}, o)}</FieldLegend>
-      <div className="flex flex-wrap items-end gap-2">
-        <Field className="min-w-0 flex-1 basis-40" data-invalid={phase === 'query'}>
-          <FieldLabel htmlFor={id}>{m.provider_scope_search({}, o)}</FieldLabel>
-          <Input
-            id={id}
-            value={query}
-            maxLength={256}
-            aria-invalid={phase === 'query'}
-            aria-describedby={`${id}-status`}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                void search();
-              }
-            }}
-            onChange={(event) => {
-              if (!visit.live() || generation !== sequence.current) return;
-              sequence.current++;
-              resolution.current++;
-              setResolving(false);
-              setQuery(event.target.value);
-              setPage(undefined);
-              setPhase('idle');
-            }}
-          />
-        </Field>
-        <Button type="button" variant="outline" onClick={() => void search()}>
-          {m.provider_scope_find({}, o)}
-        </Button>
-        <Button type="button" variant="outline" onClick={() => void choose(globalReviewContext)}>
-          {m.prq_global({}, o)}
-        </Button>
-      </div>
-      <p className="text-sm text-muted-foreground">{m.provider_scope_help({}, o)}</p>
-      <p
-        className="empty:hidden"
-        id={`${id}-status`}
-        role={phase === 'query' || phase === 'cursor' ? 'alert' : 'status'}
-      >
-        {message}
-      </p>
-      {page && (
-        <ContentItemFrame as="div" className="flex flex-col gap-2 p-3">
-          {!page.contexts.length && (
-            <ContentItemHeading level={2} role="status">
-              {m.provider_scope_empty({}, o)}
-            </ContentItemHeading>
-          )}
-          <ul className="flex flex-col gap-2">
-            {page.contexts.map((context) => (
-              <ContentItem
-                key={context.id}
-                title={pickText(context.labels, locale).text || m.provider_scope_unnamed({}, o)}
-                headingLevel={3}
-                actions={
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      if (
-                        visit.live() &&
-                        generation === sequence.current &&
-                        page.contexts.some((entry) => entry.id === context.id)
-                      )
-                        void choose(context.id);
-                    }}
-                  >
-                    {m.provider_scope_choose({}, o)}
-                  </Button>
-                }
+      {selected && (
+        <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-1">
+          <div className="min-w-0 flex-1 basis-44">
+            <p className="text-sm font-medium wrap-anywhere" role="status">
+              {m.provider_scope_selected({ label: selected.label }, o)}
+            </p>
+            {selected.id !== globalReviewContext && (
+              <ContextReference
+                key={selected.id}
+                value={selected.id}
+                label={m.prq_context({}, o)}
+                expanded={selected.showReference || ambiguous(selected)}
               />
-            ))}
-          </ul>
-          {page.next !== null && (
+            )}
+          </div>
+          {open ? (
+            <Button type="button" variant="ghost" onClick={cancel}>
+              {m.prq_cancel({}, o)}
+            </Button>
+          ) : (
             <Button
               type="button"
               variant="outline"
+              data-choice-focus="change"
               onClick={() => {
-                if (visit.live() && generation === sequence.current && phase === 'ready') void search(page.next!);
+                if (!visit.live() || generation !== sequence.current) return;
+                focus.current = 'search';
+                onEditingChange(true);
+                if (pages.length) void search(pages, true);
               }}
             >
-              {m.prq_continue({}, o)}
+              {m.rwqueuechoice_change({}, o)}
             </Button>
           )}
-        </ContentItemFrame>
+        </div>
+      )}
+      {open && (
+        <>
+          <div className="flex flex-wrap items-end gap-2">
+            <Field className="min-w-0 flex-1 basis-40" data-invalid={phase === 'query'}>
+              <FieldLabel htmlFor={id}>{m.provider_scope_search({}, o)}</FieldLabel>
+              <Input
+                id={id}
+                data-choice-focus="search"
+                value={query}
+                maxLength={256}
+                aria-invalid={phase === 'query'}
+                aria-describedby={`${id}-status`}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    void search();
+                  }
+                }}
+                onChange={(event) => {
+                  if (!visit.live() || generation !== sequence.current) return;
+                  sequence.current++;
+                  resolution.current++;
+                  setResolving(false);
+                  save({ query: event.target.value, pages: [] });
+                  setPage(undefined);
+                  setPhase('idle');
+                }}
+              />
+            </Field>
+            <Button type="button" variant="outline" onClick={() => void search()}>
+              {m.provider_scope_find({}, o)}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={selected?.id === globalReviewContext}
+              onClick={() => void choose(globalReviewContext)}
+            >
+              {m.prq_global({}, o)}
+            </Button>
+          </div>
+          {!selected && <p className="text-sm text-muted-foreground">{m.provider_scope_help({}, o)}</p>}
+          {!page && pages.length > 0 && phase !== 'loading' && (
+            <Button type="button" variant="outline" onClick={() => void search(pages)}>
+              {m.rwqueuechoice_resume({}, o)}
+            </Button>
+          )}
+          <p
+            className="empty:hidden"
+            id={`${id}-status`}
+            role={phase === 'query' || phase === 'cursor' ? 'alert' : 'status'}
+          >
+            {message}
+          </p>
+          {page && (
+            <ContentItemFrame as="div" className="flex min-w-0 flex-col gap-2 border-t pt-3">
+              <ContentItemHeading
+                level={2}
+                tabIndex={-1}
+                className="scroll-mt-24 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring"
+                data-choice-focus="results"
+              >
+                {rows.length ? m.setup_context_results_label({}, o) : m.provider_scope_empty({}, o)}
+              </ContentItemHeading>
+              <ul className="min-w-0 divide-y">
+                {rows.map((context, index) => (
+                  <ContentItem
+                    key={context.id}
+                    title={context.label}
+                    headingLevel={3}
+                    aria-current={context.id === selected?.id ? 'true' : undefined}
+                    metadata={
+                      context.id !== globalReviewContext && (
+                        <div id={`${id}-reference-${index}`} className="min-w-0">
+                          <ContextReference
+                            value={context.id}
+                            label={m.prq_context({}, o)}
+                            expanded={ambiguous(context)}
+                          />
+                        </div>
+                      )
+                    }
+                    actions={
+                      context.id === selected?.id ? (
+                        <span className="text-sm font-medium">{m.setup_context_selected({}, o)}</span>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          aria-label={m.rwqueuechoice_choose({ label: context.label }, o)}
+                          aria-describedby={context.id === globalReviewContext ? undefined : `${id}-reference-${index}`}
+                          onClick={() => {
+                            if (page.contexts.some((entry) => entry.id === context.id)) void choose(context.id);
+                          }}
+                        >
+                          {m.provider_scope_choose({}, o)}
+                        </Button>
+                      )
+                    }
+                  />
+                ))}
+              </ul>
+              <div className="flex flex-wrap justify-between gap-2">
+                {pages.length > 1 && (
+                  <Button type="button" variant="outline" onClick={() => void search(pages.slice(0, -1))}>
+                    {m.rwqueuechoice_previous({}, o)}
+                  </Button>
+                )}
+                {page.next !== null && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="ms-auto"
+                    onClick={() => void search([...pages.slice(-4), page.next!])}
+                  >
+                    {m.setup_context_next({}, o)}
+                  </Button>
+                )}
+              </div>
+            </ContentItemFrame>
+          )}
+        </>
       )}
     </FieldSet>
   );

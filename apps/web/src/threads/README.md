@@ -141,6 +141,11 @@ Both lists and the Thread header identify a readable question from the opening's
 A question can belong to a place without answer selection. Only the configured place's separate status
 observation supplies the answer badge and filter.
 
+Previous follows up to eight known cursor steps for the same locale, place, filters, order and reader.
+The router keeps only coordinates for nine history entries. Direct visits do not guess a predecessor. Previous
+and First share one control when they lead to the same window. No cursor trail is added to share links.
+After back-forward cache restoration, a new mounted visit replaces the retired page and its private controls.
+
 Opening a row carries its locale, publication place, order, filters and opaque cursor through the admitted
 return. The breadcrumb focuses the returning thread link or the results if that row disappeared. An expired
 cursor offers a restart with the same criteria. Copy and Share omit return operands. Reply links keep the
@@ -167,6 +172,10 @@ decision for router navigation and coordinates an explicit discard decision for 
 their own draft and command state; the navigation owner keeps only live predicates and never copies a command.
 Registered drafts may supply a Leave callback so the owner can retire local continuations synchronously before router
 navigation resumes; this does not cancel a command already sent to the native authority.
+
+On the thread reader, changing the post locator or page cursor can replace an inline editor even on the same
+pathname. Router navigation and Back/Forward share the reply and edit decision for those changes. A fragment-only
+jump keeps the same post page and does not prompt.
 
 New-thread navigation compares the pathname and validated preset subject, including browser Back/Forward. Stay keeps
 the mounted draft, references, media and focus; Leave retires it and mounts the selected board/subject context with

@@ -36,6 +36,29 @@ export function readingSections(document: CompositionDocument, locale: string) {
 
 type Sections = ReturnType<typeof readingSections>;
 
+const listSelector = '[data-slot="type-list"], [data-slot="member-list"]';
+
+/** Members uses a per-mount title ID. Keep only the authored node and resolve its current heading on return. */
+function listPosition(list: HTMLElement, readableLists: ReadonlySet<string>) {
+  const title = list.getAttribute('aria-labelledby');
+  if (!title) return;
+  const node = list.dataset.slot === 'member-list' ? list.dataset.node : title.replace(/-title$/, '');
+  if (!node || !readableLists.has(node)) return;
+  const heading = list.querySelector('h2');
+  if (!heading || heading.id !== title || !heading.textContent?.trim()) return;
+  if (list.querySelector('[data-page-read-state]')) return;
+  return { id: `${list.dataset.slot}:${node}`, heading };
+}
+
+function returnHeading(root: HTMLElement, id: unknown, sections: Sections, readableLists: ReadonlySet<string>) {
+  const section = sections.find((item) => item.id === id);
+  if (section) return headingFor(root, section.id);
+  for (const list of root.querySelectorAll<HTMLElement>(listSelector)) {
+    const position = listPosition(list, readableLists);
+    if (position && position.id === id) return position.heading;
+  }
+}
+
 function headingFor(root: HTMLElement, id: string) {
   const anchor = root.ownerDocument.getElementById(id);
   if (!anchor || !root.contains(anchor)) return;
@@ -71,27 +94,30 @@ function remember(browser: Window, address: string, id: string) {
 export function ZoneReadingSections({
   address,
   sections,
+  readableLists,
   children,
 }: {
   address: string;
   sections: Sections;
+  readableLists: ReadonlySet<string>;
   children: ReactNode;
 }) {
   const content = useRef<HTMLDivElement>(null);
   const menu = useRef<HTMLDetailsElement>(null);
+  const arrived = useRef<string | null>(null);
   useLayoutEffect(() => {
     const root = content.current;
-    if (!root) return;
+    // A refresh of the current lists must not pull focus back to an earlier reading position.
+    if (!root || arrived.current === address) return;
+    arrived.current = address;
     const document = root.ownerDocument;
     const saved: unknown = document.defaultView?.history.state?.zoneReadingSection;
     if (!saved || typeof saved !== 'object' || !('address' in saved) || saved.address !== address || !('id' in saved))
       return;
-    const section = sections.find(({ id }) => id === saved.id);
-    if (!section) return;
     const active = document.activeElement;
     if (active && active !== document.body && active !== document.documentElement && active.id !== 'main-content')
       return;
-    const heading = headingFor(root, section.id);
+    const heading = returnHeading(root, saved.id, sections, readableLists);
     if (!heading) return;
     reveal(heading);
     // The router can restore scroll after the newly admitted document mounts.
@@ -102,14 +128,20 @@ export function ZoneReadingSections({
         heading.scrollIntoView({ block: 'start', inline: 'nearest' });
     });
     return () => browser.cancelAnimationFrame(frame);
-  }, [address, sections]);
+  }, [address, sections, readableLists]);
 
   function leaving(event: MouseEvent<HTMLDivElement>) {
     if (!ordinaryClick(event)) return;
     const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
     if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
     const browser = link.ownerDocument.defaultView;
-    if (!browser) return;
+    if (!browser || !event.currentTarget.contains(link)) return;
+    const list = link.closest<HTMLElement>(listSelector);
+    if (list) {
+      const position = listPosition(list, readableLists);
+      if (position) remember(browser, address, position.id);
+      return;
+    }
     // Readers can scroll directly to a later section without opening the index.
     const parent = link.closest('[data-slot="page-section"]')?.getAttribute('aria-labelledby');
     const section = sections.findLast(({ id }) => {
@@ -121,39 +153,42 @@ export function ZoneReadingSections({
   }
 
   const label = m.rwzonespot_on_this_page();
+  const index = sections.length > 1 && (
+    <nav aria-label={label} className="mb-4 min-w-0">
+      <NativeDisclosure key={address} ref={menu} label={label}>
+        <ol className="grid min-w-0 gap-x-6 sm:grid-cols-2 xl:grid-cols-3">
+          {sections.map(({ id, text, lang }) => (
+            <li key={id} className="min-w-0">
+              <a
+                href={`#${id}`}
+                lang={lang}
+                className={cn(
+                  buttonVariants({ variant: 'link', size: 'sm' }),
+                  'h-auto min-h-11 max-w-full justify-start px-0 text-start whitespace-normal wrap-anywhere md:min-h-8 pointer-coarse:min-h-11',
+                )}
+                onClick={(event) => {
+                  if (!ordinaryClick(event)) return;
+                  const root = content.current;
+                  const heading = root && headingFor(root, id);
+                  if (!heading) return;
+                  event.preventDefault();
+                  if (menu.current) menu.current.open = false;
+                  reveal(heading);
+                  const browser = heading.ownerDocument.defaultView;
+                  if (browser) remember(browser, address, id);
+                }}
+              >
+                {text}
+              </a>
+            </li>
+          ))}
+        </ol>
+      </NativeDisclosure>
+    </nav>
+  );
   return (
     <>
-      <nav aria-label={label} className="mb-4 min-w-0">
-        <NativeDisclosure key={address} ref={menu} label={label}>
-          <ol className="grid min-w-0 gap-x-6 sm:grid-cols-2 xl:grid-cols-3">
-            {sections.map(({ id, text, lang }) => (
-              <li key={id} className="min-w-0">
-                <a
-                  href={`#${id}`}
-                  lang={lang}
-                  className={cn(
-                    buttonVariants({ variant: 'link', size: 'sm' }),
-                    'h-auto min-h-11 max-w-full justify-start px-0 text-start whitespace-normal wrap-anywhere md:min-h-8 pointer-coarse:min-h-11',
-                  )}
-                  onClick={(event) => {
-                    if (!ordinaryClick(event)) return;
-                    const root = content.current;
-                    const heading = root && headingFor(root, id);
-                    if (!heading) return;
-                    event.preventDefault();
-                    if (menu.current) menu.current.open = false;
-                    reveal(heading);
-                    const browser = heading.ownerDocument.defaultView;
-                    if (browser) remember(browser, address, id);
-                  }}
-                >
-                  {text}
-                </a>
-              </li>
-            ))}
-          </ol>
-        </NativeDisclosure>
-      </nav>
+      {index}
       <div
         ref={content}
         className="min-w-0 [&_h2]:scroll-mt-[calc(var(--shell-header-height,4rem)+6rem)] [&_h2:focus-visible]:outline-2 [&_h2:focus-visible]:outline-offset-4 [&_h2:focus-visible]:outline-ring"

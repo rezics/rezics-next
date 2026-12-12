@@ -15,6 +15,7 @@ import {
   settingsDraftViewerIsCurrent,
   verificationNeedsNavigationDecision,
 } from '../src/settings/settings-draft-state';
+import { settingsSections, settingsSectionsForReview } from '../src/settings/sections-navigation';
 import { performanceAmbientTree } from './performance-ambient';
 import { QueryClient } from '@tanstack/react-query';
 import { sessionQuery } from '../src/session/query';
@@ -153,6 +154,42 @@ test('reading and actual profile/public-activity state share one decision and ow
   expect(reconnected).toBeInstanceOf(Promise);
   removeAgain();
   expect(await reconnected).toBe(false);
+});
+
+test('public activity alone protects departure and points back to the right part of the shared editor', async () => {
+  const original = profileStoryValues();
+  const editor = new ProfileEditor(createProfileStoryIO('lost'), original);
+  const navigation = new SettingsNavigationDrafts();
+  const sections = settingsSections({ notifications: true, collections: true, verification: true });
+  const destinations = () => settingsSectionsForReview(sections, 'search', navigation.kinds()).map(({ id }) => id);
+  navigation.register({
+    kind: 'public-activity',
+    needsDecision: () => profileNeedsNavigationDecision(editor.snapshot(), undefined, 'views'),
+  });
+  expect(destinations()).toEqual([]);
+  editor.edit({ publicViews: { ...original.publicViews, posts: false } });
+  expect(navigation.warnOnUnload()).toBe(true);
+  expect(navigation.block('/settings', '/settings')).toBe(false);
+  const leaving = navigation.block('/settings', '/accounts');
+  expect(leaving).toBeInstanceOf(Promise);
+  navigation.stay();
+  expect(await leaving).toBe(true);
+  navigation.register({
+    kind: 'profile',
+    needsDecision: () => profileNeedsNavigationDecision(editor.snapshot(), undefined, 'profile'),
+  });
+  expect(destinations()).toEqual(['public-activity']);
+  await editor.submit('views');
+  const attempt = editor.snapshot().attempt;
+  expect(attempt?.scope).toBe('views');
+  editor.edit({ publicViews: original.publicViews, biography: 'Changed after submission' });
+  expect(destinations()).toEqual(['profile', 'public-activity']);
+  expect(settingsSectionsForReview(sections, 'profile', navigation.kinds()).map(({ id }) => id)).toEqual([
+    'public-activity',
+  ]);
+  expect(editor.snapshot().attempt).toBe(attempt);
+  navigation.deactivate();
+  expect(destinations()).toEqual([]);
 });
 
 test('notice originals and later drafts require a decision until exact recovery or Use current', async () => {
@@ -377,9 +414,40 @@ test('verification latest matching status cannot resolve UNKNOWN; acknowledged e
 
 test('all Settings kinds share one destination decision; Leave settles once and native signout bypasses every kind', async () => {
   const navigation = new SettingsNavigationDrafts();
-  const kinds = ['reading', 'profile', 'notifications', 'collection-privacy', 'verification', 'shelf'] as const;
+  const kinds = [
+    'reading',
+    'profile',
+    'public-activity',
+    'notifications',
+    'collection-privacy',
+    'verification',
+    'shelf',
+    'watches',
+  ] as const;
   const removes = kinds.map((kind) => navigation.register({ kind, needsDecision: () => true }));
   expect([...navigation.kinds()]).toEqual([...kinds]);
+  const available = settingsSections({ notifications: true, collections: true, verification: true });
+  expect(settingsSectionsForReview(available, 'account', navigation.kinds()).map(({ id }) => id)).toEqual([
+    'reading',
+    'display',
+    'notifications',
+    'watches',
+    'profile',
+    'public-activity',
+    'privacy',
+    'verification',
+  ]);
+  const limited = settingsSections({
+    notifications: false,
+    collections: false,
+    verification: false,
+    readingState: 'closed',
+  });
+  expect(settingsSectionsForReview(limited, 'display', navigation.kinds()).map(({ id }) => id)).toEqual([
+    'watches',
+    'profile',
+    'public-activity',
+  ]);
   expect(navigation.block('/settings', '/settings')).toBe(false);
   let completions = 0;
   const destination = navigation.block('/settings', '/inbox') as Promise<boolean>;

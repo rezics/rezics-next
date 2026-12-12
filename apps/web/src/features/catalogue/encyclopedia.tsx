@@ -1,4 +1,5 @@
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { useRouter } from '@tanstack/react-router';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import {
@@ -11,19 +12,21 @@ import {
   MessagesSquare,
   TextQuote,
 } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useRef, useState, type MouseEvent } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import type { locales } from '../../paraglide/runtime.js';
+import { SubjectMeta } from '../../search/results';
 import { searchOverlayHref } from '../../search/search-overlay-address';
+import { suggestionErrorState, validSuggestionText } from '../../search/typeahead';
 import { useOperation } from '../../session/reader';
 import { PageHeading } from '../../shell/page-heading';
 import { ShellPathLink } from '../../shell/path-link';
 import { subjectHref, subjectViewHref } from '../../subject/subject-href';
-import { searchContentSubjects } from '../../threads/content-subject-search';
 import { CatalogueLists } from '../pages/home-catalogue';
 import type { RoutePageLoad } from '../pages/route';
 import { usePageVisitHost } from '../pages/visit-host-port';
+import { encyclopediaSearchHref, lookupEntries } from './encyclopedia-lookup';
 
 type Locale = (typeof locales)[number];
 
@@ -42,38 +45,120 @@ function EntryLookup({
   disabled: boolean;
   current: () => boolean;
 }) {
-  const [selection, setSelection] = useState<EntityPickerSubject[]>([]);
+  const router = useRouter({ warn: false });
+  const [hit, setHit] = useState<EntityPickerSubject>();
+  const [draft, setDraft] = useState('');
+  const [notice, setNotice] = useState('');
   const label = useId();
-  const hit = selection[0];
   const options = { locale };
-  const entry = hit && { id: hit.id, label: hit.title };
+  const entry = !disabled && hit && { id: hit.id, label: hit.title };
+  const href = disabled ? searchOverlayHref(`/${locale}/catalogue`) : encyclopediaSearchHref(locale, draft);
+  const prefix = draft.trim();
+  const status = disabled
+    ? m.search_suggestions_unavailable({}, options)
+    : prefix && !href
+      ? m.search_query_limit_error({}, options)
+      : prefix && !validSuggestionText(prefix)
+        ? m.search_suggestions_invalid({}, options)
+        : notice;
+  function guardVisit(event: MouseEvent) {
+    if (!current()) event.preventDefault();
+  }
   return (
-    <section className="min-w-0 space-y-3" aria-labelledby={label}>
-      <h2 id={label} className="text-lg font-semibold">
-        {m.wikidesk_find({}, options)}
-      </h2>
-      {disabled ? (
-        <a className={primary} href={searchOverlayHref(`/${locale}/catalogue`)}>
-          {m.search_heading({}, options)}
-        </a>
-      ) : (
-        <EntityPicker
-          label={m.wikidesk_find({}, options)}
-          placeholder={m.wikidesk_placeholder({}, options)}
-          src={coverSrc}
-          search={async (text, signal) => {
-            if (!current()) return [];
-            const rows = await searchContentSubjects(text, signal);
-            return current() && !signal.aborted ? rows : [];
-          }}
-          value={selection}
-          onValueChange={(value) => {
-            if (current()) setSelection(value);
-          }}
-        />
+    <section
+      className="min-w-0 space-y-3"
+      aria-labelledby={label}
+      onClickCapture={guardVisit}
+      onAuxClickCapture={guardVisit}
+      onContextMenuCapture={guardVisit}
+    >
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_fit-content(55%)] items-center gap-x-2 gap-y-1">
+        <h2 id={label} className="flex min-h-11 items-center text-lg font-semibold wrap-anywhere">
+          {m.wikidesk_find({}, options)}
+        </h2>
+        {!disabled && (
+          <div
+            className="col-span-full row-start-2 min-w-0"
+            onInputCapture={(event) => {
+              if (!(event.target instanceof HTMLInputElement) || !current()) return;
+              // The picker owns its input. Retire old destinations immediately, before its next debounced read.
+              setHit(undefined);
+              setNotice('');
+              setDraft(event.target.value);
+            }}
+          >
+            <EntityPicker
+              label={m.wikidesk_find({}, options)}
+              placeholder={m.wikidesk_placeholder({}, options)}
+              src={coverSrc}
+              search={async (text, signal) => {
+                if (!current() || signal.aborted) return [];
+                setNotice('');
+                try {
+                  const rows = await lookupEntries(text, locale, signal, current);
+                  if (current() && !signal.aborted) setNotice(rows.length ? '' : m.search_no_suggestions({}, options));
+                  return rows;
+                } catch (error) {
+                  if (current() && !signal.aborted) {
+                    const failure = suggestionErrorState(error);
+                    setNotice(
+                      failure === 'credentials'
+                        ? m.search_suggestions_credentials({}, options)
+                        : failure === 'closed'
+                          ? m.discovery_closed({}, options)
+                          : m.search_suggestions_unavailable({}, options),
+                    );
+                  }
+                  throw error;
+                }
+              }}
+              onValueChange={([selected]) => {
+                if (!current()) return;
+                setHit(selected);
+                if (selected) {
+                  setDraft('');
+                  setNotice('');
+                }
+              }}
+            />
+          </div>
+        )}
+        {href && (
+          <a
+            className={cn(action, 'col-start-2 row-start-1 text-primary underline underline-offset-4')}
+            href={href}
+            onClick={(event) => {
+              if (
+                !router ||
+                event.defaultPrevented ||
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.altKey ||
+                event.shiftKey
+              )
+                return;
+              event.preventDefault();
+              void router.navigate({ href, resetScroll: false, hashScrollIntoView: false });
+            }}
+          >
+            {m.header_search_global({}, options)}
+          </a>
+        )}
+      </div>
+      {status && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {status}
+        </p>
       )}
-      {entry ? (
+      {entry && hit ? (
         <nav aria-labelledby={label} className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-2">
+          <SubjectMeta
+            type={{ text: hit.typeLabel }}
+            year={hit.year ?? undefined}
+            locale={locale}
+            className="w-full text-sm text-muted-foreground wrap-anywhere"
+          />
           <a className={primary} href={subjectHref(entry, locale).href}>
             <BookOpen aria-hidden="true" />
             {m.wikidesk_read({}, options)}
@@ -97,7 +182,7 @@ function EntryLookup({
             </a>
           )}
         </nav>
-      ) : disabled ? null : (
+      ) : status ? null : (
         <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.wikidesk_hint({}, options)}</p>
       )}
     </section>
@@ -146,15 +231,19 @@ export function Encyclopedia({ locale, result }: { locale: Locale; result: Route
   const session = host.useSessionObservation();
   const visit = host.useBrowserObservation();
   const signedIn = session.state === 'signed-in' && !!visit.reader && visit.reader === session.subject;
+  // Anonymous observations share generation zero. A replacement still retires the draft and any selected row.
+  const lookup = useRef({ isCurrent: visit.current, id: 0 });
+  if (lookup.current.isCurrent !== visit.current && !lookup.current.isCurrent())
+    lookup.current = { isCurrent: visit.current, id: lookup.current.id + 1 };
   return (
     <div className="mx-auto w-full min-w-0 max-w-6xl space-y-6">
       <PageHeading>{m.wikidesk_title({}, { locale })}</PageHeading>
       <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(14rem,32%)] lg:gap-8">
         <EntryLookup
-          key={JSON.stringify([locale, session.state, visit.reader, visit.generation, signedIn])}
+          key={JSON.stringify([locale, session.state, visit.reader, visit.generation, signedIn, lookup.current.id])}
           locale={locale}
           signedIn={signedIn}
-          disabled={!signedIn && session.state !== 'signed-out'}
+          disabled={!signedIn && (session.state !== 'signed-out' || !!visit.reader)}
           current={visit.current}
         />
         <EditorialLinks locale={locale} signedIn={signedIn} />

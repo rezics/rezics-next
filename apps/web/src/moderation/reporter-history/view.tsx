@@ -2,7 +2,16 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { viewerExposureLifetime, viewerExposureQuery } from '../../kernel/viewer-exposure';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, localizeHref } from '../../paraglide/runtime.js';
@@ -15,6 +24,8 @@ import {
   type ReporterHistoryVisit,
 } from './journey';
 import type { ReporterHistoryEntry, ReporterHistoryPage as HistoryPage, ReporterHistoryQuery } from './model';
+import { openReportedChapter } from './chapter';
+import { isManuscriptOpeningHref } from './manuscript';
 import { reporterHistoryStatusHref } from './navigation';
 import type { ReporterHistoryFocus } from './focus';
 import { ModerationReference } from '../presentation';
@@ -104,6 +115,75 @@ export function ReporterHistoryCurrent(props: {
   );
 }
 
+type ChapterProgress = { entry: ReporterHistoryEntry; state: 'pending' | 'failed' };
+const ChapterContext = createContext<{
+  progress: ChapterProgress | null;
+  open: (entry: ReporterHistoryEntry) => Promise<void>;
+} | null>(null);
+
+function useChapterAction(journey: ReturnType<typeof createReporterHistoryJourney>, result: ReporterHistoryState) {
+  const cache = useQueryClient();
+  const attempt = useRef<AbortController | null>(null);
+  const [progress, setProgress] = useState<ChapterProgress | null>(null);
+  useLayoutEffect(() => {
+    setProgress(null);
+    return () => {
+      attempt.current?.abort();
+      attempt.current = null;
+    };
+  }, [journey, result]);
+
+  async function open(entry: ReporterHistoryEntry) {
+    if (attempt.current || result.state !== 'loaded' || !result.page.entries.includes(entry)) return;
+    const reader = browserObservation(cache).getSnapshot();
+    if (reader.state !== 'signed-in') return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const current = () => {
+      const next = browserObservation(cache).getSnapshot();
+      return (
+        !signal.aborted &&
+        next.state === 'signed-in' &&
+        next.observation === reader.observation &&
+        journey.isCurrent() &&
+        journey.snapshot() === result
+      );
+    };
+    if (!current()) return;
+    attempt.current = controller;
+    setProgress({ entry, state: 'pending' });
+    let opened = false;
+    try {
+      opened = await openReportedChapter(entry, {
+        locale: getLocale(),
+        subject: reader.observation.subject,
+        current,
+        read: async (data) => {
+          const { readHostedBookVisit } = await import('../../books/reader/native-visit');
+          if (!current()) return { state: 'unavailable' };
+          return readHostedBookVisit({ data, signal });
+        },
+        navigate: (href) => window.location.assign(href),
+      });
+    } catch {
+      // Transport failure keeps the reporter on this page with the same retry action.
+    } finally {
+      if (current()) setProgress(opened ? null : { entry, state: 'failed' });
+      if (attempt.current === controller) attempt.current = null;
+    }
+  }
+
+  return {
+    progress,
+    open,
+    cancel: () => {
+      attempt.current?.abort();
+      attempt.current = null;
+      setProgress(null);
+    },
+  };
+}
+
 function ReporterHistoryVisit({
   visitKey,
   initial,
@@ -137,6 +217,7 @@ function ReporterHistoryVisit({
     return () => journey.retire();
   }, [journey, registerRetire, visitKey]);
   const result = useSyncExternalStore(journey.subscribe, journey.snapshot, journey.serverSnapshot);
+  const chapter = useChapterAction(journey, result);
   const boundary = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (result.state !== 'loading' && result.state !== 'retired' && boundary.current)
@@ -146,7 +227,9 @@ function ReporterHistoryVisit({
     <div
       ref={boundary}
       onClickCapture={(event) => {
-        const source = (event.target as Element).closest<HTMLElement>('button, a[data-reporter-status]');
+        const source = (event.target as Element).closest<HTMLElement>(
+          'button:not([data-reporter-chapter]), a[data-reporter-status]',
+        );
         if (source && event.detail === 0 && journey.isConnected()) {
           const observation = browserObservation(cache).getSnapshot();
           focus?.activate(source, () => {
@@ -159,21 +242,26 @@ function ReporterHistoryVisit({
             );
           });
         }
-        if ((event.target as Element).closest('a') && !journey.isCurrent()) event.preventDefault();
+        if ((event.target as Element).closest('a')) {
+          if (!journey.isCurrent()) event.preventDefault();
+          else if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) chapter.cancel();
+        }
       }}
     >
-      <ReporterHistoryPage
-        result={result}
-        query={journey.operands()}
-        {...(navigation?.openStatus ? { onOpenStatus: journey.openStatus } : {})}
-        onRefresh={() => journey.refresh()}
-        onRetry={() => journey.retry()}
-        onContinue={() => journey.next()}
-        {...(journey.hasPrevious() ? { onPrevious: journey.previous } : {})}
-        {...(journey.operands().cursor !== undefined ? { onFirst: journey.first } : {})}
-        onSelect={(reportId) => journey.select(reportId)}
-        onRestart={() => journey.restart()}
-      />
+      <ChapterContext.Provider value={chapter}>
+        <ReporterHistoryPage
+          result={result}
+          query={journey.operands()}
+          {...(navigation?.openStatus ? { onOpenStatus: journey.openStatus } : {})}
+          onRefresh={() => journey.refresh()}
+          onRetry={() => journey.retry()}
+          onContinue={() => journey.next()}
+          {...(journey.hasPrevious() ? { onPrevious: journey.previous } : {})}
+          {...(journey.operands().cursor !== undefined ? { onFirst: journey.first } : {})}
+          onSelect={(reportId) => journey.select(reportId)}
+          onRestart={() => journey.restart()}
+        />
+      </ChapterContext.Provider>
     </div>
   );
 }
@@ -397,6 +485,16 @@ function historyTargetLabel({ target, targetSummary }: ReporterHistoryEntry): st
   return targetSummary.label || (target.kind === 'account' ? m.public_account_heading() : m.reporter_status_target());
 }
 
+function historyTargetHref({ target, targetSummary }: ReporterHistoryEntry) {
+  if (targetSummary.state !== 'available') return null;
+  if (target.kind === 'account') return localizeHref(targetSummary.href);
+  if (target.kind === 'manuscript')
+    return isManuscriptOpeningHref(target.id, targetSummary.href)
+      ? localizeHref(`/books/${target.id}/read?view=opening`)
+      : null;
+  return targetSummary.href;
+}
+
 function HistoryEntry({
   entry,
   selected,
@@ -410,9 +508,10 @@ function HistoryEntry({
   onSelect: (reportId: string) => void | Promise<void>;
   onOpenStatus?: (reportId: string, cursor?: string) => Promise<void>;
 }) {
-  const summary = entry.targetSummary;
-  const accountTarget = entry.target.kind === 'account';
-  const targetHref = summary.state === 'available' ? (accountTarget ? localizeHref(summary.href) : summary.href) : null;
+  const chapter = useContext(ChapterContext);
+  const targetHref = historyTargetHref(entry);
+  const isChapter = entry.target.kind === 'manuscript' && entry.targetSummary.state === 'available' && !targetHref;
+  const progress = chapter?.progress?.entry === entry ? chapter.progress.state : null;
   const targetLabel = historyTargetLabel(entry);
   const statusHref = selected ? localizeHref(reporterHistoryStatusHref(entry.id, query.cursor)) : undefined;
   return (
@@ -473,6 +572,20 @@ function HistoryEntry({
             >
               {selected ? m.reporter_history_selected() : m.reporter_history_select()}
             </Button>
+            {isChapter ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={historyControl}
+                data-reporter-chapter
+                disabled={!chapter || chapter.progress?.state === 'pending'}
+                aria-busy={progress === 'pending'}
+                onClick={() => void chapter?.open(entry)}
+              >
+                {progress === 'pending' ? m.book_reader_loading() : m.book_reader_open_chapter()}
+              </Button>
+            ) : null}
             {statusHref ? (
               <a
                 href={statusHref}
@@ -505,6 +618,11 @@ function HistoryEntry({
               </Button>
             )}
           </div>
+          {isChapter && progress === 'failed' ? (
+            <p role="alert" className="text-sm leading-6">
+              {m.book_reader_selection_unavailable()}
+            </p>
+          ) : null}
         </div>
       }
     />

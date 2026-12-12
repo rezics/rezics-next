@@ -317,7 +317,7 @@ export const Edit: Story = {
     const context = await ui.findByRole('region', { name: m.thread_review_details_heading() });
     for (const question of questions) {
       const row = within(context).getByText(question.label, { exact: true }).closest('li')!;
-      await expect(within(row).getByText(`${question.units}/10`, { exact: true })).toBeVisible();
+      await expect(within(row).getByText(m.home_feed_review_cited_units({ units: String(question.units) }), { exact: true })).toBeVisible();
     }
     await expect(within(context).getAllByText(m.conversation_inspect_citation())).toHaveLength(1);
     const article = canvasElement.querySelector<HTMLElement>(`[id="post-${threadRecording.thread.firstPost.id}"]`)!;

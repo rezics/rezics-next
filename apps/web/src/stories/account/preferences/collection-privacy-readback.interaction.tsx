@@ -10,7 +10,7 @@ import type {
   VisibilityAttempt,
 } from '../../../settings/collection-privacy-recovery';
 import type { OwnedCollection } from '../../../settings/preferences';
-import { PatternStory } from '../../page';
+import { selectSharedOption } from '../../shared-select-interaction';
 
 type Story = StoryObj;
 
@@ -134,17 +134,19 @@ export const conflictReadRefusalRecovery: Story = {
     const currentUnlisted = m.settings_privacy_current({ visibility: m.settings_privacy_unlisted() });
     const select = await view.findByRole('combobox', { name: m.settings_privacy_visibility_label() });
 
-    await expect(select).toHaveValue('public');
+    const draft = m.rwcollectionprivacy_draft({ visibility: m.settings_privacy_private() });
+    await expect(select).toHaveTextContent(m.settings_privacy_public());
     await view.findByText(currentPublic);
     await expect(journal).toHaveAttribute('data-page-reads', '1');
     await expect(journal).toHaveAttribute('data-current-reads', '0');
     await expect(journal).toHaveAttribute('data-writes', '0');
 
-    await userEvent.selectOptions(select, 'private');
+    await selectSharedOption(select, m.settings_privacy_private());
     await view.findByText(m.settings_privacy_conflict_title());
     await view.findByText(m.settings_privacy_conflict_text());
     await expect(view.getByRole('link', { name: initial.title })).toBeInTheDocument();
-    await expect(view.getByRole('combobox')).toHaveValue('private');
+    await expect(view.getByRole('combobox')).toHaveTextContent(m.settings_privacy_private());
+    await view.findByText(draft);
     await view.findByText(currentPublic);
     await expect(journal).toHaveAttribute('data-page-reads', '1');
     await expect(journal).toHaveAttribute('data-current-reads', '0');
@@ -163,6 +165,7 @@ export const conflictReadRefusalRecovery: Story = {
     await expect(view.queryByRole('link', { name: initial.title })).toBeNull();
     await expect(view.queryByText(currentPublic)).toBeNull();
     await expect(view.queryByText(currentUnlisted)).toBeNull();
+    await expect(view.queryByText(draft)).toBeNull();
     await expect(view.queryByRole('combobox')).toBeNull();
     await expect(view.queryByRole('button', { name: m.settings_privacy_retry_original() })).toBeNull();
     await expect(view.queryByRole('button', { name: m.settings_privacy_save_choice() })).toBeNull();
@@ -177,6 +180,7 @@ export const conflictReadRefusalRecovery: Story = {
     await expect(view.queryByRole('link', { name: initial.title })).toBeNull();
     await expect(view.queryByText(currentPublic)).toBeNull();
     await expect(view.queryByText(currentUnlisted)).toBeNull();
+    await expect(view.queryByText(draft)).toBeNull();
     await expect(view.queryByRole('combobox')).toBeNull();
     await expect(view.queryByRole('button', { name: m.settings_privacy_retry_original() })).toBeNull();
     await expect(view.queryByRole('button', { name: m.settings_privacy_save_choice() })).toBeNull();
@@ -184,8 +188,13 @@ export const conflictReadRefusalRecovery: Story = {
 
     await userEvent.click(view.getByRole('button', { name: m.settings_privacy_reload_row() }));
     await waitFor(() => expect(journal).toHaveAttribute('data-current-reads', '3'));
-    await waitFor(() => expect(view.getByRole('combobox')).toHaveValue('unlisted'));
+    await view.findByText(m.settings_privacy_review_title());
+    await view.findByText(draft);
+    await expect(view.getByRole('combobox')).toHaveTextContent(m.settings_privacy_private());
     await view.findByText(currentUnlisted);
+    await userEvent.click(view.getByRole('button', { name: m.settings_privacy_use_current() }));
+    await expect(view.getByRole('combobox')).toHaveTextContent(m.settings_privacy_unlisted());
+    await expect(view.queryByText(draft)).toBeNull();
     await expect(view.getByRole('link', { name: initial.title })).toBeInTheDocument();
     await expect(view.queryByText(m.settings_privacy_read_failed_title())).toBeNull();
     await expect(view.queryByText(m.settings_saved())).toBeNull();

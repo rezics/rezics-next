@@ -57,23 +57,14 @@ export function KnowledgeLifecyclePanel({
         ? m.knowledge_lifecycle_trashed({}, options)
         : m.knowledge_lifecycle_heading({}, options)
     : m.knowledge_lifecycle_heading({}, options);
-  const resultState = ['pending', 'acknowledged', 'conflict', 'not-found'].includes(commandState)
-    ? commandState
-    : controller.unresolved
+  // A command result survives later reads. Only the current observation describes recovery availability.
+  const resultState =
+    controller.unresolved ||
+    commandState === 'acknowledged' ||
+    (readState === 'ready' && (commandState === 'conflict' || commandState === 'not-found'))
       ? commandState
       : null;
-  const acknowledgedMessage =
-    resultAction === 'trash' && readState !== 'ready'
-      ? m.knowledge_lifecycle_trashed({}, options)
-      : readState === 'ready' && observed
-        ? progress
-          ? m.knowledge_lifecycle_restore_running({}, options)
-          : trashed
-            ? m.knowledge_lifecycle_trashed({}, options)
-            : m.knowledge_lifecycle_heading({}, options)
-        : readState === 'preparing'
-          ? m.knowledge_lifecycle_loading({}, options)
-          : m.knowledge_lifecycle_unavailable({}, options);
+  const acknowledgedMessage = m.knowledge_lifecycle_accepted({}, options);
   return (
     <section className="min-w-0 space-y-4" aria-labelledby={titleId}>
       <h2 id={titleId} className="text-lg font-semibold">
@@ -81,6 +72,9 @@ export function KnowledgeLifecyclePanel({
       </h2>
       {readState === 'preparing' ? <p role="status">{m.knowledge_lifecycle_loading({}, options)}</p> : null}
       {failure ? <p role="alert">{failure}</p> : null}
+      {readState === 'not-found' ? (
+        <p className="text-sm">{m.knowledge_notebook_trash_parent({}, options)}</p>
+      ) : null}
       {readState === 'ready' && lifecycle ? (
         <>
           <p className="text-sm leading-relaxed text-muted-foreground">
@@ -205,8 +199,8 @@ export function KnowledgeLifecyclePanel({
             </p>
           ) : null}
           {resultState === 'not-found' ? (
-            <p role="alert" aria-label={`${resultLabel}: ${m.knowledge_lifecycle_missing({}, options)}`}>
-              {m.knowledge_lifecycle_missing({}, options)}
+            <p role="alert" aria-label={`${resultLabel}: ${m.knowledge_lifecycle_update_failed({}, options)}`}>
+              {m.knowledge_lifecycle_update_failed({}, options)}
             </p>
           ) : null}
           {controller.unresolved && !controller.pending ? (

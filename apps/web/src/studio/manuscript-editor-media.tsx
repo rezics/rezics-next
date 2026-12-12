@@ -23,6 +23,22 @@ function sources(body: DocumentSnapshot) {
   return [...ids];
 }
 
+/** Reuse only references still available through the exact private version. */
+export async function manuscriptImagesAvailable(
+  binding: ManuscriptBinding,
+  view: ManuscriptView,
+  signal: AbortSignal,
+) {
+  const ids = sources(view.body);
+  if (!ids.length) return true;
+  if (ids.length > DOCUMENT_MEDIA_LIMIT) return false;
+  const images = await readManuscriptImages({
+    data: { expectedViewer: binding.viewer, target: exactTarget(view), ids },
+    signal,
+  });
+  return ids.every((id) => images.some((image) => image.id === id));
+}
+
 type Reservation = { intent: MediaReservationIntent; mediaId?: string };
 
 /** Attachment retries stay bound to the same File, occurrence, credential and catalogue. */

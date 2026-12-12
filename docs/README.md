@@ -11,7 +11,9 @@ a character, join a discussion about that character and return to the same parag
 - **Where are we talking?** A discussion lives in the general forum or in one **Realm**. Its home determines
   who can participate and who moderates it. A post can refer to several Subjects or none at all.
 - **How did I find it?** A **Zone** can bring works and communities together for a particular audience.
-  A Realm category groups Subjects. A discussion tag points to a Concept referenced by the opening post.
+  A Realm with an encyclopedia groups its selected Subjects under [Characters, Works and Concepts](../apps/web/src/community/realm-catalogue-navigation.md#realm-discussions-and-categories).
+  A discussion tag points to a Concept referenced by the opening post. A Realm can host that discussion
+  even if its editors have never selected the Concept for the encyclopedia.
   Finding a discussion through a different path leaves its home and access rules intact.
 - **Where do I work?** Readers keep their place in **Library**. Authors prepare and publish in **Studio**.
   Organizers run a Realm through its management tools. Reading a work, joining a Realm and having permission
@@ -69,9 +71,12 @@ The same model works across fields. Two recordings of one composition can credit
 
 ## Reading and publishing
 
-An author starts *Night Train* in Studio, saves a private chapter and chooses which revision goes in
-the outline. They can publish the book without opening a discussion. When they correct a paragraph,
-readers keep seeing the published text until the author selects and releases the correction.
+An author starts *Night Train* in Studio. They publish a short introduction while the first chapter is
+still a private draft. Readers can already open the introduction from a shared link. The author can
+link a character entry or start a discussion later. Neither is required to publish the book.
+
+The author chooses which saved chapter goes in the outline and releases it. When they correct a
+paragraph, readers keep seeing the published text until the author selects and releases the correction.
 
 The author can also include a Post from the workshop. Its author keeps control over that text. Withdrawing
 permission for a private Post hides it even in an older release. The original chapters remain readable.

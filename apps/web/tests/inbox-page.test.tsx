@@ -434,11 +434,15 @@ test('bulk acknowledgement uses the owner-supplied through and retries that orig
     expect(seenCommands).toHaveLength(1);
     expect(seenCommands[0]?.through).toBe('displayed');
     expect(view.host.textContent).toContain(m.inbox_seen_unknown());
+    expect(view.host.textContent).toContain(m.rwnoticeseen_range());
     const original = seenCommands[0]!;
     await view.click(m.inbox_retry());
     await tick();
     expect(seenCommands).toHaveLength(2);
     expect(seenCommands[1]).toEqual(original);
+    expect(view.host.textContent).toContain(m.rwnoticeseen_remaining());
+    expect(view.host.textContent).not.toContain(m.inbox_triage_marked());
+    expect(view.host.querySelectorAll('[data-unread="true"][data-notice-id]')).toHaveLength(2);
   } finally {
     await view.unmount();
   }
@@ -1057,6 +1061,43 @@ test('Inbox catches up on one exact conversation and acknowledges only the selec
   }
 });
 
+test('locating an unconfirmed group member restores the exact retry without sending it', async () => {
+  const attempts: InboxNoticeSeenAttempt[] = [];
+  const view = await mountRouted(
+    (query) => resolvedThreadPage([threadNotice('sibling', 'thread'), threadNotice('chosen', 'thread')], null, query),
+    async (attempt) => {
+      attempts.push(attempt);
+      if (attempts.length === 1) throw new reads.InboxSeenError({ status: 503, retryable: true });
+    },
+  );
+  try {
+    await view.settle(() => !!view.host.querySelector('details[data-inbox-conversation]'));
+    const group = view.host.querySelector<HTMLDetailsElement>('details[data-inbox-conversation]')!;
+    const chosen = group.querySelector<HTMLElement>('[data-notice-id="chosen"]')!;
+    const sibling = group.querySelector<HTMLElement>('[data-notice-id="sibling"]')!;
+    group.open = true;
+    await act(async () => getByRole(chosen, 'button', { name: m.inbox_notice_mark_seen() }).click());
+    await view.settle(() => !!queryByRole(view.host, 'button', { name: m.rwnoticeseen_find() }));
+    group.open = false;
+    const find = getByRole(view.host, 'button', { name: m.rwnoticeseen_find() });
+    find.focus();
+    await act(async () => find.click());
+    expect(group.open).toBe(true);
+    const retry = getByRole(chosen, 'button', { name: m.inbox_notice_seen_retry() });
+    expect(document.activeElement).toBe(retry);
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]?.noticeId).toBe('chosen');
+    expect(chosen.dataset.unread).toBe('true');
+    await act(async () => retry.click());
+    await view.settle(() => chosen.dataset.unread === 'false');
+    expect(attempts).toEqual([attempts[0], attempts[0]]);
+    expect(sibling.dataset.unread).toBe('true');
+    expect(queryByRole(view.host, 'button', { name: m.rwnoticeseen_find() })).toBeNull();
+  } finally {
+    await view.unmount();
+  }
+});
+
 test('a grouped Inbox notice can read, set and clear the exact conversation mute', async () => {
   const threadId = '019b0000-0000-7000-8000-000000000001';
   const rows = ['selected', 'sibling', 'moderation'].map((id) => {
@@ -1305,11 +1346,13 @@ test('a validated receipt followed by failed page and count observations offers 
     expect(view.host.textContent).toContain(m.inbox_acknowledged_observation_stale());
     expect(view.host.textContent).not.toContain(m.inbox_notice_seen_retry());
     expect(view.host.textContent).not.toContain(m.inbox_unavailable());
-    await view.click(m.inbox_retry());
+    await view.click(m.rwnoticeseen_reload());
     await tick();
     expect(pages).toBe(3);
     expect(noticeAttempts).toHaveLength(1);
     expect(view.host.textContent).not.toContain(m.inbox_acknowledged_observation_unavailable());
+    expect(view.host.textContent).not.toContain(m.inbox_notice_marked_seen());
+    expect(view.host.querySelector('[data-notice-id="chosen"]')?.getAttribute('data-unread')).toBe('true');
   } finally {
     await view.unmount();
   }

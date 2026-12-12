@@ -248,7 +248,15 @@ the return preserves its coordinates and keyboard orientation. The status page l
 own observed outcome and explanation, then presents timeline, submitted reason/evidence, target availability and
 inspectable references as plain sections. Times use UTC. A missing review time on a resolved receipt is explicitly
 unavailable. The receipt retains the submitted target reference even when that exact response marks the target
-unavailable. Only history's supplied public target destination is an independent target link.
+unavailable. History offers a separate target action only for a supplied public destination.
+
+An opening links to the localized opening Reader. For chapters, history supplies a publication release, occurrence
+and optional language but no body digest. Only activating Read chapter asks the Reader server function for current
+publication metadata, the frozen release when different and one occurrence. It reads no chapter body. The same
+signed-in reader and history page must still be current. The admitted release, occurrence, served language,
+manuscript document and submitted revision must all match before Web opens the localized chapter with the returned
+digest. A fallback language or a changed selection leaves the reporter on the page with a retryable action.
+History exposes neither the native body URL nor an unpinned chapter link.
 
 While the current exact report is pending, its status page offers a confirmed withdrawal. Web sends the one
 report ID through the same-session CSRF-protected server action. An uncertain delivery retains the command key

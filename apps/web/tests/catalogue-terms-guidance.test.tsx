@@ -1,3 +1,4 @@
+import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
@@ -20,6 +21,12 @@ test('Multilingual terms show actionable field-specific corrections without chan
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    Document: window.Document,
+    DocumentFragment: window.DocumentFragment,
+    NodeFilter: window.NodeFilter,
+    ShadowRoot: window.ShadowRoot,
+    ResizeObserver: window.ResizeObserver,
     HTMLInputElement: window.HTMLInputElement,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
     Element: window.Element,
@@ -119,7 +126,7 @@ test('Multilingual terms show actionable field-specific corrections without chan
           </QueryClientProvider>,
         ),
       );
-      const control = (part: string) => {
+      const findControl = (part: string) => {
         const field = part.replace(/^terms-/, '').replace(/-mode$/, '');
         const label =
           field === 'language'
@@ -139,7 +146,22 @@ test('Multilingual terms show actionable field-specific corrections without chan
         const associated = [...scope.querySelectorAll('label')].find(
           (element) => element.textContent === (part.endsWith('-mode') ? m.catalogue_terms_action({}, options) : label),
         );
-        return window.document.getElementById(associated?.htmlFor ?? '') as unknown as HTMLInputElement;
+        return document.getElementById(associated?.htmlFor ?? '');
+      };
+      const control = (part: string) => {
+        const element = findControl(part);
+        if (
+          element instanceof HTMLInputElement ||
+          element instanceof HTMLTextAreaElement ||
+          element instanceof HTMLButtonElement
+        )
+          return element;
+        throw new Error(`Missing control for ${part}`);
+      };
+      const selectedAlias = () => {
+        const aliases = control('terms-aliases');
+        if (!(aliases instanceof HTMLTextAreaElement)) throw new Error('Expected alias textarea');
+        return [aliases.selectionStart, aliases.selectionEnd];
       };
       const findButton = (text: string) =>
         [...host.querySelectorAll('button')].find((button) => button.textContent === text);
@@ -152,10 +174,9 @@ test('Multilingual terms show actionable field-specific corrections without chan
       const dialog = () => window.document.querySelector('[role="alertdialog"]')!;
       const dialogButton = (text: string) =>
         [...dialog().querySelectorAll('button')].find((candidate) => candidate.textContent === text)!;
-      const select = (id: string, value: string) =>
-        act(async () => {
-          await user.selectOptions(control(id), value);
-        });
+      const select = (id: string, value: string) => chooseSelect(control(id), value);
+      const languageOptions = async () =>
+        (await selectOptions(control('terms-language'))).map((option) => option.dataset.value);
       const replace = (id: string, value: string) =>
         act(async () => {
           await user.clear(control(id));
@@ -203,7 +224,7 @@ test('Multilingual terms show actionable field-specific corrections without chan
           retiredCorrection!();
           retiredLanguage!();
         });
-        expect(control('terms-language').value).toBe(locale);
+        expect(selectValue(control('terms-language'))).toBe(locale);
         expect(window.document.activeElement).toBe(focused);
       }
 
@@ -243,7 +264,7 @@ test('Multilingual terms show actionable field-specific corrections without chan
       await act(async () => {
         retiredEdit();
       });
-      expect(control('terms-language').value).toBe('ja');
+      expect(selectValue(control('terms-language'))).toBe('ja');
       await language('en');
       await act(async () => retiredEdit());
       expect(control('terms-labels').value).toBe('Current draft');
@@ -257,7 +278,7 @@ test('Multilingual terms show actionable field-specific corrections without chan
       await keyboardClick(button(m.catalogue_create_add_language({}, options)));
       correction('terms-new-language', m.catalogue_terms_validation_language({}, options));
       expect(window.document.activeElement).toBe(control('terms-new-language'));
-      expect(control('terms-language').value).toBe(locale);
+      expect(selectValue(control('terms-language'))).toBe(locale);
       const languageErrorId = control('terms-new-language').getAttribute('aria-describedby')!;
       await replace('terms-new-language', 'en-US');
       await keyboardClick(button(m.catalogue_create_add_language({}, options)));
@@ -272,7 +293,7 @@ test('Multilingual terms show actionable field-specific corrections without chan
       await keyboardClick(button(m.catalogue_create_add_language({}, options)));
       expect(window.document.activeElement).toBe(control('terms-aliases'));
       expect(control('terms-aliases').value).toBe('Retained alias');
-      expect(control('terms-language').querySelectorAll('option[value="en-US"]')).toHaveLength(1);
+      expect((await languageOptions()).filter((value) => value === 'en-US')).toHaveLength(1);
       const resume = `en-US: ${m.catalogue_create_aliases({}, options)}`;
       await language('en');
       await keyboardClick(button(resume));
@@ -289,7 +310,7 @@ test('Multilingual terms show actionable field-specific corrections without chan
         control('terms-new-language').focus();
         opener.focus();
       });
-      expect(control('terms-language').value).toBe('en-US');
+      expect(selectValue(control('terms-language'))).toBe('en-US');
       expect(window.document.activeElement).toBe(button(resume));
 
       // A populated added language stays local through Cancel and Escape, then only its tab and draft are removed.
@@ -325,9 +346,9 @@ test('Multilingual terms show actionable field-specific corrections without chan
       expect(control('terms-aliases').value).toBe('Added alias');
       await click(removeLanguage);
       await clickElement(dialogButton(removeLanguage));
-      expect(control('terms-language').value).toBe(locale);
+      expect(selectValue(control('terms-language'))).toBe(locale);
       expect(window.document.activeElement).toBe(control('terms-language'));
-      expect(control('terms-aliases')).toBeNull();
+      expect(findControl('terms-aliases')).toBeNull();
       expect(commands).toHaveLength(0);
       await language('ja');
       expect(control('terms-descriptions').value).toBe('日本語の草稿');
@@ -337,7 +358,7 @@ test('Multilingual terms show actionable field-specific corrections without chan
       await click(m.catalogue_create_add_language({}, options));
       await click(removeLanguage);
       expect(window.document.querySelector('[role="alertdialog"]')).toBeNull();
-      expect(control('terms-language').value).toBe(locale);
+      expect(selectValue(control('terms-language'))).toBe(locale);
       expect(window.document.activeElement).toBe(control('terms-language'));
       await replace('new-language', 'en-US');
       await click(m.catalogue_create_add_language({}, options));
@@ -349,7 +370,7 @@ test('Multilingual terms show actionable field-specific corrections without chan
       await mode('labels', 'remove');
       await click(discardEnglish);
       await clickElement(dialogButton(cancelLabel));
-      expect(control('terms-labels-mode').value).toBe('remove');
+      expect(selectValue(control('terms-labels-mode'))).toBe('remove');
       expect(window.document.activeElement).toBe(discardOpener);
       await mode('labels', 'keep');
       await mode('labels', 'set');
@@ -409,15 +430,29 @@ test('Multilingual terms show actionable field-specific corrections without chan
         correction('terms-aliases', message!);
         expect(described('terms-aliases')).toContain(m.catalogue_terms_alias_limits({}, options));
         expect(control('terms-aliases').value).toBe(value!);
+        if (value === 'First\n') {
+          await keyboardClick(button(`en: ${m.rwaliasentry_line({ line: '2' }, options)} — ${message}`));
+          expect(window.document.activeElement).toBe(control('terms-aliases'));
+          expect(selectedAlias()).toEqual([6, 6]);
+          expect(control('terms-aliases').value).toBe('First\n');
+        }
         expect(commands).toHaveLength(0);
       }
       await replace('terms-aliases', 'First\nSecond');
+      await language('ja');
+      await keyboardClick(button(m.rwaliasentry_review({}, options)));
+      expect(window.document.activeElement?.textContent).toBe(m.catalogue_terms_unsaved_languages({}, options));
+      await keyboardClick(button(`en: ${m.catalogue_create_aliases({}, options)}`));
+      expect(window.document.activeElement).toBe(control('terms-aliases'));
+      expect(control('terms-aliases').value).toBe('First\nSecond');
+      expect(control('terms-labels').value).toBe('Corrected title');
+      expect(commands).toHaveLength(0);
       await mode('labels', 'remove');
       await language('ja');
       expect(control('terms-descriptions').value).toBe('日本語の草稿');
       await mode('labels', 'remove');
       await save();
-      expect(control('terms-labels')).toBeNull();
+      expect(findControl('terms-labels')).toBeNull();
       correction('terms-labels-mode', m.catalogue_terms_validation_name_required({}, options));
       expect(commands).toHaveLength(0);
       await mode('labels', 'keep');
@@ -432,24 +467,26 @@ test('Multilingual terms show actionable field-specific corrections without chan
       await language('en');
       await save();
       const aliasMessage = m.catalogue_terms_validation_alias_unique({}, options);
-      const route = button(`ja: ${m.catalogue_create_aliases({}, options)} — ${aliasMessage}`);
+      const line = (index: number) => m.rwaliasentry_line({ line: String(index) }, options);
+      const route = button(`ja: ${line(2)} — ${aliasMessage}`);
       expect(route).toBeDefined();
       expect(control('terms-aliases').getAttribute('aria-invalid')).toBe('false');
       await act(async () => {
         await user.click(route);
       });
-      expect(control('terms-language').value).toBe('ja');
+      expect(selectValue(control('terms-language'))).toBe('ja');
       expect(window.document.activeElement).toBe(control('terms-aliases'));
+      expect(selectedAlias()).toEqual([5, 9]);
       correction('terms-aliases', aliasMessage);
       expect(control('terms-aliases').className).toContain('focus:outline-2');
       const replacedCorrection = queued(route);
-      await replace('terms-aliases', '別名改');
+      await replace('terms-aliases', '映画🎬\n別名改');
       await language('en');
       const focused = window.document.activeElement;
       await act(async () => {
         replacedCorrection();
       });
-      expect(control('terms-language').value).toBe('en');
+      expect(selectValue(control('terms-language'))).toBe('en');
       expect(window.document.activeElement).toBe(focused);
       expect(control('terms-labels').value).toBe('Corrected title');
       serverFailure = {
@@ -458,6 +495,8 @@ test('Multilingual terms show actionable field-specific corrections without chan
         detail: 'Native diagnostic',
         errors: [
           { pointer: '/aliases/ja/0', code: 'unsupported' },
+          { pointer: '/aliases/ja/1', code: 'unsupported' },
+          { pointer: '/aliases/ja/1', code: 'unsupported' },
           { pointer: '/labels/ja', code: 'unsupported' },
           ...[
             '/aliases/ja/99',
@@ -471,19 +510,22 @@ test('Multilingual terms show actionable field-specific corrections without chan
         ],
       };
       await save();
-      expect(host.querySelector('[role="alert"]')?.querySelectorAll('button')).toHaveLength(2);
+      expect(host.querySelector('[role="alert"]')?.querySelectorAll('button')).toHaveLength(3);
       expect(host.querySelector('[role="alert"]')?.textContent).toContain('Native diagnostic');
       const unsupported = m.catalogue_terms_validation_unsupported({}, options);
       await click(`ja: ${m.catalogue_create_label({}, options)} — ${unsupported}`);
       expect(window.document.activeElement).toBe(control('terms-labels-mode'));
       correction('terms-labels-mode', unsupported);
-      const aliasRoute = button(`ja: ${m.catalogue_create_aliases({}, options)} — ${unsupported}`);
+      await keyboardClick(button(`ja: ${line(1)} — ${unsupported}`));
+      expect(selectedAlias()).toEqual([0, 4]);
+      const aliasRoute = button(`ja: ${line(2)} — ${unsupported}`);
       retiredCorrection = queued(aliasRoute);
       await act(async () => {
         await user.click(aliasRoute);
       });
       expect(window.document.activeElement).toBe(control('terms-aliases'));
-      expect(control('terms-aliases').value).toBe('別名改');
+      expect(control('terms-aliases').value).toBe('映画🎬\n別名改');
+      expect(selectedAlias()).toEqual([5, 8]);
       expect(control('terms-descriptions').value).toBe('日本語の草稿');
       await mode('aliases', 'keep');
       await language('en');
@@ -529,9 +571,9 @@ test('Multilingual terms show actionable field-specific corrections without chan
         refusedAdd();
         retiredLanguage!();
       });
-      expect(control('terms-language').value).toBe('en');
+      expect(selectValue(control('terms-language'))).toBe('en');
       expect(window.document.activeElement).toBe(beforeRefusal);
-      expect(control('terms-language').querySelector('option[value="fr"]')).toBeNull();
+      expect(await languageOptions()).not.toContain('fr');
       const uncertain = commands.at(-1)!;
       expect(uncertain).toMatchObject({
         etag: snapshot.etag,

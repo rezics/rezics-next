@@ -61,9 +61,12 @@ export class HostedInventoryVisit {
     );
   };
 
-  /** Keep a new manuscript mounted through pagination and retry without retaining previous rows. */
+  canRestart = () =>
+    this.state.kind === 'failed' && this.state.cursor !== null && this.state.error.kind === 'stale';
+
+  /** Only a previously admitted viewer can keep creating while the list recovers. */
   authorViewer = () =>
-    this.isCurrent() && (this.state.kind !== 'failed' || this.state.error.kind === 'unavailable')
+    this.isCurrent() && (this.state.kind !== 'failed' || this.state.error.kind === 'unavailable' || this.canRestart())
       ? this.binding?.viewer
       : undefined;
 
@@ -92,6 +95,12 @@ export class HostedInventoryVisit {
       return;
     }
     if (this.request) return;
+    if (this.state.kind === 'failed' && this.state.error.kind !== 'unavailable') {
+      if (!this.canRestart()) return;
+      cursor = null;
+    }
+    // A fresh traversal can legitimately return a previously consumed page boundary.
+    if (cursor === null) this.consumed.clear();
     const request = new AbortController();
     this.request = request;
     const previous = this.state.kind === 'ready' ? this.state.page : null;
@@ -120,14 +129,21 @@ export class HostedInventoryVisit {
         return;
       }
       if (
-        (this.binding &&
-          (page.scope.kind !== this.binding.scope.kind || page.scope.route !== this.binding.scope.route)) ||
-        (page.nextCursor !== null && (page.nextCursor === cursor || this.consumed.has(page.nextCursor)))
+        this.binding &&
+        (page.scope.kind !== this.binding.scope.kind || page.scope.route !== this.binding.scope.route)
       ) {
         this.update({
           kind: 'failed',
           cursor,
-          error: { kind: 'stale', message: 'The inventory continuation changed. Reopen your books.' },
+          error: { kind: 'denied', message: m.arc_entry_books_scope_changed() },
+        });
+        return;
+      }
+      if (page.nextCursor !== null && (page.nextCursor === cursor || this.consumed.has(page.nextCursor))) {
+        this.update({
+          kind: 'failed',
+          cursor,
+          error: { kind: 'stale', message: m.arc_entry_books_page_stale() },
         });
         return;
       }

@@ -20,7 +20,6 @@ import {
   reviseDocumentInput,
   setVisibilityInput,
   type ManuscriptNative,
-  type ManuscriptPort,
 } from './manuscript-contract';
 import { createManuscriptNative, manuscriptSessionViewer } from './manuscript-native';
 
@@ -33,7 +32,11 @@ function parse<S extends v.GenericSchema>(schema: S, input: unknown): v.InferOut
 
 async function admitted<Input extends Visit, Output>(
   data: Input | null,
-  run: (native: ManuscriptPort<[]>, input: Input, signal: AbortSignal) => Promise<StudioResult<Output>>,
+  run: (
+    native: ReturnType<typeof createManuscriptNative>,
+    input: Input,
+    signal: AbortSignal,
+  ) => Promise<StudioResult<Output>>,
 ): Promise<StudioResult<Output>> {
   setResponseHeader('cache-control', 'private, no-store');
   const options = { locale: data?.locale ?? getLocale() };
@@ -99,6 +102,8 @@ async function visitRequest<T>(
   }
   return 'idempotencyKey' in data ? hostedFailure('uncertain', m.studio_result_unknown({}, options)) : unavailable();
 }
+
+export { admitted as admitManuscriptRequest, parse as parseManuscriptInput, visitRequest as manuscriptVisitRequest };
 
 const headers = (csrfToken: string) => ({ 'X-CSRF-Token': csrfToken });
 
