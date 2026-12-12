@@ -39,7 +39,8 @@ async function writeWithImages({ request }: { request: Request }): Promise<Kerne
 
 function readMedia({ match }: { match: RegExpExecArray | null }): KernelRecording | undefined {
   const id = match?.[1];
-  if (!id) return undefined;
+  // A declined Settings advice read must not fall through to a synthetic media record.
+  if (!id || id === 'avatar-upload-advice') return undefined;
   const selector = Number.parseInt(id.at(-1) ?? '0', 16) % mediaState.size;
   const state = mediaState.get(selector)!;
   if (state === 'missing')
