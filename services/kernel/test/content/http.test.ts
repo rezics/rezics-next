@@ -288,7 +288,7 @@ describe('content HTTP with native database adapters', () => {
         const client = await database.admin.connect();
         try {
           await client.query('BEGIN');
-          const places = await seedDiscussionPlaces(client, distractorBoardRoute, actor.accountId, boardIds);
+          const places = await seedDiscussionPlaces(client, actor.accountId, boardIds);
           await client.query(
             `INSERT INTO content.thread
                (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, publication_place_id)

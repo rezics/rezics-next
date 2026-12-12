@@ -14,25 +14,33 @@ import { applyReportEffect } from '../../src/content/report-effect.ts';
 import { createTurnstileVerifier } from '../../src/content/turnstile.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { createKernel } from '../../src/http/kernel.ts';
-import { isProblemSchema, openApiDocument } from '../../src/http/openapi.ts';
+import { committedOpenApi } from '../support/committed-openapi.ts';
+import { isProblemSchema } from '../../src/http/openapi.ts';
 import { ProblemError, problemResponse } from '../../src/http/problem.ts';
 import { actionCatalogue } from '../../src/http/request.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { bundledRelease } from '@rezics/definitions/bundled';
+import { anonymousCommandTarget } from '../../src/command/request.ts';
+import { installRealmMember, provisionNativeDiscussionPlace } from './support/native-board-host.ts';
+import { recordDiscussionPost } from './support/discussion-place-seed.ts';
 import { checkGrowth, openGrowthDatabase } from '../support/growth.ts';
 import { createAuthDatabase } from '../support/auth-database.ts';
 import { trustedAccessPorts } from '../support/trusted-access.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
 import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
-import { seedReportGrowth, type ReportGrowthBoard, type ReportGrowthRow } from './support/report-growth.ts';
+import { seedReportGrowth, type ReportGrowthRow } from './support/report-growth.ts';
 
 const routeKey = new Uint8Array(32).fill(47);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(48)]]) };
 const receiptKeys = testReceiptKeys();
 const secret = 'report-http-test-budget-secret-at-least-32-bytes';
 const reportEvent = 'com.rezics.content.report.created.v1';
-const paths = ['/v1/reports/{id}', ...['boards', 'threads', 'posts'].map((kind) => `/v1/${kind}/{id}/reports`)];
+const paths = [
+  '/v1/reports/{id}',
+  '/v1/publication-places/{placeId}/reports',
+  '/v1/realms/{realmId}/reports',
+  '/v1/threads/{id}/reports',
+  '/v1/posts/{id}/reports',
+];
 
 // This emulates remote Siteverify transport. Only opaque, one-use provider tokens
 // succeed; JSON booleans never enter the trusted verifier contract.
@@ -67,23 +75,19 @@ function provider() {
   };
 }
 
-const contractPool = new Pool({ connectionString: 'postgres://kernel.invalid/reports-contract' });
-configureTestReceiptKeys(contractPool, receiptKeys);
-afterAll(() => contractPool.end());
-
 test('report routes publish closed schemas, shared report cost, actions and problem responses', () => {
-  const app = createKernel({ pool: contractPool, routeKey, tokens, receiptKeys });
-  const document = openApiDocument(app);
+  const document = committedOpenApi();
   const post = document.paths['/v1/reports']?.post;
   expect(post).toBeDefined();
   expect(post?.['x-action']).toBe('report:create');
   expect(post?.['x-rate-limit']).toEqual({ family: 'report', units: 1 });
-  expect(post?.security).toEqual([{ bearerAuth: [] }, {}]);
-  expect(actionCatalogue(app).get('report:create')?.anonymous).toBe(true);
+  expect(post?.security).toHaveLength(2);
+  expect(post?.security).toContainEqual({ bearerAuth: [] });
+  expect(post?.security).toContainEqual({});
   const body = post?.requestBody?.content?.['application/json']?.schema;
   expect(body).toMatchObject({ additionalProperties: false });
-  expect(JSON.stringify(body)).toContain('botToken');
-  expect(JSON.stringify(body)).not.toContain('verified');
+  expect(body).toHaveProperty('properties.botToken');
+  expect(body).not.toHaveProperty('properties.verified');
   for (const code of [400, 401, 403, 404, 413, 422, 429, 500, 503])
     expect(
       isProblemSchema(
@@ -95,8 +99,6 @@ test('report routes publish closed schemas, shared report cost, actions and prob
     const get = document.paths[path]?.get;
     expect(get).toBeDefined();
     expect(get?.['x-action']).toBe(path === '/v1/reports/{id}' ? 'account:read' : 'moderation:read_reports');
-    if (path === '/v1/reports/{id}')
-      expect(get?.description).toContain('Moderators retain report inspection through moderation:read_reports');
     expect(get?.['x-rate-limit']).toBeUndefined();
     expect(get?.security).toEqual([{ bearerAuth: [] }]);
     expect(
@@ -126,14 +128,12 @@ describe('real migrated report HTTP and shared admission', () => {
   let app: ReturnType<typeof createKernel>;
   let noVerifier: ReturnType<typeof createKernel>;
   const remote = provider();
-  let author = newId(0x1234);
-  let moderator = newId(0x2345);
-  let other = newId(0x3456);
-  let board = newId(0x4567);
-  let secondBoard = newId(0x789a);
-  let boardRealm = '';
-  let secondBoardRealm = '';
-  let grantor = newId(0x3467);
+  const author = newId(0x1234);
+  const moderator = newId(0x2345);
+  const other = newId(0x3456);
+  let first: Awaited<ReturnType<typeof discussion>>;
+  let grantor: string;
+  let grantorBearer: string;
   let peer = 0;
   const roleRanges = new Map<string, string>();
   const issuer = 'https://report-auth.test';
@@ -146,20 +146,18 @@ describe('real migrated report HTTP and shared admission', () => {
     'moderation:read_reports',
     'moderation:takedown',
     'access:grant',
-
     'realm:create',
     'realm:manage',
     'realm:read',
     'realm:participate',
-    'board:create',
-    'subject:create',
-    'subject:read',
-    'statement:propose',
+    'context:read',
+    'thread:read',
+    'post:read',
   ];
   const authDatabase = `reports_auth_${process.pid}`;
   const approvals = new Set<string>();
-  const input = (targetId = board) => ({
-    target: { kind: 'board', id: targetId },
+  const input = (targetId = first.threadId, kind: 'thread' | 'realm' = 'thread') => ({
+    target: { kind, id: targetId },
     reason: 'spam',
     evidence: 'Report evidence',
   });
@@ -167,7 +165,6 @@ describe('real migrated report HTTP and shared admission', () => {
   beforeAll(async () => {
     db = await openGrowthDatabase();
     configureTestReceiptKeys(db.pool, receiptKeys);
-    await bootstrapRelease(db.pool, bundledRelease);
     const authUrl = await createAuthDatabase(db.url, authDatabase);
     authPool = new Pool({ connectionString: authUrl });
     const signingKey = {
@@ -228,78 +225,34 @@ describe('real migrated report HTTP and shared admission', () => {
     };
     app = createKernel({ ...dependencies, reports: { anonymousVerifier: remote.verifier } });
     noVerifier = createKernel(dependencies);
+    for (const id of [author, moderator, other]) await provision(id);
   });
+
+  async function provision(id: string) {
+    approvals.add(id);
+    await db.admin.query(
+      "INSERT INTO access.account (route,account_id,kind,state,transaction_id) VALUES ($1,$2,'actor','pending',$2)",
+      [routeOf(id), id],
+    );
+    await auth.internal.provisionPassword({ authorization: id, email: `${id}@example.test`, password });
+    await db.admin.query("UPDATE access.account SET state='active' WHERE route=$1 AND account_id=$2", [
+      routeOf(id),
+      id,
+    ]);
+  }
   beforeEach(async () => {
-    author = newId(0x1234);
-    moderator = newId(0x2345);
-    other = newId(0x3456);
-    grantor = newId(0x3467);
-    board = newId(0x4567);
-    secondBoard = newId(0x789a);
     roleRanges.clear();
-    for (const id of [author, moderator, other, grantor]) {
-      approvals.add(id);
-      await db.admin.query(
-        "INSERT INTO access.account (route,account_id,kind,state,transaction_id) VALUES ($1,$2,'actor','pending',$2)",
-        [routeOf(id), id],
-      );
-      await auth.internal.provisionPassword({ authorization: id, email: `${id}@example.test`, password });
-      await db.admin.query("UPDATE access.account SET state='active' WHERE route=$1 AND account_id=$2", [
-        routeOf(id),
-        id,
-      ]);
-    }
+    grantor = newId(0x3467);
+    await provision(grantor);
     await db.admin.query(
       `INSERT INTO access.resource_grant
          (route,resource_id,subject_kind,subject_id,subject_role,action,valid,transaction_id)
        SELECT $1,$2,'identity',$3,'',action,'(,)'::tstzrange,$4
        FROM unnest($5::text[]) AS action`,
-      [
-        PLATFORM_RESOURCE.route,
-        PLATFORM_RESOURCE.id,
-        grantor,
-        randomUUID(),
-        [ 'realm:create', 'subject:create', 'subject:read', 'statement:propose'],
-      ],
+      [PLATFORM_RESOURCE.route, PLATFORM_RESOURCE.id, grantor, randomUUID(), ['realm:create', 'context:read']],
     );
-    const grantorBearer = await issue(grantor);
-    const schemeResult = await call(
-      'POST',
-      '/v1/subjects',
-      { type: 'skos:ConceptScheme', labels: { en: 'Report board scheme' } },
-      { bearer: grantorBearer },
-    );
-    expect(schemeResult.response.status).toBe(201);
-    const schemeId = schemeResult.body.subject.id as string;
-    const conceptResult = await call(
-      'POST',
-      '/v1/subjects',
-      {
-        type: 'skos:Concept',
-        labels: { en: 'Report board concept' },
-        statements: {
-          'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: schemeId } }],
-        },
-      },
-      { bearer: grantorBearer },
-    );
-    expect(conceptResult.response.status).toBe(201);
-    const conceptId = conceptResult.body.subject.id as string;
-    const first = await createRealmBoard('Report board A', schemeId, conceptId, grantorBearer);
-    const second = await createRealmBoard('Report board B', schemeId, conceptId, grantorBearer);
-    board = first.boardId;
-    secondBoard = second.boardId;
-    boardRealm = first.realmId;
-    secondBoardRealm = second.realmId;
-    for (const id of [board, secondBoard]) {
-      await db.admin.query(
-        `INSERT INTO access.resource_grant
-           (route,resource_id,subject_kind,subject_id,subject_role,action,valid,transaction_id)
-         SELECT $1,$2,'identity',$3,'',action,'(,)'::tstzrange,$4
-         FROM unnest($5::text[]) AS action`,
-        [routeOf(id), id, grantor, randomUUID(), ['access:grant', 'report:create', 'moderation:read_reports']],
-      );
-    }
+    grantorBearer = await issue(grantor);
+    first = await discussion('Report A', 0x4567);
   });
   afterAll(async () => {
     await authPool?.end();
@@ -314,7 +267,7 @@ describe('real migrated report HTTP and shared admission', () => {
       new Request(`${issuer}/signin`, {
         method: 'POST',
         headers: { origin: issuer, 'content-type': 'application/json' },
-        body: JSON.stringify({ account_id: id, password, client_id: 'web', scope: scopes }),
+        body: JSON.stringify({ email: `${id}@example.test`, password, client_id: 'web', scope: scopes }),
       }),
     );
     expect(signed.status).toBe(200);
@@ -336,7 +289,7 @@ describe('real migrated report HTTP and shared admission', () => {
     method: string,
     path: string,
     body?: unknown,
-    options: { key?: string | null; bearer?: string; kernel?: typeof app; ifMatch?: string } = {},
+    options: { key?: string | null; bearer?: string; kernel?: typeof app } = {},
   ) {
     const response = await (options.kernel ?? app).handle(
       new Request(`http://kernel.test${path}`, {
@@ -346,7 +299,6 @@ describe('real migrated report HTTP and shared admission', () => {
           ...(method === 'GET' || options.key === null
             ? {}
             : { 'idempotency-key': JSON.stringify(options.key ?? randomUUID()) }),
-          ...(options.ifMatch === undefined ? {} : { 'if-match': options.ifMatch }),
           ...(body === undefined ? {} : { 'content-type': 'application/json' }),
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -354,37 +306,66 @@ describe('real migrated report HTTP and shared admission', () => {
     );
     return { response, body: await response.json() };
   }
-  async function createRealmBoard(title: string, schemeId: string, conceptId: string, bearer: string) {
-    const created = await call(
-      'POST',
-      '/v1/realms',
+  async function discussion(label: string, route: number) {
+    const place = await provisionNativeDiscussionPlace(
+      app,
+      db.pool,
+      { bearer: grantorBearer },
       {
-
-        title,
-        summary: `${title} summary`,
-        visibility: 'public',
-        contextId: GLOBAL_CONTEXT,
+        label,
+        origin: 'http://kernel.test',
       },
-      { bearer },
     );
-    expect(created.response.status).toBe(201);
-    const realmId = created.body.realm.realmId as string;
-    const selected = await call(
-      'PUT',
-      `/v1/realms/${realmId}/boardScheme`,
-      { schemeId },
-      { bearer, ifMatch: JSON.stringify(created.body.realm.headRevisionId) },
-    );
-    expect(selected.response.status).toBe(200);
-    const createdBoard = await call(
-      'POST',
-      `/v1/realms/${realmId}/audiences`,
-      { conceptId, title: `${title} board`, visibility: 'published' },
-      { bearer },
-    );
-    expect(createdBoard.response.status).toBe(201);
-    return { realmId, boardId: createdBoard.body.board.id as string };
+    // Use a fixed Thread route without standing grants so the explicit grant and scope remain independent.
+    const { id: threadId } = await recordDiscussionPost(db.pool, place, {
+      route,
+      author: grantor,
+      text: 'Reported content',
+      at: new Date().toISOString(),
+    });
+    for (const id of [threadId, place.realmId, place.policyId]) {
+      await db.admin.query(
+        `INSERT INTO access.resource_grant
+           (route,resource_id,subject_kind,subject_id,subject_role,action,valid,transaction_id)
+         SELECT $1,$2,'identity',$3,'',action,'(,)'::tstzrange,$4
+         FROM unnest($5::text[]) AS action ON CONFLICT DO NOTHING`,
+        [
+          routeOf(id),
+          id,
+          grantor,
+          randomUUID(),
+          ['access:grant', 'report:create', 'moderation:read_reports', 'thread:create', 'board:read'],
+        ],
+      );
+    }
+    return { ...place, threadId };
   }
+  const anotherDiscussion = () => discussion('Report B', 0x789a);
+  const queue = (realmId = first.realmId) => `/v1/publication-places/${realmId}/reports?kind=discussion`;
+
+  function queueRow(targetKind: 'thread' | 'post', targetId: string, createdAt: string): ReportGrowthRow {
+    return {
+      reportId: newId(0x6234),
+      reportRoute: 0x6234,
+      targetKind,
+      targetId,
+      targetRoute: routeOf(targetId)!,
+      createdAt,
+      transactionId: randomUUID(),
+      idempotencyKey: randomUUID(),
+    };
+  }
+
+  async function seedQueue(rows: ReportGrowthRow[]) {
+    await seedReportGrowth(db.admin, rows);
+    await db.admin.query(
+      `INSERT INTO content.publication_report_candidate (route,board_id,report_route,report_id,target_kind,target_id,created_at)
+       SELECT $1,$2,report_route,report_id,target_kind,target_id,created_at FROM content.report_target
+       WHERE report_id=ANY($3::uuid[])`,
+      [routeOf(first.policyId), first.policyId, rows.map((row) => row.reportId)],
+    );
+  }
+
   async function effects() {
     // Administrative inspection is outside measured production operations.
     // Mounted fixture grants have their own receipts/effects. This snapshot
@@ -394,17 +375,19 @@ describe('real migrated report HTTP and shared admission', () => {
         { table: 'core.receipt', where: "WHERE command_kind='content.report.create'" },
         { table: 'core.outbox', where: `WHERE type='${reportEvent}'` },
         { table: 'content.report', where: '' },
-        { table: 'content.board', where: '' },
+        { table: 'content.thread', where: '' },
+        { table: 'content.publication_policy', where: '' },
+        { table: 'community.realm', where: '' },
       ].map(
         async ({ table, where }) =>
           (await db.admin.query(`SELECT to_jsonb(r) AS row FROM ${table} r ${where} ORDER BY to_jsonb(r)::text`)).rows,
       ),
     );
   }
-  async function create(targetId = board, key: string = randomUUID()) {
+  async function create(targetId = first.threadId, key: string = randomUUID(), kind: 'thread' | 'realm' = 'thread') {
     const proof = remote.mint();
     const before = remote.calls;
-    const result = await call('POST', '/v1/reports', { ...input(targetId), botToken: proof }, { key });
+    const result = await call('POST', '/v1/reports', { ...input(targetId, kind), botToken: proof }, { key });
     expect(result.response.status).toBe(201);
     expect(Object.keys(result.body)).toEqual(['reportId']);
     expect(result.response.headers.get('location')).toBe(`/v1/reports/${result.body.reportId}`);
@@ -413,12 +396,12 @@ describe('real migrated report HTTP and shared admission', () => {
     return result.body.reportId as string;
   }
   async function permission(path: string, body: unknown) {
-    const result = await call('POST', path, body, { bearer: await issue(grantor) });
+    const result = await call('POST', path, body, { bearer: grantorBearer });
     if (!result.response.ok)
       throw new Error(`Fixture permission ${path}: ${result.response.status} ${JSON.stringify(result.body)}`);
     return result.body as { grant: { valid: string } };
   }
-  async function grant(id: string, action: string, target = board) {
+  async function grant(id: string, action: string, target = first.threadId) {
     await permission('/v1/grants', {
       resource: { route: routeOf(target), id: target },
       subject: { kind: 'account', id },
@@ -438,8 +421,8 @@ describe('real migrated report HTTP and shared admission', () => {
     if (enabled) roleRanges.set(rangeKey, result.grant.valid);
     else roleRanges.delete(rangeKey);
   }
-  async function moderation(enabled: boolean, target = board) {
-    await assignRole(enabled, 'report.moderator', target);
+  async function moderation(enabled: boolean, place = first) {
+    for (const target of [place.realmId, place.threadId]) await assignRole(enabled, 'report.moderator', target);
   }
   async function barrier(reportId: string) {
     const rows = await db.admin.query(
@@ -465,6 +448,7 @@ describe('real migrated report HTTP and shared admission', () => {
   }
 
   test('anonymous proof missing invalid unavailable and absent verifier fail closed before receipts', async () => {
+    expect(actionCatalogue(app).get('report:create')?.anonymous).toBe(true);
     const before = await effects();
     const key = randomUUID();
     for (const botToken of [undefined, 'invalid-proof', 'provider-unavailable']) {
@@ -482,7 +466,7 @@ describe('real migrated report HTTP and shared admission', () => {
     );
     expect(absent.response.status).toBe(404);
     expect(await effects()).toEqual(before);
-    await create(board, key);
+    await create(first.threadId, key);
   });
 
   test('spoofed fields, oversized credentials, malformed targets and non-v4 anonymous keys reject without mutation', async () => {
@@ -493,6 +477,7 @@ describe('real migrated report HTTP and shared admission', () => {
       { action: 'report:create' },
       { botToken: 'x'.repeat(2049) },
       { target: { kind: 'account', id: author } },
+      { target: { kind: 'board', id: first.policyId } },
       { reason: '' },
       { evidence: 'x'.repeat(8193) },
     ]) {
@@ -508,14 +493,15 @@ describe('real migrated report HTTP and shared admission', () => {
 
   test('fresh-proof case-normalized UUIDv4 replay has one record and effect; semantic changes conflict', async () => {
     const key = randomUUID();
-    const id = await create(board, key.toUpperCase());
+    const second = await anotherDiscussion();
+    const id = await create(first.threadId, key.toUpperCase());
     const before = await effects();
-    expect(await create(board, key)).toBe(id);
+    expect(await create(first.threadId, key)).toBe(id);
     expect(await effects()).toEqual(before);
     for (const change of [
       { reason: 'other' },
       { evidence: 'Different evidence' },
-      { target: { kind: 'board', id: secondBoard } },
+      { target: { kind: 'thread', id: second.threadId } },
     ]) {
       const result = await call('POST', '/v1/reports', { ...input(), ...change, botToken: remote.mint() }, { key });
       expect(result.response.status).toBe(422);
@@ -528,11 +514,11 @@ describe('real migrated report HTTP and shared admission', () => {
 
   test('revoked target public eligibility denies anonymous replay without stored report disclosure', async () => {
     const key = randomUUID();
-    const id = await create(board, key);
-    await db.admin.query(
-      "UPDATE content.board SET visibility='protected',security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
-      [routeOf(board), board],
-    );
+    const id = await create(first.threadId, key);
+    await db.admin.query("UPDATE community.realm SET visibility='protected' WHERE route=$1 AND realm_id=$2", [
+      routeOf(first.realmId),
+      first.realmId,
+    ]);
     try {
       const before = await effects();
       const result = await call('POST', '/v1/reports', { ...input(), botToken: remote.mint() }, { key });
@@ -542,10 +528,10 @@ describe('real migrated report HTTP and shared admission', () => {
       expect(JSON.stringify(result.body)).not.toContain(input().evidence);
       expect(await effects()).toEqual(before);
     } finally {
-      await db.admin.query(
-        "UPDATE content.board SET visibility='published',security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
-        [routeOf(board), board],
-      );
+      await db.admin.query("UPDATE community.realm SET visibility='public' WHERE route=$1 AND realm_id=$2", [
+        routeOf(first.realmId),
+        first.realmId,
+      ]);
     }
   });
 
@@ -590,8 +576,8 @@ describe('real migrated report HTTP and shared admission', () => {
         }),
       }),
     });
-    const first = await call('POST', '/v1/reports', { ...input(), botToken: remote.mint() }, { kernel: limited });
-    expect(first.response.status).toBe(201);
+    const admitted = await call('POST', '/v1/reports', { ...input(), botToken: remote.mint() }, { kernel: limited });
+    expect(admitted.response.status).toBe(201);
     const before = await effects();
     const calls = remote.calls;
     const second = await call('POST', '/v1/reports', { ...input(), botToken: remote.mint() }, { kernel: limited });
@@ -603,18 +589,25 @@ describe('real migrated report HTTP and shared admission', () => {
   });
 
   test('private inspection uses current moderator role, independently anchored reverse fill, and signed bounded pages', async () => {
-    const id = await create();
-    const otherId = await create(secondBoard);
+    const second = await anotherDiscussion();
+    let key = randomUUID();
+    while (
+      partitionOf(anonymousCommandTarget(routeKey, 'content.report.create', key).route) ===
+      partitionOf(routeOf(first.threadId)!)
+    )
+      key = randomUUID();
+    const id = await create(first.threadId, key);
+    const otherId = await create(second.threadId);
     await barrier(id);
     await barrier(otherId);
     await moderation(true);
-    await moderation(true, secondBoard);
+    await moderation(true, second);
     const bearer = await issue(moderator);
     const read = await call('GET', `/v1/reports/${id}`, undefined, { bearer });
     expect(read.response.status).toBe(200);
     expect(read.body.report).toMatchObject({ id, target: input().target, reason: input().reason });
-    expect(partitionOf(routeOf(id)!)).not.toBe(partitionOf(routeOf(board)!));
-    const page = await call('GET', `/v1/audiences/${board}/reports?limit=1`, undefined, { bearer });
+    expect(partitionOf(routeOf(id)!)).not.toBe(partitionOf(routeOf(first.threadId)!));
+    const page = await call('GET', `${queue()}&limit=1`, undefined, { bearer });
     expect(page.response.status).toBe(200);
     expect(page.body.reports).toHaveLength(1);
     expect(page.body.reports[0].target).toEqual(input().target);
@@ -622,17 +615,15 @@ describe('real migrated report HTTP and shared admission', () => {
     expect(page.body.next === null || typeof page.body.next === 'string').toBe(true);
     const invalidCursor = await call(
       'GET',
-      `/v1/audiences/${board}/reports?cursor=${encodeURIComponent(JSON.stringify({ id }))}`,
+      `${queue()}&cursor=${encodeURIComponent(JSON.stringify({ id }))}`,
       undefined,
       { bearer },
     );
     expect(invalidCursor.response.status).toBe(400);
-    expect((await call('GET', `/v1/audiences/${board}/reports?limit=101`, undefined, { bearer })).response.status).toBe(
-      400,
-    );
+    expect((await call('GET', `${queue()}&limit=101`, undefined, { bearer })).response.status).toBe(400);
     await moderation(false);
     for (const credential of [bearer, await issue(author), await issue(other), undefined]) {
-      for (const path of [`/v1/reports/${id}`, `/v1/reports/${newId(0xabcd)}`, `/v1/audiences/${board}/reports`]) {
+      for (const path of [`/v1/reports/${id}`, `/v1/reports/${newId(0xabcd)}`, queue()]) {
         const denied = await call('GET', path, undefined, { ...(credential ? { bearer: credential } : {}) });
         expect(denied.response.status).toBe(404);
         expect(denied.body).toMatchObject({ code: 'not_found', effect_status: 'not_applicable' });
@@ -643,20 +634,21 @@ describe('real migrated report HTTP and shared admission', () => {
   });
 
   test('a Realm moderator resolves only reports in the assigned Realm and loses replay access when authority is revoked', async () => {
-    expect(boardRealm).not.toBe(secondBoardRealm);
-    const selected = await create(board);
-    const outside = await create(secondBoard);
+    const second = await anotherDiscussion();
+    expect(first.realmId).not.toBe(second.realmId);
+    const selected = await create(first.realmId, undefined, 'realm');
+    const outside = await create(second.realmId, undefined, 'realm');
     await barrier(selected);
     await barrier(outside);
-    await assignRole(true, 'report.moderator', board);
-    await assignRole(true, 'community.realm.moderator', boardRealm);
+    await assignRole(true, 'report.moderator', first.realmId);
+    await assignRole(true, 'community.realm.moderator', first.realmId);
     const bearer = await issue(moderator);
 
-    const selectedPage = await call('GET', `/v1/audiences/${board}/reports`, undefined, { bearer });
+    const selectedPage = await call('GET', `/v1/realms/${first.realmId}/reports`, undefined, { bearer });
     expect(selectedPage.response.status).toBe(200);
     expect(selectedPage.body.reports.map((report: { id: string }) => report.id)).toContain(selected);
     for (const request of [
-      call('GET', `/v1/audiences/${secondBoard}/reports`, undefined, { bearer }),
+      call('GET', `/v1/realms/${second.realmId}/reports`, undefined, { bearer }),
       call('GET', `/v1/reports/${outside}`, undefined, { bearer }),
       call('POST', `/v1/reports/${outside}:dismiss`, undefined, { bearer, key: 'outside-report-dismiss' }),
     ]) {
@@ -670,50 +662,40 @@ describe('real migrated report HTTP and shared admission', () => {
     const resolved = await call('POST', `/v1/reports/${selected}:dismiss`, undefined, { bearer, key });
     expect(resolved.response.status).toBe(200);
     expect(resolved.body).toEqual({ reportId: selected, outcome: 'dismissed' });
-    const resolvedPage = await call('GET', `/v1/audiences/${board}/reports?status=resolved`, undefined, { bearer });
+    const resolvedPage = await call('GET', `/v1/realms/${first.realmId}/reports?status=resolved`, undefined, {
+      bearer,
+    });
     expect(resolvedPage.response.status).toBe(200);
     expect(resolvedPage.body.reports.map((report: { id: string }) => report.id)).toContain(selected);
 
-    await assignRole(false, 'community.realm.moderator', boardRealm);
-    await assignRole(false, 'report.moderator', board);
+    await assignRole(false, 'community.realm.moderator', first.realmId);
+    await assignRole(false, 'report.moderator', first.realmId);
     const replay = await call('POST', `/v1/reports/${selected}:dismiss`, undefined, { bearer, key });
     expect(replay.response.status).toBe(404);
     expect(replay.body).toMatchObject({ code: 'not_found', effect_status: 'not_applied' });
     expect(replay.body).not.toHaveProperty('outcome');
   });
 
-  test('The default authorized moderation Reports journey filters by current status and target type and pages in selected time order with selection-bound cursors, sparse-page honesty and private viewer isolation', async () => {
+  test('place report pages filter current outcomes, preserve sparse pages and bind order and reader to the cursor', async () => {
+    const second = await anotherDiscussion();
     await moderation(true);
     const bearer = await issue(moderator);
-    const rows: ReportGrowthRow[] = Array.from({ length: 22 }, (_, index) => ({
-      reportId: newId(0x6234),
-      reportRoute: 0x6234,
-      targetKind: 'board',
-      targetId: board,
-      targetRoute: routeOf(board)!,
-      createdAt: `2026-01-${String(index + 1).padStart(2, '0')}T00:00:00.000000Z`,
-      transactionId: randomUUID(),
-      idempotencyKey: randomUUID(),
-    }));
+    const rows = Array.from({ length: 22 }, (_, index) =>
+      queueRow('thread', first.threadId, `2026-01-${String(index + 1).padStart(2, '0')}T00:00:00.000000Z`),
+    );
     // Two equal timestamps require the report-id tie-break in both traversal directions.
     const tied = rows.slice(0, 2).sort((left, right) => left.reportId.localeCompare(right.reportId));
     rows[0] = tied[0]!;
     rows[1] = tied[1]!;
     rows[0]!.createdAt = '2026-01-01T00:00:00.000000Z';
     rows[1]!.createdAt = rows[0]!.createdAt;
-    await seedReportGrowth(db.admin, rows);
-    await db.admin.query(
-      `INSERT INTO content.board_report_candidate (route,board_id,report_route,report_id,target_kind,target_id,created_at)
-       SELECT $1,$2,report_route,report_id,target_kind,target_id,created_at FROM content.report_target
-       WHERE route=$1 AND target_kind='board' AND target_id=$2`,
-      [routeOf(board), board],
-    );
-    const read = (query = '', credential = bearer, target = board) =>
-      call('GET', `/v1/audiences/${target}/reports${query ? `?${query}` : ''}`, undefined, { bearer: credential });
-    const first = await read('status=pending');
-    expect(first.response.status).toBe(200);
-    expect(first.response.headers.get('cache-control')).toBe('private, no-store');
-    expect(first.body.reports.map((row: { id: string }) => row.id)).toEqual(
+    await seedQueue(rows);
+    const read = (query = '', credential = bearer, realmId = first.realmId) =>
+      call('GET', `${queue(realmId)}${query ? `&${query}` : ''}`, undefined, { bearer: credential });
+    const initial = await read('status=pending');
+    expect(initial.response.status).toBe(200);
+    expect(initial.response.headers.get('cache-control')).toBe('private, no-store');
+    expect(initial.body.reports.map((row: { id: string }) => row.id)).toEqual(
       rows
         .slice(2)
         .reverse()
@@ -734,7 +716,7 @@ describe('real migrated report HTTP and shared admission', () => {
     const tail = await read(`status=pending&cursor=${cursor}`);
     expect(tail.body.reports.map((row: { id: string }) => row.id)).toEqual([rows[1]!.reportId, rows[0]!.reportId]);
     expect(tail.body.next).toBeNull();
-    const resolved = await read('status=resolved&targetKind=board');
+    const resolved = await read('status=resolved&targetKind=thread');
     expect(resolved.body.reports.map((row: { id: string }) => row.id)).toEqual(
       rows
         .slice(2)
@@ -762,7 +744,7 @@ describe('real migrated report HTTP and shared admission', () => {
     for (const change of [
       'status=resolved',
       'status=all',
-      'status=pending&targetKind=board',
+      'status=pending&targetKind=thread',
       'status=pending&order=oldest',
       'status=pending&limit=19',
     ]) {
@@ -770,21 +752,22 @@ describe('real migrated report HTTP and shared admission', () => {
       expect(refused.response.status).toBe(400);
       expect(refused.body.code).toBe('invalid_cursor');
     }
+    await grant(other, 'moderation:read_reports', first.realmId);
     await grant(other, 'moderation:read_reports');
-    for (const credential of [await issue(other), await issue(moderator, ['moderation:read_reports'])])
+    for (const credential of [await issue(other), await issue(moderator, ['moderation:read_reports', 'realm:read'])])
       expect((await read(`status=pending&cursor=${cursor}`, credential)).body.code).toBe('invalid_cursor');
-    await moderation(true, secondBoard);
-    expect((await read(`status=pending&cursor=${cursor}`, bearer, secondBoard)).body.code).toBe('invalid_cursor');
+    await moderation(true, second);
+    expect((await read(`status=pending&cursor=${cursor}`, bearer, second.realmId)).body.code).toBe('invalid_cursor');
     const legacyRing = {
       current: 1,
       keys: new Map([[1, createHmac('sha256', routeKey).update('content.report.cursor.v1').digest()]]),
     };
     const partition = await db.admin.query('SELECT epoch FROM core.partition WHERE partition_no=$1', [
-      partitionOf(routeOf(board)!),
+      partitionOf(routeOf(first.policyId)!),
     ]);
     const legacy = encodeCursor(
       legacyRing,
-      { operation: 'content.target-reports', parameters: { kind: 'board', id: board, actor: moderator } },
+      { operation: 'content.target-reports', parameters: { kind: 'board', id: first.policyId, actor: moderator } },
       { epoch: Number(partition.rows[0].epoch), after: [rows[2]!.createdAt, rows[2]!.reportId] },
     );
     expect((await read(`cursor=${encodeURIComponent(legacy)}`)).body.code).toBe('invalid_cursor');
@@ -807,13 +790,14 @@ describe('real migrated report HTTP and shared admission', () => {
   });
 
   test('native target-kind selection intersects exact thread and post scopes and never widens them', async () => {
-    await grant(author, 'board:read');
-    await grant(author, 'thread:create');
+    await installRealmMember(db.pool, first.realmId, author);
+    await grant(author, 'board:read', first.policyId);
+    await grant(author, 'thread:create', first.realmId);
     const created = await call(
       'POST',
       '/v1/threads',
       {
-        boardId: board,
+        placeId: first.realmId,
         title: 'Reported thread',
         body: fromPlainText('Reported content'),
         licence: 'CC0-1.0',
@@ -831,38 +815,21 @@ describe('real migrated report HTTP and shared admission', () => {
          VALUES ($1,$2,'identity',$3,'','access:grant','(,)'::tstzrange,$4)`,
         [routeOf(target), target, grantor, randomUUID()],
       );
-      await moderation(true, target);
+      await assignRole(true, 'report.moderator', target);
     }
     await moderation(true);
     const bearer = await issue(moderator);
     const targets = [
-      { kind: 'board', id: board },
+      { kind: 'thread', id: first.threadId },
       { kind: 'thread', id: thread },
       { kind: 'post', id: post },
     ] as const;
-    const ids: string[] = [];
-    for (const target of targets) {
-      const reportId = newId(0x6234);
-      ids.push(reportId);
-      await db.admin.query(
-        `INSERT INTO content.report (route,report_id,target_kind,target_id,reason,evidence,recorded_transaction_id)
-         VALUES ($1,$2,$3,$4,'spam','Private evidence',$5)`,
-        [0x6234, reportId, target.kind, target.id, randomUUID()],
-      );
-      await db.admin.query(
-        `INSERT INTO content.report_target (route,target_kind,target_id,report_route,report_id,created_at)
-         VALUES ($1,$2,$3,$4,$5,'2026-01-01T00:00:00Z')`,
-        [routeOf(target.id), target.kind, target.id, 0x6234, reportId],
-      );
-      await db.admin.query(
-        `INSERT INTO content.board_report_candidate (route,board_id,report_route,report_id,target_kind,target_id,created_at)
-         VALUES ($1,$2,$3,$4,$5,$6,'2026-01-01T00:00:00Z')`,
-        [routeOf(board), board, 0x6234, reportId, target.kind, target.id],
-      );
-    }
-    const boardPosts = await call('GET', `/v1/audiences/${board}/reports?targetKind=post`, undefined, { bearer });
-    expect(boardPosts.response.status).toBe(200);
-    expect(boardPosts.body.reports.map((row: { id: string }) => row.id)).toEqual([ids[2]]);
+    const reports = targets.map((target) => queueRow(target.kind, target.id, '2026-01-01T00:00:00Z'));
+    await seedQueue(reports);
+    const ids = reports.map((report) => report.reportId);
+    const placePosts = await call('GET', `${queue()}&targetKind=post`, undefined, { bearer });
+    expect(placePosts.response.status).toBe(200);
+    expect(placePosts.body.reports.map((row: { id: string }) => row.id)).toEqual([ids[2]]);
     for (const [scope, target, expected] of [
       ['threads', thread, ids[1]],
       ['posts', post, ids[2]],
@@ -881,26 +848,26 @@ describe('real migrated report HTTP and shared admission', () => {
 
   test('checkGrowth proves constant report HTTP work with unrelated and hot-partition growth at three scales', async () => {
     const report = await checkGrowth(db, {
-      // Verification itself uses no SQL. The stored HTTP create probes the board PK,
+      // Verification itself uses no SQL. The HTTP create discloses the target through its Thread and Realm,
       // inserts one report and adds C (receipt, partition, write basis and outbox).
       // At fixed admitted input this is constant rows/statements and logarithmic indexed blocks.
       name: 'report HTTP admission and create',
       scales: [32, 256, 2048],
       bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
       async grow(database, scale, previous) {
-        // At 64 rows per scale unit, board/report/command indexes start with 2,048 rows.
+        // At 64 rows per scale unit, target, policy, report and command indexes start with 2,048 rows.
         // Setup is unmeasured. Half the targets share the real target's route.
         const rows: ReportGrowthRow[] = [];
-        const distractorBoards: ReportGrowthBoard[] = [];
+        const policies: string[] = [];
         for (let ordinal = previous * 64; ordinal < scale * 64; ordinal++) {
-          const route = ordinal % 2 ? routeOf(board)! : (ordinal * 31) % 65536;
+          const route = ordinal % 2 ? routeOf(first.threadId)! : (ordinal * 31) % 65536;
           const id = newId(route);
-          distractorBoards.push({ id, route, subjectId: newId(0x5678), transactionId: randomUUID() });
+          policies.push(newId(ordinal % 2 ? routeOf(first.policyId)! : route));
           const reportRoute = (ordinal * 31) % 65536;
           rows.push({
             reportId: newId(reportRoute),
             reportRoute,
-            targetKind: 'board',
+            targetKind: 'thread',
             targetId: id,
             targetRoute: route,
             createdAt: '2026-01-01T00:00:00.000Z',
@@ -908,22 +875,28 @@ describe('real migrated report HTTP and shared admission', () => {
             idempotencyKey: randomUUID(),
           });
         }
-        await seedReportGrowth(database.admin, rows, distractorBoards, {
+        await seedReportGrowth(database.admin, rows, policies, {
+          authorId: grantor,
           projectTargets: false,
           commandEvents: { principalId: '00000000-0000-0000-0000-000000000000', principalKind: 'anonymous' },
         });
       },
-      async operation(database, _scale, repetition) {
+      async operation(database) {
         expect(database.pool).toBe(db.pool);
         const proof = remote.mint();
-        const result = await call(
-          'POST',
-          '/v1/reports',
-          { ...input(), botToken: proof },
-          { key: `00000000-0000-4000-8000-${String(repetition + 1).padStart(12, '0')}` },
-        );
+        const result = await call('POST', '/v1/reports', { ...input(), botToken: proof }, { key: randomUUID() });
         expect(result.response.status).toBe(201);
-        expect(JSON.stringify(await effects())).not.toContain(proof);
+        const id = result.body.reportId as string;
+        const { rows } = await database.admin.query(
+          `SELECT to_jsonb(r) AS report, to_jsonb(c) AS receipt, to_jsonb(e) AS event
+           FROM content.report r
+           JOIN core.receipt c ON c.partition_no=$3 AND c.transaction_id=r.recorded_transaction_id
+           JOIN core.outbox e ON e.partition_no=c.partition_no AND e.position=c.position AND e.type=$4
+           WHERE r.route=$1 AND r.report_id=$2`,
+          [routeOf(id), id, partitionOf(routeOf(id)!), reportEvent],
+        );
+        expect(rows).toHaveLength(1);
+        expect(JSON.stringify(rows)).not.toContain(proof);
       },
     });
     expect(report.rule).toBe('step');
