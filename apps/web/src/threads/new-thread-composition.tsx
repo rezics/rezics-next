@@ -1,10 +1,13 @@
+import { serializeDocument } from '@rezics/document';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { usePublicationSlowMode } from '../community/realm-community/publication-controls';
 import { SlowModePortProvider } from './slow-mode';
 import { admittedPublicationReturn } from './publication-return';
 import { realmReadingReturn } from '../community/realm-reading-return';
 import type { QueryClient } from '@tanstack/react-query';
 import { notFound, useRouter } from '@tanstack/react-router';
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { startThread } from './actions';
@@ -151,7 +154,11 @@ function NewThreadEditor({
   const question = origin.publication.kind === 'discussion' && origin.publication.question;
   const [subjectId, setSubjectId] = useState<string | null>(origin.presetSubject);
   const [discussionSubjects, setDiscussionSubjects] = useState<Parameters<typeof DiscussionSubjects>[0]['value']>([]);
-  const [pollDraft, setPollDraft] = useState<CommunityPollDraft | null>(null);
+  const draftOptionId = useId();
+  // Even an incomplete poll and a private save are mutually exclusive.
+  const [mode, setMode] = useState<CommunityPollDraft | 'draft' | null>(null);
+  const accountDraft = mode === 'draft';
+  const pollDraft = accountDraft ? null : mode;
   const poll = pollDraft === null ? null : pollInputFromDraft(pollDraft);
   const [voteCitations, setVoteCitations] = useState<VoteCitation[]>([]);
   const lockedSubmissionContext = useRef({
@@ -204,6 +211,7 @@ function NewThreadEditor({
       : {
           ...publicationScope,
           subjectIds: discussionSubjectIds,
+          ...(accountDraft ? { visibility: 'draft' as const } : {}),
           ...(question ? { question: true as const } : {}),
           ...(poll === null ? {} : { poll }),
         }
@@ -272,11 +280,29 @@ function NewThreadEditor({
           searchScope={searchScope}
         />
       )}
-      {!review ? (
+      {admitted && !review && origin.publication.kind === 'discussion' && pollDraft === null ? (
+        <Field orientation="horizontal">
+          <Checkbox
+            id={draftOptionId}
+            checked={accountDraft}
+            disabled={!editable}
+            onCheckedChange={(checked) => {
+              if (!lifetime.isEditable(ticket)) return;
+              setMode((previous) => (previous && previous !== 'draft' ? previous : checked ? 'draft' : null));
+            }}
+          />
+          <FieldLabel htmlFor={draftOptionId} className="min-w-0 cursor-pointer whitespace-normal">
+            {m.thread_new_private_option()}
+          </FieldLabel>
+        </Field>
+      ) : null}
+      {!review && !accountDraft ? (
         <CommunityPollFields
           key={JSON.stringify(['community-poll', visit.scopeKey, visit.sessionRevision])}
           value={pollDraft}
-          onChange={setPollDraft}
+          onChange={(next) => {
+            if (lifetime.isEditable(ticket)) setMode((previous) => (previous === 'draft' ? previous : next));
+          }}
           disabled={!editable}
           isEditable={() => lifetime.isEditable(ticket)}
         />
@@ -363,6 +389,7 @@ function NewThreadEditor({
                     recovery: publicationWritingScope(origin.publication, discussionSubjectIds),
                     admitted,
                     hasPollDraft: pollDraft !== null,
+                    accountDraft,
                   }}
                   allowEmptyBody={!review && poll !== null}
                   canSubmit={admitted && (pollDraft === null || poll !== null)}
@@ -387,25 +414,59 @@ function NewThreadEditor({
                     mediaIds,
                     submissionContext: originalContext,
                   }) => {
-                    if (!lifetime.isCurrent(ticket)) return { ok: false as const, reason: 'unavailable' as const };
+                    if (!lifetime.isCurrent(ticket) || !originalContext)
+                      return { ok: false as const, reason: 'unavailable' as const };
+                    const draft =
+                      'visibility' in originalContext && originalContext.visibility === 'draft' ? originalContext : null;
+                    if (Boolean(draft) !== accountDraft || (draft && (review || pollDraft !== null || draft.poll)))
+                      return { ok: false as const, reason: 'unavailable' as const };
                     const result = await startThread({
                       data: {
                         title,
                         body,
                         idempotencyKey: key,
-                        ...originalContext!,
+                        ...originalContext,
                         ...(mediaIds.length > 0 ? { mediaIds } : {}),
                       },
                       headers: { 'X-CSRF-Token': lifetime.csrfToken },
                       fetch: draftFetch(body),
                     });
                     if (!lifetime.isCurrent(ticket)) return { ok: false as const, reason: 'unavailable' as const };
-                    if (result.ok)
+                    if (result.ok && draft) {
+                      const thread = result.thread;
+                      const post = thread.firstPost;
+                      const subjects = draft.subjectId
+                        ? [draft.subjectId, ...draft.subjectIds]
+                        : draft.subjectIds;
+                      if (
+                        thread.visibility !== 'draft' ||
+                        thread.availability !== 'available' ||
+                        thread.publishedAt !== undefined ||
+                        thread.kind !== 'discussion' ||
+                        thread.authorId !== lifetime.accountId ||
+                        thread.placeId !== draft.placeId ||
+                        thread.question !== draft.question ||
+                        thread.title !== title ||
+                        JSON.stringify(thread.subjectIds) !== JSON.stringify(subjects) ||
+                        post.availability !== 'available' ||
+                        post.visibility !== 'draft' ||
+                        post.authorId !== lifetime.accountId ||
+                        post.threadId !== thread.id ||
+                        JSON.stringify(post.mediaIds) !== JSON.stringify(mediaIds) ||
+                        serializeDocument(post.body) !== serializeDocument(body)
+                      )
+                        return { ok: false as const, reason: 'unavailable' as const };
+                    } else if (result.ok) {
                       document.cookie = `rezics_draft_key=${result.thread.id}.${key}; Path=/; Max-Age=120; SameSite=Lax`;
+                    }
                     return result.ok ? { ok: true as const, value: result.thread } : result;
                   }}
                   onSuccess={(thread) => {
                     if (!lifetime.isCurrent(ticket)) return;
+                    if (accountDraft) {
+                      window.location.assign(`/${getLocale()}/drafts`);
+                      return;
+                    }
                     window.location.assign(
                       threadLocation(
                         getLocale(),
@@ -473,6 +534,7 @@ type ThreadSubmissionContext =
       subjectIds: string[];
       question?: true;
       poll?: CommunityPollInput;
+      visibility?: 'draft';
     });
 
 function cloneSubmissionContext(context: ThreadSubmissionContext | undefined): ThreadSubmissionContext | undefined {
