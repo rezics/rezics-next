@@ -72,6 +72,8 @@ export type HostedBookReaderProps = {
   publicationActions?: ReactNode;
   /** Independent route to current contents, outside the frozen reader's selection and cursor history. */
   currentPublicationLink?: ReactNode;
+  /** A route can leave a refused selection without reopening it through ordinary Contents navigation. */
+  renderRecovery?: (retrySelection: boolean) => ReactNode;
   /** Native Library checkpoint controls share the admitted page lifetime. */
   renderCheckpoint?: (page: BookPage, isCurrent: () => boolean, position: ReaderPassagePosition) => ReactNode;
   /** The installed host can offer discussion navigation for the currently admitted chapter. */
@@ -210,6 +212,7 @@ type ViewProps = Pick<
   | 'contentsReturn'
   | 'publicationActions'
   | 'currentPublicationLink'
+  | 'renderRecovery'
   | 'renderProgress'
   | 'renderCheckpoint'
   | 'renderDiscussion'
@@ -231,6 +234,7 @@ function BookReaderView({
   contentsReturn,
   publicationActions,
   currentPublicationLink,
+  renderRecovery,
   renderProgress,
   renderCheckpoint,
   renderDiscussion,
@@ -736,7 +740,9 @@ function BookReaderView({
           </>
         ) : (
           <div className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 justify-items-start gap-4 border-y py-6 wrap-anywhere">
-            {state.address.kind === 'contents' && state.state !== 'retired' ? (
+            {state.address.kind === 'contents' &&
+            state.state !== 'retired' &&
+            (!renderRecovery || (state.address.cursor && (!state.address.selection || state.state === 'unavailable'))) ? (
               <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
                 {m.book_reader_contents_recovery({}, options)}
               </p>
@@ -768,7 +774,9 @@ function BookReaderView({
                 >
                   {m.book_reader_retry({}, options)}
                 </Button>
-                {state.state !== 'retired' ? (
+                {state.state !== 'retired' && !offline && renderRecovery ? (
+                  renderRecovery(state.state === 'unavailable')
+                ) : state.state !== 'retired' ? (
                   <>
                     {state.address.kind === 'contents' ? (
                       destination({ ...state.address, cursor: null }, m.book_reader_first_page({}, options), {
