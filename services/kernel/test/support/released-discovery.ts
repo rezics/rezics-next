@@ -224,6 +224,7 @@ export interface ReleasedDiscoveryFixture {
   catchUp(subjects: readonly CreatedSubject[]): Promise<void>;
   /** Run the installed owner-index workflow and native Everything capture for one named account. */
   prepareOwnerIndex(persona: DiscoveryAccountName): Promise<void>;
+  prepareCollectionSource(persona: DiscoveryAccountName, collectionId: string): Promise<void>;
   /** Existing native grant administration, for current-disclosure acceptance controls. */
   grant(persona: Persona, actions: string[], resourceId: string): Promise<void>;
   /** Grant ordinary action scopes to one of this fixture's authenticated owner accounts. */
@@ -484,7 +485,10 @@ export async function createReleasedDiscoveryFixture(
         );
         return rows[0];
       });
-      if (!source) return;
+      if (source) await prepareSource(accountId, source.collectionId);
+    };
+    const prepareSource = async (accountId: string, collectionId: string) => {
+      requireOpen();
       const work = await ownerIndexClient();
       // One admitted writer change can restart the raw capture from its actual beginning.
       for (let turn = 0; turn < 24; turn++) {
@@ -494,13 +498,13 @@ export async function createReleasedDiscoveryFixture(
             workflowID: `${CANONICAL_SOURCE_WORKFLOW}:released-discovery:${randomUUID()}`,
             queueName: 'workflows',
           },
-          { accounts: [accountId], collectionId: source.collectionId },
+          { accounts: [accountId], collectionId },
         );
         const state = await handle.getResult();
         if (state === 'ready') return;
-        if (state !== 'more') throw new Error(`Native fixture Everything preparation returned ${state}`);
+        if (state !== 'more') throw new Error(`Native fixture Source preparation returned ${state}`);
       }
-      throw new Error('Native fixture Everything preparation did not converge');
+      throw new Error('Native fixture Source preparation did not converge');
     };
     const prepareOwnerIndex: ReleasedDiscoveryFixture['prepareOwnerIndex'] = async (persona) => {
       requireOpen();
@@ -1270,6 +1274,7 @@ export async function createReleasedDiscoveryFixture(
         }
       },
       prepareOwnerIndex,
+      prepareCollectionSource: (persona, collectionId) => prepareSource(personas[persona].accountId, collectionId),
       close: async (deadline) => {
         closeDeadline ??= deadline;
         closed = true;
