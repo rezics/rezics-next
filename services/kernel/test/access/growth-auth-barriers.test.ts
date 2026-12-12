@@ -118,8 +118,6 @@ test('native Auth barriers stay bounded with same-account receipts and unrelated
         await account(other);
         await lifecycle.raiseFence({ accountId: other, key: `other-${i}` });
       }
-      for (const table of ['access.account', 'access.lifecycle_fence_receipt', 'core.receipt'])
-        await db.admin.query(`VACUUM (ANALYZE) ${table}`);
     },
     async operation() {
       // Each sample starts with a deliverable recovery. The mail cooldown is

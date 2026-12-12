@@ -128,8 +128,6 @@ test('actual HTTP grant routes keep full native SQL cost bounded at 1/8/64 x 500
         SELECT 0,'account',$1,'access.grant.create','0:'||id::text,$3,1,1,$4,'{}' FROM unnest($2::uuid[]) id`,
         [actorId, ids, Buffer.alloc(32), transaction],
       );
-      for (const table of ['access.resource_grant', 'access.resource_role_grant', 'core.receipt'])
-        await database.admin.query(`VACUUM (ANALYZE) ${table}`);
     },
     operation: exercise,
   });

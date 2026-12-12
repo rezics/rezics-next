@@ -111,7 +111,6 @@ test('actual anonymous helper and report executor stay bounded as same-authority
         FROM generate_series($6::integer,$7::integer-1) n`,
         [partition, ANONYMOUS_PRINCIPAL_ID, kind, Buffer.alloc(32), transactionId, from, to],
       );
-      await database.admin.query('VACUUM (ANALYZE)');
     },
     async operation(database) {
       const resource = { route: targetRoute, id: newId(targetRoute) };

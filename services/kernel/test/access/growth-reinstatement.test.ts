@@ -63,8 +63,6 @@ test('reinstatement stays bounded as unrelated accounts and suspension history g
         }
       }
       await seedPendingAccounts(previous * factor, scale * factor);
-      for (const table of ['access.account', 'access.lifecycle_fence_receipt', 'core.receipt'])
-        await database.admin.query(`VACUUM (ANALYZE) ${table}`);
       root.bearer = await refreshRoot();
     },
     async warmup() {

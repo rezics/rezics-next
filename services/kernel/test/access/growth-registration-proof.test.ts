@@ -57,7 +57,7 @@ test('reference lookup is bounded across receipt history', async () => {
     bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
     repetitions: 3,
     warmups: 1,
-    grow: async (database, scale, previous) => {
+    grow: async (_database, scale, previous) => {
       for (let index = previous * units; index < scale * units; index++) {
         // A real cancellation may precede a handle hold. It retains native receipts on
         // this pending account's anchor without changing its registration or expiry.
@@ -77,8 +77,6 @@ test('reference lookup is bounded across receipt history', async () => {
         const reservation = await internal.reserveHandle({ accountId: other, handle, key });
         await internal.createPending({ accountId: other, handle, key, reservationId: reservation.value.reservationId });
       }
-      await database.admin.query('VACUUM (ANALYZE) core.receipt');
-      await database.admin.query('VACUUM (ANALYZE) access.account');
     },
     operation: async () => {
       expect(await proof.verifyProvisioningReceipt(reference)).toEqual(expected);

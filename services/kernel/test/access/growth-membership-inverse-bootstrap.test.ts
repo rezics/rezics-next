@@ -162,15 +162,6 @@ test('one source-cursor bootstrap stays bounded and preserves historical reserva
       if (previous === 0) await seed(db, population, { from: 1_000_000, to: 1_004_000 });
       await seed(db, population, { from: previous, to: scale });
       input = await item();
-      for (const table of [
-        'access.account',
-        'access.organization_member',
-        'access.membership_inverse',
-        'access.lifecycle_membership_slot',
-        'access.lifecycle_coordination',
-        'core.receipt',
-      ])
-        await db.admin.query(`VACUUM (ANALYZE) ${table}`);
     },
     async warmup() {
       const spare = await item();

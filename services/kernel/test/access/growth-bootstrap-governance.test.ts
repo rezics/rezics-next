@@ -181,15 +181,6 @@ for (const mode of ['first', 'no-op', 'refusal'] as const) {
           FROM unnest($1::uuid[]) WITH ORDINALITY a(id,n)`,
           [ids, previous * 500],
         );
-        for (const table of [
-          'access.account',
-          'access.resource_role_grant',
-          'access.resource_grant',
-          'core.receipt',
-          'core.outbox',
-          'semantic.context',
-        ])
-          await database.admin.query(`VACUUM (ANALYZE) ${table}`);
       },
       async operation(database, scale) {
         await native(database);

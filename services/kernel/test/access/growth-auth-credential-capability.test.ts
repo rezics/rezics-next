@@ -230,16 +230,6 @@ test(
               [routeOf(human)!, ids],
             );
           }
-          for (const table of [
-            'core.receipt',
-            'access.account',
-            'access.resource_grant',
-            'access.operator_opening_receipt',
-            'access.workflow_approval',
-            'access.credential_floor_receipt',
-            'auth_effect_receipt',
-          ])
-            await database.admin.query(`VACUUM (ANALYZE) ${table}`);
         },
         operation: async () => {
           const binding = await f.stage(subject, human, 'remove-key', headers);

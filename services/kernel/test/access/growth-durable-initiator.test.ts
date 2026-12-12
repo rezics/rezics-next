@@ -145,20 +145,6 @@ for (const person of ['other people', 'same person history'] as const) {
                 [routeOf(f.principal!.id), ids, f.principal!.id, f.id, same, previous * 500],
               );
             }
-            for (const table of [
-              'durable_test.operation',
-              'durable_test.source',
-              'core.receipt',
-              'access.principal_assignment',
-              'auth_client',
-              'auth_client_coverage',
-              'auth_consent',
-              'access.account',
-              'access.resource_grant',
-              'access.organization_member',
-              'access.membership_inverse',
-            ])
-              await db.admin.query(`VACUUM (ANALYZE) ${table}`);
           },
           ...(mode === 'retry and replay'
             ? {

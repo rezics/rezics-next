@@ -93,23 +93,6 @@ test('real organization creation stays bounded as unrelated accounts, organizati
         FROM unnest($2::uuid[]) WITH ORDINALITY a(id,n)`,
       ])
         await db.admin.query(statement, [partition, ids, end, ids.length]);
-      for (const table of [
-        'access.account',
-        'access.resource_grant',
-        'access.resource_role_grant',
-        'access.membership_inverse',
-        'access.organization_member',
-        'access.lifecycle_membership_slot',
-        'access.lifecycle_coordination',
-        'access.workflow_approval',
-        'access.handle_claim',
-        'access.lifecycle_handle_operation',
-        'access.lifecycle_handle_effect',
-        'core.receipt',
-        'core.outbox',
-        'editorial.write_basis',
-      ])
-        await db.admin.query(`VACUUM (ANALYZE) ${table}`);
     },
     async warmup() {
       const f = await h.approve(spareCreator.token);

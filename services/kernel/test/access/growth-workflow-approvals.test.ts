@@ -192,8 +192,6 @@ for (const population of ['same-actor history', 'unrelated accounts and resource
               decode(repeat('0',64),'hex'),1,1,id,'{}' FROM unnest($2::uuid[]) id`,
             [partitionOf(route), ids, f.actor, population === 'same-actor history', route],
           );
-          for (const table of ['access.workflow_approval', 'core.receipt', 'access.account', 'access.resource_grant'])
-            await database.admin.query(`VACUUM (ANALYZE) ${table}`);
         },
         operation,
       });

@@ -164,14 +164,6 @@ test('native resolver and membership workflow commands stay bounded across prior
          SELECT $1,$2,id,id,true,id FROM unnest($3::uuid[]) id`,
         [groupRoute, group, ids],
       );
-      for (const table of [
-        'access.account',
-        'access.resource_grant',
-        'access.workflow_approval',
-        'access.organization_member',
-        'core.receipt',
-      ])
-        await database.admin.query(`VACUUM (ANALYZE) ${table}`);
     },
     async operation() {
       const input = await approve('member');

@@ -82,16 +82,6 @@ test('native adapter to command to Auth session remains bounded across opening h
           [routeOf(id)!, id, newId(routeOf(id)!)],
         );
       }
-      for (const table of [
-        'core.receipt',
-        'access.operator_opening_receipt',
-        'access.account',
-        'access.resource_grant',
-        'auth_effect_receipt',
-        'auth_session_opening',
-        'session',
-      ])
-        await database.admin.query(`VACUUM (ANALYZE) ${table}`);
     },
     operation: async () => {
       assertOpen();

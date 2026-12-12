@@ -42,7 +42,6 @@ test('a fixed 100-account public identity batch stays bounded as unrelated accou
           [route, ids],
         );
       }
-      await database.admin.query('VACUUM (ANALYZE) access.account');
     },
     async operation() {
       const response = await kernel.handle(new Request(`https://kernel.test${path}`));
