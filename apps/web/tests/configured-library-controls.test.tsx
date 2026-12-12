@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, Fragment, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -537,9 +536,7 @@ test('unavailable retry keeps sender, credential, key and operands; conflict doe
 });
 
 test('refresh updates pristine Progress, preserves local edits, and keeps exact command recovery', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library' });
   const restoreDomGlobals = installReactGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,

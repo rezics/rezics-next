@@ -1,6 +1,6 @@
+import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
-import { dirname } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createRoot } from 'react-dom/client';
 import { defaultReader } from '../src/subject/reader';
@@ -279,9 +279,7 @@ test('replacement of the current source, release, viewer, context, locale, view 
 });
 
 test('first actual default preferences bind; later preference or authority replacements never revive old links', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://rezics.test/' });
   const globals = {
     window: browser,
@@ -362,9 +360,7 @@ test('first actual default preferences bind; later preference or authority repla
 
 // Mount the public consumer; authored native-shaped rows are not a seeded/browser acceptance claim.
 test('one selected occurrence keeps its original inverse holder, qualifiers and separate reference groups', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://rezics.test/' });
   const globals = {
     window: browser,

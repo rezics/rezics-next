@@ -1,6 +1,7 @@
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
+import { nativeSuite } from './native-suite.ts';
 import type { Page } from 'playwright';
 import {
   createCatalogueContextCurationFixture,
@@ -9,17 +10,11 @@ import {
 } from './catalogue-context-curation-fixture.ts';
 import type { NativeKernelRequest } from './stack.ts';
 
-setDefaultTimeout(600_000);
-
 let fixture: CatalogueContextCurationFixture | undefined;
 
-beforeAll(async () => {
+const test = nativeSuite(import.meta.filename, { setupMs: 600_000, testMs: 600_000 }, async () => {
   fixture = await createCatalogueContextCurationFixture();
-}, 600_000);
-
-afterAll(async () => {
-  await fixture?.close();
-}, 180_000);
+});
 
 type SubjectRead = {
   subject: {

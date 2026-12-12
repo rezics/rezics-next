@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
+import { nativeSuite } from './native-suite.ts';
 import type { Page } from 'playwright';
 import type { AuthJourney } from './auth-stack.ts';
 import {
@@ -11,19 +12,13 @@ let fixture: NativePurchasesFixture;
 let alice: AuthJourney;
 let bob: AuthJourney;
 
-setDefaultTimeout(180_000);
-
-beforeAll(async () => {
+const test = nativeSuite(import.meta.filename, { setupMs: 300_000, testMs: 180_000 }, async () => {
   fixture = await startNativePurchasesFixture();
   alice = await fixture.auth.signIn('alice');
   bob = await fixture.auth.signIn('bob');
   expect((await alice.response()).status()).toBe(200);
   expect((await bob.response()).status()).toBe(200);
-}, 300_000);
-
-afterAll(async () => {
-  await fixture?.close();
-}, 180_000);
+});
 
 async function orderFromApi(id: string, persona = 'alice') {
   const response = await fixture.stack.kernel(`/v1/orders/${id}`, {}, persona);

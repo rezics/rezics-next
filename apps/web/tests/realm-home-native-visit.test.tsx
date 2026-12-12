@@ -1,5 +1,4 @@
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import type { NativeRealmHomeOperations, NativeRealmHomePage } from '../src/community/realm-home-native';
@@ -15,9 +14,7 @@ import type { FollowControlProps } from '../src/library/follow-control';
 import { threadLocation } from '../src/threads/thread-href';
 import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/realms/by-address/realm' });
 const globals = {
   window,

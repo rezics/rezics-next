@@ -1,14 +1,11 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { PublicationInput, PublicationPage, PublicationResult } from '../src/library/collection-publication';
 
 // UNRUN: composed shared-item assertions for integration. Controlled submit results are not native proof.
 test('Publication uses shared candidate items while preserving exact selected IDs independent controls and uncertain submission', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/collections/publication-example/publish' });
   const restoreDomGlobals = installReactGlobals(window, {
     Document: window.Document,

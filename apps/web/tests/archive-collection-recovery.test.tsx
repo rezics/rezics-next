@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, useState } from 'react';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
@@ -54,9 +53,7 @@ mock.module('../src/threads/content-subject-search', () => ({
   searchContentSubjects: async () => [target],
 }));
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library/recover-collections' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,

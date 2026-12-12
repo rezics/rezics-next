@@ -1,32 +1,21 @@
+import { clientId, sessionClient } from './support/session-client';
+import { readMessages } from './support/locale-messages';
 import { startDevServer } from './support/dev-server.ts';
 import { browserSessionToken, waitForPersonalRead } from './session-token';
 import { closeAccountMenu, openAccountMenu } from './support/account-menu';
 import { afterAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
-import { join } from 'node:path';
-import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
+import { jwtVerify, SignJWT } from 'jose';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright';
 
-const app = join(import.meta.dir, '..');
 const desktop = { width: 1280, height: 860 };
 const phone = { width: 390, height: 844 };
 const timeout = 300_000;
-const clientId = 'rezics-website';
 const sessionCookie = '__Host-rezics_session';
-const resource = 'https://api.rezics.test';
 const scopes = ['library_entry:list', 'collection:read', 'follow:list'];
 let unread: number | null = 0;
 
-type Messages = Record<string, string>;
-async function messages(locale: string): Promise<Messages> {
-  return (await Bun.file(join(app, 'messages', `${locale}.json`)).json()) as Messages;
-}
-
-// The website client's key, which only the Worker holds, and the issuer's signing key.
-const clientKeys = await generateKeyPair('ES256', { extractable: true });
-const clientJwk = { ...(await exportJWK(clientKeys.privateKey)), alg: 'ES256', kid: 'website-1' };
-const issuerKeys = await generateKeyPair('ES256', { extractable: true });
-const issuerJwk = { ...(await exportJWK(issuerKeys.publicKey)), alg: 'ES256', kid: 'issuer-1', use: 'sig' };
+const { clientKeys, issuerKeys, issuerJwk, clientEnv } = await sessionClient(scopes);
 
 type Grant = { challenge: string; nonce: string; redirectUri: string };
 const codes = new Map<string, Grant>();
@@ -164,10 +153,7 @@ function site(): Promise<string> {
     env: {
       KERNEL_ORIGIN: fake.url.origin,
       AUTH_ISSUER: `${fake.url.origin}/auth`,
-      WEBSITE_CLIENT_ID: clientId,
-      WEBSITE_CLIENT_KEY: JSON.stringify(clientJwk),
-      API_RESOURCE: resource,
-      WEBSITE_SCOPES: scopes.join(' '),
+      ...clientEnv,
     },
     warmUpPaths: [],
   }).then((running) => {
@@ -217,7 +203,7 @@ let signedIn: Promise<NonNullable<BrowserContextOptions['storageState']>> | unde
 function signedInState(): Promise<NonNullable<BrowserContextOptions['storageState']>> {
   signedIn ??= (async () => {
     const origin = await site();
-    const en = await messages('en');
+    const en = await readMessages('en');
     const page = await open('/en');
     const banner = page.getByRole('banner');
     expect(await banner.getByRole('link', { name: en.settings_notifications_heading! }).count()).toBe(0);
@@ -239,7 +225,7 @@ function signedInState(): Promise<NonNullable<BrowserContextOptions['storageStat
 test.serial(
   'desktop rail, phone drawer and phone tabs keep Home navigation in the current document',
   async () => {
-    const own = await messages('en');
+    const own = await readMessages('en');
     const origin = await site();
     const entry = '/en/books';
     const heading = own.books_catalogue_title!;
@@ -306,7 +292,7 @@ test.serial(
       ['en', false],
       ['ja', true],
     ] as const) {
-      const copy = await messages(locale);
+      const copy = await readMessages(locale);
       const page = await open(`/${locale}`, signed ? { storageState: await signedInState() } : {});
       const home = `/${locale}`;
       const library = `${home}/library`;
@@ -342,7 +328,7 @@ test.serial(
   'account and Create keep the same admitted destinations at both widths, including after the menu reopens',
   async () => {
     const locale = 'zh-Hant';
-    const copy = await messages(locale);
+    const copy = await readMessages(locale);
     const page = await open(`/${locale}/books`, { storageState: await signedInState() });
     try {
       for (const viewport of [desktop, { width: 320, height: 640 }]) {
@@ -385,7 +371,7 @@ test.serial(
 test.serial(
   'one search composer stays usable on the first paint, returns focus and retains the query',
   async () => {
-    const copy = await messages('en');
+    const copy = await readMessages('en');
     for (const javaScriptEnabled of [false, true]) {
       const page = await open('/en/search', { viewport: phone, javaScriptEnabled });
       try {
@@ -430,7 +416,7 @@ test.serial(
 test.serial(
   'an unavailable unread count stays distinct from zero, exact and capped counts',
   async () => {
-    const copy = await messages('en');
+    const copy = await readMessages('en');
     const session = await signedInState();
     try {
       for (const count of [3, 100, 0, null]) {
@@ -465,7 +451,7 @@ test.serial(
 test.serial(
   'Inbox stays available in the header when the Library rail collapses',
   async () => {
-    const copy = await messages('en');
+    const copy = await readMessages('en');
     const page = await open('/en/inbox', { storageState: await signedInState() });
     try {
       const inbox = page.getByRole('banner').getByRole('link', { name: copy.settings_notifications_heading! });

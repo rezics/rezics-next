@@ -21,13 +21,13 @@ function opening(title: string) {
   };
 }
 
-test('anonymous, member, outsider and suspended see current Board disclosure and write authority', async () => {
-  const published = await system.board('published');
-  const protectedBoard = await system.board('protected');
+test('anonymous, member, outsider and suspended see current Realm disclosure and write authority', async () => {
+  const published = await system.place('public');
+  const protectedPlace = await system.place('protected');
   const publishedThread = await system.thread(published);
-  const protectedThread = await system.thread(protectedBoard);
+  const protectedThread = await system.thread(protectedPlace);
   await system.drain(published);
-  await system.drain(protectedBoard);
+  await system.drain(protectedPlace);
 
   expect((await system.get(`/v1/threads/${publishedThread.id}`)).status).toBe(200);
   expect((await system.get(`/v1/threads/${publishedThread.id}`, system.author)).status).toBe(200);
@@ -41,26 +41,26 @@ test('anonymous, member, outsider and suspended see current Board disclosure and
 
   const denied = await system.request('POST', '/v1/threads', system.suspended, {
     ...opening('Suspended cannot publish'),
-    boardId: published.id,
+    placeId: published.realmId,
   });
   expect([401, 403]).toContain(denied.status);
   expect(await denied.text()).not.toContain('Suspended cannot publish');
 
   const authored = await system.request('POST', '/v1/threads', system.author, {
     ...opening('Author still publishes'),
-    boardId: published.id,
+    placeId: published.realmId,
   });
   expect(authored.status).toBe(201);
   const created = (await authored.json()) as { thread: { id: string } };
   expect(typeof created.thread.id).toBe('string');
 }, 120_000);
 
-test('board takedown conceals the thread from every later reader', async () => {
-  const board = await system.board('published');
-  const thread = await system.thread(board);
-  await system.drain(board);
+test('Realm removal conceals the thread from every later reader', async () => {
+  const place = await system.place('public');
+  const thread = await system.thread(place);
+  await system.drain(place);
   expect((await system.get(`/v1/threads/${thread.id}`)).status).toBe(200);
-  await system.takedown(board);
+  await system.remove(place);
   for (const actor of [null, system.author, system.member, system.outsider, system.moderator])
     expect((await system.get(`/v1/threads/${thread.id}`, actor)).status).toBe(404);
   // A suspended bearer fails authentication before the resource is named, so it cannot

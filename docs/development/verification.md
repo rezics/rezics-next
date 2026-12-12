@@ -27,9 +27,11 @@ Use sourced public-domain works for ordinary Book catalogue, Storybook and Zone 
 backend checks. Record the edition supporting the facts, preserve directed relationship types and spoiler
 levels, and cite the source at each statement. Use independently identified generated fixtures for scale,
 permission, recovery and malformed input.
-In the Storybook Book catalogue, give each showcased work its own folder under Book → Works. Its first story is
-Home, followed by direct page entries such as Contents, Characters or Reviews. Put the work covering the richest
-combination of reader journeys first. Zone-wide catalogues stay under their Zone.
+
+Under Book → Works, name folders for the reader task or behavior. Start with the signed-in Complete Book
+Overview and keep guest cases for distinct access outcomes. A new work warrants a separate example when it
+exposes a different use, such as comparing translations, navigating a thousand chapters or matching serialized
+manga to volumes. Keep work names and bylines in the example. Zone catalogues retain their own names.
 
 ## Capability evidence
 

@@ -182,7 +182,13 @@ export async function createPublicSuggestionOperations(
             '/_search/template',
             {
               id: `${prefix}subjects-suggest-v2`,
-              params: { query: compilePublicSuggestion(plan), size: plan.size, pit: queried.snapshot.pit },
+              // OpenSearch Mustache writes scalar toJson arguments verbatim.
+              // The released v2 template expects a JSON string at pit.id.
+              params: {
+                query: compilePublicSuggestion(plan),
+                size: plan.size,
+                pit: JSON.stringify(queried.snapshot.pit),
+              },
             },
             { query: { allow_partial_search_results: false }, timeoutMs: Math.max(1, context.deadline - Date.now()) },
           );

@@ -18,6 +18,11 @@ The current public row shapes are intentionally small:
 | `library / collection` | `id`, `title`, nullable `description`, native cover/count/presentation, curator and bounded member preview | `/{locale}/collections/{id}`                                                                |
 | `content / review`     | thread `id`, `kind: review`, nullable `title`, optional current author, excerpt and reviewed Subject       | `/{locale}/threads/{id}/{title-slug}` (the ID route uses `thread` when the title is absent) |
 | `community / realm`    | `id`, `title`, current `address`, optional summary                                         | `/{locale}/realms/by-address/{address} or /{locale}/realms/{id}`                                                                |
+| `templates / template` | `id`, title, description, template kind, language and tags | `/{locale}/templates/{id}` |
+
+Template rows identify a ranking board or document and show use tags. They open the current public selection in
+Templates. Editing, participation, attribution and definitions stay on the destination. The same identity restores
+focus after returning to the overlay.
 
 The adapter uses the admitted key and owner summary for each destination. It makes no reads or
 changes to ranking. Reviews show the target, author and permitted excerpt. Respect spoiler controls

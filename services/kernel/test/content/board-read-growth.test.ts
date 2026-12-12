@@ -1,15 +1,19 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
-import { bundledRelease } from '@rezics/definitions/bundled';
+import {
+  discussionThreadsPath,
+  recordDiscussionPost,
+  seedDiscussionPlace,
+  seedDiscussionPlaces,
+} from './support/discussion-place-seed.ts';
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { installResourceRoleCatalogue, resolveResourceRoles } from '../../src/access/resource-roles.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
-import { activeRelease, bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { createSubject } from '../../src/semantic/subject.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
-import { runCommand } from '../../src/command/command.ts';
 import { productionActions } from '../support/production-actions.ts';
 import {
   applyBoardCandidate,
@@ -18,7 +22,7 @@ import {
   readBoardCandidates,
   type BoardCandidate,
 } from '../../src/content/board-projection.ts';
-import type { CloudEvent } from '../../src/events/log.ts';
+import { readBatch, type CloudEvent } from '../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import {
   capture,
@@ -27,36 +31,34 @@ import {
   openGrowthDatabase,
   seed,
   type GrowthCheck,
-  type GrowthDatabase,
   type Population,
 } from '../support/growth.ts';
-import { SUBJECT_THREAD_EVENT_FIELDS } from '../support/subject-thread-event.ts';
 
 const db = await openGrowthDatabase();
-const fixture = await standingFixture(['board:create', 'realm:read', 'realm:participate'], db.pool);
+const fixture = await standingFixture(['realm:create', 'context:read', 'realm:read', 'realm:participate'], db.pool);
 
 const checkScales = [1, 4, 16] as const;
 const checkPopulationSize = 500;
 const checkRouteKey = new Uint8Array(32).fill(37);
 const checkTokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(38)]]) };
-const subjectRoute = 0x2468;
 const homeRoute = 0x1357;
 const bodyBytes = Buffer.from(serializeDocument(fromPlainText('A fixed growth board opening post.')));
 const bodyHash = createHash('sha256').update(bodyBytes).digest();
-const growthTime = '2026-10-20T00:00:00.000Z';
 
 type AccountActor = Extract<Awaited<ReturnType<typeof fixture.context>>['actor'], { kind: 'account' }>;
-type BoardHost = { route: number; id: string };
 type KernelCallOptions = { bearer?: string; key?: string; body?: unknown };
 type KernelResult = { response: Response; value: Record<string, any> };
 
 let actor: AccountActor;
 let bearer = '';
-let boardHost: BoardHost;
-let readBoards: string[] = [];
-let candidateBoards: string[] = [];
-let measuredConcepts: string[] = [];
-let diagnosticConcept = '';
+const readBoards = Array.from({ length: 6 }, () => newId(homeRoute));
+const candidateBoards = Array.from({ length: 6 }, () => newId(homeRoute));
+const deepBoard = newId(homeRoute);
+const places = new Map<string, string>();
+
+function listing(boardId: string, query: Record<string, string> = {}) {
+  return discussionThreadsPath({ realmId: places.get(boardId)! }, query);
+}
 
 const kernel = createKernel({
   requestDeadlineMs: 30_000,
@@ -77,36 +79,17 @@ const kernel = createKernel({
 beforeAll(async () => {
   installResourceRoleCatalogue(fixture.access, resolveResourceRoles(productionActions()));
   await fixture.reset();
-  await bootstrapRelease(db.pool, bundledRelease);
-
   ({ actor, bearer } = await fixture.context());
-
-  const release = await activeRelease(db.pool);
-  if (!release) throw new Error('The bundled semantic release was not activated');
-  const schemeId = await createConcept(release, { type: 'skos:ConceptScheme', labels: { en: 'Growth scheme' } });
-  boardHost = await createBoardHost(schemeId);
-  const concepts: string[] = [];
-  for (let index = 0; index < 19; index++)
-    concepts.push(
-      await createConcept(release, {
-        type: 'skos:Concept',
-        labels: { en: `Growth concept ${index}` },
-        statements: {
-          'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: schemeId } }],
-        },
-      }),
-    );
-  measuredConcepts = concepts.slice(0, 6);
-  diagnosticConcept = concepts[6]!;
-
-  await fixture.grant(fixture.actor, 'board:create', { route: boardHost.route, id: boardHost.id });
-  await fixture.grant(fixture.actor, 'realm:participate', { route: boardHost.route, id: boardHost.id });
-  await fixture.grant(fixture.actor, 'realm:read', { route: boardHost.route, id: boardHost.id });
-  for (const conceptId of concepts)
-    await fixture.grant(fixture.actor, 'subject:read', { route: routeOf(conceptId)!, id: conceptId });
-
-  readBoards = await seedBoardFixtures(`growth-read-board-fixtures-${randomUUID()}`, concepts.slice(7, 13));
-  candidateBoards = await seedBoardFixtures(`growth-candidate-board-fixtures-${randomUUID()}`, concepts.slice(13, 19));
+  await fixture.grant(fixture.actor, 'realm:create', { route: 0, id: GLOBAL_CONTEXT });
+  await fixture.grant(fixture.actor, 'context:read', { route: 0, id: GLOBAL_CONTEXT });
+  const policies = [...readBoards, ...candidateBoards, deepBoard];
+  const realms = await seedDiscussionPlaces(db.admin, actor.accountId, policies);
+  for (const [index, policyId] of policies.entries()) {
+    const realmId = realms[index]!;
+    places.set(policyId, realmId);
+    await fixture.grant(fixture.actor, 'realm:read', { route: homeRoute, id: realmId });
+    await fixture.grant(fixture.actor, 'board:read', { route: homeRoute, id: policyId });
+  }
 }, 90_000);
 
 afterAll(async () => {
@@ -130,177 +113,66 @@ async function request(method: string, path: string, options: KernelCallOptions 
   return { response, value: text ? (JSON.parse(text) as Record<string, any>) : {} };
 }
 
-async function createConcept(
-  release: NonNullable<Awaited<ReturnType<typeof activeRelease>>>,
-  item: unknown,
-): Promise<string> {
-  const id = newId(subjectRoute);
-  await createSubject(db.pool, {
-    actor,
-    target: { route: subjectRoute, id },
-    idempotencyKey: randomUUID(),
-    digest: createHash('sha256').update(randomUUID()).digest(),
-    item,
-    release,
-    authorize: async () => true,
-  });
-  return id;
-}
-
-async function createBoardHost(schemeId: string): Promise<BoardHost> {
-  const route = homeRoute;
-
-  const realmId = newId(route);
+function placeRows(route: number, realmId: string, boardId: string, transactionId: string, at: Date) {
   const realmRevisionId = newId(route);
-  const client = await db.admin.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query(
-      `INSERT INTO community.realm(route, realm_id, state, visibility, context_id, head_revision_id,
-                                   created_at, creator)
-       VALUES ($1, $2, 'active', 'public', $3, $4, $5, $6)`,
-      [route, realmId,  GLOBAL_CONTEXT, realmRevisionId, growthTime, actor.accountId],
-    );
-    await client.query(
-      `INSERT INTO community.realm_revision(route, realm_id, revision_id, predecessor, title, summary, visibility,
-                                            context_id, created_at, author)
-       VALUES ($1, $2, $3, NULL, 'Growth Realm', '', 'public', $4, $5, $6)`,
-      [route, realmId, realmRevisionId, GLOBAL_CONTEXT, growthTime, actor.accountId],
-    );
-    await client.query('UPDATE community.realm SET board_scheme_id = $3 WHERE route = $1 AND realm_id = $2', [
-      route,
-      realmId,
-      schemeId,
-    ]);
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-  return { route, id: realmId };
-}
-
-async function seedBoardFixtures(name: string, conceptIds: readonly string[]): Promise<string[]> {
-  const boardIds = conceptIds.map(() => newId(boardHost.route));
-  const boards: Population = {
-    name,
-    hotPartition: partitionOf(boardHost.route),
-    hotShare: 1,
-    rows: ({ ordinal }) => {
-      const boardId = boardIds[ordinal]!;
-      const transactionId = randomUUID();
-      return {
-        'content.board': [
-          {
-            route: boardHost.route,
-            board_id: boardId,
-            realm_id: boardHost.id,
-            subject_id: conceptIds[ordinal]!,
-            title: 'Growth board',
-            visibility: 'published',
-            security_revision: 1,
-            recorded_transaction_id: transactionId,
-            created_at: growthTime,
-            purpose: 'discussion',
-          },
-        ],
-        'access.resource_initialization': [
-          {
-            route: boardHost.route,
-            resource_id: boardId,
-            resource_type: 'content.board',
-            creator_id: actor.accountId,
-            initialized_at: growthTime,
-          },
-        ],
-        'access.resource_grant': [
-          {
-            route: boardHost.route,
-            resource_id: boardId,
-            subject_id: actor.accountId,
-            subject_role: '',
-            action: 'board:read',
-            valid: '(,)',
-            transaction_id: transactionId,
-          },
-        ],
-      };
-    },
+  return {
+    'community.realm': [
+      {
+        route,
+        realm_id: realmId,
+        state: 'active',
+        visibility: 'public',
+        context_id: GLOBAL_CONTEXT,
+        head_revision_id: realmRevisionId,
+        created_at: at,
+        creator: actor.accountId,
+        votes: { upvote: 1, downvote: -1 },
+      },
+    ],
+    'community.realm_revision': [
+      {
+        route,
+        realm_id: realmId,
+        revision_id: realmRevisionId,
+        predecessor: null,
+        title: 'Unrelated growth Realm',
+        summary: '',
+        visibility: 'public',
+        context_id: GLOBAL_CONTEXT,
+        created_at: at,
+        author: actor.accountId,
+        votes: { upvote: 1, downvote: -1 },
+      },
+    ],
+    'content.publication_policy': [
+      {
+        route,
+        board_id: boardId,
+        realm_id: realmId,
+        title: 'Unrelated growth board',
+        visibility: 'published',
+        security_revision: 1,
+        recorded_transaction_id: transactionId,
+        created_at: at,
+        purpose: 'discussion',
+      },
+    ],
   };
-  await seed(db, boards, { from: 0, to: boardIds.length });
-  return boardIds;
 }
 
-function boardHistory(
-  name: string,
-  target: BoardHost,
-  grantAction: string,
-  grantRole: string,
-  additionalActions: readonly string[] = [],
-): Population {
+function boardHistory(name: string, grantAction = 'realm:read', additionalActions: readonly string[] = []): Population {
   return {
     name,
-    hotPartition: partitionOf(target.route),
+    hotPartition: partitionOf(homeRoute),
     hotShare: 0.5,
     rows: ({ ordinal, route: placedRoute, hot }) => {
-      const route = hot ? target.route : placedRoute;
-
+      const route = hot ? homeRoute : placedRoute;
       const realmId = newId(route);
-      const realmRevisionId = newId(route);
-      const boardId = newId(route);
-      const subjectId = newId(route);
       const transactionId = randomUUID();
       const accountId = newId(route);
       const at = new Date(Date.UTC(2020, 0, 1) + ordinal * 1000);
       return {
-
-        'community.realm': [
-          {
-            route,
-            realm_id: realmId,
-
-            state: 'active',
-            visibility: 'public',
-            context_id: GLOBAL_CONTEXT,
-            head_revision_id: realmRevisionId,
-            created_at: at,
-            creator: actor.accountId,
-            board_scheme_id: null,
-            votes: { upvote: 1, downvote: -1 },
-          },
-        ],
-        'community.realm_revision': [
-          {
-            route,
-            realm_id: realmId,
-            revision_id: realmRevisionId,
-            predecessor: null,
-            title: 'Unrelated growth Realm',
-            summary: '',
-            visibility: 'public',
-            context_id: GLOBAL_CONTEXT,
-            created_at: at,
-            author: actor.accountId,
-            board_scheme_id: null,
-            votes: { upvote: 1, downvote: -1 },
-          },
-        ],
-        'content.board': [
-          {
-            route,
-            board_id: boardId,
-            realm_id: hot ? target.id : realmId,
-            subject_id: subjectId,
-            title: 'Unrelated growth board',
-            visibility: 'published',
-            security_revision: 1,
-            recorded_transaction_id: transactionId,
-            created_at: at,
-            purpose: 'discussion',
-          },
-        ],
+        ...placeRows(route, realmId, newId(route), transactionId, at),
         'access.account': [
           {
             route,
@@ -313,15 +185,15 @@ function boardHistory(
         'access.resource_initialization': [
           {
             route,
-            resource_id: boardId,
-            resource_type: 'content.board',
+            resource_id: realmId,
+            resource_type: 'community.realm',
             creator_id: actor.accountId,
             initialized_at: at,
           },
         ],
         'access.resource_grant': [grantAction, ...additionalActions].map((action) => ({
           route,
-          resource_id: boardId,
+          resource_id: realmId,
           subject_id: accountId,
           subject_role: '',
           action,
@@ -332,11 +204,11 @@ function boardHistory(
         'access.resource_role_grant': [
           {
             route,
-            resource_id: boardId,
+            resource_id: realmId,
             subject_kind: 'identity',
             subject_id: accountId,
             subject_role: '',
-            grant_role: grantRole,
+            grant_role: 'community.realm.moderator',
             valid: '(,)',
             transaction_id: transactionId,
           },
@@ -378,56 +250,28 @@ const createdAt = '2026-10-25T00:00:00.000Z';
 const populationSize = 500;
 const scales = [1, 8, 64] as const;
 
-async function createBoard(boardId: string): Promise<void> {
-  await db.admin.query(
-    `INSERT INTO content.board
-     (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id)
-     VALUES ($1, $2, $3, 'Growth board', 'published', 1, $4) ON CONFLICT DO NOTHING`,
-    [boardRoute, boardId, newId(0xdef0), randomUUID()],
-  );
-}
-
-async function createSource(boardId: string): Promise<{ threadId: string; event: CloudEvent }> {
-  await createBoard(boardId);
-  const threadId = newId(sourceRoute);
-  const itemId = newId(sourceRoute);
-  const revisionId = newId(sourceRoute);
-  const fixture = await runCommand(db.pool, { partition: partitionOf(sourceRoute) }, async (tx, context) => {
-    await tx.query(
-      `INSERT INTO content.thread
-       (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, created_at, publication_place_id, publication_audience_id)
-       VALUES ($1, $2, $3, $4, 'Anchor', 'published', 1, $5, $6,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-      [sourceRoute, threadId, authorId, boardId, context.transactionId, createdAt],
-    );
-    return {
-      value: null,
-      events: [
-        {
-          type: 'com.rezics.content.thread.created.v1',
-          subject: threadId,
-          data: { threadId, itemId, revisionId, actorId: authorId, ...SUBJECT_THREAD_EVENT_FIELDS },
-        },
-      ],
-    };
-  });
-  return {
-    threadId,
-    event: {
-      id: randomUUID(),
-      type: 'com.rezics.content.thread.created.v1',
-      source: `urn:rezics:log:${fixture.partition}.${fixture.epoch}`,
-      sequence: fixture.position.toString().padStart(19, '0'),
-      subject: threadId,
-      time: createdAt,
-      data: { threadId, itemId, revisionId, actorId: authorId, ...SUBJECT_THREAD_EVENT_FIELDS },
-    },
-  } as { threadId: string; event: CloudEvent };
-}
-
 test('Board projection stays within its bound as T grows', async () => {
-  const boardId = newId(boardRoute);
-  const { event } = await createSource(boardId);
+  const place = await seedDiscussionPlace(db.admin, boardRoute, authorId);
+  const { policyId: boardId, realmId } = place;
+  const thread = await recordDiscussionPost(db.pool, place, {
+    route: sourceRoute,
+    author: authorId,
+    text: 'Anchor',
+    at: createdAt,
+  });
+  const events: CloudEvent[] = [];
+  const batch = await readBatch(db.pool, {
+    partition: partitionOf(sourceRoute),
+    consumer: 'growth_board_projection',
+    async apply(envelopes) {
+      events.push(...envelopes.flatMap((envelope) => envelope.events));
+    },
+  });
+  expect(batch.status).toBe('read');
+  const event = events.find(
+    (item) => item.subject === thread.id && item.type === 'com.rezics.content.thread.created.v1',
+  );
+  if (!event) throw new Error('Missing projection source event');
 
   // This population matches production content.thread rows and grows the source anchor partition.
   const threads: Population = {
@@ -441,6 +285,7 @@ test('Board projection stays within its bound as T grows', async () => {
           thread_id: newId(route),
           author_account_id: authorId,
           board_id: boardId,
+          publication_place_id: realmId,
           title: 'Growth neighbour',
           visibility: 'published',
           security_revision: 1,
@@ -450,7 +295,7 @@ test('Board projection stays within its bound as T grows', async () => {
       ],
     }),
   };
-  // This population matches projected content.board_thread rows and grows the destination anchor partition.
+  // This population matches projected content.publication_policy_thread rows and grows the destination anchor partition.
   const candidates: Population = {
     name: `growth-board-projection-candidates-${randomUUID()}`,
     hotPartition: partitionOf(boardRoute),
@@ -464,6 +309,7 @@ test('Board projection stays within its bound as T grows', async () => {
             thread_id: threadId,
             author_account_id: authorId,
             board_id: boardId,
+            publication_place_id: realmId,
             title: 'Projected neighbour',
             visibility: 'published',
             security_revision: 1,
@@ -471,7 +317,7 @@ test('Board projection stays within its bound as T grows', async () => {
             created_at: createdAt,
           },
         ],
-        'content.board_thread': [
+        'content.publication_policy_thread': [
           {
             route: boardRoute,
             board_id: boardId,
@@ -513,8 +359,7 @@ test('Board projection stays within its bound as T grows', async () => {
 }, 90_000);
 
 test('Board candidate page stays within its bound as d grows', async () => {
-  const boardId = newId(boardRoute);
-  await createBoard(boardId);
+  const { policyId: boardId, realmId } = await seedDiscussionPlace(db.admin, boardRoute, authorId);
   const cursorAt = '2026-10-25T00:00:00.000Z';
   const older = Array.from({ length: 8 }, (_, index): BoardCandidate => ({
     id: newId(sourceRoute),
@@ -531,7 +376,7 @@ test('Board candidate page stays within its bound as d grows', async () => {
     position: 20n,
   };
   for (const candidate of [...older, cursor]) await applyBoardCandidate(db.pool, candidate);
-  const expected = await readBoardCandidates(db.pool, boardId, { createdAt: cursorAt, id: cursor.id }, 8);
+  const expected = older.map(({ id }) => id);
 
   // This population matches projected rows, growing the measured board and its keyset depth.
   const onBoard: Population = {
@@ -548,6 +393,7 @@ test('Board candidate page stays within its bound as d grows', async () => {
             thread_id: threadId,
             author_account_id: authorId,
             board_id: boardId,
+            publication_place_id: realmId,
             title: 'Measured board thread',
             visibility: 'published',
             security_revision: 1,
@@ -555,7 +401,7 @@ test('Board candidate page stays within its bound as d grows', async () => {
             created_at: time,
           },
         ],
-        'content.board_thread': [
+        'content.publication_policy_thread': [
           {
             route: boardRoute,
             board_id: boardId,
@@ -569,43 +415,12 @@ test('Board candidate page stays within its bound as d grows', async () => {
       };
     },
   };
-  // This population matches projected rows on other boards in the same route partition, growing total T.
-  const otherBoards: Population = {
-    name: `growth-board-page-other-${randomUUID()}`,
-    hotPartition: partitionOf(boardRoute),
-    hotShare: 1,
-    rows: ({ route, ordinal }) => {
-      const otherBoard = newId(boardRoute);
-      const threadId = newId(route);
-      const time = `2026-10-25T00:01:${String(ordinal % 60).padStart(2, '0')}.000Z`;
-      return {
-        'content.thread': [
-          {
-            route,
-            thread_id: threadId,
-            author_account_id: authorId,
-            board_id: otherBoard,
-            title: 'Other board thread',
-            visibility: 'published',
-            security_revision: 1,
-            recorded_transaction_id: randomUUID(),
-            created_at: time,
-          },
-        ],
-        'content.board_thread': [
-          {
-            route: boardRoute,
-            board_id: otherBoard,
-            thread_id: threadId,
-            created_at: time,
-            source_epoch: 1,
-            source_position: ordinal + 1,
-            source_revision_id: null,
-          },
-        ],
-      };
-    },
-  };
+  const otherBoards = otherBoardCandidatePopulation(
+    `growth-board-page-other-${randomUUID()}`,
+    boardRoute,
+    boardRoute,
+    1,
+  );
 
   const report = await checkGrowth(db, {
     name: 'Board candidate page',
@@ -623,7 +438,7 @@ test('Board candidate page stays within its bound as d grows', async () => {
     },
     operation: async (growthDb) => {
       const page = await readBoardCandidates(growthDb.pool, boardId, { createdAt: cursorAt, id: cursor.id }, 8);
-      expect(page.candidates.map(({ id }) => id)).toEqual(expected.candidates.map(({ id }) => id));
+      expect(page.candidates.map(({ id }) => id)).toEqual(expected);
       return page;
     },
   });
@@ -638,35 +453,31 @@ test('Board candidate page stays within its bound as d grows', async () => {
 }, 90_000);
 
 test.serial(
-  'Concept board creation stays within its bound as boards grow',
+  'Realm creation provisions a discussion policy within its bound as policies grow',
   async () => {
-    const history = boardHistory(
-      `growth-concept-board-create-${randomUUID()}`,
-      boardHost,
-      'board:create',
-      'community.realm.moderator',
-      ['realm:participate'],
-    );
-    let diagnosticAvailable = true;
+    const history = boardHistory(`growth-policy-create-${randomUUID()}`, 'realm:create', ['realm:participate']);
     const creationStatuses: number[] = [];
-    const operation = async (_growthDb: GrowthDatabase, _scale: number, repetition: number) => {
-      const conceptId = measuredConcepts[repetition];
-      if (!conceptId) throw new Error(`No fresh concept was prepared for board creation ${repetition}`);
-      const result = await request('POST', `/v1/realms/${boardHost.id}/audiences`, {
+    const create = () =>
+      request('POST', '/v1/realms', {
         bearer,
         key: randomUUID(),
-        body: { conceptId, title: 'Growth board', visibility: 'published' },
+        body: { title: 'Growth Realm', visibility: 'public', contextId: GLOBAL_CONTEXT },
       });
+    const operation = async () => {
+      const result = await create();
       creationStatuses.push(result.response.status);
       if (result.response.status === 201) {
-        expect(result.value.board).toMatchObject({ realmId: boardHost.id, title: 'Growth board' });
-        expect(result.value.board).toHaveProperty('id', expect.any(String));
+        expect(result.value.realm).toMatchObject({ title: 'Growth Realm', realmId: expect.any(String) });
+        const placeId = result.value.realm.realmId;
+        const policy = await readPublicationPolicy(db.pool, { placeId, kind: 'discussion' }, Date.now() + 10_000);
+        expect(policy).toEqual(expect.any(String));
+        expect(routeOf(policy!)).toBe(routeOf(placeId));
       }
       return result;
     };
     const report = await checkWithDiagnostics(
       {
-        name: 'Concept board creation',
+        name: 'Realm discussion policy creation',
         scales: checkScales,
         repetitions: 1,
         warmups: 1,
@@ -680,16 +491,7 @@ test.serial(
         },
         operation,
       },
-      async () => {
-        if (!diagnosticAvailable) throw new Error('No fresh diagnostic concept remains');
-        diagnosticAvailable = false;
-        const result = await request('POST', `/v1/realms/${boardHost.id}/audiences`, {
-          bearer,
-          key: randomUUID(),
-          body: { conceptId: diagnosticConcept, title: 'Growth board', visibility: 'published' },
-        });
-        return result;
-      },
+      create,
     );
     expect(report.samples.map(({ scale }) => scale)).toEqual([...checkScales]);
     for (const { cost } of report.samples) {
@@ -705,32 +507,21 @@ test.serial(
 );
 
 test.serial(
-  'Realm board read by concept stays within its bound as boards grow',
+  'Realm discussion policy read stays within its bound as boards grow',
   async () => {
-    const history = boardHistory(
-      `growth-realm-board-read-${randomUUID()}`,
-      boardHost,
-      'realm:read',
-      'community.realm.moderator',
-    );
-    const operation = async (_growthDb: GrowthDatabase, _scale: number, repetition: number) => {
-      const boardId = readBoards[repetition];
-      if (!boardId) throw new Error(`No fresh Realm board was prepared for read ${repetition}`);
-      const result = await request('GET', `/v1/audiences/${boardId}`, { bearer });
+    const history = boardHistory(`growth-realm-board-read-${randomUUID()}`);
+    const read = async (boardId: string) => {
+      const realmId = places.get(boardId)!;
+      const policy = await readPublicationPolicy(db.pool, { placeId: realmId, kind: 'discussion' }, Date.now() + 10_000);
+      expect(policy).toBe(boardId);
+      const result = await request('GET', listing(boardId), { bearer });
       expect(result.response.status).toBe(200);
-      expect(result.value.board).toMatchObject({ id: boardId, realmId: boardHost.id });
-      return result;
-    };
-    const diagnostic = async () => {
-      const boardId = readBoards.at(-1);
-      if (!boardId) throw new Error('No Realm board remains for diagnostics');
-      const result = await request('GET', `/v1/audiences/${boardId}`, { bearer });
-      expect(result.response.status).toBe(200);
+      expect(result.value).toMatchObject({ placeId: realmId, threads: [] });
       return result;
     };
     const report = await checkWithDiagnostics(
       {
-        name: 'Realm board read by concept',
+        name: 'Realm discussion policy read',
         scales: checkScales,
         repetitions: 1,
         bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
@@ -741,9 +532,9 @@ test.serial(
             to: checkPopulationSize * scale,
           });
         },
-        operation,
+        operation: (_db, _scale, repetition) => read(readBoards[repetition]!),
       },
-      diagnostic,
+      () => read(readBoards.at(-1)!),
     );
     expect(report.samples.map(({ scale }) => scale)).toEqual([...checkScales]);
     for (const { cost } of report.samples) {
@@ -760,23 +551,14 @@ test.serial(
 test.serial(
   'Ascending board candidates and the oldest listing stay within their bound as candidates grow',
   async () => {
-    const history = boardHistory(
-      `growth-board-oldest-${randomUUID()}`,
-      boardHost,
-      'realm:read',
-      'community.realm.moderator',
-    );
-    const boardRoute = boardHost.route;
+    const history = boardHistory(`growth-board-oldest-${randomUUID()}`);
+    const boardRoute = homeRoute;
     const onBoards = await Promise.all(
       candidateBoards.map((boardId) =>
         boardCandidatePopulation(`growth-board-oldest-anchor-${randomUUID()}`, boardId, boardRoute),
       ),
     );
-    const otherBoards = otherBoardCandidatePopulation(
-      `growth-board-oldest-neighbours-${randomUUID()}`,
-      boardRoute,
-      boardHost.id,
-    );
+    const otherBoards = otherBoardCandidatePopulation(`growth-board-oldest-neighbours-${randomUUID()}`, boardRoute);
 
     const report = await checkWithDiagnostics(
       {
@@ -807,7 +589,7 @@ test.serial(
           expect(ascending.candidates.map(({ id }) => id)).toEqual(onBoard.ascendingPage);
           expect(ascending.next).not.toBeNull();
 
-          const oldest = await request('GET', `/v1/audiences/${boardId}/threads?limit=20&sort=oldest`, { bearer });
+          const oldest = await request('GET', listing(boardId, { limit: '20', sort: 'oldest' }), { bearer });
           if (oldest.response.status !== 200)
             throw new Error(`Oldest listing failed with ${oldest.response.status}: ${JSON.stringify(oldest.value)}`);
           if (oldest.value.threads.length !== 20)
@@ -823,7 +605,7 @@ test.serial(
         const onBoard = onBoards.at(-1);
         if (!boardId || !onBoard?.cursor) throw new Error('No spare ascending board page was prepared for diagnostics');
         const ascending = await pageBoardCandidates(db.pool, boardId, onBoard.cursor, 20, 'asc');
-        const oldest = await request('GET', `/v1/audiences/${boardId}/threads?limit=20&sort=oldest`, { bearer });
+        const oldest = await request('GET', listing(boardId, { limit: '20', sort: 'oldest' }), { bearer });
         return { ascending, oldest };
       },
     );
@@ -842,9 +624,8 @@ test.serial(
 test.serial(
   'Deep Board pages keep empty, withheld, and selected results bounded as unrelated history grows',
   async () => {
-    const boardId = candidateBoards[0];
-    if (!boardId) throw new Error('No prepared Board remains for the deep-page growth case');
-    const boardRoute = boardHost.route;
+    const boardId = deepBoard;
+    const boardRoute = homeRoute;
     const hiddenThreads: string[] = [];
     let selectedThread = '';
     const fixedCandidates: Population = {
@@ -879,22 +660,13 @@ test.serial(
       [sourceRoute, hiddenThreads],
     );
 
-    const history = boardHistory(
-      `growth-board-page-disclosure-${randomUUID()}`,
-      boardHost,
-      'realm:read',
-      'community.realm.moderator',
-    );
+    const history = boardHistory(`growth-board-page-disclosure-${randomUUID()}`);
     const otherBoards = otherBoardCandidatePopulation(
       `growth-board-page-unrelated-candidates-${randomUUID()}`,
       boardRoute,
-      boardHost.id,
     );
-    const queryPath = (query: string, cursor?: string) => {
-      const parameters = new URLSearchParams({ limit: '1', sort: 'newest', query });
-      if (cursor !== undefined) parameters.set('cursor', cursor);
-      return `/v1/audiences/${boardId}/threads?${parameters.toString()}`;
-    };
+    const queryPath = (query: string, cursor?: string) =>
+      listing(boardId, { limit: '1', sort: 'newest', query, ...(cursor === undefined ? {} : { cursor }) });
 
     const report = await checkWithDiagnostics(
       {
@@ -945,7 +717,7 @@ test.serial(
       expect(cost.requestBytes).toBeGreaterThan(0);
       expect(cost.responseBytes).toBeGreaterThan(0);
       const rawCandidateRows = Object.entries(cost.relations ?? {})
-        .filter(([name]) => name.endsWith('board_thread'))
+        .filter(([name]) => name.endsWith('publication_policy_thread'))
         .reduce((total, [, relation]) => total + relation.rows, 0);
       expect(rawCandidateRows).toBeGreaterThanOrEqual(601);
     }
@@ -1066,6 +838,8 @@ function candidateRows(
         thread_id: threadId,
         author_account_id: actor.accountId,
         board_id: boardId,
+        publication_place_id: places.get(boardId)!,
+        published_at: at,
         first_post_id: postId,
         title: 'Growth listing thread',
         visibility: 'published',
@@ -1107,7 +881,7 @@ function candidateRows(
         media_ids: [],
       },
     ],
-    'content.board_thread': [
+    'content.publication_policy_thread': [
       {
         route: boardRoute,
         board_id: boardId,
@@ -1121,36 +895,33 @@ function candidateRows(
   };
 }
 
-function otherBoardCandidatePopulation(name: string, boardRoute: number, realmId: string): Population {
+function otherBoardCandidatePopulation(
+  name: string,
+  boardRoute: number,
+  hotRoute = sourceRoute,
+  hotShare = 0.5,
+): Population {
   return {
     name,
-    hotPartition: partitionOf(sourceRoute),
-    hotShare: 0.5,
+    hotPartition: partitionOf(hotRoute),
+    hotShare,
     rows: ({ ordinal, route: placedRoute }) => {
       const route = placedRoute;
+      const realmId = newId(boardRoute);
       const otherBoardId = newId(boardRoute);
       const threadId = newId(route);
       const transactionId = randomUUID();
       const createdAt = new Date(Date.UTC(2011, 0, 1) + ordinal * 1000).toISOString();
       return {
-        'content.board': [
-          {
-            route: boardRoute,
-            board_id: otherBoardId,
-            realm_id: realmId,
-            subject_id: newId(boardRoute),
-            title: 'Unrelated candidate board',
-            visibility: 'published',
-            security_revision: 1,
-            recorded_transaction_id: transactionId,
-          },
-        ],
+        ...placeRows(boardRoute, realmId, otherBoardId, transactionId, new Date(createdAt)),
         'content.thread': [
           {
             route,
             thread_id: threadId,
             author_account_id: actor.accountId,
             board_id: otherBoardId,
+            publication_place_id: realmId,
+            published_at: createdAt,
             title: 'Unrelated board thread',
             visibility: 'published',
             security_revision: 1,
@@ -1158,7 +929,7 @@ function otherBoardCandidatePopulation(name: string, boardRoute: number, realmId
             created_at: createdAt,
           },
         ],
-        'content.board_thread': [
+        'content.publication_policy_thread': [
           {
             route: boardRoute,
             board_id: otherBoardId,

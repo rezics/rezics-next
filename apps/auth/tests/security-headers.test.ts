@@ -1,13 +1,15 @@
 import { afterAll, expect, test } from 'bun:test';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { createServer } from 'node:net';
+import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { chromium, type Browser } from 'playwright';
 import { readRegistrationPage } from '../../../services/auth/src/registration-page';
+import { cleanupAll, ownNodeProcess, type ProcessCustody } from '../../web/tests/support/server-custody.ts';
+import { authUiPagePaths } from '../src/route-failure';
+import { loopbackPort } from './auth-dev-site';
 
 const app = join(import.meta.dir, '..');
 const timeout = 300_000;
-const paths = [
+const browserPaths = [
   '/login',
   '/signup',
   '/consent',
@@ -19,25 +21,13 @@ const paths = [
 ];
 const locales = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'];
 const turnstileUrl = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-let child: ChildProcess | undefined;
+let previewServer: ProcessCustody | undefined;
 let issuer: ReturnType<typeof Bun.serve> | undefined;
 let started: Promise<string> | undefined;
 let browser: Browser | undefined;
 
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address() as { port: number };
-      probe.close(() => resolve(port));
-    });
-  });
-}
-
 function site(): Promise<string> {
   return (started ??= (async () => {
-    const port = await freePort();
     let output = '';
     const keep = (chunk: Buffer) => {
       output = (output + chunk.toString()).slice(-8000);
@@ -51,13 +41,13 @@ function site(): Promise<string> {
       build.once('exit', resolve);
     });
     if (code !== 0) throw new Error(`production build failed: ${output}`);
-    child = spawn(
+    const port = await loopbackPort();
+    const child = spawn(
       'bun',
       ['x', '--no-install', 'vite', 'preview', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
       { cwd: app, detached: true, env, stdio: ['ignore', 'pipe', 'pipe'] },
     );
-    child.stdout!.on('data', keep);
-    child.stderr!.on('data', keep);
+    previewServer = ownNodeProcess(child, { label: 'Auth production preview' });
     let startError: Error | undefined;
     child.once('error', (error) => {
       startError = error;
@@ -95,13 +85,14 @@ function site(): Promise<string> {
     const deadline = Date.now() + 150_000;
     for (;;) {
       if (startError) throw startError;
-      if (child.exitCode !== null) throw new Error(`preview exited with ${child.exitCode}: ${output}`);
+      if (child.exitCode !== null || child.signalCode !== null)
+        throw new Error(`preview exited with ${child.signalCode ?? child.exitCode}: ${previewServer.diagnostics()}`);
       try {
         const response = await fetch(`${preview}/login`, { signal: AbortSignal.timeout(60_000) });
         await response.text();
-        if (response.status < 500) return origin;
+        if (response.status === 200) return origin;
       } catch {}
-      if (Date.now() > deadline) throw new Error(`preview did not serve /login: ${output}`);
+      if (Date.now() > deadline) throw new Error(`preview did not serve /login: ${previewServer.diagnostics()}`);
       await Bun.sleep(500);
     }
   })());
@@ -160,26 +151,26 @@ async function page(locale = 'en') {
   return context.newPage();
 }
 
-afterAll(async () => {
-  await browser?.close();
-  issuer?.stop(true);
-  if (child?.pid) {
-    try {
-      process.kill(-child.pid, 'SIGTERM');
-    } catch {}
-  }
-});
+afterAll(
+  () =>
+    cleanupAll([
+      { label: 'Auth browser', run: () => browser?.close() },
+      { label: 'Auth preview issuer', run: () => issuer?.stop(true) },
+      { label: 'Auth production preview', run: () => previewServer?.close() },
+    ]),
+  20_000,
+);
 
 test(
-  'every Auth page sends a strict nonce policy, a fresh nonce per response and the standard headers',
+  'the production preview serves every Auth page with a fresh nonce and the standard security headers',
   async () => {
     const origin = await site();
     const seen = new Set<string>();
-    await Promise.all(
-      paths.flatMap((path) =>
+    for (const path of authUiPagePaths) {
+      await Promise.all(
         ['GET', 'GET', 'HEAD'].map(async (method) => {
-          const response = await fetch(`${origin}${path}`, { method });
-          expect(response.status).toBe(200);
+          const response = await fetch(`${origin}${path}`, { method, redirect: 'manual' });
+          expect(response.status, `${method} ${path}`).toBe(200);
           const policy = response.headers.get('content-security-policy');
           const value = nonce(policy);
           expect(seen.has(value)).toBe(false);
@@ -198,6 +189,11 @@ test(
             'frame-ancestors': ["'none'"],
             'upgrade-insecure-requests': [],
           });
+          expect(response.headers.get('cache-control')).toBe('private, no-store');
+          expect(response.headers.get('referrer-policy')).toBe('no-referrer');
+          expect(response.headers.get('permissions-policy')).toBe(
+            'camera=(), microphone=(), geolocation=(), payment=(), usb=(), publickey-credentials-get=(self), publickey-credentials-create=(self)',
+          );
           expect(response.headers.get('x-content-type-options')).toBe('nosniff');
           expect(response.headers.get('x-frame-options')).toBe('DENY');
           expect(response.headers.get('cross-origin-opener-policy')).toBe('same-origin');
@@ -210,8 +206,8 @@ test(
             for (const script of scripts) expect(script[1]).toContain(`nonce="${value}"`);
           }
         }),
-      ),
-    );
+      );
+    }
     const { securityHeaders } = await import('../src/security/headers.ts');
     const request = new Request('https://auth.rezics.test/login');
     expect(securityHeaders(request, 'test').get('strict-transport-security')).toBe(
@@ -231,15 +227,15 @@ test(
     const origin = await site();
     const tab = await page();
     try {
-      for (const path of paths) {
+      await tab.route(`${origin}/referrer-probe`, (route) =>
+        route.fulfill({ contentType: 'text/html', body: 'probe' }),
+      );
+      for (const path of browserPaths) {
         const response = await tab.goto(`${origin}${path}?client_id=private&state=secret`, {
           waitUntil: 'networkidle',
         });
         expect(response!.headers()['cache-control']).toBe('private, no-store');
         expect(response!.headers()['referrer-policy']).toBe('no-referrer');
-        await tab.route(`${origin}/referrer-probe`, (route) =>
-          route.fulfill({ contentType: 'text/html', body: 'probe' }),
-        );
         await tab.evaluate(() => {
           const link = document.createElement('a');
           link.href = '/referrer-probe';
@@ -258,13 +254,13 @@ test(
 );
 
 test(
-  "every Auth page renders and hydrates with no policy violation, sign-up's Turnstile included",
+  "Auth pages render and hydrate across locales without policy violations, including sign-up's Turnstile",
   async () => {
     const origin = await site();
     for (const locale of locales) {
       const tab = await page(locale);
       try {
-        for (const path of paths) {
+        for (const path of browserPaths) {
           const response = await tab.goto(`${origin}${path}`, { waitUntil: 'networkidle' });
           expect(response!.status()).toBe(200);
           nonce(response!.headers()['content-security-policy'] ?? null);
@@ -330,12 +326,6 @@ test(
   'passkey ceremonies stay allowed by the permissions policy',
   async () => {
     const origin = await site();
-    for (const path of paths) {
-      const response = await fetch(`${origin}${path}`);
-      expect(response.headers.get('permissions-policy')).toBe(
-        'camera=(), microphone=(), geolocation=(), payment=(), usb=(), publickey-credentials-get=(self), publickey-credentials-create=(self)',
-      );
-    }
     const tab = await page();
     try {
       await tab.goto(`${origin}/security`, { waitUntil: 'networkidle' });

@@ -113,14 +113,15 @@ test('the retained Continue presentation fixture preserves every recorded active
     const session = bySubject.get(entry.subjectId);
     expect(session, entry.subject.label).toBeDefined();
     const progress = continueProgress(session!);
+    expect(progress.unitCountForms).toEqual(session!.unitCountForms);
     expect(progress).toMatchObject({
       sessionId: session!.id,
       mode: session!.mode,
       unit: session!.unit,
       unitLabel: session!.unitLabel,
       unitLabelLanguage: session!.unitLabelLanguage,
-      unitCountForms: session!.unitCountForms,
-      dimension: session!.dimension,
+      ...(session!.unitCountForms === undefined ? {} : { unitCountForms: session!.unitCountForms }),
+      ...(session!.dimension === undefined ? {} : { dimension: session!.dimension }),
       amount: session!.amount,
       total: session!.total,
       position: session!.position,

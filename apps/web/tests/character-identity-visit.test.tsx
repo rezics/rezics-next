@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
-import { dirname } from 'node:path';
 import type { CompositionDocument, SelectedContext } from '@rezics/composition';
 import type { GuideRelease } from '../src/features/catalogue/definition-guide';
 import type { OverviewValue } from '../src/features/pages/overview';
@@ -216,7 +215,7 @@ async function withMountedPage(
 }
 
 async function makeWindow() {
-  return await import(Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir))));
+  return await import('happy-dom');
 }
 
 test('directed identity and incoming parent keep released meaning, exact evidence, duplicate assertions and return focus', async () => {

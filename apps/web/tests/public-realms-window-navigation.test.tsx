@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { QueryClient } from '@tanstack/react-query';
@@ -26,9 +25,7 @@ mock.module('../src/kernel/client', () => ({
 }));
 
 export async function setup(entry = '/en/@mira/realms?keep=a%20b&keep=%2f#reading') {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://rezics.test${entry}` });
   const canonical = window.document.createElement('link');
   canonical.rel = 'canonical';

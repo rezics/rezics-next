@@ -1,7 +1,6 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, spyOn, test } from 'bun:test';
 import { act, createElement, Fragment } from 'react';
-import { dirname } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { searchLoaderDeps } from '../src/search/search-params';
 import { SearchSort, searchSortHref } from '../src/search/sort';
@@ -81,9 +80,7 @@ test('coexisting page locales label and describe the retained Realm choice witho
 });
 
 test('mounted rating edits apply one visible GET pair and observation replacement retires the draft', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://search.test/en/search' });
   const restoreDomGlobals = installDomGlobals(
     {

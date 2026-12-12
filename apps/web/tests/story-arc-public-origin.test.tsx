@@ -120,11 +120,8 @@ test('canonical slug changes redirect only for the same identity', () => {
 });
 
 test('the mounted Subject, canonical route, correction session and existing reader preserve only current admitted intent', async () => {
-  const { dirname } = await import('node:path');
   const require = createRequire(import.meta.url);
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({
     url: `https://site.test/en/subjects/${storyArcProfileId}/the-journey-arc/story-arc`,
     width: 390,

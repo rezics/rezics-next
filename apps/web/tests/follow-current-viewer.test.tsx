@@ -1,16 +1,12 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, type ComponentProps, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { FollowControlProps } from '../src/library/follow-control';
 import type { FollowState, FollowWriteInput, FollowWriteResult } from '../src/library/follow-records';
 
-// Mounted regressions for integration. Puck's installed DOM is reused without new dependencies.
 // These controlled transports do not prove native authorization or browser/session integration.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library/following' });
 const restoreDomGlobals = installLayoutGlobals(window, { HTMLButtonElement: window.HTMLButtonElement });
 

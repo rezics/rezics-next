@@ -30,14 +30,14 @@ async function adoptedRealm(title: string) {
   return { ...target, realm: selected.value!.realm, post: post.value!.post, pin };
 }
 
-async function patch(realmId: string, head: string, body: unknown) {
+async function patch(realmId: string, head: string, body: unknown, expectedStatus = 200) {
   const result = await world.call('PATCH', `/v1/realms/${realmId}`, {
     bearer: world.author.bearer,
     key: crypto.randomUUID(),
     headers: { 'if-match': JSON.stringify(head) },
     body,
   });
-  expect(result.response.status, result.text).toBe(200);
+  expect(result.response.status, result.text).toBe(expectedStatus);
   return result;
 }
 
@@ -92,9 +92,6 @@ test.serial(
       join: { membership: 'unknown', action: 'sign-in' },
     });
     expect(serializeDocument(community.rules.value.body)).toBe(serializeDocument(target.post.body));
-    const board = await world.call('GET', `/v1/audiences/${target.boardId}`);
-    expect(board.response.status, board.text).toBe(200);
-    expect(board.value!.board.community).toEqual(community);
   },
   120_000,
 );
@@ -102,41 +99,62 @@ test.serial(
 test.serial(
   'home presentation obeys current rules, protected Realm and removal disclosure',
   async () => {
-    const target = await adoptedRealm('Home disclosure');
+    const { realmId, realm, pin } = await adoptedRealm('Home disclosure');
+    const media = await patch(
+      realmId,
+      realm.headRevisionId,
+      { presentation: { avatarMediaId: newId(routeOf(realmId)!), bannerMediaId: null, rules: pin } },
+      409,
+    );
+    expect(media.value!.code).toBe('media_unavailable');
+    const current = await world.call('GET', `/v1/realms/${realmId}`, { bearer: world.author.bearer });
+    expect(current.response.status, current.text).toBe(200);
+    expect(current.value!.realm.headRevisionId).toBe(realm.headRevisionId);
+    expect(current.value!.realm.presentation).toEqual({ avatarMediaId: null, bannerMediaId: null, rules: pin });
+
     await world.command(
       'POST',
-      `/v1/posts/${target.postId}:takeDown`,
+      `/v1/posts/${pin.postId}:takeDown`,
       { reason: 'Hide native rules' },
       {
         bearer: world.governance.bearer,
         expectedStatus: 200,
       },
     );
-    const concealed = await world.call('GET', `/v1/realms/${target.realmId}/presentation`);
+    const concealed = await world.call('GET', `/v1/realms/${realmId}/presentation`);
     expect(concealed.response.status, concealed.text).toBe(200);
     expect(concealed.value!.community.rules).toEqual({ state: 'none', value: null });
-    expect(concealed.text).not.toContain(target.pin.revisionId);
+    expect(concealed.value!.community.avatar).toEqual({ state: 'none', value: null });
+    expect(concealed.text).not.toContain(pin.revisionId);
 
-    await patch(target.realmId, target.realm.headRevisionId, { visibility: 'protected' });
-    const denied = await world.call('GET', `/v1/realms/${target.realmId}/presentation`);
-    const missing = await world.call('GET', `/v1/realms/${newId(routeOf(target.realmId)!)}/presentation`);
+    const protectedRealm = await patch(realmId, realm.headRevisionId, { visibility: 'protected' });
+    const denied = await world.call('GET', `/v1/realms/${realmId}/presentation`);
+    const missing = await world.call('GET', `/v1/realms/${newId(routeOf(realmId)!)}/presentation`);
     expect(denied.response.status, denied.text).toBe(404);
     expect(missing.response.status, missing.text).toBe(404);
     expect(denied.value!.code).toBe(missing.value!.code);
-    expect(denied.text).not.toContain(target.realmId);
-    const owner = await world.call('GET', `/v1/realms/${target.realmId}/presentation`, {
+    expect(denied.text).not.toContain(realmId);
+    const owner = await world.call('GET', `/v1/realms/${realmId}/presentation`, {
       bearer: world.author.bearer,
     });
     expect(owner.response.status, owner.text).toBe(200);
-    expect(owner.value!.community.contextId).toBe(target.realm.contextId);
+    expect(owner.value!.community).toMatchObject({
+      realmId,
+      contextId: realm.contextId,
+      members: { state: 'current', count: 0, version: '0' },
+      join: { membership: 'nonmember', action: null },
+    });
+    const empty = { avatarMediaId: null, bannerMediaId: null, rules: null };
+    const cleared = await patch(realmId, protectedRealm.value!.realm.headRevisionId, { presentation: empty });
+    expect(cleared.value!.realm.presentation).toEqual(empty);
 
-    const lifecycle = await world.call('GET', `/v1/realms/${target.realmId}/lifecycle`, {
+    const lifecycle = await world.call('GET', `/v1/realms/${realmId}/lifecycle`, {
       bearer: world.author.bearer,
     });
     expect(lifecycle.response.status, lifecycle.text).toBe(200);
     await world.command(
       'POST',
-      `/v1/realms/${target.realmId}/removal`,
+      `/v1/realms/${realmId}/removal`,
       {
         expectedVersion: lifecycle.value!.container.version,
         reason: 'Remove the Realm',
@@ -146,11 +164,11 @@ test.serial(
         expectedStatus: 200,
       },
     );
-    const removed = await world.call('GET', `/v1/realms/${target.realmId}/presentation`, {
+    const removed = await world.call('GET', `/v1/realms/${realmId}/presentation`, {
       bearer: world.author.bearer,
     });
     expect(removed.response.status, removed.text).toBe(404);
-    expect(removed.text).not.toContain(target.realmId);
+    expect(removed.text).not.toContain(realmId);
   },
   120_000,
 );

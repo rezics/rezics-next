@@ -14,7 +14,7 @@
  * claims, seed responses or replace product commands with direct SQL writes.
  * Content creation/editing and control commands use real product boundaries.
  *
- * Board candidates live in the board partition; authoritative thread/post rows
+ * Discussion candidates live in the Realm partition; authoritative thread/post rows
  * live in the thread partition (fixtures must use distinct partitions). Outbox
  * delivery is asynchronous, idempotent and replayable, without cross-partition
  * SQL joins. Projection controls affect delivery only, never final disclosure.
@@ -27,15 +27,16 @@
  * It must not infer persisted evidence from command inputs or API responses.
  */
 export type Persona = 'anonymous' | 'author' | 'unrelated' | 'moderator' | 'suspended';
-export type Target = { kind: 'board' | 'thread' | 'post'; id: string };
+export type Target = { kind: 'thread' | 'post'; id: string };
 export interface Revision {
   id: string;
   hash: string | null;
   body: string | null;
   availability: 'available' | 'erased';
 }
-export interface Board extends Target {
-  kind: 'board';
+export interface Place {
+  realmId: string;
+  policyId: string;
   partition: number;
 }
 export interface Content extends Target {
@@ -81,14 +82,14 @@ export interface Observation {
 }
 export interface ContentDisclosureDriver {
   close(): Promise<void>;
-  /**
-   * Provision moderation:takedown for moderator in the target partition, including
-   * matching JWT scopes/client consent. Suspended has the same grants/scopes but
-   * authoritative suspended account state. Author/unrelated lack moderation.
-   */
-  board(): Promise<Board>;
+  place(): Promise<Place>;
+  missingRealmId(): string;
+  readPlace(persona: Persona, realmId: string): Promise<Reply<{ realmId: string }>>;
+  protectPlace(place: Place): Promise<void>;
+  changePlace(place: Place, action: 'removal' | 'restoration'): Promise<void>;
+  setPlaceRead(persona: 'author' | 'moderator', place: Place, mode: 'grant' | 'revoke'): Promise<void>;
   publish(input: {
-    board: Board;
+    place: Place;
     thread?: Content;
     parent?: Content;
     author?: 'author' | 'unrelated';
@@ -141,21 +142,21 @@ export interface ContentDisclosureDriver {
    * Preserve catalogue anonymous flags so missing trusted public eligibility
    * cannot be concealed by changing the catalogue's anonymous allowance.
    */
-  failContainer(target: Target, failure: 'missing' | 'unavailable'): Promise<void>;
+  movePlacePartition(place: Place): Promise<void>;
   /** drain resumes delivery to a bounded barrier; replay redelivers prior effects. */
   projection(mode: 'pause' | 'drain' | 'replay'): Promise<void>;
   /** Advance the real cursor verification clock by >15 min, keeping JWTs valid. */
   expireCursors(): Promise<void>;
   /**
    * Stateless signed keyset: newest orders (createdAt, immutable ID) descending;
-   * oldest reverses both. Default query is empty and sort is newest. Bind board,
+   * oldest reverses both. Default query is empty and sort is newest. Bind place,
    * query/sort and verified viewer; advance by scanned candidate even if hidden.
-   * Invalid, tampered, expired or mismatched cursor: RFC 9457 invalid_request
+   * Invalid, tampered, expired or mismatched cursor: RFC 9457 invalid_cursor
    * (400), effect_status not_applicable, no result fields or content bytes.
    */
   list(
     persona: Persona,
-    board: Target,
+    place: Pick<Place, 'realmId'>,
     input: {
       limit: number;
       cursor?: string;

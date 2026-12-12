@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, createElement, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
 import {
@@ -141,9 +140,7 @@ test('the connected Profile and Public activity journey shares safe reads and pe
   saveRequests.length = 0;
   uploadRequests.length = 0;
 
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/en/settings' });
   const createdUrls: string[] = [];
   const revokedUrls: string[] = [];

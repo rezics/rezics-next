@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement as h, useState } from 'react';
 import type { OverviewValue, Section } from '../src/features/pages/overview';
 import type { RelationGroupRequest } from '../src/features/pages/relation-stream-query';
@@ -9,9 +8,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 
 // Exercise the mounted reader through its existing BFF seam, retaining the real query keys and owner guards.
 test('Relation window replaces pages, retries transport, stops cycles and bounds each private traversal', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/' });
   const restoreDomGlobals = installDomGlobals(
     {

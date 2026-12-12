@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { TrendingSearchesSection, trendingTermRowKeys } from '../src/search/trending-section';
 
@@ -11,9 +10,7 @@ test('a native Trending page with repeated queries keeps independent row identit
   const keys = trendingTermRowKeys(first);
   expect(new Set(keys).size).toBe(first.length);
   expect(trendingTermRowKeys(first.map((row) => ({ ...row })))).toEqual(keys);
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/search' });
   const restoreDomGlobals = installDomGlobals(
     {

@@ -246,6 +246,22 @@ const publicReviewSummary = v.strictObject({
   source: v.exactOptional(searchContextSource),
   searchContext: v.exactOptional(searchReviewContext),
 });
+const templateText = (minimum: number, maximum: number) =>
+  v.pipe(
+    v.string(),
+    v.check((value) => {
+      const length = [...value].length;
+      return length >= minimum && length <= maximum;
+    }),
+  );
+const publicTemplateSummary = v.strictObject({
+  id: resourceId,
+  title: templateText(1, 120),
+  description: templateText(0, 2000),
+  templateKind: v.picklist(['board', 'document']),
+  language: v.pipe(v.string(), v.maxLength(35), v.regex(/^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$/)),
+  tags: v.pipe(v.array(templateText(1, 48)), v.maxLength(12)),
+});
 const publicRealmSummary = v.strictObject({
   presentation: v.exactOptional(realmEntryPresentation),
   id: resourceId,
@@ -287,6 +303,11 @@ const hit = v.union([
     matchEvidence: v.exactOptional(matchEvidenceSchema),
   }),
   v.strictObject({
+    key: v.strictObject({ owner: v.literal('templates'), kind: v.literal('template'), route, id: resourceId }),
+    summary: v.strictObject({ kind: v.literal('template'), value: publicTemplateSummary }),
+    matchEvidence: v.exactOptional(matchEvidenceSchema),
+  }),
+  v.strictObject({
     key: v.strictObject({ owner: v.literal('community'), kind: v.literal('realm'), route, id: resourceId }),
     summary: v.strictObject({ kind: v.literal('realm'), value: publicRealmSummary }),
     matchEvidence: v.exactOptional(matchEvidenceSchema),
@@ -313,7 +334,7 @@ const omittedKind = v.strictObject({
 });
 const kinds = v.object({
   values: v.pipe(v.array(kind), v.maxLength(8)),
-  omitted: v.exactOptional(v.pipe(v.array(omittedKind), v.maxLength(3))),
+  omitted: v.exactOptional(v.pipe(v.array(omittedKind), v.maxLength(4))),
   next: v.nullable(v.string()),
 });
 const positiveKindCount = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(Number.MAX_SAFE_INTEGER));
@@ -429,7 +450,10 @@ export type AccountDiscoverySummary = v.InferOutput<typeof accountSummary>;
 export type PublicCollectionSummary = v.InferOutput<typeof publicCollectionSummary>;
 export type PublicReviewSummary = v.InferOutput<typeof publicReviewSummary>;
 export type PublicRealmSummary = v.InferOutput<typeof publicRealmSummary>;
-export type PublicDiscoveryHit = Extract<DiscoveryHit, { summary: { kind: 'collection' | 'review' | 'realm' } }>;
+export type PublicDiscoveryHit = Extract<
+  DiscoveryHit,
+  { summary: { kind: 'collection' | 'review' | 'realm' | 'template' } }
+>;
 export type DiscoveryViewerFact = v.InferOutput<typeof viewerFact>;
 export type DiscoveryViewerQuestion = v.InferOutput<typeof viewerQuestion>;
 export type DiscoveryRequest = Parameters<KernelClient['subjects']['$search']['post']>[0] & {
@@ -557,6 +581,15 @@ export function parseDiscoveryPage(value: unknown): DiscoveryPage | undefined {
           reviewBytes += new TextEncoder().encode(JSON.stringify(hit.summary.value.searchContext)).byteLength;
           if (reviewBytes > 128 * 1024) return;
         }
+        break;
+      case 'template':
+        if (
+          hit.key.owner !== 'templates' ||
+          hit.key.kind !== 'template' ||
+          hit.key.route !== Number.parseInt(hit.key.id.slice(24, 28), 16) ||
+          matchEvidence.state !== 'unsupported'
+        )
+          return;
         break;
       case 'realm':
         if (hit.key.owner !== 'community' || hit.key.kind !== 'realm' || matchEvidence.state !== 'unsupported') return;
@@ -862,5 +895,10 @@ export function isAccountHit(hit: DiscoveryHit): hit is Extract<DiscoveryHit, { 
 }
 
 export function isPublicDiscoveryHit(hit: DiscoveryHit): hit is PublicDiscoveryHit {
-  return hit.summary.kind === 'collection' || hit.summary.kind === 'review' || hit.summary.kind === 'realm';
+  return (
+    hit.summary.kind === 'collection' ||
+    hit.summary.kind === 'review' ||
+    hit.summary.kind === 'realm' ||
+    hit.summary.kind === 'template'
+  );
 }

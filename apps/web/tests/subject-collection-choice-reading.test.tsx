@@ -1,12 +1,9 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useState, type ComponentProps } from 'react';
 import type { ChooserCollectionRow } from '../src/library/subject-collection-journey/model';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/subjects/reader', width: 390, height: 844 });
 const restoreDomGlobals = installReactGlobals(window, {
   Document: window.Document,

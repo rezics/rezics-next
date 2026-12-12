@@ -13,10 +13,7 @@ import type { EmptyRecovery } from '../src/search/discovery';
 import { searchLoaderDeps, type SearchLoaderDeps } from '../src/search/search-params';
 import { SearchResultsRegion, type SearchResultsRegionProps } from '../src/search/search-regions/results';
 
-const { dirname } = await import('node:path');
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://search.test/en/search?q=prejudise' });
 const globals = {
   window,
@@ -212,7 +209,10 @@ test('the mounted result region replaces its owner draft, admits correction, and
   const root = createRoot(host);
   const navigations: string[] = [];
   const navigate = (href: string) => navigations.push(href);
-  const first = { ...state, cursor: undefined };
+  // A Book miss has its own family recovery. Keep a different exact type for
+  // the generic editor and its draft/locale ownership checks.
+  const book = { ...state, cursor: undefined };
+  const first = { ...book, type: 'schema:Person' };
   const recovery = {
     status: 'ready' as const,
     alternatives: [{ query: 'Pride and Prejudice', label: 'Pride and Prejudice' }],
@@ -225,6 +225,16 @@ test('the mounted result region replaces its owner draft, admits correction, and
     act(async () => root.render(createElement(SearchResultsRegion, props)));
   const input = () => host.querySelector<HTMLInputElement>('input[type="search"]')!;
   try {
+    await render(emptyRegionProps(book, recovery, 'book', navigate));
+    const family = [...host.querySelectorAll<HTMLAnchorElement>('a')].find(
+      (link) => link.textContent === m.search_empty_book_family(),
+    );
+    expect(family).toBeDefined();
+    const fallback = stateFromHref(family!.href);
+    expect(fallback.type).toBeUndefined();
+    expect(fallback.facets.type).toContain('schema:Book');
+    expect(fallback.query).toBe(book.query);
+    expect(host.querySelector('[data-query-text-recovery]')).toBeNull();
     await render(emptyRegionProps(first, recovery, firstKey, navigate));
     await edit(input(), 'stale draft from A');
     await render(emptyRegionProps(first, { ...recovery, alternatives: [] }, firstKey, navigate));
@@ -309,7 +319,7 @@ test('sparse, cursor, incomplete and unavailable result windows never claim a te
   const host = document.createElement('main');
   document.body.append(host);
   const root = createRoot(host);
-  const executed = { ...state, cursor: undefined };
+  const executed = { ...state, type: 'schema:Person', cursor: undefined };
   const recovery: EmptyRecovery = { status: 'ready', alternatives: [], actions };
   const ownerKey = JSON.stringify(['guard', 'en', null]);
   try {

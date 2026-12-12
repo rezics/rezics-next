@@ -30,7 +30,11 @@ test('Manga series and volume editor uses actual released metadata native writes
   expect(created).toEqual({
     ok: true,
     id: mangaVolumeId,
-    reader: { state: 'ready', href: `/en/subjects/${mangaVolumeId}/the-paper-observatory-volume-2` },
+    reader: {
+      identity: { id: mangaVolumeId, type: volume.type, label: volume.labels.en },
+      state: 'ready',
+      href: `/en/subjects/${mangaVolumeId}/the-paper-observatory-volume-2`,
+    },
   });
   expect(fixture.calls.find((call) => call.method === 'POST')).toMatchObject({
     path: '/v1/subjects',

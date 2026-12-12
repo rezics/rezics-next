@@ -54,6 +54,11 @@ import { CONTENT_QUEUES } from '../../src/content/work-contract.ts';
 import { buildBoardAndThreads, type FixtureResources } from '../content/support/erasure-operation-fixtures.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 
+const publicReadTables = {
+  board: ['content.publication_policy', 'board_id'],
+  thread: ['content.thread', 'thread_id'],
+  post: ['content.post', 'post_id'],
+} as const;
 const barrierTable = 'content.erasure_operation_test_barrier';
 const sleep = () => new Promise<void>((resolve) => setTimeout(resolve, 15));
 let workerBundle: Promise<string> | undefined;
@@ -892,13 +897,7 @@ export async function createDurableInitiatorDriver(): Promise<DurableInitiatorDr
           );
         }
         if (mode === 'realm') {
-          const realmId = (
-            await pool.query<{ realm_id: string }>(
-              'SELECT realm_id FROM content.board WHERE route=$1 AND board_id=$2',
-              [routeOf(board.board), board.board],
-            )
-          ).rows[0]?.realm_id;
-          if (!realmId) throw new Error('Native fixture thread has no Realm');
+          const { realmId } = board;
           principalId = realmId;
           const joined = await request(native, 'author', 'POST', `/v1/realms/${realmId}/membership`, {});
           if (joined.status !== 202) throw new Error(`Native Realm join returned ${joined.status}`);
@@ -2716,12 +2715,7 @@ export async function runWorker() {
         break;
     }
     const kind = action.slice(0, action.indexOf(':'));
-    const tableByKind = {
-      account: ['access.account', 'account_id'],
-      board: ['content.board', 'board_id'],
-      thread: ['content.thread', 'thread_id'],
-      post: ['content.post', 'post_id'],
-    } as const;
+    const tableByKind = { ...publicReadTables, account: ['access.account', 'account_id'] } as const;
     const table = tableByKind[kind as keyof typeof tableByKind];
     if (!table) throw new Error(`Native restore probe has no resource table for ${action}`);
     const accessPool = probe.attack === 'other-pool' ? authPool : pool;
@@ -2929,12 +2923,7 @@ export async function runWorker() {
             for (const [key, resource] of resources) {
               const action = JSON.parse(key)[0] as string;
               const kind = action.slice(0, action.indexOf(':'));
-              const tableByKind = {
-                board: ['content.board', 'board_id'],
-                thread: ['content.thread', 'thread_id'],
-                post: ['content.post', 'post_id'],
-              } as const;
-              const table = tableByKind[kind as keyof typeof tableByKind];
+              const table = publicReadTables[kind as keyof typeof publicReadTables];
               if (!table) throw new Error(`Unexpected native public read action ${action}`);
               const actor = await restorer.restoreInitiator(
                 {

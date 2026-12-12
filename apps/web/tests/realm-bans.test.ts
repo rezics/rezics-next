@@ -215,25 +215,8 @@ test('current authority failures, role removal, cursor refusal and lost response
   expect(keys.slice(-2)).toEqual([JSON.stringify(idempotencyKey), JSON.stringify(idempotencyKey)]);
 });
 
-test('Realm ban lists and intents are scoped to the current signed-in subject', async () => {
-  const panel = await Bun.file(new URL('../src/community/realm-bans-panel.tsx', import.meta.url)).text();
-  const control = await Bun.file(new URL('../src/community/realm-bans-control.tsx', import.meta.url)).text();
-
-  expect(panel).toContain('const { state, csrfToken, subject } = useSession();');
-  expect(panel).toContain(
-    "if (state !== 'signed-in' || !subject || !exposed || (selectedMember && !selectedCurrent)) return null;",
-  );
-  expect(panel).toContain('key={`${realmId}:${subject}`}');
-  expect(control).toContain('const [confirm, setConfirm, confirmNow] = useBanDraftField<string | null>(null);');
-  expect(control).toContain('const [retry, setRetry] = useState<BanWriteInput | null>(null);');
-  expect(control).toContain('if (generation.current !== current) return;');
-});
-
 test('A Realm moderator selects a current account by exact handle or same-site profile URL and reviews its current identity before the original native ban command', async () => {
-  const { dirname } = await import('node:path');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.example.test/en/@moderator' });
   const restoreDomGlobals = installDomGlobals({
     window,

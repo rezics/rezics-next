@@ -1,44 +1,43 @@
 import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, useEffect, useState } from 'react';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 // Mounted production interactions and native-shaped call witnesses, not native
 // execution, geometry, SSR privacy or whole-feature acceptance proof.
+const { Window } = await import('happy-dom');
+const window = new Window({ url: 'https://site.test/en/subjects/example/terms', width: 390, height: 844 });
+const globals = {
+  window,
+  document: window.document,
+  navigator: window.navigator,
+  HTMLElement: window.HTMLElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  Document: window.Document,
+  DocumentFragment: window.DocumentFragment,
+  NodeFilter: window.NodeFilter,
+  ShadowRoot: window.ShadowRoot,
+  HTMLInputElement: window.HTMLInputElement,
+  HTMLTextAreaElement: window.HTMLTextAreaElement,
+  Element: window.Element,
+  Node: window.Node,
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  matchMedia: window.matchMedia.bind(window),
+  scrollTo: () => {},
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+for (const [key, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+
+const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
 test('independent Terms forms retain stable associations, multilingual drafts and exact recovery commands', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/en/subjects/example/terms', width: 390, height: 844 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    NodeFilter: window.NodeFilter,
-    ShadowRoot: window.ShadowRoot,
-    HTMLInputElement: window.HTMLInputElement,
-    HTMLTextAreaElement: window.HTMLTextAreaElement,
-    Element: window.Element,
-    Node: window.Node,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    matchMedia: window.matchMedia.bind(window),
-    scrollTo: () => {},
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { SubjectTermsPage } = await import('../src/features/catalogue/subject-terms-page');
@@ -63,14 +62,16 @@ test('independent Terms forms retain stable associations, multilingual drafts an
     act(async () =>
       root.render(
         <QueryClientProvider client={client}>
-          <SubjectTermsPage
-            id={termsSubjectId}
-            locale="en"
-            session="signed-in"
-            transport={first.transport}
-            typeLabels={typeLabels}
-          />
-          <SubjectTermsPage id={termsSubjectId} locale="en" session="signed-in" transport={second.transport} />
+          <PageVisitBinding>
+            <SubjectTermsPage
+              id={termsSubjectId}
+              locale="en"
+              session="signed-in"
+              transport={first.transport}
+              typeLabels={typeLabels}
+            />
+            <SubjectTermsPage id={termsSubjectId} locale="en" session="signed-in" transport={second.transport} />
+          </PageVisitBinding>
         </QueryClientProvider>,
       ),
     );
@@ -164,7 +165,13 @@ test('independent Terms forms retain stable associations, multilingual drafts an
         await act(async () => {
           await user.click(element);
         });
-        expect(document.activeElement).toBe(document.getElementById(element.htmlFor));
+        const control = document.getElementById(element.htmlFor)!;
+        if (control.getAttribute('aria-expanded') === 'true') {
+          const popup = document.getElementById(control.getAttribute('aria-controls')!);
+          expect(popup?.contains(document.activeElement)).toBe(true);
+          await act(async () => user.keyboard('{Escape}'));
+        }
+        expect(document.activeElement).toBe(control);
       }
     }
     await act(async () => {
@@ -287,7 +294,13 @@ test('independent Terms forms retain stable associations, multilingual drafts an
         await act(async () => {
           await user.click(element);
         });
-        expect(document.activeElement).toBe(document.getElementById(element.htmlFor));
+        const control = document.getElementById(element.htmlFor)!;
+        if (control.getAttribute('aria-expanded') === 'true') {
+          const popup = document.getElementById(control.getAttribute('aria-controls')!);
+          expect(popup?.contains(document.activeElement)).toBe(true);
+          await act(async () => user.keyboard('{Escape}'));
+        }
+        expect(document.activeElement).toBe(control);
       }
     }
     await click(a, m.catalogue_terms_save());
@@ -417,7 +430,9 @@ test('independent Terms forms retain stable associations, multilingual drafts an
     await act(async () =>
       root.render(
         <QueryClientProvider client={client}>
-          <SubjectTermsPage id={termsSubjectId} locale="en" session="signed-in" transport={revoked.transport} />
+          <PageVisitBinding>
+            <SubjectTermsPage id={termsSubjectId} locale="en" session="signed-in" transport={revoked.transport} />
+          </PageVisitBinding>
         </QueryClientProvider>,
       ),
     );
@@ -505,9 +520,11 @@ test('independent Terms forms retain stable associations, multilingual drafts an
       const showRecovery = () =>
         root.render(
           <QueryClientProvider client={client}>
-            <CatalogueCurrentReading visible={admitted} ready={admitted} revision={String(admitted)}>
-              <SubjectTermsPage key={mode} {...visit} />
-            </CatalogueCurrentReading>
+            <PageVisitBinding>
+              <CatalogueCurrentReading visible={admitted} ready={admitted} revision={String(admitted)}>
+                <SubjectTermsPage key={mode} {...visit} />
+              </CatalogueCurrentReading>
+            </PageVisitBinding>
           </QueryClientProvider>,
         );
       await act(async () => showRecovery());
@@ -683,7 +700,9 @@ test('independent Terms forms retain stable associations, multilingual drafts an
     await act(async () =>
       root.render(
         <QueryClientProvider client={client}>
-          <RouterProvider router={router} />
+          <PageVisitBinding>
+            <RouterProvider router={router} />
+          </PageVisitBinding>
         </QueryClientProvider>,
       ),
     );
@@ -800,7 +819,7 @@ test('independent Terms forms retain stable associations, multilingual drafts an
     expect(initial('#create-label-0').value).toBe('Original title');
     expect(initial('#create-aliases-0').value).toBe('Alias one\nAlias two');
     expect(initial('#create-label-1').value).toBe('映画');
-    expect(initial('#create-type').value).toBe('schema:Movie');
+    expect(initial('#create-type').textContent).toContain('schema:Movie');
     expect(initial('#profile-value').value).toBe('Profile value');
     await click(page(), m.catalogue_create_submit());
     await settle(() => commands.length === 1);

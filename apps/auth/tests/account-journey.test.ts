@@ -1,5 +1,6 @@
 import { afterAll, afterEach, expect, spyOn, test } from 'bun:test';
 import type { Locator } from 'playwright';
+import { authDevSite } from './auth-dev-site';
 import {
   ACCOUNT_OPERATION_KEY_STORAGE_LIMIT,
   forgetOperationKey,
@@ -328,10 +329,13 @@ async function touchPoint(control: Locator) {
   return { x: target.x, y: target.y, position: { x: size!.width / 2, y: size!.height - 4 } };
 }
 
-// Deferred browser coverage: use the default routes, shell, styles and native adapters.
+const journeySiteOptions = {
+  env: { AUTH_SECURITY_SCOPE_CONFIGURATION: 'native-no-catalogue', PRIVACY_CONTACT_URL: 'mailto:privacy@example.test' },
+  request: originalFetch,
+  requestTimeout: 10_000,
+};
+
 test('Default account deletion and operator-transfer pages allow full phone-width review, truthful prerequisites and safe exit without silently approving or repeating an operation', async () => {
-  const { spawn } = await import('node:child_process');
-  const { createServer } = await import('node:net');
   const { chromium } = await import('playwright');
   const { createFakeAuthState, startFakeAuth } = await import('../scripts/fake-auth');
   const { AUTH_PAGE_OPERATION_CLIENT_ID, AUTH_PAGE_OPERATION_SCOPES } = await import('@rezics/auth-contract');
@@ -341,48 +345,10 @@ test('Default account deletion and operator-transfer pages allow full phone-widt
   const zh = (await import('../messages/zh-Hans.json')).default;
   const state = createFakeAuthState();
   const fake = startFakeAuth({ state });
-  const port = await new Promise<number>((resolve, reject) => {
-    const probe = createServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address() as { port: number };
-      probe.close((error) => (error ? reject(error) : resolve(port)));
-    });
-  });
-  const origin = `http://127.0.0.1:${port}`;
-  let output = '';
-  const child = spawn('bun', ['run', 'dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
-    cwd: new URL('..', import.meta.url),
-    stdio: ['ignore', 'pipe', 'pipe'],
-    detached: true,
-    env: {
-      ...process.env,
-      AUTH_ORIGIN: fake.url.origin,
-      AUTH_SECURITY_SCOPE_CONFIGURATION: 'native-no-catalogue',
-      PRIVACY_CONTACT_URL: 'mailto:privacy@example.test',
-    },
-  });
-  let startError: Error | undefined;
-  child.on('error', (error) => {
-    startError = error;
-  });
-  const keep = (chunk: Buffer) => {
-    output = (output + chunk.toString()).slice(-8000);
-  };
-  child.stdout!.on('data', keep);
-  child.stderr!.on('data', keep);
+  const dev = authDevSite(fake, journeySiteOptions);
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
   try {
-    const deadline = Date.now() + 150_000;
-    for (;;) {
-      if (startError) throw startError;
-      if (child.exitCode !== null) throw new Error(`Auth dev server exited with ${child.exitCode}:\n${output}`);
-      try {
-        if ((await originalFetch(`${origin}/login`, { signal: AbortSignal.timeout(10_000) })).status === 200) break;
-      } catch {}
-      if (Date.now() > deadline) throw new Error(`Auth dev server did not serve /login:\n${output}`);
-      await Bun.sleep(500);
-    }
+    const origin = await dev.site();
     browser = await chromium.launch();
     for (const [locale, copy] of [
       ['en', en],
@@ -583,21 +549,11 @@ test('Default account deletion and operator-transfer pages allow full phone-widt
       }
     }
   } finally {
-    await browser?.close();
-    fake.stop(true);
-    if (child.pid)
-      try {
-        process.kill(-child.pid, 'SIGTERM');
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
-      }
+    await dev.close(browser);
   }
 }, 300_000);
 
-// Deferred browser coverage of the default composition, without injected page sources.
 test('Default Security and deletion flows show a genuine recognizable current signed-in identity and discard it on account or authority changes without granting new operation authority', async () => {
-  const { spawn } = await import('node:child_process');
-  const { createServer } = await import('node:net');
   const { chromium } = await import('playwright');
   const { createFakeAuthState, startFakeAuth } = await import('../scripts/fake-auth');
   const copy = (await import('../messages/en.json')).default;
@@ -658,48 +614,10 @@ test('Default Security and deletion flows show a genuine recognizable current si
       );
     },
   });
-  const port = await new Promise<number>((resolve, reject) => {
-    const probe = createServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address() as { port: number };
-      probe.close((error) => (error ? reject(error) : resolve(port)));
-    });
-  });
-  const origin = `http://127.0.0.1:${port}`;
-  const child = spawn('bun', ['run', 'dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
-    cwd: new URL('..', import.meta.url),
-    stdio: ['ignore', 'pipe', 'pipe'],
-    detached: true,
-    env: {
-      ...process.env,
-      AUTH_ORIGIN: identityHost.url.origin,
-      AUTH_SECURITY_SCOPE_CONFIGURATION: 'native-no-catalogue',
-      PRIVACY_CONTACT_URL: 'mailto:privacy@example.test',
-    },
-  });
-  let output = '';
-  let startError: Error | undefined;
-  child.on('error', (error) => {
-    startError = error;
-  });
-  const keep = (chunk: Buffer) => {
-    output = (output + chunk.toString()).slice(-8000);
-  };
-  child.stdout!.on('data', keep);
-  child.stderr!.on('data', keep);
+  const dev = authDevSite(identityHost, journeySiteOptions);
   let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
   try {
-    const deadline = Date.now() + 150_000;
-    for (;;) {
-      if (startError) throw startError;
-      if (child.exitCode !== null) throw new Error(`Auth dev server exited with ${child.exitCode}:\n${output}`);
-      try {
-        if ((await originalFetch(`${origin}/login`, { signal: AbortSignal.timeout(10_000) })).status === 200) break;
-      } catch {}
-      if (Date.now() > deadline) throw new Error(`Auth dev server did not serve /login:\n${output}`);
-      await Bun.sleep(500);
-    }
+    const origin = await dev.site();
     browser = await chromium.launch();
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'en', hasTouch: true });
     await context.addCookies([{ name: 'auth_session', value: 'review-session', url: origin }]);
@@ -834,14 +752,6 @@ test('Default Security and deletion flows show a genuine recognizable current si
     }
   } finally {
     releaseIdentity?.();
-    await browser?.close();
-    identityHost.stop(true);
-    fake.stop(true);
-    if (child.pid)
-      try {
-        process.kill(-child.pid, 'SIGTERM');
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
-      }
+    await dev.close(browser, fake);
   }
 }, 300_000);

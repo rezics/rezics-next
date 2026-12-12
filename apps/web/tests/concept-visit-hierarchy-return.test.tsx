@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement as h, type ReactNode } from 'react';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -135,8 +134,7 @@ function position(id: string = parent): ConceptHierarchyAddress {
 async function mounted(
   run: (page: { host: HTMLElement; render: (node: ReactNode) => Promise<void> }) => Promise<void>,
 ) {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en' });
   // Happy DOM supplies no layout boxes. Keep the production focus visibility guard in the mounted fixture.
   Object.defineProperty(window.HTMLElement.prototype, 'getClientRects', {

@@ -13,7 +13,7 @@ JOIN LATERAL (
 JOIN LATERAL (
   SELECT route, subject_id, type, visibility, security_revision
   FROM semantic.search_subject
-  WHERE (route, subject_id) = (wanted.route, wanted.id) AND type = 'schema:Book'
+  WHERE (route, subject_id) = (wanted.route, wanted.id) AND type = :subject_type::text
   LIMIT 1
 ) subject ON true
 JOIN LATERAL (

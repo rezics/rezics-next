@@ -2,7 +2,6 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { selectTrigger, selectValue, chooseSelect } from './support/select';
 import { renderPublicCollection } from '../src/search/public-collection-directory/presentation';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
@@ -17,9 +16,7 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://site.test' } }));
 const id = (n: number) => `01a1a000-0000-7000-8000-0030000000${String(n).padStart(2, '0')}`;
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: `https://site.test/en/collections/${id(20)}` });
 window.document.head.innerHTML = `<link rel="canonical" href="https://site.test/en/collections/${id(20)}">`;
 const restoreDomGlobals = installLayoutGlobals(window, {

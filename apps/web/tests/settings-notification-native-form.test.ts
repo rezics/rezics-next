@@ -1,6 +1,5 @@
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { dirname } from 'node:path';
 import type { SessionEnv } from '../src/session/client';
 
 const token = 'A'.repeat(22);
@@ -36,9 +35,7 @@ const env = {
 mock.module('cloudflare:workers', () => ({ env }));
 mock.module('../src/kernel/client', () => ({ kernelClient: () => client }));
 const { submitNotificationForm } = await import('../src/settings/actions.server');
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 
 function native(version: number, writable = true, includeGeoSubscription = false) {
   return {

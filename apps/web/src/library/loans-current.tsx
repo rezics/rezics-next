@@ -1,3 +1,4 @@
+import type { Locale } from '../paraglide/runtime.js';
 import { LibraryPageStatus, LibrarySignInLink } from './page-status';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { CancelledError, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -45,7 +46,7 @@ export function LoansCurrent({
 }: {
   initial: LoansCurrentRead;
   search: LoansQuery;
-  locale: string;
+  locale: Locale;
 }) {
   const hydrated = useSyncExternalStore(
     subscribe,

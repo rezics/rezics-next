@@ -1,14 +1,12 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import type { SetupCommand, SetupFailure, SetupResult, SetupSnapshot } from '../src/community/realm-setup';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/realms/new' });
 const restoreDomGlobals = installLayoutGlobals(window, {
+  scrollTo: window.scrollTo.bind(window),
   location: window.location,
   HTMLInputElement: window.HTMLInputElement,
   HTMLTextAreaElement: window.HTMLTextAreaElement,
@@ -146,7 +144,7 @@ async function mount(
 
 function click(label: string) {
   const button = [...document.querySelectorAll('button')].find((node) => node.textContent?.trim() === label);
-  expect(button).toBeDefined();
+  expect(button, host.textContent).toBeDefined();
   return step(() => {
     button!.focus();
     button!.click();
@@ -238,11 +236,15 @@ test('keyboard Context retry reuses the exact cursor and restart keeps the verif
   await act(async () => directoryRead.promise);
   await step(() => host.querySelector<HTMLButtonElement>('form ul button')!.click());
   expect(choices).toEqual([context.id]);
+  // Choosing retires the suggestion page. Reopen the directory with the verified choice still present.
+  directoryRead = Promise.withResolvers<void>();
+  await step(() => host.querySelector<HTMLInputElement>('input[type="search"]')!.focus());
+  await act(async () => directoryRead.promise);
   for (const action of [m.setup_context_next(), m.realm_setup_retry(), m.setup_context_restart()]) {
     await click(action);
     expect(document.activeElement?.getAttribute('aria-label')).toBe(m.setup_context_results_label());
   }
-  expect(searches.map(({ cursor }) => cursor)).toEqual([undefined, '', '', undefined]);
+  expect(searches.map(({ cursor }) => cursor)).toEqual([undefined, undefined, '', '', undefined]);
   await click(m.realm_setup_create_realm());
   expect(commands[0]!.data).toMatchObject({ step: 'realm', title: realm.title, contextId: context.id });
 });

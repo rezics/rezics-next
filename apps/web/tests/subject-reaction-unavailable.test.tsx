@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, Suspense, type ComponentProps } from 'react';
 import type { KernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
@@ -11,9 +10,7 @@ import type { SubjectReactionKind } from '../src/features/pages/subject-reaction
 import type { ZoneSubjectPersonalTransport } from '../src/zones/zone-shell';
 
 // Exercise the production Subject and Zone owners with gated native reads and writes.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({
   url: 'https://site.test/en/zones/0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e11/subjects/0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01',
 });

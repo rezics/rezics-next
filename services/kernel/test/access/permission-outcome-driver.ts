@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import {
   createAuthHost,
   createBarrierProofVerifier,
@@ -6,9 +7,8 @@ import {
   createProvisioningEvidenceVerifier,
   type AuthService,
 } from '@rezics/auth';
-import { fromPlainText } from '@rezics/document';
 import { exportJWK, generateKeyPair, type JWK } from 'jose';
-import { Pool, type PoolClient } from 'pg';
+import { Pool } from 'pg';
 import { createPool, withConnection } from '../../src/database/pool.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { createAccess, INTERNAL_ACTIONS } from '../../src/access/index.ts';
@@ -26,7 +26,12 @@ import type { KeyRing } from '../../src/tokens/seal.ts';
 import { createAuthDatabase } from '../support/auth-database.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
 import { productionActions } from '../support/production-actions.ts';
-import { currentAuthorityOperands, startCurrentAuthorityWorker } from './support/current-authority-worker.ts';
+import { seedDiscussionPlace } from '../content/support/discussion-place-seed.ts';
+import {
+  currentAuthorityOperands,
+  instrumentAuthorityEvidence,
+  startCurrentAuthorityWorker,
+} from './support/current-authority-worker.ts';
 import type {
   Authentication,
   Evidence,
@@ -47,28 +52,15 @@ const delegateAction = 'access:delegate';
 const audience = 'https://permission.api.test';
 /** The suite's abstract actions and the registered product actions that carry them. */
 const productAction: Record<string, string> = {
-  read: 'board:read',
-  write: 'thread:create',
+  read: 'realm:read',
+  write: 'realm:manage',
   'grant:manage': 'access:grant',
 };
 const registeredScopes = [...new Set([...Object.values(productAction), delegateAction])].sort();
-/**
- * Auth stamps tokens with the wall clock and Access checks them against the kernel clock, so the suite's instants
- * are translated onto the wall clock: the first instant it sets becomes this far ahead of now, and every later
- * instant, and every validity bound in the facts, keeps its distance from that first one.
- */
+// Keep domain instants ahead of fixture creation, preserving exact grant and membership intervals.
+// Auth bearer lifetime and request deadlines continue to use wall time.
 const LEAD_MS = 60_000;
 const SLOTS = 3;
-/** Where each evidence source is read: the kernel's tables, or Auth's. */
-const evidenceTables: Record<Evidence, { database: 'kernel' | 'auth'; tables: RegExp }> = {
-  accounts: { database: 'kernel', tables: /\baccess\.account\b/ },
-  resources: { database: 'kernel', tables: /\bcontent\.board\b/ },
-  clients: { database: 'auth', tables: /\bauth_client\b/ },
-  grants: { database: 'kernel', tables: /\baccess\.resource_(?:role_)?grant\b|\baccess\.resource_denial\b/ },
-  consents: { database: 'auth', tables: /\bauth_consent\b/ },
-  delegatedRequests: { database: 'kernel', tables: /\baccess\.(?:principal_)?assignment\b/ },
-  memberships: { database: 'kernel', tables: /\baccess\.(?:organization_member|membership_inverse)\b/ },
-};
 
 type Resources = { read: { route: number; id: string }; write: { route: number; id: string } };
 type Person = { id: string; email: string; handle: string };
@@ -139,7 +131,7 @@ async function openWorld(
   kernelName: string,
   authName: string,
   clock: () => Date,
-  instrument: (database: 'kernel' | 'auth') => (client: PoolClient) => void = () => () => {},
+  failures?: ReadonlyMap<Evidence, 'missing' | 'unavailable'>,
 ): Promise<World> {
   const kernel = createPool(databaseUrl(kernelName));
   kernel.options.max = 6;
@@ -148,8 +140,10 @@ async function openWorld(
   const facts = new Pool({ connectionString: databaseUrl(kernelName), max: 2 });
   const auth = new Pool({ connectionString: databaseUrl(authName) });
   // Hooked before the first connection, so no connection escapes the injected failures.
-  kernel.on('connect', instrument('kernel'));
-  auth.on('connect', instrument('auth'));
+  if (failures) {
+    kernel.on('connect', instrumentAuthorityEvidence('kernel', failures));
+    auth.on('connect', instrumentAuthorityEvidence('auth', failures));
+  }
   for (const pool of [facts, auth]) pool.on('error', () => {});
   let service: AuthService | undefined;
   // Native bindings and restored operator management must resolve the same roles as Access.
@@ -161,7 +155,7 @@ async function openWorld(
     ...INTERNAL_ACTIONS,
   ]);
   for (const scope of [...registeredScopes, managementAction])
-    if (!actions.has(scope)) actions.set(scope, { anonymous: false });
+    if (!actions.has(scope)) throw new Error(`Missing product permission action ${scope}`);
   const access = createAccess({
     actions,
     clock,
@@ -305,76 +299,25 @@ export async function createPermissionDriver(): Promise<PermissionDriver> {
 
   // Authoritative read failures are injected beneath the product, at the connection.
   const failures = new Map<Evidence, 'missing' | 'unavailable'>();
-  const instrument = (database: 'kernel' | 'auth') => (client: PoolClient) => {
-    const query = client.query.bind(client) as (...args: unknown[]) => unknown;
-    client.query = ((...args: unknown[]) => {
-      const first = args[0];
-      const text =
-        typeof first === 'string'
-          ? first
-          : typeof first === 'object' && first !== null && 'text' in first && typeof first.text === 'string'
-            ? first.text
-            : '';
-      for (const [source, failure] of failures) {
-        const evidence = evidenceTables[source];
-        if (
-          evidence.database !== database ||
-          !evidence.tables.test(text) ||
-          /^\s*(?:BEGIN|COMMIT|ROLLBACK|SET)\b/i.test(text)
-        )
-          continue;
-        // An unreachable store, as the database driver reports it: connection failure.
-        const error =
-          failure === 'unavailable'
-            ? Object.assign(new Error(`${source} evidence unavailable`), { code: '08006' })
-            : null;
-        const result = { rows: [], rowCount: 0, command: 'SELECT', oid: 0, fields: [] };
-        // pg answers either a callback or a promise, whichever the caller used.
-        const callback = args.find((argument) => typeof argument === 'function') as
-          | ((error: Error | null, result?: unknown) => void)
-          | undefined;
-        if (callback) {
-          queueMicrotask(() => (error ? callback(error) : callback(null, result)));
-          return undefined;
-        }
-        return error ? Promise.reject(error) : Promise.resolve(result);
-      }
-      return query(...args);
-    }) as PoolClient['query'];
-  };
-
   const people = new Map<string, Person>();
   const organizations = new Map<string, string>();
-  const boards = new Map<string, Resources>();
+  const realms = new Map<string, Resources>();
   const assignments = new Map<string, Assignment>();
   /** Sessions this namespace issued, by account: a consent reduction ends the product's sessions of its account. */
   const sessions = new Map<string, Set<Handle>>();
-  let nextBoard = 0;
   let nextOrganization = 0;
   let app: ReturnType<typeof createKernel> | undefined;
-  let worker: Awaited<ReturnType<typeof startCurrentAuthorityWorker>> | undefined;
-  let authRelay: ReturnType<typeof Bun.serve> | undefined;
+  let worker: ReturnType<typeof startCurrentAuthorityWorker> | undefined;
 
   const current = () => required(world, 'Permission driver is closed');
   const context = () => ({ pool: current().kernel, deadline: Date.now() + 20_000 });
 
-  async function currentWorker() {
-    if (worker) return worker;
-    authRelay ??= Bun.serve({
-      hostname: '127.0.0.1',
-      port: 0,
-      fetch: (request) => current().service.handler(new Request(`${issuer}${new URL(request.url).pathname}`, request)),
-    });
-    worker = await startCurrentAuthorityWorker({
+  function currentWorker() {
+    worker ??= startCurrentAuthorityWorker({
       databaseUrl: databaseUrl(kernelName),
-      issuer,
-      audience,
-      routeKey: routeKey.toString('base64url'),
-      referenceKeys: {
-        current: referenceKeys.current,
-        keys: [...referenceKeys.keys].map(([id, key]) => [id, Buffer.from(key).toString('base64url')]),
-      },
-      authRelay: `http://127.0.0.1:${authRelay.port}`,
+      auth: current().service,
+      routeKey,
+      referenceKeys,
       ...(controlled ? { instant: controlled.toISOString() } : {}),
     });
     return worker;
@@ -427,7 +370,7 @@ export async function createPermissionDriver(): Promise<PermissionDriver> {
     await admin.query(`CREATE DATABASE ${quote(authName)} TEMPLATE ${quote(prepared.auth)}`);
     databases.add(authName);
     trace('open');
-    world = await openWorld(kernelName, authName, clock, instrument);
+    world = await openWorld(kernelName, authName, clock, failures);
     trace('opened');
   }
 
@@ -455,35 +398,33 @@ export async function createPermissionDriver(): Promise<PermissionDriver> {
     return id;
   }
 
-  async function ensureBoards(label: string): Promise<Resources> {
-    const known = boards.get(label);
-    if (known) return known;
-    // Each resource lives on its own partition: sixteen routes per partition.
-    const base = 0x4000 + nextBoard * 0x20;
-    nextBoard += 1;
-    const resources: Resources = {
-      read: { route: base, id: newId(base) },
-      write: { route: base + 0x10, id: newId(base + 0x10) },
+  async function ensureRealms(label: string) {
+    if (realms.has(label)) return;
+    // A protected head needs an independent read grant. The separate public head
+    // discloses the PATCH result but confers no management rights on the writer.
+    const seed = async (route: number, visibility: 'protected' | 'public') => {
+      const { realmId } = await seedDiscussionPlace(current().facts, route, newId(route), visibility);
+      return { route, id: realmId };
     };
-    for (const [kind, visibility] of [
-      ['read', 'protected'],
-      ['write', 'published'],
-    ] as const) {
-      const resource = resources[kind];
-      await current().facts.query(
-        `INSERT INTO content.board (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id)
-         VALUES ($1, $2, $3, $4, $5, 1, $6)`,
-        [resource.route, resource.id, newId(resource.route), `Permission ${label} ${kind}`, visibility, randomUUID()],
-      );
-    }
-    boards.set(label, resources);
-    return resources;
+    const base = 0x4000 + realms.size * 0x20;
+    realms.set(label, {
+      read: await seed(base, 'protected'),
+      write: await seed(base + 0x10, 'public'),
+    });
+  }
+
+  async function headOf(resource: Resources['write']) {
+    const result = await current().facts.query<{ head_revision_id: string }>(
+      'SELECT head_revision_id FROM community.realm WHERE route=$1 AND realm_id=$2',
+      [resource.route, resource.id],
+    );
+    return required(result.rows[0], 'Missing write target').head_revision_id;
   }
 
   const accountId = (label: string): string =>
     people.get(label)?.id ?? required(organizations.get(label), `Unknown account label ${label}`);
   const resourceFor = (label: string, action: string) => {
-    const resources = required(boards.get(label), `Unknown resource label ${label}`);
+    const resources = required(realms.get(label), `Unknown resource label ${label}`);
     return action === 'read' ? resources.read : resources.write;
   };
   const productOf = (action: string) => productAction[action] ?? action;
@@ -658,7 +599,7 @@ export async function createPermissionDriver(): Promise<PermissionDriver> {
   }
 
   async function applyGrants(desired: Grant[]): Promise<void> {
-    const known = [...boards.values()].flatMap((resources) => [resources.read, resources.write]);
+    const known = [...realms.values()].flatMap((resources) => [resources.read, resources.write]);
     for (const table of ['resource_grant', 'resource_denial'])
       await current().facts.query(
         `DELETE FROM access.${table} WHERE (route, resource_id) IN (SELECT * FROM unnest($1::int[], $2::uuid[]))`,
@@ -784,7 +725,7 @@ export async function createPermissionDriver(): Promise<PermissionDriver> {
     async replaceFacts(next) {
       trace('replace facts');
       for (const client of next.clients) await ensureClient(current(), client.id, client.party);
-      for (const label of next.resources) await ensureBoards(label);
+      for (const label of next.resources) await ensureRealms(label);
       await applyAccounts(next.accounts);
       await applyConsents(
         next.consents,
@@ -847,13 +788,14 @@ export async function createPermissionDriver(): Promise<PermissionDriver> {
         'requested-by': untrustedClaims.requestedBy,
       }).filter((entry): entry is [string, string] => entry[1] !== undefined);
       let lastBody = '';
-      const send = async (method: string, path: string, body?: unknown): Promise<number> => {
+      const send = async (method: string, path: string, body?: unknown, head?: string): Promise<number> => {
         const url = new URL(`http://kernel.test${path}`);
         for (const [name, value] of hostile) url.searchParams.set(name.replace('-', '_'), value);
         const request = new Request(url, {
           method,
           headers: {
             authorization: `Bearer ${bearer}`,
+            ...(head ? { 'if-match': JSON.stringify(head) } : {}),
             ...Object.fromEntries(hostile.map(([name, value]) => [`x-${name}`, value])),
             ...(body === undefined
               ? {}
@@ -867,6 +809,7 @@ export async function createPermissionDriver(): Promise<PermissionDriver> {
         const response = await (app ??= createKernel({
           pool,
           routeKey,
+          tokens: referenceKeys,
           clock,
           requestDeadlineMs: 30_000,
           access: () => access,
@@ -887,7 +830,10 @@ export async function createPermissionDriver(): Promise<PermissionDriver> {
           ...(body === undefined ? {} : { body: JSON.stringify(body) }),
           ...(controlled ? { instant: controlled.toISOString() } : {}),
         });
-        if (child.status !== response.status) {
+        if (
+          child.status !== response.status ||
+          (response.ok && operation.kind === 'resource' && !isDeepStrictEqual(JSON.parse(child.body), JSON.parse(lastBody)))
+        ) {
           const target =
             operation.kind === 'resource'
               ? resourceFor(operation.resourceId, operation.action)
@@ -943,19 +889,20 @@ export async function createPermissionDriver(): Promise<PermissionDriver> {
         );
       }
       const resource = resourceFor(operation.resourceId, operation.action);
-      if (operation.action === 'read') return answer(await send('GET', `/v1/audiences/${resource.id}`), 200);
-      if (operation.action === 'write')
-        return answer(
-          await send('POST', '/v1/threads', {
-            title: 'Permission outcome thread',
-            body: fromPlainText('Permission outcome body'),
-            licence: 'MIT',
-            subjectIds: [newId(resource.route)],
-            boardId: resource.id,
-            visibility: 'published',
-          }),
-          201,
-        );
+      const path = `/v1/realms/${resource.id}`;
+      if (operation.action === 'read') return answer(await send('GET', path), 200);
+      if (operation.action === 'write') {
+        const head = await headOf(resource);
+        const outcome = answer(await send('PATCH', path, { summary: `Permission update ${randomUUID()}` }, head), 200);
+        // The worker replays the exact command. Denials must not advance the head.
+        const currentHead = await headOf(resource);
+        if (outcome === 'denied') {
+          if (currentHead !== head) throw new Error('A denied update changed the Realm revision');
+        } else if (currentHead === head || JSON.parse(lastBody).realm.headRevisionId !== currentHead) {
+          throw new Error('The committed Realm revision must match the original write and its replay');
+        }
+        return outcome;
+      }
       // No registered operation carries this action: only the Access boundary can answer.
       let actor: AccountActor;
       try {
@@ -996,9 +943,8 @@ export async function createPermissionDriver(): Promise<PermissionDriver> {
       closed = true;
       try {
         try {
-          await worker?.close();
+          await (await worker)?.close();
         } finally {
-          authRelay?.stop(true);
           await world?.stop();
         }
       } finally {

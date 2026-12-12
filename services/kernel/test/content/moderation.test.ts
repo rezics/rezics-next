@@ -1,3 +1,5 @@
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { suspendAccount, reinstateAccount } from '../support/native-suspension-driver.ts';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
@@ -17,7 +19,7 @@ import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 
 let f: Awaited<ReturnType<typeof standingFixture>>;
 let actor: Awaited<ReturnType<typeof f.context>>['actor'];
-const board = { route: 0x9abc, id: newId(0x9abc) };
+let board: { route: number; id: string };
 const routeKey = new Uint8Array(32).fill(7);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(7)]]) };
 const context = (idempotencyKey = crypto.randomUUID()) => ({
@@ -29,13 +31,14 @@ const deps = () => ({ clock: () => new Date(), pool: f.pool, access: f.access, r
 beforeAll(async () => {
   f = await standingFixture();
   actor = (await f.context()).actor;
-  await f.reader.query(
-    `INSERT INTO content.board
-    (route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-    VALUES ($1,$2,$3,'Board','published',1,$2)`,
-    [board.route, board.id, newId(0x4321)],
+  const policyId = await readPublicationPolicy(
+    f.pool,
+    { placeId: GLOBAL_CONTEXT, kind: 'discussion' },
+    Date.now() + 10_000,
   );
-  await f.grant(actor.accountId, 'thread:create', board);
+  if (!policyId) throw new Error('Global publication policy missing');
+  board = { route: routeOf(policyId)!, id: policyId };
+  await f.grant(actor.accountId, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
   await f.grant(actor.accountId, 'board:read', board);
 });
 beforeEach(async () => {
@@ -52,7 +55,7 @@ async function fixture() {
         body: fromPlainText('Original historical bytes'),
         licence: 'MIT',
         subjectIds: [],
-        boardId: board.id,
+        placeId: GLOBAL_CONTEXT,
         visibility: 'published',
       },
       context(),
@@ -95,7 +98,7 @@ test('point ports exist without an author-scope command', () => {
   ).toBe(false);
 });
 
-async function stored(table: 'board' | 'thread' | 'post' | 'media', id: string) {
+async function stored(table: 'thread' | 'post' | 'media', id: string) {
   return (await f.reader.query(`SELECT * FROM content.${table} WHERE route=$1 AND ${table}_id=$2`, [routeOf(id), id]))
     .rows[0];
 }
@@ -125,9 +128,9 @@ async function eraseFixture() {
 }
 
 test('takedown changes only each actual target and native bigint revision; same key has one effect', async () => {
-  for (const kind of ['post', 'thread', 'board'] as const) {
+  for (const kind of ['post', 'thread'] as const) {
     const value = await fixture();
-    const id = kind === 'post' ? value.itemId : kind === 'thread' ? value.threadId : board.id;
+    const id = kind === 'post' ? value.itemId : value.threadId;
     const moderator = (await f.context(f.recipient)).actor;
     await permit(id, 'moderation:takedown', moderator.accountId);
     expect(
@@ -156,6 +159,7 @@ test('takedown changes only each actual target and native bigint revision; same 
     expect(await stored(kind, id)).toEqual({
       ...before,
       visibility: 'taken_down',
+      ...(kind === 'post' ? { takedown_revision: first.value.securityRevision } : {}),
       security_revision: '9007199254740994',
     });
     expect(await effects()).toEqual({
@@ -184,12 +188,6 @@ test('takedown changes only each actual target and native bigint revision; same 
 });
 
 test('logical point changes no revision bytes, licence, descendant or media; edits and revoked replay deny', async () => {
-  // A separate board keeps the board-takedown test independent.
-  await f.reader.query(
-    `UPDATE content.board SET visibility='published', security_revision=security_revision+1
-    WHERE route=$1 AND board_id=$2`,
-    [board.route, board.id],
-  );
   const value = await eraseFixture();
   const revision = (
     await revisePost(

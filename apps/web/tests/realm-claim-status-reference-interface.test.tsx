@@ -61,9 +61,7 @@ async function mounted(
 ) {
   // Same happy-dom and user-event resolution as realm-governance-content-item.test.tsx.
   const previousLocale = getLocale();
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/realms/example' });
   const restoreDomGlobals = installReactGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,

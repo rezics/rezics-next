@@ -1,76 +1,26 @@
-import { afterAll, expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
-import { join } from 'node:path';
+import { afterAll, expect, test as bunTest } from 'bun:test';
+import {
+  id,
+  json,
+  problem,
+  progressSessionFixture,
+  stamp,
+  subjectId,
+  type ProgressState,
+} from './support/progress-sessions';
 import { sessionCookieName as session, websiteIssuer } from './support/website-issuer.ts';
-import { chromium, type Browser, type Page } from 'playwright';
+import type { Page } from 'playwright';
 import definitions from '../src/kernel/recorded/definitions-release.json';
-import { startDevServer } from './support/dev-server.ts';
+import { libraryBrowserSuite } from './support/library-browser';
 
-const app = join(import.meta.dir, '..');
 const timeout = 300_000;
 const scopes = ['openid'];
 const pageLimit = '100';
 
 const website = await websiteIssuer(scopes);
 
-const json = (body: unknown, status = 200, problem = false) =>
-  Response.json(body, {
-    status,
-    headers: {
-      'cache-control': 'no-store',
-      ...(problem ? { 'content-type': 'application/problem+json' } : {}),
-    },
-  });
-
-const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
-const stamp = '2026-04-02T15:04:05.000Z';
-const subjectId = id(1);
 const subject = { id: subjectId, label: 'Night watch', type: 'bf:Instance' };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const decimal = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,6})?$/;
-const unitIdPattern = /^[A-Za-z0-9._:~-]{1,128}$/;
-
-type Mode = 'scalar_amount' | 'cursor_position' | 'completed_units';
-type Unit = 'page' | 'chapter' | 'episode' | 'volume' | 'minute' | 'percent';
-type ProgressState = 'active' | 'completed' | 'abandoned';
-type Intent =
-  | { amount: string }
-  | { locator: string; position: string }
-  | { add: string[] }
-  | { remove: string[] }
-  | { add: string[]; remove: string[] }
-  | { action: 'complete' | 'abandon' };
-type Change = { id: string; revision: number; intent: Intent; createdAt: string };
-type ProgressSession = {
-  id: string;
-  subjectId: string;
-  versionSubjectId: string | null;
-  mode: Mode;
-  unit: Unit;
-  total: string | null;
-  amount: string | null;
-  locator: string | null;
-  position: string | null;
-  completedUnitCount: number;
-  state: ProgressState;
-  revision: number;
-  startedAt: string;
-  completedAt: string | null;
-  units: string[];
-  changes: Change[];
-};
-type Call = {
-  method: string;
-  path: string;
-  view: string | null;
-  limit: string | null;
-  cursor: string | null;
-  subjectId: string | null;
-  accountId: string | null;
-  authorization: string | null;
-  key: string | null;
-  body: unknown;
-};
 type PublishedLog = {
   id: string;
   accountId: string;
@@ -82,214 +32,11 @@ type PublishedLog = {
   publishedAt: string;
 };
 
-const subjects = new Map([[subjectId, subject]]);
-const sessions = new Map<string, ProgressSession>();
 const publishedLogs = new Map<string, PublishedLog>();
-const calls: Call[] = [];
-const replay = new Map<string, { status: number; body: unknown }>();
-let gateClosed = false;
-let nextSession = 80;
-
-function problem(status: number, code: string) {
-  return {
-    type: `https://rezics.com/problems/${code}`,
-    title: code,
-    status,
-    code,
-    retryable: false,
-    effect_status: status === 409 ? 'not_applied' : 'not_applicable',
-    request_id: randomUUID(),
-  };
-}
-function sessionView(item: ProgressSession, full: boolean) {
-  return {
-    id: item.id,
-    subjectId: item.subjectId,
-    versionSubjectId: item.versionSubjectId,
-    mode: item.mode,
-    unit: item.unit,
-    total: item.total,
-    amount: item.amount,
-    locator: item.locator,
-    position: item.position,
-    completedUnitCount: item.completedUnitCount,
-    state: item.state,
-    revision: item.revision,
-    startedAt: item.startedAt,
-    completedAt: item.completedAt,
-    ...(full
-      ? {
-          subject: subjects.get(item.subjectId) ?? null,
-          versionSubject: item.versionSubjectId ? (subjects.get(item.versionSubjectId) ?? null) : null,
-        }
-      : {}),
-  };
-}
-function makeSession(
-  n: number,
-  mode: Mode,
-  unit: Unit,
-  extras: { total?: string; amount?: string; revision?: number; change?: Intent } = {},
-): ProgressSession {
-  const item: ProgressSession = {
-    id: id(n),
-    subjectId,
-    versionSubjectId: null,
-    mode,
-    unit,
-    total: extras.total ?? null,
-    amount: extras.amount ?? null,
-    locator: null,
-    position: null,
-    completedUnitCount: 0,
-    state: 'active',
-    revision: extras.revision ?? 1,
-    startedAt: stamp,
-    completedAt: null,
-    units: [],
-    changes: [],
-  };
-  if (extras.change) {
-    item.changes.push({
-      id: `${item.id}:${item.revision}`,
-      revision: item.revision,
-      intent: extras.change,
-      createdAt: stamp,
-    });
-  }
-  return item;
-}
-function seed() {
-  sessions.clear();
-  sessions.set(id(20), makeSession(20, 'scalar_amount', 'page', { total: '200' }));
-  sessions.set(id(21), makeSession(21, 'scalar_amount', 'minute', { total: '120' }));
-  sessions.set(id(22), makeSession(22, 'completed_units', 'episode'));
-  sessions.set(id(23), makeSession(23, 'scalar_amount', 'page', { amount: '4', revision: 2, change: { amount: '4' } }));
-  sessions.set(id(24), makeSession(24, 'scalar_amount', 'page', { amount: '9', revision: 2, change: { amount: '9' } }));
-}
+const { calls, sessions, seed, pageOf, observe, handle } = progressSessionFixture({ subject, actor: website.actor });
 function reset() {
-  calls.length = 0;
-  replay.clear();
   publishedLogs.clear();
-  cursors.clear();
-  cursorSerial = 0;
-  gateClosed = false;
-  nextSession = 80;
   seed();
-}
-function diverge(sessionId: string) {
-  const item = sessions.get(sessionId);
-  if (!item) throw new Error(`missing session ${sessionId}`);
-  item.revision += 1;
-}
-function pageOf<T>(rows: T[], cursor: string | null, limit: number, key: string) {
-  if (cursor === 'stale') return { stale: true as const };
-  let offset = 0;
-  if (cursor) {
-    const saved = cursors.get(cursor);
-    if (!saved || saved.key !== key) return { stale: true as const };
-    offset = saved.offset;
-  }
-  const slice = rows.slice(offset, offset + limit);
-  const nextOffset = offset + slice.length;
-  let next: string | null = null;
-  if (nextOffset < rows.length) {
-    next = `page${++cursorSerial}`;
-    cursors.set(next, { key, offset: nextOffset });
-  }
-  return { stale: false as const, slice, next };
-}
-const cursors = new Map<string, { key: string; offset: number }>();
-let cursorSerial = 0;
-
-function sortedIds(values: string[]): string[] {
-  return [...values].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
-}
-function unitList(value: unknown): string[] | null {
-  if (!Array.isArray(value) || value.length > 100) return null;
-  const ids: string[] = [];
-  const seen = new Set<string>();
-  for (const entry of value) {
-    if (typeof entry !== 'string' || !unitIdPattern.test(entry) || seen.has(entry)) return null;
-    seen.add(entry);
-    ids.push(entry);
-  }
-  return ids;
-}
-function remembered(key: string | null) {
-  if (!key) return json(problem(400, 'invalid_request'), 400, true);
-  const prior = replay.get(key);
-  return prior ? json(prior.body, prior.status, prior.status >= 400) : null;
-}
-function remember(key: string, status: number, body: unknown) {
-  replay.set(key, { status, body });
-  return json(body, status, status >= 400);
-}
-function record(item: ProgressSession, body: Record<string, unknown>, key: string) {
-  if (typeof body.revision !== 'number' || body.revision !== item.revision || item.state !== 'active') {
-    return remember(key, 409, problem(409, 'conflict'));
-  }
-  const amount = Object.hasOwn(body, 'amount');
-  const cursor = Object.hasOwn(body, 'locator') || Object.hasOwn(body, 'position');
-  const units = Object.hasOwn(body, 'add') || Object.hasOwn(body, 'remove');
-  const groups = [amount, cursor, units].filter(Boolean).length;
-  let intent: Intent;
-  if (groups !== 1) return remember(key, 400, problem(400, 'invalid_request'));
-  if (item.mode === 'scalar_amount' && amount && typeof body.amount === 'string' && decimal.test(body.amount)) {
-    if (item.unit === 'percent' && Number(body.amount) > 100)
-      return remember(key, 400, problem(400, 'invalid_request'));
-    item.amount = body.amount;
-    intent = { amount: body.amount };
-  } else if (
-    item.mode === 'cursor_position' &&
-    cursor &&
-    typeof body.locator === 'string' &&
-    body.locator.length > 0 &&
-    body.locator.length <= 256 &&
-    typeof body.position === 'string' &&
-    decimal.test(body.position)
-  ) {
-    item.locator = body.locator;
-    item.position = body.position;
-    intent = { locator: body.locator, position: body.position };
-  } else if (item.mode === 'completed_units' && units && !amount && !cursor) {
-    const add = Object.hasOwn(body, 'add') ? unitList(body.add) : [];
-    const remove = Object.hasOwn(body, 'remove') ? unitList(body.remove) : [];
-    if (!add || !remove || add.length + remove.length > 100 || (add.length === 0 && remove.length === 0)) {
-      return remember(key, 400, problem(400, 'invalid_request'));
-    }
-    const set = new Set(item.units);
-    for (const unit of remove) set.delete(unit);
-    for (const unit of add) set.add(unit);
-    item.units = [...set].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
-    item.completedUnitCount = item.units.length;
-    intent =
-      add.length > 0 && remove.length > 0
-        ? { add: sortedIds(add), remove: sortedIds(remove) }
-        : add.length > 0
-          ? { add: sortedIds(add) }
-          : { remove: sortedIds(remove) };
-  } else return remember(key, 400, problem(400, 'invalid_request'));
-  // An amount, including elapsed minutes that meet the total, never changes the session state.
-  item.revision += 1;
-  item.changes.push({ id: `${item.id}:${item.revision}`, revision: item.revision, intent, createdAt: stamp });
-  return remember(key, 200, { progressSession: sessionView(item, false) });
-}
-function transition(item: ProgressSession, body: Record<string, unknown>, key: string, action: 'complete' | 'abandon') {
-  if (Object.keys(body).some((name) => name !== 'revision')) return remember(key, 400, problem(400, 'invalid_request'));
-  if (typeof body.revision !== 'number' || body.revision !== item.revision || item.state !== 'active') {
-    return remember(key, 409, problem(409, 'conflict'));
-  }
-  item.state = action === 'complete' ? 'completed' : 'abandoned';
-  item.completedAt = action === 'complete' ? stamp : null;
-  item.revision += 1;
-  item.changes.push({
-    id: `${item.id}:${item.revision}`,
-    revision: item.revision,
-    intent: { action },
-    createdAt: stamp,
-  });
-  return remember(key, 200, { progressSession: sessionView(item, false) });
 }
 
 const fake = Bun.serve({
@@ -307,37 +54,17 @@ const fake = Bun.serve({
     if (url.pathname === '/v1/platform/exposure') return json({ admitted: ['reading_progress'] });
     if (url.pathname.startsWith('/auth/')) return website.handle(request, url);
     if (!url.pathname.startsWith('/v1/')) return new Response(null, { status: 404 });
-    // Home readiness reads pages:read with no session. Unknown routes stay not found, like a hidden record.
-    if (!url.pathname.startsWith('/v1/progressSessions') && !url.pathname.startsWith('/v1/publishedLogs'))
-      return json(problem(404, 'not_found'), 404, true);
-    const body = request.method === 'GET' || request.method === 'HEAD' ? null : await request.json().catch(() => null);
-    calls.push({
-      method: request.method,
-      path: url.pathname,
-      view: url.searchParams.get('view'),
-      limit: url.searchParams.get('limit'),
-      cursor: url.searchParams.get('cursor'),
-      subjectId: url.searchParams.get('subjectId'),
-      accountId: url.searchParams.get('accountId'),
-      authorization: request.headers.get('authorization'),
-      key: request.headers.get('idempotency-key'),
-      body,
-    });
-    const authorization = request.headers.get('authorization');
-    const isLogRead = url.pathname.startsWith('/v1/publishedLogs') && request.method === 'GET';
-    if (!isLogRead && !authorization?.startsWith('Bearer '))
+    if (url.pathname.startsWith('/v1/progressSessions')) return handle(request, url);
+    if (!url.pathname.startsWith('/v1/publishedLogs')) return json(problem(404, 'not_found'), 404, true);
+    const { body, full, bounded } = await observe(request, url);
+    if (request.method !== 'GET' && !website.actor(request))
       return json(problem(401, 'authentication_required'), 401, true);
-    if (!url.pathname.startsWith('/v1/publishedLogs') && gateClosed)
-      return json(problem(403, 'platform_closed'), 403, true);
-    const full = url.searchParams.get('view') === 'FULL';
-    const limit = Number(url.searchParams.get('limit') ?? 20);
-    const bounded = Number.isInteger(limit) && limit >= 1 && limit <= 100 ? limit : 20;
 
     const fullLog = (item: PublishedLog) => ({
       ...item,
       ...(full
         ? {
-            subject: subjects.get(item.subjectId) ?? null,
+            subject: item.subjectId === subject.id ? subject : null,
             account: { id: item.accountId, handle: `@${item.accountId}`, displayName: item.accountId },
           }
         : {}),
@@ -388,99 +115,17 @@ const fake = Bun.serve({
       return json({ publishedLog: item });
     }
 
-    if (url.pathname === '/v1/progressSessions' && request.method === 'POST') {
-      const draft = body as { subjectId?: unknown; mode?: unknown; unit?: unknown; total?: unknown } | null;
-      const key = request.headers.get('idempotency-key');
-      const prior = remembered(key);
-      if (prior) return prior;
-      const mode = draft?.mode;
-      const unit = draft?.unit;
-      const modes = new Set(['scalar_amount', 'cursor_position', 'completed_units']);
-      const units = new Set(['page', 'chapter', 'episode', 'volume', 'minute', 'percent']);
-      if (
-        !draft ||
-        draft.subjectId !== subjectId ||
-        typeof mode !== 'string' ||
-        !modes.has(mode) ||
-        typeof unit !== 'string' ||
-        !units.has(unit) ||
-        (draft.total !== undefined && mode !== 'scalar_amount') ||
-        (typeof draft.total === 'string' && !decimal.test(draft.total))
-      )
-        return remember(key!, 400, problem(400, 'invalid_request'));
-      const item = makeSession(nextSession++, mode as Mode, unit as Unit, {
-        ...(typeof draft.total === 'string' ? { total: draft.total } : {}),
-      });
-      item.startedAt = `2026-05-01T00:00:${String(nextSession).padStart(2, '0')}.000Z`;
-      sessions.set(item.id, item);
-      return remember(key!, 201, { progressSession: sessionView(item, false) });
-    }
-    if (url.pathname === '/v1/progressSessions' && request.method === 'GET') {
-      const owner = url.searchParams.get('subjectId');
-      if (!owner || !subjects.has(owner)) return json(problem(404, 'not_found'), 404, true);
-      const rows = [...sessions.values()]
-        .filter((item) => item.subjectId === owner)
-        .sort((left, right) => (left.startedAt < right.startedAt ? 1 : left.startedAt > right.startedAt ? -1 : 0));
-      const page = pageOf(rows, url.searchParams.get('cursor'), bounded, `sessions:${owner}`);
-      if (page.stale) return json(problem(409, 'stale_cursor'), 409, true);
-      return json({ progressSessions: page.slice.map((item) => sessionView(item, full)), next: page.next });
-    }
-    const action = /^\/v1\/progressSessions\/([^/]+):(record|complete|abandon)$/.exec(url.pathname);
-    if (action && request.method === 'POST') {
-      const item = sessions.get(action[1]!);
-      if (!item) return json(problem(404, 'not_found'), 404, true);
-      const key = request.headers.get('idempotency-key');
-      const prior = remembered(key);
-      if (prior) return prior;
-      const payload = body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
-      if (action[2] === 'record') return record(item, payload, key!);
-      return transition(item, payload, key!, action[2] as 'complete' | 'abandon');
-    }
-    const child = /^\/v1\/progressSessions\/([^/]+)\/(completedUnits|changes)$/.exec(url.pathname);
-    if (child && request.method === 'GET') {
-      const item = sessions.get(child[1]!);
-      if (!item) return json(problem(404, 'not_found'), 404, true);
-      if (child[2] === 'completedUnits') {
-        const page = pageOf(item.units, url.searchParams.get('cursor'), bounded, `units:${item.id}`);
-        if (page.stale) return json(problem(409, 'stale_cursor'), 409, true);
-        return json({ completedUnits: page.slice, next: page.next });
-      }
-      const page = pageOf(item.changes, url.searchParams.get('cursor'), bounded, `changes:${item.id}`);
-      if (page.stale) return json(problem(409, 'stale_cursor'), 409, true);
-      return json({ changes: page.slice, next: page.next });
-    }
-    const one = /^\/v1\/progressSessions\/([^/]+)$/.exec(url.pathname);
-    if (one && request.method === 'GET') {
-      const item = sessions.get(one[1]!);
-      if (!item) return json(problem(404, 'not_found'), 404, true);
-      return json({ progressSession: sessionView(item, full) });
-    }
     return json(problem(404, 'not_found'), 404, true);
   },
 });
 
-let server: Awaited<ReturnType<typeof startDevServer>> | undefined;
-let started: Promise<string> | undefined;
+const { test, site, withBrowserContext, closeContext, cleanupSuite } = libraryBrowserSuite(
+  bunTest,
+  fake,
+  { PUBLIC_ORIGIN: 'http://127.0.0.1:0', ...website.clientEnv },
+  { firstPath: '/@vite/client', warmUpPaths: ['/en/no-such-page'] },
+);
 
-function site(): Promise<string> {
-  started ??= (async () => {
-    server = await startDevServer({
-      cwd: app,
-      firstPath: '/@vite/client',
-      warmUpPaths: ['/en/no-such-page'],
-      env: {
-        KERNEL_ORIGIN: fake.url.origin,
-        PUBLIC_ORIGIN: 'http://127.0.0.1:0',
-        AUTH_ISSUER: `${fake.url.origin}/auth`,
-        ...website.clientEnv,
-      },
-    });
-    return server.origin;
-  })();
-  return started;
-}
-
-let browser: Browser | undefined;
 const people = new Map<string, ReturnType<typeof website.signIn>>();
 const browserErrors = new WeakMap<Page, string[]>();
 function trackBrowserErrors(page: Page) {
@@ -501,44 +146,36 @@ async function open(path: string, sub = 'alice'): Promise<{ page: Page; access: 
     people.set(sub, person);
   }
   const auth = await person;
+  return { page: await visit(path, auth.session), access: auth.access };
+}
+
+async function visit(path: string, cookie?: string): Promise<Page> {
   const origin = await site();
-  browser ??= await chromium.launch();
-  const context = await browser.newContext({
-    viewport: { width: 1280, height: 860 },
-    reducedMotion: 'reduce',
-    javaScriptEnabled: true,
-  });
-  await context.addCookies([
-    {
-      name: session,
-      value: auth.session,
-      domain: '127.0.0.1',
-      path: '/',
-      httpOnly: true,
-      secure: true,
-      sameSite: 'Lax',
+  const { value } = await withBrowserContext(
+    { viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' },
+    async (context) => {
+      if (cookie)
+        await context.addCookies([
+          {
+            name: session,
+            value: cookie,
+            domain: '127.0.0.1',
+            path: '/',
+            httpOnly: true,
+            secure: true,
+            sameSite: 'Lax',
+          },
+        ]);
+      const page = await context.newPage();
+      trackBrowserErrors(page);
+      await page.goto(`${origin}${path}`, { waitUntil: 'networkidle' });
+      await hydrated(page);
+      return page;
     },
-  ]);
-  const page = await context.newPage();
-  trackBrowserErrors(page);
-  await page.goto(`${origin}${path}`, { waitUntil: 'networkidle' });
-  await hydrated(page);
-  return { page, access: auth.access };
+  );
+  return value;
 }
-async function openAnonymous(path: string): Promise<Page> {
-  const origin = await site();
-  browser ??= await chromium.launch();
-  const context = await browser.newContext({
-    viewport: { width: 1280, height: 860 },
-    reducedMotion: 'reduce',
-    javaScriptEnabled: true,
-  });
-  const page = await context.newPage();
-  trackBrowserErrors(page);
-  await page.goto(`${origin}${path}`, { waitUntil: 'networkidle' });
-  await hydrated(page);
-  return page;
-}
+
 async function hydrated(page: Page) {
   try {
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
@@ -554,11 +191,7 @@ async function hydrated(page: Page) {
     );
   }
 }
-afterAll(async () => {
-  await browser?.close();
-  await server?.stop();
-  fake.stop(true);
-});
+afterAll(cleanupSuite);
 
 const writesTo = (path: string) => calls.filter((call) => call.path === path && call.method !== 'GET');
 const logListReads = () => calls.filter((call) => call.method === 'GET' && call.path === '/v1/publishedLogs');
@@ -615,7 +248,7 @@ test(
         authorization: expect.stringMatching(/^Bearer access-/),
       });
 
-      const anonymous = await openAnonymous(`/en/logs/${logId}`);
+      const anonymous = await visit(`/en/logs/${logId}`);
       try {
         const content = await anonymous.locator('main').innerText();
         expect(content).toContain('alice');
@@ -631,10 +264,10 @@ test(
         );
         expect(read).toMatchObject({ view: 'FULL', authorization: null });
       } finally {
-        await anonymous.context().close();
+        await closeContext(anonymous.context());
       }
     } finally {
-      await page.context().close();
+      await closeContext(page.context());
     }
   },
   timeout,
@@ -659,7 +292,7 @@ test(
       current.amount = '200';
       current.revision += 1;
 
-      const anonymous = await openAnonymous(`/en/logs/${logId}`);
+      const anonymous = await visit(`/en/logs/${logId}`);
       try {
         const content = await anonymous.locator('main').innerText();
         expect(content).toContain('Active');
@@ -671,10 +304,10 @@ test(
         expect(times).not.toContain('2026-06-01T00:00:00.000Z');
         expect(publishedLogs.get(logId)).toEqual(saved);
       } finally {
-        await anonymous.context().close();
+        await closeContext(anonymous.context());
       }
     } finally {
-      await page.context().close();
+      await closeContext(page.context());
     }
   },
   timeout,
@@ -692,7 +325,7 @@ test(
       await author.waitForURL(/\/en\/logs\//);
       logId = new URL(author.url()).pathname.split('/').at(-1)!;
     } finally {
-      await author.context().close();
+      await closeContext(author.context());
     }
 
     const { page: visitor, access: visitorAccess } = await open(`/en/logs/${logId}`, 'bob');
@@ -705,7 +338,7 @@ test(
       expect(denied.status).toBe(404);
       expect(publishedLogs.has(logId)).toBe(true);
     } finally {
-      await visitor.context().close();
+      await closeContext(visitor.context());
     }
 
     const { page: owner } = await open(`/en/logs/${logId}`, 'alice');
@@ -720,7 +353,7 @@ test(
       expect(decodedKey(deletion.at(-1)!.key)).toBeTruthy();
       expect(publishedLogs.has(logId)).toBe(false);
     } finally {
-      await owner.context().close();
+      await closeContext(owner.context());
     }
   },
   timeout,
@@ -756,7 +389,7 @@ test(
       expect(logListReads()).toHaveLength(2);
       expect(await list.getByText('Published log 101', { exact: true }).count()).toBe(0);
     } finally {
-      await page.context().close();
+      await closeContext(page.context());
     }
   },
   timeout,

@@ -1,6 +1,5 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import type { SubjectPageData } from '../src/features/pages/subject';
-import { dirname } from 'node:path';
 import { act, createElement, Fragment, StrictMode, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
 
@@ -36,9 +35,7 @@ mock.module('../src/session/state', () => ({
   },
 }));
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/settings', width: 1280, height: 900 });
 const globals = {
   window,

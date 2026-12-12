@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { expect, test } from 'bun:test';
 import { bundledRelease } from '../src/bundled.ts';
+import { readInventory } from './support/inventory.ts';
 
 const character = 'wd:Q95074';
 const works = ['schema:TVSeries', 'schema:VideoGame', 'wd:Q689445'];
@@ -39,10 +39,6 @@ type Decision = {
 };
 type VndbTable = { name: string; type: string; columns: Array<Decision & { name: string }> };
 type BangumiEntry = { id: string; type?: Decision; fields?: Array<{ id: string; mapping: Decision }> };
-
-function inventory<T>(source: string): T {
-  return Bun.YAML.parse(readFileSync(new URL(`../sources/${source}.yaml`, import.meta.url), 'utf8')) as T;
-}
 
 // Qualifiers belong to the statement's property contract, rather than being main properties of its subject.
 function covered(decision: Decision, main?: string) {
@@ -135,7 +131,7 @@ test('a fictional character is a catalogue profile that works reference by quali
 });
 
 test('VNDB and Bangumi character fields are bundled or omitted with a reason', () => {
-  const vndb = inventory<{ tables: VndbTable[] }>('vndb');
+  const vndb = readInventory<{ tables: VndbTable[] }>('vndb');
   const tables = [
     'chars',
     'chars_alias',
@@ -153,7 +149,7 @@ test('VNDB and Bangumi character fields are bundled or omitted with a reason', (
   }
   for (const name of ['chars', 'chars_alias', 'chars_names', 'chars_traits'])
     expect(vndb.tables.find((table) => table.name === name)!.type).toBe(character);
-  const bangumi = inventory<{
+  const bangumi = readInventory<{
     files: BangumiEntry[];
     infobox: BangumiEntry[];
     enumerations: Array<{ id: string; values: Array<{ mapping: Decision }> }>;

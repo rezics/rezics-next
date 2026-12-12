@@ -10,7 +10,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('successful Character refresh withdraws only the choice and requires deliberate re-selection', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/character' });
   const globals = {
     ...Object.fromEntries(

@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, useLayoutEffect, type ComponentProps, type ComponentType } from 'react';
 import * as start from '../.storybook/react-start';
 import collectionRecording from '../src/kernel/recorded/library-collection.json';
@@ -8,7 +7,7 @@ import membersRecording from '../src/kernel/recorded/library-collection-members.
 import type { CollectionPageResult, CollectionReadAddress, DynamicMembersResult } from '../src/library/collection-load';
 import type { SessionEnv } from '../src/session/client';
 
-// UNRUN: mounted/deferred source regressions, using the installed DOM and recorded native subjects.
+// Mounted browser reads with deferred responses and recorded native subjects.
 // Integration, native authorization and browser/visual acceptance remain deferred by the launch contract.
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -59,18 +58,18 @@ mock.module('@tanstack/react-start', () => ({
 }));
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://site.test' } }));
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/collections/original' });
 window.document.head.innerHTML = '<link rel="canonical" href="https://site.test/en/collections/original">';
 const restoreDomGlobals = installLayoutGlobals(window, {
+  scrollTo: window.scrollTo.bind(window),
   location: window.location,
   HTMLButtonElement: window.HTMLButtonElement,
 });
 const { createRoot } = await import('react-dom/client');
 const { renderToString } = await import('react-dom/server');
-const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const { QueryClient } = await import('@tanstack/react-query');
+const { LibraryQueryProvider } = await import('./helpers/library-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
 const { collectionRequestVariant, collectionResultMatches, loadEditableCollectionPage } =
@@ -93,10 +92,8 @@ spyOn(dynamicModule, 'DynamicCollectionPage').mockImplementation((props) => {
   return <OriginalDynamic {...props} />;
 });
 const { Route } = await import('../src/routes/collections/$id');
-const { sessionQuery, exposureQuery } = await import('../src/session/query');
+const { sessionQuery } = await import('../src/session/query');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
-const { LibraryApplicationContext } = await import('../src/library/application');
-const { libraryApplication } = await import('../src/session/library-application');
 const { libraryNavigationQuery } = await import('../src/library/pins-read');
 const moveReads = await import('../src/library/collection-move-read');
 const { setLocale } = await import('../src/paraglide/runtime.js');
@@ -146,6 +143,8 @@ function ready(call: Call, viewerId = 'alice', change: Partial<CollectionPageRes
           action: 'collection:update',
           operations: [
             'collection.update',
+            'collection_member.update',
+            'collection_member.remove',
             'collection_member.move',
             'collection_member.transfer',
             'collection_member.batch_remove',
@@ -183,7 +182,7 @@ function members(call: Call, viewerId = 'alice'): DynamicMembersResult {
     provenance: provenance(call, viewerId),
   };
 }
-const settle = (work: () => void) =>
+const settle = (work: () => void = () => {}) =>
   act(async () => {
     work();
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -192,7 +191,7 @@ function CommitSnapshot({ observe }: { observe: () => void }) {
   useLayoutEffect(observe);
   return null;
 }
-async function mount(initialAddress: typeof address = { id: 'original' }, { observeViewer = false } = {}) {
+async function mount(initialAddress: typeof address = { id: 'original' }) {
   calls.length = 0;
   pageProps = undefined;
   dynamicProps = undefined;
@@ -204,8 +203,8 @@ async function mount(initialAddress: typeof address = { id: 'original' }, { obse
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnMount: false, gcTime: Infinity } },
   });
-  const exposure = observeViewer ? viewerExposureLifetime(client) : undefined;
-  const stopExposure = exposure?.subscribe(() => {});
+  const exposure = viewerExposureLifetime(client);
+  const stopExposure = exposure.subscribe(() => {});
   const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
   const invalidations = spyOn(router, 'invalidate').mockResolvedValue(undefined);
   const commits: string[] = [];
@@ -221,15 +220,9 @@ async function mount(initialAddress: typeof address = { id: 'original' }, { obse
   );
   const tree = () => (
     <StrictMode>
-      <QueryClientProvider client={client}>
-        <RouterContextProvider router={router}>
-          {observeViewer ? (
-            <LibraryApplicationContext value={libraryApplication}>{content()}</LibraryApplicationContext>
-          ) : (
-            content()
-          )}
-        </RouterContextProvider>
-      </QueryClientProvider>
+      <LibraryQueryProvider client={client}>
+        <RouterContextProvider router={router}>{content()}</RouterContextProvider>
+      </LibraryQueryProvider>
     </StrictMode>
   );
   const show = async (
@@ -243,18 +236,13 @@ async function mount(initialAddress: typeof address = { id: 'original' }, { obse
         csrfToken: patch.csrf === undefined ? 'csrf' : patch.csrf,
       });
       const admitted = patch.admitted === false ? [] : ['collections'];
-      if (exposure) {
-        const reader = exposure.getSnapshot();
-        if (reader.state === 'signed-in')
-          client.setQueryData(viewerExposureQuery(reader.observation).queryKey, {
-            subject: reader.observation.subject,
-            admitted,
-          });
-        client.setQueryData(['exposure', 'anonymous'], { subject: null, admitted: ['collections'] });
-      } else {
-        client.setQueryData(exposureQuery.queryKey, admitted);
-        client.setQueryData(['exposure', 'anonymous'], ['collections']);
-      }
+      const reader = exposure.getSnapshot();
+      if (reader.state === 'signed-in')
+        client.setQueryData(viewerExposureQuery(reader.observation).queryKey, {
+          subject: reader.observation.subject,
+          admitted,
+        });
+      client.setQueryData(['exposure', 'anonymous'], { subject: null, admitted: ['collections'] });
       client.setQueryData(libraryNavigationQuery('en', 100).queryKey, { pins: { state: 'closed' }, collections: [] });
       root.render(tree());
     });
@@ -281,7 +269,7 @@ async function mount(initialAddress: typeof address = { id: 'original' }, { obse
     async close() {
       await act(async () => root.unmount());
       invalidations.mockRestore();
-      stopExposure?.();
+      stopExposure();
       client.clear();
       host.remove();
     },
@@ -341,13 +329,21 @@ test('admission, address, native authority and unmount retire reads while ordina
     await ui.refetch();
     await ui.answer();
     await ui.answer(currentCall);
-    expect(await currentRead).toMatchObject({ id: address.id }); // No gratuitous lifetime replacement.
-    for (const replace of ['admission', 'address', 'authority', 'unmount'] as const) {
+    expect(await currentRead).toMatchObject({ id: address.id });
+    for (const replace of ['revocation', 'admission', 'address', 'authority', 'unmount'] as const) {
       const source = pageProps!;
       const pending = source.refreshPage();
       const call = calls.at(-1)!;
       const rejected = expect(pending).rejects.toThrow('retired');
-      if (replace === 'admission') {
+      if (replace === 'revocation') {
+        await ui.show('alice', { csrf: null });
+        expect(ui.host.textContent).not.toContain('alice private Collection');
+        const count = calls.length;
+        await expect(source.readEditorPage!()).rejects.toThrow('retired');
+        expect(calls).toHaveLength(count);
+        await ui.show();
+        await ui.answer();
+      } else if (replace === 'admission') {
         await ui.show('alice', { admitted: false });
         expect(ui.host.textContent).not.toContain('alice private Collection');
         await ui.show();
@@ -398,7 +394,7 @@ test('a mounted editor draft survives ordinary current reads and retires before 
     await ui.show();
     await ui.answer();
     await beginEditing(ui);
-    const input = ui.host.querySelector<HTMLInputElement>('#collection-edit-form input[maxlength="512"]')!;
+    const input = ui.host.querySelector<HTMLInputElement>('#collection-edit-title')!;
     await settle(() => {
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(
         input,
@@ -409,9 +405,7 @@ test('a mounted editor draft survives ordinary current reads and retires before 
     await ui.show('alice', { csrf: 'new-nonempty-csrf' });
     await ui.refetch();
     await ui.answer();
-    expect(ui.host.querySelector<HTMLInputElement>('#collection-edit-form input[maxlength="512"]')!.value).toBe(
-      'Alice unsaved draft',
-    );
+    expect(ui.host.querySelector<HTMLInputElement>('#collection-edit-title')!.value).toBe('Alice unsaved draft');
     await ui.show('bob');
     expect(ui.host.querySelector('#collection-edit-form')).toBeNull();
     expect(ui.host.textContent).not.toContain('alice private Collection');
@@ -434,6 +428,7 @@ test('a dispatched native save cannot send its next member write with replacemen
     await ui.show();
     await ui.answer();
     await beginEditing(ui);
+    await changeValue(ui.host.querySelector<HTMLInputElement>('#collection-edit-title')!, 'Changed title');
     const textarea = ui.host.querySelector<HTMLTextAreaElement>('textarea[id^="collection-member-note-"]')!;
     expect(textarea).not.toBeNull();
     await settle(() => {
@@ -444,7 +439,9 @@ test('a dispatched native save cannot send its next member write with replacemen
       textarea.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
     await settle(() =>
-      ui.host.querySelector('form')!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })),
+      ui.host
+        .querySelector('#collection-edit-form')!
+        .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })),
     );
     expect(update).toHaveBeenCalledTimes(1);
     await ui.show('bob', { csrf: 'csrf-bob' });
@@ -490,13 +487,14 @@ async function submitDraft(ui: MountedCollection) {
       .querySelector('#collection-edit-form')!
       .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })),
   );
-  const confirmRemoval = ui.host.querySelector<HTMLButtonElement>(
+  const confirmRemoval = window.document.querySelector<HTMLButtonElement>(
     '[data-collection-removal-confirmation] button[data-slot="alert-dialog-action"]',
   );
   if (confirmRemoval) await settle(() => confirmRemoval.click());
 }
 async function stageDraft(ui: MountedCollection, next: 'transfer' | 'batch' | 'member') {
   if (next === 'member') {
+    await changeValue(ui.host.querySelector<HTMLInputElement>('#collection-edit-title')!, 'Changed title');
     const notes = ui.host.querySelectorAll<HTMLTextAreaElement>('textarea[id^="collection-member-note-"]');
     await changeValue(notes[notes.length - 1]!, 'Originating private note');
   }
@@ -525,7 +523,7 @@ test('originating member saves stop their continuation on viewer, admission, add
   const edits = await import('../src/library/collection-edit');
   const commands = await import('../src/library/collection-commands');
   const reads = await import('../src/library/collection-read');
-  for (const retirement of ['viewer', 'admission', 'authority', 'address', 'unmount'] as const) {
+  for (const retirement of ['viewer', 'admission', 'revocation', 'authority', 'address', 'unmount'] as const) {
     for (const next of ['member'] as const) {
       const ui = await mount();
       const parent = deferred<{ ok: true; id: string; revision: number }>();
@@ -554,8 +552,8 @@ test('originating member saves stop their continuation on viewer, admission, add
           const call = calls.at(-1)!;
           await ui.answer(call, ready(call, 'bob'));
           await beginEditing(ui, 'bob'); // The replacement remains usable while Alice's IO is pending.
-        } else if (retirement === 'admission') {
-          await ui.show('alice', { admitted: false });
+        } else if (retirement === 'admission' || retirement === 'revocation') {
+          await ui.show('alice', retirement === 'revocation' ? { csrf: null } : { admitted: false });
           expect(ui.host.querySelector('#collection-edit-form')).toBeNull();
           await ui.show();
           await ui.answer();
@@ -620,6 +618,7 @@ test('retirement during transfer, batch or member IO keeps its native outcome wi
       await submitDraft(ui);
       expect(update).toHaveBeenCalledTimes(pending === 'member' ? 1 : 0);
       expect(transfer).toHaveBeenCalledTimes(pending === 'transfer' ? 1 : 0);
+
       expect(batch).toHaveBeenCalledTimes(pending === 'batch' ? 1 : 0);
       expect(note).toHaveBeenCalledTimes(pending === 'member' ? 1 : 0);
       await ui.show('bob');
@@ -632,6 +631,7 @@ test('retirement during transfer, batch or member IO keeps its native outcome wi
         batchResult.resolve({ ok: true, revision: 4, undo: [] });
         memberResult.resolve({ ok: true, id: 'member' });
       });
+
       expect(batch).toHaveBeenCalledTimes(pending === 'batch' ? 1 : 0);
       expect(note).toHaveBeenCalledTimes(pending === 'member' ? 1 : 0);
       expect(calls).toHaveLength(readCount);
@@ -672,9 +672,11 @@ test('a current editor keeps its exact uncertain save payload and key across non
     await settle(() => uncertain.resolve({ ok: false, reason: 'unavailable' }));
     expect(ui.host.querySelector('#collection-edit-form')).not.toBeNull();
     await submitDraft(ui);
+    expect(update).toHaveBeenCalledTimes(1);
+    await clickNamed(ui, m.collection_save_retry_original());
     expect(update).toHaveBeenCalledTimes(2);
     expect(update.mock.calls[1]![0]!.data).toEqual(original);
-    expect(new Headers(update.mock.calls[1]![0]!.headers).get('X-CSRF-Token')).toBe('rotated-nonempty');
+    expect(new Headers(update.mock.calls[1]![0]!.headers).get('X-CSRF-Token')).toBe('csrf');
     expect(note).toHaveBeenCalledTimes(1);
     const refresh = calls.at(-1)!;
     expect(refresh.input.editor).not.toBe(true);
@@ -774,7 +776,7 @@ test('filtered Everything retries the private first page and keeps the native cu
   const filters = { [range]: '1990,1999' };
   const filter = { statement: { property: 'schema:datePublished', range: { gte: 1990, lte: 1999 } } };
   const nativeCursor = 'everything/range+window==';
-  const ui = await mount({ id, filters }, { observeViewer: true });
+  const ui = await mount({ id, filters });
   const navigation = () => ui.host.querySelector(`nav[aria-label="${m.library_collection_members()}"]`);
   try {
     await ui.show('bob');
@@ -849,7 +851,7 @@ test('anonymous SSR and hydration keep only the explicit public loader; unknown 
 });
 
 test('the same anonymous Collection keeps an open occurrence while browser session and exposure settle', async () => {
-  const ui = await mount({ id: 'original' }, { observeViewer: true });
+  const ui = await mount({ id: 'original' });
   try {
     const call = { input: { id: address.id, credentialMode: 'anonymous' as const }, kind: 'page' as const };
     const page = ready(call as Call, 'public', {
@@ -1004,6 +1006,7 @@ test('the real Collection editor keeps and retries one exact duplicate-preservin
           : { collections: [{ id: 'original', title: 'Source itself' }], next: 'destination-frontier-2' },
     ),
   );
+  movePlacementsRead.mockClear();
   movePlacementsRead.mockImplementation(({ data }) =>
     Promise.resolve(
       data.cursor === 'anchor-frontier-2'
@@ -1021,7 +1024,10 @@ test('the real Collection editor keeps and retries one exact duplicate-preservin
   );
   try {
     await ui.show();
-    await ui.answer(calls[0]!, ready(calls[0]!, 'alice', { revision: 11, members: sourceMembers, firstPage: false }));
+    await ui.answer(
+      calls.at(-1)!,
+      ready(calls.at(-1)!, 'alice', { revision: 11, members: sourceMembers, firstPage: false }),
+    );
     await beginEditing(ui, 'alice', { revision: 11, members: sourceMembers, firstPage: false });
     await settle(() => ui.host.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')[0]!.click());
     await settle(() => ui.host.querySelectorAll<HTMLButtonElement>('[role="checkbox"]')[1]!.click());
@@ -1091,6 +1097,7 @@ test('abandoned transfer review is inert and a capacity refusal keeps review unt
     collections: [{ id: collectionRecording.collection.id, title: 'Destination' }],
     next: null,
   });
+  movePlacementsRead.mockClear();
   movePlacementsRead.mockResolvedValue({ members: [], next: null });
   const destination = spyOn(reads, 'readCollectionDestination').mockResolvedValue(collectionRecording.collection);
   const transfer = spyOn(commands, 'transferCollectionMembers').mockResolvedValue({ ok: false, reason: 'full' });
@@ -1128,6 +1135,8 @@ test('abandoned transfer review is inert and a capacity refusal keeps review unt
     expect(transfer).toHaveBeenCalledTimes(1);
     expect(ui.host.querySelector('[data-collection-transfer-review]')).toBeNull();
     expect(ui.host.textContent).toContain(m.library_collection_move_reselect());
+    await beginEditing(ui, 'alice', { revision: 2 });
+    expect(ui.host.textContent).not.toContain(m.library_collection_move_reselect());
   } finally {
     destination.mockRestore();
     transfer.mockRestore();
@@ -1143,6 +1152,7 @@ test('source revision conflict keeps the captured transfer review until an expli
     collections: [{ id: collectionRecording.collection.id, title: 'Destination' }],
     next: null,
   });
+  movePlacementsRead.mockClear();
   movePlacementsRead.mockResolvedValue({ members: [], next: null });
   const destination = spyOn(reads, 'readCollectionDestination').mockResolvedValue(collectionRecording.collection);
   const transfer = spyOn(commands, 'transferCollectionMembers').mockResolvedValue({

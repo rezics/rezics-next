@@ -127,14 +127,11 @@ export function correctionProperty(
   type: string,
   property: string,
 ): boolean {
-  return (
-    !terms.has(property) &&
-    !!release.types[type]?.properties.includes(property) &&
-    (editableScalar(release.properties[property]) ||
-      (property === 'schema:image' &&
-        release.properties[property]?.datatype === 'media' &&
-        release.properties[property]?.qualifiers.includes('rezics:imageRole') === true))
-  );
+  if (terms.has(property) || !release.types[type]?.properties.includes(property)) return false;
+  const definition = release.properties[property];
+  if (property === 'schema:image' && definition?.datatype === 'media')
+    return definition.qualifiers.includes('rezics:imageRole');
+  return editableScalar(definition);
 }
 
 /** Read DTO metadata is output-only; retain every semantic value, qualifier and reference part. */

@@ -101,7 +101,7 @@ export function AppearancePreferenceSync() {
   return null;
 }
 
-export function ThemeControl() {
+export function ThemeControl({ menu = false }: { menu?: boolean } = {}) {
   const { hydrated, theme, setTheme, contrast, setContrast } = useAppearancePreferences();
   const icons = { system: Monitor, light: Sun, dark: Moon };
   const Icon = icons[theme ?? 'system'];
@@ -121,6 +121,7 @@ export function ThemeControl() {
   };
   return (
     <Menu
+      closeOnNavigation={menu}
       title={m.shell_theme()}
       entries={[
         {
@@ -154,14 +155,22 @@ export function ThemeControl() {
         },
       ]}
       trigger={
-        <Button variant="ghost" size="icon" disabled={!hydrated} aria-label={m.shell_theme()} title={m.shell_theme()}>
+        <Button
+          variant="ghost"
+          size={menu ? 'default' : 'icon'}
+          className={menu ? 'min-h-9 w-full justify-start px-2' : ''}
+          disabled={!hydrated}
+          aria-label={m.shell_theme()}
+          title={m.shell_theme()}
+        >
           <Icon aria-hidden="true" />
+          {menu && m.shell_theme()}
         </Button>
       }
     />
   );
 }
-export function LanguageControl({ compact = false }: { compact?: boolean } = {}) {
+export function LanguageControl({ menu = false }: { menu?: boolean } = {}) {
   const hydrated = useHydrated();
   const nonce = useShellStyleNonce();
   const navigation = useLocaleNavigation();
@@ -271,6 +280,7 @@ export function LanguageControl({ compact = false }: { compact?: boolean } = {})
     <div className="min-w-0" aria-busy={pendingLocale !== null}>
       <div data-language-js className="contents">
         <Menu
+          closeOnNavigation={menu}
           title={m.shell_language({}, { locale })}
           entries={[
             {
@@ -287,21 +297,25 @@ export function LanguageControl({ compact = false }: { compact?: boolean } = {})
           ]}
           trigger={
             <Button
-              className="h-auto min-h-7 max-w-36 whitespace-normal break-words"
+              className={cn(
+                'h-auto whitespace-normal break-words',
+                menu ? 'min-h-9 w-full justify-start px-2' : 'min-h-7 max-w-36',
+              )}
               variant="ghost"
               disabled={!hydrated || pendingLocale !== null}
               aria-label={`${m.shell_language({}, { locale })}: ${names[locale]}`}
               title={`${m.shell_language({}, { locale })}: ${names[locale]}`}
             >
               <Globe aria-hidden="true" />
-              <span lang={locale} className="min-w-0 text-start">
+              {menu && m.shell_language({}, { locale })}
+              <span lang={locale} className={cn('min-w-0 text-start', menu && 'ms-auto text-muted-foreground')}>
                 {names[locale]}
               </span>
             </Button>
           }
         />
         {fallbackNote ? (
-          <p role="note" className={compact ? 'sr-only' : 'mt-1 max-w-48 break-words text-xs text-muted-foreground'}>
+          <p role="note" className="mt-1 max-w-48 break-words text-xs text-muted-foreground">
             {fallbackNote}
           </p>
         ) : null}
@@ -346,15 +360,15 @@ export function LanguageControl({ compact = false }: { compact?: boolean } = {})
   );
 }
 
-export type AppearanceControlsProps = { className?: string };
+export type AppearanceControlsProps = { className?: string; menu?: boolean };
 /** Reusable display region for Settings and the phone You sheet. Uses the existing preference protocol. */
-export function AppearanceControls({ className }: AppearanceControlsProps) {
+export function AppearanceControls({ className, menu = false }: AppearanceControlsProps) {
   return (
     <section aria-label={m.shell_appearance()} className={cn('space-y-3', className)}>
-      <h3 className="text-sm font-semibold">{m.shell_appearance()}</h3>
-      <div className="flex min-w-0 flex-wrap items-center gap-3">
-        <LanguageControl />
-        <ThemeControl />
+      {!menu && <h3 className="text-sm font-semibold">{m.shell_appearance()}</h3>}
+      <div className={menu ? 'grid min-w-0 gap-1' : 'flex min-w-0 flex-wrap items-center gap-3'}>
+        <LanguageControl menu={menu} />
+        <ThemeControl menu={menu} />
       </div>
     </section>
   );

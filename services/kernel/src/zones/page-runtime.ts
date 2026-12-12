@@ -63,7 +63,7 @@ import {
   validateBookSelections,
   type PreparedBookClassifications,
 } from './book-classification.ts';
-import { cataloguePoint, prepareCompleteBookWindow } from './complete-book-window.ts';
+import { cataloguePoint, prepareCompleteBookWindow, prepareCompleteEditionWindow } from './complete-book-window.ts';
 import { readBookEditorial } from './book-editorial.ts';
 import { readZoneBookOrder } from './book-orders.ts';
 import { readZoneBookReviews } from './book-reviews.ts';
@@ -460,6 +460,7 @@ async function composeZonePage(
   const components: SessionComponent[] = [];
   let direct: Pick<ZoneMembership, 'basis' | 'contains'> | undefined;
   let completeBooks: Awaited<ReturnType<typeof prepareCompleteBookWindow>>;
+  const editions = new Map<string, NonNullable<Awaited<ReturnType<typeof prepareCompleteEditionWindow>>>>();
   let directPending: ZonePending | undefined;
   const retainCompleted =
     route !== null &&
@@ -578,8 +579,21 @@ async function composeZonePage(
         selected: parseFilter(descriptor.body.filter),
       });
     }
+    if (
+      !catalogue &&
+      descriptor.kind === 'search' &&
+      descriptor.body.geo === undefined &&
+      descriptor.body.sort === 'name'
+    ) {
+      const edition = await prepareCompleteEditionWindow(dependencies, {
+        ...base,
+        pageSize: readCost(descriptor),
+        filter: parseFilter(descriptor.body.filter),
+      });
+      if (edition) editions.set(key, edition);
+    }
     const preparedMembership =
-      (isCatalogue ? completeBooks?.list : undefined) ??
+      (isCatalogue ? completeBooks?.list : editions.get(key)?.list) ??
       (await zoneTypeListMembership(dependencies, {
         actor: input.actor,
         at: selected.time,
@@ -684,13 +698,28 @@ async function composeZonePage(
   };
   // One native summaries batch over actual selected canonical IDs. It is not a Search page surrogate.
   const ids = [...new Set(prepared.flatMap((read) => read.position.rows.map((row) => row.id)))];
-  const summaries = await readSubjectSummaries(
-    { ...dependencies, actor: input.actor, deadline: input.deadline },
-    ids,
-    languages ? { languages } : {},
-  );
+  const summaryDependencies = { ...dependencies, actor: input.actor, deadline: input.deadline };
+  const display = languages ? { languages } : {};
+  const observation = editions.size
+    ? await readSubjectSummaryObservation(summaryDependencies, ids, { ...display, exactSubjectCurrentness: true })
+    : undefined;
+  const summaries = observation?.summaries ?? (await readSubjectSummaries(summaryDependencies, ids, display));
   for (const read of prepared) {
     const descriptor = plan.reads[read.key]!;
+    const edition = editions.get(read.key);
+    if (
+      edition &&
+      (!read.position.exhausted ||
+        !isDeepStrictEqual(
+          read.position.rows.map((row) => row.id),
+          edition.ids,
+        ) ||
+        edition.ids.some((id) => {
+          const summary = summaries.get(id);
+          return summary?.id !== id || summary.type !== 'bf:Instance';
+        }))
+    )
+      return zoneUnavailable();
     if (read.position.rows.some((row) => !summaries.get(row.id))) {
       if (preparation.replay && !catalogue) return zoneUnavailable();
       // A retained locator can cease to be readable. Only the native current verdict can repair it;
@@ -899,6 +928,14 @@ async function composeZonePage(
     }
   }
   await completeBooks?.confirm(preparation.replay?.position.rows);
+  for (const [key, edition] of editions) {
+    work.select(key, 'name', readCost(descriptors[key]!));
+    await edition.confirm();
+  }
+  if (observation) {
+    if (!(await observation.current())) return zoneUnavailable();
+    components.push(...observation.components);
+  }
   // The unfiltered menu has witnesses outside the selected rows. Verify them after all other page reads.
   if (classificationScan) {
     const result = await classificationScan.disclose();

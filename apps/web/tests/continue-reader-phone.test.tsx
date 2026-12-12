@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
@@ -10,9 +9,7 @@ import type { ContinueResult, ContinueView } from '../src/library/continue-sourc
 
 // UNRUN: mounted presentation regressions. DOM geometry is not physical layout proof;
 // the connected stories carry future browser target, focus and overflow assertions.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library/continue' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,

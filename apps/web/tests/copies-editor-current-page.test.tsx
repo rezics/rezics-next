@@ -2,16 +2,13 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
 import { chooseSelect, selectOptions } from './support/select';
 import { waitFor, within } from '@testing-library/dom';
-import { dirname } from 'node:path';
 import { act, createContext, useContext, useLayoutEffect, type ComponentProps, type ReactNode } from 'react';
 import type { CopiesPageData, CopyItem, CopyRemoved } from '../src/library/copies-read';
 import type { OpenCopyLoanRead } from '../src/library/loans-actions';
 import { m } from '../src/paraglide/messages.js';
 
 // Mounted production forms and ResponsiveDialog; native admission and rendered acceptance remain separate.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library/copies' });
 const mediaQueries = new Set<ReturnType<typeof window.matchMedia>>();
 const matchMedia = window.matchMedia.bind(window);

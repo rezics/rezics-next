@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, StrictMode, useLayoutEffect, useRef, type ReactNode, type ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
@@ -9,9 +8,7 @@ import type { CopiesPageData, CopyItem, CopyWriteResult, CopyRemoveResult } from
 import type { SessionEnv } from '../src/session/client';
 
 // Mounted routes and controls use the DOM fixture. Native and browser acceptance use separate checks.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library/copies' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,

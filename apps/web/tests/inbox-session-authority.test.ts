@@ -45,9 +45,7 @@ mock.module('cloudflare:workers', () => ({
     },
   },
 }));
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/inbox' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,

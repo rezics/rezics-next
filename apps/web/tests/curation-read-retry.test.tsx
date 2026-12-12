@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, StrictMode } from 'react';
 import { PROFILE_FORMAT, profileDigest, type CompositionDocument, type PresentationProfile } from '@rezics/composition';
 import type { CurationRead } from '../src/features/pages/curate-actions';
@@ -49,9 +48,7 @@ test('rate-limited wait binds the current owner and withholds until a manual act
 });
 
 test('fresh rate-limited admission and ordinary reload wait for a current manual retry', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/curate/presentation', width: 1280, height: 900 });
   const restoreDomGlobals = installReactGlobals(window, {
     localStorage: window.localStorage,

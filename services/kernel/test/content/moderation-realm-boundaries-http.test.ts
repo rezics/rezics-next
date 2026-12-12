@@ -44,6 +44,8 @@ async function targetHidden(actor: Account, target: Target, secrets: string[]) {
 
 test('protected Realm moderation preserves independently owned receipts through a real member ban and registered removal', async () => {
   const f = fixture;
+  const placeQueue = (suffix: string, placeId = f.realm.realmId) =>
+    `/v1/publication-places/${placeId}/${suffix}?kind=discussion`;
   const live = await f.target('thread', 'Live ban disclosure control');
   const liveReport = await f.report(live, f.member);
   const cases = [];
@@ -140,14 +142,16 @@ test('protected Realm moderation preserves independently owned receipts through 
       await targetHidden(f.member, t, secrets);
       for (const actor of [f.member, f.outsider]) {
         await concealed(actor, `/v1/reports/${c.other.id}`, `/v1/reports/${f.missing(c.other.id)}`, secrets);
-        await concealed(actor, `/v1/${t.kind}s/${t.id}/reports`, `/v1/${t.kind}s/${f.missing(t.id)}/reports`, secrets);
+        if (t.kind === 'post')
+          await concealed(actor, `/v1/posts/${t.id}/reports`, `/v1/posts/${f.missing(t.id)}/reports`, secrets);
         for (const suffix of ['reports', 'appeals']) {
-          for (const [scope, id] of [
-            ['boards', f.board.id],
-            ['threads', t.threadId],
-          ]) {
-            await concealed(actor, `/v1/${scope}/${id}/${suffix}`, `/v1/${scope}/${f.missing(id!)}/${suffix}`, secrets);
-          }
+          await concealed(actor, placeQueue(suffix), placeQueue(suffix, f.missing(f.realm.realmId)), secrets);
+          await concealed(
+            actor,
+            `/v1/threads/${t.threadId}/${suffix}`,
+            `/v1/threads/${f.missing(t.threadId)}/${suffix}`,
+            secrets,
+          );
         }
       }
       const decisionPath = `/v1/moderation-decisions/${c.decisionId}`;
@@ -174,15 +178,8 @@ test('protected Realm moderation preserves independently owned receipts through 
           reports: expect.arrayContaining([expect.objectContaining({ id: c.own.id, evidence, outcome: 'actioned' })]),
         });
         if (stage === 'removal completed') {
-          for (const [scope, id] of [
-            ['boards', f.board.id],
-            ['threads', t.threadId],
-          ]) {
-            const page = await f.checked<{ appeals: Record<string, unknown>[] }>(
-              actor,
-              'GET',
-              `/v1/${scope}/${id}/appeals`,
-            );
+          for (const path of [placeQueue('appeals'), `/v1/threads/${t.threadId}/appeals`]) {
+            const page = await f.checked<{ appeals: Record<string, unknown>[] }>(actor, 'GET', path);
             expect(page.appeals).toContainEqual(
               expect.objectContaining({
                 id: c.appealId,

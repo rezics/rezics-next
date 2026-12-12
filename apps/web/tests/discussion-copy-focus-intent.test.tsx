@@ -1,11 +1,8 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/discussions?sort=hot' });
 const firstThread = '/en/threads/01a17a3b-09b4-77bf-a24b-1234ebeab5b2/letters-from-b-612';
 const otherThread = '/en/threads/01a17a3b-09b4-77bf-a24b-1234ebeab5b3/another-post';

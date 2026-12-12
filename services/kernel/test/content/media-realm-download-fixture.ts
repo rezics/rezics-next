@@ -8,6 +8,7 @@ import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../src/access/bootstr
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { threadTarget } from '../../src/content/commands.ts';
 import { createImageJob } from '../../src/content/image-job.ts';
+import { installRealmMember, provisionNativeDiscussionPlace } from './support/native-board-host.ts';
 import { createMediaStorage } from './support/storage.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { routeOf, newId } from '../../src/route/route.ts';
@@ -23,11 +24,9 @@ const receiptKey = () => crypto.randomUUID();
 const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 
 export type MediaRealmPerson = Readonly<{ accountId: string; bearer: string; websiteBearer: string; name: string }>;
-export type RealmBoard = Readonly<{ realmId: string; boardId: string; realmVisibility: 'public' | 'protected' }>;
 export type NativeImage = Readonly<{
   id: string;
   threadId: string;
-  boardId: string;
   reservationRequestId: string;
   bytes: Uint8Array;
   sha256: string;
@@ -277,53 +276,26 @@ export async function realmMediaRuntimeFixture() {
     );
   }
 
-  for (const action of ['subject:create', 'realm:create'])
-    await grant(governor.accountId, PLATFORM_RESOURCE.id, [action]);
-  await db.admin.query(
-    `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-     VALUES (0,$1,$2,'board:create','(,)'::tstzrange,$2) ON CONFLICT DO NOTHING`,
-    [GLOBAL_CONTEXT, governor.accountId],
-  );
-
-  const scheme = (
-    await checked('POST', '/v1/subjects', {
-      type: 'skos:ConceptScheme',
-      labels: { en: 'Native media Realm scheme' },
-    })
-  ).subject;
-  const concept = (
-    await checked('POST', '/v1/subjects', {
-      type: 'skos:Concept',
-      labels: { en: 'Native media Realm concept' },
-      statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-      },
-    })
-  ).subject;
-
-  async function realmBoard(
-    realmVisibility: 'public' | 'protected',
-    boardVisibility: 'published' | 'protected',
-  ): Promise<RealmBoard> {
-    const realm = (
-      await checked('POST', '/v1/realms', {
-        title: 'Native media Realm',
-        summary: 'Native media Realm download fixture',
-        visibility: realmVisibility,
-        contextId: GLOBAL_CONTEXT,
+  await grant(governor.accountId, PLATFORM_RESOURCE.id, ['realm:create']);
+  async function createSubject(): Promise<string> {
+    await grant(governor.accountId, PLATFORM_RESOURCE.id, ['subject:create']);
+    const scheme = (
+      await checked('POST', '/v1/subjects', {
+        type: 'skos:ConceptScheme',
+        labels: { en: 'Native media Realm scheme' },
       })
-    ).realm;
-    await checked('PUT', `/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, 200, {
-      headers: { 'if-match': JSON.stringify(realm.headRevisionId) },
-    });
-    const board = (
-      await checked('POST', `/v1/realms/${realm.realmId}/audiences`, {
-        conceptId: concept.id,
-        title: 'Native media Realm board',
-        visibility: boardVisibility,
+    ).subject;
+    const concept = (
+      await checked('POST', '/v1/subjects', {
+        type: 'skos:Concept',
+        labels: { en: 'Native media Realm concept' },
+        statements: {
+          'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
+        },
       })
-    ).board;
-    return { realmId: realm.realmId, boardId: board.id, realmVisibility };
+    ).subject;
+
+    return concept.id;
   }
 
   const bytes = Uint8Array.from(
@@ -372,24 +344,24 @@ export async function realmMediaRuntimeFixture() {
     return { media, reservationRequestId };
   }
 
-  async function uploadImage(uploader: MediaRealmPerson, boardId: string, title: string): Promise<NativeImage> {
-    const boardRoute = routeOf(boardId);
-    if (boardRoute === null) throw new Error(`Invalid native media fixture board ${boardId}`);
+  async function uploadImage(uploader: MediaRealmPerson, placeId: string, title: string): Promise<NativeImage> {
+    const placeRoute = routeOf(placeId);
+    if (placeRoute === null) throw new Error(`Invalid native media fixture place ${placeId}`);
     let threadRequestId = receiptKey();
     for (
       let attempt = 0;
-      attempt < 100 && threadTarget(testRouteKey(), uploader.accountId, threadRequestId).route === boardRoute;
+      attempt < 100 && threadTarget(testRouteKey(), uploader.accountId, threadRequestId).route === placeRoute;
       attempt++
     )
       threadRequestId = receiptKey();
     const target = threadTarget(testRouteKey(), uploader.accountId, threadRequestId);
-    if (target.route === boardRoute) throw new Error('Could not independently route the fixture thread from its board');
+    if (target.route === placeRoute) throw new Error('Could not independently route the fixture thread from its place');
     const thread = (
       await checked(
         'POST',
         '/v1/threads',
         {
-          boardId,
+          placeId,
           title,
           body: fromPlainText(`Native image for ${title}`),
           licence: 'MIT',
@@ -431,7 +403,6 @@ export async function realmMediaRuntimeFixture() {
     return {
       id: media.id,
       threadId: thread.id,
-      boardId,
       reservationRequestId,
       bytes,
       sha256,
@@ -454,11 +425,10 @@ export async function realmMediaRuntimeFixture() {
     checked,
     grant,
     revoke,
-    realmBoard,
     allowGrantor,
     uploadImage,
     reserveImage,
-    concept,
+    createSubject,
     async close() {
       storage.close();
       await auth.close();
@@ -469,41 +439,36 @@ export async function realmMediaRuntimeFixture() {
 
 export async function mediaRealmDownloadFixture() {
   const runtime = await realmMediaRuntimeFixture();
-  const { realmBoard, allowGrantor, grant, uploadImage, alice, bob, governor, checked, concept, call, kernel } =
-    runtime;
+  const { db, allowGrantor, grant, uploadImage, alice, bob, governor, call, kernel } = runtime;
   try {
-    const protectedRealm = await realmBoard('protected', 'protected');
-    await allowGrantor(protectedRealm.realmId);
-    await allowGrantor(protectedRealm.boardId);
-    await grant(alice.accountId, protectedRealm.realmId, ['realm:read', 'realm:participate']);
-    await grant(alice.accountId, protectedRealm.boardId, ['board:read', 'thread:create']);
-    const privateImage = await uploadImage(alice, protectedRealm.boardId, 'Protected Realm media post');
-    await allowGrantor(privateImage.id, ['media:read']);
-    await grant(alice.accountId, privateImage.id, ['media:read']);
-    await grant(bob.accountId, protectedRealm.realmId, ['realm:read']);
-    await grant(bob.accountId, protectedRealm.boardId, ['board:read']);
-    await grant(bob.accountId, privateImage.id, ['media:read']);
-
-    const publicRealm = await realmBoard('public', 'protected');
-    await allowGrantor(publicRealm.realmId);
-    await allowGrantor(publicRealm.boardId);
-    await grant(alice.accountId, publicRealm.boardId, ['board:read', 'thread:create']);
-    await grant(alice.accountId, publicRealm.realmId, ['realm:participate']);
-    const publicRealmImage = await uploadImage(alice, publicRealm.boardId, 'Public Realm media post');
-    await allowGrantor(publicRealmImage.id, ['media:read']);
-    await grant(bob.accountId, publicRealm.boardId, ['board:read']);
-    await grant(bob.accountId, publicRealmImage.id, ['media:read']);
-
-    const globalBoard = (
-      await checked('POST', '/v1/audiences', {
-        conceptId: concept.id,
-        title: 'Native global media board',
-        purpose: 'discussion',
-        visibility: 'published',
-      })
-    ).board;
-    await allowGrantor(globalBoard.id, ['thread:create']);
-    const globalImage = await uploadImage(governor, globalBoard.id, 'Global board media post');
+    async function realmImage(realmVisibility: 'public' | 'protected') {
+      const { realmId, policyId } = await provisionNativeDiscussionPlace(kernel, db.pool, governor, {
+        label: 'Native media',
+        realmVisibility,
+        origin: 'http://kernel.test',
+      });
+      const protectedRealm = realmVisibility === 'protected';
+      const actions = ['realm:participate', 'thread:create', ...(protectedRealm ? ['realm:read'] : [])];
+      await allowGrantor(realmId, actions);
+      await allowGrantor(policyId, ['board:read']);
+      if (!protectedRealm) await installRealmMember(db.pool, realmId, alice.accountId);
+      await grant(alice.accountId, realmId, actions);
+      await grant(alice.accountId, policyId, ['board:read']);
+      const image = await uploadImage(alice, realmId, `${realmVisibility} Realm media post`);
+      await allowGrantor(image.id, ['media:read']);
+      if (protectedRealm) {
+        await grant(alice.accountId, image.id, ['media:read']);
+        await grant(bob.accountId, realmId, ['realm:read']);
+      }
+      // Keep these grants after a Realm revocation to exercise the independent parent check.
+      await grant(bob.accountId, policyId, ['board:read']);
+      await grant(bob.accountId, image.id, ['media:read']);
+      return { place: { realmId, boardId: policyId }, image };
+    }
+    const { place: protectedRealm, image: privateImage } = await realmImage('protected');
+    const { place: publicRealm, image: publicRealmImage } = await realmImage('public');
+    await allowGrantor(GLOBAL_CONTEXT, ['thread:create']);
+    const globalImage = await uploadImage(governor, GLOBAL_CONTEXT, 'Global media post');
 
     async function download(
       imageId: string,
@@ -526,8 +491,6 @@ export async function mediaRealmDownloadFixture() {
       ...runtime,
       protectedRealm,
       publicRealm,
-      globalBoardId: globalBoard.id as string,
-      conceptId: concept.id as string,
       privateImage,
       publicRealmImage,
       globalImage,

@@ -2,16 +2,13 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import type { MangaCommand, MangaTransport } from '../src/features/catalogue/manga-profile';
 
 // Authored UNRUN. Actual mounted creation, generated-client fixture and real native controls.
 // This is not browser geometry, native authorization, private SSR or backend growth proof.
 test('complete Manga creation keeps series and volume drafts, independent controls, deliberate commands and retired work', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/manga', width: 390, height: 844 });
   const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,

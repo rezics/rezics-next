@@ -4,7 +4,10 @@ import { withBoundedIndependentReads, withBoundedReadOnlyTransaction, withQueryA
 import { taggedDataBytes } from '../database/statement-bytes.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import { observeListIdentityMappingsInSnapshot } from '../semantic/identity-adapters/identity-epoch-read.ts';
-import { beginTerminalBookPopulation } from '../semantic/public-filter-terminal-population.ts';
+import {
+  beginTerminalBookPopulation,
+  beginTerminalEditionPopulation,
+} from '../semantic/public-filter-terminal-population.ts';
 import type { LeafOptions } from '../semantic/scope-leaf-evidence.ts';
 import { admitCanonicalKeyset } from './canonical-keyset-admit.ts';
 import { subjectConsumer } from './consumer-name.ts';
@@ -113,12 +116,14 @@ export async function readZoneBookWindow(
   releaseDigest: string,
   pageSize: number,
   allowance: WorkAllowance,
+  type: 'schema:Book' | 'bf:Instance' = 'schema:Book',
 ): Promise<CompleteBookWindow> {
   const { pool, client, prefix, source } = runtime;
   const { deadline } = options;
   const start = phase(allowance, client, deadline);
   const anchors = source.readBookAnchorsOnSnapshot?.bind(source);
   if (
+    (type !== 'schema:Book' && type !== 'bf:Instance') ||
     !runtime.publicFilters ||
     !anchors ||
     !options.actor ||
@@ -134,7 +139,11 @@ export async function readZoneBookWindow(
   // A render page is not the proof limit. START pays for the rank,
   // Subject anchors and NAME hits. FINAL rereads the rank and anchors.
   // Keep both phases in this slot, including the actual NAME lookahead.
-  const proofLimit = Math.min(32, 2 * pageSize, Math.floor(allowance.remaining.candidateKeys / 5));
+  const proofLimit = Math.min(
+    32,
+    type === 'bf:Instance' ? pageSize : 2 * pageSize,
+    Math.floor(allowance.remaining.candidateKeys / 5),
+  );
   if (proofLimit < 1) return { work: start.receipt() };
   const result = await start.run(async (): Promise<Window | undefined> => {
     if (!runtime.publicFilters?.().publication) return;
@@ -143,7 +152,7 @@ export async function readZoneBookWindow(
     const target = subjectIndexName(prefix, active);
     const consumer = subjectConsumer(prefix, active);
     const incarnation = await readCalendarPhysicalIndexUuid(start.search, target);
-    const type = 'schema:Book';
+    const beginPopulation = type === 'schema:Book' ? beginTerminalBookPopulation : beginTerminalEditionPopulation;
     const filter = compileFilter({ type: { in: [type] } }, { prefix: 'f', relationOverflow: true });
 
     const snapshot = (meter: ReturnType<typeof phase>) =>
@@ -157,7 +166,7 @@ export async function readZoneBookWindow(
         // Stable input only for native evidence, never used as the output order.
         const ids = [...published.keys()].sort();
         meter.charge({ candidateKeys: ids.length, nativePoints: ids.length * 2 });
-        const pages = await anchors(db, ids, deadline, rank.positions);
+        const pages = await anchors(db, ids, deadline, rank.positions, type);
         if (pages.size !== rank.positions.size) return unavailable();
         for (const [partition, { epoch, position }] of rank.positions) {
           const page = pages.get(partition);
@@ -202,7 +211,7 @@ export async function readZoneBookWindow(
       const cut = await snapshot(start);
       if (!cut) return;
       start.charge({ identityMetadataRows: 64, nativePoints: populationPoints(cut.ids.length) });
-      const finish = await beginTerminalBookPopulation(
+      const finish = await beginPopulation(
         pool,
         {
           target,

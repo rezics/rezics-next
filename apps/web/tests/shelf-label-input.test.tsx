@@ -1,13 +1,10 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createContext, createElement } from 'react';
 import type { ShelfOrigin } from '../src/library/personal-shelf-origin';
 
 test('assign and unassign label search keeps raw drafts, validates normalized prefixes and retires stale choices', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library' });
   const restoreDomGlobals = installDomGlobals({
     window,

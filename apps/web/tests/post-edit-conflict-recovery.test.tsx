@@ -1,36 +1,35 @@
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { createRequire } from 'node:module';
 import { act } from 'react';
 import type { CurrentPost, EditFailure } from '../src/threads/actions';
 
+// Install the browser before the shared rendering preload initializes portal support.
+const { Window } = await import('happy-dom');
+const window = new Window({ url: 'https://site.test/en/compose' });
+const globals = {
+  window,
+  document: window.document,
+  navigator: window.navigator,
+  HTMLElement: window.HTMLElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  HTMLFormElement: window.HTMLFormElement,
+  Element: window.Element,
+  Node: window.Node,
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  matchMedia: window.matchMedia.bind(window),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+const previous = new Map(
+  [...Object.keys(globals), 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
+);
+for (const [key, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+
 test('stale editing reviews before replacement, keeps the full correction, and separates unknown outcomes', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/en/compose' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    HTMLFormElement: window.HTMLFormElement,
-    Element: window.Element,
-    Node: window.Node,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    matchMedia: window.matchMedia.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(
-    [...Object.keys(globals), 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -53,8 +52,8 @@ test('stale editing reviews before replacement, keeps the full correction, and s
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const owner = { state: 'signed-in' as const, subject: 'author', csrfToken: 'original-session' };
   const localMedia = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
-  const draft = fromPlainText('Unsaved correction', 'blocks');
-  draft.doc.content?.push({ type: 'image', attrs: { src: localMedia, alt: 'Selected image' } });
+  const draft = structuredClone(fromPlainText('Unsaved correction', 'blocks'));
+  draft.doc.content?.push({ type: 'image', attrs: { id: 'local-image', src: localMedia, alt: 'Selected image' } });
   const current = {
     body: fromPlainText('Admitted current correction', 'blocks'),
     mediaIds: [],

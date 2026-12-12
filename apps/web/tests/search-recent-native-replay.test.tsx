@@ -1,7 +1,6 @@
 import { installDomGlobals, installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { createRequire } from 'node:module';
 import { act, createElement } from 'react';
 import { admitRecentPage } from '../src/search/recent-response';
 import { recentHistoryDestination, recentReplayDestination } from '../src/search/recent-replay';
@@ -114,8 +113,7 @@ test('native admission and local replay preserve exactly the installed Search re
 });
 
 test('both mounted Recent interfaces expose the same scoped replay and prevent activation after ownership retires', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/search' });
   const restoreDomGlobals = installReactGlobals(window, {}, { preserveWritability: true });
   const { createRoot } = await import('react-dom/client');
@@ -178,8 +176,7 @@ test('both mounted Recent interfaces expose the same scoped replay and prevent a
 });
 
 test('Library activation uses the installed session reader and HTTP result path; retirement cancels publication', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/search' });
   const restoreDomGlobals = installDomGlobals(
     {

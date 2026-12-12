@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, Fragment, StrictMode, type ReactNode } from 'react';
 import type {
   ProgressFailure,
@@ -14,9 +13,7 @@ import type {
 import type { ProgressChoices } from '../src/library/progress-profile';
 
 // UNRUN: mounted UI regressions for controller execution; no native or browser evidence.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://rezics.test/en/library/progress', width: 1280, height: 900 });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,

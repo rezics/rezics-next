@@ -20,7 +20,7 @@ Decision: A false final `viewerFactsCurrent` check discards the entire assembly 
 
 Eligible Subject cards must offer inline Library entry and supported own-score actions through existing native command
 ports, which reauthorize every write. Native destinations remain available for richer workflows. Entry facts alone
-do not establish a writable profile or capability. Collection, Review, Space and Account actions retain their native
+do not establish a writable profile or capability. Collection, Review, Realm, template and Account actions retain their native
 owners. Conditional score actions remain unavailable when the native provider cannot enforce its atomic guard.
 
 Decision: Mixed Search uses English when the caller omits languages; the web caller continues to send its selected
@@ -37,27 +37,36 @@ New metadata kinds do not create endpoints or client-side federated searches.
 | Released Subject type | Subject UUID plus registered type              | Text, kind, released type/subtype and applicable semantic conditions       | Registered                |
 | Public Collection     | Existing Collection UUID                       | Text, kind, and `collectionDirectory` when the ready adapter advertises it | Default owner adapter     |
 | Public review         | Existing thread UUID plus review discriminator | Text and kind; ordinary discussions are outside this slice                 | Default owner adapter     |
-| Space                 | Space UUID, with its carried Realm as context  | Text and kind; the Realm does not create another hit                       | Default owner adapter     |
+| Realm                 | Realm UUID                                     | Text and kind                                                              | Default owner adapter     |
+| Public template       | Template UUID with kind `template`               | Text over the selected title, description and tags, plus exact kind         | Default owner adapter     |
 | Account               | Account UUID                                   | Text and kind                                                              | Registered                |
 
-The default registry adds Collection, review and Space only when each native current-reader adapter is ready. Its
+The default registry adds Collection, review, Realm and template only when each native current-reader adapter is ready. Its
 kind directory, population filter and cursor digest use that same ready set. The strict document codec keeps native
-Commerce/Content identities separate from the closed public Library/Content/Community result keys. Collection cards
-are projected only after current source and disclosure checks; review opening text and Space destination/context are
+Commerce/Content identities separate from the closed public Library/Content/Community/Templates result keys. Collection cards
+are projected only after current source and disclosure checks; review opening text and Realm destination/context are
 read from current owner summaries. Private membership, curator predicates, private producer fields and inaccessible
 parent text cannot affect matching, exclusion, ranking or displayed summaries.
+
+A template candidate has one identity across editions. Its public key is `templates / template`. Search reads
+the selected published revision again before returning its title, description, tags, language and board or document
+kind. Only live, public personal templates with an active, unfenced owner qualify. A missing or superseded edition,
+a withdrawn selection, a private or Realm selection, or a disabled platform or template kind removes the hit. A
+saved draft cannot change the indexed text of an earlier published edition. Search never loads the definition,
+subject bindings, creator identity, participation or edit state into the result. The destination resolves the current
+edition independently.
 
 The first page of an exact Book query on a published Book view admits the view's metadata owners before capture.
 It observes other metadata owners while the native reader captures and ranks the page. Their current omission
 states and order still enter the response and the registry digest carried by both cursor types. A request with a
 cursor checks the full current registry before using its retained observation. Within each Book serving group the
-fixed Collection, Review and Space readiness reads can overlap. Search settles the whole group and classifies its
+fixed Collection, Review, Realm and template readiness reads can overlap. Search settles the whole group and classifies its
 results in the declared kind order before using them. A failed observation still refuses the page. Maintenance
 keeps its existing observation schedule.
 
 `kind` applies to every registered kind. `type` and semantic statement predicates apply to Subject kinds only.
 For a kind outside a leaf's declared domain, both truth polarities remain unproved: a Subject-only leaf and its
-`NOT` cannot admit a Collection, review, Space or Account complement. An independently true applicable `OR` branch
+`NOT` cannot admit a Collection, review, Realm, template or Account complement. An independently true applicable `OR` branch
 may still select its kind. Every referenced resource is authorized before execution, even under `NOT` or a true
 `OR` branch. Universal condition evaluation and disclosure rules remain authoritative.
 
@@ -103,9 +112,9 @@ hydrates summaries and finishes disclosure before it publishes a page. Its curso
 request, ready kind directory and observation; counts use only bounded positive current witnesses and never a census.
 
 Commerce exposes `CollectionDiscoverySource` and current public Collection summaries. Community exposes the native
-Space source and current Space summaries, including its current destination and carried Realm. Content exposes
+Realm source and current Realm summaries, including the current destination. Content exposes
 `ContentReviewDiscoverySource`; the default adapter is ready only when the configured native review source covers the
-complete eligible population and current summaries. A Space without a current public address is excluded from the
+complete eligible population and current summaries. A Realm without a current public address is excluded from the
 public result union. Missing or malformed current owner evidence rejects the page instead of producing an empty
 result.
 

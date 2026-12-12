@@ -193,6 +193,7 @@ test('mounted start waits for exact owner confirmation, ignores duplicate clicks
       retry: f.starter.retry,
     });
   }
+  const before = structuredClone(opening.revision.body);
   const host = document.body.appendChild(document.createElement('main'));
   const root = createRoot(host);
   try {
@@ -213,7 +214,7 @@ test('mounted start waits for exact owner confirmation, ignores duplicate clicks
     });
     expect(f.hrefs).toEqual([`/studio?catalogueId=${postId}&ownerAccount=${accountId}&ownerEpoch=9`]);
     expect(opening.visibility).toBe('draft');
-    expect(opening.revision.body).toEqual(fromPlainText('Saved opening', 'blocks'));
+    expect(opening.revision.body).toEqual(before);
   } finally {
     await act(async () => root.unmount());
     host.remove();

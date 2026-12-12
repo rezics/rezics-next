@@ -1,5 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
-import type { Account, CommunityDriver, Fixture } from '../../../../specs/community-driver.ts';
+import { fromPlainText } from '@rezics/document';
+import type { Account, CommunityDriver } from '../../../../specs/community-driver.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { readErasureStatus, resolveRetention } from '../../src/access/erasure.ts';
@@ -16,11 +17,6 @@ const DAY = 86_400_000;
 const QUESTION_ID = '00000000-0000-7000-8000-000000000001';
 const RETENTION_PURPOSE = 'Ban reasons kept for complaints by the banned person, open six months after each ban';
 const key = () => JSON.stringify(crypto.randomUUID());
-const document = (text: string) => ({
-  version: 'rezics-document-v1',
-  profile: 'text',
-  doc: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] },
-});
 
 afterAll(closeCommunityDrivers);
 
@@ -38,10 +34,10 @@ async function native<T>(
   actor: Account,
   method: 'POST' | 'PATCH' | 'PUT',
   path: string,
-  body?: unknown,
+  body: unknown,
+  statuses: readonly number[],
   ifMatch?: string,
-  statuses: readonly number[] = [200, 201, 202, 204],
-): Promise<{ response: Response; value: T | null }> {
+): Promise<T | null> {
   const response = await driver.request({
     actor,
     method,
@@ -51,67 +47,19 @@ async function native<T>(
     ...(ifMatch === undefined ? {} : { ifMatch: JSON.stringify(ifMatch) }),
   });
   expect(statuses, await response.clone().text()).toContain(response.status);
-  return { response, value: response.status === 204 ? null : ((await response.json()) as T) };
+  return response.status === 204 ? null : ((await response.json()) as T);
 }
 
 async function createRealm(driver: CommunityDriver, actor: Account, contextId: string, title: string) {
-  const { value } = await native<{ realm: { realmId: string; headRevisionId: string; creator: string } }>(
+  const value = await native<{ realm: { realmId: string; headRevisionId: string } }>(
     driver,
     actor,
     'POST',
     '/v1/realms',
     { title, summary: `${title} summary`, visibility: 'public', contextId },
-    undefined,
     [201],
   );
   return value!.realm;
-}
-
-async function createBoard(driver: CommunityDriver, fixture: Fixture, realmId: string, head: string, actor: Account) {
-  const schemeResponse = await native<{ subject: { id: string } }>(
-    driver,
-    fixture.subjectOwner,
-    'POST',
-    '/v1/subjects',
-    { type: 'skos:ConceptScheme', labels: { en: 'Erasure board scheme' } },
-    undefined,
-    [201],
-  );
-  const schemeId = schemeResponse.value!.subject.id;
-  const conceptResponse = await native<{ subject: { id: string } }>(
-    driver,
-    fixture.subjectOwner,
-    'POST',
-    '/v1/subjects',
-    {
-      type: 'skos:Concept',
-      labels: { en: 'Erasure board' },
-      statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: schemeId } }],
-      },
-    },
-    undefined,
-    [201],
-  );
-  const assigned = await native<{ realm: { headRevisionId: string } }>(
-    driver,
-    actor,
-    'PUT',
-    `/v1/realms/${realmId}/boardScheme`,
-    { schemeId },
-    head,
-    [200],
-  );
-  const created = await native<{ board: { id: string } }>(
-    driver,
-    actor,
-    'POST',
-    `/v1/realms/${realmId}/audiences`,
-    { conceptId: conceptResponse.value!.subject.id, title: 'Erasure notices', visibility: 'published' },
-    undefined,
-    [201],
-  );
-  return { boardId: created.value!.board.id, head: assigned.value!.realm.headRevisionId };
 }
 
 async function drain(driver: CommunityDriver, pool: import('pg').Pool, ids: string[]) {
@@ -150,7 +98,7 @@ test.serial(
     const state = await setup();
     const { driver, fixture, system, account } = state;
 
-    const globalGrant = await native(
+    await native(
       driver,
       fixture.subjectOwner,
       'POST',
@@ -161,14 +109,10 @@ test.serial(
         actions: ['realm:create'],
         valid: '(,)',
       },
-      undefined,
       [201],
     );
-    expect(globalGrant.response.status).toBe(201);
     const editedRealm = await createRealm(driver, account, fixture.contextId, 'Account authored Realm');
     let head = editedRealm.headRevisionId;
-    const board = await createBoard(driver, fixture, editedRealm.realmId, head, account);
-    head = board.head;
     for (const title of ['First erased archive', 'Retained current head']) {
       const update = await native<{ realm: { headRevisionId: string } }>(
         driver,
@@ -176,16 +120,16 @@ test.serial(
         'PATCH',
         `/v1/realms/${editedRealm.realmId}`,
         { title, summary: `${title} summary` },
-        head,
         [200],
+        head,
       );
-      head = update.value!.realm.headRevisionId;
+      head = update!.realm.headRevisionId;
     }
 
     const firstMemberRealm = await createRealm(driver, fixture.owner, fixture.contextId, 'First membership');
     const secondMemberRealm = await createRealm(driver, fixture.owner, fixture.contextId, 'Second membership');
     for (const realmId of [firstMemberRealm.realmId, secondMemberRealm.realmId]) {
-      await native(driver, account, 'POST', `/v1/realms/${realmId}/membership`, undefined, undefined, [202, 204]);
+      await native(driver, account, 'POST', `/v1/realms/${realmId}/membership`, undefined, [202, 204]);
     }
 
     const targetIds = new Set<string>([fixture.subject.id]);
@@ -198,10 +142,9 @@ test.serial(
         'POST',
         '/v1/subjects',
         { type: 'schema:Book', labels: { en: `Erasure vote target ${serial++}` } },
-        undefined,
         [201],
       );
-      const subjectId = created.value!.subject.id;
+      const subjectId = created!.subject.id;
       const partition = partitionOf(routeOf(subjectId)!);
       if (!targetPartitions.has(partition)) {
         targetPartitions.add(partition);
@@ -216,35 +159,34 @@ test.serial(
         'PUT',
         `/v1/subjects/${subjectId}/ratings/${QUESTION_ID}/vote`,
         { units: 10 },
-        undefined,
         [200],
       );
     }
 
-    const threadCreated = await native<{ thread: { id: string; firstPost: { id: string } } }>(
+    const threadCreated = await native<{ thread: { id: string; placeId: string; firstPost: { id: string } } }>(
       driver,
       account,
       'POST',
       '/v1/threads',
       {
         title: 'Notice recipient thread',
-        body: document('The account should receive a reply notice.'),
+        body: fromPlainText('The account should receive a reply notice.'),
         licence: 'MIT',
         subjectIds: [],
-        boardId: board.boardId,
+        placeId: editedRealm.realmId,
+        kind: 'discussion',
         visibility: 'published',
       },
-      undefined,
       [201],
     );
-    const thread = threadCreated.value!.thread;
+    const thread = threadCreated!.thread;
+    expect(thread.placeId).toBe(editedRealm.realmId);
     await native(
       driver,
       fixture.owner,
       'POST',
       `/v1/threads/${thread.id}/posts`,
-      { body: document('A reply to the erased account.'), licence: 'MIT', parentId: thread.firstPost.id },
-      undefined,
+      { body: fromPlainText('A reply to the erased account.'), licence: 'MIT', parentId: thread.firstPost.id },
       [201],
     );
     await driver.settle();
@@ -253,9 +195,14 @@ test.serial(
       [routeOf(account.id), account.id],
     );
     expect(noticeResult.rows.length).toBeGreaterThan(0);
-    await native(driver, account, 'POST', `/v1/accounts/${account.id}/notifications:markSeen`, {
-      through: noticeResult.rows.at(-1)!.notice_id,
-    });
+    await native(
+      driver,
+      account,
+      'POST',
+      `/v1/accounts/${account.id}/notifications:markSeen`,
+      { through: noticeResult.rows.at(-1)!.notice_id },
+      [204],
+    );
 
     await drain(driver, system.database.pool, [
       editedRealm.realmId,

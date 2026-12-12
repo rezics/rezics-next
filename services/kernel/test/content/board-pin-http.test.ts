@@ -2,12 +2,15 @@ import { createNativeContentSystemWithWriteRateOverrides, type NativeContentSyst
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { installRealmMember, provisionNativeDiscussionPlace } from './support/native-board-host.ts';
+import { discussionThreadsPath, replayDiscussionEvents } from './support/discussion-place-seed.ts';
+import { seedGovernanceAuthority } from './support/disclosure-fixtures.ts';
 import type { ContentCredential } from './support/system.ts';
 
 type Thread = { id: string; firstPost: { id: string } };
-type Board = { id: string };
+type Page = { placeId: string; pinnedThreads: Thread[]; threads: Thread[]; next: string | null };
 let system: NativeContentSystem;
 const owner = () => system.actors.author;
 const member = () => system.actors.other;
@@ -23,7 +26,6 @@ async function request(
   path: string,
   body?: unknown,
   key = crypto.randomUUID(),
-  ifMatch?: string,
 ) {
   return system.kernel.handle(
     new Request(`https://content.test${path}`, {
@@ -32,88 +34,29 @@ async function request(
         authorization: `Bearer ${actor.bearer}`,
         ...(method === 'GET' ? {} : { 'idempotency-key': JSON.stringify(key) }),
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(ifMatch === undefined ? {} : { 'if-match': JSON.stringify(ifMatch) }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     }),
   );
 }
 
-async function json<T>(
-  actor: ContentCredential,
-  method: string,
-  path: string,
-  body?: unknown,
-  ifMatch?: string,
-): Promise<T> {
-  const response = await request(actor, method, path, body, crypto.randomUUID(), ifMatch);
+async function json<T>(actor: ContentCredential, method: string, path: string, body?: unknown): Promise<T> {
+  const response = await request(actor, method, path, body);
   if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${await response.text()}`);
   return response.json() as Promise<T>;
 }
 
-async function createBoard(): Promise<{ board: Board; realmId: string }> {
-  const author = owner();
-  const { realm } = await json<{ realm: { realmId: string; headRevisionId: string } }>(author, 'POST', '/v1/realms', {
-
-    title: 'Pinned Realm',
-    visibility: 'protected',
-    contextId: GLOBAL_CONTEXT,
-    votes: { upvote: 1, downvote: -1 },
-  });
-  const { subject: scheme } = await json<{ subject: { id: string } }>(author, 'POST', '/v1/subjects', {
-    type: 'skos:ConceptScheme',
-    labels: { en: 'Pin scheme' },
-  });
-  const { subject: concept } = await json<{ subject: { id: string } }>(author, 'POST', '/v1/subjects', {
-    type: 'skos:Concept',
-    labels: { en: 'Pin board' },
-    statements: {
-      'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-    },
-  });
-  await json(author, 'PUT', `/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, realm.headRevisionId);
-  const { board } = await json<{ board: Board }>(author, 'POST', `/v1/realms/${realm.realmId}/audiences`, {
-    conceptId: concept.id,
-    title: 'Pinned discussion',
-    visibility: 'protected',
-  });
-  // Native board ownership supplies read access but no Realm curation authority.
-  await system.database.pool.query(
-    `INSERT INTO access.resource_role_grant(route,resource_id,subject_id,subject_role,grant_role,valid,transaction_id)
-     VALUES ($1,$2,$3,'','content.board.owner','(,)',$4)`,
-    [routeOf(board.id), board.id, member().actor.accountId, crypto.randomUUID()],
-  );
-  await system.database.pool.query(
-    `INSERT INTO community.realm_member (route, realm_id, account_id, role, valid, reservation_id, transaction_id)
-     VALUES ($1, $2, $3, 'member', tstzrange($4, NULL, '[)'), $5, $6)`,
-    [
-      routeOf(realm.realmId)!,
-      realm.realmId,
-      member().actor.accountId,
-      new Date(Date.now() - 60_000),
-      crypto.randomUUID(),
-      crypto.randomUUID(),
-    ],
-  );
-  await json(author, 'POST', '/v1/roleGrants', {
-    resource: { route: routeOf(realm.realmId), id: realm.realmId },
-    subject: { kind: 'account', id: member().actor.accountId },
-    role: 'community.realm.member',
+async function grantRole(
+  realmId: string,
+  actor: ContentCredential,
+  role: 'community.realm.member' | 'community.realm.moderator',
+) {
+  await json(owner(), 'POST', '/v1/roleGrants', {
+    resource: { route: routeOf(realmId), id: realmId },
+    subject: { kind: 'account', id: actor.actor.accountId },
+    role,
     valid: '(,)',
   });
-  return { board, realmId: realm.realmId };
-}
-
-async function createThread(boardId: string, title: string): Promise<Thread> {
-  const { thread } = await json<{ thread: Thread }>(owner(), 'POST', '/v1/threads', {
-    boardId,
-    title,
-    body: fromPlainText(title),
-    licence: 'MIT',
-    subjectIds: [],
-    visibility: 'published',
-  });
-  return thread;
 }
 
 beforeAll(async () => {
@@ -129,72 +72,73 @@ afterAll(async () => {
 });
 
 test.serial(
-  'pins are ordered, bounded, current-authorized and separate from sparse board continuation',
+  'Realm pins are ordered, bounded, current-authorized and separate from sparse discussion continuation',
   async () => {
-    const { board, realmId } = await createBoard();
+    const pool = system.database.pool;
+    const place = await provisionNativeDiscussionPlace(system.kernel, pool, owner(), {
+      label: 'Pinned discussions',
+      realmVisibility: 'protected',
+    });
+    const { realmId, policyId } = place;
+    // Owning a discussion policy and reading the Realm do not confer Realm curation authority.
+    await pool.query(
+      `INSERT INTO access.resource_role_grant(route,resource_id,subject_id,subject_role,grant_role,valid,transaction_id)
+       VALUES ($1,$2,$3,'','content.board.owner','(,)',$4)`,
+      [routeOf(policyId), policyId, member().actor.accountId, crypto.randomUUID()],
+    );
+    await installRealmMember(pool, realmId, member().actor.accountId);
+    await grantRole(realmId, member(), 'community.realm.member');
     const threads: Thread[] = [];
-    for (let index = 0; index < 8; index++) threads.push(await createThread(board.id, `Pin candidate ${index}`));
-    expect((await json<{ threads: Thread[] }>(member(), 'GET', `/v1/audiences/${board.id}/threads`)).threads).toHaveLength(
-      8,
-    );
-
-    const memberAttempt = await request(member(), 'POST', `/v1/audiences/${board.id}/threads/${threads[0]!.id}/pin`, {
-      pinned: true,
-    });
-    expect(memberAttempt.status).toBe(403);
-    await json(owner(), 'POST', '/v1/roleGrants', {
-      resource: { route: routeOf(realmId), id: realmId },
-      subject: { kind: 'account', id: member().actor.accountId },
-      role: 'community.realm.moderator',
-      valid: '(,)',
-    });
-    await json(owner(), 'POST', '/v1/roleGrants', {
-      resource: { route: routeOf(realmId), id: realmId },
-      subject: { kind: 'account', id: moderator().actor.accountId },
-      role: 'community.realm.moderator',
-      valid: '(,)',
-    });
-
-    const firstKey = crypto.randomUUID();
-    for (const index of [0, 1, 2, 4]) {
-      const result = await request(
-        member(),
-        'POST',
-        `/v1/audiences/${board.id}/threads/${threads[index]!.id}/pin`,
-        {
-          pinned: true,
-        },
-        index === 0 ? firstKey : crypto.randomUUID(),
-      );
-      expect(result.status).toBe(200);
+    for (let index = 0; index < 8; index++) {
+      const title = `Pin candidate ${index}`;
+      const { thread } = await json<{ thread: Thread }>(owner(), 'POST', '/v1/threads', {
+        placeId: realmId,
+        kind: 'discussion',
+        title,
+        body: fromPlainText(title),
+        licence: 'MIT',
+        visibility: 'published',
+      });
+      threads.push(thread);
     }
-    // Competing commands for the last slot serialize on the native board row.
-    const attempts = await Promise.all(
-      [6, 7].map((index) =>
-        request(member(), 'POST', `/v1/audiences/${board.id}/threads/${threads[index]!.id}/pin`, { pinned: true }),
-      ),
-    );
+    // The isolated host has no projection worker. Drain each source partition before pinning.
+    const sources = new Map(threads.map(({ id }) => [partitionOf(routeOf(id)!), routeOf(id)!] as const));
+    for (const route of sources.values()) await replayDiscussionEvents(pool, route);
+    const list = discussionThreadsPath(place);
+    const visible = await json<Page>(member(), 'GET', list);
+    expect(visible.placeId).toBe(realmId);
+    expect(visible.threads).toHaveLength(8);
+    const path = ({ id }: Thread) => `/v1/publication-places/${realmId}/pins/${id}?kind=discussion`;
+    const change = (thread: Thread, pinned: boolean, key = crypto.randomUUID()) =>
+      request(member(), 'PUT', path(thread), { pinned }, key);
+    const pin = (thread: Thread, pinned: boolean) =>
+      json<{ pinPosition: number | null }>(member(), 'PUT', path(thread), { pinned });
+    expect((await change(threads[0]!, true)).status).toBe(403);
+    for (const actor of [member(), moderator()]) await grantRole(realmId, actor, 'community.realm.moderator');
+
+    const replayKey = crypto.randomUUID();
+    const replayTarget = threads[1]!;
+    for (const index of [0, 1, 2, 4]) {
+      const thread = threads[index]!;
+      expect((await change(thread, true, thread === replayTarget ? replayKey : undefined)).status).toBe(200);
+    }
+    // Competing commands for the last slot serialize on the publication policy.
+    const attempts = await Promise.all([6, 7].map((index) => change(threads[index]!, true)));
     expect(attempts.map((response) => response.status).sort()).toEqual([200, 409]);
     const fifth = threads[attempts[0]!.ok ? 6 : 7]!;
     const ordinary = [threads[3]!, threads[5]!, threads[attempts[0]!.ok ? 7 : 6]!];
-    const existing = await json<{ pinPosition: number }>(
-      member(),
-      'POST',
-      `/v1/audiences/${board.id}/threads/${threads[0]!.id}/pin`,
-      { pinned: true },
-    );
-    expect(existing.pinPosition).toBe(5);
-    await json(member(), 'POST', `/v1/audiences/${board.id}/threads/${threads[2]!.id}/pin`, { pinned: false });
-    await json(member(), 'POST', `/v1/audiences/${board.id}/threads/${threads[2]!.id}/pin`, { pinned: true });
+    expect((await pin(threads[0]!, true)).pinPosition).toBe(5);
+    await pin(threads[2]!, false);
+    await pin(threads[2]!, true);
     const pinned = [threads[2]!.id, fifth.id, threads[4]!.id, threads[1]!.id, threads[0]!.id];
-    type Page = { pinnedThreads: Thread[]; threads: Thread[]; next: string | null };
-    const page = (sort: string, cursor?: string | null) =>
-      json<Page>(
-        member(),
-        'GET',
-        `/v1/audiences/${board.id}/threads?limit=1&sort=${sort}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
-      );
-    let retainedCursor = '';
+    const pagePath = (sort: string, cursor?: string | null) =>
+      discussionThreadsPath(place, { limit: '1', sort, ...(cursor ? { cursor } : {}) });
+    const page = (sort: string, cursor?: string | null) => json<Page>(member(), 'GET', pagePath(sort, cursor));
+    const stale = async (path: string) => {
+      const response = await request(member(), 'GET', path);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ code: 'invalid_cursor' });
+    };
     for (const sort of ['newest', 'oldest', 'active', 'hot']) {
       const first = await page(sort);
       expect(first.pinnedThreads.map(({ id }) => id)).toEqual(pinned);
@@ -212,26 +156,18 @@ test.serial(
         cursor = result.next;
       }
       expect(seen).toEqual(new Set(ordinary.map(({ id }) => id)));
-      const stalePath = `/v1/audiences/${board.id}/threads?limit=1&sort=${sort}&cursor=${encodeURIComponent(first.next!)}`;
-      // True no-ops, with fresh receipt keys, preserve the native observation.
-      await json(member(), 'POST', `/v1/audiences/${board.id}/threads/${threads[0]!.id}/pin`, { pinned: true });
-      await json(member(), 'POST', `/v1/audiences/${board.id}/threads/${ordinary[0]!.id}/pin`, { pinned: false });
-      expect((await request(member(), 'GET', stalePath)).status).toBe(200);
-      await json(member(), 'POST', `/v1/audiences/${board.id}/threads/${threads[2]!.id}/pin`, { pinned: false });
-      expect((await request(member(), 'GET', stalePath)).status).toBe(400);
+      const previous = pagePath(sort, first.next);
+      // Fresh keys and unchanged desired state keep the original cursor valid.
+      await pin(threads[0]!, true);
+      await pin(ordinary[0]!, false);
+      expect((await request(member(), 'GET', previous)).status).toBe(200);
+      await pin(threads[2]!, false);
+      await stale(previous);
       const unpinned = await page(sort);
-      await json(member(), 'POST', `/v1/audiences/${board.id}/threads/${threads[2]!.id}/pin`, { pinned: true });
-      expect((await request(member(), 'GET', stalePath)).status).toBe(400); // ABA is stale too.
-      expect(
-        (
-          await request(
-            member(),
-            'GET',
-            `/v1/audiences/${board.id}/threads?sort=${sort}&cursor=${encodeURIComponent(unpinned.next!)}`,
-          )
-        ).status,
-      ).toBe(400);
-      retainedCursor = (await page('newest')).next!;
+      expect(unpinned.next).toBeString();
+      await pin(threads[2]!, true);
+      await stale(previous);
+      await stale(pagePath(sort, unpinned.next));
     }
 
     // Hold an actual native read after it observed the cohort, then mutate
@@ -256,7 +192,7 @@ test.serial(
         },
       };
     };
-    const racingRead = request(member(), 'GET', `/v1/audiences/${board.id}/threads?limit=1`);
+    const racingRead = request(member(), 'GET', pagePath('newest'));
     try {
       await Promise.race([
         entered.promise,
@@ -264,22 +200,23 @@ test.serial(
           throw new Error('Read missed cohort barrier');
         }),
       ]);
-      await json(member(), 'POST', `/v1/audiences/${board.id}/threads/${threads[2]!.id}/pin`, { pinned: false });
+      await pin(threads[2]!, false);
     } finally {
       released.resolve();
       system.access.prepareReadDecisions = prepare;
     }
     expect((await racingRead).status).toBe(400);
-    await json(member(), 'POST', `/v1/audiences/${board.id}/threads/${threads[2]!.id}/pin`, { pinned: true });
-    retainedCursor = (await page('newest')).next!;
+    await pin(threads[2]!, true);
+    const retainedCursor = (await page('newest')).next;
+    expect(retainedCursor).toBeString();
 
     // Inert native projection references force a sparse page to exhaust its entire
     // raw window; the real ordinary candidates are beyond that first 200-row batch.
-    const ghosts = Array.from({ length: 205 }, () => newId(routeOf(board.id)!));
+    const ghosts = Array.from({ length: 205 }, () => newId(routeOf(policyId)!));
     await system.database.pool.query(
-      `INSERT INTO content.board_thread (route, board_id, thread_id, created_at, source_epoch, source_position)
+      `INSERT INTO content.publication_policy_thread (route, board_id, thread_id, created_at, source_epoch, source_position)
      SELECT $1, $2, id, '2099-01-01'::timestamptz, 1, 1 FROM unnest($3::uuid[]) AS id`,
-      [routeOf(board.id), board.id, ghosts],
+      [routeOf(policyId), policyId, ghosts],
     );
     const sparse = await page('newest');
     expect(sparse.threads).toEqual([]);
@@ -296,11 +233,8 @@ test.serial(
       reason: 'Hide pinned thread',
     });
     expect(hiddenDown.status).toBe(200);
-    const hiddenPin = await request(member(), 'POST', `/v1/audiences/${board.id}/threads/${hidden.id}/pin`, {
-      pinned: true,
-    });
-    expect(hiddenPin.status).toBe(404);
-    const afterHide = await json<{ pinnedThreads: Thread[] }>(member(), 'GET', `/v1/audiences/${board.id}/threads`);
+    expect((await change(hidden, true)).status).toBe(404);
+    const afterHide = await json<Page>(member(), 'GET', list);
     expect(afterHide.pinnedThreads.map(({ id }) => id)).toEqual(pinned.filter((id) => id !== hidden.id));
 
     // Realm bans require the fixture's curation role to be withdrawn first.
@@ -309,24 +243,17 @@ test.serial(
        WHERE route = $1 AND resource_id = $2 AND subject_id = $3 AND grant_role = 'community.realm.moderator'`,
       [routeOf(realmId), realmId, member().actor.accountId],
     );
+    expect((await change(replayTarget, true, replayKey)).status).toBe(403);
+    // An independent moderation grant cannot bypass a protected Realm read ban.
+    await seedGovernanceAuthority(pool, routeOf(realmId)!, realmId, member().actor.accountId, ['moderation:takedown']);
+    expect((await change(replayTarget, true, replayKey)).status).toBe(200);
     await json(moderator(), 'PUT', `/v1/realms/${realmId}/bans/${member().actor.accountId}`, {
       reason: 'Revoked moderator',
     });
-    const replay = await request(
-      member(),
-      'POST',
-      `/v1/audiences/${board.id}/threads/${threads[0]!.id}/pin`,
-      {
-        pinned: true,
-      },
-      firstKey,
-    );
+    const replay = await change(replayTarget, true, replayKey);
     expect(replay.status).toBe(404);
-    const concealedRealm = await request(
-      member(),
-      'GET',
-      `/v1/audiences/${board.id}/threads?cursor=${encodeURIComponent(retainedCursor)}`,
-    );
+    expect(await replay.text()).not.toContain(replayTarget.id);
+    const concealedRealm = await request(member(), 'GET', pagePath('newest', retainedCursor));
     expect(concealedRealm.status).toBe(404);
     const concealedBody = await concealedRealm.text();
     for (const id of pinned) expect(concealedBody).not.toContain(id);

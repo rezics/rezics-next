@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement as h, type ReactNode } from 'react';
 import type { Release } from '@rezics/definitions';
 import type { SubjectRead } from '@rezics/client';
@@ -222,8 +221,7 @@ test('Person biography groups bind admitted multilingual documents, occupations 
 });
 
 test('labelled People groups show admitted occupations, unreleased fields and return to the original profile', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en/subjects/person/mira' });
   const keys = [
     'window',

@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { DynamicMembersResult } from '../src/library/collection-load';
 import type { DynamicCollectionPage as Page } from '../src/library/dynamic-collection';
@@ -9,9 +8,7 @@ import { m } from '../src/paraglide/messages.js';
 
 // UNRUN: actual page and shared feedback/member components; native, browser and Storybook
 // acceptance remain controller obligations. No fixture replaces the reader's authority boundary.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/collections/original' });
 const restoreDomGlobals = installReactGlobals(window, {
   location: window.location,
@@ -28,6 +25,7 @@ const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
+const { LibraryApplicationBoundary } = await import('../src/session/library-application');
 const { DynamicCollectionPage } = await import('../src/library/dynamic-collection-page');
 const { libraryNavigationQuery } = await import('../src/library/pins-read');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
@@ -93,12 +91,14 @@ async function mount(locale: Parameters<typeof setLocale>[0] = 'en') {
         root.render(
           <QueryClientProvider client={client}>
             <RouterContextProvider router={router}>
-              <DynamicCollectionPage
-                page={data}
-                {...(search ? { search } : {})}
-                {...(reader ? { readMembers: reader } : !data.preparing ? { readMembers: read } : {})}
-                {...options}
-              />
+              <LibraryApplicationBoundary>
+                <DynamicCollectionPage
+                  page={data}
+                  {...(search ? { search } : {})}
+                  {...(reader ? { readMembers: reader } : !data.preparing ? { readMembers: read } : {})}
+                  {...options}
+                />
+              </LibraryApplicationBoundary>
             </RouterContextProvider>
           </QueryClientProvider>,
         );

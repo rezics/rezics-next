@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import { createKernelClient } from '@rezics/client';
 import type { SessionEnv } from '../src/session/client';
@@ -9,9 +8,7 @@ import { performanceAmbientTree } from './performance-ambient';
 test('Unavailable shelf items keep bounded usable management actions', async () => {
   // Keep the real page, menu, session/exposure queries, form parser and command transport.
   // Only the session store and HTTP responses stand in for native services.
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library', width: 1280, height: 900 });
   const restoreDomGlobals = installReactGlobals(window, {
     requestAnimationFrame: window.requestAnimationFrame.bind(window),

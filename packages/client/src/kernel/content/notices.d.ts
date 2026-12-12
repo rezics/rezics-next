@@ -47,6 +47,7 @@ export declare function finalizeGeoNotice(pool: Pool, { readable, ...notice }: P
 }, deadline: number, guard: RecipientNoticeGuard, clock?: KernelClock): Promise<void>;
 /** Delete one index-seek page of expired notices. The cutoff is exclusive. */
 export declare function deleteExpiredNoticesPage(pool: Pool, route: number, cutoff: Date): Promise<number>;
+export declare function lockReportNoticeRecipient(client: QueryClient, recipientId: string): Promise<void>;
 /** Delete one recipient-index page for the account being erased. */
 export declare function deleteAccountNoticePage(pool: Pool, accountId: string): Promise<number>;
 /** Remove the account's single inbox position marker after its notices are deleted. */

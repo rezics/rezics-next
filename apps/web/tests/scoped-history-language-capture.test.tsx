@@ -1,15 +1,12 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, type ReactNode } from 'react';
 import type { RecentEntry, RecentHistory } from '../src/search/recent-history';
 import type { SearchScope } from '../src/search/header-search/types';
 import type { HeaderSuggestionLoader } from '../src/search/header-search/suggestions';
 import type { SuggestionResult } from '../src/search/suggestions';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 
 const globalFields: readonly [string, string][] = [
   ['type', 'schema:Book'],

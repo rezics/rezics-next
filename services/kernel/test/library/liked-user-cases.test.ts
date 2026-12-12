@@ -6,7 +6,6 @@ import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
 import {
   createReleasedDiscoveryFixture,
   discoveryKey,
-  discoveryStatement,
   type DiscoveryPersona,
   type ReleasedDiscoveryFixture,
 } from '../support/released-discovery.ts';
@@ -336,31 +335,6 @@ test('thread and post like or love reactions referencing a subject do not qualif
   );
   status(realm, 201, 'Native fixture prerequisite: real Realm creation');
   const realmId = (realm.body.realm as { realmId: string }).realmId;
-  const scheme = await fixture.createSubject('skos:ConceptScheme', 'Reaction control board scheme');
-  const concept = await fixture.createSubject('skos:Concept', 'Reaction control board');
-  await fixture.adopt(concept, discoveryStatement('skos:inScheme', scheme.id));
-  const etag = realm.headers.get('etag');
-  expect(typeof etag).toBe('string');
-  const selected = await fixture.request(
-    'alice',
-    'PUT',
-    `/v1/realms/${realmId}/boardScheme`,
-    { schemeId: scheme.id },
-    { ...discoveryKey(), 'If-Match': etag! },
-  );
-  status(selected, 200, 'Native fixture prerequisite: real board scheme selection');
-  const board = await fixture.request(
-    'alice',
-    'POST',
-    `/v1/realms/${realmId}/audiences`,
-    {
-      conceptId: concept.id,
-      title: 'Reaction controls',
-      visibility: 'published',
-    },
-    discoveryKey(),
-  );
-  status(board, 201, 'Native fixture prerequisite: real board creation');
   const created = await fixture.request(
     'alice',
     'POST',
@@ -369,8 +343,9 @@ test('thread and post like or love reactions referencing a subject do not qualif
       title: 'Discussion about a subject',
       body: fromPlainText('A thread reaction is not a subject reaction.'),
       licence: 'CC-BY-4.0',
-      subjectIds: [subject.id],
-      boardId: (board.body.board as { id: string }).id,
+      placeId: realmId,
+      kind: 'discussion',
+      subjectId: subject.id,
       visibility: 'published',
     },
     discoveryKey(),
@@ -380,6 +355,12 @@ test('thread and post like or love reactions referencing a subject do not qualif
     id: string;
     firstPost: { id: string };
   };
+  expect(thread).toMatchObject({
+    placeId: realmId,
+    kind: 'discussion',
+    subjectIds: [subject.id],
+    firstPost: { subjectIds: [subject.id] },
+  });
   await react('alice', `/v1/threads/${thread.id}/reaction`, 'like');
   await react('alice', `/v1/posts/${thread.firstPost.id}/reaction`, 'love');
   await exactMembers([]);

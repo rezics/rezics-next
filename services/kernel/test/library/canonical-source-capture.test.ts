@@ -4,7 +4,13 @@ import { runOperationalTransaction } from '../../src/command/operational.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { builtinCollectionId } from '../../src/library/builtin-identity.ts';
 import { canonicalSourceCallAllowance } from '../../src/library/canonical-source-bounds.ts';
-import { advanceCanonicalSourceCapture } from '../../src/library/canonical-source-store.ts';
+import {
+  advanceCanonicalSourceCapture,
+  beginCanonicalSourceRepair,
+  observeCanonicalSource,
+  repairCanonicalSourceStep,
+} from '../../src/library/canonical-source-store.ts';
+import { librarySemanticObservations } from '../../src/library/semantic-observation.ts';
 import { createCollectionPublications } from '../../src/library/collection-publication.ts';
 import {
   createNativeLibrarySourceCustody,
@@ -301,3 +307,49 @@ test('completed native capture admits an explicit empty publication through the 
   }).publishSelected(actor, collectionId, { revision: 1, subjectIds: [] }, randomUUID());
   expect(result.value.publication).toMatchObject({ state: 'complete', itemCount: 0 });
 }, 30_000);
+
+test('a competing repair adopts the committed page without overwriting it or claiming progress', async () => {
+  const id = await saved();
+  await f.entry(await f.subject('Concurrent repair second source'));
+  await f.prepareSource(id);
+  const pool = f.database.pool;
+  const call = (rawKeys = 100) => ({
+    route: routeOf(id)!,
+    collectionId: id,
+    deadline: Date.now() + 30_000,
+    allowance: { reservationId: randomUUID(), ...canonicalSourceCallAllowance(), rawKeys },
+  });
+  const admitted = await observeCanonicalSource(pool, call());
+  if (admitted.state !== 'admitted') throw new Error(admitted.reason);
+  const { basis } = admitted;
+  const started = await beginCanonicalSourceRepair(pool, { ...call(), basis });
+  if (started.state !== 'working') throw new Error(started.reason);
+  const page = { basis, repair: started.repair };
+  const native = librarySemanticObservations();
+  let committed: string | undefined;
+  const follower = await repairCanonicalSourceStep(pool, {
+    ...call(1),
+    ...page,
+    semanticObservations: {
+      ...native,
+      canonical: {
+        ...native.canonical,
+        async readMappings(client, originals) {
+          const mappings = await native.canonical.readMappings(client, originals);
+          const winner = await repairCanonicalSourceStep(pool, { ...call(1), ...page });
+          if (winner.state !== 'working') throw new Error('Expected a committed first page');
+          committed = winner.repair.after?.factId;
+          return mappings;
+        },
+      },
+    },
+  });
+  expect(committed).toBeDefined();
+  expect(follower).toMatchObject({ state: 'working', repair: { after: { factId: committed } }, examined: [] });
+  expect(follower.work.candidateKeys).toBe(1);
+  const resumed = await beginCanonicalSourceRepair(pool, { ...call(), basis });
+  expect(resumed).toMatchObject({ state: 'working', repair: { after: { factId: committed } } });
+  await f.entry(await f.subject('Concurrent repair changed owner facts'));
+  const invalidated = await repairCanonicalSourceStep(pool, { ...call(1), ...page });
+  expect(invalidated.state).toBe('basis_changed');
+}, 120_000);

@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { dirname } from 'node:path';
 import { act, createElement, useState, type ReactElement, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { MineFollowingRead } from '../src/library/mine-following-actions';
@@ -97,9 +96,7 @@ afterAll(() => mock.restore());
 
 // Server readers import UI summaries before the mounted cases install their windows.
 // Initialize browser feature detection before loading those shared modules.
-const { Window: BootstrapWindow } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window: BootstrapWindow } = await import('happy-dom');
 const bootstrap = new BootstrapWindow({ url: origin });
 const bootstrapGlobals = { window: bootstrap, document: bootstrap.document, navigator: bootstrap.navigator };
 const bootstrapPrevious = new Map(
@@ -311,9 +308,7 @@ const loaded = (
 });
 
 test('the mounted default Following composition retires viewer, cursor and row lifetimes while current native removal remains usable', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `${origin}/en/library/following`, width: 1280, height: 900 });
   window.document.documentElement.lang = 'en';
   const restoreDomGlobals = installLayoutGlobals(window, {
@@ -667,9 +662,7 @@ test('the actual Following reset envelope preserves the originating prepared vie
 });
 
 test('Following recovery stays page-local through terminal pages, last-row removal, stale reset and origin retirement', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `${origin}/en/library/following`, width: 1280, height: 900 });
   window.document.documentElement.lang = 'en';
   const restoreDomGlobals = installLayoutGlobals(window, {

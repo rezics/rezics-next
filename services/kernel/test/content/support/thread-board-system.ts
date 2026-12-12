@@ -8,20 +8,24 @@ import { createAuthorItemEffect } from '../../../src/content/author-item-index.t
 import { createSubjectThreadEffect } from '../../../src/content/subject-thread-index.ts';
 import { readBatch, type CloudEvent } from '../../../src/events/log.ts';
 import { partitionOf, routeOf } from '../../../src/route/route.ts';
-import { GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
+import {
+  grantResource,
+  installRealmMember,
+  provisionNativeDiscussionPlace,
+  type NativeDiscussionPlace as Place,
+} from './native-board-host.ts';
 import { configureTestReceiptKeys, testReceiptKeys } from '../../support/receipt-keys.ts';
 import { TEST_REQUEST_DEADLINE_MS } from '../../support/test-kernel.ts';
 import { createWorkClient } from '../../../src/work/client.ts';
-import { seedGovernanceAuthority } from './disclosure-fixtures.ts';
 import { governance, highRates, openUserCasesSystem } from './user-cases-fixtures.ts';
 
 export type Reader = { id: string; bearer: string } | null;
 export type Thread = { id: string; route: number; firstPost: Post };
 export type Post = { id: string; threadId: string; revisionId: string; body: unknown; licence: string };
-export type Board = { id: string; route: number; visibility: 'published' | 'protected' };
+
 type Hold = { enter(): void; released: Promise<void> };
 
-/** Native HTTP creation and projection for the Thread/Board contract, independent of Realm setup. */
+/** Native Realm, discussion and projection commands with connection-free disclosure barriers. */
 export async function openThreadBoardSystem() {
   const system = await openUserCasesSystem();
   let workClient: Awaited<ReturnType<typeof createWorkClient>> | undefined;
@@ -92,12 +96,13 @@ export async function openThreadBoardSystem() {
       if (!response.ok) throw new Error(`Thread/Board ${method} ${path}: ${response.status} ${await response.text()}`);
       return response.json() as Promise<T>;
     }
-    const resource = (id: string) => ({ route: routeOf(id)!, id });
-    async function grant(id: string, actor: Exclude<Reader, null>, actions: string[]) {
-      await seedGovernanceAuthority(pool, routeOf(id)!, id, moderator.id, ['access:grant', ...actions]);
-      const tuple = { resource: resource(id), subject: { kind: 'account', id: actor.id }, actions, valid: '(,)' };
-      await command('POST', '/v1/grants', tuple);
-      return tuple;
+    function readGrant(realmId: string, id: string) {
+      return {
+        resource: grantResource(realmId),
+        subject: { kind: 'account', id },
+        actions: ['realm:read'],
+        valid: '(,)',
+      };
     }
     const { digest } = await command<{ digest: string }>('POST', '/v1/definitions/releases', {
       release: bundledRelease,
@@ -107,30 +112,24 @@ export async function openThreadBoardSystem() {
       type: 'schema:Book',
       labels: { en: 'Controlled Thread/Board subject' },
     });
-    const readGrants = new Map<string, Awaited<ReturnType<typeof grant>>>();
-    async function board(visibility: Board['visibility'] = 'published') {
-      const { subject: concept } = await command<{ subject: { id: string } }>('POST', '/v1/subjects', {
-        type: 'skos:Concept',
-        labels: { en: 'Controlled discussion concept' },
+    async function place(realmVisibility: 'public' | 'protected' = 'public') {
+      const place = await provisionNativeDiscussionPlace(app, pool, moderator, {
+        label: 'Controlled discussion',
+        realmVisibility,
       });
-      await seedGovernanceAuthority(pool, 0, GLOBAL_CONTEXT, moderator.id, ['board:create']);
-      const { board } = await command<{ board: Board }>('POST', '/v1/audiences', {
-        conceptId: concept.id,
-        title: 'Controlled discussion Board',
-        purpose: 'discussion',
-        visibility,
-      });
-      await grant(board.id, author, ['board:read', 'thread:create']);
-      if (visibility === 'protected') readGrants.set(board.id, await grant(board.id, member, ['board:read']));
-      await seedGovernanceAuthority(pool, board.route, board.id, moderator.id, ['moderation:takedown']);
-      return board;
+      await installRealmMember(pool, place.realmId, author.id);
+      if (realmVisibility === 'protected') {
+        await command('POST', '/v1/grants', readGrant(place.realmId, author.id));
+        await command('POST', '/v1/grants', readGrant(place.realmId, member.id));
+      }
+      return place;
     }
-    async function thread(board: Board, text = 'Controlled original opening') {
+    async function thread(place: Place, text = 'Controlled original opening') {
       const { thread } = await command<{ thread: Thread }>(
         'POST',
         '/v1/threads',
         {
-          boardId: board.id,
+          placeId: place.realmId,
           title: 'Controlled discussion title',
           kind: 'discussion',
           subjectIds: [subject.id],
@@ -172,7 +171,7 @@ export async function openThreadBoardSystem() {
       ).post;
     }
     const effects = [createBoardEffect(pool), createSubjectThreadEffect(pool), createAuthorItemEffect(pool)];
-    async function drain(board: Board) {
+    async function drain(place: Place) {
       for (const partition of sources) {
         for (;;) {
           const events: CloudEvent[] = [];
@@ -189,7 +188,7 @@ export async function openThreadBoardSystem() {
             for (const effect of effects) if (effect.types.includes(event.type)) await effect.run(event);
         }
       }
-      await refreshBoardRankBatch(pool, new Date(), [partitionOf(board.route)]);
+      await refreshBoardRankBatch(pool, new Date(), [partitionOf(routeOf(place.policyId)!)]);
     }
     async function hold(path: string, actor: Reader, key: string, page: boolean) {
       let enter!: () => void;
@@ -227,18 +226,29 @@ export async function openThreadBoardSystem() {
       suspended,
       request: send,
       subjectId: subject.id,
-      board,
+      place,
       thread,
       reply,
       revise,
       drain,
       hold,
       get: (path: string, actor: Reader = null) => send('GET', path, actor),
-      async revoke(board: Board) {
-        await command('POST', '/v1/grants:revoke', readGrants.get(board.id)!);
+      async revoke(place: Place) {
+        await command('POST', '/v1/grants:revoke', readGrant(place.realmId, member.id));
       },
-      async takedown(board: Board) {
-        await command('POST', `/v1/audiences/${board.id}:takeDown`, { reason: 'Controlled late Board takedown' });
+      async remove({ realmId }: Place) {
+        const path = `/v1/realms/${realmId}`;
+        const { container } = await command<{ container: { version: string; headRevisionId: string } }>(
+          'GET',
+          `${path}/lifecycle`,
+        );
+        await command(
+          'POST',
+          `${path}/removal`,
+          { expectedVersion: container.version, reason: 'Controlled Realm removal' },
+          moderator,
+          { 'if-match': JSON.stringify(container.headRevisionId) },
+        );
       },
       async close() {
         try {

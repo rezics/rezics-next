@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
@@ -39,6 +38,7 @@ const value = {
   locale: 'en',
   reader: defaultReader,
   link: PlainLink,
+  relations: {},
   sections: new Map(),
   labels: { spoilerShow: 'Show', cover: { withheld: '', reveal: '', credit: '', via: '' } },
 } as unknown as OverviewValue;
@@ -111,11 +111,13 @@ test('the Relations preview shows a year only when the native row supplies a dat
 });
 
 test('successful malformed initial and returned pages show failure without partial rows or foreign links', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/' });
-  const restoreDomGlobals = installReactGlobals(window, {}, { preserveWritability: true });
+  const restoreDomGlobals = installReactGlobals(
+    window,
+    { scrollTo: window.scrollTo.bind(window) },
+    { preserveWritability: true },
+  );
   const [{ createRoot }, { QueryClient, QueryClientProvider }, routing] = await Promise.all([
     import('react-dom/client'),
     import('@tanstack/react-query'),

@@ -1,9 +1,10 @@
+import { sessionBrowser } from './support/session-browser';
 import { afterAll, expect, test } from 'bun:test';
 import { startDevServer } from './support/dev-server.ts';
 import { join, resolve } from 'node:path';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
+import type { Page } from 'playwright';
 import { createStoryRecordedKernelFetch, storyViewerId } from '../src/kernel/fake';
 import {
   interfaceRealmAddress,
@@ -15,7 +16,7 @@ import {
 import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
 import collection from '../src/kernel/recorded/library-collection.json';
 import { threadHref } from '../src/threads/thread-href';
-import { cleanupAll, withCleanup } from './support/server-custody.ts';
+import { withCleanup } from './support/server-custody.ts';
 
 const app = join(import.meta.dir, '..');
 const root = resolve(app, '../..');
@@ -133,90 +134,9 @@ const kernel = Bun.serve({
 let server: Awaited<ReturnType<typeof startDevServer>> | undefined;
 let started: Promise<string> | undefined;
 let directory: string | undefined;
-type ResourceScope = 'suite' | 'test';
-type OwnedResource = { label: string; scope: ResourceScope; close: () => Promise<void> };
-type ResourceLease<T> = OwnedResource & { value: Promise<T> };
-const resources = new Set<OwnedResource>();
-const resourceByValue = new WeakMap<object, OwnedResource>();
-let browserLease: ResourceLease<Browser> | undefined;
-let teardownStarted = false;
+const browser = sessionBrowser(test, 'Anonymous-reads');
+const { lifetimeTest, closeContext } = browser;
 
-function ownResource<T extends object>(
-  label: string,
-  scope: ResourceScope,
-  create: () => T | PromiseLike<T>,
-  dispose: (resource: T) => unknown | PromiseLike<unknown>,
-): ResourceLease<T> {
-  if (teardownStarted) throw new Error(`${label} acquisition began after suite teardown`);
-  let resource: T | undefined;
-  let closing: Promise<void> | undefined;
-  let lease!: ResourceLease<T>;
-  const value = Promise.resolve()
-    .then(create)
-    .then((created) => {
-      resource = created;
-      resourceByValue.set(created, lease);
-      if (teardownStarted) void lease.close().catch(() => {});
-      return created;
-    });
-  void value.catch(() => {});
-  const close = () =>
-    (closing ??= (async () => {
-      let current = resource;
-      if (current === undefined) {
-        try {
-          current = await value;
-        } catch {
-          resources.delete(lease);
-          return;
-        }
-      }
-      await dispose(current);
-      resources.delete(lease);
-    })());
-  lease = { label, scope, value, close };
-  resources.add(lease);
-  return lease;
-}
-
-function browserForTest(): Promise<Browser> {
-  if (teardownStarted) throw new Error('Anonymous-reads browser acquisition began after suite teardown');
-  browserLease ??= ownResource(
-    'Anonymous-reads browser',
-    'suite',
-    () => chromium.launch(),
-    (browser) => browser.close(),
-  );
-  return browserLease.value;
-}
-
-function resourceCleanupActions(scope?: ResourceScope, after?: Set<OwnedResource>) {
-  return [...resources]
-    .filter(
-      (resource) => (scope === undefined || resource.scope === scope) && (after === undefined || !after.has(resource)),
-    )
-    .map((resource) => ({ label: resource.label, run: resource.close, timeoutMs: 6000 }));
-}
-
-async function closeContext(context: BrowserContext): Promise<void> {
-  const resource = resourceByValue.get(context);
-  await (resource ? resource.close() : context.close());
-}
-
-function lifetimeTest(name: string, operation: () => void | Promise<void>, timeoutMs?: number): void {
-  const run = async () => {
-    const existing = new Set(resources);
-    await withCleanup(operation, [
-      {
-        label: 'Anonymous-reads test browser contexts',
-        run: () => cleanupAll(resourceCleanupActions('test', existing)),
-        timeoutMs: 8000,
-      },
-    ]);
-  };
-  if (timeoutMs === undefined) test(name, run);
-  else test(name, run, timeoutMs);
-}
 function reset() {
   realmHasNoAddress = false;
   realmAccess = 'public';
@@ -229,7 +149,7 @@ function reset() {
 function site(): Promise<string> {
   return (started ??= (async () => {
     try {
-      if (teardownStarted) throw new Error('Anonymous-reads Vite acquisition began after suite teardown');
+      if (browser.teardownStarted) throw new Error('Anonymous-reads Vite acquisition began after suite teardown');
       await mkdir(join(root, '.temp'), { recursive: true });
       directory = await mkdtemp(join(root, '.temp/anonymous-reads-'));
       const config = join(directory, 'vite.config.ts');
@@ -259,7 +179,7 @@ function site(): Promise<string> {
       };
       `,
       );
-      if (teardownStarted) throw new Error('Anonymous-reads Vite acquisition began after suite teardown');
+      if (browser.teardownStarted) throw new Error('Anonymous-reads Vite acquisition began after suite teardown');
       const running = await startDevServer({
         exclusive: true,
         cwd: app,
@@ -313,22 +233,16 @@ function site(): Promise<string> {
   })());
 }
 
-async function signedInPage(origin: string): Promise<Page> {
-  const existing = new Set(resources);
-  try {
-    const browser = await browserForTest();
-    const lease = ownResource(
-      'Anonymous-reads browser context',
-      'test',
-      () => browser.newContext(),
-      (context) => context.close(),
-    );
-    const context = await lease.value;
-    const cookieUrl = new URL(origin);
-    cookieUrl.protocol = 'https:';
-    await context.addCookies([
-      { name: sessionCookie, value: sessionId, url: cookieUrl.href, secure: true, sameSite: 'Lax' },
-    ]);
+async function browserPage(origin: string, mode: 'anonymous' | 'session'): Promise<Page> {
+  return browser.setup(async () => {
+    const context = await browser.contextLease().value;
+    if (mode === 'session') {
+      const cookieUrl = new URL(origin);
+      cookieUrl.protocol = 'https:';
+      await context.addCookies([
+        { name: sessionCookie, value: sessionId, url: cookieUrl.href, secure: true, sameSite: 'Lax' },
+      ]);
+    }
     const page = await context.newPage();
     // Keep session counts scoped to page data reads; cover authorization has its own session path.
     const appOrigin = new URL(origin).origin;
@@ -337,32 +251,16 @@ async function signedInPage(origin: string): Promise<Page> {
       (route) => route.abort(),
     );
     return page;
-  } catch (error) {
-    await withCleanup<Page>(async () => {
-      throw error;
-    }, [
-      {
-        label: 'Partial anonymous-reads browser setup',
-        run: () => cleanupAll(resourceCleanupActions('test', existing)),
-        timeoutMs: 8000,
-      },
-    ]);
-    throw error;
-  }
+  });
 }
 
 afterAll(async () => {
-  teardownStarted = true;
   await withCleanup(
     () =>
-      withCleanup(
-        () => cleanupAll(resourceCleanupActions('test')),
-        [
-          ...resourceCleanupActions('suite'),
-          { label: 'Anonymous-reads Vite server', run: () => server?.stop(), timeoutMs: 7000 },
-          { label: 'Anonymous-reads kernel fake', run: () => kernel.stop(true), timeoutMs: 5000 },
-        ],
-      ),
+      browser.teardown([
+        { label: 'Anonymous-reads Vite server', run: () => server?.stop(), timeoutMs: 7000 },
+        { label: 'Anonymous-reads kernel fake', run: () => kernel.stop(true), timeoutMs: 5000 },
+      ]),
     [
       {
         label: 'Anonymous-reads generated Vite config and cache directory',
@@ -405,13 +303,32 @@ lifetimeTest(
 );
 
 lifetimeTest(
+  'hydrating a public Realm reuses the anonymous address and Home reads',
+  async () => {
+    const origin = await site();
+    reset();
+    const page = await browserPage(origin, 'anonymous');
+    const response = await page.goto(`${origin}${realmPath}`);
+    expect(response?.status()).toBe(200);
+    await page.locator('html[data-hydrated]').waitFor();
+    await page.getByRole('heading', { level: 1, name: interfaceRealmTitle }).waitFor();
+    await page.waitForLoadState('networkidle');
+    expect(authorizations(addressRead)).toEqual([null]);
+    expect(authorizations(homeRead)).toEqual([null]);
+    expect(sessionReads).toBe(0);
+    expect(credentialReads).toBe(0);
+  },
+  timeout,
+);
+
+lifetimeTest(
   'Realm membership comes from one personal Home read after anonymous rendering by address or ID',
   async () => {
     const origin = await site();
     for (const byId of [true, false]) {
       reset();
       realmHasNoAddress = byId;
-      const page = await signedInPage(origin);
+      const page = await browserPage(origin, 'session');
       await page.goto(`${origin}${byId ? `/en/realms/${interfaceRealmId}` : realmPath}`);
       await page.getByRole('button', { name: 'Joined', exact: true }).waitFor();
       await page.waitForLoadState('networkidle');
@@ -437,7 +354,7 @@ lifetimeTest(
   async () => {
     const origin = await site();
     reset();
-    const page = await signedInPage(origin);
+    const page = await browserPage(origin, 'session');
     await page.goto(`${origin}/en/collections/${collectionId}`);
     await page.locator('html[data-hydrated]').waitFor();
     await page.getByRole('heading', { level: 1, name: collection.collection.title }).waitFor();
@@ -468,7 +385,7 @@ lifetimeTest(
     for (const access of ['member', 'non-member'] as const) {
       reset();
       realmAccess = access;
-      const page = await signedInPage(origin);
+      const page = await browserPage(origin, 'session');
       const response = await page.goto(`${origin}${realmPath}`);
       await page.locator('html[data-hydrated]').waitFor();
       const member = access === 'member';
@@ -495,7 +412,7 @@ lifetimeTest(
   async () => {
     const origin = await site();
     reset();
-    const page = await signedInPage(origin);
+    const page = await browserPage(origin, 'session');
     const response = await page.goto(`${origin}${privateThreadPath}`);
     await page.locator('html[data-hydrated]').waitFor();
     await page.getByRole('heading', { name: privateThreadTitle }).waitFor();
@@ -519,7 +436,7 @@ lifetimeTest(
     const origin = await site();
     reset();
     privateThreadAccess = 'non-member';
-    const page = await signedInPage(origin);
+    const page = await browserPage(origin, 'session');
     const response = await page.goto(`${origin}${privateThreadPath}`);
     await page.locator('html[data-hydrated]').waitFor();
     await page.getByRole('heading', { name: 'Page not found' }).waitFor();

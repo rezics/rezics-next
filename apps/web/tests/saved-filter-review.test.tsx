@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, type ComponentProps } from 'react';
 import type { ConditionMetadata } from '../src/search/condition-editor-model';
 import { SavedFilterReviewPanel } from '../src/library/saved-filter-review';
@@ -73,9 +72,7 @@ function owner(subject: string, generation: number) {
 }
 
 async function mount(initial: Partial<PanelProps> = {}) {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/collections/alpha' });
   const restoreDomGlobals = installDomGlobals({
     window,

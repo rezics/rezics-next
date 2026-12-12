@@ -5,7 +5,7 @@ import { realmVisit } from '../src/community/realm-community/views';
 import { m } from '../src/paraglide/messages.js';
 import type { RealmPageNavigation } from '../src/community/realm-community/view-navigation';
 
-const { Window } = await import(Bun.resolveSync('happy-dom', import.meta.dir));
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/realms/by-address/readers' });
 const restoreDomGlobals = installLayoutGlobals(window, { HTMLButtonElement: window.HTMLButtonElement });
 

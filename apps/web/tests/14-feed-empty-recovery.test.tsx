@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { EmptyState } from '@rezics/ui/empty-state';
@@ -10,9 +9,7 @@ import { HomeFeed } from '../src/features/pages/home-feed';
 import { homeFeedStoryPage } from '../src/kernel/fake/home-feed-stories';
 import { m } from '../src/paraglide/messages.js';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 type Row = { id: number; title: string };
 const messages = homeFeedRecoveryMessages('en', 'discovery');
 const ready = (count = 0, hasNext = false): Extract<FeedResultsResult<Row>, { state: 'ready' }> => ({

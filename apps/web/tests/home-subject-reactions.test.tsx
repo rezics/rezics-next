@@ -1,14 +1,11 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { FeedItem, FeedPage } from '../src/features/pages/home-feed-read';
 import { homeFeedStoryPage } from '../src/kernel/fake/home-feed-stories';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/' });
 const restoreDomGlobals = installLayoutGlobals(window, { HTMLButtonElement: window.HTMLButtonElement });
 
@@ -145,8 +142,9 @@ for (const [scenario, projection] of [
 ] as const) {
   test(`Home prevents Subject votes with ${scenario}`, async () => {
     await paint(item(projection));
-    const control = host.querySelector('[data-slot="vote-control"]')!;
-    expect(control.querySelectorAll('button:disabled')).toHaveLength(2);
+    const control = host.querySelector('[data-slot="vote-control"]');
+    if (scenario === 'another target') expect(control).toBeNull();
+    else expect(control?.querySelectorAll('button:disabled')).toHaveLength(2);
     expect(writes).toHaveLength(0);
     expect(reads).toHaveLength(0);
     expect(nativeFetch).not.toHaveBeenCalled();

@@ -2104,19 +2104,27 @@ $$;
 CREATE FUNCTION content.refresh_community_poll_directory() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
+DECLARE
+  opening_id uuid;
+  thread_published boolean;
 BEGIN
-  -- A Thread and its opening are co-routed. Board publication remains a read-time parent check.
-  UPDATE content.community_poll p
-  SET directory_published = t.visibility = 'published' AND t.availability = 'available'
-    AND opening.visibility = 'published' AND opening.availability = 'available' AND NOT opening.author_erased
+  -- Select the immutable opening key first. Joining through the thread prefix alone
+  -- can scan every reply during an otherwise point-sized moderation decision.
+  SELECT t.first_post_id, t.visibility = 'published' AND t.availability = 'available'
+    INTO opening_id, thread_published
   FROM content.thread t
-  JOIN content.post opening ON (opening.route, opening.thread_id, opening.post_id) =
-    (t.route, t.thread_id, t.first_post_id)
+  WHERE (t.route, t.thread_id) = (NEW.route, NEW.thread_id);
+  IF NOT FOUND THEN RETURN NEW; END IF;
+
+  UPDATE content.community_poll p
+  SET directory_published = thread_published AND opening.visibility = 'published'
+    AND opening.availability = 'available' AND NOT opening.author_erased
+  FROM content.post opening
   WHERE (p.route, p.thread_id) = (NEW.route, NEW.thread_id)
-    AND (p.route, p.thread_id) = (t.route, t.thread_id)
+    AND (opening.route, opening.thread_id, opening.post_id) = (NEW.route, NEW.thread_id, opening_id)
     AND p.realm_id IS NOT NULL AND p.question IS NOT NULL
     AND p.directory_published IS DISTINCT FROM
-      (t.visibility = 'published' AND t.availability = 'available' AND opening.visibility = 'published'
+      (thread_published AND opening.visibility = 'published'
         AND opening.availability = 'available' AND NOT opening.author_erased);
   RETURN NEW;
 END;
@@ -2757,7 +2765,9 @@ CREATE TABLE content.favorite (
     route integer NOT NULL,
     account_id uuid NOT NULL,
     favorite_id uuid NOT NULL,
-    thread_id uuid NOT NULL,
+    collection_id uuid,
+    target_kind text NOT NULL,
+    target_id uuid NOT NULL,
     post_id uuid,
     note text,
     created_at timestamp with time zone NOT NULL,
@@ -2766,7 +2776,8 @@ CREATE TABLE content.favorite (
     CONSTRAINT favorite_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT favorite_id_route_check CHECK ((route = ((get_byte(uuid_send(favorite_id), 10) * 256) + get_byte(uuid_send(favorite_id), 11)))),
     CONSTRAINT favorite_note_check CHECK ((char_length(note) <= 1000)),
-    CONSTRAINT favorite_post_route_check CHECK ((SUBSTRING(uuid_send(thread_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(post_id) FROM 11 FOR 2))),
+    CONSTRAINT favorite_post_route_check CHECK ((SUBSTRING(uuid_send(target_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(post_id) FROM 11 FOR 2))),
+    CONSTRAINT favorite_target_kind_check CHECK (((target_kind = 'thread'::text) OR ((post_id IS NULL) AND (target_kind = ANY (ARRAY['subject'::text, 'realm'::text, 'zone'::text, 'collection'::text]))))),
     CONSTRAINT favorite_time_check CHECK ((isfinite(created_at) AND isfinite(updated_at) AND isfinite(ranked_at) AND (updated_at >= created_at) AND (ranked_at >= created_at)))
 );
 
@@ -6864,19 +6875,19 @@ ALTER TABLE ONLY content.erasure_fence
 
 
 --
+-- Name: favorite favorite_destination_target_key; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.favorite
+    ADD CONSTRAINT favorite_destination_target_key UNIQUE NULLS NOT DISTINCT (route, account_id, collection_id, target_kind, target_id, post_id);
+
+
+--
 -- Name: favorite favorite_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
 ALTER TABLE ONLY content.favorite
     ADD CONSTRAINT favorite_pkey PRIMARY KEY (route, account_id, favorite_id);
-
-
---
--- Name: favorite favorite_route_account_id_thread_id_post_id_key; Type: CONSTRAINT; Schema: content; Owner: -
---
-
-ALTER TABLE ONLY content.favorite
-    ADD CONSTRAINT favorite_route_account_id_thread_id_post_id_key UNIQUE NULLS NOT DISTINCT (route, account_id, thread_id, post_id);
 
 
 --
@@ -8655,14 +8666,14 @@ CREATE INDEX conversation_notice_mute_expire_idx ON content.conversation_notice_
 -- Name: favorite_created_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX favorite_created_idx ON content.favorite USING btree (route, account_id, created_at, favorite_id);
+CREATE INDEX favorite_created_idx ON content.favorite USING btree (route, account_id, collection_id, created_at, favorite_id);
 
 
 --
 -- Name: favorite_ranked_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX favorite_ranked_idx ON content.favorite USING btree (route, account_id, ranked_at, favorite_id);
+CREATE INDEX favorite_ranked_idx ON content.favorite USING btree (route, account_id, collection_id, ranked_at, favorite_id);
 
 
 --

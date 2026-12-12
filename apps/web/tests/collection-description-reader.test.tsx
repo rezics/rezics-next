@@ -7,7 +7,7 @@ import { m } from '../src/paraglide/messages.js';
 
 test('description disclosure preserves exact text and keyboard focus, and only offers expansion for overflow', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.example/en' });
   let narrow = true;
   let resize = () => {};

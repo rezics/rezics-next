@@ -1,4 +1,4 @@
-import { createRequire } from 'node:module';
+import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, test } from 'bun:test';
 import { act, createElement, useState, type ReactNode } from 'react';
 import type { Root } from 'react-dom/client';
@@ -26,11 +26,10 @@ async function mounted(
   run: (
     host: HTMLElement,
     render: (element: ReactNode) => Promise<void>,
-    change: (element: HTMLSelectElement | HTMLInputElement, value: string) => Promise<void>,
+    change: (element: HTMLInputElement, value: string) => Promise<void>,
   ) => Promise<void>,
 ) {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/search' });
   const globals = {
     window,
@@ -39,6 +38,11 @@ async function mounted(
     HTMLElement: window.HTMLElement,
     Element: window.Element,
     Node: window.Node,
+    Document: window.Document,
+    DocumentFragment: window.DocumentFragment,
+    MutationObserver: window.MutationObserver,
+    ResizeObserver: window.ResizeObserver,
+    getComputedStyle: window.getComputedStyle.bind(window),
     Event: window.Event,
     IS_REACT_ACT_ENVIRONMENT: true,
     requestAnimationFrame: (callback: FrameRequestCallback) => window.requestAnimationFrame(callback),
@@ -58,10 +62,8 @@ async function mounted(
       async (element) => act(async () => root!.render(element)),
       async (element, value) =>
         act(async () => {
-          const prototype =
-            element.tagName === 'SELECT' ? window.HTMLSelectElement.prototype : window.HTMLInputElement.prototype;
-          Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(element, value);
-          element.dispatchEvent(new window.Event(element.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+          Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(element, value);
+          element.dispatchEvent(new window.Event('input', { bubbles: true }));
         }),
     );
   } finally {
@@ -168,7 +170,7 @@ test('a unitless count stays explicit through open-bound Apply, combination, reo
 });
 
 test('replacing a multi-unit property unit asks first and keeps the applied range until Apply', async () => {
-  await mounted(async (host, render, change) => {
+  await mounted(async (host, render) => {
     const definition = refinementProperties(recording.release, 'wd:Q95074').find(
       (entry) => entry.property === 'schema:height',
     )!;
@@ -196,23 +198,23 @@ test('replacing a multi-unit property unit asks first and keeps the applied rang
     );
     const lower = host.querySelector<HTMLInputElement>('input[type="number"][id$="-lower"]')!;
     const upper = host.querySelector<HTMLInputElement>('input[type="number"][id$="-upper"]')!;
-    const unit = host.querySelector<HTMLSelectElement>('select[id$="-unit"]')!;
-    expect(unit.options[unit.selectedIndex]?.textContent).toBe('m');
-    const centimetres = Array.from(unit.options).find((option) => option.value === units.centimetres)!;
+    const unit = host.querySelector<HTMLButtonElement>('button[data-slot="select-trigger"][id$="-unit"]')!;
+    expect(unit.querySelector('[data-slot="select-value"]')?.textContent).toBe('m');
+    const centimetres = (await selectOptions(unit)).find((option) => option.title === units.centimetres)!;
     expect(centimetres.textContent).toBe('cm');
     expect(centimetres.title).toBe(units.centimetres);
 
-    await change(unit, units.centimetres);
+    await chooseSelect(unit, 'cm');
     expect(host.querySelector('[role="alertdialog"]')?.textContent).toContain(m.search_quantity_unit_change_title());
-    expect(unit.value).toBe(units.metres);
+    expect(selectValue(unit)).toBe(units.metres);
     expect(lower.value).toBe('170');
     expect(upper.value).toBe('180');
     await click(button(host, m.search_quantity_unit_change_cancel()));
-    expect(unit.value).toBe(units.metres);
+    expect(selectValue(unit)).toBe(units.metres);
 
-    await change(unit, units.centimetres);
+    await chooseSelect(unit, 'cm');
     await click(button(host, m.search_quantity_unit_change_confirm()));
-    expect(unit.value).toBe(units.centimetres);
+    expect(selectValue(unit)).toBe(units.centimetres);
     expect(lower.value).toBe('170');
     expect(upper.value).toBe('180');
     expect(host.textContent).toContain('≥ 170');
@@ -224,7 +226,7 @@ test('replacing a multi-unit property unit asks first and keeps the applied rang
 });
 
 test('a retained non-roster unit stays visible and repairs without losing its bound', async () => {
-  await mounted(async (host, render, change) => {
+  await mounted(async (host, render) => {
     const metadata = conditionMetadata(recording.release);
     metadata.types = { 'wd:Q95074': metadata.types['wd:Q95074']! };
     const state = searchLoaderDeps({ q: 'person' });
@@ -245,14 +247,16 @@ test('a retained non-roster unit stays visible and repairs without losing its bo
       });
     }
     await render(createElement(Harness));
-    const unit = host.querySelector<HTMLSelectElement>(
-      `[data-condition-field-pointer="${CONDITION_POINTER}/statement/range/unit"] select`,
+    const unit = host.querySelector<HTMLButtonElement>(
+      `[data-condition-field-pointer="${CONDITION_POINTER}/statement/range/unit"] button[data-slot="select-trigger"]`,
     )!;
     const lower = host.querySelector<HTMLInputElement>(
       `[data-condition-field-pointer="${CONDITION_POINTER}/statement/range/gte"] input`,
     )!;
-    expect(unit.value).toBe(units.minutes);
-    expect(unit.options[unit.selectedIndex]?.textContent).toContain('Not admitted for this property: min');
+    expect(selectValue(unit)).toBe(units.minutes);
+    expect(unit.querySelector('[data-slot="select-value"]')?.textContent).toContain(
+      m.search_quantity_unit_not_admitted({ unit: 'min' }),
+    );
     expect(lower.value).toBe('170');
     expect(conditionAdmission(metadata)(value, { ...state, condition: value })[0]?.code).toBe('unsupported');
     const coverage = (condition: FilterDocument) =>
@@ -267,26 +271,27 @@ test('a retained non-roster unit stays visible and repairs without losing its bo
       );
     const executedCoverage = coverage(value);
     expect(executedCoverage).toContain('≥ 170');
-    expect(executedCoverage).toContain('Not admitted for this property: min');
+    expect(executedCoverage).toContain(m.search_quantity_unit_not_admitted({ unit: 'min' }));
 
-    await change(unit, units.centimetres);
-    expect(unit.value).toBe(units.minutes);
+    await chooseSelect(unit, 'cm');
+    expect(selectValue(unit)).toBe(units.minutes);
     await click(button(host, m.search_quantity_unit_change_confirm()));
     expect('statement' in value && 'range' in value.statement ? value.statement.range : undefined).toEqual({
-      gte: 170,
+      type: 'quantity',
+      gte: '170',
       unit: units.centimetres,
     });
-    const repairedUnit = host.querySelector<HTMLSelectElement>(
-      `[data-condition-field-pointer="${CONDITION_POINTER}/statement/range/unit"] select`,
+    const repairedUnit = host.querySelector<HTMLButtonElement>(
+      `[data-condition-field-pointer="${CONDITION_POINTER}/statement/range/unit"] button[data-slot="select-trigger"]`,
     )!;
     const repairedLower = host.querySelector<HTMLInputElement>(
       `[data-condition-field-pointer="${CONDITION_POINTER}/statement/range/gte"] input`,
     )!;
-    expect(repairedUnit.value).toBe(units.centimetres);
+    expect(selectValue(repairedUnit)).toBe(units.centimetres);
     expect(repairedLower.value).toBe('170');
     expect(conditionAdmission(metadata)(value, { ...state, condition: value })).toEqual([]);
     expect(coverage(value)).toContain('cm');
     expect(coverage(value)).toContain('≥ 170');
-    expect(executedCoverage).toContain('Not admitted for this property: min');
+    expect(executedCoverage).toContain(m.search_quantity_unit_not_admitted({ unit: 'min' }));
   });
 });

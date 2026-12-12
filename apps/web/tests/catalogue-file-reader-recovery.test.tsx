@@ -2,7 +2,6 @@ import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, createElement, type ReactNode } from 'react';
-import { createRequire } from 'node:module';
 import * as start from '../.storybook/react-start';
 import { catalogueFileReaderVisit } from '../src/features/catalogue/catalogue-file-reader/model';
 import { parseCatalogueFileCorrectionOrigin } from '../src/features/catalogue/catalogue-file-profile/origin';
@@ -20,8 +19,7 @@ async function mounted(
     render: (element: ReactNode) => Promise<void>;
   }) => Promise<void>,
 ) {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/catalogue-file' });
   const restoreDomGlobals = installReactGlobals(window, {
     MutationObserver: window.MutationObserver,

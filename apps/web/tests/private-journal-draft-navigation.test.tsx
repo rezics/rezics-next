@@ -1,42 +1,42 @@
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useState } from 'react';
 import { emptyJournalDraft, type JournalDraft } from '@rezics/progress';
 
+// Install the browser before the shared rendering preload initializes portal support.
+const { Window } = await import('happy-dom');
+const window = new Window({ url: 'https://site.test/journal' });
+const globals = {
+  window,
+  document: window.document,
+  scrollTo: window.scrollTo.bind(window),
+  navigator: window.navigator,
+  HTMLElement: window.HTMLElement,
+  HTMLInputElement: window.HTMLInputElement,
+  HTMLTextAreaElement: window.HTMLTextAreaElement,
+  HTMLAnchorElement: window.HTMLAnchorElement,
+  Element: window.Element,
+  Node: window.Node,
+  Document: window.Document,
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  matchMedia: window.matchMedia.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+for (const [key, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+
 test('journal Stay/Leave owns links, history and unload with one Progress decision', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/journal' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLInputElement: window.HTMLInputElement,
-    HTMLTextAreaElement: window.HTMLTextAreaElement,
-    HTMLAnchorElement: window.HTMLAnchorElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    matchMedia: window.matchMedia.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { PrivateJournalDraftNavigation, usePrivateJournalDraftNavigation } =
     await import('../src/library/private-diary/draft-navigation');
   const { PublicationNoteDraftNavigation, usePublicationNoteDraftNavigation } =
     await import('../src/library/publication-note-draft-navigation');
   const { m } = await import('../src/paraglide/messages.js');
   const { createRoot } = await import('react-dom/client');
-  const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider, Link } =
+  const { createBrowserHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider, Link } =
     await import('@tanstack/react-router');
   let reset!: () => void;
   let replace!: () => void;
@@ -100,7 +100,11 @@ test('journal Stay/Leave owns links, history and unload with one Progress decisi
     ),
   });
   const away = createRoute({ getParentRoute: () => base, path: '/away', component: () => 'Away' });
-  const history = createMemoryHistory({ initialEntries: ['/away', '/journal'] });
+  const history = createBrowserHistory();
+  history.replace('/away');
+  history.flush();
+  history.push('/journal');
+  history.flush();
   const router = createRouter({ routeTree: base.addChildren([journal, away]), history });
   const host = window.document.createElement('div');
   window.document.body.append(host);
@@ -206,6 +210,7 @@ test('journal Stay/Leave owns links, history and unload with one Progress decisi
     expect(dialog()).toBeNull();
   } finally {
     await act(async () => root.unmount());
+    history.destroy();
     host.remove();
     window.happyDOM.abort();
     for (const [key, descriptor] of previous)

@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { OverviewValue } from '../src/features/pages/overview';
 import * as start from '../.storybook/react-start';
@@ -9,8 +8,7 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 
 const { SourcesSection } = await import('../src/features/pages/overview');
-const require = createRequire(import.meta.url);
-const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+const { Window } = await import('happy-dom');
 const value: OverviewValue = {
   locale: 'en',
   subject: null,

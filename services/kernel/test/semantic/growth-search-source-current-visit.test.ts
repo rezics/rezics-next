@@ -3,7 +3,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
-import { itemFacts } from '../../src/semantic/item.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import type { IndexedSubject } from '../../src/search/source.ts';
@@ -12,14 +11,13 @@ import {
   checkGrowth,
   costOf,
   openGrowthDatabase,
-  placement,
   seed,
   type GrowthDatabase,
-  type Population,
 } from '../support/growth.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { accessCommandAuthorization, type AccountActor, type Actor } from '../../src/request/access.ts';
 import { createRealAccess } from './real-access.ts';
+import { searchSubjectPopulation } from './support/search-subject-population.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -64,8 +62,9 @@ async function actor(): Promise<AccountActor> {
 async function writeSubject(route: number, label: string, language: string): Promise<string> {
   const target = { route, id: newId(route) };
   const key = randomUUID();
+  const editor = await actor();
   await createSubject(db.pool, {
-    actor: await actor(),
+    actor: editor,
     target,
     idempotencyKey: key,
     digest: digest(key),
@@ -84,7 +83,7 @@ async function writeSubject(route: number, label: string, language: string): Pro
     release: { digest: bundledDigest, release: bundledRelease },
     authorization: await accessCommandAuthorization(
       access,
-      await actor(),
+      editor,
       'subject:create',
       globalResource,
       { pool: db.pool, deadline: deadline() },
@@ -166,57 +165,8 @@ async function appendObsoleteHistory(subject: string, from: number, to: number):
   );
 }
 
-function unrelated(name: string): Population {
-  let current: Population;
-  current = {
-    name,
-    hotPartition,
-    rows: ({ ordinal, route }) => {
-      const id = newId(route);
-      const transactionId = randomUUID();
-      const facts = itemFacts(id, { labels: { en: `Unrelated ${ordinal}` } });
-      return {
-        'semantic.subject': [
-          {
-            route,
-            subject_id: id,
-            type: 'schema:Book',
-            recorded_transaction_id: transactionId,
-            visibility: 'visible',
-            security_revision: 0,
-            current_facts: facts.length,
-            current_release: bundledDigest,
-          },
-        ],
-        'semantic.fact': facts.map((fact) => ({
-          ...fact,
-          route,
-          subject_id: id,
-          recorded_transaction_id: transactionId,
-          release: null,
-        })),
-      };
-    },
-    finish: async (admin, range) => {
-      const counts = new Map<number, number>();
-      for (let ordinal = range.from; ordinal < range.to; ordinal++) {
-        const partition = placement(current, ordinal).partition;
-        counts.set(partition, (counts.get(partition) ?? 0) + 1);
-      }
-      for (const [partition, visible] of counts) {
-        await admin.query(
-          `INSERT INTO semantic.partition_subjects (partition_no, visible) VALUES ($1, $2)
-           ON CONFLICT (partition_no) DO UPDATE SET visible = semantic.partition_subjects.visible + EXCLUDED.visible`,
-          [partition, visible],
-        );
-        await admin.query('UPDATE core.partition SET position = GREATEST(position, $2) WHERE partition_no = $1', [
-          partition,
-          1_000_000_000 + range.to,
-        ]);
-      }
-    },
-  };
-  return current;
+function unrelated(name: string) {
+  return searchSubjectPopulation(name, hotPartition, 'Unrelated');
 }
 
 test('derived current-head bounds hold as unrelated Subjects and obsolete history grow', async () => {

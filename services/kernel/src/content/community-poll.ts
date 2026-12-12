@@ -81,7 +81,7 @@ async function preparePollAuthority(
   const context = attempt
     ? commandAccessContext({ pool: deps.pool, deadline }, attempt)
     : { pool: deps.pool, deadline };
-  const parent = await prepareDiscussionAnswerChange(deps, actor, thread.boardId, thread.id, null, deadline, attempt);
+  const parent = await prepareDiscussionAnswerChange(deps, actor, thread.placeId, thread.id, null, deadline, attempt);
   if (operation === 'close') return { ...parent, mayVote: async () => false };
   const realmId = await mediaParentSnapshot(
     deps.pool,

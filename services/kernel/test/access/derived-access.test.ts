@@ -18,6 +18,7 @@ import { principalCommandIdentity, runCommand, type CommandAuthorization } from 
 import type { Access } from '../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createContentSystem, type ContentCredential } from '../content/support/system.ts';
+import { seedErasurePost } from './support/erasure-post.ts';
 
 const databaseUrl = process.env.DATABASE_URL!;
 if (!databaseUrl) throw new Error('DATABASE_URL must name a migrated application template');
@@ -183,37 +184,7 @@ test('registries reject installation on a derived Access', () => {
 test.serial('the composed kernel lets an author start their own erasure operation', async () => {
   const authorId = system.actors.author.actor.accountId;
   const route = 0x6a32;
-  const boardId = newId(route);
-  const threadId = newId(route);
-  const postId = newId(route);
-  await system.database.pool.query(
-    `INSERT INTO content.board
-      (route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-     VALUES ($1,$2,$3,'Derived access board','published',1,$2)`,
-    [route, boardId, authorId],
-  );
-  await system.database.pool.query(
-    `INSERT INTO content.thread
-      (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-     VALUES ($1,$2,$3,$4,'Derived access thread','published',1,$2,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-    [route, threadId, authorId, boardId],
-  );
-  await system.database.pool.query(
-    `WITH p AS (
-       INSERT INTO content.post
-        (route,thread_id,post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id)
-       VALUES ($1,$2,$3,$4,$5,'published',1,$3)
-       RETURNING *
-     )
-     INSERT INTO content.revision
-      (route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,
-       board_id,availability,recorded_transaction_id)
-     SELECT route,thread_id,post_id,head_revision_id,'fixture',sha256('fixture'::bytea),'fixture',
-       'CC0-1.0','{}',$6,'available',$3
-     FROM p`,
-    [route, threadId, postId, authorId, newId(route), boardId],
-  );
+  const { threadId, postId } = await seedErasurePost(system.database.pool, route, authorId);
   await system.database.pool.query(
     `INSERT INTO access.resource_grant
       (route,resource_id,subject_id,action,valid,transaction_id)

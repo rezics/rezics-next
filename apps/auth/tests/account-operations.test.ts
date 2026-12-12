@@ -1,13 +1,10 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { createServer } from 'node:net';
-import { join } from 'node:path';
+import { authDevSite } from './auth-dev-site';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright';
 import { AUTH_PAGE_OPERATION_CLIENT_ID, AUTH_PAGE_OPERATION_SCOPES } from '@rezics/auth-contract';
 import en from '../messages/en.json';
 import { createFakeAuthState, startFakeAuth, type FakeAuthRequest } from '../scripts/fake-auth';
 
-const app = join(import.meta.dir, '..');
 const timeout = 300_000;
 const accountId = 'screenshot-account';
 const session = 'account-operation-session';
@@ -15,60 +12,11 @@ const calls: FakeAuthRequest[] = [];
 const state = createFakeAuthState();
 const fake = startFakeAuth({ state, onRequest: (request) => calls.push(request) });
 
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address() as { port: number };
-      probe.close((error) => (error ? reject(error) : resolve(port)));
-    });
-  });
-}
-
-let child: ChildProcess | undefined;
-let started: Promise<string> | undefined;
-let browser: Browser | undefined;
-let issuerOrigin = '';
-
-function site(): Promise<string> {
-  started ??= (async () => {
-    const port = await freePort();
-    let output = '';
-    const keep = (chunk: Buffer) => {
-      output = (output + chunk.toString()).slice(-8000);
-    };
-    child = spawn('bun', ['run', 'dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
-      cwd: app,
-      detached: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: {
-        ...process.env,
-        AUTH_ORIGIN: fake.url.origin,
-        AUTH_SECURITY_SCOPE_CONFIGURATION: 'native-no-catalogue',
-        PRIVACY_CONTACT_URL: 'mailto:privacy@example.test',
-      },
-    });
-    let startError: Error | undefined;
-    child.on('error', (error) => (startError = error));
-    child.stdout!.on('data', keep);
-    child.stderr!.on('data', keep);
-    const origin = `http://127.0.0.1:${port}`;
-    issuerOrigin = origin;
-    const deadline = Date.now() + 150_000;
-    for (;;) {
-      if (startError) throw startError;
-      if (child.exitCode !== null) throw new Error(`dev server exited with ${child.exitCode}:\n${output}`);
-      try {
-        const response = await fetch(`${origin}/login`, { signal: AbortSignal.timeout(60_000) });
-        if (response.status === 200) return origin;
-      } catch {}
-      if (Date.now() > deadline) throw new Error(`dev server did not serve /login in time:\n${output}`);
-      await Bun.sleep(500);
-    }
-  })();
-  return started;
-}
+const { site, close } = authDevSite(fake, {
+  env: { AUTH_SECURITY_SCOPE_CONFIGURATION: 'native-no-catalogue', PRIVACY_CONTACT_URL: 'mailto:privacy@example.test' },
+});
+let browser: Browser;
+let issuerOrigin: string;
 
 async function open(
   path: string,
@@ -76,7 +24,6 @@ async function open(
   withSessionCookie = true,
 ): Promise<{ page: Page; origin: string }> {
   const origin = await site();
-  browser ??= await chromium.launch();
   const context = await browser.newContext({
     viewport: { width: 1280, height: 860 },
     reducedMotion: 'reduce',
@@ -148,18 +95,11 @@ async function confirmDelete(page: Page) {
 }
 
 beforeAll(async () => {
-  await site();
+  issuerOrigin = await site();
   browser = await chromium.launch();
 }, timeout);
 
-afterAll(async () => {
-  await browser?.close();
-  fake.stop(true);
-  if (child?.pid)
-    try {
-      process.kill(-child.pid, 'SIGTERM');
-    } catch {}
-});
+afterAll(() => close(browser), 20_000);
 
 test(
   'a mismatched deletion phrase focuses the linked error without sending an approval',
@@ -476,7 +416,10 @@ test(
       const approve = postBodies('/account-operations/approve')[0]!;
       const executes = postBodies('/account-operations/execute');
       expect(executes).toHaveLength(2);
-      expect(executes[0]).toMatchObject({ operationKey: approve.operationKey, operation: { kind: 'delete', accountId } });
+      expect(executes[0]).toMatchObject({
+        operationKey: approve.operationKey,
+        operation: { kind: 'delete', accountId },
+      });
       expect(executes[1]).toEqual(executes[0]);
     } finally {
       await page.context().close();

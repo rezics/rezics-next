@@ -80,7 +80,7 @@ const entryScopes = [
 /** Data-only compatibility vocabulary for the original Library outcome journeys.
  * Book and edition still enter through Semantic, with real compiled accepting profiles.
  */
-export async function compileLibraryOutcomeRelease(): Promise<Release> {
+export async function compileLibraryOutcomeRelease(personLibraryProfile = false): Promise<Release> {
   const input = bundledSources();
   const book = Bun.YAML.parse(input.schemas['book.yaml']!) as {
     classes: Record<'Work' | 'Edition', { annotations: { library: ProfileData } }>;
@@ -102,6 +102,22 @@ export async function compileLibraryOutcomeRelease(): Promise<Release> {
     const locale = path.slice('book/'.length) as Parameters<typeof libraryLabels>[1];
     for (const profile of profiles) labels.libraryProfiles[profile.id] = libraryLabels(profile, locale);
     input.presentation[path] = Bun.YAML.stringify(labels);
+  }
+  if (personLibraryProfile) {
+    // Exercise implied follows only on a released type which supports a Library entry.
+    const core = Bun.YAML.parse(input.schemas['core.yaml']!) as {
+      classes: { Person: { annotations?: Record<string, unknown> } };
+    };
+    const profile = libraryProfile('fixture.person');
+    core.classes.Person.annotations = { ...core.classes.Person.annotations, library: profile };
+    input.schemas['core.yaml'] = Bun.YAML.stringify(core);
+    for (const [path, source] of Object.entries(input.presentation)) {
+      if (!path.startsWith('core/')) continue;
+      const labels = Bun.YAML.parse(source) as { libraryProfiles?: Record<string, unknown> };
+      const locale = path.slice('core/'.length) as Parameters<typeof libraryLabels>[1];
+      (labels.libraryProfiles ??= {})[profile.id] = libraryLabels(profile, locale);
+      input.presentation[path] = Bun.YAML.stringify(labels);
+    }
   }
   return compileCatalogue(input);
 }

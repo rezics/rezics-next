@@ -9,7 +9,6 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { FeedResults, type FeedResultsMessages, type FeedResultsResult } from '../src/features/feed/feed-results';
 import type { MyRealmsPage } from '../src/community/realm-page-model';
@@ -36,9 +35,7 @@ const messages: FeedResultsMessages = {
 };
 
 async function createSurface() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://rezics.example/en/realms' });
   browser.document.documentElement.lang = 'en';
   const restoreDomGlobals = installReactGlobals(browser, {

@@ -73,8 +73,9 @@ export declare function resolveFirstBookDiscoveryOwners(producers: DiscoveryOwne
         collection: import("./discovery-api.ts").DiscoveryAdapterSlot<import("./discovery-api.ts").DiscoveryOwnerAdapter<'collection', 'commerce'>>;
         review: import("./discovery-api.ts").DiscoveryAdapterSlot<import("./discovery-api.ts").DiscoveryOwnerAdapter<'review', 'content'>>;
         realm: import("./discovery-api.ts").DiscoveryAdapterSlot<import("./discovery-api.ts").DiscoveryOwnerAdapter<'realm', 'content'>>;
+        template: import("./discovery-api.ts").DiscoveryAdapterSlot<import("./discovery-api.ts").DiscoveryOwnerAdapter<'template', 'content'>>;
     }>;
-    metadataProducers: Readonly<Partial<Record<import("./discovery-api.ts").DiscoveryOwnerKind, Readonly<{
+    metadataProducers: Readonly<Partial<Record<"collection" | "realm" | "review" | "template", Readonly<{
         kind: DiscoveryMetadataKind;
         owner: 'commerce' | 'content';
         pageCapabilityWitness?: 'none';

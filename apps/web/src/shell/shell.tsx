@@ -1,7 +1,7 @@
 import { siteNavigation } from './site-navigation';
 import { AppearanceControls, AppearancePreferenceSync } from './appearance-controls';
 import './detail-layout.css';
-import { TopBar, ShellTopActions } from './top-bar';
+import { TopBar, ShellTopActions, MessagesLink } from './top-bar';
 import { SideNavProvider, useSideNavCommunities } from './side-nav';
 import { RezicsMark } from './mobile-mark';
 import { PhoneNavigation, PhoneUnreadDot, phoneTabClass, shellSignInHref } from './phone-navigation';
@@ -10,6 +10,7 @@ import { EconomyAccountMenuLink } from '../economy/account-menu-link';
 import { subjectHref } from '../subject/subject-href';
 import { cn } from '@rezics/ui/utils';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Avatar, AvatarFallback } from '@rezics/ui/shadcn/avatar';
 import { Toaster } from '@rezics/ui/toaster';
 import { Menu } from '@rezics/ui/menu';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -41,6 +42,8 @@ import {
   Bookmark,
   CalendarCheck,
   FilePenLine,
+  Ellipsis,
+  UserPlus,
   Folders,
   Globe,
   Library,
@@ -66,11 +69,11 @@ import {
 import { FeatureSlotsProvider } from './feature-slots';
 import type { SubjectPurchaseRegions } from '../features/pages/subject-slots';
 import { useSession } from '../session/query';
-import { websiteAccountSwitchHref } from '../session/return-target';
+import { websiteAccountSwitchHref, websiteSignUpHref } from '../session/return-target';
 import manropeFontUrl from '@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?url';
 import { resolveAccountSecurity } from './account-menu-security';
 import { PhoneNavigationClearance } from './phone-navigation-clearance';
-import { ShellZoneHeaderProvider } from './zone-header';
+import { ShellZoneHeaderProvider, useShellZoneHeader } from './zone-header';
 import { ShellStyleNonceProvider, useShellStyleNonce } from './csp-rendering/style-nonce';
 import {
   ShellContextNavigationOutlet,
@@ -108,9 +111,7 @@ function Logo() {
   return (
     <Link to="/" aria-label="REZICS" className="hidden shrink-0 items-center gap-2 px-1.5 md:flex">
       <RezicsMark />
-      <span className="font-extrabold text-[15px] text-foreground tracking-[0.28em] [[data-zone-header-state=replaced]_&]:hidden">
-        REZICS
-      </span>
+      <span className="font-extrabold text-[15px] text-foreground tracking-[0.28em]">REZICS</span>
     </Link>
   );
 }
@@ -280,6 +281,7 @@ export function AccountMenu({
   const location = useLocation();
   const returnTo = location.publicHref.split('#')[0]!;
   const signInHref = shellSignInHref(location.pathname, returnTo);
+  const compactZone = useShellZoneHeader()?.state === 'replaced';
   const { subject } = useSession();
   const locale = getLocale();
   const lifecycle = useMemo(() => ({}), [session, subject, csrfToken, readIssuer]);
@@ -302,9 +304,9 @@ export function AccountMenu({
     </ShellPathLink>
   );
   const settings = (
-    <div className="space-y-4 border-t border-border pt-4">
-      {phone && settingsLink}
-      <AppearanceControls />
+    <div className="mt-1 space-y-1 border-t border-border pt-1">
+      {(phone || session !== 'signed-in') && settingsLink}
+      <AppearanceControls menu />
     </div>
   );
   const trigger = phone ? (
@@ -373,15 +375,17 @@ export function AccountMenu({
           trigger ?? (
             <Button
               id="account-menu-button"
-              className="h-auto min-h-7 max-w-48 whitespace-normal"
+              className="size-10 rounded-full"
               variant="ghost"
+              size="icon"
               aria-label={m.account_menu()}
               aria-controls="account-menu"
             >
-              <UserRound aria-hidden="true" />
-              <span className="sr-only min-w-0 wrap-anywhere whitespace-normal 2xl:not-sr-only">
-                {m.account_menu()}
-              </span>
+              <Avatar aria-hidden="true" className="size-8">
+                <AvatarFallback>
+                  <UserRound />
+                </AvatarFallback>
+              </Avatar>
             </Button>
           )
         }
@@ -392,6 +396,11 @@ export function AccountMenu({
             aria-labelledby={phone ? 'phone-account-menu-button' : 'account-menu-button'}
             className="grid gap-1"
           >
+            <a href={`/${locale}/settings#profile`} className={accountMenuLinkClass}>
+              <UserRound aria-hidden="true" />
+              {m.settings_profile_heading()}
+            </a>
+            {compactZone && <MessagesLink pathname={location.pathname} className={accountMenuLinkClass} />}
             <ShellPathLink path="/accounts" href={`/${locale}/accounts`} className={accountMenuLinkClass}>
               <Users aria-hidden="true" className="size-3.5" />
               {m.av_accounts()}
@@ -514,19 +523,29 @@ export function AccountMenu({
     <Menu
       title={phone ? m.shell_you() : m.account_menu()}
       closeOnNavigation
+      navigationAddress={location.publicHref}
       trigger={
         trigger ?? (
-          <Button className="h-auto min-h-7 max-w-48 whitespace-normal" variant="ghost" aria-label={m.account_menu()}>
-            <LogIn aria-hidden="true" />
-            <span className="sr-only min-w-0 wrap-anywhere whitespace-normal 2xl:not-sr-only">{m.account_menu()}</span>
+          <Button
+            data-shell-guest-menu
+            variant="ghost"
+            size="icon"
+            className="size-10 rounded-md"
+            aria-label={m.account_menu()}
+          >
+            <Ellipsis aria-hidden="true" />
           </Button>
         )
       }
       content={
-        <div role="group" aria-label={m.account_menu()} className="grid gap-1">
+        <div role="group" aria-label={m.account_menu()} className="grid min-w-48 gap-1">
           <a href={signInHref} className={accountMenuLinkClass}>
             <LogIn aria-hidden="true" className="size-3.5" />
             {m.account_sign_in()}
+          </a>
+          <a href={websiteSignUpHref(returnTo)} className={accountMenuLinkClass}>
+            <UserPlus aria-hidden="true" />
+            {m.shell_sign_up()}
           </a>
           {settings}
         </div>

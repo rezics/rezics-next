@@ -1,6 +1,7 @@
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
-import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
+import { describe, expect } from 'bun:test';
+import { nativeSuite } from './native-suite.ts';
 import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
 import {
@@ -11,14 +12,11 @@ import {
   type NativeCatalogueRelationsFixture,
 } from './catalogue-relations-fixture.ts';
 
-setDefaultTimeout(900_000);
 let fixture: NativeCatalogueRelationsFixture;
 
-beforeAll(async () => {
+const test = nativeSuite(import.meta.filename, { setupMs: 300_000, testMs: 900_000 }, async () => {
   fixture = await createNativeCatalogueRelationsFixture();
-}, 300_000);
-
-afterAll(async () => fixture?.close(), 180_000);
+});
 
 const voiceCredit = 'wdt:P725';
 const citation = 'https://example.org/native-credits';

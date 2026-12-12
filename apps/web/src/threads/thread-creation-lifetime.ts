@@ -49,8 +49,7 @@ export function threadCreationSubjectRealm(
   const url = new URL(accepted, 'https://rezics.invalid');
   const [, , area, id, , view] = url.pathname.split('/');
   const realm = url.searchParams.get('realm');
-  if (area === 'subjects' && id === subject && view === 'discussion' && realm)
-    return realm;
+  if (area === 'subjects' && id === subject && view === 'discussion' && realm) return realm;
 }
 
 /** Changing a meeting, preset or required root leaves the current editor. */
@@ -213,6 +212,7 @@ export class ThreadCreationLifetime {
   private connection = 0;
   private connected = false;
   private retired = false;
+  private retiredForLocale = false;
   private intentLocked = false;
   readonly csrfToken: string;
   readonly accountId: string;
@@ -250,21 +250,32 @@ export class ThreadCreationLifetime {
     else this.revision++;
   }
 
-  private check(notify: boolean) {
-    if (this.retired) return;
+  private sameDraftOwner() {
     const current = this.binding();
     const session = this.source.read();
-    if (
-      current.client !== this.client ||
-      current.source !== this.source ||
-      current.scope !== this.ownerScope ||
-      this.source.snapshot() !== this.sourceRevision ||
-      sessionIdentity(session) !== this.ownerSession ||
-      !readerReady(session) ||
-      !threadCreationReaderObservationMatches(this.client, this.admission.observation, this.admission.actualSubject) ||
-      getLocale() !== this.ownerLocale
-    )
+    return (
+      current.client === this.client &&
+      current.source === this.source &&
+      current.scope === this.ownerScope &&
+      this.source.snapshot() === this.sourceRevision &&
+      sessionIdentity(session) === this.ownerSession &&
+      readerReady(session) &&
+      threadCreationReaderObservationMatches(this.client, this.admission.observation, this.admission.actualSubject)
+    );
+  }
+
+  private check(notify: boolean) {
+    if (this.retired) return;
+    if (!this.sameDraftOwner()) this.retire(notify);
+    else if (getLocale() !== this.ownerLocale) {
+      this.retiredForLocale = true;
       this.retire(notify);
+    }
+  }
+
+  /** Locale changes retire commands and metadata permanently. Only the original reader may see the inert draft. */
+  retainsDraft() {
+    return this.retiredForLocale && this.sameDraftOwner();
   }
 
   /** Snapshot checks retire silently so React can observe the new snapshot during render. */
@@ -297,7 +308,10 @@ export class ThreadCreationLifetime {
   }
 
   /** A deliberate departure retires callbacks before the replacement route's reads can finish. */
-  depart = () => this.retire(true);
+  depart = () => {
+    this.retiredForLocale = false;
+    this.retire(true);
+  };
 
   setIntentLocked(ticket: number, locked: boolean) {
     if (!this.isCurrent(ticket)) return false;
@@ -337,7 +351,7 @@ export function useThreadCreationLifetime(scope: ThreadCreationScope, admission:
   const source = useMemo(() => threadCreationSessionSource(client), [client]);
   const locale = getLocale();
   const observation = admission.observation;
-  const scopeKey = JSON.stringify([
+  const draftScope = JSON.stringify([
     scope.boardId,
     scope.purpose,
     scope.initialKey,
@@ -347,12 +361,12 @@ export function useThreadCreationLifetime(scope: ThreadCreationScope, admission:
     observation.errorUpdateCount,
     observation.dataUpdatedAt,
     admission.actualSubject,
-    locale,
   ]);
-  const bindingRef = useRef<Binding>({ client, source, scope: scopeKey });
-  bindingRef.current = { client, source, scope: scopeKey };
+  const scopeKey = JSON.stringify([draftScope, locale]);
+  const bindingRef = useRef<Binding>({ client, source, scope: draftScope });
+  bindingRef.current = { client, source, scope: draftScope };
   const [lifetime] = useState(
-    () => new ThreadCreationLifetime(client, source, () => bindingRef.current, scopeKey, admission),
+    () => new ThreadCreationLifetime(client, source, () => bindingRef.current, draftScope, admission),
   );
 
   const sessionRevision = useSyncExternalStore(source.subscribe, source.snapshot, source.serverSnapshot);

@@ -173,6 +173,19 @@ export async function websiteIssuer(scopes: readonly string[]) {
     return header?.startsWith('Bearer ') ? subjects.get(header.slice('Bearer '.length)) : undefined;
   }
 
+  function authorize(params: URLSearchParams, sub: string) {
+    const code = `code-${randomUUID()}`;
+    const grant: Grant = {
+      challenge: params.get('code_challenge')!,
+      nonce: params.get('nonce')!,
+      redirectUri: params.get('redirect_uri')!,
+      sub,
+      expiresIn: 3600,
+    };
+    codes.set(code, grant);
+    return { grant, callback: `${grant.redirectUri}?code=${code}&state=${params.get('state')}` };
+  }
+
   async function signIn(
     origin: string,
     returnTo = '/en',
@@ -184,25 +197,21 @@ export async function websiteIssuer(scopes: readonly string[]) {
     });
     const params = new URL(start.headers.get('location')!).searchParams;
     onRedirect?.(params);
-    const code = `code-${randomUUID()}`;
-    const grant: Grant = {
-      challenge: params.get('code_challenge')!,
-      nonce: params.get('nonce')!,
-      redirectUri: params.get('redirect_uri')!,
-      sub,
-      expiresIn: 3600,
-    };
-    codes.set(code, grant);
+    const { grant, callback } = authorize(params, sub);
     const cookie = cookieValue(start, login);
-    const answer = await fetch(`${grant.redirectUri}?code=${code}&state=${params.get('state')}`, {
+    const answer = await fetch(callback, {
       redirect: 'manual',
       headers: cookie ? { cookie: `${login}=${cookie}` } : {},
     });
-    expect([302, 303], 'OpenID callback setup').toContain(answer.status);
+    expect(answer.status, 'OpenID callback setup').toBe(303);
     const session = cookieValue(answer, sessionCookieName);
     if (!session || !grant.access) throw new Error('Sign-in did not issue a session and access token');
     return { session, access: grant.access };
   }
 
-  return { clientEnv, handle, actor, subjectFor, signIn, revocations };
+  function callbackFor(params: URLSearchParams, sub: string) {
+    return authorize(params, sub).callback;
+  }
+
+  return { clientEnv, handle, actor, subjectFor, signIn, callbackFor, revocations };
 }

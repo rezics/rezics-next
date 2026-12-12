@@ -1,6 +1,7 @@
+import './support/ensure-document.ts';
 import { installReactGlobals } from './support/dom-globals.ts';
+
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { LibraryNavigationRead } from '../src/library/pins-read';
@@ -9,8 +10,6 @@ import type { usePinControlActions } from '../src/library/pin-control';
 import type { MenuProps } from '@rezics/ui/menu';
 import type { DynamicCollectionPage as DynamicPage } from '../src/library/dynamic-collection';
 
-// UNRUN: composed deferred assertions for integration. Use the installed DOM fixture,
-// real session/exposure cache and real owning hooks; only transports are deferred.
 let actualSubject: string | undefined = 'A';
 let preparation: 'active' | 'absent' = 'active';
 let preparations = 0;
@@ -71,9 +70,7 @@ test('Prepared navigation origin, independent admissions, retired callbacks and 
   mock.module('cloudflare:workers', () => ({ env }));
   mock.module('@tanstack/react-start', () => start);
   mock.module('@tanstack/react-start/server', () => start);
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/collections/b' });
   const restoreDomGlobals = installReactGlobals(window, {
     Document: window.Document,
@@ -156,10 +153,11 @@ test('Prepared navigation origin, independent admissions, retired callbacks and 
   );
   expect(nativeCalls).toHaveLength(beforeRefusal); // No OpenAPI, pins or owner read after refused/missing identity.
 
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { QueryClient } = await import('@tanstack/react-query');
   const { createRoot } = await import('react-dom/client');
   const { createRootRoute, createRouter, createMemoryHistory, RouterContextProvider } =
     await import('@tanstack/react-router');
+  const { LibraryQueryProvider } = await import('./helpers/library-query');
   const { sessionQuery } = await import('../src/session/query');
   const { viewerExposureQuery, viewerExposureLifetime } = await import('../src/kernel/viewer-exposure');
   const { workspaceAdmission } = await import('../src/reader/workspace-admission');
@@ -192,7 +190,7 @@ test('Prepared navigation origin, independent admissions, retired callbacks and 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const session = (subject: string, csrfToken = 'csrf') => ({ state: 'signed-in' as const, subject, csrfToken });
   const viewer = viewerExposureLifetime(client);
-  const stopViewer = viewer.subscribeCache(() => {});
+  const stopViewer = viewer.subscribe(() => {});
   const admit = (admitted: string[]) => {
     const snapshot = viewer.getSnapshot();
     if (snapshot.state !== 'signed-in') throw new Error('Missing current viewer observation');
@@ -238,11 +236,11 @@ test('Prepared navigation origin, independent admissions, retired callbacks and 
     await act(async () =>
       root.render(
         <StrictMode>
-          <QueryClientProvider client={client}>
+          <LibraryQueryProvider client={client}>
             <RouterContextProvider router={router}>
               <Probe />
             </RouterContextProvider>
-          </QueryClientProvider>
+          </LibraryQueryProvider>
         </StrictMode>,
       ),
     );
@@ -273,7 +271,8 @@ test('Prepared navigation origin, independent admissions, retired callbacks and 
     return OriginalMenu(props);
   });
   try {
-    await show(); // A remains unresolved while B becomes immediately usable.
+    await show();
+    await tick(); // A remains unresolved while B becomes immediately usable.
     await act(async () => {
       client.setQueryData(sessionQuery.queryKey, session('B'));
       admit(['personal_library', 'collections']);
@@ -407,11 +406,11 @@ test('Prepared navigation origin, independent admissions, retired callbacks and 
       await act(async () =>
         root.render(
           <StrictMode>
-            <QueryClientProvider client={client}>
+            <LibraryQueryProvider client={client}>
               <RouterContextProvider router={router}>
                 <DynamicCollectionPage page={publicPage} />
               </RouterContextProvider>
-            </QueryClientProvider>
+            </LibraryQueryProvider>
           </StrictMode>,
         ),
       );

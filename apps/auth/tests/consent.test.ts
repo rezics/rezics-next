@@ -1,11 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { spawn, type ChildProcess } from 'node:child_process';
+import { authDevSite } from './auth-dev-site';
 import { randomBytes } from 'node:crypto';
-import { createServer } from 'node:net';
-import { join } from 'node:path';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright';
 
-const app = join(import.meta.dir, '..');
 const timeout = 300_000;
 const session = randomBytes(24).toString('hex');
 const clientId = 'reader+client';
@@ -19,7 +16,6 @@ let readStatus = 200;
 let writeStatus = 200;
 let responseCode = 'unavailable';
 
-// Copied from recovery.test.ts's fake Auth and reduced to the consent browser HTTP contract.
 const fake = Bun.serve({
   port: 0,
   hostname: '127.0.0.1',
@@ -88,70 +84,11 @@ function requestPath(id = clientId, scope = requested.join(' ')) {
   return `/consent?${new URLSearchParams({ client_id: id, scope, return_to: 'https://evil.example/' })}`;
 }
 
-// Copied from apps/web/tests/session.test.ts.
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address() as { port: number };
-      probe.close(() => resolve(port));
-    });
-  });
-}
-
-let child: ChildProcess | undefined;
-let started: Promise<string> | undefined;
-let browser: Browser | undefined;
-
-// Copied from apps/auth/tests/login.test.ts's Auth origin and readiness page.
-function site(): Promise<string> {
-  started ??= (async () => {
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const port = await freePort();
-      let output = '';
-      const keep = (chunk: Buffer) => {
-        output = (output + chunk.toString()).slice(-8000);
-      };
-      child = spawn('bun', ['run', 'dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
-        cwd: app,
-        detached: true,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...process.env, AUTH_ORIGIN: fake.url.origin },
-      });
-      let startError: Error | undefined;
-      child.on('error', (error) => {
-        startError = error;
-      });
-      child.stdout!.on('data', keep);
-      child.stderr!.on('data', keep);
-      const origin = `http://127.0.0.1:${port}`;
-      const deadline = Date.now() + 150_000;
-      for (;;) {
-        if (startError) throw startError;
-        if (child.exitCode !== null) {
-          if (output.includes('Port ') && output.includes('already in use') && attempt < 3) break;
-          throw new Error(`dev server exited with ${child.exitCode}:\n${output}`);
-        }
-        try {
-          const response = await fetch(`${origin}/consent`, {
-            redirect: 'manual',
-            signal: AbortSignal.timeout(60_000),
-          });
-          if (response.status === 200) return origin;
-        } catch {}
-        if (Date.now() > deadline) throw new Error(`dev server did not serve /consent in time:\n${output}`);
-        await Bun.sleep(500);
-      }
-    }
-    throw new Error('could not start the Auth dev server after retrying occupied ports');
-  })();
-  return started;
-}
+const { site, close } = authDevSite(fake, { readyPath: '/consent' });
+let browser: Browser;
 
 async function open(path = requestPath(), signedIn = true, options: BrowserContextOptions = {}) {
   const origin = await site();
-  browser ??= await chromium.launch();
   const context = await browser.newContext({
     viewport: { width: 1280, height: 860 },
     reducedMotion: 'reduce',
@@ -180,14 +117,7 @@ beforeAll(async () => {
   browser = await chromium.launch();
 }, timeout);
 
-afterAll(async () => {
-  await browser?.close();
-  fake.stop(true);
-  if (child?.pid)
-    try {
-      process.kill(-child.pid, 'SIGTERM');
-    } catch {}
-});
+afterAll(() => close(browser), 20_000);
 
 async function ready(page: Page) {
   await page.getByRole('button', { name: 'Approve', exact: true }).waitFor();

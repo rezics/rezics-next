@@ -346,7 +346,6 @@ export function CollectionChooserPanel({
 
   const destinations = issue ? [] : page.rows.filter(isCuratedWriteDestination);
   const selectedStill = selected;
-  const episode = version.current;
   const inspected = inspection && rowCurrent(inspection.page, inspection.row, inspection.episode) ? inspection : null;
   return (
     <div
@@ -424,7 +423,8 @@ export function CollectionChooserPanel({
                     type="button"
                     aria-pressed={selectedStill?.id === collection.id}
                     disabled={!hydrated || !csrfToken || !admitted}
-                    onClick={() => choose(collection, page, episode)}
+                    // Effect replay can advance the episode without replacing the received page.
+                    onClick={() => choose(collection, page, version.current)}
                   >
                     <span className="h-auto min-w-0 [overflow-wrap:anywhere]">{collection.title}</span>
                     <span className="shrink-0 text-muted-foreground">{collection.memberCount}</span>

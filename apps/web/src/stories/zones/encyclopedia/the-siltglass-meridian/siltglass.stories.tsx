@@ -4,11 +4,7 @@ import { m } from '../../../../paraglide/messages.js';
 import { getLocale } from '../../../../paraglide/runtime.js';
 import { filterApplicationCopy } from '../../../../search/filter-application-copy';
 import type { PageStoryContext } from '../../../page';
-import {
-  archiveSearchCondition,
-  archiveSearchLanguages,
-  SiltglassEncyclopedia,
-} from './siltglass-encyclopedia';
+import { archiveSearchCondition, archiveSearchLanguages, SiltglassEncyclopedia } from './siltglass-encyclopedia';
 import archiveIcon from './north-sill.webp';
 import {
   archiveName,
@@ -84,6 +80,29 @@ async function followArchiveMenu(canvasElement: HTMLElement, entry: string, ...b
 }
 
 export const Home: Story = {};
+
+export const Guest: Story = {
+  args: { visitor: 'Signed Out' },
+};
+
+export const FollowFromHero: Story = {
+  tags: ['!dev', 'interaction'],
+  name: 'Follow the archive and return from its directory',
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { level: 1, name: seriesTitle });
+    const toolbar = () => within(canvasElement.querySelector<HTMLElement>('[data-zone-masthead] [data-zone-toolbar]')!);
+    await userEvent.click(await toolbar().findByRole('button', { name: m.library_follow() }));
+    await expect(await toolbar().findByRole('button', { name: m.library_follow_unfollow() })).toBeVisible();
+    await userEvent.click(canvas.getByRole('link', { name: 'Open the wiki directory' }));
+    await canvas.findByRole('heading', { level: 1, name: directoryTitle });
+    await userEvent.click(await toolbar().findByRole('button', { name: m.library_follow_unfollow() }));
+    await expect(await toolbar().findByRole('button', { name: m.library_follow() })).toBeVisible();
+    await userEvent.click(canvas.getByRole('link', { name: archiveName }));
+    await canvas.findByRole('heading', { level: 1, name: seriesTitle });
+    await expect(await toolbar().findByRole('button', { name: m.library_follow() })).toBeVisible();
+  },
+};
 
 export const WikiDirectory: Story = {
   name: 'Wiki directory',
@@ -438,10 +457,8 @@ export const ArchiveNavigationOnScroll: Story = {
       expect(masthead).toContainElement(canvas.getByRole('navigation', { name: 'Browse archive' }));
     };
     await waitFor(checkInlineMasthead);
-    const leading = header.querySelector('[data-shell-header-leading]')!;
-    const actions = header.querySelector('[data-shell-header-actions]')!;
-    const left = leading.getBoundingClientRect().left;
-    const right = actions.getBoundingClientRect().right;
+    const toolbar = masthead.querySelector<HTMLElement>('[data-zone-toolbar]')!;
+    await expect(await within(toolbar).findByRole('button', { name: m.report_more() })).toBeVisible();
     const search = header.querySelector('[data-header-search]')!;
     const handoff = masthead.getBoundingClientRect().bottom - header.offsetHeight;
     try {
@@ -451,23 +468,22 @@ export const ArchiveNavigationOnScroll: Story = {
       view.scrollTo({ top: handoff + 64, behavior: 'instant' });
       await waitFor(() => {
         expect(header).toHaveAttribute('data-zone-header-state', 'replaced');
-        const first = desktop
-          ? within(header).getByRole('link', { name: 'REZICS' })
-          : within(header).getByRole('button', { name: m.shell_open_navigation() });
+        expect(within(header).queryByRole('link', { name: 'REZICS' })).toBeNull();
+        expect(within(header).queryByRole('button', { name: m.report_more() })).toBeNull();
+        expect(within(header).getByRole('button', { name: m.account_menu() })).toBeVisible();
         const artwork = header.querySelector('[data-zone-header-artwork]')!;
         const title = within(header).getByRole('link', { name: archiveName });
         const menu = canvas.getByRole('navigation', { name: 'Browse archive' });
-        expect(first).toBeVisible();
         expect(artwork).toBeVisible();
         expect(header).toContainElement(menu);
+        expect(masthead).toContainElement(toolbar);
         expect(header.querySelectorAll('[data-header-search]')).toHaveLength(1);
         expect(header.querySelector('[data-header-search]')).toBe(search);
-        expect(Math.abs(leading.getBoundingClientRect().left - left)).toBeLessThan(1);
-        expect(Math.abs(actions.getBoundingClientRect().right - right)).toBeLessThan(1);
-        expect(first.getBoundingClientRect().right).toBeLessThanOrEqual(artwork.getBoundingClientRect().left);
+        expect(search.querySelector('.header-search-trigger')).toBeVisible();
+        expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth + 1);
         expect(artwork.getBoundingClientRect().right).toBeLessThanOrEqual(title.getBoundingClientRect().left);
-        if (view.innerWidth >= 1024)
-          expect(title.getBoundingClientRect().right).toBeLessThanOrEqual(menu.getBoundingClientRect().left);
+        expect(title.getBoundingClientRect().right).toBeLessThanOrEqual(menu.getBoundingClientRect().left);
+        expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(search.getBoundingClientRect().left);
       });
     } finally {
       view.scrollTo({ top: 0, behavior: 'instant' });

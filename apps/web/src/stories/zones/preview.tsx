@@ -13,13 +13,21 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { deLocalizeUrl, getLocale, localizeUrl } from '../../paraglide/runtime.js';
 import { ApplicationShell } from '../../routes/__root';
-import { AnonymousSessionContext, exposureQuery } from '../../session/query';
+import { exposureQuery, sessionQuery } from '../../session/query';
+import { setStoryRequestContext, storyAccountId, storySessionCsrfToken } from '../../../.storybook/react-start';
+import { m } from '../../paraglide/messages.js';
+import { ZoneFollowButton } from '../../zones/zone-follow-button';
+import { StorySavedResources } from '../support/story-saved-resources';
 import { NotFoundPage } from '../../shell/shell';
 import { SampleFrame, sampleVisit, type SampleZone } from '../../zones/previews/sample-page';
 import { findZonePreview, zonePreviews } from '../../zones/previews/preview-zones';
 import { bindPreviewNavigation } from '../support/preview-navigation';
 
-const ZonePreviewContext = createContext<{ zone: SampleZone; toolbar?: ReactNode } | null>(null);
+const ZonePreviewContext = createContext<{
+  zone: SampleZone;
+  toolbar?: ReactNode;
+  follow?: (slug: string) => ReactNode;
+} | null>(null);
 
 function PreviewPage() {
   const { zone: slug, _splat: path = '' } = previewRoute.useParams();
@@ -35,6 +43,7 @@ function PreviewPage() {
         key={slug + '/' + path}
         zone={zone}
         page={page}
+        follow={preview?.follow?.(slug)}
         visit={sampleVisit(getLocale(), zone, path, searchStr, hash)}
       />
     </div>
@@ -56,14 +65,18 @@ const previewRoute = createRoute({
 });
 const routeTree = previewRoot.addChildren([previewRoute]);
 
+type Visitor = 'Signed In' | 'Signed Out';
+
 export function ZonePreview({
   kind,
   path = '',
   search = '',
   preview = zonePreviews[kind],
+  visitor = 'Signed In',
   toolbar,
 }: {
   kind: keyof typeof zonePreviews;
+  visitor?: Visitor;
   path?: string;
   search?: string;
   preview?: SampleZone;
@@ -71,12 +84,47 @@ export function ZonePreview({
 }) {
   const locale = getLocale();
   const entry = sampleVisit(locale, preview, '', '').href(path, new URLSearchParams(search));
-  return <PreviewRouter key={entry} entry={entry} preview={preview} toolbar={toolbar} />;
+  return <PreviewRouter key={visitor + entry} visitor={visitor} entry={entry} preview={preview} toolbar={toolbar} />;
 }
 
-function PreviewRouter({ entry, preview, toolbar }: { entry: string; preview: SampleZone; toolbar?: ReactNode }) {
+function PreviewRouter({
+  entry,
+  preview,
+  toolbar,
+  visitor,
+}: {
+  entry: string;
+  preview: SampleZone;
+  toolbar?: ReactNode;
+  visitor: Visitor;
+}) {
+  const [following, setFollowing] = useState(() => new Set<string>());
+  const follow = (slug: string) => {
+    if (visitor !== 'Signed In') return null;
+    const active = following.has(slug);
+    return (
+      <ZoneFollowButton
+        following={active}
+        label={active ? m.library_follow_unfollow() : m.library_follow()}
+        onSelect={() =>
+          setFollowing((previous) => {
+            const next = new Set(previous);
+            if (!next.delete(slug)) next.add(slug);
+            return next;
+          })
+        }
+      />
+    );
+  };
   const [{ client, router }] = useState(() => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    setStoryRequestContext({ visitor, url: entry });
+    client.setQueryData(
+      sessionQuery.queryKey,
+      visitor === 'Signed In'
+        ? { state: 'signed-in', subject: storyAccountId(), csrfToken: storySessionCsrfToken() }
+        : { state: 'signed-out', subject: null, csrfToken: null },
+    );
     client.setQueryData(exposureQuery.queryKey, []);
     const router = createRouter({
       routeTree,
@@ -91,22 +139,22 @@ function PreviewRouter({ entry, preview, toolbar }: { entry: string; preview: Sa
       router,
       document,
       deLocalizeUrl,
-      onLocation: () => undefined,
+      onLocation: (url) => setStoryRequestContext({ visitor, url }),
       onLimitation: () => undefined,
     });
     return () => {
       unbind();
       client.clear();
     };
-  }, [client, router]);
+  }, [client, router, visitor]);
 
   return (
     <QueryClientProvider client={client}>
-      <AnonymousSessionContext value={true}>
-        <ZonePreviewContext value={{ zone: preview, toolbar }}>
+      <StorySavedResources signedIn={visitor === 'Signed In'}>
+        <ZonePreviewContext value={{ zone: preview, toolbar, follow }}>
           <RouterProvider router={router} />
         </ZonePreviewContext>
-      </AnonymousSessionContext>
+      </StorySavedResources>
     </QueryClientProvider>
   );
 }

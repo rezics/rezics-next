@@ -111,7 +111,8 @@ async function decide(moderator: Persona, author: Persona, at: Date, reporter?: 
     ).reportId;
   }
   await grant(moderator, target.firstPost.id, ['moderation:takedown', 'post:erase']);
-  decisionTime = at;
+  // A report can be resolved only by a decision made after its creation.
+  decisionTime = reporter ? new Date() : at;
   try {
     await call(moderator, `/v1/posts/${target.firstPost.id}:takeDown`, { reason: 'Retained complaint statement' });
   } finally {
@@ -336,11 +337,26 @@ test('account erasure removes the account from its moderation decisions and term
   const originalOperatorOperation = await operatedTerminal(moderator, recent.target, people.orgOwner);
   const erasedAt = await remove(moderator);
   const firstPage = await eraseAccountModerationPage({ pool: db.pool }, moderator.accountId, { erasedAt, after: null });
-  expect(firstPage).toMatchObject({ found: 7, pending: 1, next: null });
+  const due = new Date(new Date(recent.decision.decided_at).getTime() + 183 * DAY);
+  expect(firstPage).toEqual({ found: 7, pending: 1, next: null, statementsKeptUntil: due });
+  const locators = async () =>
+    (
+      await db.admin.query('SELECT kind, owner_id FROM content.party_locator WHERE route=$1 AND account_id=$2', [
+        routeOf(moderator.accountId),
+        moderator.accountId,
+      ])
+    ).rows;
+  const retained = async () =>
+    (
+      await db.admin.query(
+        'SELECT decision_id, due_at FROM content.account_erasure_statement WHERE route=$1 AND account_id=$2',
+        [routeOf(moderator.accountId), moderator.accountId],
+      )
+    ).rows;
+  expect(await locators()).toEqual([{ kind: 'operation', owner_id: pending.id }]);
+  expect(await retained()).toEqual([{ decision_id: recent.decision.decision_id, due_at: due }]);
   await work.cancelWorkflow(pending.workflow);
-  const result = await erase(moderator, erasedAt);
-  expect(result.found).toBe(2);
-  expect(result.latest).toEqual(new Date(new Date(recent.decision.decided_at).getTime() + 183 * DAY));
+  expect(await erase(moderator, erasedAt)).toEqual({ found: 1, latest: null });
   const decisions = (
     await db.admin.query('SELECT * FROM content.moderation_decision WHERE decision_id=ANY($1::uuid[])', [
       [recent.decision.decision_id, old.decision.decision_id],
@@ -398,15 +414,10 @@ test('account erasure removes the account from its moderation decisions and term
       )
     ).rows[0],
   ).toEqual({ author_account_id: null, initiator_account_id: people.operator.accountId });
-  expect(
-    (
-      await db.admin.query('SELECT kind FROM content.party_locator WHERE route=$1 AND account_id=$2', [
-        routeOf(moderator.accountId),
-        moderator.accountId,
-      ])
-    ).rows,
-  ).toEqual([{ kind: 'decision' }]);
-  await project(); // A later effect replay cannot restore minimized party fields.
+  expect(await locators()).toEqual([]);
+  await project();
+  expect(await locators()).toEqual([]);
+  expect(await retained()).toEqual([{ decision_id: recent.decision.decision_id, due_at: due }]);
 });
 
 test('the statement purge erases each kept statement once its own decision time plus 183 days has passed, in decision-time order, and leaves the outcomes', async () => {
@@ -459,8 +470,32 @@ test("an account moderation record erasure page stays within its bound as other 
   // An independent human has no organization-owner hold that prevents deletion.
   const moderator = independentModerator;
   const own = await decide(moderator, people.operator, new Date());
+  await project();
   const erasedAt = await remove(moderator);
-  await erase(moderator, erasedAt);
+  const due = new Date(new Date(own.decision.decided_at).getTime() + 183 * DAY);
+  expect(await erase(moderator, erasedAt)).toEqual({ found: 1, latest: due });
+  const ownerRoute = routeOf(own.target.id)!;
+  let securityRevision = 100000;
+  // Each warm-up and measured operation consumes its own live locator.
+  async function prepare() {
+    const id = newId(ownerRoute);
+    await db.admin.query(
+      `INSERT INTO content.moderation_decision
+       (route,decision_id,target_kind,target_id,action,statement,decider_account_id,security_revision,prior_visibility,decided_at)
+       VALUES ($1,$2,'post',$3,'takedown','Retained',$4,$5,'published',$6)`,
+      [ownerRoute, id, own.target.firstPost.id, moderator.accountId, securityRevision++, own.decision.decided_at],
+    );
+    await db.admin.query(
+      `INSERT INTO content.party_locator(route,account_id,kind,due_at,owner_route,owner_id)
+       VALUES ($1,$2,'decision',$3,$4,$5)`,
+      [routeOf(moderator.accountId), moderator.accountId, due, ownerRoute, id],
+    );
+  }
+  async function operation() {
+    expect(await eraseAccountModerationPage({ pool: db.pool }, moderator.accountId, { erasedAt, after: null })).toEqual(
+      { found: 1, pending: 0, next: null, statementsKeptUntil: due },
+    );
+  }
   await checkGrowth(db, {
     name: 'account moderation record erasure',
     rule: 'series',
@@ -490,10 +525,11 @@ test("an account moderation record erasure page stays within its bound as other 
           [routeOf(other), other, kind, route, ids],
         );
     },
-    async operation() {
-      expect(
-        await eraseAccountModerationPage({ pool: db.pool }, moderator.accountId, { erasedAt, after: null }),
-      ).toMatchObject({ found: 1, pending: 0, next: null });
+    prepare,
+    async warmup() {
+      await prepare();
+      await operation();
     },
+    operation,
   });
 });

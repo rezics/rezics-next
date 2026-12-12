@@ -266,3 +266,40 @@ test('sparse and empty pages retain native continuation and supplied kind-count 
   expect(emptyRead.discovery.page.next).toBe('native-empty-continuation');
   expect(emptyRead.discovery.page.kinds.values[3]?.count).toEqual({ kind: 'collection', value: 8, exact: true });
 });
+
+test('a template keeps its own identity and locale destination without exposing a draft or loading details', () => {
+  const page = structuredClone(discoveryExample);
+  const { route, id } = page.hits[0]!.key;
+  const value = {
+    id,
+    title: 'Game night tier list',
+    description: 'Rank the cast together',
+    templateKind: 'board' as const,
+    language: 'en',
+    tags: ['party', 'characters'],
+  };
+  const template = {
+    key: { owner: 'templates' as const, kind: 'template' as const, route, id },
+    summary: { kind: 'template' as const, value },
+  };
+  const wire = { ...page, hits: [template, ...page.hits] };
+  const parsed = parseDiscoveryPage(wire)!;
+  expect(parsed.hits[0]!.summary).toEqual(template.summary);
+  expect(discoveryKey(parsed.hits[0]!)).not.toBe(discoveryKey(parsed.hits[1]!));
+  const html = renderToStaticMarkup(
+    createElement(DiscoveryResults, { state: { status: 'ready', page: parsed }, locale: 'zh-Hant' }),
+  );
+  const row = renderedDocument(html).querySelector('[data-discovery-template]');
+  expect(row?.querySelector('a')?.getAttribute('href')).toBe('/zh-Hant/templates/' + id);
+  expect(row?.textContent).toContain('#characters');
+  expect(row?.textContent).toContain(value.title);
+  for (const malformed of [
+    { ...value, definition: {} },
+    { ...value, templateKind: 'post' },
+    { ...value, tags: Array(13).fill('overflow') },
+  ]) {
+    expect(
+      parseDiscoveryPage({ ...wire, hits: [{ ...template, summary: { kind: 'template', value: malformed } }] }),
+    ).toBeUndefined();
+  }
+});

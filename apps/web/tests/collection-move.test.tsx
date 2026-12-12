@@ -1,5 +1,4 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import * as start from '../.storybook/react-start';
 import { createKernelClient } from '@rezics/client';
@@ -14,9 +13,7 @@ mock.module('../src/session/request', () => ({
   sessionSubject: () => 'owner',
   viewerCredential: () => 'Bearer owner',
 }));
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/collections/source' });
 const previous = new Map<string, PropertyDescriptor | undefined>();
 for (const name of [

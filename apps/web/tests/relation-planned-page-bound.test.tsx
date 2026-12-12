@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
 import type { OverviewValue, Section } from '../src/features/pages/overview';
@@ -39,6 +38,7 @@ const value = {
   locale: 'en',
   reader: defaultReader,
   link: PlainLink,
+  relations: {},
   sections: new Map(),
   labels: { spoilerShow: 'Show', cover: { withheld: '', reveal: '', credit: '', via: '' } },
 } as unknown as OverviewValue;
@@ -77,11 +77,13 @@ test('sparse native pages keep their counts; over-limit raw pages are refused be
 });
 
 test('an over-limit continuation keeps the last admitted window without advancing the cursor', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/' });
-  const restoreDomGlobals = installReactGlobals(window, {}, { preserveWritability: true });
+  const restoreDomGlobals = installReactGlobals(
+    window,
+    { scrollTo: window.scrollTo.bind(window) },
+    { preserveWritability: true },
+  );
   const [{ createRoot }, { QueryClient, QueryClientProvider }, routing] = await Promise.all([
     import('react-dom/client'),
     import('@tanstack/react-query'),

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
 import { expect as playExpect } from 'playwright/test';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
 import {
@@ -8,25 +8,18 @@ import {
   expectExactCreationRetry,
   loseCreationResponse,
 } from './catalogue-creation-fixture.ts';
+import { catalogueFixtureSuite } from './catalogue-creation-suite.ts';
 import {
   createNativeCatalogueRelationsFixture,
   hydrate,
   readPublicStatements,
   readSlotCandidates,
-  type NativeCatalogueRelationsFixture,
 } from './catalogue-relations-fixture.ts';
 
-setDefaultTimeout(900_000);
-let fixture: NativeCatalogueRelationsFixture;
-
-beforeAll(async () => {
-  fixture = await createNativeCatalogueRelationsFixture();
-}, 300_000);
-
-afterAll(async () => fixture?.close(), 180_000);
+const suite = catalogueFixtureSuite('character-create-evidence', createNativeCatalogueRelationsFixture);
 
 async function readCreated(id: string) {
-  const response = await fixture.stack.kernel(`/v1/subjects/${id}`);
+  const response = await suite.stack.kernel(`/v1/subjects/${id}`);
   expect(response.status).toBe(200);
   const body = (await response.json()) as {
     subject: {
@@ -49,7 +42,7 @@ async function readCreated(id: string) {
   return body.subject;
 }
 
-test('Character create reviews evidenced multilingual item, retries exact unknown delivery, and associates independently', async () => {
+suite.test('Character create reviews evidenced multilingual item, retries exact unknown delivery, and associates independently', async (fixture) => {
   const { m } = await import('../../src/paraglide/messages.js');
   const token = crypto.randomUUID();
   const label = `Evidenced character ${token}`;
@@ -243,4 +236,4 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
     value: { content: 'https://example.org/character-appearance' },
   });
   await page.close();
-}, 900_000);
+});

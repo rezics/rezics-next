@@ -1,3 +1,7 @@
+import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
+import { encodeReceiptKey } from '../../src/command/receipt-key.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
+import { seedMediaThread } from './support/media-thread.ts';
 import { jsonParameter } from '../../src/database/json.ts';
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
@@ -77,7 +81,7 @@ const coverCredit = {
 // prettier-ignore
 const seedColumns = {
   sourceFence: 'route,source,external_id,field_group,taken_down,security_revision', account: 'route,account_id,kind,state,transaction_id,handle,membership_inverse_complete',
-  thread: 'route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id',
+  thread: 'route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,publication_place_id,published_at',
   post: 'route,thread_id,post_id,reply_to_post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id',
   revision: 'route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id',
   media: 'route,media_id,container_id,uploader_id,reservation_request_id,purpose,media_type,byte_count,declared_sha256,actual_byte_count,sha256,state,key,transaction_id',
@@ -167,7 +171,7 @@ async function makeAnchor(options: { partition?: number; tag?: string } = {}): P
   const sourcePartition = partitionOf(sourceRoute), partition = options.partition ?? newPartition();
   partitions.add(partition);
   const route = partition * 16 + Math.floor(Math.random() * 16), actorId = newId(route), otherId = newId(route);
-  const boardId = newId(route), threadId = newId(route), postId = newId(route), revisionId = newId(route);
+  const threadId = newId(route), postId = newId(route), revisionId = newId(route);
   const actor: AccountActor = { kind: 'account', accountId: actorId, clientId: 'rezics-website', scopes: [
     'media:create', 'media:complete', 'media:read_reservation', 'media:import_from_url', 'media:erase', 'media:read',
     'post:create', 'source_fence:read', 'source_fence:takedown',
@@ -179,11 +183,7 @@ async function makeAnchor(options: { partition?: number; tag?: string } = {}): P
   await db!.admin.query(`INSERT INTO access.membership_inverse(route,account_id,kind,group_id,reservation_id,transaction_id)
     SELECT $1,$2,'organization',g,g,$3 FROM unnest($4::uuid[]) g`,
     [route, actorId, newId(route), Array.from({ length: 1000 }, () => newId(route))]);
-  await db!.admin.query(`INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-    VALUES ($1,$2,$3,'Growth media board','published',1,$4)`, [route, boardId, actorId, newId(route)]);
-  await db!.admin.query(`INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-    VALUES ($1,$2,$3,$4,'Growth media thread','published',1,$5,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`, [route, threadId, actorId, boardId, newId(route)]);
+  const boardId = await seedMediaThread(db!.admin, threadId, actorId);
   await db!.admin.query(`INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id,current_release)
     VALUES ($1,$2,'schema:Book',$3,'seed') ON CONFLICT (route,subject_id) DO NOTHING`, [route, threadId, newId(route)]);
   for (const [resource, action] of [[threadId, 'media:create'], [threadId, 'post:create'], [boardId, 'board:read'],
@@ -356,7 +356,7 @@ async function growthPopulation(
       const envelope = { partition_no: fixture.partition, position, epoch: 1 };
       return {
         'access.account': [seedRow('account', [route, otherUploader, 'actor', 'active', reserveTx, `gm_${fixture.tag}_${ordinal}`, true])],
-        'content.thread': [seedRow('thread', [route, containerId, uploaderId, fixture.boardId, 'Growth media thread', 'published', 1, contentTx])],
+        'content.thread': [seedRow('thread', [route, containerId, uploaderId, fixture.boardId, 'Growth media thread', 'published', 1, contentTx, GLOBAL_CONTEXT, new Date().toISOString()])],
         'content.post': [seedRow('post', [route, containerId, postId, null, uploaderId, revisionId, 'published', 1, contentTx])],
         'content.revision': [revision(containerId, postId, revisionId)],
         'content.media': [seedRow('media', [route, mediaId, containerId, uploaderId, requestKey, 'post-image', 'image/png', imageBytes.byteLength, hash, imageBytes.byteLength, hash, 'available', `m/${mediaId}/original`, contentTx])],
@@ -368,7 +368,7 @@ async function growthPopulation(
         'core.outbox': [{ ...envelope, ...seedRow('outbox', [fixture.partition, position, 1, 0, 1, newId(route),
           'com.rezics.content.media.reserved.v1', mediaId, { mediaId, containerId, actorId: uploaderId }]) }],
         'editorial.write_basis': [{ ...envelope, ...seedRow('writeBasis', [fixture.partition, position, 1, reserveTx, 'account', uploaderId, fixture.seedClient, null]) }],
-        'core.receipt': [{ ...envelope, ...seedRow('receipt', [fixture.partition, position, 1, 'account', uploaderId, 'content.media.reserve', requestKey, requestDigest, reserveTx, { mediaId }]) }],
+        'core.receipt': [{ ...envelope, ...seedRow('receipt', [fixture.partition, position, 1, 'account', uploaderId, 'content.media.reserve', encodeReceiptKey(testReceiptKeys(), 'content.media.reserve', identity.principal, requestKey), requestDigest, reserveTx, { mediaId }]) }],
         ...(options.includeSourceNeighbours ? sourceRows : {}),
       };
     },
@@ -527,7 +527,7 @@ async function resetGrowthData(): Promise<void> {
     'SELECT partition_no, position::text AS position FROM core.partition ORDER BY partition_no',
   );
   await db!.admin.query(`TRUNCATE TABLE access.account, access.membership_inverse, access.resource_grant, access.resource_role_grant,
-    access.resource_initialization, access.resource_denial, content.board, content.thread, content.post, content.revision,
+    access.resource_initialization, access.resource_denial, content.thread, content.post, content.revision,
     content.media, content.media_variant, content.source_fences, core.receipt, core.outbox, editorial.write_basis CASCADE`);
   partitions.clear();
   await db!.admin.query('CHECKPOINT');

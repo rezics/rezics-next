@@ -6,13 +6,16 @@ import {
   FileText,
   Folders,
   Globe,
+  LayoutGrid,
   House,
   Inbox,
   Library,
+  LayoutTemplate,
   Map,
   ReceiptText,
   ShieldCheck,
 } from 'lucide-react';
+import { useTemplateMode } from '../templates/api';
 import { useOperation } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { threadsNavigation } from '../threads/navigation';
@@ -33,6 +36,36 @@ export const defaultNavigation = createNavigation([
   knowledgeNavigation,
   ...threadsNavigation,
   {
+    id: 'shell.browse',
+    kind: 'navigation',
+    group: 'primary',
+    order: 10,
+    href: '/discover',
+    label: ({ locale }) => m.discover_by_type({}, { locale }),
+    icon: LayoutGrid,
+  },
+  {
+    id: 'templates.gallery',
+    kind: 'navigation',
+    group: 'primary',
+    order: 22,
+    href: '/templates',
+    match: 'prefix',
+    icon: LayoutTemplate,
+    label: ({ locale }) => m.tpl_gallery_title({}, { locale }),
+  },
+  {
+    id: 'templates.create',
+    kind: 'creation',
+    group: 'create',
+    order: 22,
+    href: '/templates?new=1',
+    match: 'query',
+    icon: LayoutTemplate,
+    signedIn: true,
+    label: ({ locale }) => m.tpl_gallery_new({}, { locale }),
+  },
+  {
     id: 'semantic.catalogue',
     kind: 'navigation',
     group: 'primary',
@@ -47,7 +80,7 @@ export const defaultNavigation = createNavigation([
     group: 'primary',
     order: 30,
     href: '/realms/directory',
-    label: ({ locale }) => m.realm_directory_heading({}, { locale }),
+    label: ({ locale }) => m.following_kind_realm({}, { locale }),
     icon: Globe,
   },
   {
@@ -56,7 +89,7 @@ export const defaultNavigation = createNavigation([
     group: 'primary',
     order: 40,
     href: '/zones',
-    label: ({ locale }) => m.zone_directory_heading({}, { locale }),
+    label: ({ locale }) => m.following_kind_zone({}, { locale }),
     icon: Compass,
   },
   {
@@ -235,6 +268,18 @@ export function NavigationEntries({
   });
 }
 
+function TemplateNavigation({
+  entry,
+  children,
+}: {
+  entry: ResolvedNavigationEntry;
+  children: (entry: ResolvedNavigationEntry) => ReactNode;
+}) {
+  const mode = useTemplateMode();
+  if (mode === 'off' || (mode !== 'active' && entry.kind === 'creation')) return null;
+  return children(entry);
+}
+
 function NavigationEntry({
   entry,
   children,
@@ -242,6 +287,8 @@ function NavigationEntry({
   entry: ResolvedNavigationEntry;
   children: (entry: ResolvedNavigationEntry) => ReactNode;
 }) {
+  if (entry.id === 'templates.gallery' || entry.id === 'templates.create')
+    return <TemplateNavigation entry={entry}>{children}</TemplateNavigation>;
   return entry.operation ? <OperationEntry entry={entry}>{children}</OperationEntry> : children(entry);
 }
 

@@ -10,26 +10,34 @@ until a replacement physical generation publishes it.
 
 ## Producer readiness
 
-The second-scope public metadata kinds are `collection`, `review` and `space`. Their population producers supply
+The second-scope public metadata kinds are `collection`, `review`, `realm` and `template`. Their population producers supply
 bounded raw-key pages, exact native observation positions and current keyed reads. Review population requires
 Content's `pageWithCut` and retains its opaque continuation; the legacy key-only page cannot certify coverage. The
-strict Format2 codec keeps review `source_version` through durable actions and current equality. Search uses the
+strict discovery codec keeps review `source_version` through durable actions and current equality. Search uses the
 common generation and writer lifecycle; it does not create a second eligibility or reduction store.
 
-Registry ownership follows the current scope table: `collection` uses Commerce, while `review` and `space` use Content.
+The storage keys use `commerce` for `collection` and `content` for `review`, `realm` and `template`.
+The Templates service owns the published head. Its [composition adapter](../composition/template-discovery.ts)
+reads at most 100 routed keys or homes per batch, using the public population index and advancing the raw key
+even if owner checks withdraw every item. It joins the exact published revision by route and UUID on the same
+snapshot as the partition position and Access account state. A template change event triggers an exact native
+reread. Retaining the event key for a withdrawn row produces a deletion. Participation is outside this projection.
+
+Platform and engine switches take effect at each current disclosure. The producer continues to consume publication
+changes while a kind is disabled so restoring it needs no special replay. New installations still require a mixed
+generation that includes the template frontier. See [Build, catch-up and publication](#build-catch-up-and-publication).
 
 Decision: keep the shared discovery source contract in the declared `kernel-search` service entry; a separate package would require its own conformance vectors and two production consumers.
 
-The composition root `createDiscoveryProducerEntry` constructs the owner-native Account, Collection, review and
-Space sources alongside the existing rated Subject source. It returns the public `DiscoveryProducerEntry` from
+The composition root `createDiscoveryProducerEntry` constructs the owner-native Account, Collection, review,
+Realm and template sources alongside the existing rated Subject source. It returns the public `DiscoveryProducerEntry` from
 `search/index.ts`; the HTTP query service and default worker both consume that same entry shape. Search adapts those
 sources for current reads and generation population. Registration alone is not generation population evidence.
 
-The owner adapters use localized labels for Collections, Reviews and Spaces with the `library`, `message-square` and
-`users` icons.
+The owner adapters use localized labels for Collections, Reviews, Realms and Templates.
 
-The retained generation runner maintains up to five independent producer frontiers: Accounts, semantic Subjects,
-Collections, reviews and Spaces. An absent producer or one reporting `preparing` or `unavailable` is omitted from its
+The retained generation runner maintains up to six independent producer frontiers for Accounts, semantic Subjects,
+Collections, reviews, Realms and templates. An absent producer or one reporting `preparing` or `unavailable` is omitted from its
 candidate and current-reader slot. The omission appears with the available kind directory. A producer that becomes
 unready during native work invalidates that work; an in-flight generation whose allocated owner is later omitted
 retires rather than looping as unsupported kinds. Wrong owners, duplicate registrations, changed witnesses and
@@ -41,6 +49,13 @@ Only owner-approved public metadata may enter these documents. Realm rating figu
 and Collection predicates remain outside the public index. Current summaries continue to hydrate from their owners.
 
 ## Build, catch-up and publication
+
+An active generation created before template indexing keeps serving its existing kinds. To publish a replacement,
+apply the Templates and Search migrations and run the updated worker. From the repository root, use
+`bun run --cwd services/kernel search rebuild` with the [Kernel deployment configuration](../../README.md).
+The [operator command](../../scripts/search.ts) first rebuilds Subjects, then requests a mixed generation and
+observes the worker through publication. Check the command's `discovery` output and confirm the active kind
+directory includes `template`. Re-enabling an existing template engine does not require another rebuild.
 
 Allocation first binds the replay consumer, registered kinds and physical incarnation. Each supported native owner
 population is exhausted independently by bounded keyset pages ordered by full `(route, id)` keys. A page frontier is
@@ -86,7 +101,7 @@ Account/claim witness still run, with one census query per native Core owner whe
 settle before failure or release, and neither snapshot crosses external Search I/O. A concurrent native cut or
 fenced home remains unqualified, as exercised by
 `test/search/core-reconciliation-snapshot.test.ts`.
-A changed observation restarts that producer's native pass. For Collection, Review and Space, a complete initial
+A changed observation restarts that producer's native pass. For Collection, Review, Realm and template, a complete initial
 native page with no keys, records or continuation can settle both passes in one turn at or beyond the stored
 population position. The wave proves zero indexed hits for the exact owner, kind and partition under physical
 generation custody. A fresh owner read must agree on position and epoch before Search commits the observed position
@@ -107,7 +122,7 @@ requests one fresh pair under the same maintenance deadline. A second refusal le
 The inventory check can reopen changes in several independent blocks during the same turn. Publication waits
 for the resulting frontiers and a fresh full inventory.
 
-The finalizer can advance five existing certificates together after all native readers observe the new head
+The finalizer can advance six existing certificates together after all native readers observe the new head
 and the Account epoch, Account revision and claim revision still match. One batch checks at most 64 positions
 in total, starting after the oldest certificate at each home. Each position must contain exactly one intact event
 in the original epoch. A Semantic locator completion needs its completed delivery and original source position at or
@@ -117,7 +132,7 @@ publication gate on a different physical target. The gate records its consecutiv
 positions in the same commands that move it. Copy drains, index writes and erasure jobs supply no such proof.
 Semantic canonical-generation announcements, handoffs and delivered notices also qualify when the event has
 its exact native home and payload. These commands maintain notification progress and Realm rating order.
-Search still requires a current replay checkpoint and fresh observations from all five owners. A suffix from
+Search still requires a current replay checkpoint and fresh observations from all six owners. A suffix from
 position zero must contain every intervening event in the certified owner epoch.
 The update locks the exact generation, active home, caught-up receiver and original certified owner rows.
 Homes beyond the current suffix allowance remain eligible for the next turn. A proven suffix can wait for its
@@ -142,7 +157,7 @@ index readiness only; current owner authorization and disclosure checks remain a
 
 The actual default worker path is `worker.ts` → `createKernelWorkModules` → `searchWorkModule.register` →
 `startSearchIndexing` → `startDiscoveryIndexing` → `advanceDiscovery`. The worker root injects
-`createDiscoveryProducerEntry`; its returned producers feed the five independent population, relay and
+`createDiscoveryProducerEntry`; its returned producers feed the six independent population, relay and
 reconciliation frontiers. Publication requires complete populations for each registered producer, caught-up replay,
 current keyed reconciliation, the current registry, the captured physical UUID and durable native frontiers to agree.
 Current owner hydration alone does not make an incomplete generation ready.
@@ -150,8 +165,8 @@ Current owner hydration alone does not make an incomplete generation ready.
 Current Subject and Account disclosure run independently within one four-home admission bound. Each owner
 retains its own admission, hydration and final checks before Search returns candidates in the original order.
 
-Content's native `spaceDiscoverySource` returns the complete `SpaceDiscoveryDependencyReadiness` through the
-Search Space adapter's `source.dependencies`. Search retains the entire ready result, including opaque
+Community's native `realmDiscoverySource` returns the complete `RealmDiscoveryDependencyReadiness` through the
+Search Realm adapter's `source.dependencies`. Search retains the entire ready result, including opaque
 `generation`, `cut` and capability fields, in `discovery_generation.capability` with the observed physical UUID and
 allocation incarnation. Population, relay, reconciliation, activation and final disclosure recheck that binding.
 Collection pages also retain their native partition epoch; Review caps each request at Content's native `REVIEW_DISCOVERY_PAGE_LIMIT`, retains the signed `pageWithCut` continuation and
@@ -162,7 +177,7 @@ installed capability. Neither outcome advances the frontier. Current readers sti
 Decision: replace the physical candidate on a native capability or epoch change, retaining the active target while the
 replacement prepares; never reuse external-version or deletion evidence across epochs, even at equal positions.
 Abandoned candidates retire immediately; a previously active target retains the ordinary retirement interval.
-Collection, Review and Space reconciliation positions are compared only to their respective native readers. Core
+Collection, review, Realm and template reconciliation positions are compared only to their respective native readers. Core
 partition heads continue to certify Accounts/Subjects and relay checkpoints, not metadata domains.
 
 Each worker step snapshots configured producer readiness. Requests resolve the same availability against the active

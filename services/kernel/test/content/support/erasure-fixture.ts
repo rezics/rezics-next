@@ -135,15 +135,13 @@ export async function erasureFixture(
     return (text ? JSON.parse(text) : undefined) as T;
   }
 
-  const { realmId: placeId, policyId } = await provisionNativeDiscussionPlace(
-    system.kernel,
-    system.database.pool,
-    staff(),
-    {
-      label: `${label} erasure`,
-    },
-  );
-  const membershipStart = new Date().toISOString();
+  const place = await provisionNativeDiscussionPlace(system.kernel, system.database.pool, staff(), {
+    label: `${label} erasure`,
+  });
+  const { subject } = await call<{ subject: { id: string } }>(staff(), 'POST', '/v1/subjects', {
+    type: 'schema:Book',
+    labels: { en: `${label} erasure subject` },
+  });
   const fake = await fakeObjectServer(options.beforeDelete);
 
   async function createPerson(): Promise<Person> {
@@ -152,13 +150,15 @@ export async function erasureFixture(
 
   async function createThread(person: Person, title: string, visibility: 'published' | 'draft' = 'published') {
     if (person.accountId !== staff().accountId) {
-      await installRealmMember(system.database.pool, placeId, person.accountId, membershipStart);
-      await grant(person, placeId, ['thread:create']);
-      await grant(person, policyId, ['board:read']);
+      await installRealmMember(system.database.pool, place.realmId, person.accountId);
+      await grant(person, place.realmId, ['thread:create']);
+      await grant(person, place.policyId, ['board:read']);
+      await grant(person, person.accountId, ['account:read']);
     }
     return (
       await call<{ thread: Thread }>(person, 'POST', '/v1/threads', {
-        placeId,
+        placeId: place.realmId,
+        kind: 'discussion',
         title,
         visibility,
         body: fromPlainText(`${title} body`),
@@ -309,7 +309,8 @@ export async function erasureFixture(
     await startWorker();
     await drainRelays();
     return {
-      policyId,
+      policyId: place.policyId,
+      subjectId: subject.id,
       fake,
       png,
       staff,

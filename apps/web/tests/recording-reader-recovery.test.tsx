@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { SubjectRead } from '@rezics/client';
@@ -14,9 +13,7 @@ import { sessionQueryKey } from '../src/session/browser-state';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: `https://rezics.test/en/subjects/${albumId}/harbour-recording` });
 const globals = {
   window,

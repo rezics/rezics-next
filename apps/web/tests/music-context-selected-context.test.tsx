@@ -2,7 +2,6 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './select-interaction';
 import { m } from '../src/paraglide/messages.js';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
@@ -158,7 +157,7 @@ const [
   { sessionQuery },
   { browserObservation },
 ] = await Promise.all([
-  import(Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))),
+  import('happy-dom'),
   import('../src/features/catalogue/music-context-profile/session'),
   import('../src/features/pages/subject-slots'),
   import('react-dom/server'),

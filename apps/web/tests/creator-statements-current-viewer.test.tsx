@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, type ComponentType } from 'react';
 import * as start from '../.storybook/react-start';
 import type {
@@ -19,9 +18,7 @@ import type { SessionEnv } from '../src/session/client';
 
 // UNRUN: focused source assertions for controller integration. Constructed native HTTP inputs
 // and mounted actual routes do not establish native authorization, browser or visual acceptance.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/creator/statements' });
 const restoreDomGlobals = installLayoutGlobals(window);
 const A = creatorStatementFixture.creatorAccountId;

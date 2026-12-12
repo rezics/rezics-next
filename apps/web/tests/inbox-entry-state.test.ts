@@ -1,5 +1,4 @@
 import { describe, expect, mock, test } from 'bun:test';
-import { readFile } from 'node:fs/promises';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -117,12 +116,11 @@ describe('Offer actionable sign-in and session recovery on Inbox preserving nati
         expect(html).not.toContain('<a');
         expect(html).not.toContain('<button');
       }
-      const catalog = JSON.parse(await readFile(new URL(`../messages/${locale}.json`, import.meta.url), 'utf8'));
-      expect(m.inbox_session_unavailable()).toBe(catalog.inbox_session_unavailable);
+      const unavailable = m.inbox_session_unavailable({}, { locale });
       for (const state of ['unavailable', 'unknown'] as const) {
         for (const fetchStatus of ['idle', 'fetching'] as const) {
           const html = await markup({ state, sessionRead: { status: 'error', fetchStatus } });
-          expect(html).toContain(m.inbox_session_unavailable());
+          expect(html).toContain(unavailable);
           expect(html).toContain(m.inbox_retry());
           expect(html.match(/<button\b/g)).toHaveLength(1);
           expect(html.includes('disabled=""')).toBe(fetchStatus === 'fetching');

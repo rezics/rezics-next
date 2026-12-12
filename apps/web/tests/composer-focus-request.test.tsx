@@ -1,11 +1,8 @@
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, useState } from 'react';
 
 test('reply focus is delivered once, cancelled by movement or retirement, and honors a later request', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/thread', width: 1280, height: 900 });
   let richReady = false;
   let focuses = 0;

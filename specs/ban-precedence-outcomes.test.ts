@@ -5,10 +5,9 @@ import {
   BAN_PRECEDENCE_MISSING_DRIVER,
   type BanPrecedenceDriver,
   type BanPrecedenceFixture,
-  type Credential,
+  type Contribution,
   type GrantKind,
-  type ReadProbe,
-  type ReadSurface,
+  type Principal,
 } from './ban-precedence-driver.ts';
 
 setDefaultTimeout(240_000);
@@ -32,161 +31,208 @@ afterEach(async () => {
 });
 const native = () => driver!;
 const reason = 'private-ban-reason-not-for-read-responses';
-const probes = (surface: ReadSurface): ReadProbe[] => Object.values(surface);
-const bearer = (f: BanPrecedenceFixture, kind: GrantKind) => (kind === 'delegation' ? f.delegate : f.member).credential;
 
-async function command(response: Response) {
-  expect(response.status).toBeGreaterThanOrEqual(200);
-  expect(response.status).toBeLessThan(300);
-}
-async function readable(credential: Credential | null, probe: ReadProbe) {
-  const response = await native().request(credential, probe.path);
-  expect(response.status).toBe(200);
-  expect(response.headers.get('content-type')).toContain('application/json');
-  const body = await response.json();
-  expect(probe.marker.length).toBeGreaterThan(0);
-  expect(JSON.stringify(body)).toContain(probe.marker);
-  expect(JSON.stringify(body)).not.toContain(reason);
-  expect(JSON.stringify([...response.headers])).not.toContain(reason);
-  return {
-    body,
-    contentType: response.headers.get('content-type'),
+type Scenario = BanPrecedenceFixture & Contribution & { delegate: Principal | null };
+const realmPath = (f: BanPrecedenceFixture) => `/v1/realms/${f.realmId}`;
+const paths = (f: Scenario) => ({
+  realm: realmPath(f),
+  thread: `/v1/threads/${f.threadId}`,
+  post: `/v1/posts/${f.postId}`,
+  threads: `/v1/publication-places/${f.realmId}/threads?kind=discussion&sort=newest`,
+  posts: `/v1/threads/${f.threadId}/posts`,
+});
+
+async function read(viewer: Principal | null, path: string, status: 200 | 404) {
+  const response = await native().request(viewer?.credential ?? null, path);
+  expect(response.status).toBe(status);
+  const contentType = response.headers.get('content-type');
+  expect(contentType).toContain(status === 200 ? 'application/json' : 'application/problem+json');
+  const text = await response.text();
+  const wire = `${text}\n${JSON.stringify([...response.headers])}`;
+  expect(wire).not.toContain(reason);
+  const body = JSON.parse(text);
+  const headers = {
+    contentType,
     cacheControl: response.headers.get('cache-control'),
     etag: response.headers.get('etag'),
     vary: response.headers.get('vary'),
   };
+  return { body, headers, wire };
 }
-async function refusal(credential: Credential | null, probe: ReadProbe, secrets: string[] = []) {
-  const response = await native().request(credential, probe.path);
-  expect([403, 404]).toContain(response.status);
-  expect(response.headers.get('content-type')).toContain('application/problem+json');
-  const text = await response.text();
-  const code = response.status === 404 ? 'not_found' : 'forbidden';
-  const body = JSON.parse(text);
-  expect(body).toMatchObject({
-    status: response.status,
-    code,
-    type: `https://rezics.com/problems/${code}`,
+
+async function readable(viewer: Principal | null, path: string) {
+  const { body, headers } = await read(viewer, path, 200);
+  return { body, headers };
+}
+
+async function refusal(viewer: Principal | null, path: string, secrets: string[]) {
+  const { body, headers, wire } = await read(viewer, path, 404);
+  for (const secret of secrets) expect(wire).not.toContain(secret);
+  const { request_id, ...stable } = body;
+  expect(request_id).toEqual(expect.any(String));
+  // No ban-specific detail, partial page, counts or cursor.
+  expect(stable).toEqual({
+    status: 404,
+    code: 'not_found',
+    type: 'https://rezics.com/problems/not_found',
+    title: 'Not Found',
     retryable: false,
     effect_status: 'not_applicable',
   });
-  expect(typeof body.request_id).toBe('string');
-  const { request_id: _request, ...stable } = body;
-  // No success payload, items, counts, cursor, partial-page flag or ban metadata.
-  expect(
-    Object.keys(stable).every((key) =>
-      ['type', 'title', 'status', 'code', 'retryable', 'effect_status', 'detail', 'errors'].includes(key),
-    ),
-  ).toBe(true);
-  const wire = `${text}\n${JSON.stringify([...response.headers])}`;
-  for (const secret of [reason, ...secrets]) expect(wire).not.toContain(secret);
-  return stable;
+  return { body: stable, headers };
 }
-async function granted(kind: GrantKind) {
-  const f = await native().fixture();
-  await command(await native().grantRead(f, kind));
-  const credential = bearer(f, kind);
-  for (const probe of probes(f.privateReads)) await readable(credential, probe);
-  return { f, credential };
-}
-async function ban(f: BanPrecedenceFixture) {
-  await command(await native().ban(f, reason));
-}
-async function privateDenied(f: BanPrecedenceFixture, credential: Credential) {
-  const secrets = probes(f.privateReads).map((probe) => probe.marker);
-  for (const probe of probes(f.privateReads)) {
-    // Same route's ordinary no-grant refusal, not a ban-specific error contract.
-    const ordinary = await refusal(f.outsider.credential, probe, secrets);
-    expect(await refusal(credential, probe, secrets)).toEqual(ordinary);
+
+async function hidden(f: Scenario, viewer: Principal | null) {
+  const denied = [];
+  for (const path of Object.values(paths(f))) {
+    denied.push(await refusal(viewer, path, [f.realmId, f.policyId, f.threadId, f.postId, f.text]));
   }
+  return denied;
 }
 
-test("a member banned from a Realm who also holds an independent direct read grant on one of its boards is refused that board's private reads on the next request with the same bearer", async () => {
-  const { f, credential } = await granted('direct');
-  await ban(f);
-  await privateDenied(f, credential);
-});
-
-test('the same holds for a grant through an organization and for a delegated agent acting for the banned member', async () => {
-  for (const kind of ['organization', 'delegation'] as const) {
-    const { f, credential } = await granted(kind);
-    await ban(f);
-    await privateDenied(f, credential);
-  }
-});
-
-test('a public Realm resource stays readable to the banned member exactly as it is to an anonymous reader', async () => {
-  for (const kind of ['direct', 'organization', 'delegation'] as const) {
-    const { f, credential } = await granted(kind);
-    const before = [];
-    for (const probe of probes(f.publicReads)) before.push(await readable(null, probe));
-    await ban(f);
-    for (const [index, probe] of probes(f.publicReads).entries()) {
-      const anonymous = await readable(null, probe);
-      expect(anonymous).toEqual(before[index]);
-      expect(await readable(f.member.credential, probe)).toEqual(anonymous);
-      expect(await readable(credential, probe)).toEqual(anonymous);
+async function visible(f: Scenario, viewer: Principal | null) {
+  const path = paths(f);
+  const realm = await readable(viewer, path.realm);
+  const thread = await readable(viewer, path.thread);
+  const post = await readable(viewer, path.post);
+  const threads = await readable(viewer, path.threads);
+  const posts = await readable(viewer, path.posts);
+  const opening = { id: f.postId, threadId: f.threadId, authorId: f.member.accountId, boardId: f.policyId };
+  const discussion = { id: f.threadId, placeId: f.realmId, kind: 'discussion', firstPost: opening };
+  expect(realm.body.realm).toMatchObject({ realmId: f.realmId, visibility: f.visibility });
+  expect(thread.body.thread).toMatchObject(discussion);
+  expect(post.body.post).toMatchObject(opening);
+  expect(threads.body).toMatchObject({ placeId: f.realmId, threads: [discussion] });
+  expect(posts.body.posts).toMatchObject([opening]);
+  for (const response of [thread, post, threads, posts]) expect(JSON.stringify(response.body)).toContain(f.text);
+  if (!viewer) {
+    expect(thread.body).not.toHaveProperty('authorErasure');
+    for (const item of [thread.body.thread, post.body.post, posts.body.posts[0]]) {
+      expect(item).not.toHaveProperty('viewerReaction');
     }
   }
-});
+  return { realm, thread, post, threads, posts };
+}
 
-test("lifting the ban restores the independent grant's reads on the next request", async () => {
-  for (const kind of ['direct', 'organization', 'delegation'] as const) {
-    const { f, credential } = await granted(kind);
+// The entire public representation must match. Only signed-in point reads have
+// private cache headers and thread erasure advice. Fresh viewers have no reaction.
+async function publicFloor(f: Scenario, viewer: Principal, anonymous: Awaited<ReturnType<typeof visible>>) {
+  const actual = await visible(f, viewer);
+  const { thread, post, posts } = anonymous;
+  expect(actual.realm).toEqual(anonymous.realm);
+  expect(actual.threads).toEqual(anonymous.threads);
+  expect(actual.thread).toEqual({
+    headers: { ...thread.headers, cacheControl: 'private, no-store' },
+    body: {
+      ...thread.body,
+      thread: { ...thread.body.thread, viewerReaction: null },
+      authorErasure: { authorId: viewer.accountId, mayErase: viewer.accountId === f.member.accountId },
+    },
+  });
+  expect(actual.post).toEqual({
+    headers: { ...post.headers, cacheControl: 'private, no-store' },
+    body: { ...post.body, post: { ...post.body.post, viewerReaction: null } },
+  });
+  expect(actual.posts).toEqual({
+    headers: posts.headers,
+    body: { ...posts.body, posts: [{ ...posts.body.posts[0], viewerReaction: null }] },
+  });
+  return actual;
+}
+
+async function grantEvidence(f: Scenario, kind: GrantKind) {
+  const { body } = await readable(f.owner, `/v1/grants?resourceId=${f.realmId}`);
+  expect(body).toMatchObject({ resource: { id: f.realmId, type: 'community.realm' }, next: null });
+  const grants = body.grants.filter(
+    (row: { kind: string; actions: string[] }) => row.kind === 'direct' && row.actions.includes('realm:read'),
+  );
+  const account = (person: Principal) => ({ kind: 'account', id: person.accountId });
+  const subjects = [
+    account(f.reader),
+    kind === 'organization' ? { kind: 'organization', id: f.organizationId, role: 'owner' } : account(f.member),
+    ...(f.delegate ? [account(f.delegate)] : []),
+  ];
+  expect(grants).toHaveLength(subjects.length);
+  for (const subject of subjects) {
+    expect(grants).toContainEqual(expect.objectContaining({ state: 'active', subject, actions: ['realm:read'] }));
+  }
+  return grants;
+}
+
+async function granted(kind: GrantKind, visibility: BanPrecedenceFixture['visibility']) {
+  const f = await native().fixture(visibility);
+  expect(f.visibility).toBe(visibility);
+  const delegate = kind === 'delegation' ? await native().delegate() : null;
+  if (kind === 'delegation') {
+    expect(delegate?.accountId).toEqual(expect.any(String));
+    expect(delegate?.accountId).not.toBe(f.member.accountId);
+  }
+  const affected = delegate ? [delegate, f.member] : [f.member];
+  // Observe the independent path before membership can itself supply realm:read.
+  const path = realmPath(f);
+  if (visibility === 'protected') {
+    for (const viewer of affected) await refusal(viewer, path, [f.realmId]);
+  }
+  if (delegate) {
+    expect((await native().grantRead(f, 'direct')).status).toBe(201);
+    if (visibility === 'protected') {
+      await readable(f.member, path);
+      await refusal(delegate, path, [f.realmId]);
+    }
+  }
+  expect((await native().grantRead(f, kind)).status).toBe(201);
+  for (const viewer of affected) {
+    expect((await readable(viewer, path)).body.realm).toMatchObject({ realmId: f.realmId, visibility });
+  }
+  const contribution = await native().contribute(f);
+  expect(contribution.text.length).toBeGreaterThan(0);
+  expect((await readable(f.member, `${path}/members/me`)).body).toMatchObject({ state: 'member' });
+  const scenario = { ...f, ...contribution, delegate };
+  return { scenario, affected, grants: await grantEvidence(scenario, kind) };
+}
+
+async function ban(f: Scenario) {
+  const response = await native().ban(f, reason);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    ban: { realmId: f.realmId, accountId: f.member.accountId, reason, workflowId: expect.any(String) },
+  });
+}
+
+for (const kind of ['direct', 'organization', 'delegation'] as const) {
+  test(`${kind} grants yield to a protected Realm ban and return immediately on lift with the same bearer`, async () => {
+    const { scenario: f, affected, grants } = await granted(kind, 'protected');
     const before = [];
-    for (const probe of probes(f.privateReads)) before.push(await readable(credential, probe));
+    for (const viewer of affected) before.push(await visible(f, viewer));
+    const reader = await visible(f, f.reader);
+    const anonymous = await hidden(f, null);
+    const outsider = await hidden(f, f.outsider);
+
     await ban(f);
-    await privateDenied(f, credential);
-    await command(await native().lift(f));
-    for (const [index, probe] of probes(f.privateReads).entries())
-      expect(await readable(credential, probe)).toEqual(before[index]);
-  }
-});
+    for (const viewer of affected) expect(await hidden(f, viewer)).toEqual(outsider);
+    expect(await visible(f, f.reader)).toEqual(reader);
+    expect(await hidden(f, null)).toEqual(anonymous);
+    expect(await hidden(f, f.outsider)).toEqual(outsider);
+    expect(await grantEvidence(f, kind)).toEqual(grants);
 
-test('the ban never discloses itself to other readers', async () => {
-  const { f } = await granted('direct');
-  const publicBefore = [];
-  const privateBefore = [];
-  const deniedBefore = [];
-  for (const credential of [null, f.outsider.credential, f.reader.credential]) {
-    for (const probe of probes(f.publicReads)) publicBefore.push(await readable(credential, probe));
-  }
-  for (const probe of probes(f.privateReads)) {
-    privateBefore.push(await readable(f.reader.credential, probe));
-    for (const credential of [null, f.outsider.credential]) deniedBefore.push(await refusal(credential, probe));
-  }
-  await ban(f);
-  let index = 0;
-  for (const credential of [null, f.outsider.credential, f.reader.credential]) {
-    for (const probe of probes(f.publicReads)) expect(await readable(credential, probe)).toEqual(publicBefore[index++]);
-  }
-  index = 0;
-  for (const probe of probes(f.privateReads))
-    expect(await readable(f.reader.credential, probe)).toEqual(privateBefore[index++]);
-  index = 0;
-  for (const probe of probes(f.privateReads)) {
-    for (const credential of [null, f.outsider.credential])
-      expect(await refusal(credential, probe)).toEqual(deniedBefore[index++]);
-  }
-});
+    expect((await native().lift(f)).status).toBe(204);
+    for (const [index, viewer] of affected.entries()) expect(await visible(f, viewer)).toEqual(before[index]);
+    expect(await grantEvidence(f, kind)).toEqual(grants);
+  });
 
-test("a banned member's own past posts stay as their visibility rules say", async () => {
-  const { f, credential } = await granted('direct');
-  const publicBefore = await readable(null, f.pastPosts.public);
-  const privateBefore = await readable(f.reader.credential, f.pastPosts.private);
-  await readable(credential, f.pastPosts.private);
-  await ban(f);
-  for (const reader of [null, credential, f.reader.credential, f.outsider.credential])
-    expect(await readable(reader, f.pastPosts.public)).toEqual(publicBefore);
-  expect(await readable(f.reader.credential, f.pastPosts.private)).toEqual(privateBefore);
-  const ordinary = await refusal(f.outsider.credential, f.pastPosts.private);
-  expect(await refusal(credential, f.pastPosts.private, [f.pastPosts.private.marker])).toEqual(ordinary);
-});
+  test(`${kind} grants preserve the anonymous floor and past contributions in the banned public Realm`, async () => {
+    const { scenario: f, affected, grants } = await granted(kind, 'public');
+    const anonymous = await visible(f, null);
+    const observers = [f.reader, f.outsider];
+    const before = [];
+    for (const viewer of observers) before.push(await publicFloor(f, viewer, anonymous));
 
-test('every refusal is the ordinary not_found or forbidden answer of that read with no partial page', async () => {
-  for (const kind of ['direct', 'organization', 'delegation'] as const) {
-    const { f, credential } = await granted(kind);
     await ban(f);
-    await privateDenied(f, credential);
-  }
-});
+    for (const viewer of affected) await publicFloor(f, viewer, anonymous);
+    expect(await visible(f, null)).toEqual(anonymous);
+    for (const [index, viewer] of observers.entries()) {
+      expect(await publicFloor(f, viewer, anonymous)).toEqual(before[index]);
+    }
+    expect(await grantEvidence(f, kind)).toEqual(grants);
+  });
+}

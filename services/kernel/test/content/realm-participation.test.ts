@@ -20,6 +20,7 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { actionCatalogue, IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
 import { GLOBAL_CONTEXT, bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
 import { checkGrowth, openGrowthDatabase, seed, type GrowthDatabase, type Population } from '../support/growth.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
@@ -52,19 +53,13 @@ let protectedMember: Person;
 let protectedNonmember: Person;
 let publicRealm: Realm;
 let protectedRealm: Realm;
-let publicBoard: Board;
-let protectedBoard: Board;
 let scopes: string[] = [];
-let conceptId: string;
-let schemeId: string;
 let participationEvaluations = 0;
 
 type Person = { accountId: string; bearer: string };
-type Realm = { realmId: string; headRevisionId: string };
+type Realm = { realmId: string };
 type CallOptions = { bearer?: string; key?: string; headers?: Record<string, string>; body?: unknown };
 type CallResult = { response: Response; value: Record<string, any> };
-type Board = { id: string; route: number; title: string; visibility: string };
-
 function workerStream(stream: ReadableStream<Uint8Array> | number | undefined): ReadableStream<Uint8Array> {
   if (typeof stream === 'number' || stream === undefined) throw new Error('Kernel worker pipes are not readable');
   return stream;
@@ -187,21 +182,10 @@ async function createRealm(visibility: 'public' | 'protected', title: string): P
   const result = await call('POST', '/v1/realms', {
     bearer: owner.bearer,
     key: crypto.randomUUID(),
-    body: {  title, summary: `${title} summary`, visibility, contextId: GLOBAL_CONTEXT },
+    body: { title, summary: `${title} summary`, visibility, contextId: GLOBAL_CONTEXT },
   });
   expect(result.response.status).toBe(201);
   return result.value.realm as Realm;
-}
-
-async function setBoardScheme(realm: Realm) {
-  const result = await call('PUT', `/v1/realms/${realm.realmId}/boardScheme`, {
-    bearer: owner.bearer,
-    key: crypto.randomUUID(),
-    headers: { 'if-match': JSON.stringify(realm.headRevisionId) },
-    body: { schemeId },
-  });
-  expect(result.response.status).toBe(200);
-  realm.headRevisionId = result.value.realm.headRevisionId;
 }
 
 async function grantModerator(realm: Realm) {
@@ -216,36 +200,6 @@ async function grantModerator(realm: Realm) {
     },
   });
   expect(result.response.status).toBe(201);
-}
-
-async function createSubject(type: string, inScheme?: string) {
-  const result = await call('POST', '/v1/subjects', {
-    bearer: owner.bearer,
-    key: crypto.randomUUID(),
-    body: {
-      type,
-      labels: { en: type },
-      ...(inScheme === undefined
-        ? {}
-        : {
-            statements: {
-              'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: inScheme } }],
-            },
-          }),
-    },
-  });
-  expect(result.response.status).toBe(201);
-  return result.value.subject.id as string;
-}
-
-async function createBoard(realm: Realm, title: string): Promise<Board> {
-  const result = await call('POST', `/v1/realms/${realm.realmId}/audiences`, {
-    bearer: moderator.bearer,
-    key: crypto.randomUUID(),
-    body: { conceptId, title, visibility: 'published' },
-  });
-  expect(result.response.status).toBe(201);
-  return result.value.board as Board;
 }
 
 async function settle(workflowId: string) {
@@ -392,13 +346,9 @@ beforeAll(async () => {
   protectedNonmember = await person('realm_participation_content_protected_nonmember');
   await bootstrapGovernance(pool, governance.accountId);
   await bootstrapRelease(pool, bundledRelease);
-  await grant(owner.accountId, ['realm:create',  'subject:create']);
-  schemeId = await createSubject('skos:ConceptScheme');
-  conceptId = await createSubject('skos:Concept', schemeId);
+  await grant(owner.accountId, ['realm:create']);
   publicRealm = await createRealm('public', 'Content participation public Realm');
   protectedRealm = await createRealm('protected', 'Content participation protected Realm');
-  await setBoardScheme(publicRealm);
-  await setBoardScheme(protectedRealm);
   await grantModerator(publicRealm);
   await grantModerator(protectedRealm);
   await joinPublic(publicRealm, member);
@@ -406,8 +356,6 @@ beforeAll(async () => {
   await joinPublic(publicRealm, moderator);
   await addProtectedMember(protectedRealm, protectedMember);
   await addProtectedMember(protectedRealm, moderator);
-  publicBoard = await createBoard(publicRealm, 'Public participation board');
-  protectedBoard = await createBoard(protectedRealm, 'Protected participation board');
   const ban = await call('PUT', `/v1/realms/${publicRealm.realmId}/bans/${banned.accountId}`, {
     bearer: moderator.bearer,
     key: crypto.randomUUID(),
@@ -461,7 +409,7 @@ test.serial('public Realm participants write content while a banned account keep
     body: {
       title: 'Member thread in a public Realm',
       ...contentBody('A member writes in a public Realm.'),
-      boardId: publicBoard.id,
+      placeId: publicRealm.realmId,
       visibility: 'published',
     },
   });
@@ -511,7 +459,7 @@ test.serial('public Realm participants write content while a banned account keep
       body: {
         title: 'Banned thread attempt',
         ...contentBody('A banned account cannot create a thread.'),
-        boardId: publicBoard.id,
+        placeId: publicRealm.realmId,
         visibility: 'published',
       },
     }),
@@ -547,7 +495,7 @@ test.serial('protected Realm members write and anonymous callers and nonmembers 
     body: {
       title: 'Member thread in a protected Realm',
       ...contentBody('A member writes in a protected Realm.'),
-      boardId: protectedBoard.id,
+      placeId: protectedRealm.realmId,
       visibility: 'published',
     },
   });
@@ -555,13 +503,14 @@ test.serial('protected Realm members write and anonymous callers and nonmembers 
   const threadId = created.value.thread.id as string;
   const postId = created.value.thread.firstPost.id as string;
 
+  const missingRealm = newId(routeOf(protectedRealm.realmId)!);
   await expectAnonymousAndNonmemberHidden(
-    `/v1/realms/${protectedRealm.realmId}/audiences`,
-    `/v1/realms/${newId(routeOf(protectedRealm.realmId)!)}/audiences`,
+    `/v1/realms/${protectedRealm.realmId}/home`,
+    `/v1/realms/${missingRealm}/home`,
   );
   await expectAnonymousAndNonmemberHidden(
-    `/v1/audiences/${protectedBoard.id}`,
-    `/v1/audiences/${newId(protectedBoard.route)}`,
+    `/v1/publication-places/${protectedRealm.realmId}/threads?kind=discussion`,
+    `/v1/publication-places/${missingRealm}/threads?kind=discussion`,
   );
   await expectAnonymousAndNonmemberHidden(`/v1/threads/${threadId}`, `/v1/threads/${newId(routeOf(threadId)!)}`);
   await expectAnonymousAndNonmemberHidden(`/v1/posts/${postId}`, `/v1/posts/${newId(routeOf(postId)!)}`);
@@ -574,13 +523,13 @@ test.serial('protected Realm content writes hide unreadable targets and owner ad
     body: {
       title: 'Protected thread for write concealment',
       ...contentBody('A member creates a thread for the write concealment check.'),
-      boardId: protectedBoard.id,
+      placeId: protectedRealm.realmId,
       visibility: 'published',
     },
   });
   expect(created.response.status).toBe(201);
   const threadId = created.value.thread.id as string;
-  const unknownBoardId = newId(protectedBoard.route);
+  const unknownRealmId = newId(routeOf(protectedRealm.realmId)!);
   const unknownThreadId = newId(routeOf(threadId)!);
 
   await expectUnknownEquivalent(
@@ -590,7 +539,7 @@ test.serial('protected Realm content writes hide unreadable targets and owner ad
       body: {
         title: 'Outsider thread attempt',
         ...contentBody('An outsider tries to create a thread.'),
-        boardId: protectedBoard.id,
+        placeId: protectedRealm.realmId,
         visibility: 'published',
       },
     }),
@@ -598,9 +547,9 @@ test.serial('protected Realm content writes hide unreadable targets and owner ad
       bearer: protectedNonmember.bearer,
       key: crypto.randomUUID(),
       body: {
-        title: 'Unknown board thread attempt',
-        ...contentBody('An outsider tries to create a thread on an unknown board.'),
-        boardId: unknownBoardId,
+        title: 'Unknown Realm thread attempt',
+        ...contentBody('An outsider tries to create a thread in an unknown Realm.'),
+        placeId: unknownRealmId,
         visibility: 'published',
       },
     }),
@@ -648,7 +597,7 @@ test.serial('protected Realm content writes hide unreadable targets and owner ad
     body: {
       title: 'Public thread for banned writer',
       ...contentBody('A member creates a public thread for the ban check.'),
-      boardId: publicBoard.id,
+      placeId: publicRealm.realmId,
       visibility: 'published',
     },
   });
@@ -674,7 +623,7 @@ test.serial('protected Realm content writes hide unreadable targets and owner ad
     body: {
       title: 'Owner-added member thread',
       ...contentBody('An owner-added member can create a thread.'),
-      boardId: protectedBoard.id,
+      placeId: protectedRealm.realmId,
       visibility: 'published',
     },
   });
@@ -709,8 +658,10 @@ test.serial('protected Realm content writes hide unreadable targets and owner ad
 });
 
 test.serial('a content write has constant participation cost as unrelated Realms, members and bans grow', async () => {
-  const route = routeOf(publicBoard.id)!;
-  const growthRoute = route;
+  const placeId = publicRealm.realmId;
+  const policyId = await readPublicationPolicy(pool, { placeId, kind: 'discussion' }, Date.now() + 10_000);
+  if (!policyId) throw new Error('Missing Realm discussion policy');
+  const growthRoute = routeOf(policyId)!;
   const syntheticAccount = newId(growthRoute);
   const emptyBody = new Uint8Array();
   const emptyBodyHash = new Uint8Array(createHash('sha256').update(emptyBody).digest());
@@ -908,7 +859,8 @@ test.serial('a content write has constant participation cost as unrelated Realms
             route: growthRoute,
             thread_id: threadId,
             author_account_id: syntheticAccount,
-            board_id: publicBoard.id,
+            board_id: policyId,
+            publication_place_id: placeId,
             title: `Neighbour thread ${ordinal}`,
             visibility: 'published',
             security_revision: 1,
@@ -944,7 +896,7 @@ test.serial('a content write has constant participation cost as unrelated Realms
             search_text: '',
             licence: 'MIT',
             subject_ids: [],
-            board_id: publicBoard.id,
+            board_id: policyId,
             availability: 'available',
             recorded_transaction_id: transactionId,
             recorded_at: at,
@@ -973,7 +925,7 @@ test.serial('a content write has constant participation cost as unrelated Realms
         body: {
           title: `Fixed participation growth thread ${repetition}`,
           ...contentBody('A fixed content participation growth write.'),
-          boardId: publicBoard.id,
+          placeId: publicRealm.realmId,
           visibility: 'published',
         },
       });

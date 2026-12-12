@@ -3,6 +3,8 @@ import { GrantDeniedError } from '../../src/access/contract/index.ts';
 import { erasePost, takedown } from '../../src/content/moderation.ts';
 import boardRealm from '../../src/content/realm-of-board.sql';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
 import { observeSql } from './support/sql-observer.ts';
 
@@ -21,21 +23,20 @@ const context = () => ({
 const deps = () => ({ clock: () => new Date(), pool: f.pool, access: f.access, routeKey: new Uint8Array(32).fill(7) });
 
 beforeAll(async () => {
-  f = await standingFixture(['realm:read', 'realm:ban', 'realm:publish', 'board:create']);
+  f = await standingFixture(['realm:read', 'realm:ban', 'realm:publish']);
   moderator = (await f.context()).actor;
   otherModerator = (await f.context(f.principal)).actor;
   const client = await f.reader.connect();
   try {
     await client.query('BEGIN');
     for (const id of [realmId, otherRealmId]) {
-
       const revision = newId(boardRoute);
       const contextId = newId(boardRoute);
       await client.query(
         `INSERT INTO community.realm
          (route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
          VALUES ($1,$2,'active','public',$3,$4,now(),$5)`,
-        [boardRoute, id,  contextId, revision, moderator.accountId],
+        [boardRoute, id, contextId, revision, moderator.accountId],
       );
       await client.query(
         `INSERT INTO community.realm_revision
@@ -44,6 +45,12 @@ beforeAll(async () => {
         [boardRoute, id, revision, contextId, moderator.accountId],
       );
     }
+    await client.query(
+      `INSERT INTO content.publication_policy(route,board_id,realm_id,title,visibility,security_revision,recorded_transaction_id)
+       VALUES ($1,$2,$3,'Realm discussion','published',1,$2), (0,$4,NULL,'Global discussion','published',1,$4)
+       ON CONFLICT (route,realm_id,purpose) DO NOTHING`,
+      [boardRoute, newId(boardRoute), realmId, newId(0)],
+    );
     for (const [id, account] of [
       [realmId, moderator.accountId],
       [otherRealmId, otherModerator.accountId],
@@ -66,19 +73,15 @@ beforeAll(async () => {
 afterAll(() => f?.close());
 
 async function target(kind: 'thread' | 'post', realm: string | null = realmId) {
-  const boardId = newId(boardRoute);
+  const placeId = realm ?? GLOBAL_CONTEXT;
+  const boardId = await readPublicationPolicy(f.pool, { placeId, kind: 'discussion' }, context().deadline);
+  if (!boardId) throw new Error('Missing discussion policy');
   const threadId = newId(targetRoute);
   const postId = newId(targetRoute);
   await f.reader.query(
-    `INSERT INTO content.board(route,board_id,realm_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-     VALUES ($1,$2,$3,$4,'Board','published',1,$2)`,
-    [boardRoute, boardId, realm, newId(boardRoute)],
-  );
-  await f.reader.query(
-    `INSERT INTO content.thread(route,thread_id,board_id,author_account_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-     VALUES ($1,$2,$3,$4,'Thread','published',1,$2,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $3), '00000000-0000-8000-8000-000000000000'::uuid), $3)`,
-    [targetRoute, threadId, boardId, f.recipient],
+    `INSERT INTO content.thread(route,thread_id,board_id,author_account_id,title,visibility,security_revision,recorded_transaction_id,publication_place_id)
+     VALUES ($1,$2,$3,$4,'Thread','published',1,$2,$5)`,
+    [targetRoute, threadId, boardId, f.recipient, placeId],
   );
   if (kind === 'post') {
     await f.reader.query(

@@ -3,7 +3,6 @@ import { expect, mock, spyOn, test } from 'bun:test';
 import * as start from '../.storybook/react-start';
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
-import { dirname } from 'node:path';
 import { act, createElement, StrictMode } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { admitPopulationEnvelope } from '../src/features/pages/population-envelope-admission';
@@ -127,9 +126,7 @@ test('Native rating Retry-After is admitted once per source; siblings, malformed
 });
 
 test('Retry waits for the captured instant, ignores rapid activation and source replacement, and keeps selected rows through aggregate failure', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/en/subjects/one' });
   const restoreDomGlobals = installReactGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,
@@ -193,9 +190,7 @@ test('Retry waits for the captured instant, ignores rapid activation and source 
 
 // Source-authored acceptance: execution belongs to the mounted/native verifier.
 test('lost score save and clear replay the original envelope and sender; fresh answers never acknowledge them', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/en/subjects/one' });
   const restoreDomGlobals = installLayoutGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,

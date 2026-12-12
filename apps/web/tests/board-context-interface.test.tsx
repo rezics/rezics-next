@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { createElement, type ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
@@ -16,8 +15,7 @@ import { deLocalizeUrl, getLocale, localizeUrl, setLocale } from '../src/paragli
 import { readThreadPublicationContext } from '../src/threads/thread-page';
 import { PublicationContext } from '../src/threads/thread-context';
 
-const require = createRequire(import.meta.url);
-const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+const { Window } = await import('happy-dom');
 type Props = ComponentProps<typeof PublicationContext>;
 const realm = { id: realmRecording.realm.realmId, title: realmRecording.realm.title };
 const signal = new AbortController().signal;

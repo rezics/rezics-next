@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { suspendAccount } from '../support/native-suspension-driver.ts';
 import { assertGrowthAccessPaths, checkGrowth } from '../support/growth.ts';
+import { explainPlanEntries, walkPlanTree } from '../support/growth-plan-walk.ts';
 import { seedResourceDenial } from './support/disclosure-fixtures.ts';
 import { replyNoticeFixture, type ReplyNoticeFixture } from './support/reply-notice-fixture.ts';
 import {
@@ -191,6 +192,11 @@ testWithWatchFixture(
   },
 );
 
+// Private publication watch Cost, for the member and policy used here. Count native account
+// lookups plus Access grant candidate and final formula descents, independently of buffer hits.
+const accountLookups = 15;
+const grantLookups = 36 + 100;
+
 const populations = [
   'unrelated watches',
   'publication subscribers',
@@ -217,6 +223,7 @@ test.each(populations)(
       const report = await checkGrowth(f.db, {
         name: `mounted publication watch: ${population}`,
         scales: [256, 1024, 4096],
+        ...(population === 'Access and Accounts' ? { indexProbes: accountLookups + grantLookups } : {}),
         bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
         byteBounds: { requestBytes: 'constant', responseBytes: 'constant' },
         repetitions: 1,
@@ -314,12 +321,28 @@ test.each(populations)(
             await db.admin.query(
               `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
                SELECT $1,$2,$3,'board:read',
-                      tstzrange('2000-01-01T00:00:00Z'::timestamptz-ordinal*interval '2 hours',
-                                '2000-01-01T01:00:00Z'::timestamptz-ordinal*interval '2 hours','[)'),transaction_id
+                      tstzrange('2000-01-01T00:00:00Z'::timestamptz-($5::integer+ordinal)*interval '2 hours',
+                                '2000-01-01T01:00:00Z'::timestamptz-($5::integer+ordinal)*interval '2 hours','[)'),transaction_id
                FROM unnest($4::uuid[]) WITH ORDINALITY n(transaction_id,ordinal)`,
-              [boardRoute, f.boardId, owner, grantTransactions],
+              [boardRoute, f.boardId, owner, grantTransactions, previous],
             );
           }
+        },
+        async verify(_db, _scale, _repetition, _value, capture) {
+          if (population !== 'Access and Accounts') return;
+          if (!('plans' in capture)) throw new Error('Publication watch requires native index evidence');
+          const probes = { account: 0, resource_grant: 0 };
+          for (const document of capture.plans)
+            for (const { plan } of explainPlanEntries(document))
+              for (const { node } of walkPlanTree(plan)) {
+                const relation = node['Relation Name'];
+                if (node.Schema !== 'access' || (relation !== 'account' && relation !== 'resource_grant')) continue;
+                const loops = Number(node['Actual Loops']);
+                if (!loops) continue;
+                expect(['Index Scan', 'Index Only Scan']).toContain(String(node['Node Type']));
+                probes[relation] += loops;
+              }
+          expect(probes).toEqual({ account: accountLookups, resource_grant: grantLookups });
         },
         async operation() {
           access.reset();

@@ -15,6 +15,7 @@ import { createCommunityWorkModule } from '../../src/community/work.ts';
 
 const communityWorkModule = createCommunityWorkModule({ deadlineNow: () => Date.now() });
 import { createRealmMembership, readMembershipInitiator } from '../../src/community/membership.ts';
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { actionCatalogue, IDEMPOTENCY_HEADER, SESSION_HEADER } from '../../src/http/request.ts';
@@ -51,11 +52,14 @@ const growingRelations = new Set([
   'access.resource_grant',
   'access.resource_role_grant',
   'community.realm_member',
-
+  'community.realm_member_terminal',
+  'community.realm_ban',
+  'access.resource_denial',
+  'content.reaction_total',
   'community.realm',
   'community.realm_revision',
-  'content.board',
-  'content.board_thread',
+  'content.publication_policy',
+  'content.publication_policy_thread',
   'content.thread',
   'content.post',
   'content.revision',
@@ -75,16 +79,11 @@ let nonmember: Person;
 let publicRealm: Realm;
 let protectedRealm: Realm;
 let scopes: string[] = [];
-let schemeId: string;
-let otherSchemeId: string;
-let conceptId: string;
-let outsideConceptId: string;
 
 type Person = { accountId: string; bearer: string };
-type Realm = { realmId: string; headRevisionId: string };
+type Realm = { realmId: string };
 type CallOptions = { bearer?: string; key?: string; headers?: Record<string, string>; body?: unknown };
 type CallResult = { response: Response; value: Record<string, any> };
-type Board = { id: string; route: number; title: string; visibility: string; realmId: string | null };
 
 async function issue(email: string, scopes: string[]) {
   const signed = await service.handler(
@@ -161,21 +160,10 @@ async function createRealm(visibility: 'public' | 'protected', title: string): P
   const result = await call('POST', '/v1/realms', {
     bearer: owner.bearer,
     key: crypto.randomUUID(),
-    body: {  title, summary: title + ' summary', visibility, contextId: GLOBAL_CONTEXT },
+    body: { title, summary: title + ' summary', visibility, contextId: GLOBAL_CONTEXT },
   });
   expect(result.response.status).toBe(201);
   return result.value.realm as Realm;
-}
-
-async function setBoardScheme(realm: Realm) {
-  const result = await call('PUT', '/v1/realms/' + realm.realmId + '/boardScheme', {
-    bearer: owner.bearer,
-    key: crypto.randomUUID(),
-    headers: { 'if-match': JSON.stringify(realm.headRevisionId) },
-    body: { schemeId },
-  });
-  expect(result.response.status).toBe(200);
-  realm.headRevisionId = result.value.realm.headRevisionId;
 }
 
 async function grantModerator(realm: Realm) {
@@ -193,37 +181,11 @@ async function grantModerator(realm: Realm) {
   expect(result.response.status).toBe(201);
 }
 
-async function createSubject(type: string, inScheme?: string) {
-  const result = await call('POST', '/v1/subjects', {
-    bearer: owner.bearer,
-    key: crypto.randomUUID(),
-    body: {
-      type,
-      labels: { en: type },
-      ...(inScheme === undefined
-        ? {}
-        : {
-            statements: {
-              'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: inScheme } }],
-            },
-          }),
-    },
-  });
-  expect(result.response.status).toBe(201);
-  return (result.value.subject as { id: string }).id;
-}
-
-async function createBoard(realm: Realm, subjectId: string, bearer = moderator.bearer) {
-  return call('POST', '/v1/realms/' + realm.realmId + '/boards', {
-    bearer,
-    key: crypto.randomUUID(),
-    body: { conceptId: subjectId, title: 'Board for ' + subjectId, visibility: 'published' },
-  });
-}
-
 async function writeSnapshot() {
   const result = await db.admin.query(`SELECT
-    (SELECT count(*)::integer FROM content.board) AS boards,
+    (SELECT count(*)::integer FROM content.publication_policy) AS policies,
+    (SELECT count(*)::integer FROM content.thread) AS threads,
+    (SELECT count(*)::integer FROM content.post) AS posts,
     (SELECT count(*)::integer FROM access.resource_initialization) AS initialized,
     (SELECT count(*)::integer FROM access.resource_role_grant) AS roles,
     (SELECT count(*)::integer FROM access.resource_grant) AS grants,
@@ -234,7 +196,7 @@ async function writeSnapshot() {
   return result.rows[0];
 }
 
-async function expectHiddenAsMissing(path: string, missingPath: string, token?: string) {
+async function expectHiddenAsMissing(path: string, missingPath: string, token?: string, realmId = protectedRealm.realmId) {
   const hidden = await call('GET', path, token === undefined ? {} : { bearer: token });
   const missing = await call('GET', missingPath, token === undefined ? {} : { bearer: token });
   expect(hidden.response.status).toBe(404);
@@ -242,6 +204,7 @@ async function expectHiddenAsMissing(path: string, missingPath: string, token?: 
   const { request_id: _hiddenRequest, ...hiddenBody } = hidden.value;
   const { request_id: _missingRequest, ...missingBody } = missing.value;
   expect(hiddenBody).toEqual(missingBody);
+  expect(JSON.stringify(hidden.value)).not.toContain(realmId);
   expect(hidden.response.headers.get(SESSION_HEADER)).toBeNull();
 }
 
@@ -429,15 +392,9 @@ beforeAll(async () => {
   nonmember = await person('boards_nonmember', scopes);
   await bootstrapGovernance(db.pool, governance.accountId);
   await bootstrapRelease(db.pool, bundledRelease);
-  await grant(owner.accountId, ['realm:create',  'subject:create']);
-  schemeId = await createSubject('skos:ConceptScheme');
-  otherSchemeId = await createSubject('skos:ConceptScheme');
-  conceptId = await createSubject('skos:Concept', schemeId);
-  outsideConceptId = await createSubject('skos:Concept', otherSchemeId);
+  await grant(owner.accountId, ['realm:create']);
   publicRealm = await createRealm('public', 'Public board Realm');
   protectedRealm = await createRealm('protected', 'Protected board Realm');
-  await setBoardScheme(publicRealm);
-  await setBoardScheme(protectedRealm);
   await grantModerator(publicRealm);
   await grantModerator(protectedRealm);
 }, 60_000);
@@ -450,129 +407,91 @@ afterAll(async () => {
   await db?.close();
 });
 
-test.serial('a Realm moderator creates one scheme Concept board and threads list on it', async () => {
-  const publicCreated = await createBoard(publicRealm, conceptId);
-  expect(publicCreated.response.status).toBe(201);
-  const board = publicCreated.value.board as Board;
-  const boardId = board.id;
-  const boardRoute = board.route;
-  expect(structuredClone(board)).toMatchObject({
-    id: expect.any(String),
-    route: routeOf(boardId),
-    title: 'Board for ' + conceptId,
-    visibility: 'published',
-    realmId: publicRealm.realmId,
-  });
-  const read = await call('GET', '/v1/audiences/' + boardId);
-  expect(read.response.status).toBe(200);
-  expect(read.value.board).toMatchObject({ id: boardId, realmId: publicRealm.realmId });
-  const initialized = await db.admin.query(
-    `SELECT 1 FROM access.resource_role_grant
-     WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND grant_role='content.board.owner' AND upper_inf(valid)`,
-    [boardRoute, boardId, moderator.accountId],
-  );
-  expect(initialized.rowCount).toBe(1);
-
-  const threadCreated = await call('POST', '/v1/threads', {
-    bearer: moderator.bearer,
-    key: crypto.randomUUID(),
-    body: {
-      title: 'A thread for the Realm concept',
-      body: fromPlainText('The thread belongs on this board.'),
-      licence: 'MIT',
-      subjectIds: [],
-      boardId,
-      visibility: 'published',
-    },
-  });
-  expect(threadCreated.response.status).toBe(201);
-  const threadId = threadCreated.value.thread.id as string;
-  const threads = await call('GET', '/v1/audiences/' + boardId + '/threads');
-  expect(threads.response.status).toBe(200);
-  expect(threads.value.threads.map((thread: { id: string }) => thread.id)).toContain(threadId);
-
-  const listed = await call('GET', '/v1/realms/' + publicRealm.realmId + '/boards');
-  expect(listed.response.status).toBe(200);
-  expect(listed.value.items).toContainEqual(expect.objectContaining({ id: boardId, realmId: publicRealm.realmId }));
-  expect(listed.value.next).toBeNull();
-
-  const beforeOutside = await writeSnapshot();
-  const outside = await createBoard(publicRealm, outsideConceptId);
-  expect(outside.response.status).toBe(403);
-  expect(await writeSnapshot()).toEqual(beforeOutside);
-
-  const beforeDuplicate = await writeSnapshot();
-  const duplicate = await createBoard(publicRealm, conceptId);
-  expect(duplicate.response.status).toBe(409);
-  expect(await writeSnapshot()).toEqual(beforeDuplicate);
-
-  const beforeNonmember = await writeSnapshot();
-  const refused = await createBoard(publicRealm, conceptId, nonmember.bearer);
-  expect(refused.response.status).toBe(403);
-  expect(await writeSnapshot()).toEqual(beforeNonmember);
-
-  const sameConceptInAnotherRealm = await createBoard(protectedRealm, conceptId);
-  expect(sameConceptInAnotherRealm.response.status).toBe(201);
-});
-
-test.serial(
-  'protected Realm board listings and thread lists are the same 404 for anonymous and non-members',
-  async () => {
-    const protectedConceptId = await createSubject('skos:Concept', schemeId);
-    const created = await createBoard(protectedRealm, protectedConceptId);
-    expect(created.response.status).toBe(201);
-    const board = created.value.board as Board;
-    const missingRealm = '/v1/realms/' + newId(routeOf(protectedRealm.realmId)!) + '/boards';
-    const missingBoard = '/v1/audiences/' + newId(board.route) + '/threads';
-    for (const token of [undefined, nonmember.bearer]) {
-      await expectHiddenAsMissing('/v1/realms/' + protectedRealm.realmId + '/boards', missingRealm, token);
-      await expectHiddenAsMissing('/v1/audiences/' + board.id + '/threads', missingBoard, token);
-      await expectHiddenAsMissing('/v1/audiences/' + board.id, '/v1/audiences/' + newId(board.route), token);
-      const hiddenBoard = await call('GET', '/v1/audiences/' + board.id, token === undefined ? {} : { bearer: token });
-      expect(hiddenBoard.response.status).toBe(404);
-      expect(JSON.stringify(hiddenBoard.value)).not.toContain(protectedRealm.realmId);
-    }
-    const suspended = await person(
-      'realm_boards_suspended',
-      [...actionCatalogue(kernel).keys()].filter((action) => action !== 'media:complete'),
-    );
-    const suspension = await call('POST', `/v1/accounts/${suspended.accountId}:suspend`, {
-      bearer: governance.bearer,
-      key: crypto.randomUUID(),
-      body: { reason: 'Suspended board creator fixture' },
-    });
-    expect(suspension.response.status).toBe(200);
-    const suspendedConceptId = await createSubject('skos:Concept', schemeId);
-    const beforeSuspended = await writeSnapshot();
-    const refusedSuspended = await call('POST', `/v1/realms/${publicRealm.realmId}/audiences`, {
-      bearer: suspended.bearer,
-      key: crypto.randomUUID(),
-      body: {
-        conceptId: suspendedConceptId,
-        title: 'Board for suspended creator',
-        visibility: 'published',
-      },
-    });
-    expect(refusedSuspended.response.status).toBe(401);
-    expect(await writeSnapshot()).toEqual(beforeSuspended);
-  },
-);
-
-test.serial('a settled protected Realm member reads its boards, threads and posts', async () => {
-  const subjectId = await createSubject('skos:Concept', schemeId);
-  const createdBoard = await createBoard(protectedRealm, subjectId);
-  expect(createdBoard.response.status).toBe(201);
-  const board = createdBoard.value.board as Board;
-  const protectedMember = await person('boards_protected_member', scopes);
-  await startMembershipWorker();
-
-  const added = await call('POST', `/v1/realms/${protectedRealm.realmId}/members`, {
+async function addMember(realmId: string, name: string) {
+  if (!worker) await startMembershipWorker();
+  const member = await person(name, scopes);
+  const added = await call('POST', `/v1/realms/${realmId}/members`, {
     bearer: owner.bearer,
     key: crypto.randomUUID(),
-    body: { accountId: protectedMember.accountId },
+    body: { accountId: member.accountId },
   });
   expect(added.response.status).toBe(202);
-  await settleMembership(added.value.workflowId as string);
+  await settleMembership(added.value.workflowId);
+  return member;
+}
+
+function discussions(id: string) {
+  return `/v1/publication-places/${id}/threads?kind=discussion`;
+}
+
+// Slow-mode disclosure reads the selected policy and its current community presentation twice.
+function policyRead(id: string) {
+  return `/v1/publication-places/${id}/slow-mode?kind=discussion`;
+}
+
+test.serial('public Realm discussions admit a moderator and reject suspended writes without effects', async () => {
+  const body = {
+    title: 'Public Realm discussion',
+    body: fromPlainText('A public discussion.'),
+    licence: 'MIT',
+    placeId: publicRealm.realmId,
+    visibility: 'published',
+  };
+  const created = await call('POST', '/v1/threads', { bearer: moderator.bearer, key: crypto.randomUUID(), body });
+  expect(created.response.status).toBe(201);
+  const listed = await call('GET', discussions(publicRealm.realmId));
+  expect(listed.response.status).toBe(200);
+  expect(listed.value.threads).toContainEqual(expect.objectContaining({ id: created.value.thread.id }));
+  expect(listed.value.next).toBeNull();
+
+  const suspended = await person('realm_boards_suspended', scopes);
+  const suspension = await call('POST', `/v1/accounts/${suspended.accountId}:suspend`, {
+    bearer: governance.bearer,
+    key: crypto.randomUUID(),
+    body: { reason: 'Suspended discussion creator' },
+  });
+  expect(suspension.response.status).toBe(200);
+  const before = await writeSnapshot();
+  const refused = await call('POST', '/v1/threads', { bearer: suspended.bearer, key: crypto.randomUUID(), body });
+  expect(refused.response.status).toBe(401);
+  expect(await writeSnapshot()).toEqual(before);
+});
+
+for (const visibility of ['public', 'protected'] as const) {
+  test.serial(`${visibility} Realm policy point read stays bounded as policies, members and grants grow`, async () => {
+    const { realmId } = await createRealm(visibility, `${visibility} point-read Realm`);
+    const route = routeOf(realmId)!;
+    const policy = await readPublicationPolicy(db.pool, { placeId: realmId, kind: 'discussion' }, Date.now() + 10_000);
+    if (!policy) throw new Error('Missing discussion policy');
+    const member = visibility === 'protected' ? await addMember(realmId, 'policy_member') : undefined;
+    const read = () => call('GET', policyRead(realmId), member ? { bearer: member.bearer } : {});
+    const expected = await read();
+    expect(expected.response.status).toBe(200);
+    const others = unrelatedRealms(route);
+    const neighbours = pointReadPopulation(realmId, policy);
+    const report = await checkGrowth(db, {
+      name: `${visibility} Realm policy point read`,
+      scales: [256, 1024, 4096],
+      bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
+      async grow(database, scale, previous) {
+        await seed(database, others, { from: previous, to: scale });
+        await seed(database, neighbours, { from: previous, to: scale });
+        if (member) await expectHiddenAsMissing(policyRead(realmId), policyRead(newId(route)), nonmember.bearer, realmId);
+      },
+      async operation() {
+        const result = await read();
+        expect(result.response.status).toBe(200);
+        expect(result.value).toEqual(expected.value);
+      },
+    });
+    expect(report.samples.map(({ scale }) => scale)).toEqual([256, 1024, 4096]);
+    for (const { cost } of report.samples)
+      for (const name of growingRelations) expect(cost.relations[name]?.sequentialScans ?? 0).toBe(0);
+  }, 300_000);
+}
+
+test.serial('a settled protected Realm member reads its policy, threads and posts', async () => {
+  const protectedMember = await addMember(protectedRealm.realmId, 'boards_protected_member');
 
   const membership = await db.admin.query(
     `SELECT 1 FROM community.realm_member
@@ -595,7 +514,7 @@ test.serial('a settled protected Realm member reads its boards, threads and post
       body: fromPlainText('The member can read this thread.'),
       licence: 'MIT',
       subjectIds: [],
-      boardId: board.id,
+      placeId: protectedRealm.realmId,
       visibility: 'published',
     },
   });
@@ -609,10 +528,11 @@ test.serial('a settled protected Realm member reads its boards, threads and post
   expect(postCreated.response.status).toBe(201);
   const postId = postCreated.value.post.id as string;
 
+  const missingRealm = newId(routeOf(protectedRealm.realmId)!);
   const protectedPaths = [
-    [`/v1/realms/${protectedRealm.realmId}/audiences`, `/v1/realms/${newId(routeOf(protectedRealm.realmId)!)}/audiences`],
-    [`/v1/audiences/${board.id}/threads`, `/v1/audiences/${newId(board.route)}/threads`],
-    [`/v1/audiences/${board.id}`, `/v1/audiences/${newId(board.route)}`],
+    [`/v1/realms/${protectedRealm.realmId}/home`, `/v1/realms/${missingRealm}/home`],
+    [discussions(protectedRealm.realmId), discussions(missingRealm)],
+    [policyRead(protectedRealm.realmId), policyRead(missingRealm)],
     [`/v1/threads/${threadId}`, `/v1/threads/${newId(routeOf(threadId)!)}`],
     [`/v1/posts/${postId}`, `/v1/posts/${newId(routeOf(postId)!)}`],
   ] as const;
@@ -629,124 +549,12 @@ test.serial('a settled protected Realm member reads its boards, threads and post
   }
 
   for (const [path, missingPath] of protectedPaths) {
+    await expectHiddenAsMissing(path, missingPath);
     await expectHiddenAsMissing(path, missingPath, nonmember.bearer);
   }
 
-  const readPopulation: Population = {
-    name: 'protected-realm-thread-read-' + crypto.randomUUID(),
-    hotPartition: partitionOf(routeOf(threadId)!),
-    hotShare: 1,
-    rows({ route }) {
-      const unrelatedBoardId = newId(route);
-      const unrelatedRealmId = newId(route);
-
-      const realmRevisionId = newId(route);
-      const accountId = newId(route);
-      const unrelatedThreadId = newId(route);
-      const unrelatedPostId = newId(route);
-      const unrelatedRevisionId = newId(route);
-      const transactionId = newId(route);
-      return {
-        ...accessGrowthRows({
-          route,
-          accountId,
-          resourceId: unrelatedBoardId,
-          realmId: unrelatedRealmId,
-          reservationId: newId(route),
-          transactionId,
-        }),
-
-        'community.realm': [
-          {
-            route,
-            realm_id: unrelatedRealmId,
-
-            state: 'active',
-            visibility: 'public',
-            context_id: GLOBAL_CONTEXT,
-            head_revision_id: realmRevisionId,
-            created_at: new Date('2020-06-01T00:00:00Z'),
-            creator: accountId,
-          },
-        ],
-        'community.realm_revision': [
-          {
-            route,
-            realm_id: unrelatedRealmId,
-            revision_id: realmRevisionId,
-            predecessor: null,
-            title: 'Unrelated protected-read growth Realm',
-            summary: '',
-            visibility: 'public',
-            context_id: GLOBAL_CONTEXT,
-            created_at: new Date('2020-06-01T00:00:00Z'),
-            author: accountId,
-          },
-        ],
-        'content.board': [
-          {
-            route,
-            board_id: unrelatedBoardId,
-            realm_id: unrelatedRealmId,
-            subject_id: newId(route),
-            title: 'Unrelated protected-read growth board',
-            visibility: 'published',
-            security_revision: 1,
-            recorded_transaction_id: transactionId,
-            created_at: new Date('2020-06-01T00:00:00Z'),
-          },
-        ],
-        'content.thread': [
-          {
-            route,
-            thread_id: unrelatedThreadId,
-            author_account_id: owner.accountId,
-            board_id: unrelatedBoardId,
-            title: 'Unrelated protected-read growth thread',
-            visibility: 'published',
-            security_revision: 1,
-            recorded_transaction_id: transactionId,
-            first_post_id: unrelatedPostId,
-            availability: 'available',
-          },
-        ],
-        'content.post': [
-          {
-            route,
-            thread_id: unrelatedThreadId,
-            post_id: unrelatedPostId,
-            reply_to_post_id: null,
-            author_account_id: owner.accountId,
-            head_revision_id: unrelatedRevisionId,
-            visibility: 'published',
-            security_revision: 1,
-            recorded_transaction_id: transactionId,
-            created_at: new Date('2020-06-01T00:00:00Z'),
-            availability: 'available',
-          },
-        ],
-        'content.revision': [
-          {
-            route,
-            thread_id: unrelatedThreadId,
-            post_id: unrelatedPostId,
-            revision_id: unrelatedRevisionId,
-            body: growthBody,
-            body_sha256: growthBodySha256,
-            search_text: 'Fixed protected Realm read growth body',
-            licence: 'MIT',
-            subject_ids: [],
-            board_id: unrelatedBoardId,
-            availability: 'available',
-            recorded_transaction_id: transactionId,
-            recorded_at: new Date('2020-06-01T00:00:00Z'),
-            media_ids: [],
-          },
-        ],
-      };
-    },
-  };
-  // Growth model: grow grants, memberships, other Realms and their boards, and threads on other boards at 500 × scale; keep the protected Realm, board, and read fixed.
+  const readPopulation = unrelatedRealms(routeOf(threadId)!, 'thread');
+  // Grow unrelated policies, members, grants and threads on the protected thread's partition at 500 × scale.
   const report = await checkGrowth(db, {
     name: 'Protected Realm member thread read',
     rule: 'series',
@@ -815,22 +623,8 @@ test.serial('a settled protected Realm member reads its boards, threads and post
   }
 });
 
-test.serial('board reads authorize with no planner method settings', async () => {
-  if (!worker) await startMembershipWorker();
-
-  const subjectId = await createSubject('skos:Concept', schemeId);
-  const createdBoard = await createBoard(protectedRealm, subjectId);
-  expect(createdBoard.response.status).toBe(201);
-  const board = createdBoard.value.board as Board;
-  const member = await person('boards_planner_member', scopes);
-  const added = await call('POST', `/v1/realms/${protectedRealm.realmId}/members`, {
-    bearer: owner.bearer,
-    key: crypto.randomUUID(),
-    body: { accountId: member.accountId },
-  });
-  expect(added.response.status).toBe(202);
-  await settleMembership(added.value.workflowId as string);
-
+test.serial('Realm policy and discussion reads authorize with no planner method settings', async () => {
+  const member = await addMember(protectedRealm.realmId, 'boards_planner_member');
   const threadCreated = await call('POST', '/v1/threads', {
     bearer: member.bearer,
     key: crypto.randomUUID(),
@@ -839,7 +633,7 @@ test.serial('board reads authorize with no planner method settings', async () =>
       body: fromPlainText('A protected Realm member can read this thread.'),
       licence: 'MIT',
       subjectIds: [],
-      boardId: board.id,
+      placeId: protectedRealm.realmId,
       visibility: 'published',
     },
   });
@@ -904,170 +698,199 @@ test.serial('board reads authorize with no planner method settings', async () =>
 
   // Retain raw plans only for the point read whose index names are asserted.
   // The page journeys retain all nested native costs without keeping full plan documents.
-  const boardRead = await capture(db, () => call('GET', `/v1/audiences/${board.id}`, { bearer: member.bearer }));
-  expect(boardRead.value.response.status).toBe(200);
-  expect(boardRead.capture.statements.join('\n')).not.toMatch(/\b(SET|set_config)\b[^;]*\benable_/is);
-  const grantScans = relationPlanNodes(boardRead.capture.plans, 'resource_grant');
+  const policy = await capture(db, () => call('GET', policyRead(protectedRealm.realmId), { bearer: member.bearer }));
+  expect(policy.value.response.status).toBe(200);
+  expect(policy.capture.statements.join('\n')).not.toMatch(/\b(SET|set_config)\b[^;]*\benable_/is);
+  const grantScans = relationPlanNodes(policy.capture.plans, 'resource_grant');
   expect(grantScans.length).toBeGreaterThan(0);
   expect(grantScans.map((node) => node['Index Name'])).toContain('resource_grant_pkey');
 
-  const realmBoards = await captureWithFoldedCost(db, () =>
-    call('GET', `/v1/realms/${protectedRealm.realmId}/audiences`, { bearer: member.bearer }),
+  const home = await captureWithFoldedCost(db, () =>
+    call('GET', `/v1/realms/${protectedRealm.realmId}/home`, { bearer: member.bearer }),
   );
-  expect(realmBoards.value.response.status).toBe(200);
-  expect(realmBoards.value.value.items.map((item: Board) => item.id)).toContain(board.id);
-  expect(realmBoards.capture.statements.join('\n')).not.toMatch(/\b(SET|set_config)\b[^;]*\benable_/is);
+  expect(home.value.response.status).toBe(200);
+  expect(home.value.value.realm.realmId).toBe(protectedRealm.realmId);
+  expect(home.capture.statements.join('\n')).not.toMatch(/\b(SET|set_config)\b[^;]*\benable_/is);
 
-  const boardThreads = await captureWithFoldedCost(db, () =>
-    call('GET', `/v1/audiences/${board.id}/threads`, { bearer: member.bearer }),
+  const listing = await captureWithFoldedCost(db, () =>
+    call('GET', discussions(protectedRealm.realmId), { bearer: member.bearer }),
   );
-  expect(boardThreads.value.response.status).toBe(200);
-  expect(boardThreads.value.value.threads.map((thread: { id: string }) => thread.id)).toContain(
+  expect(listing.value.response.status).toBe(200);
+  expect(listing.value.value.threads.map((thread: { id: string }) => thread.id)).toContain(
     threadCreated.value.thread.id,
   );
-  expect(boardThreads.capture.statements.join('\n')).not.toMatch(/\b(SET|set_config)\b[^;]*\benable_/is);
+  expect(listing.capture.statements.join('\n')).not.toMatch(/\b(SET|set_config)\b[^;]*\benable_/is);
 });
 
-test.serial(
-  'Realm board keyset listing stays bounded as other Realms add boards',
-  async () => {
-    const route = routeOf(publicRealm.realmId)!;
-    const createdAt = '2026-10-25T00:00:00.000Z';
-    const population: Population = {
-      name: 'realm-boards-other-realms',
-      hotPartition: partitionOf(route),
-      hotShare: 1,
-      rows({ ordinal, route: threadRoute }) {
-
-        const realmId = newId(route);
-        const realmRevisionId = newId(route);
-        const boardId = newId(route);
-        const accountId = newId(route);
-        const reservationId = newId(route);
-        const transactionId = newId(route);
-        const threadId = newId(threadRoute);
-        const postId = newId(threadRoute);
-        const revisionId = newId(threadRoute);
-        return {
-          ...accessGrowthRows({
-            route,
-            accountId,
-            resourceId: boardId,
-            realmId,
-            reservationId,
-            transactionId,
-          }),
-
-          'community.realm': [
-            {
-              route,
-              realm_id: realmId,
-
-              state: 'active',
-              visibility: 'public',
-              context_id: GLOBAL_CONTEXT,
-              head_revision_id: realmRevisionId,
-              created_at: createdAt,
-              creator: owner.accountId,
-            },
-          ],
-          'community.realm_revision': [
-            {
-              route,
-              realm_id: realmId,
-              revision_id: realmRevisionId,
-              predecessor: null,
-              title: 'Unrelated board Realm',
-              summary: '',
-              visibility: 'public',
-              context_id: GLOBAL_CONTEXT,
-              created_at: createdAt,
-              author: owner.accountId,
-            },
-          ],
-          'content.board': [
-            {
-              route,
-              board_id: boardId,
-              realm_id: realmId,
-              subject_id: conceptId,
-              title: 'Unrelated board',
-              visibility: 'published',
-              security_revision: 1,
-              recorded_transaction_id: transactionId,
-              created_at: new Date(createdAt),
-            },
-          ],
-          'content.thread': [
-            {
-              route: threadRoute,
-              thread_id: threadId,
-              author_account_id: accountId,
-              board_id: boardId,
-              title: 'Unrelated Realm listing thread',
-              visibility: 'published',
-              security_revision: 1,
-              recorded_transaction_id: transactionId,
-              created_at: new Date(createdAt),
-              first_post_id: postId,
-              availability: 'available',
-            },
-          ],
-          'content.post': [
-            {
-              route: threadRoute,
-              thread_id: threadId,
-              post_id: postId,
-              reply_to_post_id: null,
-              author_account_id: accountId,
-              head_revision_id: revisionId,
-              visibility: 'published',
-              security_revision: 1,
-              recorded_transaction_id: transactionId,
-              created_at: new Date(createdAt),
-              availability: 'available',
-            },
-          ],
-          'content.revision': [
-            {
-              route: threadRoute,
-              thread_id: threadId,
-              post_id: postId,
-              revision_id: revisionId,
-              body: growthBody,
-              body_sha256: growthBodySha256,
-              search_text: 'Fixed protected Realm read growth body',
-              licence: 'MIT',
-              subject_ids: [],
-              board_id: boardId,
-              availability: 'available',
-              recorded_transaction_id: transactionId,
-              recorded_at: new Date(createdAt),
-              media_ids: [],
-            },
-          ],
-          'content.board_thread': [
-            {
-              route,
-              board_id: boardId,
-              thread_id: threadId,
-              created_at: new Date(createdAt),
-              last_activity_at: new Date(createdAt),
-              score: 0,
-              active_rank: 0,
-              hot_rank: 0,
-              rank_refreshed_at: new Date(createdAt),
-              source_epoch: 1,
-              source_position: ordinal + 1,
-              source_revision_id: revisionId,
-            },
-          ],
-        };
+function discussionRows(input: {
+  route: number;
+  threadRoute: number;
+  threadId: string;
+  boardId: string;
+  realmId: string;
+  transactionId: string;
+  author: string;
+  createdAt: string;
+  position: number;
+}) {
+  const { route, threadRoute, threadId, boardId, realmId, transactionId, author, createdAt, position } = input;
+  const postId = newId(threadRoute);
+  const revisionId = newId(threadRoute);
+  return {
+    'content.thread': [
+      {
+        route: threadRoute,
+        thread_id: threadId,
+        author_account_id: author,
+        board_id: boardId,
+        publication_place_id: realmId,
+        title: 'Unrelated Realm listing thread',
+        visibility: 'published',
+        security_revision: 1,
+        recorded_transaction_id: transactionId,
+        created_at: new Date(createdAt),
+        first_post_id: postId,
+        availability: 'available',
       },
-    };
-    // Growth model: grow grants, memberships, other Realms and their boards, and threads on other boards at 500 × scale; keep the listed Realm and page fixed.
+    ],
+    'content.post': [
+      {
+        route: threadRoute,
+        thread_id: threadId,
+        post_id: postId,
+        reply_to_post_id: null,
+        author_account_id: author,
+        head_revision_id: revisionId,
+        visibility: 'published',
+        security_revision: 1,
+        recorded_transaction_id: transactionId,
+        created_at: new Date(createdAt),
+        availability: 'available',
+      },
+    ],
+    'content.revision': [
+      {
+        route: threadRoute,
+        thread_id: threadId,
+        post_id: postId,
+        revision_id: revisionId,
+        body: growthBody,
+        body_sha256: growthBodySha256,
+        search_text: 'Fixed protected Realm read growth body',
+        licence: 'MIT',
+        subject_ids: [],
+        board_id: boardId,
+        availability: 'available',
+        recorded_transaction_id: transactionId,
+        recorded_at: new Date(createdAt),
+        media_ids: [],
+      },
+    ],
+    'content.publication_policy_thread': [
+      {
+        route,
+        board_id: boardId,
+        thread_id: threadId,
+        created_at: new Date(createdAt),
+        last_activity_at: new Date(createdAt),
+        score: 0,
+        active_rank: 0,
+        hot_rank: 0,
+        rank_refreshed_at: new Date(createdAt),
+        source_epoch: 1,
+        source_position: position,
+        source_revision_id: revisionId,
+      },
+    ],
+  };
+}
+
+function unrelatedRealms(anchorRoute: number, target: 'thread' | 'realm' = 'realm'): Population {
+  const createdAt = '2026-10-25T00:00:00.000Z';
+  return {
+    name: `other-realms-${crypto.randomUUID()}`,
+    hotPartition: partitionOf(anchorRoute),
+    hotShare: 1,
+    rows({ ordinal, route: threadRoute }) {
+      const route = target === 'thread' ? threadRoute : anchorRoute;
+      const realmId = newId(route);
+      const realmRevisionId = newId(route);
+      const boardId = newId(route);
+      const accountId = newId(route);
+      const reservationId = newId(route);
+      const transactionId = newId(route);
+      const threadId = newId(threadRoute);
+      return {
+        ...accessGrowthRows({
+          route,
+          accountId,
+          resourceId: boardId,
+          realmId,
+          reservationId,
+          transactionId,
+        }),
+
+        'community.realm': [
+          {
+            route,
+            realm_id: realmId,
+            state: 'active',
+            visibility: 'public',
+            context_id: GLOBAL_CONTEXT,
+            head_revision_id: realmRevisionId,
+            created_at: createdAt,
+            creator: owner.accountId,
+          },
+        ],
+        'community.realm_revision': [
+          {
+            route,
+            realm_id: realmId,
+            revision_id: realmRevisionId,
+            predecessor: null,
+            title: 'Unrelated board Realm',
+            summary: '',
+            visibility: 'public',
+            context_id: GLOBAL_CONTEXT,
+            created_at: createdAt,
+            author: owner.accountId,
+          },
+        ],
+        'content.publication_policy': [
+          {
+            route,
+            board_id: boardId,
+            realm_id: realmId,
+            title: 'Unrelated discussion policy',
+            visibility: 'published',
+            security_revision: 1,
+            recorded_transaction_id: transactionId,
+            created_at: new Date(createdAt),
+          },
+        ],
+        ...discussionRows({
+          route,
+          threadRoute,
+          threadId,
+          boardId,
+          realmId,
+          transactionId,
+          createdAt,
+          author: target === 'thread' ? owner.accountId : accountId,
+          position: ordinal + 1,
+        }),
+      };
+    },
+  };
+}
+
+test.serial(
+  'Realm discussion listing stays bounded as other Realms add policies',
+  async () => {
+    const population = unrelatedRealms(routeOf(publicRealm.realmId)!);
+    // Grow unrelated policies, members, grants and threads at 500 × scale while keeping this page fixed.
     const report = await checkGrowth(db, {
-      name: 'Realm board listing',
+      name: 'Realm discussion listing',
       captureMode: 'cost-folded',
       scales: [8, 32, 128],
       repetitions: 3,
@@ -1080,9 +903,9 @@ test.serial(
         });
       },
       async operation() {
-        const result = await call('GET', '/v1/realms/' + publicRealm.realmId + '/boards?limit=1');
+        const result = await call('GET', discussions(publicRealm.realmId) + '&limit=1');
         expect(result.response.status).toBe(200);
-        expect(result.value.items.map((item: Board) => item.id)).toHaveLength(1);
+        expect(result.value.threads).toHaveLength(1);
       },
     });
     expect(report.samples.map(({ scale }) => scale)).toEqual([8, 32, 128]);
@@ -1093,3 +916,114 @@ test.serial(
   },
   300_000,
 );
+
+function pointReadPopulation(realmId: string, boardId: string): Population {
+  const createdAt = '2020-01-01T00:00:00.000Z';
+  const realmRoute = routeOf(realmId);
+  const boardRoute = routeOf(boardId);
+  if (realmRoute === null || boardRoute !== realmRoute) throw new Error('Measured Realm and board are not colocated');
+  return {
+    name: `realm-board-point-read-${crypto.randomUUID()}`,
+    hotPartition: partitionOf(boardRoute),
+    hotShare: 1,
+    rows({ route, ordinal }) {
+      const transactionId = crypto.randomUUID();
+      const accountId = newId(route);
+      const reservationId = newId(realmRoute);
+      const terminal = newId(route);
+      const thread = newId(realmRoute);
+      const membership = {
+        route: realmRoute,
+        realm_id: realmId,
+        account_id: accountId,
+        role: 'member',
+        valid: '[2020-01-01 00:00:00+00,)',
+        reservation_id: reservationId,
+        transaction_id: transactionId,
+      };
+      return {
+        'access.account': [
+          { route, account_id: accountId, kind: 'actor', state: 'active', transaction_id: transactionId },
+          { route, account_id: terminal, kind: 'actor', state: 'active', transaction_id: transactionId },
+        ],
+        'community.realm_member': [membership],
+        'community.realm_member_terminal': [
+          {
+            route: realmRoute,
+            realm_id: realmId,
+            account_id: terminal,
+            reservation_id: newId(realmRoute),
+            transaction_id: transactionId,
+            at: createdAt,
+          },
+        ],
+        'community.realm_ban': [
+          {
+            route: realmRoute,
+            realm_id: realmId,
+            account_id: terminal,
+            valid: '(,)',
+            reason: 'Unrelated ban',
+            actor: accountId,
+            transaction_id: transactionId,
+          },
+        ],
+        'access.resource_denial': [
+          {
+            route: realmRoute,
+            resource_id: realmId,
+            subject_id: terminal,
+            subject_role: '',
+            action: 'realm:join',
+            reason: 'realm_ban',
+            valid: '(,)',
+            transaction_id: transactionId,
+          },
+        ],
+        'content.reaction_total': [
+          {
+            route: realmRoute,
+            target_id: thread,
+            kind: 'upvote',
+            count: 1,
+            source_epoch: 1,
+            source_position: ordinal + 1,
+          },
+        ],
+        'access.membership_inverse': [
+          {
+            route,
+            account_id: accountId,
+            kind: 'realm',
+            group_id: realmId,
+            reservation_id: reservationId,
+            transaction_id: transactionId,
+            source_transaction_id: transactionId,
+          },
+        ],
+        'access.resource_grant': [
+          {
+            route: realmRoute,
+            resource_id: realmId,
+            subject_id: accountId,
+            subject_role: '',
+            action: 'realm:read',
+            valid: '[2020-01-01 00:00:00+00,)',
+            transaction_id: transactionId,
+          },
+        ],
+        ...discussionRows({
+          route: realmRoute,
+          threadRoute: realmRoute,
+          threadId: thread,
+          boardId,
+          realmId,
+          transactionId,
+          author: accountId,
+          createdAt,
+          position: ordinal + 3,
+        }),
+      };
+    },
+  };
+}

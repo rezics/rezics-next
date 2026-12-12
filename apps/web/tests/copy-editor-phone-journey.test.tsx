@@ -2,15 +2,12 @@ import { installReactGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectValue } from './support/select';
 import { within } from '@testing-library/dom';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import type { CopyItem } from '../src/library/copies-read';
 import { m } from '../src/paraglide/messages.js';
 
 // Shells are isolated here; real sheet/dialog focus, wrapping and target geometry are covered by the journey stories.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library/copies', width: 320, height: 568 });
 const restoreDomGlobals = installReactGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,

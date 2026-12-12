@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { Component, act, createElement, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
 import { createKernelClient } from '@rezics/client';
@@ -127,9 +126,7 @@ class ErrorBoundary extends Component<{ children: ReactNode; onError: (error: un
 }
 
 test('configured full lists retire private reads across reader, target, node, cursor and ABA while public SSR stays current', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/en/search/list' });
   const restoreDomGlobals = installLayoutGlobals(window, {
     location: window.location,

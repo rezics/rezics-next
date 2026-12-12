@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { catalogueContext, realmContinuity } from './helpers/realm-continuity';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createContext, useContext, useMemo } from 'react';
 import type { Root } from 'react-dom/client';
 import * as start from '../.storybook/react-start';
@@ -13,9 +12,7 @@ import { searchOverlayAt } from '../src/search/search-overlay-address';
 import { parseSearch, stringifySearch } from '../src/router-search';
 import type { HeaderSearchPreset } from '../src/search/header-search/types';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/realms/by-address/reading' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,

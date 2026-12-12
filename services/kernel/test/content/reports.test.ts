@@ -1,3 +1,5 @@
+import { installRealmMember } from './support/native-board-host.ts';
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -5,6 +7,7 @@ import { fromPlainText } from '@rezics/document';
 import type { Pool } from 'pg';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
+import { receiptKeyCandidates, receiptKeysFor } from '../../src/command/receipt-key.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { IdempotencyConflictError, principalCommandIdentity } from '../../src/command/command.ts';
 import { createThread } from '../../src/content/commands.ts';
@@ -28,7 +31,6 @@ import { seedReportGrowth, type ReportGrowthRow } from './support/report-growth.
 let system: NativeContentSystem;
 let permissionKernel: ReturnType<typeof createKernel>;
 let governanceBearer: string;
-let schemeId: string;
 let conceptId: string;
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -102,7 +104,7 @@ beforeAll(async () => {
   const governance = await system.auth.issue({
     accountId: rows[0]!.account_id,
     clientId: system.auth.ordinaryClient.id,
-    scopes: ['access:grant', 'moderation:read_reports'],
+    scopes: ['access:grant', 'moderation:read_reports', 'thread:create'],
   });
   governanceBearer = governance.bearer;
   if (!governance.actor.scopes.includes('moderation:read_reports'))
@@ -118,9 +120,9 @@ beforeAll(async () => {
       'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
     },
   });
-  schemeId = scheme.id;
+
   conceptId = concept.id;
-}, 30_000);
+}, 120_000);
 afterAll(async () => {
   await system?.close();
 });
@@ -197,36 +199,28 @@ async function revoke(target: ReportTarget, actorId: string, action: string) {
 
 async function fixture() {
   const { realm } = await command<{ realm: { realmId: string; headRevisionId: string } }>('POST', '/v1/realms', {
-
     title: 'Reports fixture Realm',
     summary: 'Reports fixture Realm',
     visibility: 'public',
     contextId: GLOBAL_CONTEXT,
   });
-  await command<unknown>(
-    'PUT',
-    `/v1/realms/${realm.realmId}/boardScheme`,
-    { schemeId },
-    system.actors.moderator.bearer,
-    { 'if-match': JSON.stringify(realm.headRevisionId) },
+  const policyId = await readPublicationPolicy(
+    system.database.pool,
+    { placeId: realm.realmId, kind: 'discussion' },
+    Date.now() + 10000,
   );
-  const { board: createdBoard } = await command<{ board: { id: string } }>(
-    'POST',
-    `/v1/realms/${realm.realmId}/audiences`,
-    {
-      conceptId,
-      title: 'Reports fixture board',
-      visibility: 'published',
-    },
-  );
-  const board: ReportTarget = { kind: 'board', id: createdBoard.id };
+  if (!policyId) throw new Error('Missing discussion policy');
+  const board: ReportTarget = { kind: 'board', id: policyId };
   const author = await accountActor(system.actors.author.bearer);
+  await installRealmMember(system.database.pool, realm.realmId, author.accountId);
+  await grant({ kind: 'realm', id: realm.realmId }, author.accountId, 'thread:create');
   const created = await createThread(
     { clock: () => new Date(), pool: system.database.pool, access: system.access, routeKey },
     author,
     {
-      boardId: board.id,
-      subjectIds: [newId(0x6700)],
+      placeId: realm.realmId,
+      kind: 'discussion',
+      subjectIds: [conceptId],
       title: 'Exact target',
       licence: 'CC-BY-SA-4.0',
       visibility: 'published',
@@ -374,11 +368,18 @@ test('anonymous UUIDv4 receipt replay and digest conflict use shared pipeline', 
   const row = await nativeReport(first.value.reportId);
   expect(row.reporter_account_id).toBeNull();
   expect(JSON.stringify(row)).not.toContain('one-use-proof-');
+  const { principal } = principalCommandIdentity(anonymous);
+  const candidates = receiptKeyCandidates(
+    receiptKeysFor(system.database.pool),
+    'content.report.create',
+    principal,
+    key,
+  );
   const receipt = await system.database.pool.query(
     `SELECT principal_kind,principal_id,response FROM core.receipt
      WHERE partition_no=$1 AND principal_kind='anonymous' AND principal_id=$2
-       AND command_kind='content.report.create' AND idempotency_key=$3`,
-    [partitionOf(routeOf(first.value.reportId)!), '00000000-0000-0000-0000-000000000000', key],
+       AND command_kind='content.report.create' AND idempotency_key=ANY($3::text[])`,
+    [partitionOf(routeOf(first.value.reportId)!), principal.id, candidates],
   );
   expect(receipt.rows).toEqual([
     { principal_kind: 'anonymous', principal_id: '00000000-0000-0000-0000-000000000000', response: first.value },
@@ -641,6 +642,7 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
   try {
     const report = await checkGrowth(db, {
       name: 'report create, reverse projection and bounded reporter and moderator inspection',
+      captureMode: 'cost-folded',
       scales: [32, 256, 2048],
       bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
       grow,

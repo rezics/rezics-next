@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useState, type ComponentProps } from 'react';
 import type { CreatorStatementPage } from '../src/checkout/creator-statement-page';
 import type { CreatorStatementLine } from '../src/checkout/creator-statements';
@@ -32,9 +31,7 @@ async function withPage(
     hoverLinks: () => Promise<void>;
   }) => Promise<void>,
 ) {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://site.test/en/creator/statements/${view.id}`, width: 390, height: 844 });
   const restoreDomGlobals = installReactGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,

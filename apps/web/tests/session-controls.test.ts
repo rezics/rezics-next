@@ -1,160 +1,20 @@
+import { sessionBrowser } from './support/session-browser';
+import { browserIssuer, json } from './support/browser-issuer';
+import { readMessages, type Messages } from './support/locale-messages';
 import { startDevServer } from './support/dev-server.ts';
 import { waitForPersonalRead } from './session-token';
 import { afterAll, expect, test } from 'bun:test';
 import AxeBuilder from '@axe-core/playwright';
-import { createHash, randomUUID } from 'node:crypto';
-import { join } from 'node:path';
-import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
-import { chromium, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from 'playwright';
-import { cleanupAll, withCleanup } from './support/server-custody.ts';
+import type { BrowserContextOptions, Page } from 'playwright';
 
-const app = join(import.meta.dir, '..');
 const locales = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] as const;
 const timeout = 300_000;
-const clientId = 'rezics-website';
 const sessionCookie = '__Host-rezics_session';
 const loginCookie = '__Host-rezics_login';
-// The API's RFC 8707 resource identifier in tests; production uses https://api.rezics.com.
-const resource = 'https://api.rezics.test';
-const scopes = ['media:create', 'media:read_reservation', 'media:read', 'media:complete', 'media:erase'];
 const desktop = { width: 1280, height: 860 };
 const phone = { width: 390, height: 844 };
 
-type Messages = Record<string, string>;
-async function messages(locale: string): Promise<Messages> {
-  return (await Bun.file(join(app, 'messages', `${locale}.json`)).json()) as Messages;
-}
-
-// The website client's key, which only the Worker holds, and the issuer's signing key.
-const clientKeys = await generateKeyPair('ES256', { extractable: true });
-const clientJwk = { ...(await exportJWK(clientKeys.privateKey)), alg: 'ES256', kid: 'website-1' };
-const issuerKeys = await generateKeyPair('ES256', { extractable: true });
-const issuerJwk = { ...(await exportJWK(issuerKeys.publicKey)), alg: 'ES256', kid: 'issuer-1', use: 'sig' };
-
-type Grant = { challenge: string; nonce: string; redirectUri: string };
-const codes = new Map<string, Grant>();
-const liveRefreshTokens = new Set<string>();
-const signInRefreshTokens: string[] = [];
-const idTokens: string[] = [];
-const revoked: string[] = [];
-const endSessions: URLSearchParams[] = [];
-let authRequests = 0;
-let stalled = false;
-let expiresIn = 3600;
-let counter = 0;
-
-const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
-
-// Auth as it serves the website client. The person is already signed in there, so authorization answers at once.
-const fake = Bun.serve({
-  port: 0,
-  hostname: '127.0.0.1',
-  async fetch(request) {
-    authRequests += 1;
-    const url = new URL(request.url);
-    // While stalled, Auth accepts connections and never answers.
-    if (stalled) return new Promise<Response>(() => {});
-    const issuer = `${url.origin}/auth`;
-    const authenticated = async (form: URLSearchParams) => {
-      try {
-        await jwtVerify(form.get('client_assertion') ?? '', clientKeys.publicKey, {
-          issuer: clientId,
-          subject: clientId,
-          audience: issuer,
-          algorithms: ['ES256'],
-          maxTokenAge: '120s',
-        });
-        return true;
-      } catch {
-        return false;
-      }
-    };
-
-    if (url.pathname === '/auth/.well-known/openid-configuration')
-      return json({
-        issuer,
-        authorization_endpoint: `${issuer}/authorize`,
-        token_endpoint: `${issuer}/token`,
-        jwks_uri: `${issuer}/jwks`,
-        revocation_endpoint: `${issuer}/revoke`,
-        end_session_endpoint: `${issuer}/logout`,
-        response_types_supported: ['code'],
-        code_challenge_methods_supported: ['S256'],
-        id_token_signing_alg_values_supported: ['ES256'],
-        token_endpoint_auth_methods_supported: ['private_key_jwt'],
-        token_endpoint_auth_signing_alg_values_supported: ['ES256'],
-      });
-    if (url.pathname === '/auth/jwks') return json({ keys: [issuerJwk] });
-    if (url.pathname === '/auth/authorize') {
-      const params = url.searchParams;
-      const code = `code-${randomUUID()}`;
-      codes.set(code, {
-        challenge: params.get('code_challenge')!,
-        nonce: params.get('nonce')!,
-        redirectUri: params.get('redirect_uri')!,
-      });
-      const back = new URL(params.get('redirect_uri')!);
-      back.searchParams.set('code', code);
-      back.searchParams.set('state', params.get('state')!);
-      return new Response(null, { status: 302, headers: { location: back.href } });
-    }
-    if (url.pathname === '/auth/token' && request.method === 'POST') {
-      const form = new URLSearchParams(await request.text());
-      if (!(await authenticated(form))) return json({ error: 'invalid_client' }, 401);
-      counter += 1;
-      const tokens: Record<string, unknown> = {
-        access_token: `access-${counter}`,
-        token_type: 'Bearer',
-        expires_in: expiresIn,
-        refresh_token: `refresh-${counter}`,
-        scope: ['openid', 'offline_access', ...scopes].join(' '),
-      };
-      if (form.get('grant_type') === 'authorization_code') {
-        const grant = codes.get(form.get('code') ?? '');
-        codes.delete(form.get('code') ?? '');
-        if (
-          !grant ||
-          form.get('redirect_uri') !== grant.redirectUri ||
-          createHash('sha256')
-            .update(form.get('code_verifier') ?? '')
-            .digest('base64url') !== grant.challenge
-        )
-          return json({ error: 'invalid_grant' }, 400);
-        tokens.id_token = await new SignJWT({ nonce: grant.nonce })
-          .setProtectedHeader({ alg: 'ES256', kid: 'issuer-1' })
-          .setIssuer(issuer)
-          .setSubject('alice')
-          .setAudience(clientId)
-          .setIssuedAt()
-          .setExpirationTime('5m')
-          .sign(issuerKeys.privateKey);
-        idTokens.push(tokens.id_token as string);
-        signInRefreshTokens.push(tokens.refresh_token as string);
-      } else if (
-        form.get('grant_type') !== 'refresh_token' ||
-        !liveRefreshTokens.delete(form.get('refresh_token') ?? '')
-      )
-        return json({ error: 'invalid_grant' }, 400);
-      liveRefreshTokens.add(tokens.refresh_token as string);
-      return json(tokens);
-    }
-    if (url.pathname === '/auth/revoke' && request.method === 'POST') {
-      const form = new URLSearchParams(await request.text());
-      if (!(await authenticated(form))) return json({ error: 'invalid_client' }, 401);
-      revoked.push(form.get('token') ?? '');
-      liveRefreshTokens.delete(form.get('token') ?? '');
-      return new Response(null, { status: 200 });
-    }
-    if (url.pathname === '/auth/logout') {
-      endSessions.push(url.searchParams);
-      return new Response(null, {
-        status: 302,
-        headers: { location: url.searchParams.get('post_logout_redirect_uri') ?? issuer },
-      });
-    }
-    return json({ error: 'not_found' }, 404);
-  },
-});
+const { fake, clientEnv, state, signInRefreshTokens, idTokens, revoked, endSessions } = await browserIssuer();
 
 // Kernel reads are independent of Auth's request counter and stalls.
 const kernel = Bun.serve({
@@ -163,90 +23,8 @@ const kernel = Bun.serve({
   fetch: () => json({ error: 'not_found' }, 404),
 });
 
-type ResourceScope = 'suite' | 'test';
-type OwnedResource = { label: string; scope: ResourceScope; close: () => Promise<void> };
-type ResourceLease<T> = OwnedResource & { value: Promise<T> };
-const resources = new Set<OwnedResource>();
-const resourceByValue = new WeakMap<object, OwnedResource>();
-let browserLease: ResourceLease<Browser> | undefined;
-let teardownStarted = false;
-
-function ownResource<T extends object>(
-  label: string,
-  scope: ResourceScope,
-  create: () => T | PromiseLike<T>,
-  dispose: (resource: T) => unknown | PromiseLike<unknown>,
-): ResourceLease<T> {
-  if (teardownStarted) throw new Error(`${label} acquisition began after suite teardown`);
-  let resource: T | undefined;
-  let closing: Promise<void> | undefined;
-  let lease!: ResourceLease<T>;
-  const value = Promise.resolve()
-    .then(create)
-    .then((created) => {
-      resource = created;
-      resourceByValue.set(created, lease);
-      if (teardownStarted) void lease.close().catch(() => {});
-      return created;
-    });
-  void value.catch(() => {});
-  const close = () =>
-    (closing ??= (async () => {
-      let current = resource;
-      if (current === undefined) {
-        try {
-          current = await value;
-        } catch {
-          resources.delete(lease);
-          return;
-        }
-      }
-      await dispose(current);
-      resources.delete(lease);
-    })());
-  lease = { label, scope, value, close };
-  resources.add(lease);
-  return lease;
-}
-
-function browserForTest(): Promise<Browser> {
-  if (teardownStarted) throw new Error('Session-controls browser acquisition began after suite teardown');
-  browserLease ??= ownResource(
-    'Session-controls browser',
-    'suite',
-    () => chromium.launch(),
-    (browser) => browser.close(),
-  );
-  return browserLease.value;
-}
-
-function resourceCleanupActions(scope?: ResourceScope, after?: Set<OwnedResource>) {
-  return [...resources]
-    .filter(
-      (resource) => (scope === undefined || resource.scope === scope) && (after === undefined || !after.has(resource)),
-    )
-    .map((resource) => ({ label: resource.label, run: resource.close, timeoutMs: 6000 }));
-}
-
-async function closeContext(context: BrowserContext): Promise<void> {
-  const resource = resourceByValue.get(context);
-  await (resource ? resource.close() : context.close());
-}
-
-function lifetimeTest(name: string, operation: () => Promise<void>, timeoutMs?: number): void {
-  const run = async () => {
-    const existing = new Set(resources);
-    await withCleanup(operation, [
-      {
-        label: 'Session-controls test browser contexts',
-        run: () => cleanupAll(resourceCleanupActions('test', existing)),
-        timeoutMs: 8000,
-      },
-    ]);
-  };
-  if (timeoutMs === undefined) test(name, run);
-  else test(name, run, timeoutMs);
-}
+const browser = sessionBrowser(test, 'Session-controls');
+const { lifetimeTest, closeContext } = browser;
 
 // The documented command, pointed at the fakes through the environment it reads in development.
 let server: Awaited<ReturnType<typeof startDevServer>> | undefined;
@@ -257,10 +35,7 @@ function site(): Promise<string> {
     env: {
       KERNEL_ORIGIN: kernel.url.origin,
       AUTH_ISSUER: `${fake.url.origin}/auth`,
-      WEBSITE_CLIENT_ID: clientId,
-      WEBSITE_CLIENT_KEY: JSON.stringify(clientJwk),
-      API_RESOURCE: resource,
-      WEBSITE_SCOPES: scopes.join(' '),
+      ...clientEnv,
     },
     warmUpPaths: [],
   }).then((running) => {
@@ -271,17 +46,9 @@ function site(): Promise<string> {
 }
 
 async function open(path: string, options: BrowserContextOptions = {}): Promise<Page> {
-  const existing = new Set(resources);
-  try {
+  return browser.setup(async () => {
     const origin = await site();
-    const browser = await browserForTest();
-    const lease = ownResource(
-      'Session-controls browser context',
-      'test',
-      () => browser.newContext({ viewport: desktop, reducedMotion: 'reduce', ...options }),
-      (context) => context.close(),
-    );
-    const context = await lease.value;
+    const context = await browser.contextLease({ viewport: desktop, reducedMotion: 'reduce', ...options }).value;
     const page = await context.newPage();
     await page.goto(`${origin}${path}`, { waitUntil: 'networkidle' });
     if (options.javaScriptEnabled !== false) {
@@ -289,31 +56,15 @@ async function open(path: string, options: BrowserContextOptions = {}): Promise<
       await waitForPersonalRead(page, ['session']);
     }
     return page;
-  } catch (error) {
-    await withCleanup<Page>(async () => {
-      throw error;
-    }, [
-      {
-        label: 'Partial session-controls browser setup',
-        run: () => cleanupAll(resourceCleanupActions('test', existing)),
-        timeoutMs: 8000,
-      },
-    ]);
-    throw error;
-  }
+  });
 }
 
 afterAll(async () => {
-  teardownStarted = true;
-  await withCleanup(
-    () => cleanupAll(resourceCleanupActions('test')),
-    [
-      ...resourceCleanupActions('suite'),
-      { label: 'Session-controls Vite server', run: () => server?.stop(), timeoutMs: 7000 },
-      { label: 'Session-controls Auth fake', run: () => fake.stop(true), timeoutMs: 5000 },
-      { label: 'Session-controls kernel fake', run: () => kernel.stop(true), timeoutMs: 5000 },
-    ],
-  );
+  await browser.teardown([
+    { label: 'Session-controls Vite server', run: () => server?.stop(), timeoutMs: 7000 },
+    { label: 'Session-controls Auth fake', run: () => fake.stop(true), timeoutMs: 5000 },
+    { label: 'Session-controls kernel fake', run: () => kernel.stop(true), timeoutMs: 5000 },
+  ]);
 });
 
 const signInLink = (page: Page, own: Messages) => page.getByRole('link', { name: own.account_sign_in!, exact: true });
@@ -367,12 +118,12 @@ lifetimeTest(
   'a signed-out page offers sign-in that returns to the page it was opened from',
   async () => {
     for (const locale of locales) {
-      const own = await messages(locale);
+      const own = await readMessages(locale);
       for (const key of ['account_sign_in', 'account_sign_out'])
         expect(own[key]?.trim(), `${locale} ${key}`).toBeTruthy();
     }
     const origin = await site();
-    const de = await messages('de');
+    const de = await readMessages('de');
     const page = await open('/de/no-such-page?from=test');
     await openAccountMenu(page, de);
     const returnTo = async () => {
@@ -389,7 +140,7 @@ lifetimeTest(
     await eventually(returnTo, '/de');
     await closeContext(page.context());
 
-    const ja = await messages('ja');
+    const ja = await readMessages('ja');
     const small = await open('/ja', { javaScriptEnabled: false, viewport: phone });
     expect(await signInLink(small, ja).count()).toBe(0);
     expect(await small.getByRole('link', { name: ja.account_menu!, exact: true }).getAttribute('href')).toBe(
@@ -404,7 +155,7 @@ lifetimeTest(
   'signing in returns to the same page signed in, and signing out revokes the session and ends it at Auth',
   async () => {
     const origin = await site();
-    const ja = await messages('ja');
+    const ja = await readMessages('ja');
     const page = await open('/ja/no-such-page', { locale: 'ja' });
     await signIn(page, ja);
     const refreshToken = signInRefreshTokens.at(-1)!;
@@ -452,13 +203,13 @@ lifetimeTest(
   'the hydrated header keeps sign-out and security settings in an account menu; script-free pages link to Account',
   async () => {
     for (const locale of locales) {
-      const own = await messages(locale);
+      const own = await readMessages(locale);
       for (const key of ['account_menu', 'account_security_settings'])
         expect(own[key]?.trim(), `${locale} ${key}`).toBeTruthy();
     }
 
     const origin = await site();
-    const en = await messages('en');
+    const en = await readMessages('en');
     for (const javaScriptEnabled of [true, false]) {
       const page = await open('/en', { javaScriptEnabled });
       if (!javaScriptEnabled) {
@@ -510,18 +261,18 @@ lifetimeTest(
   'pages read the signed-in state without contacting Auth or refreshing tokens',
   async () => {
     const origin = await site();
-    const en = await messages('en');
+    const en = await readMessages('en');
     const page = await open('/en');
-    expiresIn = 1;
+    state.expiresIn = 1;
     try {
       await signIn(page, en);
     } finally {
-      expiresIn = 3600;
+      state.expiresIn = 3600;
     }
     // The access token has expired, so a refresh would be due if a page asked for a credential.
     await Bun.sleep(1_500);
-    const before = authRequests;
-    stalled = true;
+    const before = state.authRequests;
+    state.stalled = true;
     try {
       await page.goto(`${origin}/en/no-such-page`, { waitUntil: 'networkidle', timeout: 20_000 });
       await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
@@ -530,9 +281,9 @@ lifetimeTest(
       await page.waitForURL(`${origin}/en`, { timeout: 20_000 });
       await page.waitForLoadState('networkidle', { timeout: 20_000 });
       expect(await (await signOutButton(page, en)).count()).toBe(1);
-      expect(authRequests).toBe(before);
+      expect(state.authRequests).toBe(before);
     } finally {
-      stalled = false;
+      state.stalled = false;
     }
     await closeContext(page.context());
   },
@@ -543,7 +294,7 @@ lifetimeTest(
   'the session controls have no accessibility violations signed in or out, in either theme at phone and desktop widths',
   async () => {
     const origin = await site();
-    const en = await messages('en');
+    const en = await readMessages('en');
     const page = await open('/en');
     await signIn(page, en);
     const session = (await page.context().cookies()).filter((cookie) => cookie.name === sessionCookie);

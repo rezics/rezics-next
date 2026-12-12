@@ -8,6 +8,8 @@ import {
   toConversationActivityReplyCount,
 } from '../../src/content/conversation-activity.ts';
 import { pendingConversationActivityHomes } from '../../src/content/conversation-activity-repair.ts';
+import { runCommand } from '../../src/command/command.ts';
+import { threadTarget } from '../../src/content/commands.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import {
   createRankingWorld,
@@ -23,16 +25,61 @@ test.serial(
     const world = await createRankingWorld();
     let runtime: RankingRuntime | undefined;
     try {
-      const boardId = await world.board();
+      const { author, other, mainTarget, system } = world.base;
+      const { boardId, realmId } = mainTarget;
       const boardHome = partitionOf(routeOf(boardId)!);
-      const actorHomes = [world.base.author, world.base.other].map(({ accountId }) => partitionOf(routeOf(accountId)!));
-      let threadHome = (boardHome + 1) % 4096;
-      while (actorHomes.includes(threadHome)) threadHome = (threadHome + 1) % 4096;
-      const created = await world.thread(boardId, world.start, threadHome);
-      const thread = created.thread;
-      const partition = partitionOf(routeOf(thread.id)!);
-      let emptyHome = (partition + 1) % 4096;
-      while (actorHomes.includes(emptyHome) || emptyHome === boardHome) emptyHome = (emptyHome + 1) % 4096;
+      const occupied = new Set([
+        boardHome,
+        partitionOf(mainTarget.threadRoute),
+        partitionOf(routeOf(author.accountId)!),
+        partitionOf(routeOf(other.accountId)!),
+      ]);
+      // The second opening must arrive on a previously empty home after its census completes.
+      function openingTarget() {
+        for (;;) {
+          const key = crypto.randomUUID();
+          const target = threadTarget(system.routeKey, author.accountId, key);
+          const home = partitionOf(target.route);
+          if (occupied.has(home)) continue;
+          occupied.add(home);
+          return { key, home, id: target.id };
+        }
+      }
+      const publish = async ({ key, home, id }: ReturnType<typeof openingTarget>, at: string) => {
+        await world.time(at);
+        const created = await world.capture(home, () =>
+          world.command(
+            'POST',
+            '/v1/threads',
+            {
+              title: 'Conversation activity',
+              body: fromPlainText('Opening contribution'),
+              licence: 'CC0-1.0',
+              placeId: realmId,
+              visibility: 'published',
+            },
+            author,
+            201,
+            key,
+          ),
+        );
+        expect(created.value.thread.id).toBe(id);
+        return created;
+      };
+      const initialTarget = openingTarget();
+      const lateTarget = openingTarget();
+      const partition = initialTarget.home;
+      const emptyHome = lateTarget.home;
+      const created = await publish(initialTarget, world.start);
+      const thread = {
+        id: initialTarget.id,
+        postId: created.value.thread.firstPost.id,
+        boardId,
+        createdAt: world.start,
+        activityAt: world.start,
+        score: 0,
+        reactions: {},
+      };
       const due = () => pendingConversationActivityHomes(world.pool, [emptyHome, partition], Date.now() + 30_000);
       expect(await due()).toContain(emptyHome);
       await repairConversationActivityPage(world.pool, emptyHome, Date.now() + 30_000);
@@ -178,33 +225,49 @@ test.serial(
       // Start a fresh worker with the completed home and the new command waiting in its real log.
       await runtime.stop();
       runtime = undefined;
-      const late = await world.thread(boardId, plus(world.start, 4), emptyHome);
+      const late = await publish(lateTarget, plus(world.start, 4));
       runtime = await startRankingWorker(world, [partition, emptyHome]);
       await runtime.consume(late.envelopes);
       for (let page = 0; page < 3; page++) {
         await repairConversationActivityPage(world.pool, emptyHome, Date.now() + 30_000);
-        if ((await activity.select([late.thread.id], Date.now() + 30_000))[0]?.status === 'current') break;
+        if ((await activity.select([lateTarget.id], Date.now() + 30_000))[0]?.status === 'current') break;
       }
-      expect((await activity.select([late.thread.id], Date.now() + 30_000))[0]).toMatchObject({
+      expect((await activity.select([lateTarget.id], Date.now() + 30_000))[0]).toMatchObject({
         status: 'current',
         replyCount: { kind: 'exact', value: 0 },
       });
 
-      await world.grant(boardId, world.base.governance, ['moderation:takedown']);
-      const moderated = await world.capture(boardHome, () =>
+      const beforeTakedown = await current();
+      await world.grant(thread.id, world.base.governance, ['moderation:takedown']);
+      const moderated = await world.capture(partition, () =>
         world.command(
           'POST',
-          `/v1/audiences/${boardId}:takeDown`,
-          { reason: 'Withdraw the discussion board' },
+          `/v1/threads/${thread.id}:takeDown`,
+          { reason: 'Withdraw the discussion thread' },
           world.base.governance,
           200,
         ),
       );
       await runtime.consume(moderated.envelopes);
-      expect((await activity.confirm([populated], Date.now() + 30_000))[0]!.status).toBe('withheld');
+      expect((await activity.confirm([beforeTakedown], Date.now() + 30_000))[0]!.status).toBe('withheld');
+      // The relay still accepts policy-wide invalidations. Record one in the native log
+      // separately from the current thread takedown so both repair paths are exercised.
+      const invalidated = await world.capture(boardHome, () =>
+        runCommand(world.pool, { partition: boardHome }, async () => ({
+          value: null,
+          events: [
+            {
+              type: 'com.rezics.content.moderation.takedown.v1',
+              subject: boardId,
+              data: { targetKind: 'board', targetId: boardId, securityRevision: '2' },
+            },
+          ],
+        })),
+      );
+      await runtime.consume(invalidated.envelopes);
       expect(await repairConversationActivityPage(world.pool, boardHome, Date.now() + 30_000)).toMatchObject({
         kind: 'board',
-        scannedThreads: 2,
+        scannedThreads: 3, // The base target and both command-created openings.
       });
       expect(await due()).toContain(emptyHome);
       expect(await repairConversationActivityPage(world.pool, emptyHome, Date.now() + 30_000)).toMatchObject({

@@ -1,7 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { createServer } from 'node:net';
+import { authDevSite } from './auth-dev-site';
 import { join } from 'node:path';
 import { chromium, type Browser, type BrowserContextOptions } from 'playwright';
 import { AUTH_PAGE_OPERATION_CLIENT_ID, AUTH_PAGE_OPERATION_SCOPES } from '@rezics/auth-contract';
@@ -36,65 +35,14 @@ const turnstile = Bun.serve({
 const state = createFakeAuthState();
 const fake = startFakeAuth({ state });
 
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address() as { port: number };
-      probe.close((error) => (error ? reject(error) : resolve(port)));
-    });
-  });
-}
-
-let child: ChildProcess | undefined;
-let started: Promise<string> | undefined;
+const { site, close } = authDevSite(fake, {
+  env: {
+    AUTH_SECURITY_SCOPE_CONFIGURATION: 'native-no-catalogue',
+    TURNSTILE_SITE_KEY: 'test-site-key',
+    TURNSTILE_SCRIPT_URL: `${turnstile.url.origin}/api.js`,
+  },
+});
 let browser: Browser;
-
-function site(): Promise<string> {
-  started ??= (async () => {
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      const port = await freePort();
-      let output = '';
-      const keep = (chunk: Buffer) => {
-        output = (output + chunk.toString()).slice(-8000);
-      };
-      child = spawn('bun', ['run', 'dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
-        cwd: app,
-        detached: true,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        env: {
-          ...process.env,
-          AUTH_ORIGIN: fake.url.origin,
-          AUTH_SECURITY_SCOPE_CONFIGURATION: 'native-no-catalogue',
-          TURNSTILE_SITE_KEY: 'test-site-key',
-          TURNSTILE_SCRIPT_URL: `${turnstile.url.origin}/api.js`,
-        },
-      });
-      let startError: Error | undefined;
-      child.on('error', (error) => (startError = error));
-      child.stdout!.on('data', keep);
-      child.stderr!.on('data', keep);
-      const origin = `http://127.0.0.1:${port}`;
-      const deadline = Date.now() + 150_000;
-      for (;;) {
-        if (startError) throw startError;
-        if (child.exitCode !== null) {
-          if (output.includes('Port ') && output.includes('already in use') && attempt < 3) break;
-          throw new Error(`dev server exited with ${child.exitCode}:\n${output}`);
-        }
-        try {
-          const response = await fetch(`${origin}/login`, { redirect: 'manual', signal: AbortSignal.timeout(60_000) });
-          if (response.status === 200) return origin;
-        } catch {}
-        if (Date.now() > deadline) throw new Error(`dev server did not serve /login in time:\n${output}`);
-        await Bun.sleep(500);
-      }
-    }
-    throw new Error('could not start the Auth dev server after retrying occupied ports');
-  })();
-  return started;
-}
 
 async function open(path = '/login', options: BrowserContextOptions = {}) {
   const origin = await site();
@@ -129,15 +77,7 @@ beforeAll(async () => {
   browser = await chromium.launch();
 }, timeout);
 
-afterAll(async () => {
-  await browser?.close();
-  fake.stop(true);
-  turnstile.stop(true);
-  if (child?.pid)
-    try {
-      process.kill(-child.pid, 'SIGTERM');
-    } catch {}
-});
+afterAll(() => close(browser, turnstile), 20_000);
 
 const pages = [
   ['/login', 'input[name="email"]'],

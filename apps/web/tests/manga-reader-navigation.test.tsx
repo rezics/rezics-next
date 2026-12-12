@@ -1,3 +1,4 @@
+import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
 import { m } from '../src/paraglide/messages.js';
 import { mangaReaderAddress } from '../src/features/catalogue/manga-reader/navigation';
@@ -57,7 +58,6 @@ test('return links reject foreign, mismatched, nested or malformed windows', () 
 
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { dirname } from 'node:path';
 import type { Subject } from '../src/subject/types';
 import { defaultReader } from '../src/subject/reader';
 import {
@@ -124,9 +124,7 @@ test('an occurrence opener remains a finite single-hop intent through actual par
 });
 
 test('the mounted Entry re-admits an exact return and recovery never revives a retired page on click', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://rezics.test/' });
   const globals = {
     window: browser,

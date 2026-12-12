@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { fromPlainText } from '@rezics/document';
+import { fromPlainText, serializeDocument } from '@rezics/document';
 import { PROFILE_FORMAT, planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { createKernel } from '../../src/http/kernel.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createSemanticDriver, type SemanticOutcomeDriver } from '../semantic/outcome-driver.ts';
 
@@ -15,6 +16,7 @@ let reader: Account;
 let subject: string;
 let selected: string;
 let realm: string;
+const discussions: string[] = [];
 let afterThreads: (() => Promise<void>) | undefined;
 const node = (type: string, id: string, props = {}) => ({ type, props: { id, ...props } });
 const overview: CompositionDocument = {
@@ -122,48 +124,54 @@ beforeAll(async () => {
   realm = await makeRealm();
   // The existing Content HTTP fixture's supported storage seam supplies native thread/index rows; all reads use the product.
   const pool = driver.fixtures.pool;
-  const board = newId(0x4321);
-  await pool.query(
-    `INSERT INTO content.board(route,board_id,realm_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-    VALUES ($1,$2,$3,$4,'Current board','published',1,$2)`,
-    [routeOf(board), board, realm, subject],
-  );
-  for (let index = 0; index < 6; index++) {
-    const id = newId(0x1234),
-      post = newId(0x1234),
-      revision = newId(0x1234);
-    const body = Buffer.from(JSON.stringify(fromPlainText(`Opening ${index}`)));
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
+  const policyId = await readPublicationPolicy(pool, { placeId: realm, kind: 'discussion' }, Date.now() + 10_000);
+  if (!policyId) throw new Error('Missing Realm discussion policy');
+  const now = Date.now();
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (let index = 0; index < 6; index++) {
+      const id = newId(0x1234),
+        post = newId(0x1234),
+        revision = newId(0x1234);
+      const opening = `Opening ${index}`;
+      const body = Buffer.from(serializeDocument(fromPlainText(opening)));
+      const publishedAt = new Date(now - index * 1000).toISOString();
       await client.query(
-        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id, publication_audience_id)
-      VALUES ($1,$2,$3,$4,$5,'published',1,$2,$6,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-        [routeOf(id), id, editor.accountId, board, `Current discussion ${index}`, post],
+        `INSERT INTO content.thread
+           (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,
+            first_post_id,publication_place_id,discussion_subject_id,created_at,published_at)
+         VALUES ($1,$2,$3,$4,$5,'published',1,$2,$6,$7,$8,$9,$9)`,
+        [routeOf(id), id, editor.accountId, policyId, `Current discussion ${index}`, post, realm, subject, publishedAt],
       );
       await client.query(
-        `INSERT INTO content.post(route,thread_id,post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id)
-      VALUES ($1,$2,$3,$4,$5,'published',1,$3)`,
-        [routeOf(id), id, post, editor.accountId, revision],
+        `INSERT INTO content.post
+           (route,thread_id,post_id,author_account_id,head_revision_id,visibility,security_revision,
+            recorded_transaction_id,created_at)
+         VALUES ($1,$2,$3,$4,$5,'published',1,$3,$6)`,
+        [routeOf(id), id, post, editor.accountId, revision, publishedAt],
       );
       await client.query(
-        `INSERT INTO content.revision(route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id)
-      VALUES ($1,$2,$3,$4,$5,sha256($5),'Opening','MIT',$6,$7,'available',$4)`,
-        [routeOf(id), id, post, revision, body, [subject], board],
+        `INSERT INTO content.revision
+           (route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,
+            board_id,availability,recorded_transaction_id)
+         VALUES ($1,$2,$3,$4,$5,sha256($5),$6,'MIT',$7,$8,'available',$4)`,
+        [routeOf(id), id, post, revision, body, opening, [subject], policyId],
       );
       await client.query(
-        `INSERT INTO content.subject_thread(route,subject_id,thread_route,thread_id,place_id,kind,last_activity_at,source_epoch,source_position)
-      VALUES ($1,$2,$3,$4,$5,'discussion',$6,1,1)`,
-        [routeOf(subject), subject, routeOf(id), id, realm, new Date(Date.now() - index * 1000).toISOString()],
+        `INSERT INTO content.subject_thread
+           (route,subject_id,thread_route,thread_id,place_id,kind,last_activity_at,published_at,source_epoch,source_position)
+         VALUES ($1,$2,$3,$4,$5,'discussion',$6,$6,1,1)`,
+        [routeOf(subject), subject, routeOf(id), id, realm, publishedAt],
       );
-      await client.query('COMMIT');
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
+      discussions.push(id);
     }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
   }
   const active = await call(editor, 'GET', '/v1/presentation/active');
   const published = await write('/v1/presentation/profiles', {
@@ -214,7 +222,7 @@ test('selected factual Context and current discussions share one authorized page
   expect(next.threads).toHaveLength(1);
   expect(next.next).toBeNull();
   if (!Array.isArray(next.threads) || !Array.isArray(threads.threads)) throw new Error('Expected threads');
-  expect(record(next.threads[0]).id).not.toBe(record(threads.threads[0]).id);
+  expect([...threads.threads, ...next.threads].map((thread) => record(thread).id)).toEqual(discussions);
 });
 test.each(['withdraw', 'ban'] as const)('late %s discards the selected output', async (change) => {
   const target = await makeRealm();

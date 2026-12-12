@@ -1,13 +1,10 @@
 import { LibraryApplicationBoundary } from '../src/session/library-application';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { FollowWriteInput } from '../src/library/follow-records';
 
 test('failed edge reads recover through exact retry, retire confirmed keys and refresh only own private readers', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/library/following' });
   const globals = {
     window,

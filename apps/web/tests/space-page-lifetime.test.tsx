@@ -1,6 +1,6 @@
 import { afterEach, expect, mock, test } from 'bun:test';
 import { QueryClient } from '@tanstack/react-query';
-import { isNotFound } from '@tanstack/react-router';
+import { isNotFound, isRedirect } from '@tanstack/react-router';
 import type { Located, ReaderOrigin, RealmPageData } from '../src/community/realm-page-model';
 import * as start from '../.storybook/react-start';
 
@@ -57,10 +57,10 @@ const {
   realmPageAdmissionIsCurrent,
   releaseRealmPageSessionSource,
 } = await import('../src/community/realm-page-lifetime');
-const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
+const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
 const { sessionQuery } = await import('../src/session/query');
 const clients: QueryClient[] = [];
-const originalLocale = getLocale();
+const originalLocale = getLocale;
 
 function visit(credentialMode: 'anonymous' | 'session' = 'session', token = session.csrfToken) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -95,7 +95,7 @@ afterEach(() => {
     client.clear();
   }
   visits.length = 0;
-  setLocale(originalLocale, { reload: false });
+  overwriteGetLocale(originalLocale);
 });
 
 test('a transferred private Realm keeps the exact route, locale and credential that admitted its page', async () => {
@@ -121,6 +121,12 @@ test('the initial browser session can adopt a public page once, then replacement
   named = async () => namedPage(publicReader);
   const request = visit('anonymous');
   const { admission } = await readNamedRealm(request, address);
+  const shared = addressedRealmQuery(address, getLocale(), 'anonymous');
+  const personal = addressedRealmQuery(address, getLocale(), 'session');
+  expect(shared.staleTime).toBe(60_000);
+  expect(personal).toMatchObject({ staleTime: 0, enabled: false });
+  expect(request.client.getQueryData(shared.queryKey)).toBeDefined();
+  expect(request.client.getQueryData(personal.queryKey)).toBeUndefined();
   request.client.setQueryData(sessionQuery.queryKey, session);
   expect(realmPageAdmissionIsCurrent(admission, request.client)).toBe(true);
   request.client.setQueryData(sessionQuery.queryKey, { ...session });
@@ -200,16 +206,16 @@ test('a recreated Query keeps its successor when an older read completes', async
 });
 
 test('a public ID route preserves the locale, query, fragment and private cache policy of a named redirect', async () => {
-  setLocale('ja', { reload: false });
+  overwriteGetLocale(() => 'ja');
   locate = async () => ({ kind: 'redirect', address, readerOrigin: reader });
   const request = visit();
   const redirect = await publicRoute(request).catch((error) => error);
-  expect(redirect).toMatchObject({
-    options: {
-      href: '/ja/realms/by-address/garden%20%26%20sea?view=publications#book',
-      statusCode: 307,
-      headers: { 'Cache-Control': 'private, no-store' },
-    },
+  if (!isRedirect(redirect)) throw new Error('Expected a named Realm redirect');
+  expect(redirect.status).toBe(307);
+  expect(redirect.options).toMatchObject({
+    href: '/ja/realms/by-address/garden%20%26%20sea?view=publications#book',
+    statusCode: 307,
+    headers: { 'Cache-Control': 'private, no-store' },
   });
   expect(visits).toEqual([{ realmId: id, credentialMode: 'session' }]);
 

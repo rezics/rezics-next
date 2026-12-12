@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { createKernelClient } from '@rezics/client';
 import { createPublicationDraft } from '../src/community/publication-subject-picker';
 import { changePublication } from '../src/community/publication-controls';
@@ -218,9 +217,7 @@ test('a saved original retry reconciles only the latest inspected disclosure', a
 });
 
 test('mounted selected review renders only current generated disclosure, seals unknown intent, reinspects conflicts and retires late focus', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/realms/by-address/atlas' });
   const restoreDomGlobals = installReactGlobals(window, {
     location: window.location,

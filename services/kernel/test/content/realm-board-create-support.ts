@@ -5,7 +5,6 @@ import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { actionCatalogue, IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { setupContent } from '../../src/content/setup.ts';
-import { routeOf } from '../../src/route/route.ts';
 import { nativeFixture, cookies, password } from '../access/native-account-bindings-fixture.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
 import { registerTestClient, testKernel, testRouteKey } from '../support/test-kernel.ts';
@@ -23,7 +22,7 @@ export async function realmBoardWorld() {
       overrides: JSON.stringify({ 'new-account': { write: { maximum: 100000, seconds: 86400 } } }),
     }),
   });
-  const scopes = [...new Set([...actionCatalogue(kernel).keys(), 'gate:any', 'gate:subject_identity'])].filter(
+  const scopes = [...new Set([...actionCatalogue(kernel).keys(), 'gate:any'])].filter(
     (scope) => scope !== 'media:complete',
   );
   const clientId = 'board_reference_' + crypto.randomUUID();
@@ -75,26 +74,12 @@ export async function realmBoardWorld() {
     }).toEqual({ status });
     return result.value;
   }
-  for (const action of [
-    'subject:create',
-
-    'realm:create',
-    'context:adopt',
-    'context:accept',
-    'statement:propose',
-    'moderation:hide',
-    'subject:batch_write',
-    'source_fence:takedown',
-    'subject:merge',
-    'gate:subject_identity',
-  ]) {
-    await checked('POST', '/v1/grants', {
-      resource: PLATFORM_RESOURCE,
-      subject: { kind: 'account', id: owner.accountId },
-      actions: [action],
-      valid: '(,)',
-    });
-  }
+  await checked('POST', '/v1/grants', {
+    resource: PLATFORM_RESOURCE,
+    subject: { kind: 'account', id: owner.accountId },
+    actions: ['subject:create', 'realm:create', 'context:adopt', 'context:accept', 'statement:propose', 'moderation:hide'],
+    valid: '(,)',
+  });
   async function subject(type: string, scheme?: string) {
     const result = await checked('POST', '/v1/subjects', {
       type,
@@ -113,7 +98,6 @@ export async function realmBoardWorld() {
   const conceptId = await subject('skos:Concept', schemeId);
   const realm = (
     await checked('POST', '/v1/realms', {
-
       title: 'Native board Realm',
       summary: 'Native board Realm',
       visibility: 'public',
@@ -121,117 +105,9 @@ export async function realmBoardWorld() {
     })
   ).realm;
   db.pool.options.max = 1;
-  async function board(id = conceptId, key = crypto.randomUUID(), bearer = owner.bearer) {
-    return call(
-      'POST',
-      `/v1/realms/${realm.realmId}/audiences`,
-      { conceptId: id, title: 'Native Concept board', visibility: 'published' },
-      { key, bearer },
-    );
-  }
-  async function effects() {
-    return (
-      await db.admin.query(`SELECT
-      (SELECT count(*) FROM content.publication_policy) AS boards,
-      (SELECT count(*) FROM access.resource_initialization) AS initialized,
-      (SELECT count(*) FROM access.resource_role_grant) AS roles,
-      (SELECT count(*) FROM access.resource_grant) AS grants,
-      (SELECT count(*) FROM core.receipt) AS receipts,
-      (SELECT count(*) FROM core.outbox) AS outbox,
-      (SELECT count(*) FROM editorial.write_basis) AS bases,
-      (SELECT coalesce(sum(position),0) FROM core.partition) AS position`)
-    ).rows[0];
-  }
-  async function lag() {
-    return (
-      await db.admin.query(
-        `SELECT p.position::text, c.position::text AS checkpoint,
-      (SELECT count(*) FROM semantic.outbound_link WHERE route=$1 AND subject_id=$2) AS links
-      FROM core.partition p LEFT JOIN core.consumer_checkpoint c ON c.partition_no=p.partition_no AND c.consumer='semantic_links'
-      WHERE p.partition_no=$3`,
-        [routeOf(conceptId), conceptId, Math.floor(routeOf(conceptId)! / 16)],
-      )
-    ).rows[0];
-  }
-  async function propose(id: string, value: unknown = { type: 'value', content: schemeId }) {
-    return (
-      await checked('POST', `/v1/subjects/${id}/candidates`, {
-        statement: {
-          property: { id: 'skos:inScheme' },
-          value,
-          references: [
-            {
-              parts: [
-                {
-                  property: { id: 'schema:url' },
-                  value: { type: 'value', content: 'https://example.test/native-membership' },
-                },
-              ],
-            },
-          ],
-        },
-      })
-    ).candidate as string;
-  }
-  async function adopt(id: string, candidate: string, expected_head: number | null = null) {
-    await checked(
-      'POST',
-      `/v1/subjects/${id}/candidates/${candidate}:accept`,
-      { context: GLOBAL_CONTEXT, expected_head: null },
-      200,
-    );
-    await checked(
-      'POST',
-      `/v1/subjects/${id}:adopt`,
-      {
-        context: GLOBAL_CONTEXT,
-        property: 'skos:inScheme',
-        mode: 'replace',
-        selection: [{ candidate, rank: 'preferred' }],
-        expected_head,
-      },
-      200,
-    );
-  }
-  async function imported(id: string) {
-    const source = {
-      source: 'openlibrary',
-      external_id: crypto.randomUUID(),
-      record_revision: 'unversioned',
-      digest: 'c'.repeat(64),
-      converter_revision: 'openlibrary@1',
-      field_group: 'facts' as const,
-    };
-    const references = [
-      {
-        parts: [
-          { property: { id: 'schema:url' }, value: { type: 'value', content: 'https://openlibrary.org/works/OL1W' } },
-        ],
-      },
-    ];
-    const result = await checked(
-      'POST',
-      '/v1/subjects:batchWrite',
-      {
-        commands: [
-          {
-            op: 'propose',
-            key: crypto.randomUUID(),
-            source,
-            subject: id,
-            statement: { property: { id: 'skos:inScheme' }, value: { type: 'value', content: schemeId }, references },
-          },
-        ],
-      },
-      200,
-    );
-    expect(result.results[0].status).toBe(201);
-    return { candidate: result.results[0].value.candidate as string, source, references };
-  }
   return {
     person,
     db,
-    auth,
     kernel,
     owner,
     realm,
@@ -240,12 +116,6 @@ export async function realmBoardWorld() {
     call,
     checked,
     subject,
-    board,
-    effects,
-    lag,
-    propose,
-    adopt,
-    imported,
     routeKey: testRouteKey(),
     async close() {
       try {

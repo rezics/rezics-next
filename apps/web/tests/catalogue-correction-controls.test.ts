@@ -1,14 +1,10 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('A contributor can choose the exact current value and open its correction without competing controls', async () => {
-  // Reuse the DOM implementation already installed with the app's Puck editor.
   // This tests composition and interaction, not browser layout or pixel geometry.
-  const require = createRequire(import.meta.url);
-  const domPath = createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom');
-  const { Window } = await import(domPath);
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en' });
   const globals = [
     'window',

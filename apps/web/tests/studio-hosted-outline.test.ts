@@ -144,7 +144,7 @@ test('exact command readback stays separate for draft and empty withdrawal relea
           signal(),
         )
       : await native.revise(catalogueId, { expectedRevisionId: revisionId, placements: [] }, key, signal());
-    expect(result).toEqual({ ok: true, value: { revision: selected, placements: [] } });
+    expect(result).toEqual({ ok: true, value: { revision: selected, placements: [], defaultLanguages: {} } });
     expect(calls).toHaveLength(3);
     expect(new Headers(calls[0]!.init?.headers).get('idempotency-key')).toBe(JSON.stringify(key));
     expect(calls[1]!.url.searchParams.get('revisionId')).toBe(selected.revisionId);

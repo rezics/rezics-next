@@ -1,12 +1,9 @@
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { EditionMetadata } from '../src/content-editions/edition-api';
 
 test('Shared creator edition summaries preserve fixed identity state licence and exact independent actions', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/fr/editions' });
   const { CreatorEditionsView } = await import('../src/content-editions/creator-editions-view');
   const { m } = await import('../src/paraglide/messages.js');

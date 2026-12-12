@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import { contextFixture } from '../src/features/contexts/fixtures';
 import { parseSettingsSnapshot, type SettingsRead } from '../src/features/contexts/settings';
@@ -8,9 +7,7 @@ import type { Command, MutationResult } from '../src/features/contexts/model';
 import { editorialContextFixture } from '../src/kernel/fake/editorial-context';
 import type { EditorialTransport } from '../src/features/catalogue/editorial-context';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://context.invalid/en/my/contexts/new' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   scrollTo: window.scrollTo.bind(window),

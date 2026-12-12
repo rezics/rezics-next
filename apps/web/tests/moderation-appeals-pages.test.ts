@@ -1,82 +1,87 @@
 import { expect, mock, test } from 'bun:test';
 
+const { createElement, act } = await import('react');
+const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const { dirname } = await import('node:path');
+const { Window } = await import('happy-dom');
+// Retain the actual session hook, server handlers and generated transport via the existing local bridge.
+const start = await import('@tanstack/react-start');
+const startServer = await import('@tanstack/react-start/server');
+const bridge = await import('../.storybook/react-start');
+const originalSession = { state: 'signed-in' as const, subject: 'reviewer', csrfToken: 'AAAAAAAAAAAAAAAAAAAAAA' };
+const replacementSession = { ...originalSession, csrfToken: 'BBBBBBBBBBBBBBBBBBBBBA' };
+const claims = { sub: originalSession.subject, client_id: 'web', authn_epoch: 1 };
+const accessToken = `${btoa('{}')}.${btoa(JSON.stringify(claims))}.signature`;
+const place = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
+const appealId = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
+const cursor = 'opaque+/cursor==';
+const params = new URLSearchParams({ queue: 'appeals', place, case: appealId, cursor });
+const publicHref = `/en/moderation/workbench?${params}`;
+const pageUrl = `https://site.test${publicHref}`;
+const environment = {
+  SITE_ORIGINS: 'https://site.test',
+  KERNEL_ORIGIN: 'https://kernel.test',
+  AUTH_ISSUER: 'https://auth.test',
+  API_RESOURCE: 'https://kernel.test',
+  WEBSITE_SCOPES: 'openid',
+  WEBSITE_CLIENT_ID: 'web',
+  WEBSITE_CLIENT_KEY: '{}',
+  SESSIONS: {
+    idFromName: (name: string) => name,
+    get: () => ({
+      credential: async () => ({
+        status: 'active',
+        subject: originalSession.subject,
+        accessToken,
+        csrfToken: originalSession.csrfToken,
+      }),
+    }),
+  },
+};
+mock.module('cloudflare:workers', () => ({ env: environment }));
+mock.module('@tanstack/react-start', () => ({ ...start, ...bridge }));
+const { createKernelClient } = await import('@rezics/client');
+const kernel = await import('../src/kernel/client');
+mock.module('../src/kernel/client', () => ({
+  ...kernel,
+  kernelClient: () => createKernelClient(environment.KERNEL_ORIGIN, { fetch: globalThis.fetch }),
+}));
+mock.module('@tanstack/react-start/server', () => ({
+  ...startServer,
+  ...bridge,
+  getRequest: () =>
+    new Request(pageUrl, {
+      headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
+    }),
+}));
+const window = new Window({ url: pageUrl });
+const globals = {
+  window,
+  document: window.document,
+  scrollTo: window.scrollTo.bind(window),
+  location: window.location,
+  Document: window.Document,
+  navigator: window.navigator,
+  HTMLElement: window.HTMLElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  HTMLFormElement: window.HTMLFormElement,
+  HTMLInputElement: window.HTMLInputElement,
+  HTMLTextAreaElement: window.HTMLTextAreaElement,
+  DocumentFragment: window.DocumentFragment,
+  ShadowRoot: window.ShadowRoot,
+  Element: window.Element,
+  Node: window.Node,
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+for (const [key, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 test('Workbench admits the exact appeal, then retires the keyboard draft on session replacement', async () => {
-  const { createElement, act } = await import('react');
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const { dirname } = await import('node:path');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  // Retain the actual session hook, server handlers and generated transport via the existing local bridge.
-  const start = await import('@tanstack/react-start');
-  const startServer = await import('@tanstack/react-start/server');
-  const bridge = await import('../.storybook/react-start');
-  const originalSession = { state: 'signed-in' as const, subject: 'reviewer', csrfToken: 'AAAAAAAAAAAAAAAAAAAAAA' };
-  const replacementSession = { ...originalSession, csrfToken: 'BBBBBBBBBBBBBBBBBBBBBA' };
-  const claims = { sub: originalSession.subject, client_id: 'web', authn_epoch: 1 };
-  const accessToken = `${btoa('{}')}.${btoa(JSON.stringify(claims))}.signature`;
-  const place = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
-  const appealId = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
-  const cursor = 'opaque+/cursor==';
-  const params = new URLSearchParams({ queue: 'appeals', place, case: appealId, cursor });
-  const publicHref = `/en/moderation/workbench?${params}`;
-  const pageUrl = `https://site.test${publicHref}`;
-  const environment = {
-    SITE_ORIGINS: 'https://site.test',
-    KERNEL_ORIGIN: 'https://kernel.test',
-    AUTH_ISSUER: 'https://auth.test',
-    API_RESOURCE: 'https://kernel.test',
-    WEBSITE_SCOPES: 'openid',
-    WEBSITE_CLIENT_ID: 'web',
-    WEBSITE_CLIENT_KEY: '{}',
-    SESSIONS: {
-      idFromName: (name: string) => name,
-      get: () => ({
-        credential: async () => ({
-          status: 'active',
-          subject: originalSession.subject,
-          accessToken,
-          csrfToken: originalSession.csrfToken,
-        }),
-      }),
-    },
-  };
-  mock.module('cloudflare:workers', () => ({ env: environment }));
-  mock.module('@tanstack/react-start', () => ({ ...start, ...bridge }));
-  mock.module('@tanstack/react-start/server', () => ({
-    ...startServer,
-    ...bridge,
-    getRequest: () =>
-      new Request(pageUrl, {
-        headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
-      }),
-  }));
-  const window = new Window({ url: pageUrl });
-  const globals = {
-    window,
-    document: window.document,
-    location: window.location,
-    Document: window.Document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    HTMLFormElement: window.HTMLFormElement,
-    HTMLInputElement: window.HTMLInputElement,
-    HTMLTextAreaElement: window.HTMLTextAreaElement,
-    DocumentFragment: window.DocumentFragment,
-    ShadowRoot: window.ShadowRoot,
-    Element: window.Element,
-    Node: window.Node,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { createRoot } = await import('react-dom/client');
   const { WorkbenchPage } = await import('../src/moderation/workbench-queue/page');
   const { createWorkbenchLoader } = await import('../src/moderation/workbench-queue/route-loader');

@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { selectTrigger } from './support/select';
-import { dirname } from 'node:path';
 import { expect, test } from 'bun:test';
 import { act, createElement, useState, type Dispatch, type SetStateAction } from 'react';
 import type { Root } from 'react-dom/client';
@@ -9,9 +8,7 @@ import recording from '../src/kernel/recorded/definitions-release.json';
 import { CONDITION_POINTER, conditionMetadata } from '../src/search/condition-editor-model';
 import { m } from '../src/paraglide/messages.js';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 
 test('queued condition-edit focus cannot steal focus after a user move or target a replacement document at the same pointer', async () => {
   const window = new Window({ url: 'https://site.test/en/search' });

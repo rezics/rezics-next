@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import type { LoansPageData, LoanWriteResult } from '../src/library/loans-read';
 import type { OpenCopyLoanRead } from '../src/library/loans-actions';
@@ -10,9 +9,7 @@ import { loanVoidCopy } from '../src/library/loans-void-copy';
 import { illustrativeLoan, illustrativeLoanPage, loanStoryBoundary } from '../src/kernel/fake/loans';
 
 // Mounted control tests use a DOM fixture. Browser layout and native receipt proof are separate.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/library/loans' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLInputElement: window.HTMLInputElement,

@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, setDefaultTimeout, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import { dirname } from 'node:path';
 import { act, createElement, StrictMode } from 'react';
 import { renderToString } from 'react-dom/server';
 import type { Root } from 'react-dom/client';
@@ -16,9 +15,7 @@ import * as start from '../.storybook/react-start';
 // Selected leave verifies two complete bounded standing-reconciliation windows.
 setDefaultTimeout(20_000);
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.example.test/en/realms' });
 const restoreDomGlobals = installReactGlobals(window, {
   location: window.location,

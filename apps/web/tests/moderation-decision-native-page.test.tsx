@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createKernelClient, SESSION_HEADER } from '@rezics/client';
 import { m } from '../src/paraglide/messages.js';
 import { pendingDecisionId, routes as decisionFixtures } from '../src/kernel/fake/moderation-decisions';
-import { getLocale, locales, setLocale } from '../src/paraglide/runtime.js';
+import { getLocale, locales, overwriteGetLocale } from '../src/paraglide/runtime.js';
 import {
   decisionNow,
   openDecision,
@@ -19,11 +19,11 @@ const { loadOwnAppealStatus } = await import('../src/moderation/own-appeal-statu
 
 test('decision receipts survive concealed or unavailable target context in every locale', async () => {
   const restored = resolvedDecision('reversed').decision;
-  const originalLocale = getLocale();
+  const originalGetLocale = getLocale;
   let calls = 0;
   try {
     for (const locale of locales) {
-      setLocale(locale, { reload: false });
+      overwriteGetLocale(() => locale);
       for (const state of ['available', 'concealed', 'unavailable'] as const) {
         const response = { ...restored, targetContext: state === 'available' ? restored.targetContext : { state } };
         const client = createKernelClient('https://kernel.test', {
@@ -61,7 +61,7 @@ test('decision receipts survive concealed or unavailable target context in every
     }
     expect(calls).toBe(locales.length * 3);
   } finally {
-    setLocale(originalLocale, { reload: false });
+    overwriteGetLocale(originalGetLocale);
   }
 });
 

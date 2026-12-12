@@ -3,7 +3,6 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { dirname } from 'node:path';
 import { performanceAmbientTree } from './performance-ambient';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { withPageVisitHost } = await import('./helpers/subject-render');
@@ -19,9 +18,7 @@ import { locales } from '../src/paraglide/runtime.js';
 import { useAgentReaderScope, useAgentReaderResult } from '../src/features/pages/agent-reader';
 import type { AgentReaderResult } from '../src/features/pages/agent-actions';
 import { m } from '../src/paraglide/messages.js';
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 
 function pageFor(kind: 'posts' | 'reviews' = 'reviews') {
   const page = contributionPage(kind);

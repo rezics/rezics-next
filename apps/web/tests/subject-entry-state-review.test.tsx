@@ -2,7 +2,6 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { chooseSelect, selectOptions, selectTrigger } from './support/select';
 import { m } from '../src/paraglide/messages.js';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { LibraryStateChoice } from '../src/library/profiles';
 import type { SubjectSlotEntry, SubjectLibraryMutationResponse } from '../src/library/subject-slot';
@@ -10,9 +9,7 @@ import type { SlotLifetime } from '../src/library/subject-library-current-origin
 import type { SubjectReference } from '../src/library/subject-ref';
 import type { EntryStateConflictIntent, ReviewedEntryState } from '../src/library/subject-entry-state-review/review';
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/subjects/subject/reader', width: 390, height: 844 });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLDivElement: window.HTMLDivElement,

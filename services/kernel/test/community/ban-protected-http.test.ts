@@ -1,3 +1,4 @@
+import { installIdentityGrants } from '../support/trusted-grants.ts';
 import { afterAll, beforeEach, expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import type { Account, CommunityDriver, Fixture, Method, Thread } from '../../../../specs/community-driver.ts';
@@ -43,12 +44,16 @@ async function json<T>(response: Response, status = 200): Promise<T> {
   expect(response.status).toBe(status);
   return response.json() as Promise<T>;
 }
-async function publicBody(response: Response) {
+async function publicBody(response: Response, viewer?: Account) {
+  // Signed-in viewers receive their own private deletion decision.
+  const { authorErasure, ...publicValue } = await response.json();
+  if (authorErasure !== undefined) {
+    expect(viewer).toBeDefined();
+    expect(authorErasure).toEqual({ authorId: viewer!.id, mayErase: false });
+  }
   // Anonymous reads omit the optional empty viewer reaction slot.
   return JSON.parse(
-    JSON.stringify(await response.json(), (key, value) =>
-      key === 'viewerReaction' && value === null ? undefined : value,
-    ),
+    JSON.stringify(publicValue, (key, value) => (key === 'viewerReaction' && value === null ? undefined : value)),
   );
 }
 async function createRealm(visibility: 'public' | 'protected', configured = false) {
@@ -107,15 +112,7 @@ async function delegate(principal: Account, actor: Account): Promise<Account> {
   const { system } = communityFixtureRuntime();
   const pool = system.database.pool;
   const route = routeOf(principal.id)!;
-  await json(
-    await call('POST', '/v1/grants', fixture.subjectOwner, {
-      resource: { route, id: principal.id },
-      subject: { kind: 'account', id: principal.id },
-      actions: ['account:manage'],
-      valid: '(,)',
-    }),
-    201,
-  );
+  await installIdentityGrants(pool, principal.id, principal.id, ['account:manage']);
   // Assignment creation uses the native command. Auth resolves that exact
   // assignment before issuing the actor's delegated bearer.
   const context = { pool, deadline: Date.now() + 30_000 };
@@ -390,7 +387,7 @@ test.serial(
       const anonymous = await call('GET', path, null);
       expect(banned.status).toBe(200);
       expect(banned.status).toBe(anonymous.status);
-      expect(await publicBody(banned)).toEqual(await publicBody(anonymous));
+      expect(await publicBody(banned, fixture.member)).toEqual(await publicBody(anonymous));
     }
   },
   120_000,
@@ -430,7 +427,7 @@ test.serial(
       const banned = await call('GET', path, fixture.member);
       const anonymous = await call('GET', path, null);
       expect(banned.status).toBe(200);
-      expect(await publicBody(banned)).toEqual(await publicBody(anonymous));
+      expect(await publicBody(banned, fixture.member)).toEqual(await publicBody(anonymous));
     }
   },
   120_000,

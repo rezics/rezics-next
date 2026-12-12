@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, Component, createElement, StrictMode, type ReactNode } from 'react';
 import type { KernelClient } from '@rezics/client';
 import type { CompositionDocument, SelectedContext } from '@rezics/composition';
@@ -27,9 +26,7 @@ function deferred<T>(): Deferred<T> {
 
 // UNRUN: connected cache-admission regression for configured and composed list readers.
 test('Mounted lists retire old admissions across ABA, error and removal while fresh and public readers remain usable', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/en/library' });
   const restoreDomGlobals = installLayoutGlobals(window, {
     location: window.location,

@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { KernelClient } from '@rezics/client';
@@ -171,9 +170,7 @@ test('selection replacement retires the old page and ignores its late response',
 });
 
 test('a mounted anonymous Home adopts a ready server seed and retires its late browser read', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://example.test/en/' });
   const restoreDomGlobals = installReactGlobals(browser, {
     HTMLButtonElement: browser.HTMLButtonElement,

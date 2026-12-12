@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import type { ReactNode } from 'react';
 import type { ValuePage, ValueRead } from '../src/features/catalogue/value-explanation';
 
@@ -7,8 +6,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 
 // Authored UNRUN. DOM assertions are semantic/source witnesses, never physical phone-layout proof.
 test('selected-value evidence has independent family sections, complete supplied readings and unchanged manual controls', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en' });
   const globals = ['window', 'document', 'navigator', 'HTMLElement', 'Element', 'Node', 'IS_REACT_ACT_ENVIRONMENT'];
   const saved = new Map(globals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));

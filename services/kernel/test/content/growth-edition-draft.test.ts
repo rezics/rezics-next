@@ -27,7 +27,7 @@ function assertNativeBoundary(f: EditionDraftFixture, records: readonly SqlExecu
   const statements = records.map(({ statement }) => statement).join('\n');
   for (const relation of [
     'semantic.subject',
-    'content.board',
+    'content.publication_policy',
     'community.realm',
 
     'access.account',
@@ -171,7 +171,7 @@ for (const axis of axes) {
         'content.edition',
         'editorial.write_basis',
         'semantic.subject',
-        'content.board',
+        'content.publication_policy',
         'community.realm',
 
         'access.account',

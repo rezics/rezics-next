@@ -1,6 +1,5 @@
 import './support/ensure-document';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
 import { documentVersion, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
@@ -187,8 +186,7 @@ test.each([
   wideTableInspection,
   'published reader preserves exact code, table semantics, clipboard recovery and visit retirement',
 ])('%s', async (scenario) => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/threads/reader', width: 390, height: 844 });
   const network = mock(async () => {
     throw new Error('Wide document reading must not call a producer.');

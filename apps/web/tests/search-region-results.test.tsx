@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
@@ -43,9 +42,7 @@ test('the result region preserves mixed native identities and current loader con
   expect(html).not.toContain('data-search-recovery');
 });
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://search.test/en/search?q=Mira' });
 const restoreDomGlobals = installDomGlobals({
   window,

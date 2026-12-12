@@ -7,7 +7,7 @@ import { zoneRouteHref } from '../zones/visit';
 import { DiscoveryCard, type DiscoveryCardProps } from './discovery-card';
 
 const meta = {
-  title: 'Discover/Directories/Discovery Card',
+  title: 'Discover/Components/Discovery Card',
   id: 'discovery-directories-discovery-card',
   component: DiscoveryCard,
   argTypes: { layout: { control: false }, open: { control: false } },

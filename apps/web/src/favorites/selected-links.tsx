@@ -3,10 +3,10 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { threadLocation } from '../threads/thread-href';
+import { favoriteHref } from './destination';
 import type { FavoriteEntry } from './contract';
 
-type Destination = Pick<NonNullable<FavoriteEntry['target']>, 'threadId' | 'postId'>;
+type Destination = NonNullable<FavoriteEntry['target']>;
 
 // The caller remounts this control when the selection changes. Keep no clipboard text on the visit.
 export function SelectedFavoriteLinks({
@@ -29,11 +29,7 @@ export function SelectedFavoriteLinks({
 
   function links() {
     const locale = getLocale();
-    return targets
-      .map(({ threadId, postId }) =>
-        new URL(threadLocation(locale, { id: threadId }, undefined, postId ?? undefined), window.location.origin).href,
-      )
-      .join('\n');
+    return targets.map((target) => new URL(favoriteHref(locale, target, true), window.location.origin).href).join('\n');
   }
 
   async function copy() {

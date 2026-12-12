@@ -20,6 +20,7 @@ import {
   resolvedCoverSrcSet,
   thumbhashImage,
   usableCoverVariants,
+  type CoverFit,
   type CoverFormat,
   type CoverRatio,
   type CoverSize,

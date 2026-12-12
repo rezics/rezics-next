@@ -36,6 +36,7 @@ import {
 } from './collection-member-details';
 import { CollectionMemberFinder } from './collection-member-finder';
 import { ResourceMoreActions } from '../report/content-actions';
+import { CollectionSavedLinks } from '../favorites/collection-links';
 import type { CollectionPageOrder } from './collection-page-order';
 import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, ChevronsLeftIcon } from 'lucide-react';
 import { CollectionReadMembers, CollectionReadingTools } from './collection-reading';
@@ -324,6 +325,17 @@ function CollectionPageLifetime({
     origin: navigation.pinsOrigin,
   });
   const [hydrated, setHydrated] = useState(false);
+  // The curated read projects visibility only when viewer === curatorAccountId.
+  // Saved links use this identity independently of permission to edit the member list.
+  const linksOwner =
+    hydrated &&
+    page.visibility != null &&
+    page.provenance?.mode === 'session' &&
+    page.provenance.viewerId === viewerId &&
+    !page.provenance.logicalBuiltin &&
+    isCurrent()
+      ? viewerId
+      : null;
   const [members, setMembers] = useState(page.members);
   const [savedNoteIds, setSavedNoteIds] = useState<ReadonlySet<string>>(new Set());
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
@@ -387,6 +399,9 @@ function CollectionPageLifetime({
   const [visibility, setVisibility] = useState<CollectionVisibility>(page.visibility ?? 'private');
   const [conflict, setConflict] = useState(false);
   const [failure, setFailure] = useState('');
+  // The source refresh resets the draft. Keep the recovery instruction with the new source revision.
+  const [reselectRevision, setReselectRevision] = useState<number | null>(null);
+  const notice = failure || (reselectRevision === page.revision ? m.library_collection_move_reselect() : '');
   const [writing, setPending] = useState(false);
   const [saveRunView, setSaveRunView] = useState<CollectionSaveRunView | null>(null);
   const [conflictBasis, setConflictBasis] = useState<EditableCollectionPage | null>(null);
@@ -786,6 +801,7 @@ function CollectionPageLifetime({
     const request = startRequest();
     if (!request) return;
     setFailure('');
+    setReselectRevision(null);
     try {
       const editable = readEditorPage ? await readEditorPage() : page;
       if (!isCurrent()) return;
@@ -1247,7 +1263,7 @@ function CollectionPageLifetime({
       await router.invalidate();
       if (!isCurrent()) return;
       resetEditor(source);
-      setFailure(m.library_collection_move_reselect());
+      setReselectRevision(source.revision);
     } catch {
       if (isCurrent()) setFailure(m.library_collection_move_read_failed());
     } finally {
@@ -1656,7 +1672,6 @@ function CollectionPageLifetime({
                   ) : null}
                   <ResourceAccessLink resourceId={page.id} />
                   <ResourceMoreActions
-                    outlinedTrigger
                     target={{ kind: 'collection', id: page.id }}
                     labels={{ moreActions: m.library_collection_actions(), report: m.report_action() }}
                     canonicalHref={collectionHref(page.id)}
@@ -1727,6 +1742,9 @@ function CollectionPageLifetime({
               }
             />
             <LibraryNavigationNotice pins={pins} collectionsState={navigation.data?.collectionsState ?? 'loaded'} />
+            {linksOwner ? (
+              <CollectionSavedLinks collectionId={page.id} owner={linksOwner} isCurrent={isCurrent} />
+            ) : null}
           </>
         ) : null}
         {page.viewerActions?.state === 'unavailable' ? (
@@ -1791,7 +1809,7 @@ function CollectionPageLifetime({
             ))}
           </div>
         ) : null}
-        {failure && isCurrent() ? <p role="alert">{failure}</p> : null}
+        {notice && isCurrent() ? <p role="alert">{notice}</p> : null}
         {transferReceipt && isCurrent() ? (
           <CollectionTransferReceiptPanel
             receipt={transferReceipt}

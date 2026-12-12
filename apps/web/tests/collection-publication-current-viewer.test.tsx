@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import { reads, writes } from './support/collection-publication-server-mock';
 import type {
@@ -43,9 +42,7 @@ const complete = (input: PublicationInput): PublicationResult => ({
 
 async function mount() {
   reads.length = writes.length = 0;
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/collections/publication-example/publish' });
   const restoreDomGlobals = installReactGlobals(window, {
     scrollTo: () => undefined,

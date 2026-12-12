@@ -94,6 +94,7 @@ test('the released Books starter keeps all saved scopes when a visitor refines i
       fixture,
       Object.values(subjects).map((row) => row.id),
     );
+    await waitForBookRank(fixture, [edition.id], 'bf:Instance');
     const { sourceScheme, harem } = await fixture.classification();
     const input = createBody();
     expect(input.configuration.scope).toEqual(['book/all', 'book/editions', 'book/before-2000']);

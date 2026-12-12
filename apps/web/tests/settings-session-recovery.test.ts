@@ -1,7 +1,6 @@
 import { afterAll, describe, expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { readFile } from 'node:fs/promises';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient } from '@tanstack/react-query';
@@ -167,8 +166,7 @@ describe('Recover Settings after an initial session read failure without weakeni
             expect(retryButtons(html)).toHaveLength(0);
             noPrivateSections(html);
           }
-          const catalog = JSON.parse(await readFile(new URL(`../messages/${locale}.json`, import.meta.url), 'utf8'));
-          expect(m.settings_session_unavailable()).toBe(catalog.settings_session_unavailable);
+          const unavailable = m.settings_session_unavailable({}, { locale });
           for (const state of ['unknown', 'unavailable'] as const) {
             for (const retrying of [false, true]) {
               const html = fallback({
@@ -177,9 +175,7 @@ describe('Recover Settings after an initial session read failure without weakeni
                 retrying,
                 onRetry() {},
               });
-              expect(parsed(html).querySelector('[role="status"][aria-busy]')?.textContent).toBe(
-                m.settings_session_unavailable(),
-              );
+              expect(parsed(html).querySelector('[role="status"][aria-busy]')?.textContent).toBe(unavailable);
               expect(parsed(html).textContent).toContain(m.settings_display_heading());
               const buttons = retryButtons(html);
               expect(buttons).toHaveLength(1);

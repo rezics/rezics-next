@@ -35,7 +35,7 @@ import {
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { identitySupport } from './identity-fixture.ts';
 import { openApiObserver } from './api-observer.ts';
-import { openApiRuntime } from './api-runtime.ts';
+import { openCrossMediaRuntime } from './cross-media-fixture.ts';
 
 type Candidate = Exclude<ReviewedCandidatePage['candidates'][number], { deleted: true }>;
 
@@ -101,16 +101,7 @@ function selectedVn(voiceAliasId = '10') {
 }
 
 test('selected-VN credits reach adopted current facts through exact current bindings and reopen', async () => {
-  const previous = process.env.TMPDIR;
-  const runtime = await (async () => {
-    process.env.TMPDIR = tmpdir();
-    try {
-      return await openApiRuntime({ batchRecords: 8, maxFields: 64, maxRecordBytes: 65536 });
-    } finally {
-      if (previous === undefined) delete process.env.TMPDIR;
-      else process.env.TMPDIR = previous;
-    }
-  })();
+  const runtime = await openCrossMediaRuntime();
   const directory = await mkdtemp(join(tmpdir(), 'showcase-vndb-credits-native-'));
   let journal: ShowcaseJournal | undefined;
   let failure: ApiRuntimeFailure | undefined;

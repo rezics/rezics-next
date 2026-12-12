@@ -1,5 +1,4 @@
 import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
@@ -15,9 +14,7 @@ import type { SessionEnv } from '../src/session/client';
 import { newCsrfToken } from '../src/session/csrf';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/books' });
 const globals: Record<string, unknown> = {
   window,

@@ -6,9 +6,7 @@ import { act, type ReactNode } from 'react';
 // UNRUN: actual renderers and supplied request fixtures. This does not establish native disclosure,
 // browser geometry, SSR or growth acceptance; the long production stories carry browser oracles.
 test('Specialist corrections lead with human identity and retain exact optional references without acquiring editors', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue' });
   const restoreDomGlobals = installReactGlobals(window, {
     Document: window.Document,

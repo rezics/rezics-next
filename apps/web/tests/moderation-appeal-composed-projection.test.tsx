@@ -82,7 +82,8 @@ test('concealed and unavailable context preserve exact resolution outcomes and s
     targetContext: { state: 'concealed' },
     resolution: { outcome: 'upheld', statement: 'Reviewed independently.', resolvedAt: '2026-01-02T00:00:00.000Z' },
   });
-  expect(upheld).toContain(m.moderation_appeal_appellant_concealed());
+  expect(upheld).toContain(renderToStaticMarkup(m.moderation_appeal_appellant_concealed()));
+  expect(upheld).not.toContain(appeal.appellantId);
   expect(upheld).toContain(m.moderation_appeal_context_concealed());
   expect(upheld).toContain(m.moderation_appeal_upheld());
   expect(upheld).toContain('Reviewed independently.');
@@ -99,7 +100,7 @@ test('concealed and unavailable context preserve exact resolution outcomes and s
       resolvedAt: '2026-01-03T00:00:00.000Z',
     },
   });
-  expect(reversed).toContain(m.moderation_appeal_appellant_unavailable());
+  expect(reversed).toContain(renderToStaticMarkup(m.moderation_appeal_appellant_unavailable()));
   expect(reversed).toContain(m.moderation_target_unavailable());
   expect(reversed).toContain(m.moderation_appeal_reversed());
   expect(reversed).toContain('The decision was reversed.');
@@ -114,10 +115,7 @@ test('a current resolved observation does not settle a pending or uncertain orig
   };
   expect(appealResolutionObservation('pending', null, observed)).toBeUndefined();
   expect(appealResolutionObservation('uncertain', null, observed)).toBeUndefined();
-  expect(appealResolutionObservation('draft', null, observed)).toEqual({
-    outcome: 'upheld',
-    statement: 'Observed independently.',
-  });
+  expect(appealResolutionObservation('draft', null, observed)).toEqual(observed);
   expect(
     appealResolutionObservation(
       'uncertain',

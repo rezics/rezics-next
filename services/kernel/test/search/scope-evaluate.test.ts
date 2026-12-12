@@ -108,7 +108,9 @@ async function evaluate(filter: FilterDocument, ids: string[], budget: ScopeEval
   for (const key of Object.keys(budget.native) as (keyof NativeBudget)[]) {
     expect(Number.isSafeInteger(result.usage.native[key])).toBe(true);
     expect(result.usage.native[key]).toBeGreaterThanOrEqual(0);
-    expect(result.usage.native[key]).toBeLessThanOrEqual(budget.native[key]);
+    const limit = budget.native[key];
+    if (limit === undefined) throw new Error(`Missing native budget for ${key}`);
+    expect(result.usage.native[key]).toBeLessThanOrEqual(limit);
   }
   expect(result.usage.keys).toBeGreaterThanOrEqual(0);
   expect(result.usage.keys).toBeLessThanOrEqual(budget.rawKeys);

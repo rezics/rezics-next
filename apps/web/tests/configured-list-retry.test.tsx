@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createContext, createElement, type ReactNode } from 'react';
 import { queryOptions } from '@tanstack/react-query';
 import {
@@ -81,9 +80,7 @@ test('retry hands off to a current same-session incarnation and retires on owner
 });
 
 test('Manual Retry of a failed selected-Realm configured list performs a current admitted list read after a healthy session refresh, including when session identity is unchanged', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/en/list' });
   const restoreDomGlobals = installLayoutGlobals(window, { HTMLButtonElement: window.HTMLButtonElement });
 

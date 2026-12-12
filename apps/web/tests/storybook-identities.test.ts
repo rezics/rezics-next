@@ -87,6 +87,43 @@ test('the coverage map links live routes and real CSF exports or records a gap',
   for (const route of routes) expect(existsSync(resolve(root, route)), route).toBe(true);
 });
 
+test('direct signed-out PageStory paths exercise requireSignedIn only on My Published Logs', () => {
+  const routes = new Map<string, RegExp>();
+  const directory = resolve(root, 'apps/web/src/routes');
+  for (const file of new Bun.Glob('**/*.tsx').scanSync(directory)) {
+    const source = readFileSync(resolve(directory, file), 'utf8');
+    if (!/beforeLoad\s*:\s*requireSignedIn\b/.test(source)) continue;
+    const route = source.match(/createFileRoute\(\s*['"]([^'"]+)['"]/)?.[1];
+    if (!route) throw new Error(`Missing guarded route path in ${file}`);
+    const path = route.replace(/_(?=\/)/g, '').replace(/\/$/, '');
+    const pattern = path
+      .split('/')
+      .map((part) => (part.startsWith('$') ? '[^/]+' : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+      .join('/');
+    routes.set(path, new RegExp(`^${pattern}/?$`));
+  }
+  for (const path of ['/realms/new', '/drafts', '/library/collections', '/discussions/new/$placeId'])
+    expect(routes.has(path), path).toBe(true);
+
+  const redirects: { id: string; path: string }[] = [];
+  for (const { file, source, csf } of catalogues) {
+    if (!file.startsWith('apps/web/') || !source.includes('Signed Out')) continue;
+    for (const [name, story] of Object.entries(csf._stories)) {
+      const node = csf._storyExports[name];
+      if (node?.start == null || node.end == null) throw new Error(`Missing source for ${file}#${name}`);
+      const body = source.slice(node.start, node.end);
+      for (const [, props] of body.matchAll(/<PageStory\b([^>]+)>/g)) {
+        if (!/\bvisitor\s*=\s*(['"])Signed Out\1/.test(props!)) continue;
+        const literal = props!.match(/\bpath\s*=\s*(?:\{\s*)?(['"`])([\s\S]*?)\1/)?.[2];
+        const pathname = literal?.replace(/\$\{[^}]+\}/g, 'story-parameter').split(/[?#]/, 1)[0];
+        if (!pathname) continue;
+        for (const [path, pattern] of routes) if (pattern.test(pathname)) redirects.push({ id: story.id, path });
+      }
+    }
+  }
+  expect(redirects).toEqual([{ id: 'pages-library-my-published-logs--signed-out', path: '/library/logs' }]);
+});
+
 test('Library capability references identify an unambiguous story and export', () => {
   const manifest = readFileSync(resolve(root, 'docs/goals/library.capabilities.md'), 'utf8');
   const files = catalogues.filter(({ file }) => file.startsWith('apps/web/src/stories/'));

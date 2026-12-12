@@ -131,7 +131,7 @@ verifier obligations.
 [`features/pages/subject-slots.tsx`](subject-slots.tsx): optional `publicRegion`
 and `privateRegion`, each a React component with `SubjectPurchaseContext` props `{subjectId, subjectType, locale}`.
 `SubjectPurchaseSlot({context})` renders the named `data-slot="subject-purchase"` at the end of the current subject's
-successful composition header, after its existing actions. `useSubjectPurchaseContext()` returns the same public
+successful composition header. Books place public offers in a disclosure under the cover and private records in reading tools. `useSubjectPurchaseContext()` returns the same public
 fields inside the region, or null outside it. Missing regions render nothing. `publicRegion` may render from those
 public fields during SSR; `privateRegion` mounts only after hydration and a prepared signed-in session. The native
 owner then prepares its own admitted offer/entitlement reads through the existing private BFF/no-store boundary.
@@ -562,10 +562,18 @@ imported scores and personal votes never substitute for an aggregate.
 
 `WorkRatingHeadline` links the admitted public figure to `WorkRatings` after the synopsis and domain facts.
 The Book headline and review chart use the public 0–10 numeric scale. The five stars express the same
-proportion and retain the existing star choices for voting. The header link to the reader's rating
-shows a personal score only for a confirmed observation bound to this work, reader, locale and question.
-The editor can preview a change while it settles. A pending or uncertain personal value stays in the
-editor with its feedback. A confirmed zero remains visible.
+proportion. One `BookRatingProvider` owns the question, reader, pending vote and recovery for the personal
+star controls under the cover and in Ratings and Reviews. Both placements show the selected value and
+lock while a request is pending. A rejected write restores both controls. An uncertain write keeps the
+original request available for retry from either placement. A confirmed zero remains visible.
+
+`BookRatingsAuthoring` uses current review entry advice for the mounted Subject and place. The overview
+opens the dedicated composer with `subjectPublicationHref`, preserving `communityRegionReturnTo` through
+sign-in and the public Thread. A matching community identity can supply the reader’s portrait. The fallback
+requires no profile request. The review list retains denial and retry messages and omits a second invitation.
+The full literary Reviews view uses the same `BookWriteReviewLink` beside the list heading, preserving
+the mounted list query, cursor and region.
+
 Audience, the configured media Realm and up to three admitted Realm choices show their own count and scale.
 Changing the selection updates the figure and distribution together. The expanded comparison and personal
 controls retain their existing rating providers, recovery and ownership.
@@ -578,9 +586,9 @@ results and outstanding reads. Realm-only pages keep the audience figure and per
 
 | Actual shared consumer                                                                                                                                                                                          | Reading placement inherited                                   | Header geometry inherited                   |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------- |
-| Ordinary `SubjectPage` Book and admitted literary Series/Edition                                                                                                                                                | Synopsis and literary facts, one rating, reviews              | Primary Library row, then secondary actions |
-| Ordinary `SubjectPage` Game (including the original `pages-catalogue-game-reader--work-and-exact-release` PageStory)                                                                                            | Synopsis and compact Game facts, one rating, reviews          | Same                                        |
-| Ordinary `SubjectPage` Screen work/season/episode                                                                                                                                                               | Synopsis and compact Screen facts, one rating, reviews        | Same                                        |
+| Ordinary `SubjectPage` Book and admitted literary Series/Edition                                                                                                                                                | Synopsis and literary facts, shared personal rating, reviews | Cover actions and upper-end resource menu |
+| Ordinary `SubjectPage` Game (including the original `pages-catalogue-game-reader--work-and-exact-release` PageStory)                                                                                            | Synopsis and compact Game facts, one rating, reviews          | Primary Library row and secondary actions |
+| Ordinary `SubjectPage` Screen work/season/episode                                                                                                                                                               | Synopsis and compact Screen facts, one rating, reviews        | Primary Library row and secondary actions |
 | Person, Character, Organization                                                                                                                                                                                 | Their distinct biography, facts, works and discussion readers | Same shared identity actions only           |
 | Other `SubjectPage` families: Manga, general work/franchise, Recipe, Agent, catalogue release/file, music album/edition/track, Recording, music place/event/instrument, story arc, Concept and generic Subjects | Their existing domain composition                             | Same shared identity actions only           |
 | Unframed `SubjectPage` detail views                                                                                                                                                                             | Existing canonical detail composition                         | Same shared identity actions only           |
@@ -609,8 +617,8 @@ selected citations and the exact source link bound to that document. A reader ca
 other sources separately. The [Anime example](../../stories/subjects/screen-works/anime-showcase.stories.tsx)
 switches between English and Japanese and follows the evidence address.
 
-The [composition checks](../../../tests/subject-reading-composition.test.tsx) cover reading order, one personal
-control and independent rating recovery. The Book header shows an admitted public mean. Reviews owns the retry
+The [composition checks](../../../tests/subject-reading-composition.test.tsx) cover reading order, both personal
+rating placements and independent public recovery. The Book header shows an admitted public mean. Reviews owns the retry
 for a failed score or distribution. On Overview the personal form owns question recovery. A missing figure stays
 absent. The [personal rating journey](../../../tests/subject-personal-reader-rating.test.tsx) covers private
 draft preservation and retirement.

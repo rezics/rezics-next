@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useDirectoryReviewer } from '../src/accounts/management/reviewer';
@@ -14,9 +13,7 @@ import { getLocale, locales, overwriteGetLocale } from '../src/paraglide/runtime
 // UNRUN. Mounted actual-view coverage, with supplied data only. Happy DOM cannot establish pixel geometry;
 // the additive canonical phone390/desktop1280/RTL story plays author that separate browser obligation.
 test('directory, organization, account and recovery retain independent phone controls and supplied authority', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/accounts', width: 390, height: 844 });
   const globals = {
     window,

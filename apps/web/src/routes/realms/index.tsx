@@ -100,7 +100,7 @@ function MyRealms() {
     >
       <Link
         to="/realms/directory"
-        search={{}}
+        search={{ view: 'all' }}
         preload={false}
         className={buttonVariants({
           variant: 'ghost',

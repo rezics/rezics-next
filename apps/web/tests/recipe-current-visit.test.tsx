@@ -124,10 +124,7 @@ test('native recipe admission sends the selected Context and rejects mismatched 
 });
 
 test('mounted recipe intent selects the exact duplicate occurrence and explains a removed occurrence', async () => {
-  const { dirname } = await import('node:path');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window();
   const restoreDomGlobals = installLayoutGlobals(window, {
     Text: window.Text,

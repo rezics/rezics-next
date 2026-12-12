@@ -23,8 +23,7 @@ const realm = '0192f3a0-6c1e-7b2a-9d4e-000000000942';
 const context = '0192f3a0-6c1e-7b2a-9d4e-000000000943';
 
 test('public literary entry refuses a Realm editor before mount and offers a fresh independent Global visit', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/' + id + '/book' });
   const globals = {
     window,
@@ -125,9 +124,7 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
   mock.module('@tanstack/react-start/server', () => start);
 
   const { literaryFixture, literaryWorkId } = await import('../src/kernel/fake/catalogue-literary-profile');
-  const { Window } = await import(
-    createRequire(createRequire(import.meta.url).resolve('@puckeditor/core')).resolve('happy-dom')
-  );
+  const { Window } = await import('happy-dom');
   const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { SubjectPage, subjectPageTitle } = await import('../src/features/pages/subject');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');

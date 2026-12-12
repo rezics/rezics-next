@@ -15,7 +15,7 @@ import {
   projectFeedConversationActivity,
 } from '../../src/content/feed-conversation-activity.ts';
 import type { FeedItem } from '../../src/content/feed-contract.ts';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { partitionOf } from '../../src/route/route.ts';
 
 test('Feed binds duplicate Home references once and projects exact, lower-bound and withheld meanings', () => {
   const threadId = '01a1a000-0000-7000-8000-000000000081';
@@ -71,12 +71,7 @@ test.serial(
     let runtime: RankingRuntime | undefined;
     try {
       await world.time(world.start);
-      const boardId = await world.board();
-      const board = await world.pool.query<{ subject_id: string }>(
-        'SELECT subject_id FROM content.board WHERE route=$1 AND board_id=$2',
-        [routeOf(boardId), boardId],
-      );
-      const subjectId = board.rows[0]!.subject_id;
+      const { conceptId: subjectId, mainTarget: { realmId } } = world.base;
       const follow = await world.call('PUT', `/v1/follows/${subjectId}`, {
         bearer: world.base.other.bearer,
         key: randomUUID(),
@@ -95,8 +90,9 @@ test.serial(
             title: `Home activity ${idempotencyKey}`,
             body: fromPlainText('Opening contribution'),
             licence: 'CC0-1.0',
-            subjectIds: [subjectId],
-            boardId,
+            subjectId,
+            placeId: realmId,
+            visibility: 'published',
           },
           world.base.author,
           201,

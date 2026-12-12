@@ -1,6 +1,5 @@
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { createRequire } from 'node:module';
 import type { RelationTransport, RelationResult } from '../src/subject/relation-candidates';
 import { act } from 'react';
@@ -9,9 +8,7 @@ import type { StoryArcRead } from '../src/features/catalogue/story-arc-profile';
 import type { StoryArcProfileProps } from '../src/features/catalogue/story-arc-profile-view';
 
 test('refused readings retire markup and callbacks, recovery retains sealed drafts, and selection opens the created arc', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/story-arc' });
   const globals = {
     window,

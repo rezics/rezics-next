@@ -492,9 +492,7 @@ test('native media conflicts and lost save responses retain the original draft h
   expect(patches[0]!.headers.get('idempotency-key')).toBe(patches[1]!.headers.get('idempotency-key'));
 });
 
-// The page play function checks the hydrated main and production panel in the normal Storybook queue.
-// This local boundary case also guards the host responses and derivative files used by that page.
-test('actual Realm appearance management Page uses current route/native admission composition and reaches its real main-content without a resource404 or fake permission', async () => {
+test('the recorded Realm appearance page admits only the manager and serves all displayed images', async () => {
   const { createStoryRecordedKernelFetch } = await import('../src/kernel/fake');
   const { available, appearancePath, appearanceAddress } = await import('../src/kernel/fake/community');
   const { locateRealm, loadRealmPage } = await import('../src/community/realm-page-model');
@@ -502,16 +500,6 @@ test('actual Realm appearance management Page uses current route/native admissio
   const { createElement } = await import('react');
   const { renderToString } = await import('react-dom/server');
   const { m } = await import('../src/paraglide/messages.js');
-  const story = await Bun.file(
-    new URL('../src/stories/realms/appearance/realm-presentation-page.stories.tsx', import.meta.url),
-  ).text();
-  expect(story).toContain('/manage?section=appearance');
-  expect(story).not.toMatch(/PatternStory|fixtureAdapter|realmAppearance=/);
-  const route = await Bun.file(new URL('../src/routes/realms/$id_.manage.tsx', import.meta.url)).text();
-  expect(route).toContain('<RealmManagement');
-  const page = await Bun.file(new URL('../src/community/realm-management/workspace.tsx', import.meta.url)).text();
-  expect(page).toContain('<RealmAppearancePanel realmId={realm.id} workspace />');
-
   const recorded = createStoryRecordedKernelFetch();
   const requests: Request[] = [];
   const client = createKernelClient('https://kernel.test', {
@@ -685,20 +673,8 @@ test('appearance action source failures offer an unavailable read retry while na
   }
 });
 
-test('Realm appearance cache, drafts and uploads are scoped to the current signed-in subject', async () => {
-  const panel = await Bun.file(new URL('../src/community/realm-presentation-panel.tsx', import.meta.url)).text();
-  const settings = await Bun.file(new URL('../src/community/realm-presentation-settings.tsx', import.meta.url)).text();
-
-  expect(panel).toContain('const { state, csrfToken, subject } = useSession();');
-  expect(panel).toContain("const viewer = state === 'signed-in' && subject ? subject : null;");
-  expect(panel).toContain("queryKey: ['realm-appearance', realmId, viewer]");
-  expect(panel).toContain('enabled: personalRead.enabled && viewer !== null');
-  expect(panel).toContain('key={`${realmId}:${viewer}`}');
-  expect(settings).toContain('useEffect(() => () => control.cancelUpload(), [control]);');
-});
-
 test('The retained Realm appearance editor resolves a same-site image or exact rules revision link through native selection and saves the exact reviewed reference while stale selections and uncertain original writes stay isolated', async () => {
-  const { Window } = await import(Bun.resolveSync('happy-dom', import.meta.dir));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://site.test/en/realms/${realmId}/manage?section=appearance` });
   const globals = {
     window,

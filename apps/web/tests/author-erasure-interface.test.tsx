@@ -1,12 +1,9 @@
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement, type ReactNode } from 'react';
 import type { ErasureOperation, ErasureRead } from '../src/threads/author-erasure';
 
 test('erasure requires confirmation, retries the same operation and withholds counters on refusal', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/threads/example', width: 390, height: 844 });
   const globals = {
     window,

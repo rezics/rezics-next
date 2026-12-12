@@ -14,7 +14,7 @@ mock.module('@tanstack/react-start/server', () => start);
 
 test('Overview previews keep bounded native rows, truthful counts and independent keyboard navigation through section failure and recovery', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const sourcePlan = planReads(platformRegistry, recording.document as CompositionDocument, {
     subject: recording.subject,
   });

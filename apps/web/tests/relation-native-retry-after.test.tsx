@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement as h, useState } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
@@ -92,11 +91,9 @@ test('outer and leaf Relation 429 hints become one captured Search deadline', as
 });
 
 test('a rate-limited continuation keeps its window until a current owner retries after the native wait', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/' });
-  const restoreDomGlobals = installReactGlobals(window, {}, { preserveWritability: true });
+  const restoreDomGlobals = installReactGlobals(window, { scrollTo: () => undefined }, { preserveWritability: true });
   const held: { request: RelationGroupRequest; resolve(value: Section): void; reject(error: Error): void }[] = [];
   const start = await import('../.storybook/react-start');
   mock.module('@tanstack/react-start', () => start);

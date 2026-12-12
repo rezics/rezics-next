@@ -9,7 +9,7 @@ import { m } from '../src/paraglide/messages.js';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 test('keyboard retry preserves exact intent and credentials, focuses current pending readback, and fences replacement callbacks', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/moderation/decisions/one' });
   const globals: Record<string, unknown> = { window, IS_REACT_ACT_ENVIRONMENT: true };
   for (const key of 'document navigator HTMLElement HTMLButtonElement HTMLInputElement HTMLTextAreaElement HTMLFormElement Element Node MutationObserver ResizeObserver Document DocumentFragment'.split(

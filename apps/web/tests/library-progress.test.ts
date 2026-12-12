@@ -1,8 +1,7 @@
-import type { ProgressSessionJournal } from '@rezics/progress';
 import releaseRecording from '../src/kernel/recorded/definitions-release.json';
 import { libraryBrowserSuite } from './support/library-browser.ts';
 import { afterAll, expect, test as bunTest } from 'bun:test';
-import { randomUUID } from 'node:crypto';
+import { id, json, problem, progressSessionFixture, stamp, subjectId } from './support/progress-sessions';
 import { sessionCookieName as session, websiteIssuer } from './support/website-issuer.ts';
 import type { Page } from 'playwright';
 
@@ -12,282 +11,32 @@ const pageLimit = '100';
 
 const website = await websiteIssuer(scopes);
 
-const json = (body: unknown, status = 200, problem = false) =>
-  Response.json(body, {
-    status,
-    headers: {
-      'cache-control': 'no-store',
-      ...(problem ? { 'content-type': 'application/problem+json' } : {}),
-    },
-  });
-
-const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
-const stamp = '2026-04-02T15:04:05.000Z';
-const subjectId = id(1);
 const subject = { id: subjectId, label: 'Night watch', type: 'book' };
 const quotedUuid = /^"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"$/i;
-const decimal = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,6})?$/;
-const unitIdPattern = /^[A-Za-z0-9._:~-]{1,128}$/;
+const {
+  calls,
+  sessions,
+  seed: reset,
+  observe,
+  handle,
+} = progressSessionFixture({
+  subject,
+  actor: website.actor,
+  presentation: (item) => ({
+    meaning: 'known',
+    structure: 'unverified',
+    unitLabel: item.unit,
+    unitLabelLanguage: 'en',
+    unitCountForms: { one: item.unit, other: `${item.unit}s` },
+    recording: { state: 'supported', inputRules: { step: 'any', total: 'optional' } },
+  }),
+});
 
-type Mode = 'scalar_amount' | 'cursor_position' | 'completed_units';
-type Unit = 'page' | 'chapter' | 'episode' | 'volume' | 'minute' | 'percent';
-type ProgressState = 'active' | 'completed' | 'abandoned';
-type Intent =
-  | { amount: string }
-  | { locator: string; position: string }
-  | { add: string[] }
-  | { remove: string[] }
-  | { add: string[]; remove: string[] }
-  | { action: 'complete' | 'abandon' };
-type Change = { id: string; revision: number; intent: Intent; createdAt: string };
-type ProgressSession = {
-  id: string;
-  subjectId: string;
-  versionSubjectId: string | null;
-  mode: Mode;
-  unit: Unit;
-  total: string | null;
-  amount: string | null;
-  locator: string | null;
-  position: string | null;
-  completedUnitCount: number;
-  state: ProgressState;
-  revision: number;
-  startedAt: string;
-  completedAt: string | null;
-  units: string[];
-  changes: Change[];
-};
-type Call = {
-  method: string;
-  path: string;
-  view: string | null;
-  limit: string | null;
-  cursor: string | null;
-  subjectId: string | null;
-  authorization: string | null;
-  key: string | null;
-  body: unknown;
-};
-
-const subjects = new Map([[subjectId, subject]]);
-const sessions = new Map<string, ProgressSession>();
-const calls: Call[] = [];
-const replay = new Map<string, { status: number; body: unknown }>();
-let gateClosed = false;
-let nextSession = 80;
-
-function problem(status: number, code: string) {
-  return {
-    type: `https://rezics.com/problems/${code}`,
-    title: code,
-    status,
-    code,
-    retryable: false,
-    effect_status: status === 409 ? 'not_applied' : 'not_applicable',
-    request_id: randomUUID(),
-  };
-}
-function sessionView(item: ProgressSession, full: boolean, withPresentation = false) {
-  return {
-    id: item.id,
-    subjectId: item.subjectId,
-    versionSubjectId: item.versionSubjectId,
-    mode: item.mode,
-    unit: item.unit,
-    total: item.total,
-    amount: item.amount,
-    locator: item.locator,
-    position: item.position,
-    completedUnitCount: item.completedUnitCount,
-    state: item.state,
-    revision: item.revision,
-    startedAt: item.startedAt,
-    completedAt: item.completedAt,
-    ...(withPresentation
-      ? {
-          presentation: {
-            meaning: 'known',
-            structure: 'unverified',
-            unitLabel: item.unit,
-            unitLabelLanguage: 'en',
-            unitCountForms: { one: item.unit, other: `${item.unit}s` },
-            recording: { state: 'supported', inputRules: { step: 'any', total: 'optional' } },
-          },
-        }
-      : {}),
-    ...(full
-      ? {
-          subject: subjects.get(item.subjectId) ?? null,
-          versionSubject: item.versionSubjectId ? (subjects.get(item.versionSubjectId) ?? null) : null,
-        }
-      : {}),
-  };
-}
-function makeSession(
-  n: number,
-  mode: Mode,
-  unit: Unit,
-  extras: { total?: string; amount?: string; revision?: number; change?: Intent } = {},
-): ProgressSession {
-  const item: ProgressSession = {
-    id: id(n),
-    subjectId,
-    versionSubjectId: null,
-    mode,
-    unit,
-    total: extras.total ?? null,
-    amount: extras.amount ?? null,
-    locator: null,
-    position: null,
-    completedUnitCount: 0,
-    state: 'active',
-    revision: extras.revision ?? 1,
-    startedAt: stamp,
-    completedAt: null,
-    units: [],
-    changes: [],
-  };
-  if (extras.change) {
-    item.changes.push({
-      id: `${item.id}:${item.revision}`,
-      revision: item.revision,
-      intent: extras.change,
-      createdAt: stamp,
-    });
-  }
-  return item;
-}
-function seed() {
-  sessions.clear();
-  sessions.set(id(20), makeSession(20, 'scalar_amount', 'page', { total: '200' }));
-  sessions.set(id(21), makeSession(21, 'scalar_amount', 'minute', { total: '120' }));
-  sessions.set(id(22), makeSession(22, 'completed_units', 'episode'));
-  sessions.set(id(23), makeSession(23, 'scalar_amount', 'page', { amount: '4', revision: 2, change: { amount: '4' } }));
-  sessions.set(id(24), makeSession(24, 'scalar_amount', 'page', { amount: '9', revision: 2, change: { amount: '9' } }));
-}
-function reset() {
-  calls.length = 0;
-  replay.clear();
-  gateClosed = false;
-  nextSession = 80;
-  seed();
-}
 function diverge(sessionId: string) {
   const item = sessions.get(sessionId);
   if (!item) throw new Error(`missing session ${sessionId}`);
   item.revision += 1;
 }
-function pageOf<T>(rows: T[], cursor: string | null, limit: number, key: string) {
-  if (cursor === 'stale') return { stale: true as const };
-  let offset = 0;
-  if (cursor) {
-    const saved = cursors.get(cursor);
-    if (!saved || saved.key !== key) return { stale: true as const };
-    offset = saved.offset;
-  }
-  const slice = rows.slice(offset, offset + limit);
-  const nextOffset = offset + slice.length;
-  let next: string | null = null;
-  if (nextOffset < rows.length) {
-    next = `page${++cursorSerial}`;
-    cursors.set(next, { key, offset: nextOffset });
-  }
-  return { stale: false as const, slice, next };
-}
-const cursors = new Map<string, { key: string; offset: number }>();
-let cursorSerial = 0;
-
-function sortedIds(values: string[]): string[] {
-  return [...values].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
-}
-function unitList(value: unknown): string[] | null {
-  if (!Array.isArray(value) || value.length > 100) return null;
-  const ids: string[] = [];
-  const seen = new Set<string>();
-  for (const entry of value) {
-    if (typeof entry !== 'string' || !unitIdPattern.test(entry) || seen.has(entry)) return null;
-    seen.add(entry);
-    ids.push(entry);
-  }
-  return ids;
-}
-function remembered(key: string | null) {
-  if (!key) return json(problem(400, 'invalid_request'), 400, true);
-  const prior = replay.get(key);
-  return prior ? json(prior.body, prior.status, prior.status >= 400) : null;
-}
-function remember(key: string, status: number, body: unknown) {
-  replay.set(key, { status, body });
-  return json(body, status, status >= 400);
-}
-function record(item: ProgressSession, body: Record<string, unknown>, key: string) {
-  if (typeof body.revision !== 'number' || body.revision !== item.revision || item.state !== 'active') {
-    return remember(key, 409, problem(409, 'conflict'));
-  }
-  const amount = Object.hasOwn(body, 'amount');
-  const cursor = Object.hasOwn(body, 'locator') || Object.hasOwn(body, 'position');
-  const units = Object.hasOwn(body, 'add') || Object.hasOwn(body, 'remove');
-  const groups = [amount, cursor, units].filter(Boolean).length;
-  let intent: Intent;
-  if (groups !== 1) return remember(key, 400, problem(400, 'invalid_request'));
-  if (item.mode === 'scalar_amount' && amount && typeof body.amount === 'string' && decimal.test(body.amount)) {
-    if (item.unit === 'percent' && Number(body.amount) > 100)
-      return remember(key, 400, problem(400, 'invalid_request'));
-    item.amount = body.amount;
-    intent = { amount: body.amount };
-  } else if (
-    item.mode === 'cursor_position' &&
-    cursor &&
-    typeof body.locator === 'string' &&
-    body.locator.length > 0 &&
-    body.locator.length <= 256 &&
-    typeof body.position === 'string' &&
-    decimal.test(body.position)
-  ) {
-    item.locator = body.locator;
-    item.position = body.position;
-    intent = { locator: body.locator, position: body.position };
-  } else if (item.mode === 'completed_units' && units && !amount && !cursor) {
-    const add = Object.hasOwn(body, 'add') ? unitList(body.add) : [];
-    const remove = Object.hasOwn(body, 'remove') ? unitList(body.remove) : [];
-    if (!add || !remove || add.length + remove.length > 100 || (add.length === 0 && remove.length === 0)) {
-      return remember(key, 400, problem(400, 'invalid_request'));
-    }
-    const set = new Set(item.units);
-    for (const unit of remove) set.delete(unit);
-    for (const unit of add) set.add(unit);
-    item.units = [...set].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
-    item.completedUnitCount = item.units.length;
-    intent =
-      add.length > 0 && remove.length > 0
-        ? { add: sortedIds(add), remove: sortedIds(remove) }
-        : add.length > 0
-          ? { add: sortedIds(add) }
-          : { remove: sortedIds(remove) };
-  } else return remember(key, 400, problem(400, 'invalid_request'));
-  // An amount, including elapsed minutes that meet the total, never changes the session state.
-  item.revision += 1;
-  item.changes.push({ id: `${item.id}:${item.revision}`, revision: item.revision, intent, createdAt: stamp });
-  return remember(key, 200, { progressSession: sessionView(item, false) });
-}
-function transition(item: ProgressSession, body: Record<string, unknown>, key: string, action: 'complete' | 'abandon') {
-  if (Object.keys(body).some((name) => name !== 'revision')) return remember(key, 400, problem(400, 'invalid_request'));
-  if (typeof body.revision !== 'number' || body.revision !== item.revision || item.state !== 'active') {
-    return remember(key, 409, problem(409, 'conflict'));
-  }
-  item.state = action === 'complete' ? 'completed' : 'abandoned';
-  item.completedAt = action === 'complete' ? stamp : null;
-  item.revision += 1;
-  item.changes.push({
-    id: `${item.id}:${item.revision}`,
-    revision: item.revision,
-    intent: { action },
-    createdAt: stamp,
-  });
-  return remember(key, 200, { progressSession: sessionView(item, false) });
-}
-
 const fake = Bun.serve({
   port: 0,
   hostname: '127.0.0.1',
@@ -306,112 +55,12 @@ const fake = Bun.serve({
         },
       });
     if (!url.pathname.startsWith('/v1/')) return new Response(null, { status: 404 });
-    // Home readiness reads pages:read with no session. Unknown routes stay not found, like a hidden record.
-    if (!url.pathname.startsWith('/v1/progressSessions') && url.pathname !== '/v1/publishedLogs')
-      return json(problem(404, 'not_found'), 404, true);
-    const body = request.method === 'GET' || request.method === 'HEAD' ? null : await request.json().catch(() => null);
-    calls.push({
-      method: request.method,
-      path: url.pathname,
-      view: url.searchParams.get('view'),
-      limit: url.searchParams.get('limit'),
-      cursor: url.searchParams.get('cursor'),
-      subjectId: url.searchParams.get('subjectId'),
-      authorization: request.headers.get('authorization'),
-      key: request.headers.get('idempotency-key'),
-      body,
-    });
-    if (!website.actor(request)) return json(problem(401, 'authentication_required'), 401, true);
-    if (gateClosed) return json(problem(403, 'platform_closed'), 403, true);
-    const full = url.searchParams.get('view') === 'FULL';
-    if (
-      request.method === 'GET' &&
-      url.pathname === '/v1/publishedLogs' &&
-      full &&
-      url.searchParams.get('accountId') === 'alice'
-    )
-      return json({ publishedLogs: [], next: null });
-    const limit = Number(url.searchParams.get('limit') ?? 20);
-    const bounded = Number.isInteger(limit) && limit >= 1 && limit <= 100 ? limit : 20;
-
-    if (url.pathname === '/v1/progressSessions' && request.method === 'POST') {
-      const draft = body as { subjectId?: unknown; mode?: unknown; unit?: unknown; total?: unknown } | null;
-      const key = request.headers.get('idempotency-key');
-      const prior = remembered(key);
-      if (prior) return prior;
-      const mode = draft?.mode;
-      const unit = draft?.unit;
-      const modes = new Set(['scalar_amount', 'cursor_position', 'completed_units']);
-      const units = new Set(['page', 'chapter', 'episode', 'volume', 'minute', 'percent']);
-      if (
-        !draft ||
-        draft.subjectId !== subjectId ||
-        typeof mode !== 'string' ||
-        !modes.has(mode) ||
-        typeof unit !== 'string' ||
-        !units.has(unit) ||
-        (draft.total !== undefined && mode !== 'scalar_amount') ||
-        (typeof draft.total === 'string' && !decimal.test(draft.total))
-      )
-        return remember(key!, 400, problem(400, 'invalid_request'));
-      const item = makeSession(nextSession++, mode as Mode, unit as Unit, {
-        ...(typeof draft.total === 'string' ? { total: draft.total } : {}),
-      });
-      item.startedAt = new Date(Date.UTC(2026, 4, 1, 0, 0, nextSession)).toISOString();
-      sessions.set(item.id, item);
-      return remember(key!, 201, { progressSession: sessionView(item, false) });
-    }
-    if (url.pathname === '/v1/progressSessions' && request.method === 'GET') {
-      const owner = url.searchParams.get('subjectId');
-      if (!owner || !subjects.has(owner)) return json(problem(404, 'not_found'), 404, true);
-      const rows = [...sessions.values()]
-        .filter((item) => item.subjectId === owner)
-        .sort((left, right) => (left.startedAt < right.startedAt ? 1 : left.startedAt > right.startedAt ? -1 : 0));
-      const page = pageOf(rows, url.searchParams.get('cursor'), bounded, `sessions:${owner}`);
-      if (page.stale) return json(problem(409, 'stale_cursor'), 409, true);
-      return json({ progressSessions: page.slice.map((item) => sessionView(item, full)), next: page.next });
-    }
-    const action = /^\/v1\/progressSessions\/([^/]+):(record|complete|abandon)$/.exec(url.pathname);
-    if (action && request.method === 'POST') {
-      const item = sessions.get(action[1]!);
-      if (!item) return json(problem(404, 'not_found'), 404, true);
-      const key = request.headers.get('idempotency-key');
-      const prior = remembered(key);
-      if (prior) return prior;
-      const payload = body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : {};
-      if (action[2] === 'record') return record(item, payload, key!);
-      return transition(item, payload, key!, action[2] as 'complete' | 'abandon');
-    }
-    const journal = /^\/v1\/progressSessions\/([^/]+)\/journal$/.exec(url.pathname);
-    if (request.method === 'GET' && journal && sessions.has(journal[1]!))
-      return json({
-        journal: {
-          sessionId: journal[1]!,
-          revision: 0,
-          startDate: null,
-          finishDate: null,
-          reflection: null,
-          assessment: { meaningRevision: 1, units: null },
-        } satisfies ProgressSessionJournal,
-      });
-    const child = /^\/v1\/progressSessions\/([^/]+)\/(completedUnits|changes)$/.exec(url.pathname);
-    if (child && request.method === 'GET') {
-      const item = sessions.get(child[1]!);
-      if (!item) return json(problem(404, 'not_found'), 404, true);
-      if (child[2] === 'completedUnits') {
-        const page = pageOf(item.units, url.searchParams.get('cursor'), bounded, `units:${item.id}`);
-        if (page.stale) return json(problem(409, 'stale_cursor'), 409, true);
-        return json({ completedUnits: page.slice, next: page.next });
-      }
-      const page = pageOf(item.changes, url.searchParams.get('cursor'), bounded, `changes:${item.id}`);
-      if (page.stale) return json(problem(409, 'stale_cursor'), 409, true);
-      return json({ changes: page.slice, next: page.next });
-    }
-    const one = /^\/v1\/progressSessions\/([^/]+)$/.exec(url.pathname);
-    if (one && request.method === 'GET') {
-      const item = sessions.get(one[1]!);
-      if (!item) return json(problem(404, 'not_found'), 404, true);
-      return json({ progressSession: sessionView(item, full, url.searchParams.get('presentation') === 'FULL') });
+    if (url.pathname.startsWith('/v1/progressSessions')) return handle(request, url);
+    if (url.pathname === '/v1/publishedLogs') {
+      const { full } = await observe(request, url);
+      if (!website.actor(request)) return json(problem(401, 'authentication_required'), 401, true);
+      if (request.method === 'GET' && full && url.searchParams.get('accountId') === 'alice')
+        return json({ publishedLogs: [], next: null });
     }
     return json(problem(404, 'not_found'), 404, true);
   },

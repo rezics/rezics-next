@@ -46,7 +46,7 @@ type Composer = {
 };
 
 test('the Rules panel attaches only the exact acknowledged revision after a separate action', async () => {
-  const { Window } = await import(Bun.resolveSync('happy-dom', import.meta.dir));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/realms/rules' });
   const globals = {
     window,

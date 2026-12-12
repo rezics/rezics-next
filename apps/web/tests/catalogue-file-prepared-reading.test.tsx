@@ -4,7 +4,6 @@ import { expect, mock, test } from 'bun:test';
 import { QueryClient } from '@tanstack/react-query';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { act, createElement, type ReactNode } from 'react';
-import { createRequire } from 'node:module';
 import * as start from '../.storybook/react-start';
 import { catalogueFileProfileFixture } from '../src/kernel/fake/catalogue-file-profile';
 import { defaultReader, type Reader } from '../src/subject/reader';
@@ -27,8 +26,7 @@ async function mounted(
     flush: () => Promise<void>;
   }) => Promise<void>,
 ) {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/catalogue-file' });
   const frames = new Map<number, FrameRequestCallback>();
   let frame = 0;

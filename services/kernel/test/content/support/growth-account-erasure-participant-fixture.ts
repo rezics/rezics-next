@@ -21,12 +21,13 @@ import type { MediaStorage } from '../../../src/content/media-storage.ts';
 import { relayEffects } from '../../../src/events/effects.ts';
 import type { CloudEvent } from '../../../src/events/log.ts';
 import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
+import { bootstrapRelease } from '../../../src/semantic/definitions.ts';
 import { createWorkClient, type WorkClient } from '../../../src/work/client.ts';
 import { composeWork } from '../../../src/work/registry.ts';
 import { accountDeletionRuntime, deletePersona, drainEffects } from '../../support/account-deletion.ts';
 import { checkGrowth, assertGrowthAccessPaths, openGrowthDatabase, seed } from '../../support/growth.ts';
 import { createNativeContentSystem } from './native-system.ts';
+import { installRealmMember, provisionNativeDiscussionPlace } from './native-board-host.ts';
 import { seedGovernanceAuthority } from './disclosure-fixtures.ts';
 
 export const SCALES = [256, 1024, 4096] as const;
@@ -194,7 +195,7 @@ export async function participantFixture() {
   let runner: Awaited<ReturnType<typeof startRunner>> | undefined;
   const pool = system.database.pool;
   const staff: Person = { accountId: system.actors.other.actor.accountId, bearer: system.actors.other.bearer };
-  async function call<T>(person: Person, method: string, path: string, body?: unknown, head?: string): Promise<T> {
+  async function call<T>(person: Person, method: string, path: string, body?: unknown): Promise<T> {
     const response = await system.kernel.handle(
       new Request(`https://content.test${path}`, {
         method,
@@ -202,7 +203,6 @@ export async function participantFixture() {
           authorization: `Bearer ${person.bearer}`,
           'idempotency-key': key(),
           ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-          ...(head ? { 'if-match': JSON.stringify(head) } : {}),
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
@@ -216,34 +216,20 @@ export async function participantFixture() {
   const selected: Selected[] = [];
   try {
     await bootstrapRelease(pool, bundledRelease);
-    const { realm } = await call<{ realm: { realmId: string; headRevisionId: string } }>(staff, 'POST', '/v1/realms', {
-
-      title: 'Erasure growth',
-      visibility: 'public',
-      contextId: GLOBAL_CONTEXT,
+    const { realmId: placeId, policyId } = await provisionNativeDiscussionPlace(system.kernel, pool, staff, {
+      label: 'Erasure growth',
     });
-    const { subject: scheme } = await call<{ subject: { id: string } }>(staff, 'POST', '/v1/subjects', {
-      type: 'skos:ConceptScheme',
-      labels: { en: 'Erasure growth' },
-    });
-    const { subject: concept } = await call<{ subject: { id: string } }>(staff, 'POST', '/v1/subjects', {
-      type: 'skos:Concept',
-      labels: { en: 'Erasure growth board' },
-      statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-      },
-    });
-    await call(staff, 'PUT', `/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, realm.headRevisionId);
-    const { board } = await call<{ board: { id: string } }>(staff, 'POST', `/v1/realms/${realm.realmId}/audiences`, {
-      conceptId: concept.id,
-      title: 'Erasure growth board',
-      visibility: 'published',
-    });
+    const creators = new Set<string>();
     const createThread = async (person: Person, visibility: 'published' | 'draft') => {
-      await grant(person, board.id, ['thread:create', 'board:read']);
+      if (!creators.has(person.accountId)) {
+        await installRealmMember(pool, placeId, person.accountId);
+        await grant(person, placeId, ['thread:create']);
+        await grant(person, policyId, ['board:read']);
+        creators.add(person.accountId);
+      }
       return (
         await call<{ thread: Thread }>(person, 'POST', '/v1/threads', {
-          boardId: board.id,
+          placeId,
           title: `Selected ${visibility}`,
           visibility,
           body: fromPlainText(`Selected ${visibility} body`),
@@ -252,7 +238,7 @@ export async function participantFixture() {
         })
       ).thread;
     };
-    const occupied = new Set([partitionOf(home(board.id))]);
+    const occupied = new Set([partitionOf(home(placeId))]);
     const targetAuthors = new Map<string, Person>();
     // Six states per cell cover the harness's warm-up, accepted run and four
     // possible cold-backend discards without resetting a lifecycle with SQL.

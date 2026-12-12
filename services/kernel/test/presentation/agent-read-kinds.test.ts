@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
-import { fromPlainText } from '@rezics/document';
+import { fromPlainText, serializeDocument } from '@rezics/document';
 import type { Pool } from 'pg';
 import { PROFILE_FORMAT, profileDigest, type PresentationProfile } from '@rezics/composition';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -13,29 +13,29 @@ import { linksCaughtUp } from '../../src/semantic/link-freshness.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { createRealAccess } from '../semantic/real-access.ts';
-import { checkGrowth, openGrowthDatabase, seed, type GrowthDatabase, type Population } from '../support/growth.ts';
+import { globalPolicyId } from '../content/support/global-publication-policy.ts';
+import {
+  checkGrowth,
+  openGrowthDatabase,
+  seed,
+  type GrowthDatabase,
+  type GrowthReport,
+  type SeedRange,
+} from '../support/growth.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL must name the migrated test database');
 const accounts = { editor: '019a1b2c-3d4e-7f00-8a00-ed170e000001' };
 const routeKey = new Uint8Array(32).fill(7);
-const body = Buffer.from(JSON.stringify(fromPlainText('Agent profile reply')));
+const body = Buffer.from(serializeDocument(fromPlainText('Agent profile reply')));
 const bodyHash = new Uint8Array(new Bun.CryptoHasher('sha256').update(body).digest());
 const contentRoute = 0x1234;
-const boardRoute = 0x4321;
 const handleRoute = (handle: string) => createHash('sha256').update(handle).digest().readUInt16BE(0);
 
 type Account = { id: string; handle: string };
 type AgentItemKind = 'discussion' | 'review';
-type AgentItem = {
-  threadId: string;
-  openingPostId: string;
-  replyId: string;
-  boardId: string;
-  kind: AgentItemKind;
-  createdAt: string;
-};
+let policies: Record<AgentItemKind, string>;
 
 let growth: GrowthDatabase;
 let pool: Pool;
@@ -91,126 +91,83 @@ function accountNodes() {
   ];
 }
 
-function itemsFor(
-  authorId: string,
-  ordinal: number,
-  kind: AgentItemKind,
-  reply = true,
-): {
-  item: AgentItem;
-  rows: Readonly<Record<string, readonly Record<string, unknown>[]>>;
-} {
-  const home = kind === 'review' ? routeOf(authorId)! : contentRoute;
+function itemsFor(authorId: string, ordinal: number, kind: AgentItemKind) {
+  const authorRoute = routeOf(authorId)!;
+  const home = kind === 'review' ? authorRoute : contentRoute;
   const threadId = newId(home);
   const openingPostId = newId(home);
   const replyId = newId(home);
-  const boardId = kind === 'review' ? '00000000-0000-8000-8000-000000000001' : newId(boardRoute);
-  const subjectId = newId(kind === 'review' ? home : boardRoute);
+  const policyId = policies[kind];
+  const reviewSubject = kind === 'review' ? newId(home) : null;
   const createdAt = new Date(Date.UTC(2026, 9, 1) + ordinal * 1_000).toISOString();
   const common = {
     route: home,
+    thread_id: threadId,
+    author_account_id: authorId,
     visibility: 'published',
     security_revision: 1,
     created_at: createdAt,
     recorded_transaction_id: threadId,
   };
-  const postIds = reply ? [openingPostId, replyId] : [openingPostId];
-  const posts = postIds.map((postId) => ({
+  const posts = [openingPostId, replyId].map((postId) => ({
     ...common,
-    thread_id: threadId,
     post_id: postId,
-    author_account_id: authorId,
     head_revision_id: newId(home),
   }));
-  const authorItems = [
-    {
-      route: routeOf(authorId),
-      author_account_id: authorId,
-      item_kind: 'thread',
-      item_id: threadId,
-      thread_id: threadId,
-      thread_kind: kind,
-      created_at: createdAt,
-      source_epoch: 1,
-      source_position: ordinal * 2 + 1,
-    },
-    ...(reply
-      ? [
-          {
-            route: routeOf(authorId),
-            author_account_id: authorId,
-            item_kind: 'post',
-            item_id: replyId,
-            thread_id: threadId,
-            thread_kind: kind,
-            created_at: createdAt,
-            source_epoch: 1,
-            source_position: ordinal * 2 + 2,
-          },
-        ]
-      : []),
-  ];
+  const activity = {
+    route: authorRoute,
+    author_account_id: authorId,
+    thread_id: threadId,
+    thread_kind: kind,
+    created_at: createdAt,
+    source_epoch: 1,
+  };
   return {
-    item: { threadId, openingPostId, replyId, boardId, kind, createdAt },
-    rows: {
-      'content.board':
-        kind === 'review'
-          ? []
-          : [
-              {
-                ...common,
-                route: boardRoute,
-                board_id: boardId,
-                subject_id: subjectId,
-                realm_id: null,
-                title: 'Agent discussion board',
-                purpose: 'discussion',
-              },
-            ],
-      'content.thread': [
-        {
-          ...common,
-          thread_id: threadId,
-          author_account_id: authorId,
-          board_id: boardId,
-          first_post_id: openingPostId,
-          title: `${kind} ${ordinal}`,
-          kind,
-          review_subject_id: kind === 'review' ? subjectId : null,
-        },
-      ],
-      'content.post': posts,
-      'content.revision': posts.map((post) => ({
-        route: home,
-        thread_id: threadId,
-        post_id: post.post_id,
-        revision_id: post.head_revision_id,
-        body,
-        body_sha256: bodyHash,
-        search_text: 'Agent profile reply',
-        licence: 'MIT',
-        subject_ids: kind === 'review' && post.post_id === openingPostId ? [subjectId] : [],
-        board_id: boardId,
-        availability: 'available',
-        recorded_transaction_id: threadId,
-      })),
-      'content.author_item': authorItems,
-    },
+    'content.thread': [
+      {
+        ...common,
+        board_id: policyId,
+        publication_place_id: GLOBAL_CONTEXT,
+        published_at: createdAt,
+        first_post_id: openingPostId,
+        title: `${kind} ${ordinal}`,
+        kind,
+        review_subject_id: reviewSubject,
+      },
+    ],
+    'content.post': posts,
+    'content.revision': posts.map((post) => ({
+      route: home,
+      thread_id: threadId,
+      post_id: post.post_id,
+      revision_id: post.head_revision_id,
+      body,
+      body_sha256: bodyHash,
+      search_text: 'Agent profile reply',
+      licence: 'MIT',
+      subject_ids: reviewSubject && post.post_id === openingPostId ? [reviewSubject] : [],
+      board_id: policyId,
+      availability: 'available',
+      recorded_transaction_id: threadId,
+    })),
+    'content.author_item': [
+      { ...activity, item_kind: 'thread', item_id: threadId, source_position: ordinal * 2 + 1 },
+      { ...activity, item_kind: 'post', item_id: replyId, source_position: ordinal * 2 + 2 },
+    ],
   };
 }
 
 async function seedAgentItems(
   authorId: string,
-  values: readonly { kind: AgentItemKind; reply?: boolean }[],
   name: string,
+  range: SeedRange,
+  kind: (ordinal: number) => AgentItemKind = () => 'discussion',
 ) {
-  const records = values.map(({ kind, reply = true }, ordinal) => itemsFor(authorId, ordinal, kind, reply).rows);
-  const population: Population = {
-    name,
-    hotPartition: contentRoute >>> 4,
-    rows: ({ ordinal }) => records[ordinal]!,
-  };
-  await seed(growth, population, { from: 0, to: values.length });
+  await seed(
+    growth,
+    { name, hotPartition: partitionOf(contentRoute), rows: ({ ordinal }) => itemsFor(authorId, ordinal, kind(ordinal)) },
+    range,
+  );
 }
 
 async function seedAgentCollections(accountId: string, count: number): Promise<void> {
@@ -227,16 +184,16 @@ async function seedAgentCollections(accountId: string, count: number): Promise<v
   );
 }
 
-async function seedUnrelatedAccounts(count: number): Promise<void> {
+async function seedUnrelatedAccounts(route: number, count: number): Promise<void> {
   for (let offset = 0; offset < count; offset += 1_000) {
     const amount = Math.min(1_000, count - offset);
-    const ids = Array.from({ length: amount }, () => newId(0x5210));
+    const ids = Array.from({ length: amount }, () => newId(route));
     const handles = ids.map((id) => `unrelated_${id.replaceAll('-', '')}`);
     const routes = handles.map(handleRoute);
     await admin.query(
       `INSERT INTO access.account(route,account_id,kind,state,handle,transaction_id)
        SELECT $1,id,'actor','active',handle,id FROM unnest($2::uuid[],$3::text[]) AS rows(id,handle)`,
-      [0x5210, ids, handles],
+      [route, ids, handles],
     );
     await admin.query(
       `INSERT INTO access.handle_claim(route,normalized_handle,account_id,state,transaction_id)
@@ -319,8 +276,19 @@ async function getJson(path: string): Promise<Record<string, any>> {
   return body;
 }
 
-function assertConstantStatements(samples: readonly { cost: { statements: number } }[]): void {
-  expect(new Set(samples.map(({ cost }) => cost.statements)).size).toBe(1);
+function assertAccountBounds(report: GrowthReport, limits: Record<string, number>) {
+  expect(report.samples.map(({ scale }) => scale)).toEqual([1, 10, 100]);
+  expect(new Set(report.samples.map(({ cost }) => cost.statements)).size).toBe(1);
+  for (const { scale, cost } of report.samples) {
+    for (const [relation, limit] of Object.entries(limits)) {
+      const label = `${report.name} at ${scale} on ${relation}`;
+      const rows = cost.relations[relation]?.rows ?? 0;
+      // Global disclosure can use the place on the thread without a policy lookup.
+      if (relation === 'content.author_item' || relation === 'content.thread' || relation === 'content.revision')
+        expect(rows, label).toBeGreaterThan(0);
+      expect(rows, label).toBeLessThanOrEqual(limit);
+    }
+  }
 }
 
 beforeAll(async () => {
@@ -337,6 +305,7 @@ beforeAll(async () => {
     receiptKeys: testReceiptKeys(),
   });
   await bootstrapRelease(pool, bundledRelease);
+  policies = { discussion: await globalPolicyId(pool), review: await globalPolicyId(pool, 'review') };
   await realAccess.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'subject:create');
   await admin.query(
     `INSERT INTO access.exposure_opening (route,"group",valid,transaction_id)
@@ -359,17 +328,10 @@ beforeAll(async () => {
     kind: 'actor',
     state: 'deleted',
   });
-  await seedUnrelatedAccounts(4_096);
-  await seedAgentItems(
-    activityBaselineAccount.id,
-    Array.from({ length: 256 }, () => ({ kind: 'discussion' as const })),
-    'agent-activity-index-baseline',
-  );
-
-  await seedAgentItems(
-    pageAccount.id,
-    [{ kind: 'discussion' }, { kind: 'discussion' }, { kind: 'review' }, { kind: 'review' }],
-    `agent-page-${randomUUID()}`,
+  await seedUnrelatedAccounts(0x5210, 4_096);
+  await seedAgentItems(activityBaselineAccount.id, 'agent-activity-index-baseline', { from: 0, to: 256 });
+  await seedAgentItems(pageAccount.id, 'agent-page', { from: 0, to: 4 }, (ordinal) =>
+    ordinal < 2 ? 'discussion' : 'review',
   );
   await seedAgentCollections(pageAccount.id, 2);
 
@@ -469,6 +431,8 @@ test.serial('an account page read resolves the account by handle and plans its l
   for (const list of [discussions, reviews, posts, collections]) expect(list.next).toBeString();
   expect(discussions.threads).toHaveLength(1);
   expect(reviews.threads).toHaveLength(1);
+  expect(discussions.threads[0]).toMatchObject({ placeId: GLOBAL_CONTEXT, boardId: policies.discussion });
+  expect(reviews.threads[0]).toMatchObject({ placeId: GLOBAL_CONTEXT, boardId: policies.review });
   expect(posts.posts).toHaveLength(1);
   expect(posts.posts[0].thread).toHaveProperty('id');
   expect(posts.posts[0].thread).toHaveProperty('title');
@@ -559,34 +523,32 @@ test.serial('account page read stays within its bound at 1, 10 and 100 threads',
     warmups: 1,
     bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
     async grow(_database, scale, previous) {
-      await seedAgentItems(
-        pageGrowthAccount.id,
-        Array.from({ length: scale - previous }, () => ({ kind: 'discussion' as const })),
-        'account-page-growth',
-      );
+      await seedAgentItems(pageGrowthAccount.id, 'account-page-growth', { from: previous, to: scale });
     },
     async operation(_database, scale) {
       const answer = await readPage({ account: pageGrowthAccount.handle });
       expect(answer.response.status).toBe(200);
       expect(answer.body.account).toBe(pageGrowthAccount.id);
       expect(answer.body.reads.r1.body.threads).toHaveLength(1);
+      expect(answer.body.reads.r1.body.threads[0]).toMatchObject({
+        placeId: GLOBAL_CONTEXT,
+        boardId: policies.discussion,
+      });
       if (scale > 1) expect(answer.body.reads.r1.body.next).toBeString();
       return answer.body;
     },
   });
-  expect(report.samples.map(({ scale }) => scale)).toEqual([1, 10, 100]);
-  assertConstantStatements(report.samples);
-  const within = (relation: string, limit: number) =>
-    report.samples.every(({ cost }) => (cost.relations[relation]?.rows ?? 0) <= limit);
-  expect(within('access.handle_claim', 1)).toBe(true);
-  // The account probe plus one visibility check for each of the four lists.
-  expect(within('access.account', 5)).toBe(true);
-  expect(within('content.author_item', 16)).toBe(true);
-  expect(within('content.thread', 24)).toBe(true);
-  expect(within('content.post', 12)).toBe(true);
-  expect(within('content.board', 20)).toBe(true);
-  expect(within('content.revision', 24)).toBe(true);
-  expect(within('library.collection', 4)).toBe(true);
+  assertAccountBounds(report, {
+    'access.handle_claim': 1,
+    // The account probe plus one visibility check for each of the four lists.
+    'access.account': 5,
+    'content.author_item': 16,
+    'content.thread': 24,
+    'content.post': 12,
+    'content.publication_policy': 20,
+    'content.revision': 24,
+    'library.collection': 4,
+  });
 });
 
 test.serial('account identity read stays within its bound at 1, 10 and 100 unrelated accounts', async () => {
@@ -596,25 +558,8 @@ test.serial('account identity read stays within its bound at 1, 10 and 100 unrel
     repetitions: 1,
     warmups: 1,
     bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
-    async grow(database, scale, previous) {
-      const values = Array.from({ length: (scale - previous) * 16 }, () => {
-        const id = newId(0x6041);
-        const handle = `unrelated_${randomUUID().replaceAll('-', '')}`;
-        return { id, handle, handleRoute: handleRoute(handle) };
-      });
-      const ids = values.map(({ id }) => id);
-      const handles = values.map(({ handle }) => handle);
-      const routes = values.map(({ handleRoute }) => handleRoute);
-      await database.admin.query(
-        `INSERT INTO access.account(route,account_id,kind,state,handle,transaction_id)
-         SELECT route,id,'actor','active',handle,id FROM unnest($1::integer[],$2::uuid[],$3::text[]) AS rows(route,id,handle)`,
-        [ids.map((id) => routeOf(id)!), ids, handles],
-      );
-      await database.admin.query(
-        `INSERT INTO access.handle_claim(route,normalized_handle,account_id,state,transaction_id)
-         SELECT route,handle,id,'active',id FROM unnest($1::integer[],$2::text[],$3::uuid[]) AS rows(route,handle,id)`,
-        [routes, handles, ids],
-      );
+    async grow(_database, scale, previous) {
+      await seedUnrelatedAccounts(0x6041, (scale - previous) * 16);
     },
     async operation() {
       const value = await getJson(`/v1/accounts?handle=${identityGrowthAccount.handle}`);
@@ -623,10 +568,7 @@ test.serial('account identity read stays within its bound at 1, 10 and 100 unrel
       return value;
     },
   });
-  expect(report.samples.map(({ scale }) => scale)).toEqual([1, 10, 100]);
-  assertConstantStatements(report.samples);
-  expect(report.samples.every(({ cost }) => (cost.relations['access.handle_claim']?.rows ?? 0) <= 1)).toBe(true);
-  expect(report.samples.every(({ cost }) => (cost.relations['access.account']?.rows ?? 0) <= 1)).toBe(true);
+  assertAccountBounds(report, { 'access.handle_claim': 1, 'access.account': 1 });
 });
 
 test.serial('account discussions read stays within its bound at 1, 10 and 100 threads', async () => {
@@ -638,25 +580,22 @@ test.serial('account discussions read stays within its bound at 1, 10 and 100 th
     bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
     slack: { rows: { absolute: 3, relative: 0 } },
     async grow(_database, scale, previous) {
-      await seedAgentItems(
-        threadGrowthAccount.id,
-        Array.from({ length: scale - previous }, () => ({ kind: 'discussion' as const })),
-        'account-thread-growth',
-      );
+      await seedAgentItems(threadGrowthAccount.id, 'account-thread-growth', { from: previous, to: scale });
     },
     async operation(_database, scale) {
       const value = await getJson(`/v1/accounts/${threadGrowthAccount.id}/threads?kind=discussion&limit=1`);
       expect(value.threads).toHaveLength(1);
+      expect(value.threads[0]).toMatchObject({ placeId: GLOBAL_CONTEXT, boardId: policies.discussion });
       if (scale > 1) expect(value.next).toBeString();
       return value;
     },
   });
-  expect(report.samples.map(({ scale }) => scale)).toEqual([1, 10, 100]);
-  assertConstantStatements(report.samples);
-  expect(report.samples.every(({ cost }) => (cost.relations['content.author_item']?.rows ?? 0) <= 4)).toBe(true);
-  expect(report.samples.every(({ cost }) => (cost.relations['content.thread']?.rows ?? 0) <= 6)).toBe(true);
-  expect(report.samples.every(({ cost }) => (cost.relations['content.board']?.rows ?? 0) <= 5)).toBe(true);
-  expect(report.samples.every(({ cost }) => (cost.relations['content.revision']?.rows ?? 0) <= 6)).toBe(true);
+  assertAccountBounds(report, {
+    'content.author_item': 4,
+    'content.thread': 6,
+    'content.publication_policy': 5,
+    'content.revision': 6,
+  });
 });
 
 test.serial('account replies read stays within its bound at 1, 10 and 100 replies', async () => {
@@ -667,28 +606,25 @@ test.serial('account replies read stays within its bound at 1, 10 and 100 replie
     warmups: 1,
     bounds: { rows: 'constant', blocks: 'logarithmic', statements: 'constant' },
     async grow(_database, scale, previous) {
-      await seedAgentItems(
-        postGrowthAccount.id,
-        Array.from({ length: scale - previous }, () => ({ kind: 'discussion' as const })),
-        'account-post-growth',
-      );
+      await seedAgentItems(postGrowthAccount.id, 'account-post-growth', { from: previous, to: scale });
     },
     async operation(_database, scale) {
       const value = await getJson(`/v1/accounts/${postGrowthAccount.id}/posts?limit=1`);
       expect(value.posts).toHaveLength(1);
+      expect(value.posts[0].boardId).toBe(policies.discussion);
       expect(value.posts[0].thread).toHaveProperty('id');
       expect(value.posts[0].thread).toHaveProperty('title');
       if (scale > 1) expect(value.next).toBeString();
       return value;
     },
   });
-  expect(report.samples.map(({ scale }) => scale)).toEqual([1, 10, 100]);
-  assertConstantStatements(report.samples);
-  expect(report.samples.every(({ cost }) => (cost.relations['content.author_item']?.rows ?? 0) <= 4)).toBe(true);
-  expect(report.samples.every(({ cost }) => (cost.relations['content.thread']?.rows ?? 0) <= 11)).toBe(true);
-  expect(report.samples.every(({ cost }) => (cost.relations['content.post']?.rows ?? 0) <= 6)).toBe(true);
-  expect(report.samples.every(({ cost }) => (cost.relations['content.board']?.rows ?? 0) <= 10)).toBe(true);
-  expect(report.samples.every(({ cost }) => (cost.relations['content.revision']?.rows ?? 0) <= 12)).toBe(true);
+  assertAccountBounds(report, {
+    'content.author_item': 4,
+    'content.thread': 11,
+    'content.post': 6,
+    'content.publication_policy': 10,
+    'content.revision': 12,
+  });
 });
 
 test.serial('account collections read stays within its bound at 1, 10 and 100 collections', async () => {
@@ -708,7 +644,5 @@ test.serial('account collections read stays within its bound at 1, 10 and 100 co
       return value;
     },
   });
-  expect(report.samples.map(({ scale }) => scale)).toEqual([1, 10, 100]);
-  assertConstantStatements(report.samples);
-  expect(report.samples.every(({ cost }) => (cost.relations['library.collection']?.rows ?? 0) <= 4)).toBe(true);
+  assertAccountBounds(report, { 'library.collection': 4 });
 });

@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import { useTrendingSearches, validTrendingPage } from '../src/search/trending';
 import { TrendingSearchesSection } from '../src/search/trending-section';
@@ -41,9 +40,7 @@ function Harness({ onSelect }: { onSelect: (query: string) => void }) {
 }
 
 test('stalled and malformed Trending pages are unavailable, and Retry admits only the current page', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/search' });
   const pending: { resolve: (response: Response) => void; signal: AbortSignal }[] = [];
   const restoreDomGlobals = installDomGlobals(

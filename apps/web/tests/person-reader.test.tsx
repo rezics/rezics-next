@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
@@ -10,7 +9,7 @@ import type { Reader } from '../src/subject/reader';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-const { withPageVisitHost } = await import('./helpers/subject-render');
+const { withPageVisitHost, withSubjectRoute } = await import('./helpers/subject-render');
 const person = await import('../src/features/catalogue/person-reader/reader');
 const PersonReader = withPageVisitHost(person.PersonReader);
 const PersonOverview = withPageVisitHost(person.PersonOverview);
@@ -31,7 +30,7 @@ test('ordinary Person overview places the reader; admitted authored text and lab
   fixture.read.subject.labels.ja = '本来の名前';
   fixture.read.subject.aliases.ja = ['別名'];
   const { SubjectPage: SubjectPageContent } = await import('../src/features/pages/subject');
-  const SubjectPage = withPageVisitHost(SubjectPageContent);
+  const SubjectPage = withSubjectRoute(SubjectPageContent);
   const { subjectPageMessages } = await import('../src/features/pages/route-support');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const document: CompositionDocument = {
@@ -126,8 +125,7 @@ test('unsupported, absent, unknown, withheld and unhydrated values remain distin
 });
 
 test('Person and Character prepare pending definitions once, then retire old responses and focused controls on replacement', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(require.resolve('happy-dom', { paths: [require.resolve('@puckeditor/core')] }));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/person' });
   const keys = [
     'window',

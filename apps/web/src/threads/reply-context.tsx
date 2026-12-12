@@ -12,7 +12,7 @@ import { useReplyParentNavigation } from './conversation-branches';
 
 export type ReplyParents = ReadonlyMap<
   string,
-  Pick<ThreadPost, 'id' | 'availability' | 'revisionId'> & { authorId?: string; body?: ThreadPost['body'] }
+  Pick<ThreadPost, 'id' | 'availability'> & { authorId?: string; body?: ThreadPost['body']; revisionId?: string }
 >;
 
 type ParentView = { open: boolean; result: { state: 'idle' | 'loading' } | ReplyParentResult };

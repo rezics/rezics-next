@@ -130,19 +130,27 @@ beforeAll(() => {
 });
 afterAll(() => {
   try {
-    suite.finish();
+    suite.finish(dirs);
   } finally {
     rmSync(suiteRoot, { recursive: true, force: true });
-    for (const directory of dirs.splice(0)) rmSync(directory, { recursive: true, force: true });
   }
 });
 afterEach(() => {
-  for (const directory of dirs.splice(0)) rmSync(directory, { recursive: true, force: true });
+  try {
+    for (const directory of dirs) suite.verifyFixture(directory);
+  } finally {
+    for (const directory of dirs.splice(0)) rmSync(directory, { recursive: true, force: true });
+  }
 });
 
-test('an ordinary product attempt refuses a test, native, browser or growth command before any upload', () => {
-  const directory = mkdtempSync(join(suiteRoot, 'ordinary-product-'));
+function workerDirectory(prefix: string): string {
+  const directory = mkdtempSync(join(suiteRoot, prefix));
   dirs.push(directory);
+  return directory;
+}
+
+test('an ordinary product attempt refuses a test, native, browser or growth command before any upload', () => {
+  const directory = workerDirectory('ordinary-product-');
   const previousBudget = process.env.GOAL_WORKER_CHECK_BUDGET;
   const previousDirectory = process.env.GOAL_WORKER_CHECK_BUDGET_DIR;
   try {
@@ -170,8 +178,7 @@ test('an ordinary product attempt refuses a test, native, browser or growth comm
 });
 
 test('Kernel migration version and header failures refuse before budget admission and launch', () => {
-  const root = mkdtempSync(join(suiteRoot, 'worker-check-kernel-migrations-'));
-  dirs.push(root);
+  const root = workerDirectory('worker-check-kernel-migrations-');
   const migrations = join(root, 'services/kernel/db/core/migrations');
   mkdirSync(migrations, { recursive: true });
   writeFileSync(
@@ -391,8 +398,7 @@ function typecheckRepo(root: string): void {
 }
 
 test('typecheck scope passes committed, staged, unstaged, deleted and untracked files through the env wrapper', () => {
-  const root = mkdtempSync(join(suiteRoot, 'worker-check-typecheck-scope-'));
-  dirs.push(root);
+  const root = workerDirectory('worker-check-typecheck-scope-');
   typecheckRepo(root);
   const expected = ['committed.txt', 'deleted.txt', 'staged.txt', 'unstaged.txt', 'untracked.txt'];
   const input = ['bun', 'scripts/typecheck.ts', '--verbose'];
@@ -412,8 +418,7 @@ test('typecheck scope passes committed, staged, unstaged, deleted and untracked 
 });
 
 test('typecheck scope: missing dev ref runs unscoped and explains why', () => {
-  const root = mkdtempSync(join(suiteRoot, 'worker-check-typecheck-no-dev-'));
-  dirs.push(root);
+  const root = workerDirectory('worker-check-typecheck-no-dev-');
   git(root, 'init', '-b', 'worker');
   const lines: string[] = [];
   const input = ['bun', 'scripts/typecheck.ts'];
@@ -474,8 +479,7 @@ test('failure summaries keep recovered command diagnostics primary and leave cle
 });
 
 test('a timed out wait can wait again by id and receives the same check result', async () => {
-  const directory = mkdtempSync(join(suiteRoot, 'worker-check-rewait-'));
-  dirs.push(directory);
+  const directory = workerDirectory('worker-check-rewait-');
   await withQuietAdmission(async () => {
     const marker = `${directory}/runs`;
     const id = startWorkerCheck(
@@ -499,8 +503,7 @@ test('a timed out wait can wait again by id and receives the same check result',
 });
 
 test('a queued check timeout prints the latest waiting line and its log path', async () => {
-  const root = mkdtempSync(join(suiteRoot, 'worker-check-queued-wait-'));
-  dirs.push(root);
+  const root = workerDirectory('worker-check-queued-wait-');
   const log = '.temp/goal/checks/queued.log';
   mkdirSync(join(root, '.temp/goal/checks'), { recursive: true });
   writeFileSync(join(root, log), 'stack-lease: worker-check:kernel waiting (1/1 held, 0 ahead)\n');
@@ -514,8 +517,7 @@ test('a queued check timeout prints the latest waiting line and its log path', a
 });
 
 test('a finished check result remains readable by id after its worker session ends', async () => {
-  const directory = mkdtempSync(join(suiteRoot, 'worker-check-finished-'));
-  dirs.push(directory);
+  const directory = workerDirectory('worker-check-finished-');
   await withQuietAdmission(async () => {
     const id = startWorkerCheck(['bun', '-e', 'console.error("finished failure marker"); process.exit(9)'], directory);
     // A separate invocation models a retry after the original worker has ended.
@@ -943,8 +945,7 @@ ${replacementSource}
 }
 
 test('worker-check --wait reruns once when the runner is gone but its result still says running', async () => {
-  const root = mkdtempSync(join(suiteRoot, 'worker-check-dead-runner-'));
-  dirs.push(root);
+  const root = workerDirectory('worker-check-dead-runner-');
   await withRecoveryRunner(root, 0, async ({ id, log }, interrupt) => {
     await interrupt();
     const out: string[] = [];
@@ -959,8 +960,7 @@ test('worker-check --wait reruns once when the runner is gone but its result sti
 });
 
 test('a lost wrapper waits on its exact remote reservation without starting a replacement check', async () => {
-  const root = mkdtempSync(join(suiteRoot, 'worker-check-retained-pending-'));
-  dirs.push(root);
+  const root = workerDirectory('worker-check-retained-pending-');
   const { id, physicalRunId } = await writeLostRemoteCheck(root, 'pending');
   const out: string[] = [];
   expect(await waitWorkerCheck(id, root, 30, { pollMs: 5, write: (chunk) => out.push(chunk) })).toBe(75);
@@ -1082,8 +1082,7 @@ test('a completed startup exit 75 receives exact remote cleanup without changing
 });
 
 test('a retained terminal result survives host move and duplicate wake without another physical run', async () => {
-  const root = mkdtempSync(join(suiteRoot, 'worker-check-retained-terminal-'));
-  dirs.push(root);
+  const root = workerDirectory('worker-check-retained-terminal-');
   const { id, physicalRunId } = await writeLostRemoteCheck(root, 'terminal');
   expect(readWorkerCheckHistory(id, physicalRunId, root)?.status).toBe('finished');
   const first: string[] = [];
@@ -1103,8 +1102,7 @@ test('a retained terminal result survives host move and duplicate wake without a
 });
 
 test('a referenced native exit 1 survives recovery and duplicate wake without another physical run', async () => {
-  const root = mkdtempSync(join(suiteRoot, 'worker-check-retained-referenced-terminal-'));
-  dirs.push(root);
+  const root = workerDirectory('worker-check-retained-referenced-terminal-');
   const { id, physicalRunId } = await writeLostRemoteCheck(root, 'referenced-terminal');
   const first: string[] = [];
   expect(await waitWorkerCheck(id, root, 100, { pollMs: 5, write: (chunk) => first.push(chunk) })).toBe(1);
@@ -1446,8 +1444,7 @@ test('a locally live or identity-unknown runner is not finalized by a remote abo
 });
 
 test('worker-check --wait derives terminal ownership for a legacy pre-dispatch binding failure', async () => {
-  const root = mkdtempSync(join(suiteRoot, 'worker-check-pre-dispatch-binding-failure-'));
-  dirs.push(root);
+  const root = workerDirectory('worker-check-pre-dispatch-binding-failure-');
   const { id, physicalRunId } = await writeLostRemoteCheck(root, 'missing');
   const resultPath = join(root, '.temp/goal/checks/results', `${id}.json`);
   writeAtomicJson(resultPath, { ...readWorkerCheckRecord(id, root), status: 'finished', exitCode: 1 });
@@ -1487,8 +1484,7 @@ test('worker-check --wait derives terminal ownership for a legacy pre-dispatch b
 
 test('missing, empty or mismatched physical identity keeps a lost remote check unknown', async () => {
   for (const state of ['missing', 'empty', 'mismatched'] as const) {
-    const root = mkdtempSync(join(suiteRoot, `worker-check-retained-${state}-`));
-    dirs.push(root);
+    const root = workerDirectory(`worker-check-retained-${state}-`);
     const { id, physicalRunId } = await writeLostRemoteCheck(root, state);
     const out: string[] = [];
     expect(await waitWorkerCheck(id, root, 100, { pollMs: 5, write: (chunk) => out.push(chunk) })).toBe(75);
@@ -1501,8 +1497,7 @@ test('missing, empty or mismatched physical identity keeps a lost remote check u
 
 test('missing or mismatched evidence references remain unknown without replacing the physical run', async () => {
   for (const state of ['missing-evidence', 'mismatched-evidence'] as const) {
-    const root = mkdtempSync(join(suiteRoot, `worker-check-retained-${state}-`));
-    dirs.push(root);
+    const root = workerDirectory(`worker-check-retained-${state}-`);
     const { id, physicalRunId } = await writeLostRemoteCheck(root, state);
     const out: string[] = [];
     expect(await waitWorkerCheck(id, root, 100, { pollMs: 5, write: (chunk) => out.push(chunk) })).toBe(75);
@@ -1515,8 +1510,7 @@ test('missing or mismatched evidence references remain unknown without replacing
 });
 
 test('a check whose log has been silent for 10 minutes is stopped and rerun once with host and log reported', async () => {
-  const root = mkdtempSync(join(suiteRoot, 'worker-check-stalled-runner-'));
-  dirs.push(root);
+  const root = workerDirectory('worker-check-stalled-runner-');
   await withRecoveryRunner(root, 0, async ({ id, log, runnerHost, runnerIdentity, physicalRunId }) => {
     const stale = new Date(Date.now() - 25);
     utimesSync(join(root, log), stale, stale);
@@ -1544,8 +1538,7 @@ test('a check whose log has been silent for 10 minutes is stopped and rerun once
 });
 
 test('a second interrupted runner finishes as infrastructure failure without a third run', async () => {
-  const root = mkdtempSync(join(suiteRoot, 'worker-check-second-runner-'));
-  dirs.push(root);
+  const root = workerDirectory('worker-check-second-runner-');
   await withRecoveryRunner(root, 1, async ({ id }, interrupt) => {
     await interrupt();
     const out: string[] = [];
@@ -1565,8 +1558,7 @@ test('an unrelated local pid and a runner recorded on another host are not treat
     ['00000000-0000-4000-8000-000000000004', process.pid, hostname()],
     ['00000000-0000-4000-8000-000000000005', 2_000_000_000, hostname() + '-elsewhere'],
   ] as const) {
-    const root = mkdtempSync(join(suiteRoot, 'worker-check-unrelated-runner-'));
-    dirs.push(root);
+    const root = workerDirectory('worker-check-unrelated-runner-');
     const log = '.temp/goal/checks/live.log';
     mkdirSync(join(root, '.temp/goal/checks'), { recursive: true });
     writeFileSync(join(root, log), 'queued line\n');
@@ -1591,8 +1583,7 @@ function workerFixture(): {
   remoteArgs: string;
   localMarker: string;
 } {
-  const root = mkdtempSync(join(suiteRoot, 'worker-check-remote-test-'));
-  dirs.push(root);
+  const root = workerDirectory('worker-check-remote-test-');
   const memory = join(root, 'memory');
   const scripts = join(root, 'scripts');
   mkdirSync(scripts);
@@ -2197,8 +2188,7 @@ test('local importer evidence', () => {
 });
 
 test('worker-check CLI keeps canonical launch, explicit compatibility alias and detached physical resume unambiguous', async () => {
-  const root = mkdtempSync(join(import.meta.dir, '../.temp/worker-check-cli-test-'));
-  dirs.push(root);
+  const root = workerDirectory('worker-check-cli-test-');
   const old = { ...process.env };
   const cli = join(repository, 'scripts/worker-check.ts');
   const env = cleanTestEnvironment(process.env);
@@ -2434,7 +2424,7 @@ function placementEnvironment(
   mode = 'success',
 ): Record<string, string | undefined> {
   const env = cleanTestEnvironment(process.env);
-  env.REZICS_CHECK_LEDGER_DIR = join(fixture.root, '.temp/check-ledger');
+  env.REZICS_CHECK_LEDGER_DIR = suite.fixtureLedger(fixture.root);
   delete env.GROWTH_PROFILE;
   delete env.WORKER_REMOTE_PROFILE_OUTPUT;
   for (const key of ['GOAL_TASK_ID', 'REMOTE_CHECK_PRIORITY', 'GOAL_CHECK_WAIT_FILE']) delete env[key];
@@ -2514,7 +2504,7 @@ function lockedSlots(directory: string, capacity: number): number[] {
 }
 
 function latestLedgerEntries(root: string): any[] {
-  return suite.entries(join(root, '.temp/check-ledger'));
+  return suite.entries(suite.fixtureLedger(root));
 }
 
 test('stack-free placement: the actual Web compiler invocation runs locally with memory admission and its native result', async () => {
@@ -2522,7 +2512,6 @@ test('stack-free placement: the actual Web compiler invocation runs locally with
   const old = { ...process.env };
   const hosts = writeHosts(fixture);
   const web = join(fixture.root, 'apps/web');
-  const priorLedger = process.env.REZICS_CHECK_LEDGER_DIR;
   const compilerCommand = resolveRepositoryBun(['bun', 'check', '--no-script', '-p', 'tsconfig.json'], repository);
   mkdirSync(web, { recursive: true });
   writeFileSync(join(web, 'package.json'), JSON.stringify({ name: '@fixture/web', private: true, type: 'module' }));
@@ -2533,7 +2522,7 @@ test('stack-free placement: the actual Web compiler invocation runs locally with
   writeFileSync(join(web, 'source.ts'), "export const compilerResult: string = 'checked locally';\n");
   try {
     workerEnv(fixture, hosts);
-    process.env.REZICS_CHECK_LEDGER_DIR = join(fixture.root, '.temp/check-ledger');
+    process.env.REZICS_CHECK_LEDGER_DIR = suite.fixtureLedger(fixture.root);
     const log = join(fixture.root, 'web-compiler.log');
     const status = await runWorkerCheck(compilerCommand, web, false, log);
     if (status !== 0) throw new Error(`Web compiler exited ${status}:\n${readFileSync(log, 'utf8')}`);
@@ -2542,9 +2531,7 @@ test('stack-free placement: the actual Web compiler invocation runs locally with
       { host: hostname(), terminalStatus: 'passed', exitStatus: 0 },
     ]);
   } finally {
-    restoreWorkerEnvironment(old);
-    if (priorLedger === undefined) delete process.env.REZICS_CHECK_LEDGER_DIR;
-    else process.env.REZICS_CHECK_LEDGER_DIR = priorLedger;
+    restoreWorkerEnvironment(old, 'REZICS_CHECK_LEDGER_DIR');
   }
 });
 
@@ -2813,6 +2800,7 @@ test('placement memory: actual local and remote admission waits are nonzero in t
   }
   const remoteRecords = latestLedgerEntries(remoteFixture.root);
   expect(remoteRecords).toHaveLength(1);
+  expect(remoteRecords[0]).toMatchObject({ host: 'remote', terminalStatus: 'passed', exitStatus: 0 });
   expect(remoteRecords[0].slotWaitSeconds).toBeGreaterThan(0);
   expect(remoteRecords[0].phases.command).toBe(0.5);
   expect(remoteRecords[0].commandPhases.compile).toBe(0.25);
@@ -2850,6 +2838,12 @@ test('placement memory: actual local and remote admission waits are nonzero in t
   }
   const localRecords = latestLedgerEntries(localFixture.root);
   expect(localRecords).toHaveLength(1);
+  expect(localRecords[0]).toMatchObject({
+    host: hostname(),
+    logicalCheckId: 'local-wait',
+    terminalStatus: 'passed',
+    exitStatus: 0,
+  });
   expect(localRecords[0].slotWaitSeconds).toBeGreaterThan(0);
   expect(localRecords[0].phases.command).toBeGreaterThan(0);
   expect(localRecords[0].phases.wrapperTotal).toBeGreaterThanOrEqual(localRecords[0].phases.command);
@@ -3174,9 +3168,7 @@ test('authenticated transport failure and native exits 7 and 75 each settle afte
 });
 
 function overloadFixture(): string {
-  const root = mkdtempSync(join(repository, '.temp/worker-check-overload-'));
-  dirs.push(root);
-  return root;
+  return workerDirectory('worker-check-overload-');
 }
 
 test('overload rerun: reruns only failing files once under admission, passes on success, and records the rerun', async () => {
@@ -3214,6 +3206,12 @@ test('transient response', () => {
     expect(status).toBe(0);
     const finished = JSON.parse(readFileSync(join(root, '.temp/goal/checks/results', `${id}.json`), 'utf8'));
     expect(finished.reruns).toBe(1);
+    const attempts = suite.entries().filter((entry) => entry.logicalCheckId === id);
+    expect(attempts).toHaveLength(2);
+    expect(attempts.sort((a, b) => a.rerunNumber! - b.rerunNumber!)).toMatchObject([
+      { rerunNumber: 0, terminalStatus: 'failed', exitStatus: 1 },
+      { rerunNumber: 1, terminalStatus: 'passed', exitStatus: 0 },
+    ]);
     expect(finished.physicalRunId).not.toBe(record.physicalRunId);
     const firstPhysical = readWorkerCheckHistory(id, record.physicalRunId, root);
     const rerunPhysical = readWorkerCheckHistory(id, finished.physicalRunId, root);
@@ -3291,11 +3289,7 @@ console.log('pass');`;
 });
 
 function recoveryFixture(): string {
-  const parent = join(import.meta.dir, '../.temp/worker-check-recovery-tests');
-  mkdirSync(parent, { recursive: true });
-  const root = mkdtempSync(join(parent, 'check-'));
-  dirs.push(root);
-  return root;
+  return workerDirectory('worker-check-recovery-');
 }
 
 async function untilRecorded(predicate: () => boolean): Promise<void> {
@@ -4260,46 +4254,41 @@ test('unsupported wrapper originals and untracked wrapper sources are refused be
 });
 
 test('fixed lifecycle argv preserves its original binding and cannot start through an unbound producer', async () => {
-  const { tmpdir } = await import('node:os');
   const { encodeLifecycleSpec, LIFECYCLE_CHILD } = await import('./check-lifecycle-child.ts');
-  const root = mkdtempSync(join(tmpdir(), 'rezics-worker-lifecycle-'));
-  try {
-    const fields = {
-      version: 1 as const,
-      token: randomUUID(),
-      checkId: randomUUID(),
-      goal: 'performance',
-      taskId: randomUUID(),
-      attempt: 1,
-      sourceCommit: 'a'.repeat(40),
-      sourceTree: 'b'.repeat(40),
-      cwd: root,
-    };
-    const spec = {
-      version: 1 as const,
-      checkId: fields.checkId,
-      taskId: fields.taskId,
-      attempt: fields.attempt,
-      sourceCommit: fields.sourceCommit,
-      sourceTree: fields.sourceTree,
-      nonce: 'c'.repeat(64),
-      exitCode: 7 as const,
-      lifetimeMs: 1_000,
-      runtime: { packageManager: 'bun@fixture', version: Bun.version, revision: Bun.revision },
-      childSha256: 'd'.repeat(64),
-    };
-    const binding: ControllerProofBindingV1 = {
-      ...fields,
-      argv: ['bun', LIFECYCLE_CHILD, '--probe', encodeLifecycleSpec(spec)],
-    };
-    expect(controllerProofExecutionArgv(binding)).toEqual(binding.argv);
-    expect(await needsStack(binding.argv, root)).toBe(true);
-    await expect(runWorkerCheck(binding.argv, root)).rejects.toThrow('controller-bound admission required');
-    expect(existsSync(join(root, '.temp/goal/checks/custody/remote'))).toBe(false);
-    expect(existsSync(join(root, '.temp/goal/checks/lifecycle'))).toBe(false);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+  const root = workerDirectory('rezics-worker-lifecycle-');
+  const fields = {
+    version: 1 as const,
+    token: randomUUID(),
+    checkId: randomUUID(),
+    goal: 'performance',
+    taskId: randomUUID(),
+    attempt: 1,
+    sourceCommit: 'a'.repeat(40),
+    sourceTree: 'b'.repeat(40),
+    cwd: root,
+  };
+  const spec = {
+    version: 1 as const,
+    checkId: fields.checkId,
+    taskId: fields.taskId,
+    attempt: fields.attempt,
+    sourceCommit: fields.sourceCommit,
+    sourceTree: fields.sourceTree,
+    nonce: 'c'.repeat(64),
+    exitCode: 7 as const,
+    lifetimeMs: 1_000,
+    runtime: { packageManager: 'bun@fixture', version: Bun.version, revision: Bun.revision },
+    childSha256: 'd'.repeat(64),
+  };
+  const binding: ControllerProofBindingV1 = {
+    ...fields,
+    argv: ['bun', LIFECYCLE_CHILD, '--probe', encodeLifecycleSpec(spec)],
+  };
+  expect(controllerProofExecutionArgv(binding)).toEqual(binding.argv);
+  expect(await needsStack(binding.argv, root)).toBe(true);
+  await expect(runWorkerCheck(binding.argv, root)).rejects.toThrow('controller-bound admission required');
+  expect(existsSync(join(root, '.temp/goal/checks/custody/remote'))).toBe(false);
+  expect(existsSync(join(root, '.temp/goal/checks/lifecycle'))).toBe(false);
 });
 
 test('a failed wrapper retains rejected producer bytes and manifest when the publication receipt is missing', async () => {

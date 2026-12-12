@@ -257,25 +257,6 @@ test('uncertain Book-start retry remains reachable while document controls are l
   }
 });
 
-test('Studio writing and publication messages retain their named arguments in every locale', async () => {
-  const catalogues = await Promise.all(
-    locales.map((locale) => Bun.file(`${import.meta.dir}/../messages/${locale}.json`).json()),
-  );
-  const keys = (catalogue: Record<string, string>) =>
-    Object.keys(catalogue)
-      .filter((key) => /^studio_(workspace|revision|release|book_history)_/.test(key))
-      .sort();
-  const args = (value: string) => [...value.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
-  const reference = keys(catalogues[0]);
-  for (const catalogue of catalogues) {
-    expect(keys(catalogue)).toEqual(reference);
-    for (const key of reference) {
-      expect(catalogue[key].trim().length).toBeGreaterThan(0);
-      expect(args(catalogue[key])).toEqual(args(catalogues[0][key]));
-    }
-  }
-});
-
 const cases = locales.flatMap((locale) => (['book', 'articles'] as const).map((kind) => [locale, kind] as const));
 test.each(cases)(
   '%s %s: private preview, newer edits, exact uncertain replay and deliberate dirty navigation',

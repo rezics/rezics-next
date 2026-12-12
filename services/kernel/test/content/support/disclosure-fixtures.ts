@@ -16,7 +16,6 @@ import type { Revision } from '../../../../../specs/content-disclosure-driver.ts
 
 export const AUDIENCE = 'https://content.test';
 export const PROJECTION_CONSUMER = 'disclosure_projection';
-export const BOARD_TITLE = 'Disclosure topic';
 export const TURNSTILE_HOSTNAME = 'content.test';
 export const TURNSTILE_ACTION = 'report';
 /** Suite publishes and cursor ties use this command instant. Administrative rows open here. */
@@ -216,9 +215,9 @@ export async function seedDisclosureDistractors(
     await client.query(
       `INSERT INTO content.thread
          (route, thread_id, author_account_id, board_id, title, visibility, security_revision,
-          recorded_transaction_id, first_post_id, availability, publication_place_id, publication_audience_id)
+          recorded_transaction_id, first_post_id, availability, publication_place_id, published_at)
        SELECT $1, thread_id, $2, $3, 'Unrelated disclosure', 'published', 1, transaction_id, post_id, 'available',
-               COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $3), '00000000-0000-8000-8000-000000000000'::uuid), $3
+               (SELECT realm_id FROM content.publication_policy WHERE route = $1 AND board_id = $3), transaction_timestamp()
        FROM unnest($4::uuid[], $5::uuid[], $6::uuid[]) AS row(thread_id, post_id, transaction_id)`,
       [route, authorId, distractorBoardId, threadIds, postIds, transactionIds],
     );
@@ -242,9 +241,9 @@ export async function seedDisclosureDistractors(
       [route, body, digest, distractorBoardId, threadIds, postIds, revisionIds, transactionIds],
     );
     await client.query(
-      `INSERT INTO content.board_thread
-         (route, board_id, thread_id, created_at, source_epoch, source_position, source_revision_id)
-       SELECT $1, $2, thread_id, transaction_timestamp(), 1, 1, revision_id
+      `INSERT INTO content.publication_policy_thread
+         (route, board_id, thread_id, created_at, published_at, source_epoch, source_position, source_revision_id)
+       SELECT $1, $2, thread_id, transaction_timestamp(), transaction_timestamp(), 1, 1, revision_id
        FROM unnest($3::uuid[], $4::uuid[]) AS row(thread_id, revision_id)`,
       [route, distractorBoardId, threadIds, revisionIds],
     );
@@ -272,7 +271,7 @@ export async function seedDisclosureDistractors(
     client.release();
   }
   await admin.query(
-    'ANALYZE content.board, content.board_thread, content.thread, content.post, content.revision, content.media, semantic.subject',
+    'ANALYZE content.publication_policy, content.publication_policy_thread, content.thread, content.post, content.revision, content.media, semantic.subject',
   );
 }
 

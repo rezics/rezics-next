@@ -1,19 +1,18 @@
+import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
 import type { AlbumCommand, AlbumTransport } from '../src/features/catalogue/album-profile';
 
 test('Album departure retains mounted nested drafts and native retries, then fences Leave and caller retirement', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/catalogue/album' });
   const globals: Record<string, unknown> = { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true };
   for (const key of 'navigator HTMLElement HTMLInputElement HTMLFormElement Element Node NodeFilter Document ShadowRoot DocumentFragment MutationObserver ResizeObserver'.split(
     ' ',
   ))
     globals[key] = Reflect.get(window, key);
-  for (const key of ['getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame'])
+  for (const key of ['scrollTo', 'getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame'])
     globals[key] = Reflect.get(window, key).bind(window);
   const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(globals))
@@ -87,8 +86,12 @@ test('Album departure retains mounted nested drafts and native retries, then fen
   const click = (name: string) => act(async () => user.click(within(document.body).getByRole('button', { name })));
   const type = (name: string, value: string) =>
     act(async () => user.type(within(host).getByRole('textbox', { name }), value));
+  const { chooseSelect } = await import('./select-interaction');
   const select = (name: string, value: string) =>
-    act(async () => user.selectOptions(within(host).getByRole('combobox', { name }), value));
+    chooseSelect(
+      within(host).getByRole('combobox', { name }),
+      new RegExp(value + '|' + release.properties[value]!.labels.en!, 'i'),
+    );
   const go = (to = '/away') =>
     act(async () => {
       void router.navigate({ to });

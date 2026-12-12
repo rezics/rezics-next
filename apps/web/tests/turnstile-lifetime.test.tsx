@@ -1,13 +1,10 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, type RefObject } from 'react';
 import type { VerificationConfig } from '../src/report/turnstile';
 
 // Exercise the real lazy Verification component with only the configured script and vendor API supplied by the test.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/threads/one/reading' });
 const restoreDomGlobals = installLayoutGlobals(window, {
   location: window.location,

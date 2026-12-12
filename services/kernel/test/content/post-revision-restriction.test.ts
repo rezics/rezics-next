@@ -1,3 +1,5 @@
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { standingFixture } from '../access/standing-fixture.ts';
@@ -18,7 +20,7 @@ let f: Awaited<ReturnType<typeof standingFixture>>;
 let author: Awaited<ReturnType<typeof f.context>>['actor'];
 let buyer: Awaited<ReturnType<typeof f.context>>['actor'];
 let moderator: Awaited<ReturnType<typeof f.context>>['actor'];
-const boardId = newId(0x9abc);
+let boardId: string;
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(7)]]) };
 const commandContext = () => ({
   idempotencyKey: crypto.randomUUID(),
@@ -34,13 +36,15 @@ beforeAll(async () => {
   author = (await f.context()).actor;
   buyer = (await f.context(f.principal)).actor;
   moderator = (await f.context(f.recipient)).actor;
-  await f.reader.query(
-    `INSERT INTO content.board
-       (route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-     VALUES ($1,$2,$3,'Revision policy test','published',1,$2)`,
-    [routeOf(boardId), boardId, newId(0x4321)],
+  const policyId = await readPublicationPolicy(
+    f.pool,
+    { placeId: GLOBAL_CONTEXT, kind: 'discussion' },
+    Date.now() + 10_000,
   );
-  await f.grant(author.accountId, 'thread:create', resource(boardId));
+  if (!policyId) throw new Error('Global publication policy missing');
+  boardId = policyId;
+  await f.grant(author.accountId, 'account:read', resource(author.accountId));
+  await f.grant(author.accountId, 'thread:create', resource(GLOBAL_CONTEXT));
   await f.grant(author.accountId, 'board:read', resource(boardId));
 });
 afterAll(() => f?.close());
@@ -54,7 +58,7 @@ async function post(visibility: 'published' | 'draft' = 'published') {
       body: fromPlainText('revision one'),
       licence: 'MIT',
       subjectIds: [],
-      boardId,
+      placeId: GLOBAL_CONTEXT,
       visibility,
     },
     commandContext(),
@@ -86,8 +90,8 @@ async function restrict(value: Awaited<ReturnType<typeof post>>, revisionId: str
 async function reverse(value: Awaited<ReturnType<typeof post>>, revisionId: string) {
   const decision = (
     await f.reader.query<{ decision_id: string }>(
-      `SELECT decision_id FROM content.moderation_decision
-       WHERE route=$1 AND target_kind='post' AND target_id=$2 AND revision_id=$3`,
+      `SELECT decision_id FROM content.post_revision_restriction
+       WHERE route=$1 AND post_id=$2 AND revision_id=$3 AND lifted_at IS NULL`,
       [routeOf(value.itemId), value.itemId, revisionId],
     )
   ).rows[0];
@@ -99,9 +103,11 @@ async function reverse(value: Awaited<ReturnType<typeof post>>, revisionId: stri
     'Please restore this exact revision',
     commandContext(),
   );
+  const reviewer = (await f.context(f.principal)).actor;
+  await f.grant(reviewer.accountId, 'moderation:takedown', resource(value.itemId));
   return resolveAppeal(
     { pool: f.pool, access: f.access, clock: () => new Date() },
-    moderator,
+    reviewer,
     appeal.value.id,
     { outcome: 'reverse', statement: 'The exact revision is restored' },
     commandContext(),

@@ -12,6 +12,8 @@ export const PROBLEMS = {
   invalid_signature: { status: 400, title: 'Invalid Signature', retryable: false },
   idempotency_conflict: { status: 422, title: 'Idempotency Key Reused', retryable: false },
   command_result_erased: { status: 410, title: 'Command Result Erased', retryable: false },
+  template_unavailable: { status: 410, title: 'Templates Unavailable', retryable: false },
+  template_read_only: { status: 409, title: 'Template Is Read Only', retryable: false },
   too_many_events: { status: 422, title: 'Too Many Events', retryable: false },
   unsupported_library_profile: { status: 422, title: 'Unsupported Library Profile', retryable: false },
   authentication_required: { status: 401, title: 'Authentication Required', retryable: false },

@@ -5,43 +5,43 @@ import type { Release } from '@rezics/definitions';
 import type { StatementInput } from '../src/features/catalogue/statement-editor';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 
+const { Window } = await import('happy-dom');
+const window = new Window({ url: 'https://site.test/en/catalogue/game' });
+const globals: Record<string, unknown> = { IS_REACT_ACT_ENVIRONMENT: true, window, document: window.document };
+for (const key of [
+  'navigator',
+  'HTMLElement',
+  'HTMLInputElement',
+  'HTMLTextAreaElement',
+  'HTMLButtonElement',
+  'Element',
+  'Node',
+  'Text',
+  'NodeFilter',
+  'Document',
+  'ShadowRoot',
+  'Event',
+  'KeyboardEvent',
+  'FocusEvent',
+  'MouseEvent',
+  'PointerEvent',
+  'CSS',
+  'DocumentFragment',
+  'DOMParser',
+  'MutationObserver',
+  'ResizeObserver',
+  'Range',
+  'DOMRect',
+])
+  globals[key] = Reflect.get(window, key);
+for (const key of ['getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame'])
+  globals[key] = Reflect.get(window, key).bind(window);
+const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+for (const [key, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+
+const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
 test('Game whole-fact removal preserves complete mounted drafts on Cancel and obeys stable targets and locks', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/en/catalogue/game' });
-  const globals: Record<string, unknown> = { IS_REACT_ACT_ENVIRONMENT: true, window, document: window.document };
-  for (const key of [
-    'navigator',
-    'HTMLElement',
-    'HTMLInputElement',
-    'HTMLTextAreaElement',
-    'HTMLButtonElement',
-    'Element',
-    'Node',
-    'Text',
-    'NodeFilter',
-    'Document',
-    'ShadowRoot',
-    'Event',
-    'KeyboardEvent',
-    'FocusEvent',
-    'MouseEvent',
-    'PointerEvent',
-    'CSS',
-    'DocumentFragment',
-    'DOMParser',
-    'MutationObserver',
-    'ResizeObserver',
-    'Range',
-    'DOMRect',
-  ])
-    globals[key] = Reflect.get(window, key);
-  for (const key of ['getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame'])
-    globals[key] = Reflect.get(window, key).bind(window);
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { GameInitialFacts: Fields } = await import('../src/features/catalogue/game-profile-fields');
@@ -86,24 +86,26 @@ test('Game whole-fact removal preserves complete mounted drafts on Cancel and ob
   };
   const paint = () =>
     root.render(
-      <form>
-        <input aria-label="English name" defaultValue="Game" />
-        <input aria-label="Japanese name" defaultValue="ゲーム" />
-        <GameInitialFacts
-          type={type}
-          release={release}
-          locale="en"
-          search={async () => [target]}
-          statements={rows}
-          disabled={disabled}
-          editAllowed={editAllowed}
-          change={(next) => {
-            changes++;
-            rows = next;
-            paint();
-          }}
-        />
-      </form>,
+      <PageVisitBinding>
+        <form>
+          <input aria-label="English name" defaultValue="Game" />
+          <input aria-label="Japanese name" defaultValue="ゲーム" />
+          <GameInitialFacts
+            type={type}
+            release={release}
+            locale="en"
+            search={async () => [target]}
+            statements={rows}
+            disabled={disabled}
+            editAllowed={editAllowed}
+            change={(next) => {
+              changes++;
+              rows = next;
+              paint();
+            }}
+          />
+        </form>
+      </PageVisitBinding>,
     );
   const render = () => act(async () => paint());
   const region = (key: string) =>
@@ -118,9 +120,13 @@ test('Game whole-fact removal preserves complete mounted drafts on Cancel and ob
         node,
         Object.keys(node).find((key) => key.startsWith('__reactProps'))!,
       ) as {
-        onChange: (event: { target: { value: string } }) => void;
+        onChange: (event: { target: { value: string }; currentTarget: { value: string } }) => void;
       }
     ).onChange;
+  const change = (value: string) => {
+    const input = { value };
+    return { target: input, currentTarget: input };
+  };
   const valueCallback = (name: string) => callback(within(region('complete')).getAllByRole('textbox', { name })[0]!);
   try {
     for (const selected of [
@@ -197,14 +203,14 @@ test('Game whole-fact removal preserves complete mounted drafts on Cancel and ob
     const retained = valueCallback(m.correction_url());
     rows = [complete, row('sibling', 'de')];
     await render();
-    await act(async () => retained({ target: { value: 'https://example.org/current' } }));
+    await act(async () => retained(change('https://example.org/current')));
     expect(rows[1]!.statement.value).toEqual({ type: 'value', content: 'de' });
     expect(rows[0]!.statement.references[0]!.parts[0]!.value.content).toBe('https://example.org/current');
     const stale = valueCallback(m.correction_url());
-    await act(async () => valueCallback(m.correction_value())({ target: { value: 'it' } }));
+    await act(async () => valueCallback(m.correction_value())(change('it')));
     const snapshotAfterEdit = structuredClone(rows),
       beforeEdit = changes;
-    await act(async () => stale({ target: { value: 'https://example.org/stale' } }));
+    await act(async () => stale(change('https://example.org/stale')));
     expect(rows).toEqual(snapshotAfterEdit);
     expect(changes).toBe(beforeEdit);
     for (const retire of ['replace', 'part', 'type', 'metadata', 'lock']) {
@@ -229,7 +235,7 @@ test('Game whole-fact removal preserves complete mounted drafts on Cancel and ob
       await render();
       const snapshot = structuredClone(rows),
         before = changes;
-      await act(async () => queued({ target: { value: 'https://example.org/stale' } }));
+      await act(async () => queued(change('https://example.org/stale')));
       expect(rows).toEqual(snapshot);
       expect(changes).toBe(before);
       type = 'schema:VideoGame';
@@ -237,9 +243,9 @@ test('Game whole-fact removal preserves complete mounted drafts on Cancel and ob
       editAllowed = () => admitted;
       disabled = false;
       await render();
-      await act(async () => queued({ target: { value: 'https://example.org/revived' } }));
+      await act(async () => queued(change('https://example.org/revived')));
       expect(changes).toBe(before);
-      await act(async () => valueCallback(m.correction_url())({ target: { value: 'https://example.org/fresh' } }));
+      await act(async () => valueCallback(m.correction_url())(change('https://example.org/fresh')));
       expect(changes).toBe(before + 1);
     }
     rows = [complete];
@@ -264,7 +270,7 @@ test('Game whole-fact removal preserves complete mounted drafts on Cancel and ob
     await render();
     await click(remove('empty'));
     expect(rows).toEqual([]);
-    expect(window.document.activeElement).toBe(within(host).getByRole('button', { name: m.correction_add() }));
+    expect(window.document.activeElement).toBe(within(host).getByRole('combobox'));
   } finally {
     await act(async () => root.unmount());
     await window.happyDOM.abort();

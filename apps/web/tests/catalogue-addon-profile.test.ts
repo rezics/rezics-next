@@ -114,6 +114,14 @@ test('changed fields retain independent partial results and current publication 
   language.statement.value = { type: 'value', content: 'ko' };
   const published = stageFact(current, 'schema:datePublished', null)!;
   published.statement.value = { type: 'value', content: date };
+  for (const draft of [language, published])
+    draft.statement.references = [
+      {
+        parts: [
+          { property: { id: 'schema:url' }, value: { type: 'value', content: 'https://example.org/northern-lights' } },
+        ],
+      },
+    ];
   const sealed = sealFacts(addonProfileId, read.release, [language, published]);
   const results: unknown[] = [];
   await sendFacts(sealed, fixture.props.facts(addonProfileId).propose, (_property, result) => results.push(result));

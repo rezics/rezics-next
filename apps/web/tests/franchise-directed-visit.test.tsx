@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
-import { dirname } from 'node:path';
 import { createKernelClient } from '@rezics/client';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import definitions from '../../../packages/definitions/release/rezics.json';
@@ -300,9 +299,7 @@ test('failed continuation retries its exact cursor, preserves siblings and fence
 });
 
 test('mounted VN to anime to book uses one immediate window opener, inverse meaning, exact explanation and focus return', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const browser = new Window({ url: `https://site.test/en/subjects/${id(1)}/source` });
   const restoreDomGlobals = installReactGlobals(browser, {}, { preserveWritability: true });
   const { createRoot } = await import('react-dom/client');

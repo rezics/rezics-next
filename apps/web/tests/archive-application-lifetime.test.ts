@@ -95,10 +95,7 @@ test('capture readiness follows an initial read in flight without requiring an u
 });
 
 test('installed Library composition keeps recovery sections independent and erases custody before React catches up', async () => {
-  const { dirname } = await import('node:path');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const { act, createElement, Fragment } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { QueryClientProvider } = await import('@tanstack/react-query');

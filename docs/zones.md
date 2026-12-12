@@ -446,6 +446,17 @@ owner's rows are mutated. Error paths leave no new revision, receipt or event.
 
 ## Public directory
 
+Discover links to separate Zones and Realms homes at `/zones` and `/realms/directory`. Each shows the
+first few entries from its own public window in the [featured carousel](../apps/web/src/discovery/featured-carousel.tsx).
+The remaining cards follow in disclosure order. One entry needs no slide controls. An empty window
+uses the native empty or continuation state. The homes keep their existing public visibility checks,
+including for signed-in readers. The carousel neither reorders the results nor implies a ranking.
+
+**All Zones** and **All Realms** open the full catalogue at `?view=all` on the same home. A Zone language
+or cursor and a Realm ranking also open the catalogue. Discover returns to the unfiltered home.
+Direct visits retain these choices when redirected to the configured Zone identity. Only native listing
+criteria reach each API. [Realm browsing](../apps/web/src/community/realm-discovery/README.md#public-directory)
+
 `GET /v1/zones/directory?limit=&cursor=&primaryLanguage=` supplies the public `/zones` Web index. It applies the
 anonymous `zone:read` decision, requires current public visibility and a readable name, and lists
 Zones whose current home document can be opened without a source read. Deleted, unlisted, private
@@ -588,9 +599,9 @@ in the configured guest sidebar and in an account's native Zone follows in the s
 Existing public directory URLs lead to the configured public Zone and keep their listing cursor or sort.
 Catalogue Zones use ordinary authored Zone pages and their admitted sources.
 
-The localized REZICS link leaves a Zone. The directory link opens the public directory and is omitted
-on the directory itself. The Zone name opens home only when that route is disclosed. Nested routes
-show links to disclosed parents. The same destinations remain available in the script-free menu.
+Platform navigation provides Home and discovery. The [Zone hero](../apps/web/src/shell/README.md#zone-navigation)
+contains the local title, menu and admitted Zone actions. The name links home only when that route is disclosed.
+Nested routes show links to disclosed parents. The same destinations remain available in the script-free menu.
 An admitted document with no blocks has its own empty state. Missing, denied and unavailable reads
 never borrow an earlier document, its navigation or its empty state. Published list choices and
 classification refinements are ordinary links for the current native read. Changing a choice drops

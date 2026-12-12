@@ -44,7 +44,7 @@ export type CustodyExecution = Readonly<{
     ownRows: readonly Readonly<{
         original: string;
         terminal: string;
-        metadataKind?: 'collection' | 'review' | 'realm';
+        metadataKind?: 'collection' | 'review' | 'realm' | 'template';
     }>[];
 }>;
 /** Durable bounded lease: the producer must release in finally, including failed native work. */

@@ -132,9 +132,9 @@ export function storybookLaunchPlan(
   };
 }
 
-/** Both Web modes prepare in disposable Bun processes; the live plugin still validates its own cache in Vite. */
-export function webServeNeedsGeneratedMessages(kind: LaunchPlan['kind']): boolean {
-  return kind === 'vite' || kind === 'app' || kind === 'catalogue-build';
+export function webMessagePreparation(kind: LaunchPlan['kind'], env: NodeJS.ProcessEnv) {
+  if (kind === 'app' || kind === 'catalogue-build') return prepareLiveMessages;
+  if (kind === 'vite' && !releaseWebOutput(env)) return ensureMessagesReady;
 }
 
 /** Leave room for workerd and the native stack instead of sizing V8 from the whole host. */
@@ -238,15 +238,13 @@ if (import.meta.main) {
     }
 
     let generated = 0;
-    if (webServeNeedsGeneratedMessages(plan.kind) && (plan.kind !== 'vite' || !releaseWebOutput(startupEnv))) {
+    const prepare = webMessagePreparation(plan.kind, startupEnv);
+    if (prepare) {
       const startedAt = performance.now();
       if (buildOnly || (plan.kind === 'vite' && startupEnv.NATIVE_WEB_BUNDLED_CLIENT === '1'))
         bundledWebStage('prepare-messages');
       webStartupLog('messages-preparation-start', {}, startupEnv);
-      generated =
-        plan.kind === 'app' || buildOnly
-          ? await prepareLiveMessages(webRoot, startupEnv, { signal: interruptions.signal, traceId })
-          : await ensureMessagesReady(webRoot, startupEnv, { signal: interruptions.signal, traceId });
+      generated = await prepare(webRoot, startupEnv, { signal: interruptions.signal, traceId });
       webStartupLog(
         'messages-preparation-complete',
         { exit: generated, elapsedMs: Math.round(performance.now() - startedAt) },

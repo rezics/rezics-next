@@ -26,12 +26,12 @@ test('my collections and following stay within their bound as list size grows', 
           if (pageKind === 'unfollow') {
             expect(request.method).toBe('DELETE');
             expect(url.pathname).toBe('/v1/follows/subject-to-unfollow');
-            expect(request.headers.get('idempotency-key')).toBe('123e4567-e89b-42d3-a456-426614174000');
+            expect(request.headers.get('idempotency-key')).toBe(JSON.stringify('123e4567-e89b-42d3-a456-426614174000'));
             return Response.json({ follow: { targetId: 'subject-to-unfollow', state: 'unfollowed' } });
           }
           expect(request.method).toBe('GET');
           expect(url.searchParams.get('view')).toBe('FULL');
-          expect(url.searchParams.get('limit')).toBe('100');
+          expect(url.searchParams.get('limit')).toBe(pageKind === 'following' ? '20' : '100');
           expect(url.searchParams.get('cursor')).toBeNull();
           if (url.pathname === '/v1/collections') {
             expect(url.searchParams.get('curatorAccountId')).toBe('alice');
@@ -53,7 +53,7 @@ test('my collections and following stay within their bound as list size grows', 
           }
           if (url.pathname === '/v1/follows')
             return Response.json({
-              follows: Array.from({ length: size }, (_, index) => ({
+              follows: Array.from({ length: Math.min(size, 20) }, (_, index) => ({
                 targetId: `subject-${index}`,
                 targetType: 'subject',
                 state: 'following',
@@ -103,7 +103,7 @@ test('my collections and following stay within their bound as list size grows', 
       } else if (pageKind === 'following') {
         const page = await loadMineFollowingPage(client, request, env, {});
         expect(page.signedIn).toBe(true);
-        expect(page.follows).toHaveLength(size);
+        expect(page.follows).toHaveLength(Math.min(size, 20));
       } else {
         expect(
           await unfollowFollow(client, request, env, {

@@ -1,6 +1,5 @@
 import { expect, mock } from 'bun:test';
 import { useState } from 'react';
-import { dirname } from 'node:path';
 import * as start from '../.storybook/react-start';
 import { knowledgeSubjectId } from '../src/stories/content/knowledge/knowledge-document-fixtures';
 import type {
@@ -30,9 +29,7 @@ export const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
   compare: 'available',
 };
 export async function harness(editors = 1, contextualNavigation = false) {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/knowledge/new', width: 390, height: 844 });
   const globals = {
     window,

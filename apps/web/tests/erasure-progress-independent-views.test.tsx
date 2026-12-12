@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ErasureProgressView } from '../src/accounts/erasure-progress/view';
 import type { Page } from '../src/accounts/erasure-progress/data';
@@ -20,9 +19,7 @@ const ready: Page = {
 };
 
 test('each progress navigation, retry and accessible reference belongs to its own view', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window();
   try {
     window.document.body.innerHTML = renderToStaticMarkup(

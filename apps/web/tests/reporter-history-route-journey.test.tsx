@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import * as start from '../.storybook/react-start';
 import type { ReporterHistoryRead } from '../src/moderation/reporter-history/journey';
 import type { ReporterHistoryQuery } from '../src/moderation/reporter-history/model';
@@ -9,9 +8,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 
 test('served operands, exact own status and recovery form one fresh private route journey', async () => {
   const window = new Window({ url: 'https://site.test/moderation/reports' });

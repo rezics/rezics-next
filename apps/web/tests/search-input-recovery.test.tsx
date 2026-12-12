@@ -150,10 +150,7 @@ test('correcting or removing one invalid input keeps other selections and resets
 });
 
 test('the text editor retains Unicode input, selects only after failed Apply, and deliberately reapplies every choice', async () => {
-  const { dirname } = await import('node:path');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/ja/search' });
   for (const [key, value] of Object.entries({
     window,

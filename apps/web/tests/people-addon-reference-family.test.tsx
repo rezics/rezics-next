@@ -16,7 +16,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('People credit and Addon base references share installed parts without changing reads, controls or disclosure lifetimes', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en/catalogue/people' });
   const extraReads: string[] = [];
   const restoreDomGlobals = installDomGlobals({
@@ -460,7 +460,6 @@ test('People credit and Addon base references share installed parts without chan
       await waitFor(() => expect(readingText()).toContain(m.correction_unavailable()));
       expect(host.innerHTML).not.toContain(personTitle);
       expect(host.querySelector('form')).toBeNull();
-
     }
     {
       const addon = addonProfileFixture();

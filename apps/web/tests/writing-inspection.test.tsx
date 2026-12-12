@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useReducer } from 'react';
 import {
   documentText,
@@ -226,9 +225,7 @@ test('inspection measures on demand, reuses the exact revision and retires callb
 });
 
 test('connected new-thread, reply and inline edit inspect exact unsent writing, repair focus and retain original deliberate command', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/compose', width: 390, height: 844 });
   const restoreDomGlobals = installReactGlobals(window, {
     HTMLFormElement: window.HTMLFormElement,

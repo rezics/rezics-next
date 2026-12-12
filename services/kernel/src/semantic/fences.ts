@@ -290,7 +290,9 @@ export async function withoutFencedEntries<T extends ProvenanceRow>(
       id: entry.candidate_id,
       source: sources.get(`${entry.subject_id}\n${entry.candidate_id}`) ?? null,
     })),
-    provenanceBytes !== undefined,
+    // The bounded index writer owns one snapshot. Prove every active home
+    // and fence together, even when there is no takedown row for the key.
+    provenanceBytes !== undefined ? 'in-fence-read' : false,
   );
   return entries.filter((entry) => !gone.has(entry.candidate_id));
 }

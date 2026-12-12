@@ -6,6 +6,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import type { FollowActionPresentation } from '../library/follow-control';
 import { m } from '../paraglide/messages.js';
+import { useTemplateMode } from '../templates/api';
 import { AccountActionDialog } from '../session/account-action-dialog';
 import type { NativeRealmHomeObservation } from './realm-home-native';
 import type { CommunityVisitApplication } from './contract/visit';
@@ -35,6 +36,7 @@ export function RealmHomeActions({
   discussion?: { observation: NativeRealmHomeObservation; current: () => boolean } | null;
   discussionWatch?: ReactNode;
 }) {
+  const templateMode = useTemplateMode();
   const [accountOpen, setAccountOpen] = useState(false);
   const more = useRef<HTMLDivElement>(null);
 
@@ -86,13 +88,32 @@ export function RealmHomeActions({
   function controls({ following, entry }: FollowActionPresentation) {
     const followEntry = !following && entry ? { ...entry, icon: <UserPlusIcon /> } : null;
     return (
-      <div className="flex min-w-0 flex-wrap items-center gap-2" data-slot="community-home-actions">
+      <div className="flex min-w-0 flex-wrap items-center justify-end gap-2" data-slot="community-home-actions">
         {startDiscussion()}
+        {templateMode !== 'off' ? (
+          <Link
+            to="/templates"
+            search={{ scope: 'realm', realmId: targetId }}
+            preload={false}
+            className={buttonVariants({
+              variant: 'ghost',
+              className: 'h-auto min-h-10 max-w-full whitespace-normal pointer-coarse:min-h-11',
+            })}
+          >
+            {m.tpl_gallery_title()}
+          </Link>
+        ) : null}
         {following ? (
           <RealmFollowNotifications locale={locale} entry={entry} discussionWatch={discussionWatch} />
         ) : null}
         {membership}
-        <div ref={more}>{moreActions(followEntry)}</div>
+        {/* Leave copy and report feedback in flow when the trigger stays beside the title. */}
+        <div
+          ref={more}
+          className="contents [&_[data-slot=content-action-trigger]]:absolute [&_[data-slot=content-action-trigger]]:end-0 [&_[data-slot=content-action-trigger]]:top-0"
+        >
+          {moreActions(followEntry)}
+        </div>
       </div>
     );
   }

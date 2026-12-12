@@ -43,16 +43,17 @@ async function page(path: string, persona: Persona = 'author') {
   return response.json();
 }
 async function fixture() {
-  const board = await driver.board();
-  const thread = await driver.publish({ board, body: 'Opening manuscript' });
-  const post = await driver.publish({ board, thread, body: 'Original chapter manuscript' });
-  return { board, thread, post, path: `/v1/posts/${post.id}/revision-headers` };
+  const place = await driver.place();
+  const thread = await driver.publish({ place, body: 'Opening manuscript' });
+  const post = await driver.publish({ place, thread, body: 'Original chapter manuscript' });
+  return { place, thread, post, path: `/v1/posts/${post.id}/revision-headers` };
 }
 
 test('author lists 20/21 exact headers with no body probes and fetches the old body separately', async () => {
   const { thread, post, path } = await fixture();
   const revisions = [post.revision];
-  for (let i = 1; i <= 20; i++) revisions.push(await driver.edit(post, `Later manuscript ${i}`));
+  for (let i = 1; i <= 20; i++)
+    revisions.push(await driver.edit({ ...post, revision: revisions.at(-1)! }, `Later manuscript ${i}`));
   const before = await driver.inspectCommandCopies(post);
   const sql = spyOn(Client.prototype, 'query');
   const selected = spyOn(revisionPages, 'pageRevisionCandidates');
@@ -125,18 +126,20 @@ test('author lists 20/21 exact headers with no body probes and fetches the old b
 });
 
 test('native disclosure applies to other viewers and an author needs container Access', async () => {
-  const { board, post, path } = await fixture();
+  const { place, post, path } = await fixture();
   const author = await page(path);
   for (const persona of ['anonymous', 'other'] as const) expect(await page(path, persona)).toEqual(author);
-  await driver.protect(board);
-  await driver.revokeCreatorReadAuthority(board);
+  await driver.setPlaceRead('author', place, 'grant');
+  await driver.protectPlace(place);
+  expect((await page(path)).revisions[0].revisionId).toBe(post.revision.id);
+  await driver.setPlaceRead('author', place, 'revoke');
   for (const persona of ['anonymous', 'author', 'other'] as const) {
     const response = await read(path, persona);
     expect(response.status).toBe(404);
     expect(response.headers.get(SESSION_HEADER)).toBeNull();
     expect(await response.text()).not.toContain(post.revision.id);
   }
-  await driver.grantRead('author', board);
+  await driver.setPlaceRead('author', place, 'grant');
   expect((await page(path)).revisions[0].revisionId).toBe(post.revision.id);
 });
 
@@ -185,9 +188,9 @@ test('erased history consumes its raw slot and cursors isolate projection, viewe
   for (const limit of [0, 101, 1.5]) expect((await read(`${path}?limit=${limit}`)).status).toBe(400);
 });
 
-test('head, Board, authority and epoch changes withhold the complete page and session, including empty selection', async () => {
-  for (const change of ['head', 'board', 'authority', 'epoch'] as const) {
-    const { board, post, path } = await fixture();
+test('head, Realm, authority and epoch changes withhold the complete page and session, including empty selection', async () => {
+  for (const change of ['head', 'place', 'authority', 'epoch'] as const) {
+    const { place, post, path } = await fixture();
     if (change === 'authority') await driver.protect(post);
     const original = await system.database.pool.query<{ epoch: number }>(
       'SELECT epoch FROM core.partition WHERE partition_no=$1',
@@ -197,13 +200,13 @@ test('head, Board, authority and epoch changes withhold the complete page and se
     const observation = spyOn(revisionPages, 'pageRevisionCandidates').mockImplementationOnce(async (...args) => {
       const selected = await select(...args);
       if (change === 'head') await driver.edit(post, 'Changed after initial observation');
-      if (change === 'board') await driver.protect(board);
+      if (change === 'place') await driver.protectPlace(place);
       if (change === 'authority') await driver.revokeCreatorReadAuthority(post);
       if (change === 'epoch')
         await system.database.pool.query('UPDATE core.partition SET epoch=epoch+1 WHERE partition_no=$1', [
           post.partition,
         ]);
-      return change === 'board' || change === 'epoch' ? { candidates: [], nextKey: null } : selected;
+      return change === 'place' || change === 'epoch' ? { candidates: [], nextKey: null } : selected;
     });
     try {
       const response = await read(path);

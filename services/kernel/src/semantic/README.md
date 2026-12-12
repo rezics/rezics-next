@@ -1311,7 +1311,10 @@ together. The existing maintenance queue revisits one pending scope per selected
 cursors so an unavailable scope does not prevent another scope's repair. Each scheduled turn opens the existing
 Source maintenance frame for that scope's native association and seal revalidation. Its Library plan and page
 keep their separate declared step allowance. Public structural capture is owned by `identity-scoped-public-source.ts`;
-the opaque handle only locates its committed native records.
+the opaque handle only locates its committed native records. Commands that open, export, advance or complete
+the capture emit only the capture ID, version and phase. Replaying a committed page is read-only. The public
+Source locator checks the current home and native commit without acquiring the Library output adapter.
+An actual Library output still requires that adapter and its own budget.
 
 Library completion pages the original `library/identity-scope-effects.ts` native expected selections, one
 bounded page per step. Caller `records`/`receiving` arrays are optional lookup hints. Each selected committed
@@ -1423,6 +1426,12 @@ EVERY planned home against delayed/uncertain acquire; job-home CAS selects admit
 follows strictly ordered waits, not leases or try/unwind timing. See the contract for costs and required schedules.
 
 ### Library canonical publication participant
+
+The [seeded reviewed Person journey](../../test/semantic/journey-identity-merge-seeded-journey.test.ts)
+currently reaches committed mapping and Search acknowledgments. The installed Library participant refuses
+the unresolved owner handoff. Personal originals remain intact. A public redirect and survivor read can
+already succeed, while the authorized operation remains pending and other callers lack the result.
+Successful publication still requires the [Library effects seal](../../../../docs/library-and-collections.md#native-foreign-listing-delivery).
 
 The SAME version-1 `library-private-follow-counts` identity participant covers ALL six member/entry/label/session/
 copy/output canonical drivers, directory/candidates/support, first apply, follows/totals, OLD withdrawal/NEW add,
@@ -2309,33 +2318,6 @@ Decision: merge journeys retain the initial 202 and pending poll, then use the m
 - Touches: the back link, account-node redirect, survivor membership, and the per-filter inbound link rows recorded as moved from the account node.
 - Bound: Rows O(links moved from the node), independent of the survivor's in-degree; reversal processes the recorded links in pages and never scans the survivor's links.
 - Growth check: `test/semantic/agent-verification-reversal.test.ts`: `verification reversal growth stays flat across survivor in-degree` with scales `[64, 512, 4096]`.
-
-### Concept scheme reference
-
-`readConceptSchemeReference(pool, options)` proves the exact known Concept's current effective Global
-`skos:inScheme` membership, native type, readable identity and the foreign scheme's readable identity. It takes
-the unchanged live command `nativeT`, native actor/Access and both already prepared read evidences. Its fixed
-`deadline` must not exceed either evidence ceiling; Content also includes request, creation, participation and
-Realm-read ceilings. It returns an attempt-local boolean, throws `SubjectRedirectError` for a redirected identity,
-and refuses incomplete or changed observations with native unavailability. It never follows a survivor.
-
-- Touches: source subject/type/security and identity index points; the existing compact slot resolver or latest
-  Global adoption and exact selected candidate keys; selected revision provenance and retraction points; hidden
-  candidate/disclosure points; the target scheme's native Access/type/identity points; and exact imported facts
-  tuple fences using the server route key. Source, target and fence homes are released separately and their native
-  versions are read again before success. Rejected display samples, labels, related fields and link checkpoints
-  do not participate. An imported membership without the server key fails closed.
-- Bound: constant rows and statements for the admitted slot of at most 32 facts/selections; logarithmic index
-  blocks in catalogue, revision, adoption, candidate and tuple history, plus existing native Access bounds. The
-  compact fact key admits at most 32 facts before expansion, with no truncating query limit. `skos:inScheme`
-  uses its property slot, so complete absence needs no degree scan or new maintained index. Readability and
-  membership are observations for this command only and never grant board creation rights.
-- Growth check: `test/semantic/growth-concept-scheme-reference.test.ts`, real native Realm board caller captures
-  at `[64,512,4096]` for compact, expanded imported and complete mismatched membership. Independent axes grow
-  unrelated catalogue/provenance/fences and the known Concept's unselected candidate history and irrelevant properties/relations.
-  The shared harness counts native Access, source, target, identity, fences and Realm work, examined/removed rows,
-  blocks, statements, connections and bytes. Native refusal and projection-lag creation are covered by
-  `test/content/realm-board-create-native.test.ts`.
 
 ### Search current relation extraction
 

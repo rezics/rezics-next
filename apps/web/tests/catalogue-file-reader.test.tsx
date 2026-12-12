@@ -5,7 +5,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from '@tanstack/react-router';
 import { planReads, platformRegistry } from '@rezics/composition';
 import { act, createElement, type ReactNode } from 'react';
-import { createRequire } from 'node:module';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
 import type { SubjectRead } from '@rezics/client';
@@ -35,8 +34,7 @@ const { CatalogueFileReader } = await import('../src/features/catalogue/catalogu
 async function mounted(
   run: (context: { host: HTMLElement; window: Window; render: (element: ReactNode) => Promise<void> }) => Promise<void>,
 ) {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/catalogue-file' });
   const restoreDomGlobals = installReactGlobals(window, {
     MutationObserver: window.MutationObserver,

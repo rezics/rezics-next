@@ -1,15 +1,12 @@
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { MangaCommand, MangaTransport } from '../src/features/catalogue/manga-profile';
 import type { CreateResult } from '../src/features/catalogue/create-subject';
 
 test('Manga departure retains hidden and nested drafts, exact recovery, and fences retired callers', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/manga' });
   const globals: Record<string, unknown> = {
     window,

@@ -258,8 +258,7 @@ const hierarchyData: import('../src/features/pages/subject-ratings').Ratings = {
 };
 
 async function ratingDocument(html: string) {
-  const { createRequire } = await import('node:module');
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window();
   window.document.body.innerHTML = html;
   return window;

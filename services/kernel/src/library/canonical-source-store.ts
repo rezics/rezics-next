@@ -924,7 +924,12 @@ export async function repairCanonicalSourceStep(
         input.collectionId,
         row.generation,
       ]);
-      if (!locked || locked.identity_held || locked.version !== row.version || locked.state !== 'working') return null;
+      if (!locked || locked.identity_held || locked.state === 'abandoned' || !same(locked.basis, input.basis))
+        return null;
+      // A sibling can commit the same page between our raw read and this lock.
+      // Resume its durable checkpoint without writing our older page or publishing it twice.
+      if (BigInt(locked.version) > BigInt(row.version)) return { advanced: false, repair: repair(locked) };
+      if (locked.version !== row.version || locked.state !== 'working') return null;
       for (const item of page.rows) {
         const mapping = mappings[originals.indexOf(item.key.storedSubjectId)];
         if (!mapping || mapping.state !== 'mapped') throw new ProblemError('dependency_unavailable');
@@ -965,16 +970,15 @@ export async function repairCanonicalSourceStep(
         workflowId: `${CANONICAL_SOURCE_WORKFLOW}:${input.collectionId}:${row.generation}:${BigInt(row.version) + 1n}`,
         input: { accounts: [observed.metadata.curatorAccountId!], collectionId: input.collectionId },
       });
-      return repair(next);
+      return { advanced: true, repair: repair(next) };
     });
-    return result
-      ? {
-          state: result.sourceExhausted ? 'complete' : 'working',
-          repair: result,
-          examined,
-          work: work(l, canonicalSourceRawSplit(examined)),
-        }
-      : notReady(l, 'stale');
+    if (!result) return notReady(l, 'stale');
+    return {
+      state: result.advanced && result.repair.sourceExhausted ? 'complete' : 'working',
+      repair: result.repair,
+      examined: result.advanced ? examined : [],
+      work: work(l, canonicalSourceRawSplit(examined)),
+    };
   } catch (error) {
     if (error instanceof Error) Object.defineProperty(error, 'work', { get: () => l.receipt(), configurable: true });
     throw error;

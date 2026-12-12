@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement as h } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { relationFixture, relationActor, relationProperty } from '../src/kernel/fake/catalogue-relations';
@@ -59,9 +58,7 @@ mock.module('../src/features/catalogue/relation-editor-actions', () => ({
 
 // A real mounted card/inspector/editor; native transport responses are controlled fixtures.
 test('inspect original credit, retain authorized draft and citations, retry metadata and return to the same row', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en' });
   const restoreDomGlobals = installReactGlobals(window, {
     HTMLInputElement: window.HTMLInputElement,

@@ -85,7 +85,8 @@ export async function createCollectionRulesFixture(additionalScopes: readonly st
       return (await response.json()).libraryEntry;
     }
     async function page(collectionId: string) {
-      // A finite fixture must complete through the actual default preparation worker, if preparation is needed.
+      // Prepare the native source before checking useful membership through the public read.
+      await base.prepareSource(collectionId);
       await base.runtime.startWorker();
       for (let attempt = 0; attempt < 100; attempt++) {
         const response = await send('GET', `/v1/collections/${collectionId}/members`);

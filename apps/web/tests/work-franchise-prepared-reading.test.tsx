@@ -130,10 +130,7 @@ test.each([
   [true, 'browse'],
   [true, 'evidence'],
 ] as const)('Work finite=%s retains prepared %s return and retires later replacements', async (finite, focus) => {
-  const { dirname } = await import('node:path');
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/' });
   const requests = mock(async () => new Response(null, { status: 503 }));
   const restoreDomGlobals = installReactGlobals(window, {

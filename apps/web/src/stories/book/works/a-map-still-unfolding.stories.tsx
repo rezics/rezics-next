@@ -5,7 +5,8 @@ import { m } from '../../../paraglide/messages.js';
 import { BookStory, atView } from '../../support/book-showcase-story';
 
 const meta = {
-  title: 'Book/Works/A Map Still Unfolding',
+  title: 'Book/Works/Missing Metadata',
+  id: 'book-works-a-map-still-unfolding',
   parameters: { layout: 'fullscreen' },
 } satisfies Meta;
 export default meta;
@@ -13,7 +14,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Home: Story = {
   parameters: { __id: 'pages-library-books--sparse-data' },
-  render: () => <BookStory state="sparse" member={false} />,
+  render: () => <BookStory state="sparse" />,
   play: async (context) => {
     await atView(context, 'overview');
     const canvas = within(context.canvasElement);
@@ -24,7 +25,7 @@ export const Home: Story = {
 };
 
 export const ShortSynopsis: Story = {
-  name: 'Short synopsis and one author',
+  name: 'Guest · Short synopsis and one author',
   render: () => <BookStory state="short" member={false} />,
   play: async (context) => {
     await atView(context, 'overview');

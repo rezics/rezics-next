@@ -381,6 +381,7 @@ test('an unready owner producer is readiness, not an empty successful collection
           collection: { readiness: 'unavailable' },
           review: { readiness: 'unavailable' },
           realm: { readiness: 'unavailable' },
+          template: { readiness: 'unavailable' },
         },
       }),
       [

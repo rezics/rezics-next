@@ -39,6 +39,7 @@ const UNAVAILABLE_OWNER_ADAPTERS: DiscoveryOwnerAdapterSlots = Object.freeze({
   collection: Object.freeze({ readiness: 'unavailable' }),
   review: Object.freeze({ readiness: 'unavailable' }),
   realm: Object.freeze({ readiness: 'unavailable' }),
+  template: Object.freeze({ readiness: 'unavailable' }),
 });
 
 // Native registrations share a domain array for every kind in each owner class.
@@ -69,7 +70,7 @@ export function createDiscoveryRegistry(options: DiscoveryRegistryOptions): Disc
   const byKind = new Map<string, DiscoveryRegistration>();
   const ownerByKind = new Map<DiscoveryOwnerKind, DiscoveryOwnerRegistration>();
   for (const [kind, type] of types) {
-    if (kind === 'account' || kind === 'collection' || kind === 'review' || kind === 'realm')
+    if (kind === 'account' || kind === 'collection' || kind === 'review' || kind === 'realm' || kind === 'template')
       throw new TypeError(`The ${kind} kind is reserved for its discovery owner`);
     byKind.set(
       kind,
@@ -134,6 +135,7 @@ export function createDiscoveryRegistry(options: DiscoveryRegistryOptions): Disc
     collection: ownerAdapter('collection', 'commerce', supplied.collection),
     review: ownerAdapter('review', 'content', supplied.review),
     realm: ownerAdapter('realm', 'content', supplied.realm),
+    template: ownerAdapter('template', 'content', supplied.template),
   });
 
   byKind.set(
@@ -195,9 +197,7 @@ export function createDiscoveryRegistry(options: DiscoveryRegistryOptions): Disc
         throw new RangeError('Discovery key has an invalid or foreign route');
       return entry.kind === 'collection'
         ? { owner: 'commerce', kind: 'collection', route, id: value.id }
-        : entry.kind === 'review'
-          ? { owner: 'content', kind: 'review', route, id: value.id }
-          : { owner: 'content', kind: 'realm', route, id: value.id };
+        : { owner: 'content', kind: entry.kind, route, id: value.id };
     },
   });
   nativeDomainGroups.set(registry, [
@@ -217,7 +217,7 @@ export function discoveryKindDirectory(
   const values = registry.entries.map((entry) => ({ kind: entry.kind, metadata: entry.metadata }));
   const adapters = registry.ownerAdapters;
   if (adapters) {
-    for (const kind of ['collection', 'review', 'realm'] as const) {
+    for (const kind of ['collection', 'review', 'realm', 'template'] as const) {
       const slot = adapters[kind];
       if (slot?.readiness === 'ready') values.push({ kind, metadata: slot.adapter.metadata });
     }

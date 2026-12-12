@@ -1,5 +1,4 @@
 import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, useState, type ComponentProps } from 'react';
 import { renderToString } from 'react-dom/server';
 import type {
@@ -7,19 +6,17 @@ import type {
   SubjectLibraryMutationResponse,
   SubjectSlotCollectionsResult,
 } from '../src/library/subject-slot';
-import type { SubjectLabelMutationResult, searchSubjectLabels } from '../src/library/subject-labels';
+import type { SubjectLabelMutationResult, searchSubjectLabels } from '../src/library/subject-labels.ts';
 import type { SessionEnv } from '../src/session/client';
 import * as start from '../.storybook/react-start';
 
-// UNRUN: use the installed mounted DOM fixture and real owner/session/query composition, as in the
-// existing current-viewer tests. Deferred BFF boundaries are not native, browser or visual proof.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+// Mounted DOM and session composition with deferred BFF responses.
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/subjects/subject/reader', width: 1280, height: 900 });
 const globals = {
   window,
   document: window.document,
+  scrollTo: window.scrollTo.bind(window),
   navigator: window.navigator,
   HTMLElement: window.HTMLElement,
   HTMLInputElement: window.HTMLInputElement,
@@ -33,7 +30,6 @@ const globals = {
   getComputedStyle: window.getComputedStyle.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  scrollTo: () => {},
   IS_REACT_ACT_ENVIRONMENT: true,
 };
 const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -91,11 +87,22 @@ mock.module('@rezics/ui/undo-toast', () => ({
   undoToast: (_message: string, callback: () => void) => undos.push(callback),
 }));
 const { createRoot } = await import('react-dom/client');
-const { QueryClient, QueryClientProvider, notifyManager } = await import('@tanstack/react-query');
+const { QueryClient, notifyManager } = await import('@tanstack/react-query');
+const { LibraryQueryProvider } = await import('./helpers/library-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
 const { SubjectLibrarySlot } = await import('../src/library/subject-slot-view');
 const { SubjectLibraryLeaf } = await import('../src/features/pages/subject-library-leaf');
 const queries = await import('../src/features/pages/subject-queries');
+const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+let stopExposure: () => void;
+function admit(groups: readonly string[]) {
+  const current = viewerExposureLifetime(client).getSnapshot();
+  if (current.state !== 'signed-in') throw new Error('Missing Subject viewer');
+  client.setQueryData(viewerExposureQuery(current.observation).queryKey, {
+    subject: current.observation.subject,
+    admitted: groups,
+  });
+}
 const { useSession } = await import('../src/session/query');
 const { m } = await import('../src/paraglide/messages.js');
 const { deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
@@ -103,7 +110,7 @@ const { subjectHref } = await import('../src/subject/subject-href');
 const { duringPublicCacheRender } = await import('../src/security/page-cache');
 const { loadSubjectLabelDocument, loadSubjectLibrarySlot, loadSubjectLibraryCollections } =
   await import('../src/library/subject-slot');
-const { searchSubjectLabels: realSearch } = await import('../src/library/subject-labels');
+const { searchSubjectLabels: realSearch } = await import('../src/library/subject-labels.ts');
 const { createKernelClient } = await import('@rezics/client');
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const subject = { id: id(1), type: 'schema:Book', label: 'Reader' };
@@ -113,6 +120,7 @@ const admitted = [
   'personal_library',
   'collections',
   'library_entry.restore',
+  'library_entry.delete',
   'library_label.assignment_list',
   'library_label.list',
   'library_label.create',
@@ -190,9 +198,9 @@ async function paint(data = props.data) {
   props = { ...props, data };
   await act(async () => {
     root.render(
-      <QueryClientProvider client={client}>
+      <LibraryQueryProvider client={client}>
         <RouterProvider router={router} />
-      </QueryClientProvider>,
+      </LibraryQueryProvider>,
     );
     renderProps?.(props);
     await tick();
@@ -201,19 +209,29 @@ async function paint(data = props.data) {
 async function observe(owner: string, data?: SubjectLibrarySlotData) {
   await act(async () => {
     client.setQueryData(['session'], viewer(owner));
+    admit(admitted);
     await tick();
   });
   if (data) await paint(data);
 }
 function button(text: string) {
   const node = [...window.document.querySelectorAll('button')].find((node) => node.textContent?.trim() === text);
-  expect(node).toBeDefined();
+  expect(node, text).toBeDefined();
   return node as unknown as HTMLButtonElement;
 }
 async function click(text: string) {
   await act(async () => {
     button(text).click();
   });
+}
+async function confirmRemoval() {
+  await click(m.library_subject_remove());
+  const review = host.querySelector('[data-entry-removal-review]')!;
+  const confirm = [...review.querySelectorAll('button')].find(
+    (button) => button.textContent?.trim() === m.library_subject_remove(),
+  );
+  expect(confirm).toBeDefined();
+  await act(async () => confirm!.click());
 }
 async function submit(selector: string) {
   await act(async () => {
@@ -261,7 +279,8 @@ beforeEach(async () => {
   leaf = false;
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['session'], viewer());
-  client.setQueryData(['exposure', 'viewer'], admitted);
+  stopExposure = viewerExposureLifetime(client).subscribe(() => {});
+  admit(admitted);
   client.setQueryData(['exposure', 'anonymous'], ['collections', 'personal_library']);
   notifyManager.setScheduler((callback) => callback());
   router = createRouter({
@@ -277,6 +296,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await act(async () => root.unmount());
+  stopExposure();
   client.clear();
   mock.restore();
 });
@@ -334,9 +354,9 @@ test('the private document renders admitted native label forms and retires them 
   const documentClient = new QueryClient();
   const html = () =>
     renderToString(
-      <QueryClientProvider client={documentClient}>
+      <LibraryQueryProvider client={documentClient}>
         <RouterProvider router={router} />
-      </QueryClientProvider>,
+      </LibraryQueryProvider>,
     );
   const ownerDocument = await read('a');
   props = { ...props, documentLabels: ownerDocument };
@@ -464,9 +484,10 @@ test('Actual same-read provenance, including empty results, is required by the m
 
 test('Current B can write before A entry, prefix, collection picker and unassign finish; late A results cannot change B, invalidate it or create Undo', async () => {
   await paint();
-  await click(m.library_subject_remove());
+  await confirmRemoval();
   await openLabels();
   await submit('[data-subject-label-remove]');
+  await click(m.library_subject_label_review_remove());
   await openCollections();
   await submit('form:has(input[name="slot"])');
   expect(entries[0]!.data).toEqual({
@@ -488,13 +509,13 @@ test('Current B can write before A entry, prefix, collection picker and unassign
   await observe('B');
   noPrivate('A');
   await paint(baseline('B'));
-  await click(m.library_subject_remove());
+  await confirmRemoval();
   expect(entries).toHaveLength(2);
   expect(entries[1]!.csrf).toBe('csrf-B');
   await act(async () => {
     entries[1]!.resolve({ result: 'cleared', entry: null });
   });
-  expect(host.textContent).toContain(m.library_subject_cleared());
+  expect(host.textContent).toContain(m.library_entry_removal_no_undo());
   const invalidation = spyOn(client, 'invalidateQueries');
   const routerInvalidation = spyOn(router, 'invalidate');
   await act(async () => {
@@ -510,7 +531,7 @@ test('Current B can write before A entry, prefix, collection picker and unassign
   });
   expect(window.document.body.textContent).not.toContain('A private');
   expect(host.textContent).toContain('B private label');
-  expect(host.textContent).toContain(m.library_subject_cleared());
+  expect(host.textContent).toContain(m.library_entry_removal_no_undo());
   expect(invalidation).not.toHaveBeenCalled();
   expect(routerInvalidation).not.toHaveBeenCalled();
   expect(undos).toHaveLength(0);
@@ -521,15 +542,17 @@ test('Current B can write before A entry, prefix, collection picker and unassign
 
 test('The complete mounted Subject Library workflow accepts only its actual current viewer and address and retires old entry label picker member and Undo continuations', async () => {
   await paint();
-  await click(m.library_subject_remove());
+  await confirmRemoval();
   const original = entries[0]!.data;
   await act(async () => {
     entries[0]!.reject(new Error('Unknown outcome'));
   });
   await act(async () => {
     client.setQueryData(['session'], viewer('A', 'rotated'));
+    admit(admitted);
   });
-  await click(m.library_selection_retry());
+  await paint({ ...baseline(), csrfToken: 'rotated', provenance: { ...baseline().provenance!, csrfToken: 'rotated' } });
+  await click(m.library_entry_removal_retry());
   expect(entries[1]!.data).toEqual(original);
   expect(entries[1]!.csrf).toBe('csrf-A');
   await act(async () => {
@@ -552,6 +575,7 @@ test('The complete mounted Subject Library workflow accepts only its actual curr
   });
   await act(async () => {
     client.setQueryData(['session'], viewer('A', 'renewed'));
+    admit(admitted);
   });
   const recovered = {
     ...baseline(),
@@ -564,10 +588,12 @@ test('The complete mounted Subject Library workflow accepts only its actual curr
   expect(restores[1]!.csrf).toBe('rotated');
   await act(async () => {
     client.setQueryData(['session'], viewer('A', 'rotated'));
+    admit(admitted);
   });
   const a = { ...baseline(), csrfToken: 'rotated', provenance: { ...baseline().provenance!, csrfToken: 'rotated' } };
   await paint(a);
   await submit('[data-subject-label-remove]');
+  await click(m.library_subject_label_review_remove());
   await act(async () => {
     labels[0]!.resolve({ ok: true, assignment: { id: id(20), revision: 9 }, restoreRevision: 12 });
     await tick();
@@ -653,6 +679,7 @@ test('The complete mounted Subject Library workflow accepts only its actual curr
     // Both transitions are observed even though React can batch them into one render.
     client.setQueryData(['session'], viewer('B'));
     client.setQueryData(['session'], viewer('A', 'rotated'));
+    admit(admitted);
   });
   noPrivate('A');
   await paint({ ...a, provenance: { ...a.provenance!, readId: crypto.randomUUID() } });
@@ -699,11 +726,8 @@ test('The mounted leaf partitions admission and return-address ABA reads and req
   });
   expect(host.textContent).toContain('A private label');
   await act(async () => {
-    client.setQueryData(
-      ['exposure', 'viewer'],
-      admitted.filter((gate) => gate !== 'personal_library'),
-    );
-    client.setQueryData(['exposure', 'viewer'], admitted);
+    admit(admitted.filter((gate) => gate !== 'personal_library'));
+    admit(admitted);
     await tick();
   });
   expect(host.querySelector('[data-library-entry]')).toBeNull();
@@ -810,7 +834,7 @@ test('Correcting invalid Subject label input settles one search and fences earli
   expect(host.textContent).not.toContain(m.library_label_more());
   await submit('[data-subject-label-picker]');
   expect(labels).toHaveLength(0);
-  expect(host.querySelector('[data-subject-label-review]')?.textContent).toContain('A choice');
+  expect(host.querySelector('[data-subject-label-review]')?.textContent).toContain('Recovered');
   await click(m.library_subject_label_review_apply());
   expect(labels[0]!.data).toMatchObject({ intent: 'capture-assign', labelId: id(22) });
 });
@@ -828,11 +852,19 @@ test('an uncertain applied review stays separate from new choices and retries it
   await act(async () => labels[0]!.reject(new Error('Unknown Label outcome')));
   expect(host.querySelector('[data-subject-label-review]')).toBeNull();
   expect(host.querySelector('[data-subject-label-picker]')).toBeNull();
-  expect(host.textContent).toContain(m.library_selection_retry());
-  await act(async () => client.setQueryData(['session'], viewer('A', 'rotated')));
-  await settle();
+  const stale = button(m.library_subject_label_retry_original());
+  await act(async () => {
+    client.setQueryData(['session'], viewer('A', 'rotated'));
+    admit(admitted);
+  });
+  await act(async () => {
+    await tick();
+  });
   expect(labels).toHaveLength(1);
-  await click(m.library_selection_retry());
+  await paint({ ...baseline(), csrfToken: 'rotated', provenance: { ...baseline().provenance!, csrfToken: 'rotated' } });
+  await act(async () => stale.click());
+  expect(labels).toHaveLength(1);
+  await click(m.library_subject_label_retry_original());
   expect(labels[1]!.data).toEqual(original);
   expect(labels[1]!.csrf).toBe('csrf-A');
   await act(async () =>
@@ -845,7 +877,10 @@ test('an uncertain applied review stays separate from new choices and retries it
 });
 
 test('Empty normalized Subject prefixes list labels with null CSRF; empty creation has field feedback and reads never admit writes', async () => {
-  await act(async () => client.setQueryData(['session'], { ...viewer(), csrfToken: null }));
+  await act(async () => {
+    client.setQueryData(['session'], { ...viewer(), csrfToken: null });
+    admit(admitted);
+  });
   await paint({ ...baseline(), csrfToken: null, provenance: { ...baseline().provenance!, csrfToken: null } });
   await openLabels();
   await labelName(' \t\u2003 ');
@@ -877,11 +912,21 @@ test('A tokenless reader sees current native slot facts and can retry reads; tok
     },
   }));
   leaf = true;
-  await act(async () => client.setQueryData(['session'], { ...viewer(), csrfToken: null }));
+  await act(async () => {
+    client.setQueryData(['session'], { ...viewer(), csrfToken: null });
+    admit(admitted);
+  });
   await paint();
   await act(async () => reads.at(-1)!.reject(new Error('read unavailable')));
   await click(m.library_selection_retry());
-  const data = { ...baseline(), result: 'conflict' as const, collectionsLoaded: true, collections: [collection('A')] };
+  const data = {
+    ...baseline(),
+    csrfToken: null,
+    provenance: { ...baseline().provenance!, csrfToken: null },
+    result: 'conflict' as const,
+    collectionsLoaded: true,
+    collections: [collection('A')],
+  };
   await act(async () => reads.at(-1)!.resolve(data));
   expect(host.textContent).toContain('A private state');
   expect(host.textContent).toContain('A private label');
@@ -892,21 +937,31 @@ test('A tokenless reader sees current native slot facts and can retry reads; tok
   expect(button('A private Collection2').disabled).toBe(true);
   expect(entries).toHaveLength(0);
   expect(labels).toHaveLength(0);
-  await act(async () => client.setQueryData(['session'], viewer('A', 'arrived')));
+  await act(async () => {
+    client.setQueryData(['session'], viewer('A', 'arrived'));
+    admit(admitted);
+  });
   await act(async () =>
-    reads.at(-1)!.resolve({ ...data, provenance: { ...data.provenance!, readId: crypto.randomUUID() } }),
+    reads.at(-1)!.resolve({
+      ...data,
+      csrfToken: 'arrived',
+      provenance: { ...data.provenance!, csrfToken: 'arrived', readId: crypto.randomUUID() },
+    }),
   );
   expect(entries).toHaveLength(0);
   expect(labels).toHaveLength(0);
-  await click(m.library_subject_remove());
+  await confirmRemoval();
   expect(entries[0]!.csrf).toBe('arrived');
   await act(async () => entries[0]!.reject(new Error('write unknown')));
-  await act(async () => client.setQueryData(['session'], { ...viewer(), csrfToken: null }));
+  await act(async () => {
+    client.setQueryData(['session'], { ...viewer(), csrfToken: null });
+    admit(admitted);
+  });
   await act(async () =>
     reads.at(-1)!.resolve({ ...data, provenance: { ...data.provenance!, readId: crypto.randomUUID() } }),
   );
-  const stale = button(m.library_selection_retry());
-  await click(m.library_selection_retry());
+  const stale = button(m.library_entry_removal_retry());
+  await click(m.library_entry_removal_retry());
   expect(entries[1]!.csrf).toBe('arrived');
   expect(entries[1]!.data).toEqual(entries[0]!.data);
   await act(async () => client.setQueryData(['session'], { state: 'signed-out', subject: null, csrfToken: null }));
