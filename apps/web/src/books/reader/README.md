@@ -82,6 +82,10 @@ The address `/{locale}/books/{catalogueId}/read?view=opening` selects the curren
 alone. Browser Back returns to the prior chapter or contents address. An older chapter release can
 therefore lead to a newer introduction.
 
+A link from **My reports** adds `openingRevision`. The reader compares it with the current public
+revision before displaying text or resolving images. When the two differ, the reader offers a
+separate link to the current opening. The Content request always asks for the public head alone.
+
 The route carries only the catalogue identity. The mounted reader requests the
 [published opening](../../../../../services/kernel/src/content/manuscript.md#read-a-published-opening)
 under the current session, checks the document and its digest, and reads illustrations for that version.
@@ -166,7 +170,8 @@ Canonical links use `/{locale}/books/{catalogueId}/read`. Their bounded search c
 | `bodyDocument` or `bodyPost`         | Exactly one source ID for a pinned chapter in this release and occurrence          |
 | `bodyRevision`, `bodySha256`         | Required revision and digest of that exact source                                  |
 | `bodyLanguage`                       | Optional selected language of the pinned body                                      |
-| `view`                               | `opening` alone, `chapter`, `contents` or Subject `catalogues`. The default without an occurrence is contents |
+| `view`                               | `opening`, `chapter`, `contents` or Subject `catalogues`. Without a view or occurrence the reader opens contents |
+| `openingRevision`                    | Optional current revision check. The only field that can accompany `view=opening` |
 | `subject`                            | Subject associated with the discovery link; native Library validates every save    |
 | `parent`, `cursor`                   | One bounded contents level and its opaque continuation                             |
 | `returnParent`, `returnCursor`       | Originating bounded contents position retained by a chapter link                   |

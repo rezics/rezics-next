@@ -324,7 +324,14 @@ export function HostedBookVisitView({
     reload();
   };
   if (visit.state === 'opening')
-    return <PublicBookOpening key={`${locale}:${visit.catalogueId}`} catalogueId={visit.catalogueId} locale={locale} />;
+    return (
+      <PublicBookOpening
+        key={JSON.stringify([locale, visit.catalogueId, visit.openingRevision])}
+        catalogueId={visit.catalogueId}
+        expectedRevisionId={visit.openingRevision}
+        locale={locale}
+      />
+    );
   const options = { locale };
   const linkClass =
     'inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-medium text-muted-foreground whitespace-normal underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring wrap-anywhere sm:min-h-9';

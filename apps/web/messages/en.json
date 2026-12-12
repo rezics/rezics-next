@@ -318,6 +318,8 @@
   "arc_import_outline_more": "More outline entries remain. Check the next page to continue. Studio will add the saved chapter only if it is missing from the entire outline.",
   "arc_language_chapters": "When you change chapters, the reader will try {language} first.",
   "arc_language_preferred": "{language} preferred",
+  "arc_opening_changed": "This version of the opening is no longer current.",
+  "arc_opening_latest": "Read the current opening",
   "arc_point_publish_manuscript": "Confirming makes this exact chapter version public together with all attached language alternatives.",
   "arc_point_renew_consent": "Renew permission for this version and Book",
   "arc_point_replace_help": "Replacement keeps the public title, parent and order. It uses the draft’s pinned text, default language and attached language alternatives.",

@@ -26,7 +26,7 @@ const catalogue = id(1);
 const documentId = id(2);
 const occurrence = id(3);
 const opening = `/v1/hostedCatalogues/${catalogue}/opening`;
-const reader = `/books/${catalogue}/read?view=opening`;
+const reader = `/books/${catalogue}/read?view=opening&openingRevision=${id(22)}`;
 const body = `/v1/hostedCatalogues/${catalogue}/occurrences/${occurrence}/body?kind=publication`;
 const earlier = `${body}&revisionId=${id(4)}`;
 const later = `${body}&revisionId=${id(5)}&language=zh-Hant`;
@@ -91,7 +91,7 @@ test('history keeps each reported release and language separate and follows only
   expect(available.match(/data-reporter-chapter/g)).toHaveLength(2);
   expect(available).toContain(m.book_reader_open_chapter());
   expect(available).not.toContain('/v1/hostedCatalogues/');
-  expect(available).toContain(`href="${localizeHref(reader)}"`);
+  expect(available).toContain(`href="${localizeHref(reader).replaceAll('&', '&amp;')}"`);
   expect(available).toContain(m.reporter_status_manuscript());
   expect(available).not.toContain(opening);
   expect(available).not.toContain('/v1/manuscripts/');
