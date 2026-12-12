@@ -66,7 +66,7 @@ classes:
             - id: digital
               statuses: [{ id: owned }]
         importSources: []
-      facets: author genre keywords partOfSeries datePublished contributor inLanguage wordCount workFormat stylisticallyComparableTo
+      facets: author character genre keywords partOfSeries datePublished contributor inLanguage wordCount workFormat stylisticallyComparableTo
       schema_org_type: https://schema.org/Book
   Edition:
     is_a: CreativeWork

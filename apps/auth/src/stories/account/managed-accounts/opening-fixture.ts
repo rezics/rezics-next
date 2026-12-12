@@ -57,7 +57,7 @@ export function installOpeningFixture(observation: OpeningObservation, failFirst
     amr: ['pwd'],
   };
   const previousFetch = globalThis.fetch;
-  const receive: typeof fetch = async (input, init) => {
+  const handle = async (...[input, init]: Parameters<typeof fetch>) => {
     const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
     if (!['/session', reviewPath, approvePath, issuePath].includes(url.pathname)) return previousFetch(input, init);
@@ -90,6 +90,7 @@ export function installOpeningFixture(observation: OpeningObservation, failFirst
     if (url.pathname === issuePath && method === 'POST') observation.issuanceRequests++;
     return new Response(null, { status: 403 });
   };
+  const receive = Object.assign(handle, { preconnect: previousFetch.preconnect });
   globalThis.fetch = receive;
 
   return () => {

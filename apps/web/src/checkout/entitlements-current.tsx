@@ -195,7 +195,12 @@ function EntitlementsRead<T extends Page>({
       }
     },
     ...(initialData ? { initialData } : {}),
-    // The loader already made this lifetime's read. Replacements and deliberate retries read anew.
+    // Hydration enables the previously disabled browser query. Only this lifetime's
+    // ready loader read is fresh; all replacements and explicit retries read anew.
+    staleTime: (query) =>
+      query.state.dataUpdateCount === 0 && initialData?.kind === 'accepted' && initialData.value.page.kind === 'ready'
+        ? Infinity
+        : personalRead.staleTime,
     refetchOnMount: !initialData,
     gcTime: 0,
     retry: false,

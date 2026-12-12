@@ -1,4 +1,15 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import {
+  createContext,
+  memo,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import type { DocumentNode } from '@rezics/document';
 import {
   CodeBlock,
@@ -55,6 +66,17 @@ type Props = ComponentProps<typeof DocumentBody> & {
 
 type PendingCopy = { text: string; operation: number };
 const noDisclosures: ReadonlySet<number> = new Set();
+
+// Keep the document's controls mounted during copying and inspection. They own focus and line wrapping.
+const InlineDocument = memo(DocumentBody);
+const InlineCopy = createContext<WideDocumentCopyState | undefined>(undefined);
+
+function InlineCode(props: Omit<ComponentProps<typeof WideDocumentCode>, 'copyState'>) {
+  const feedback = useContext(InlineCopy);
+  return (
+    <WideDocumentCode {...props} copyState={feedback?.blockOrder === props.descriptor.order ? feedback : undefined} />
+  );
+}
 
 /** One current-visit registry and one active inspector for the published document. */
 export function WideDocumentReading(props: Props) {
@@ -218,7 +240,7 @@ function WideDocumentReadingVisit({
         return callerCodeBlock ? callerCodeBlock(node, children, defaultContent, occurrence) : defaultContent;
       }
       return (
-        <WideDocumentCode
+        <InlineCode
           key={descriptor.order}
           descriptor={descriptor}
           children={children}
@@ -227,13 +249,12 @@ function WideDocumentReadingVisit({
           direction={textDirection(node.attrs?.dir)}
           locale={readingLocale}
           isCurrent={isCurrent}
-          copyState={!active && copyState?.blockOrder === descriptor.order ? copyState : undefined}
           onCopy={copy}
           onInspect={inspect}
         />
       );
     },
-    [active, callerCodeBlock, copy, copyState, descriptorsByOccurrence, inspect, isCurrent, readingLocale],
+    [callerCodeBlock, copy, descriptorsByOccurrence, inspect, isCurrent, readingLocale],
   );
 
   const renderTable = useCallback(
@@ -251,7 +272,7 @@ function WideDocumentReadingVisit({
           key={descriptor.order}
           descriptor={descriptor}
           children={children}
-          caption={typeof node.attrs?.caption === 'string' ? node.attrs.caption : undefined}
+          caption={typeof descriptor.node.attrs?.caption === 'string' ? descriptor.node.attrs.caption : undefined}
           language={stringAttribute(node.attrs?.lang)}
           direction={textDirection(node.attrs?.dir)}
           locale={readingLocale}
@@ -265,13 +286,15 @@ function WideDocumentReadingVisit({
 
   return (
     <>
-      <DocumentBody
-        {...documentProps}
-        document={document}
-        visitKey={visitKey}
-        renderCodeBlock={renderCodeBlock}
-        renderTable={renderTable}
-      />
+      <InlineCopy.Provider value={active ? undefined : copyState}>
+        <InlineDocument
+          {...documentProps}
+          document={document}
+          visitKey={visitKey}
+          renderCodeBlock={renderCodeBlock}
+          renderTable={renderTable}
+        />
+      </InlineCopy.Provider>
       <WideDocumentInspector
         active={active}
         isCurrent={isCurrent}
@@ -313,7 +336,9 @@ function WideDocumentInspector({
   return (
     <Dialog open={active !== null} onOpenChange={(open) => !open && onClose()}>
       {active ? (
+        // The reading visit restores the exact trigger only while its source is current.
         <DialogContent
+          finalFocus={false}
           showCloseButton={false}
           className="wide-document-inspector-content grid h-[calc(100dvh-1rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-[calc(100dvw-1rem-env(safe-area-inset-left)-env(safe-area-inset-right))] max-h-none max-w-none grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden rounded-xl p-3 motion-reduce:animate-none motion-reduce:duration-0 motion-reduce:transition-none sm:h-[calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:w-[calc(100dvw-2rem-env(safe-area-inset-left)-env(safe-area-inset-right))] sm:p-5"
         >

@@ -142,10 +142,10 @@ test('current public opening evidence retains the authentic first publication an
     });
     expect(
       (
-        await f.pool.query('SELECT visibility FROM content.board WHERE route=$1 AND board_id=$2', [
-          routeOf(f.board.id),
-          f.board.id,
-        ])
+        await f.pool.query(
+          `SELECT visibility FROM content.publication_policy WHERE route=$1 AND realm_id=$2 AND purpose='discussion'`,
+          [routeOf(f.realm.realmId), f.realm.realmId],
+        )
       ).rows,
     ).toEqual([{ visibility: 'published' }]);
     expect((await f.call('GET', `/v1/posts/${draft.firstPost.id}`)).status).toBe(200);

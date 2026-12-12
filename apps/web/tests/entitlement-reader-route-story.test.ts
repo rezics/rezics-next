@@ -29,6 +29,10 @@ const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPr
 for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 const originalFetch = globalThis.fetch;
+// Match the recorded origin injected by Storybook's Vite config.
+const { storyKernelOrigin } = await import('../.storybook/kernel-origin');
+const priorOrigin = process.env.REZICS_STORYBOOK_KERNEL_ORIGIN;
+process.env.REZICS_STORYBOOK_KERNEL_ORIGIN = storyKernelOrigin;
 const workers = await import('../.storybook/cloudflare-workers');
 const start = await import('../.storybook/react-start');
 mock.module('cloudflare:workers', () => workers);
@@ -41,6 +45,8 @@ const { createRoot } = await import('react-dom/client');
 
 afterAll(async () => {
   globalThis.fetch = originalFetch;
+  if (priorOrigin === undefined) delete process.env.REZICS_STORYBOOK_KERNEL_ORIGIN;
+  else process.env.REZICS_STORYBOOK_KERNEL_ORIGIN = priorOrigin;
   mock.restore();
   await window.happyDOM.close();
   for (const [key, descriptor] of previous) {
@@ -53,10 +59,11 @@ test('ReaderUnavailable follows the localized entitlement link into the actual e
   const oldLocale = getLocale();
   setLocale('en', { reload: false });
   const host = document.createElement('div');
-  document.body.append(host);
+  document.body.appendChild(host);
   const root = createRoot(host);
   const context = {} as never;
-  const cleanup = await ReaderUnavailable.beforeEach?.(context);
+  if (typeof ReaderUnavailable.beforeEach !== 'function') throw new Error('Missing edition refusal fixture');
+  const cleanup = await ReaderUnavailable.beforeEach(context);
   // Direct story mounts skip the preview decorator. Exercise the real viewer check with only its purchase grant.
   const previousAdmissions = admissions.fakeAdmitted;
   admissions.setFakeAdmitted(['purchases']);
@@ -64,7 +71,18 @@ test('ReaderUnavailable follows the localized entitlement link into the actual e
     const element = ReaderUnavailable.render?.({} as never, context);
     if (!element || !ReaderUnavailable.play) throw new Error('ReaderUnavailable must mount and exercise its PageStory');
     await act(async () => root.render(element as ReactNode));
-    await ReaderUnavailable.play({ canvasElement: host } as never);
+    // A play step can wait for the next route commit. Flush asynchronous router
+    // work between steps instead of holding one React batch across the navigation.
+    let complete = false;
+    const interaction = Promise.resolve(ReaderUnavailable.play({ canvasElement: host } as never)).finally(() => {
+      complete = true;
+    });
+    while (!complete) {
+      await act(async () => {
+        await Promise.race([interaction, new Promise<void>((resolve) => setTimeout(resolve, 0))]);
+      });
+    }
+    await interaction;
   } finally {
     admissions.setFakeAdmitted(previousAdmissions);
     await cleanup?.();

@@ -697,6 +697,7 @@ test('subject preferences and own rating retire across the complete mounted read
               reader: 'reader-a',
               kind: 'ready',
               units: 12,
+              provisional: true,
             });
           } else if (retirement === 'own-rating-error') {
             await act(async () => {
@@ -781,6 +782,7 @@ test('subject preferences and own rating retire across the complete mounted read
               reader: retirement === 'viewer' ? 'reader-b' : 'reader-a',
               kind: 'ready',
               units: expectedUnits,
+              ...(retirement === 'route-disabled' ? { provisional: true } : {}),
             });
             if (retirement === 'route-disabled') {
               expect(value(harness, 'mutation-status')).toBe('pending:16');

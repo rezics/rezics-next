@@ -344,21 +344,15 @@ async function selectJourneyText(canvas: ReturnType<typeof within>) {
 async function selectJourneyParagraph(canvas: ReturnType<typeof within>, paragraph: number, collapse: boolean) {
   const textbox = canvas.getByRole('textbox', { name: 'Post' });
   await userEvent.click(textbox);
-  const apply = () => {
-    const node = textbox.querySelectorAll('p')[paragraph]?.firstChild;
-    if (!node) throw new Error(`Paragraph ${paragraph} has no text node`);
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    if (collapse) range.collapse(true);
-    window.getSelection()?.removeAllRanges();
-    window.getSelection()?.addRange(range);
-    document.dispatchEvent(new Event('selectionchange'));
-  };
-  apply();
-  await waitForFocus(textbox, undefined, () => {
-    textbox.focus();
-    apply();
-  });
+  const node = textbox.querySelectorAll('p')[paragraph]?.firstChild;
+  if (!node) throw new Error(`Paragraph ${paragraph} has no text node`);
+  const editor = (textbox as HTMLElement & { editor: Editor }).editor;
+  const from = editor.view.posAtDOM(node, 0);
+  const to = collapse ? from : editor.view.posAtDOM(node, node.textContent?.length ?? 0);
+  editor.commands.setTextSelection({ from, to });
+  editor.view.focus();
+  await waitForFocus(textbox);
+  expect([editor.state.selection.from, editor.state.selection.to]).toEqual([from, to]);
   return textbox;
 }
 

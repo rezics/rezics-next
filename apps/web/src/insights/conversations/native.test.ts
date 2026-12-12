@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { fromPlainText } from '@rezics/document';
-import type { Selection } from './contract';
+import type { Activity, Selection } from './contract';
 import { readCreatorConversations } from './native';
 
 const id = (n: number) => '019344aa-bbbb-7ccc-8ddd-' + String(n).padStart(12, '0');
@@ -10,7 +10,7 @@ const selection: Selection = { locale: 'en', kind: 'discussion', cursor: null };
 const now = new Date('2026-12-12T05:32:00Z');
 const createdAt = '2026-11-03T08:21:15Z';
 const lastActivityAt = '2026-12-10T02:12:33.123456Z';
-const activity = {
+const activity: Activity = {
   state: 'current',
   cohort: 'public',
   count: { kind: 'exact', value: 0 },
@@ -64,7 +64,7 @@ function kernel(body: unknown, onRequest?: () => void) {
 }
 
 test('one authenticated author window preserves native order, public counts and only the supplied activity clock', async () => {
-  const lower = { ...activity, count: { kind: 'lower-bound', value: 10_000 }, lastActivityAt };
+  const lower: Activity = { ...activity, count: { kind: 'lower-bound', value: 10_000 }, lastActivityAt };
   const first = opening(8);
   const second = opening(2);
   const api = kernel({
@@ -105,7 +105,7 @@ test('only the disclosed thread publication dates an opening, independently of p
   const publishedAt = '2026-11-12T11:45:18.654321Z';
   const dated = opening(7);
   const undated = opening(9);
-  const replies = { ...activity, count: { kind: 'exact', value: 2 }, lastActivityAt };
+  const replies: Activity = { ...activity, count: { kind: 'exact', value: 2 }, lastActivityAt };
   const api = kernel({
     threads: [
       { ...dated, publishedAt, conversationActivity: { state: 'withheld' } },
@@ -143,7 +143,7 @@ test('a protected review retains its publication and public observation even on 
     };
   });
   const api = kernel({ threads, next: null });
-  const input: Selection = { locale: 'ja', kind: 'review', cursor: 'older/+?=' };
+  const input = { locale: 'ja', kind: 'review', cursor: 'older/+?=' } satisfies Selection;
   expect(await api.read(input)).toEqual({
     kind: 'ready',
     selection: input,

@@ -1,3 +1,4 @@
+import { fromPlainText } from '@rezics/document';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { mentionDocument, postPublicationFixture, publicationType } from './support/post-publication-fixture.ts';
 
@@ -52,6 +53,7 @@ test('native draft A and silent edit publish B exactly once, pinning its actual 
         kind: 'discussion',
         subjectIds: [],
         activityAt: expect.any(String),
+        threadPublishedAt: (await publications(thread.firstPost.id))[0]!.data.activityAt,
       },
     },
   ]);
@@ -149,20 +151,21 @@ test('publication event failure rolls back revision, opening/thread visibility a
   const thread = await f.thread('draft');
   const before = await f.state(thread.firstPost.id);
   const key = crypto.randomUUID();
+  const input = { body: fromPlainText('Published after rollback'), visibility: 'published' };
   await f.pool.query(`CREATE FUNCTION public.reject_test_publication() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN IF NEW.type='com.rezics.content.post.published.v1' THEN RAISE EXCEPTION 'publication rollback fault'; END IF; RETURN NEW; END $$`);
   await f.pool.query(
     `CREATE TRIGGER reject_test_publication BEFORE INSERT ON core.outbox FOR EACH ROW EXECUTE FUNCTION public.reject_test_publication()`,
   );
   try {
-    expect((await f.revise(thread.firstPost, { visibility: 'published' }, { key })).status).toBe(500);
+    expect((await f.revise(thread.firstPost, input, { key })).status).toBe(500);
     expect(await f.state(thread.firstPost.id)).toEqual(before);
     expect(await publications(thread.firstPost.id)).toEqual([]);
   } finally {
     await f.pool.query('DROP TRIGGER reject_test_publication ON core.outbox');
     await f.pool.query('DROP FUNCTION public.reject_test_publication()');
   }
-  expect((await f.revise(thread.firstPost, { visibility: 'published' }, { key })).status).toBe(200);
+  expect((await f.revise(thread.firstPost, input, { key })).status).toBe(200);
   expect(await publications(thread.firstPost.id)).toHaveLength(1);
 });
 

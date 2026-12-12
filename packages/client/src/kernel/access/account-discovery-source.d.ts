@@ -55,4 +55,6 @@ export declare function readAccountDiscoveryRepairObservation(pool: Pool, id: st
 export declare function readAccountDiscoverySummaries(deps: SummaryReaderDependencies, ids: readonly string[], options?: {
     languages?: readonly string[];
     context?: boolean | 'verified-agent';
+    /** The native Search caller owns a pool covering every source and control home. */
+    coLocatedHomes?: true;
 }): Promise<Map<string, AccountDiscoverySummary | null>>;

@@ -98,9 +98,9 @@ test('a forwarded path always reaches AUTH_ORIGIN, even when it starts with two 
   const paths = [`//127.0.0.1:${other.port}/x?y=1`, `/%2F%2F127.0.0.1:${other.port}/x?y=1`];
   const cookie = 'auth_session=opaque-session';
   for (const path of paths) {
-    // Use absolute-form HTTP so Bun's fetch and Vite's URL resolution cannot rewrite the leading slashes.
+    // Send the original request target. Vite rejects absolute-form requests before they reach the Worker.
     await new Promise<void>((resolve, reject) => {
-      const request = get(origin, { path: `${origin}${path}`, headers: { cookie } }, (response) => {
+      const request = get(origin, { path, headers: { cookie } }, (response) => {
         response.resume();
         response.once('end', resolve);
         response.once('error', reject);

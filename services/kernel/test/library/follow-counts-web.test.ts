@@ -14,25 +14,28 @@ test('an old Follow receipt stays exact after Unfollow while private reads and c
     const removal = { ...intent, following: false, idempotencyKey: crypto.randomUUID() };
     const receipts: unknown[] = [];
     const client = createKernelClient('https://kernel.test', {
-      async fetch(input, init) {
-        const request = new Request(input, init);
-        const url = new URL(request.url);
-        expect(url.pathname).toBe(followPath);
-        expect(request.headers.get('authorization')).toBe(authorization);
-        const method = request.method;
-        const key = method === 'PUT' ? intent.idempotencyKey : method === 'DELETE' ? removal.idempotencyKey : null;
-        if (key !== null) expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(key));
-        const response = await native.request(follower.credential, url.pathname + url.search, {
-          method,
-          headers: request.headers,
-          ...(request.body ? { body: await request.text() } : {}),
-        });
-        if (method === 'PUT' && response.status === 200) {
-          receipts.push(await response.clone().json());
-          if (receipts.length === 1) throw new TypeError('Follow response lost after native commit');
-        }
-        return response;
-      },
+      fetch: Object.assign(
+        async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+          const request = new Request(input, init);
+          const url = new URL(request.url);
+          expect(url.pathname).toBe(followPath);
+          expect(request.headers.get('authorization')).toBe(authorization);
+          const method = request.method;
+          const key = method === 'PUT' ? intent.idempotencyKey : method === 'DELETE' ? removal.idempotencyKey : null;
+          if (key !== null) expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(key));
+          const response = await native.request(follower.credential, url.pathname + url.search, {
+            method,
+            headers: request.headers,
+            ...(request.body ? { body: await request.text() } : {}),
+          });
+          if (method === 'PUT' && response.status === 200) {
+            receipts.push(await response.clone().json());
+            if (receipts.length === 1) throw new TypeError('Follow response lost after native commit');
+          }
+          return response;
+        },
+        { preconnect: fetch.preconnect },
+      ),
     });
     const read = () => readFollowRecord(client, target.targetId, authorization);
     const write = (command: typeof intent) =>

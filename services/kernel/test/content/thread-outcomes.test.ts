@@ -67,9 +67,9 @@ async function seedNeighbours(database: GrowthDatabase, count: number): Promise<
     try {
       await client.query('BEGIN');
       await client.query(
-        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
+        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id)
          SELECT $1,thread_id,$2,$3,'Neighbour','published',1,$4,
-               COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $3), '00000000-0000-8000-8000-000000000000'::uuid), $3 FROM unnest($5::uuid[]) AS thread_id`,
+               '00000000-0000-8000-8000-000000000000'::uuid FROM unnest($5::uuid[]) AS thread_id`,
         [route, accountId, boardId, transaction, threads],
       );
       await client.query(
@@ -97,7 +97,7 @@ async function seedNeighbours(database: GrowthDatabase, count: number): Promise<
 /** Keep full-key and active-actor permit probes on their declared indexes as history grows. */
 async function seedSlowPermits(database: GrowthDatabase, count: number): Promise<void> {
   const boardResult = await database.admin.query<{ route: number; board_id: string }>(
-    `SELECT route,board_id::text AS board_id FROM content.board
+    `SELECT route,board_id::text AS board_id FROM content.publication_policy WHERE purpose='discussion'
      ORDER BY created_at DESC,board_id LIMIT 1`,
   );
   const board = boardResult.rows[0];
@@ -107,12 +107,12 @@ async function seedSlowPermits(database: GrowthDatabase, count: number): Promise
   const commandKeys = Array.from({ length: count }, () => createHash('sha256').update(randomUUID()).digest());
   const requestDigests = Array.from({ length: count }, () => createHash('sha256').update(randomUUID()).digest());
   await database.admin.query(
-    `INSERT INTO content.board_slow_actor(route,board_id,actor_key)
+    `INSERT INTO content.publication_slow_actor(route,board_id,actor_key)
      SELECT $1,$2,actor_key FROM unnest($3::bytea[]) AS row(actor_key)`,
     [board.route, board.board_id, actorKeys],
   );
   await database.admin.query(
-    `INSERT INTO content.board_slow_permit
+    `INSERT INTO content.publication_slow_permit
        (route,board_id,actor_key,command_key,request_digest,thread_route,command_kind,generation,
         security_episode,interval_seconds,state)
      SELECT $1,$2,actor_key,command_key,request_digest,$1,'content.thread.create',1,1,0,'reserved'

@@ -1,7 +1,9 @@
+import { m } from '../src/paraglide/messages.js';
+import { PageVisitQueryProvider } from './helpers/page-visit';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement as h, useState, type ReactNode } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import {
   createMemoryHistory,
   createRootRoute,
@@ -61,7 +63,7 @@ async function mounted(
         hiddenFocus.push(target);
   });
   try {
-    await run(host, (node) => act(async () => root.render(h(QueryClientProvider, { client }, node))), client);
+    await run(host, (node) => act(async () => root.render(h(PageVisitQueryProvider, { client }, node))), client);
     expect(hiddenFocus).toEqual([]);
   } finally {
     crypto.subtle.digest = digest;
@@ -151,7 +153,7 @@ for (const [kind, destination] of (['Person', 'Character'] as const).flatMap((ki
         expect([sources.href, terms.href]).toEqual(hrefs);
         expect(sources.isConnected && terms.isConnected).toBe(true);
         expect(document.activeElement).toBe(sources);
-        expect(host.textContent).not.toContain('retired');
+        expect(host.textContent).not.toContain(m.people_names_retired({}, { locale: 'en' }));
       }
       let copied = '',
         failCopy = false;
@@ -237,7 +239,7 @@ for (const [kind, destination] of (['Person', 'Character'] as const).flatMap((ki
         await router.load();
       });
       await draw(h(RouterProvider, { router }));
-      expect(host.textContent).toContain('The names reading changed');
+      expect(host.textContent).toContain(m.work_names_return_changed({}, { locale: 'en' }));
       expect(host.textContent).toContain('Current spelling');
       expect(host.textContent).not.toContain('Mél—旅人 39');
       expect(host.querySelector<HTMLInputElement>('input')?.value).toBe('');
@@ -251,7 +253,7 @@ for (const [kind, destination] of (['Person', 'Character'] as const).flatMap((ki
         await router.load();
       });
       await draw(h(RouterProvider, { router }));
-      expect(host.textContent).toContain('The saved names view is unavailable');
+      expect(host.textContent).toContain(m.work_names_return_restart({}, { locale: 'en' }));
       expect(host.textContent).toContain('Current spelling');
       current = structuredClone(current);
       current.subject.context = otherContext;
@@ -260,7 +262,7 @@ for (const [kind, destination] of (['Person', 'Character'] as const).flatMap((ki
         await router.load();
       });
       await draw(h(RouterProvider, { router }));
-      expect(host.textContent).toContain('do not support this selected Context');
+      expect(host.textContent).toContain(m.people_names_context_unsupported({}, { locale: 'en' }));
       expect(host.textContent).toContain('Current spelling');
       expect(host.querySelector('#supplied-names a')).toBeNull();
       history.destroy();
@@ -292,10 +294,10 @@ test('Context and release replacement permanently retire actions and late copy/a
     const copy = host.querySelector<HTMLButtonElement>('button')!;
     await act(async () => copy.click());
     await render({ ...A, public: { ...A.public, subject: { ...A.public.subject, context: otherContext } } });
-    expect(host.textContent).toContain('do not support this selected Context');
+    expect(host.textContent).toContain(m.people_names_context_unsupported({}, { locale: 'en' }));
     expect(calls).toHaveLength(2);
     await render(A);
-    expect(host.textContent).toContain('retired');
+    expect(host.textContent).toContain(m.people_names_retired({}, { locale: 'en' }));
     await act(async () => {
       finishCopy();
       oldAdvice({ viewer: 'signed-in', actions: { state: 'ready', actions: [] } } as never);
@@ -306,7 +308,7 @@ test('Context and release replacement permanently retire actions and late copy/a
     await render(fresh);
     await render({ ...fresh, release: {} });
     await render(fresh);
-    expect(host.textContent).toContain('retired');
+    expect(host.textContent).toContain(m.people_names_retired({}, { locale: 'en' }));
   });
 });
 
@@ -332,7 +334,7 @@ for (const [kind, outcome] of (['Person', 'Character'] as const).flatMap((kind) 
       client.setQueryData(['session'], { state: 'signed-out' });
       const fixture = kind === 'Person' ? personReaderExample() : characterRelationshipsFixture();
       const Component = kind === 'Person' ? PersonReader : CharacterReader;
-      let current = 'read' in fixture ? fixture.read : fixture.character;
+      let current = 'character' in fixture ? fixture.character : fixture.read;
       const spelling = 'Exact—Mél/旅 24';
       const language = outcome === 'budget' ? 'en-' + 'a-'.repeat(4500) + 'a' : 'ja';
       current.subject.labels = { en: 'Selected', ja: '旅人' };
@@ -389,7 +391,7 @@ for (const [kind, outcome] of (['Person', 'Character'] as const).flatMap((kind) 
         current = structuredClone(current);
         await act(async () => host.querySelector<HTMLAnchorElement>('a')!.click());
         await act(async () => router.load());
-        expect(host.textContent).toContain('The saved names view is unavailable');
+        expect(host.textContent).toContain(m.work_names_return_restart({}, { locale: 'en' }));
         expect(document.activeElement?.tagName).toBe('SUMMARY');
         history.destroy();
         return;
@@ -430,7 +432,7 @@ for (const [kind, outcome] of (['Person', 'Character'] as const).flatMap((kind) 
           current = structuredClone(current);
           current.subject.revision++;
           await act(async () => refresh());
-          expect(host.textContent).toContain('The names reading changed');
+          expect(host.textContent).toContain(m.work_names_return_changed({}, { locale: 'en' }));
         } else if (outcome === 'departure') {
           await act(async () => {
             history.back();
@@ -447,7 +449,12 @@ for (const [kind, outcome] of (['Person', 'Character'] as const).flatMap((kind) 
             await act(async () =>
               client.setQueryData(['session'], { state: 'signed-in', subject: 'other', csrfToken: 'two' }),
             );
-            expect(host.textContent).toContain('retired');
+            // A fresh profile can render public names, but the prior session's saved window must be discarded.
+            expect(host.textContent).toContain(m.work_names_return_changed({}, { locale: 'en' }));
+            expect(host.querySelector('input')?.value).toBe('');
+            expect(host.textContent).not.toContain(spelling);
+            expect(details.isConnected).toBe(false);
+            expect(document.activeElement).toBe(host.querySelector('#supplied-names > details > summary'));
           }
         }
         const orientation = document.activeElement;
@@ -455,7 +462,7 @@ for (const [kind, outcome] of (['Person', 'Character'] as const).flatMap((kind) 
           await Promise.all(pending.splice(0).map((finish) => finish()));
         });
         expect(document.activeElement).toBe(
-          outcome === 'collapse' || outcome === 'session' ? details.querySelector(':scope > summary') : orientation,
+          outcome === 'collapse' ? details.querySelector(':scope > summary') : orientation,
         );
         if (outcome === 'collapse' || outcome === 'session') expect(details.open).toBe(false);
       }
@@ -464,10 +471,10 @@ for (const [kind, outcome] of (['Person', 'Character'] as const).flatMap((kind) 
         expect(document.activeElement?.closest('li')?.querySelector('[data-supplied-name]')?.textContent).toBe(
           spelling,
         );
-        expect(host.textContent).not.toContain('The names reading changed');
+        expect(host.textContent).not.toContain(m.work_names_return_changed({}, { locale: 'en' }));
       } else if (['removed', 'language', 'role', 'window'].includes(outcome)) {
         expect(document.activeElement === host.querySelector(`[data-name-language="${language}"] summary`)).toBe(true);
-        expect(host.textContent).toContain('The names reading changed');
+        expect(host.textContent).toContain(m.work_names_return_changed({}, { locale: 'en' }));
       }
       expect(copy.isConnected).toBe(false);
       history.destroy();

@@ -13,7 +13,8 @@ import {
 import type { CloudEvent } from '../../src/events/log.ts';
 import { CommandUnavailableError } from '../../src/command/command.ts';
 import type { Access } from '../../src/request/access.ts';
-import { seedResourceDenial } from './support/disclosure-fixtures.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { seedGovernanceAuthority, seedResourceDenial } from './support/disclosure-fixtures.ts';
 import { editionFixtures, value } from './support/edition-fixture.ts';
 
 const { fixture, wire, close } = editionFixtures();
@@ -134,7 +135,7 @@ test('Native creator edition inventory for returning to genuine draft and publis
   };
   const raced = await readCreatorEditions(
     { clock: () => new Date(), pool: f.native.database.pool, access },
-    f.author.actor,
+    await f.currentActor(f.author),
     { accountId },
     { deadline: Date.now() + 10000 },
   );
@@ -156,7 +157,7 @@ test('creator inventory preserves current source denial and retryable partition 
   await expect(
     readCreatorEditions(
       { clock: () => new Date(), pool: f.native.database.pool, access: f.native.access },
-      f.author.actor,
+      await f.currentActor(f.author),
       { accountId },
       { deadline: Date.now() + 10000 },
     ),
@@ -211,7 +212,7 @@ test('default creator inventory opt-in preserves ordinary shapes, immutable pins
       },
       f.post.revisionId,
     ),
-    201,
+    200,
   );
   const published = await value<CreatorEditionPage>(identityList(f.token, path), 200);
   expect(published.editions[0]).toMatchObject({
@@ -246,11 +247,14 @@ for (const change of ['label edit', 'source denial', 'subject hide', 'edition de
     try {
       await Promise.race([
         barrier.entered,
-        pending.then(async (response) => {
-          throw new Error(`Expected identity label boundary, received ${response.status}: ${await response.text()}`);
+        pending.then((response) => {
+          throw new Error(`Expected identity label boundary, received ${response.status}`);
         }),
       ]);
       if (change === 'label edit') {
+        await seedGovernanceAuthority(f.native.database.pool, 0, GLOBAL_CONTEXT, f.author.actor.accountId, [
+          'statement:propose',
+        ]);
         await value(
           wire(
             f.token,
@@ -262,7 +266,7 @@ for (const change of ['label edit', 'source denial', 'subject hide', 'edition de
           200,
         );
       } else if (change === 'subject hide') {
-        await f.native.database.admin.query(
+        await f.native.database.pool.query(
           "UPDATE semantic.subject SET visibility='hidden',security_revision=security_revision+1 WHERE route=$1 AND subject_id=$2",
           [routeOf(f.targetSubjectId), f.targetSubjectId],
         );

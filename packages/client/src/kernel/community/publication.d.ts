@@ -1,6 +1,7 @@
 import type { Actor } from '../request/access.ts';
 import type { RealmDependencies } from './realm.ts';
 import type { CommunityAmbient } from './ambient.ts';
+import { type ContainerBinding } from './container-lifecycle.ts';
 import type { RealmCategory } from './realm-categories.ts';
 export type PublicationDependencies = RealmDependencies & CommunityAmbient;
 export type PublicationContext = Readonly<{
@@ -111,9 +112,23 @@ export declare function readAdoptedRealm(deps: PublicationDependencies, realmId:
     }>;
     title: string;
 } | null>;
+type PublicationObservation = {
+    state: 'concealed';
+} | {
+    state: 'changed';
+} | {
+    state: 'current';
+    binding: ContainerBinding;
+    title: string;
+    publication: PublicationHead | null;
+};
+/** Only this ordered reader can classify a genuine empty adoption for a selected page.
+ * Authorize the Realm before looking up any publication, including on the closing read. */
+export declare function readPagePublication(deps: PublicationDependencies, realmId: string, subjectId: string, context: PublicationReadContext): Promise<PublicationObservation>;
 export declare function listPublications(deps: PublicationDependencies, realmId: string, context: PublicationReadContext, query?: PublicationQuery): Promise<PublicationPage | null>;
 /** Release the origin connection before a consumer hydrates selected Subjects.
  * The consumer must call current() after hydration and withhold the entire
  * observation when it fails. A replacement head cannot reuse the old summary.
  */
 export declare function preparePublicationPage(deps: PublicationDependencies, realmId: string, context: PublicationReadContext, query?: PublicationQuery, category?: RealmCategory): Promise<PublicationSelection | null>;
+export {};

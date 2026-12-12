@@ -19,6 +19,9 @@ function createServerFn() {
   return builder;
 }
 
+// Bun runs the server adapter without Vite's build-time issuer binding.
+Object.defineProperty(globalThis, '__AUTH_ORIGIN__', { configurable: true, writable: true, value: '' });
+
 const start = { ...(await import('@tanstack/react-start')) };
 mock.module('@tanstack/react-start', () => ({
   ...start,

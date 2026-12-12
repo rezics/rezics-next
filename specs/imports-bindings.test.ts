@@ -522,7 +522,7 @@ test('current owned candidate pages have hard per-group and per-record caps with
     h.bind();
     const o = owner();
     const expected = [];
-    for (let i = 0; i < CAPS.groupCandidates; i++) {
+    for (let i = 0; i < CAPS.factCandidates; i++) {
       const journal = h.prepare(propose(o, `title-${i}`), o, `signature-${i}`);
       const candidate = uuid(1000 + i);
       h.d.acknowledge(o, journal.key, result(journal.key, { candidate, revision: i + 2 }));
@@ -532,7 +532,7 @@ test('current owned candidate pages have hard per-group and per-record caps with
     for (const limit of [0, -1, 101, Infinity, NaN]) reject(() => h.d.candidates(o, 'facts', { limit }));
     const actual = [];
     let after: string | undefined;
-    for (let n = 0; n < 16; n++) {
+    for (let n = 0; n <= Math.ceil(CAPS.factCandidates / 7); n++) {
       const page = h.d.candidates(o, 'facts', { ...(after === undefined ? {} : { after }), limit: 7 });
       expect(page.length).toBeLessThanOrEqual(7);
       actual.push(...page);

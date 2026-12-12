@@ -132,7 +132,7 @@ test('the mounted private view separates inaccessible targets, uncertain removal
     await act(async () => button!.click());
   };
   try {
-    await act(async () => root.render(tree()));
+    await act(async () => root.render(performanceAmbientTree(tree())));
     expect(host.querySelector('h2')?.textContent).toBe(m.settings_watches_heading());
     expect(host.textContent).toContain(m.settings_watches_access_lost());
     expect(host.textContent).not.toContain('hidden-owner-id');
@@ -216,8 +216,8 @@ test('the mounted private view separates inaccessible targets, uncertain removal
       (item) => item.textContent === m.settings_watches_stop(),
     );
     expect(refusedStop?.disabled).toBe(true);
-    await act(async () => root.render(tree(false)));
-    await act(async () => root.render(tree()));
+    await act(async () => root.render(performanceAmbientTree(tree(false))));
+    await act(async () => root.render(performanceAmbientTree(tree())));
     const remountedStop = [...host.querySelectorAll('button')].find(
       (item) => item.textContent === m.settings_watches_stop(),
     );
@@ -322,11 +322,13 @@ test('keyboard removal and window actions continue focus through exact retry and
   try {
     await act(async () =>
       root.render(
-        <QueryClientProvider client={client}>
-          <SettingsSessionContext.Provider value={owner}>
-            <WatchesSection io={io} />
-          </SettingsSessionContext.Provider>
-        </QueryClientProvider>,
+        performanceAmbientTree(
+          <QueryClientProvider client={client}>
+            <SettingsSessionContext.Provider value={owner}>
+              <WatchesSection io={io} />
+            </SettingsSessionContext.Provider>
+          </QueryClientProvider>,
+        ),
       ),
     );
     await keyboard(button(m.settings_watches_board()));
@@ -356,10 +358,14 @@ test('keyboard removal and window actions continue focus through exact retry and
     });
     expect(window.document.activeElement).toBe(outside);
     await keyboard(button(m.settings_watches_refresh()));
-    expect(window.document.activeElement).toBe(button(m.settings_watches_stop()));
+    // A refresh cannot settle the unresolved stop or enable a new removal.
+    expect(button(m.settings_watches_stop()).disabled).toBe(true);
+    expect(window.document.activeElement).toBe(host.querySelector('h2'));
+    expect(button(m.settings_watches_retry_original()).disabled).toBe(false);
     await keyboard(button(m.settings_watches_retry_original()));
     expect(attempts[2]).toBe(attempts[3]);
-    expect(host.textContent).toContain(m.settings_watches_empty());
+    expect(host.textContent).toContain(m.settings_watches_sparse());
+    expect(button(m.settings_watches_next()).disabled).toBe(false);
     expect(window.document.activeElement).toBe(host.querySelector('h2'));
   } finally {
     await act(async () => root.unmount());
@@ -482,9 +488,11 @@ test('a disclosed later-page visit returns to its exact current window without s
     await act(async () => {
       await router.load();
       root.render(
-        <QueryClientProvider client={client}>
-          <RouterProvider router={router} />
-        </QueryClientProvider>,
+        performanceAmbientTree(
+          <QueryClientProvider client={client}>
+            <RouterProvider router={router} />
+          </QueryClientProvider>,
+        ),
       );
     });
     await act(async () => button(m.settings_watches_next()).click());
@@ -503,7 +511,10 @@ test('a disclosed later-page visit returns to its exact current window without s
     await act(async () => button(m.settings_profile_stay()).click());
     expect(router.state.location.pathname).toBe('/settings');
     expect((window.history.state as Record<string, unknown>).__rezicsSettingsWatchReturn).toBeUndefined();
-    await act(async () => link('Later thread').click());
+    await act(async () => {
+      link('Later thread').focus();
+      link('Later thread').click();
+    });
     await act(async () => button(m.settings_profile_leave()).click());
     expect(host.textContent).toContain('Thread target');
     await act(async () => back());
@@ -524,7 +535,7 @@ test('a disclosed later-page visit returns to its exact current window without s
 
     laterRows = [watch('concealed-on-return', 8, null), absentOnReturn];
     await visitAndReturn('Second target');
-    expect(host.textContent).toContain(m.settings_watches_return_missing());
+    expect(host.textContent).toContain(m.settings_watches_withheld());
     expect(window.document.activeElement).toBe(host.querySelector('h2'));
     expect(link('Third target')).toBeTruthy();
     expect([...host.querySelectorAll('a')].some((item) => item.textContent === 'Second target')).toBe(false);
@@ -582,11 +593,13 @@ test('uncertain removal stays with the original viewer; replacement clears it be
   try {
     await act(async () =>
       root.render(
-        <QueryClientProvider client={client}>
-          <SettingsSessionContext.Provider value={owner}>
-            <WatchesSection io={io} />
-          </SettingsSessionContext.Provider>
-        </QueryClientProvider>,
+        performanceAmbientTree(
+          <QueryClientProvider client={client}>
+            <SettingsSessionContext.Provider value={owner}>
+              <WatchesSection io={io} />
+            </SettingsSessionContext.Provider>
+          </QueryClientProvider>,
+        ),
       ),
     );
     const stop = [...host.querySelectorAll('button')].find((item) => item.textContent === m.settings_watches_stop());
@@ -692,11 +705,13 @@ test('watch-only and mixed departure name recovery honestly, retain the original
     await act(async () => {
       await router.load();
       root.render(
-        <QueryClientProvider client={client}>
-          <SettingsSessionContext.Provider value={owner}>
-            <RouterProvider router={router} />
-          </SettingsSessionContext.Provider>
-        </QueryClientProvider>,
+        performanceAmbientTree(
+          <QueryClientProvider client={client}>
+            <SettingsSessionContext.Provider value={owner}>
+              <RouterProvider router={router} />
+            </SettingsSessionContext.Provider>
+          </QueryClientProvider>,
+        ),
       );
     });
     await click(m.settings_watches_stop());

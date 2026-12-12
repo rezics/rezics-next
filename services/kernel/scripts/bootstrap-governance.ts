@@ -1,4 +1,3 @@
-import { createPool } from '../src/database/pool.ts';
 import { routeOf } from '../src/route/route.ts';
 
 export function parseBootstrapGovernanceArgs(argv: readonly string[]): { accountId: string } {
@@ -20,6 +19,7 @@ async function main(): Promise<void> {
   // native SQL loader explicitly, then import the SQL-bearing module dynamically;
   // a static import would be linked before this runtime registration executes.
   await import('reylo/register');
+  const { createPool } = await import('../src/database/pool.ts');
   // Governance commands record their work through native History, just like the
   // server and worker. Resolve and install that released composition only after
   // registering the SQL loader and before importing the command that uses it.

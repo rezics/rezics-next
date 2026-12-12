@@ -19,7 +19,7 @@ afterAll(async () => {
 });
 let window = 0;
 beforeEach(async () => {
-  // Keep ordinary production rate budgets; each journey starts in a fresh minute.
+  // Give each journey its own command timestamps.
   await f.setTime(Date.now() + ++window * 60_000);
 });
 
@@ -132,7 +132,7 @@ test('selected exact cards detect ancestor changes and keep original keys on ret
       type: 'content.post',
       id: child.id,
       threadId: thread.id,
-      placeId: f.boardId,
+      placeId: f.placeId,
       threadRevisionId: thread.firstPost.revisionId,
       sourceRevisionId: child.revisionId,
     },
@@ -223,8 +223,9 @@ test('an off-page parent point read and its reply respect a branch takedown', as
 
 test('a raw invisible candidate inserted during hydration cannot certify a different original frontier', async () => {
   const now = Date.now() + 10 * 60_000;
-  await f.setTime(now + 30_000);
+  await f.setTime(now);
   const thread = await f.thread();
+  await f.setTime(now + 30_000);
   const reply = await f.post(thread.id, 'Stable disclosed reply');
   const observer = observeSql(f.system.database.pool);
   let pending: ReturnType<typeof f.page> | undefined;

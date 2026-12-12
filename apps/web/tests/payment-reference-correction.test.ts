@@ -91,11 +91,29 @@ test('saved and conflicted attempts stay immutable, and retired rejection comple
   }
 
   const retired = new CreatorPaymentAttempt(statement.id, subject);
+  let calls = 0;
   await retired.submit(
     reference,
-    async () => ({ kind: 'rejected' }),
+    async () => {
+      calls++;
+      return { kind: 'rejected' };
+    },
     () => false,
   );
+  expect(calls).toBe(0);
+  expect(retired.request).toBeNull();
+  expect(retired.result).toBeNull();
+  let current = true;
+  await retired.submit(
+    reference,
+    async () => {
+      calls++;
+      current = false;
+      return { kind: 'rejected' };
+    },
+    () => current,
+  );
+  expect(calls).toBe(1);
   expect(retired.result?.kind).toBe('uncertain');
   expect(retired.beginCorrection()).toBe(false);
 });

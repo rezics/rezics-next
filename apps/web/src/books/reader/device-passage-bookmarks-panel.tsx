@@ -78,9 +78,8 @@ export function DevicePassageBookmarks({
 
   async function access(action?: DeviceAction) {
     if (!isCurrent() || request.current) return;
-    const openingRow = typeof action !== 'function' && action?.kind === 'open';
-    const selected = openingRow ? action.row : null;
-    const edit = openingRow ? undefined : action;
+    const selected = typeof action !== 'function' && action?.kind === 'open' ? action.row : null;
+    const edit = typeof action === 'function' || action?.kind !== 'open' ? action : undefined;
     const controller = new AbortController();
     request.current = controller;
     if (selected) {

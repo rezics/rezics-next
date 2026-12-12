@@ -16,6 +16,7 @@ import {
 } from '../src/settings/profile-model';
 import { runReadProfile, runSaveProfile } from '../src/settings/profile-server';
 import { ProfileEditor } from '../src/settings/profile-write';
+import { settingsMediaFailure } from '../src/settings/adapters/content';
 import { MediaProblem } from '../src/media/kernel';
 import { createBrowserSettingsAmbient } from '../src/settings/adapters/ambient';
 
@@ -244,7 +245,7 @@ test('private profile recovery preserves actual native problem metadata and dela
     // An alternate private source can already throw the shared native problem wrapper.
     const wrapped = await profileReadResult(async () => {
       throw new MediaProblem(problem, retryAfter ? { 'retry-after': retryAfter } : undefined);
-    });
+    }, settingsMediaFailure);
     expect(wrapped).toEqual(result);
   }
 });

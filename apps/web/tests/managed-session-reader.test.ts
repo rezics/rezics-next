@@ -10,7 +10,7 @@ import type { ManagedAccountsResult } from '../src/settings/managed-accounts-rea
 import type { DetailResult } from '../src/settings/managed-account-detail-read';
 import type { ManagedAuthNavigation, ManagedAccountActionsResult } from '../src/settings/managed-account-actions-read';
 import type { AccountRenameResult } from '../src/settings/account-rename-actions';
-import { createBrowserSettingsAmbient } from '../src/settings/adapters/ambient';
+import { createBrowserSettingsAmbient, SettingsAmbientProvider } from '../src/settings/adapters/ambient-view';
 
 const settingsAmbient = createBrowserSettingsAmbient();
 
@@ -587,7 +587,17 @@ async function mounted(surface: Surface, initialNavigation?: ManagedAuthNavigati
   const root = createRoot(host);
   const paint = async () => {
     await act(async () => {
-      root.render(h(StrictMode, null, h(QueryClientProvider, { client }, h(RouterProvider, { router }))));
+      root.render(
+        h(
+          StrictMode,
+          null,
+          h(
+            QueryClientProvider,
+            { client },
+            h(SettingsAmbientProvider, { ambient: settingsAmbient, children: h(RouterProvider, { router }) }),
+          ),
+        ),
+      );
       await tick();
     });
   };
@@ -967,12 +977,15 @@ test('composed fake account capabilities keep exact Profile selection and synchr
       root.render(
         h(AccountsProvider, {
           value: capability,
-          children: h(ManagedAccountActions, {
-            accountId: targetId,
-            nativeAccountKind: 'organization',
-            operated: false,
-            self: false,
-            mediaFailure: settingsContent.mediaFailure,
+          children: h(SettingsAmbientProvider, {
+            ambient: settingsAmbient,
+            children: h(ManagedAccountActions, {
+              accountId: targetId,
+              nativeAccountKind: 'organization',
+              operated: false,
+              self: false,
+              mediaFailure: settingsContent.mediaFailure,
+            }),
           }),
         }),
       );

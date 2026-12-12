@@ -1,6 +1,7 @@
 import { expect, mock, spyOn, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { fromPlainText } from '@rezics/document';
+import { createRouter, createRootRoute, createMemoryHistory, RouterContextProvider } from '@tanstack/react-router';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { capturedBenefit, benefitReaderHref } from '../src/checkout/benefit';
@@ -10,7 +11,7 @@ import { OfferPage } from '../src/checkout/offer-page';
 import { OrderPage, applyOrderStatus } from '../src/checkout/order-page';
 import { createNativeEditionApi } from '../src/content-editions/edition-api';
 import { editionDocumentDigest, loadContentEdition } from '../src/content-editions/edition-model';
-import { ContentEditionPage } from '../src/content-editions/edition-view';
+import { ContentEditionReader } from '../src/content-editions/edition-view';
 import { fixedEditionTerms, mappedEntitlement, activeEntitlement } from '../src/kernel/fake/entitlements';
 import paid from '../src/kernel/recorded/order-paid.json';
 import { locales, setLocale } from '../src/paraglide/runtime.js';
@@ -28,6 +29,15 @@ const { loadOrderPage } = await import('../src/checkout/order.server');
 const { loadBuyerEntitlement, loadBuyerEntitlements } = await import('../src/checkout/entitlements');
 
 const buyer = 'Bearer current-buyer';
+const renderReceipt = (order: Parameters<typeof OrderPage>[0]['order']) => {
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: ['/en/orders/' + order.id] }),
+  });
+  return renderToString(
+    createElement(RouterContextProvider, { router, children: createElement(OrderPage, { order }) }),
+  );
+};
 const editionId = fixedEditionTerms.benefit.resource.id;
 const detail = (data: typeof mappedEntitlement, locale = 'en') =>
   renderToString(createElement(EntitlementPage, { page: { kind: 'ready', data }, locale }));
@@ -129,10 +139,12 @@ test('A buyer reviews the actual captured fixed edition and reaches its real gua
     request = newRequest(`/orders/${paid.order.id}`);
     const order = await loadOrderPage(paid.order.id, 'en');
     expect(order.benefit).toEqual({ kind: 'mapped', terms });
-    const receipt = renderToString(createElement(OrderPage, { order }));
+    const receipt = renderReceipt(order);
     expect(receipt).toContain(m.order_paid());
     expect(receipt).toContain(`/en/entitlements/${entitlement.id}`);
-    expect(receipt).not.toContain(`/editions/${editionId}`);
+    expect(receipt).toContain(`href="/en/editions/${editionId}"`);
+    const withoutAccess = renderReceipt({ ...order, canUseBenefit: false });
+    expect(withoutAccess).not.toContain(`/editions/${editionId}`);
     expect(applyOrderStatus(order, 'unknown', order.offerId).entitlement).toEqual({ kind: 'refresh' });
 
     calls.length = 0;
@@ -173,10 +185,10 @@ test('A buyer reviews the actual captured fixed edition and reaches its real gua
       readerStatus = status;
       const refused = await loadContentEdition(createNativeEditionApi(client), editionId, buyer);
       expect(refused.state).toBe(status === 403 ? 'refused' : 'unavailable');
-      const html = renderToString(createElement(ContentEditionPage, { editionId, page: refused }));
+      const html = renderToString(createElement(ContentEditionReader, { editionId, page: refused }));
       expect(html).not.toContain('The captured edition body');
       expect(html).not.toContain('data-slot="document-body"');
-      expect(renderToString(createElement(OrderPage, { order }))).toContain(m.order_paid());
+      expect(renderReceipt(order)).toContain(m.order_paid());
     }
     calls.length = 0;
     expect(
@@ -190,7 +202,7 @@ test('A buyer reviews the actual captured fixed edition and reaches its real gua
     expect(paths(calls)).toEqual([`/v1/entitlements/${entitlement.id}`]);
     const otherReader = await loadContentEdition(createNativeEditionApi(client), editionId, 'Bearer other-buyer');
     expect(otherReader.state).toBe('unavailable');
-    expect(renderToString(createElement(ContentEditionPage, { editionId, page: otherReader }))).not.toContain(
+    expect(renderToString(createElement(ContentEditionReader, { editionId, page: otherReader }))).not.toContain(
       'The captured edition body',
     );
     calls.length = 0;

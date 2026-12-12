@@ -145,7 +145,9 @@ export class ManuscriptEditorVisit {
   snapshot = () => this.state;
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
   };
   isCurrent = () => !this.request.signal.aborted && this.readerCurrent() && this.active();
   private update(patch: Partial<EditorState>) {

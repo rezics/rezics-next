@@ -288,14 +288,22 @@ test('selected second synopsis traverses authored inspection and fresh return; u
     const exactEvidence = [...evidence.querySelectorAll('a')].find(
       (link) => link.textContent === m.subject_synopsis_evidence(),
     )!;
+    const readingReturn = new URL(exactEvidence.href).searchParams.get('via');
+    expect(readingReturn).toBeTruthy();
     await click(exactEvidence);
     expect(host.querySelector('[data-slot="subject-sources-detail"]')).not.toBeNull();
     expect(sourceRequests.at(-1)).toMatchObject({ statement: second.id, document: content.document, language: 'en' });
     expect(host.textContent).toContain(m.sources_no_citations());
     expect(host.textContent).not.toContain('The exact second synopsis.');
     expect(host.textContent).not.toContain(content.document);
-    expect(host.innerHTML).not.toContain(content.document);
-    expect(host.innerHTML).not.toContain(content.digest);
+    // History can carry this exact selection back to Sources. Keep the document identity out of the rest of the page.
+    const surface = host.cloneNode(true) as HTMLElement;
+    const historyLink = surface.querySelector<HTMLAnchorElement>('a[href*="/changes?via="]')!;
+    const historyReturn = new URL(historyLink.href).searchParams.get('via')!;
+    expect(new URL(historyReturn, window.location.origin).searchParams.get('via')).toBe(readingReturn);
+    historyLink.removeAttribute('href');
+    expect(surface.innerHTML).not.toContain(content.document);
+    expect(surface.innerHTML).not.toContain(content.digest);
     const session = (subject: string, token: string) => ({ state: 'signed-in', subject, csrfToken: token });
     holdSourceRefresh = true;
     await act(async () => client.setQueryData(sessionQuery.queryKey, session(fixture.transport.reader!, 'held-a')));

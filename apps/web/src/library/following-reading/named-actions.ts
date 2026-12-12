@@ -40,10 +40,8 @@ export const accessNamedLists = createServerFn({ method: 'POST' })
         } else if (!body.expectedVersion) return { kind: 'unavailable' };
         request.signal.throwIfAborted();
         submitted = true;
-        const result = await endpoint.put(body, {
-          headers: { authorization: credential, 'idempotency-key': JSON.stringify(key) },
-          fetch,
-        });
+        const headers = { authorization: credential, 'idempotency-key': JSON.stringify(key) };
+        const result = await endpoint.put(body, { headers, fetch });
         if (result.status === 204 && !result.error) return { kind: 'confirmed' };
         if (result.status === 409) return { kind: 'conflict' };
         if ([401, 403].includes(result.status)) return { kind: 'denied' };

@@ -360,7 +360,12 @@ test('Selected Collection publication communicates zero one and many selected it
         await click(confirmation);
         expect(publish.disabled).toBe(false);
         await click(publish);
-        expect(sent!.subjectIds).toEqual(candidates.slice(0, count).map((member) => member.subject!.id));
+        expect(sent!.subjectIds).toEqual(
+          candidates
+            .slice(0, count)
+            .map((member) => member.subject!.id)
+            .sort(),
+        );
         expect(statuses()).not.toContain(completed);
         await act(async () =>
           finish(

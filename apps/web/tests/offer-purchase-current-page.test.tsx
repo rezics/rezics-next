@@ -21,7 +21,7 @@ const signedIn: Viewer = { state: 'signed-in', subject: buyer, csrfToken: 'buyer
 const first: OfferPageData = {
   id: id(1),
   revision: 7,
-  title: 'First fixed edition',
+  title: 'First fixed edition with original illustrations',
   currency: 'usd',
   unitAmountMinor: 1200,
   state: 'active',
@@ -40,7 +40,7 @@ const second: OfferPageData = {
   ...first,
   id: id(4),
   revision: 9,
-  title: 'Second fixed edition',
+  title: 'Second fixed edition with revised illustrations',
   unitAmountMinor: 2400,
   price: '$24.00',
   idempotencyKey: id(5),
@@ -123,6 +123,8 @@ async function mountPage() {
   document.body.append(host);
   const root = createRoot(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { offerAdmission } = await import('./helpers/offer-admission');
+  const exposure = offerAdmission(client);
   const responses: Promise<Response>[] = [];
   const calls: { intent: OfferIntent; csrf: string | null }[] = [];
   const redirects: string[] = [];
@@ -146,7 +148,7 @@ async function mountPage() {
   const render = async (offer = first, viewer = signedIn, admitted = true) => {
     await act(async () => {
       client.setQueryData(['session'], viewer);
-      client.setQueryData(['exposure', 'viewer'], admitted ? ['purchases'] : []);
+      exposure.admit(admitted);
       client.setQueryData(['exposure', 'anonymous'], admitted ? ['purchases'] : []);
       root.render(
         <StrictMode>
@@ -191,15 +193,14 @@ async function mountPage() {
       });
     },
     async disclose() {
-      const details = host.querySelector('details')!;
-      await act(async () => {
-        details.open = true;
-        details.dispatchEvent(new window.Event('toggle'));
-      });
-      return details;
+      await click(m.offer_full_titles());
+      const dialog = host.querySelector('dialog')!;
+      expect(dialog.open).toBe(true);
+      return dialog;
     },
     async dispose() {
       if (mounted) await unmount();
+      exposure.release();
       client.clear();
       transport.mockRestore();
       assign.mockRestore();
@@ -254,7 +255,7 @@ for (const [kind, response] of Object.entries(staleResults)) {
       await page.render(current);
       expect(page.host.textContent).toContain(second.price);
       expect(page.host.textContent).not.toContain(first.title);
-      expect(page.host.querySelector('details')!.open).toBe(false);
+      expect(page.host.querySelector('dialog')!.open).toBe(false);
       expect(page.action().disabled).toBe(false);
       const currentPending = deferred<Response>();
       page.enqueue(currentPending.promise);
@@ -262,7 +263,9 @@ for (const [kind, response] of Object.entries(staleResults)) {
       expect(page.calls.map((call) => call.intent)).toEqual([intent(first), intent(current)]);
       await page.settle(pending, response());
       expect(page.redirects).toEqual([]);
-      expect(page.host.querySelector('[data-slot="offer-decision"] [role="status"]')).toBeNull();
+      expect(page.host.querySelector('[data-slot="offer-decision"] [role="status"]')?.textContent).toBe(
+        page.m.rw_buyer_starting(),
+      );
       expect(page.host.querySelector('a[href*="/orders/"], a[href*="/entitlements/"]')).toBeNull();
       expect(page.action().disabled).toBe(true);
       await page.settle(currentPending, checkout());
@@ -311,21 +314,19 @@ for (const [name, viewer, admitted] of authorityChanges) {
         await page.render();
         await page.click();
         await page.render(first, viewer, admitted);
-        if (
-          !admitted ||
-          viewer.state === 'unknown' ||
-          viewer.state === 'unavailable' ||
-          (viewer.state === 'signed-in' && !viewer.csrfToken)
-        ) {
-          expect(page.action().disabled).toBe(true);
-          await page.click();
+        const replaced = viewer.state === 'signed-out' || (viewer.state === 'signed-in' && viewer.subject !== buyer);
+        if (!replaced) {
+          const retry = page.action(page.m.offer_retry());
+          const canReplay = admitted && viewer.state === 'signed-in' && viewer.subject === buyer;
+          expect(retry.disabled).toBe(!canReplay);
+          if (!canReplay) await page.click(page.m.offer_retry());
           expect(page.calls).toHaveLength(1);
           expect(page.redirects).toEqual([]);
         }
         await page.render();
         await page.settle(pending, response());
         expect(page.redirects).toEqual([]);
-        expect(page.action().disabled).toBe(false);
+        expect(page.action(replaced ? page.m.offer_buy() : page.m.offer_retry()).disabled).toBe(false);
         expect(page.host.querySelector('a[href*="/orders/"], a[href*="/entitlements/"]')).toBeNull();
         expect(page.calls).toHaveLength(1);
       });
@@ -345,7 +346,7 @@ test('same-offer refresh and repricing preserve uncertain consent, request ident
     expect(page.host.textContent).toContain(first.price);
     expect(page.host.textContent).toContain(page.m.offer_terms_revision({ revision: String(first.revision) }));
     expect(page.host.querySelector('article')!.dataset.idempotencyKey).toBe(first.idempotencyKey);
-    expect(page.host.querySelector('details')).toBe(disclosure);
+    expect(page.host.querySelector('dialog')).toBe(disclosure);
     expect(disclosure.open).toBe(true);
     expect(disclosure.textContent).toContain(first.title);
     expect(page.calls).toHaveLength(1);
@@ -360,7 +361,7 @@ test('same-offer refresh and repricing preserve uncertain consent, request ident
     await page.click(page.m.offer_retry(), true);
     expect(page.calls).toEqual([
       { intent: intent(first), csrf: signedIn.csrfToken },
-      { intent: intent(first), csrf: rotated.csrfToken },
+      { intent: intent(first), csrf: signedIn.csrfToken },
     ]);
     await page.settle(retried, checkout());
     expect(page.redirects).toEqual(['https://checkout.stripe.com/current']);
@@ -382,7 +383,7 @@ test('current native recovery and explicit terms review persist across same-offe
       const disclosure = await page.disclose();
       await page.render({ ...repriced });
       expect(page.host.textContent).toContain(first.price);
-      expect(page.host.querySelector('details')).toBe(disclosure);
+      expect(page.host.querySelector('dialog')).toBe(disclosure);
       if (href) expect(page.host.querySelector(`a[href$="${href}"]`)).not.toBeNull();
       else if (label === 'terms') {
         expect(page.host.textContent).toContain(page.m.offer_terms_changed());
@@ -390,7 +391,7 @@ test('current native recovery and explicit terms review persist across same-offe
         expect(page.reloads()).toBe(1);
       } else if (label === 'closed') {
         expect(page.host.textContent).toContain(page.m.offer_start_closed());
-        expect(page.host.querySelector('button')).toBeNull();
+        expect(page.host.querySelector('[data-slot="offer-decision"] button')).toBeNull();
       } else expect(page.host.textContent).toContain(page.m.offer_unavailable());
       expect(page.calls).toHaveLength(1);
       expect(page.redirects).toEqual([]);
@@ -412,7 +413,7 @@ test('before submission, same-offer availability refresh preserves disclosure an
     const active = { ...repriced, state: 'active' as const };
     await page.render(active);
     expect(page.action().disabled).toBe(false);
-    expect(page.host.querySelector('details')).toBe(disclosure);
+    expect(page.host.querySelector('dialog')).toBe(disclosure);
     expect(disclosure.open).toBe(true);
     expect(page.calls).toHaveLength(0);
     page.enqueue(checkout());

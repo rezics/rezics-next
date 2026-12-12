@@ -5,12 +5,29 @@ const locales = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'];
 const { types, properties } = bundledRelease;
 const creditQualifiers = ['schema:position', 'wdt:P1932', 'wdt:P3831', 'wdt:P518'];
 
-test('every bundled item property declares how it reads in both directions', () => {
+test('bundled item properties declare relation metadata except qualifier-only and current release references', () => {
   for (const [key, property] of Object.entries(properties)) {
     if (property.datatype !== 'wikibase-item') continue;
     if (key === 'wdt:P1303') {
       expect(property.relation).toBeUndefined();
       expect(properties['schema:performer']?.qualifiers).toContain(key);
+      continue;
+    }
+    if (
+      ['Architecture', 'Graphics', 'OperatingSystem', 'Processor'].some(
+        (part) => key === 'rezics:gameRequirement' + part,
+      )
+    ) {
+      expect(property.relation).toBeUndefined();
+      for (const type of Object.values(types)) expect(type.properties).not.toContain(key);
+      for (const level of ['Minimum', 'Recommended']) {
+        expect(properties['rezics:game' + level + 'SystemRequirements']?.qualifiers).toContain(key);
+      }
+      continue;
+    }
+    if (key === 'rezics:currentSoftwareRelease') {
+      expect(property.relation).toBeUndefined();
+      expect(types['schema:SoftwareApplication']?.properties).toContain(key);
       continue;
     }
     expect(property.relation).toBeDefined();

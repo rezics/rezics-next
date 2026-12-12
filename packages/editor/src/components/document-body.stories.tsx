@@ -339,7 +339,8 @@ export const MediaImages: Story = {
     const image = canvas.getByRole('img', { name: 'Mountain at dawn' });
     await expect(image).toBeVisible();
     await expect(image).toHaveTextContent('Image unavailable — Mountain at dawn');
-    await expect(canvas.getByRole('img', { name: 'Image unavailable' })).toBeVisible();
+    await expect(canvas.getByText('Image unavailable')).toBeVisible();
+    expect(canvas.getAllByRole('img')).toEqual([image]);
     await expect(canvas.getByText('Recorded at dawn', { selector: 'figcaption' })).toBeVisible();
     expect(canvasElement.querySelector('img, source, [src], [srcset]')).toBeNull();
     expect(canvasElement.innerHTML).not.toContain('/media/');

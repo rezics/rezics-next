@@ -3,6 +3,12 @@
   "version": "0.1.0",
   "type": "module",
   "license": "AGPL-3.0-only",
-  "exports": { ".": "./src/index.ts" },
-  "sideEffects": false
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "typecheck": "bun check --no-script -p tsconfig.json",
+    "check": "oxfmt --check src && bun run typecheck && bun test"
+  }
 }

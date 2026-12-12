@@ -87,10 +87,12 @@ test('canonical capture restarts an unpublished scan after an independent native
     allowance: { reservationId: randomUUID(), ...canonicalSourceCallAllowance() },
   });
   const current = async () =>
-    (await f.database.admin.query<typeof scope>(
-      'SELECT identity,frontier FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2',
-      [route, id],
-    )).rows[0]!;
+    (
+      await f.database.admin.query<typeof scope>(
+        'SELECT identity,frontier FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2',
+        [route, id],
+      )
+    ).rows[0]!;
   expect(await advanceCanonicalSourceCapture(f.database.pool, call())).toMatchObject({ reason: 'incomplete' });
   const previous = await current();
   const captureId = previous.frontier!.captureId;
@@ -105,10 +107,12 @@ test('canonical capture restarts an unpublished scan after an independent native
   expect(await advanceCanonicalSourceCapture(f.database.pool, call())).toMatchObject({ reason: 'incomplete' });
   expect(await current()).toEqual({ identity: previous.identity, frontier: null });
   expect(
-    (await f.database.admin.query('SELECT 1 FROM library.native_source_capture WHERE route=$1 AND capture_id=$2', [
-      route,
-      captureId,
-    ])).rowCount,
+    (
+      await f.database.admin.query('SELECT 1 FROM library.native_source_capture WHERE route=$1 AND capture_id=$2', [
+        route,
+        captureId,
+      ])
+    ).rowCount,
   ).toBe(0);
 
   expect(await advanceCanonicalSourceCapture(f.database.pool, call())).toMatchObject({ reason: 'incomplete' });
@@ -263,6 +267,7 @@ test('logical Everything replaces only a superseded scope that never acquired na
   await prepareLogicalOwnerIndex(accountId);
   await fail('canonical_source_scope');
   const [retained] = await scopes();
+  if (!retained) throw new Error('Interrupted capture must retain its source scope');
   expect(retained).toEqual({ fence: expect.any(String), frontier: null, opened: true });
 
   await addEntry('Discard logical scope interrupted before native capture');
@@ -278,7 +283,7 @@ test('logical Everything replaces only a superseded scope that never acquired na
   expect(after).toHaveLength(2);
   expect(after).toContainEqual(retained);
   expect(after.some(({ fence }) => fence === empty.fence)).toBe(false);
-  expect(after.find(({ fence }) => fence !== retained!.fence)).toMatchObject({
+  expect(after.find(({ fence }) => fence !== retained.fence)).toMatchObject({
     opened: true,
     frontier: { driver: 'entry', version: 1 },
   });

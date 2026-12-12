@@ -94,7 +94,7 @@ test('A novelist saves, pins and replaces a chapter without forum policies, Post
         const body = (target: HostedDocumentTarget) =>
           `${point}/body?kind=publication&revisionId=${first}&targetDocumentId=${target.documentId}` +
           `&targetRevisionId=${target.revisionId}&targetSha256=${target.sha256}`;
-        expect((await f.get(body(targetB), guest)).document).toEqual(documentEvidence(b, f.authorId));
+        expect((await f.get(body(targetB), guest)).document).toEqual({ ...documentEvidence(b, f.authorId), subjectIds: b.subjectIds });
         const withheld = await f.get(body(targetC), guest);
         expect(withheld.occurrence).toEqual({
           occurrenceId,

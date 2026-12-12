@@ -494,27 +494,28 @@ export function ContributedPostResponseSchema() {
   );
 }
 
+function threadViewFields() {
+  return {
+    ...metadata,
+    ...references,
+    placeId: ContentIdSchema,
+    authorId: ContentIdSchema,
+    kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
+    question: t.Optional(t.Literal(true)),
+    publishedAt: t.Optional(t.String({ format: 'date-time' })),
+    title: t.Union([t.String(), t.Null()]),
+    availability,
+    firstPost: PostEntrySchema(),
+    reviewContext: t.Optional(FeedReviewContextSchema),
+    ...viewerReaction(),
+    ...reactions,
+  };
+}
+
 export function ThreadViewSchema() {
   return memoizedValue(ThreadViewSchema, () =>
     t.Unsafe<ThreadView & ViewerReactionSlot & ReactionCountsSlot & Readonly<{ reviewContext?: FeedReviewContext }>>(
-      t.Object(
-        {
-          ...metadata,
-          ...references,
-          placeId: ContentIdSchema,
-          authorId: ContentIdSchema,
-          kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
-          question: t.Optional(t.Literal(true)),
-          publishedAt: t.Optional(t.String({ format: 'date-time' })),
-          title: t.Union([t.String(), t.Null()]),
-          availability,
-          firstPost: PostEntrySchema(),
-          reviewContext: t.Optional(FeedReviewContextSchema),
-          ...viewerReaction(),
-          ...reactions,
-        },
-        closed,
-      ),
+      t.Object(threadViewFields(), closed),
     ),
   );
 }
@@ -1789,17 +1790,8 @@ export function AuthorThreadsResponseSchema() {
           t.Unsafe<AuthorThreadEntry>(
             t.Object(
               {
-                ...metadata,
-                ...references,
-                authorId: ContentIdSchema,
-                kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
-                title: t.Union([t.String(), t.Null()]),
-                availability,
-                firstPost: PostEntrySchema(),
-                reviewContext: t.Optional(FeedReviewContextSchema),
+                ...threadViewFields(),
                 conversationActivity: t.Optional(AuthorConversationActivitySchema),
-                ...viewerReaction(),
-                ...reactions,
               },
               closed,
             ),

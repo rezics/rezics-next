@@ -192,10 +192,13 @@ test(
         expect(await invalid.getAttribute('aria-invalid'), path).toBe('true');
         expect(
           await invalid.evaluate((element) =>
-            element.getAttribute('aria-describedby')?.split(/\s+/).some((id) => {
-              const message = document.getElementById(id);
-              return message?.getAttribute('role') === 'alert' && !!message.textContent?.trim();
-            }),
+            element
+              .getAttribute('aria-describedby')
+              ?.split(/\s+/)
+              .some((id) => {
+                const message = document.getElementById(id);
+                return message?.getAttribute('role') === 'alert' && !!message.textContent?.trim();
+              }),
           ),
           path,
         ).toBe(true);
@@ -238,6 +241,8 @@ test(
   async () => {
     const { page } = await open('/security');
     try {
+      const recovery = page.getByRole('region', { name: en.auth_security_email_change_heading, exact: true });
+      await recovery.getByRole('button', { name: en.auth_security_email_change_begin, exact: true }).waitFor();
       const list = page.getByRole('list', { name: en.auth_security_sessions_heading, exact: true });
       await list.waitFor();
       const rows = list.getByRole('listitem');

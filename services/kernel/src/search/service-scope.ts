@@ -14,7 +14,11 @@ export type ScopeRuntime = Omit<Parameters<typeof createSearchScopeSource>[0], '
   library?: SearchLibraryScopePort;
 };
 
-const runtimes = new WeakMap<SearchService, ScopeRuntime>();
+export type BoundScopeRuntime = ScopeRuntime & {
+  runIndexRequest<T>(metered: ScopeRuntime['client'], read: () => Promise<T>): Promise<T>;
+};
+
+const runtimes = new WeakMap<SearchService, BoundScopeRuntime>();
 
 /**
  * INTERNAL constructor handoff. Only createSearchService in search/service.ts may call this,
@@ -22,7 +26,7 @@ const runtimes = new WeakMap<SearchService, ScopeRuntime>();
  * service, clone or mock, and never expose this runtime to a scope consumer.
  * Registration records ownership; it asserts no canonical, source or evidence capability.
  */
-export function registerSearchScopeRuntime(service: SearchService, runtime: ScopeRuntime): void {
+export function registerSearchScopeRuntime(service: SearchService, runtime: BoundScopeRuntime): void {
   if (runtimes.has(service)) throw new TypeError('Search service scope runtime is already registered');
   runtimes.set(service, runtime);
 }
@@ -58,6 +62,7 @@ export function createSearchScopeForService(
     realmSubjects: installedSubjects,
     realmSubjectsForReader,
     publicFilters: _filters,
+    runIndexRequest: _runIndexRequest,
     ...scopeRuntime
   } = runtime;
   const realmSubjects = realmSubjectsForReader ? realmSubjectsForReader(options) : installedSubjects;

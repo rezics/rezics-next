@@ -353,6 +353,7 @@ test('real composer imports only on confirmation, keeps rich editing and exact u
   const window = new Window({ url: 'https://site.test/en/compose', width: 1280, height: 900 });
   const globals = {
     window,
+    scrollTo: window.scrollTo.bind(window),
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
@@ -474,11 +475,14 @@ test('real composer imports only on confirmation, keeps rich editing and exact u
     expect(commands[1]).toBe(commands[0]);
     expect(JSON.stringify(commands[1])).toContain('Imported rich text');
     expect(JSON.stringify(commands[1])).not.toContain('New local import after uncertainty');
+    await click(m.thread_portable_export_json());
     const privateExport = host.querySelector('[data-private-writing]')!;
+    const currentOutput = privateExport.querySelector('textarea')!;
+    expect(currentOutput.value).toContain('New local import after uncertainty');
     await act(async () => {
       client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
       expect(privateExport.textContent).toBe('');
-      expect(output.value).toBe('');
+      expect(currentOutput.value).toBe('');
       client.setQueryData(sessionQuery.queryKey, session);
     });
     expect(host.textContent).not.toContain('Imported rich text');

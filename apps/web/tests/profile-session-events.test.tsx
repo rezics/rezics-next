@@ -4,10 +4,7 @@ import { act, createElement, StrictMode, useLayoutEffect, useState } from 'react
 import * as start from '../.storybook/react-start';
 import type { ProfileReadResult, ProfileSaveResult, ProfileValues } from '../src/settings/profile-model';
 import type { ProfileAttempt, ProfileEditor } from '../src/settings/profile-write';
-import { createBrowserSettingsAmbient } from '../src/settings/adapters/ambient';
 import { performanceAmbientTree } from './performance-ambient';
-
-const settingsAmbient = createBrowserSettingsAmbient();
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -19,8 +16,9 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 const reads: ReturnType<typeof deferred<ProfileReadResult>>[] = [];
+type ProfileCommand = Pick<ProfileAttempt, 'before' | 'after' | 'idempotencyKey'>;
 const writes: {
-  attempt: ProfileAttempt;
+  attempt: ProfileCommand;
   token: string | null;
   result: ReturnType<typeof deferred<ProfileSaveResult>>;
 }[] = [];
@@ -34,7 +32,7 @@ mock.module('../src/settings/actions', () => ({
     reads.push(request);
     return request.promise;
   },
-  saveProfile: (input: { data: ProfileAttempt; headers: HeadersInit }) => {
+  saveProfile: (input: { data: ProfileCommand; headers: HeadersInit }) => {
     const request = {
       attempt: input.data,
       token: new Headers(input.headers).get('X-CSRF-Token'),
@@ -47,6 +45,21 @@ mock.module('../src/settings/actions', () => ({
 class UploadRefusal extends Error {}
 mock.module('../src/threads/upload', () => ({
   UploadRefusal,
+  createMediaReservationIntent: () => undefined,
+  readSiteAvatarUploadAdvice: async () => ({
+    ok: true,
+    responseTime: Date.now(),
+    body: {
+      viewerState: 'signed_in',
+      viewer: { accountId },
+      target: { containerId: accountId, purpose: 'avatar' },
+      constraints: {
+        mediaTypes: ['image/avif', 'image/gif', 'image/jpeg', 'image/png', 'image/webp'],
+        maxByteCount: 20_971_520,
+      },
+      allowedActions: ['upload'],
+    },
+  }),
   uploadAvatar: (_accountId: string, _file: File, signal: AbortSignal) => {
     const request = { signal, result: deferred<{ src: string }>() };
     uploads.push(request);
@@ -75,10 +88,8 @@ const profile = (subject = accountId): ProfileValues => ({
   speakersListed: false,
 });
 
-// Real installed QueryClient events and mounted production callers; only BFF/platform transports are replaced.
-// This campaign and its growth assertions are authored UNRUN. createRoot is not hydration or native authority proof.
-test('committed equal session results revoke the connected owner synchronously while ordinary notifications retain useful work', async () => {
-  reads.length = writes.length = uploads.length = 0;
+// Install the DOM before the preload binds browser-only React portals.
+async function installBrowser() {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
@@ -100,6 +111,10 @@ test('committed equal session results revoke the connected owner synchronously w
     document: window.document,
     navigator: window.navigator,
     location: window.location,
+    scrollTo: window.scrollTo.bind(window),
+    Event: window.Event,
+    MouseEvent: window.MouseEvent,
+    matchMedia: window.matchMedia.bind(window),
     URL: TestURL,
     File: window.File,
     HTMLElement: window.HTMLElement,
@@ -121,6 +136,21 @@ test('committed equal session results revoke the connected owner synchronously w
   const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  return { window, previous, createdUrls, revokedUrls };
+}
+const { window, previous, createdUrls, revokedUrls } = await installBrowser();
+
+// Flush the first state update without waiting for a response the test intentionally holds.
+function startPending<T>(begin: () => Promise<T>) {
+  let pending!: Promise<T>;
+  act(() => {
+    pending = begin();
+  });
+  return pending;
+}
+
+test('committed equal session results revoke the connected owner synchronously while ordinary notifications retain useful work', async () => {
+  reads.length = writes.length = uploads.length = 0;
   let root: import('react-dom/client').Root | undefined;
   const clients: import('@tanstack/react-query').QueryClient[] = [];
   try {
@@ -245,7 +275,7 @@ test('committed equal session results revoke the connected owner synchronously w
           createElement(
             QueryClientProvider,
             { client },
-            createElement(StrictMode, null, createElement(RouterProvider, { router })),
+            createElement(StrictMode, null, performanceAmbientTree(createElement(RouterProvider, { router }))),
           ),
         );
         await Promise.resolve();
@@ -278,7 +308,10 @@ test('committed equal session results revoke the connected owner synchronously w
       });
     // Preserve the actual React closures from an old rendered element, even after React detaches that element.
     const handler = (element: object, name: string): ((event?: unknown) => void) => {
-      const key = Object.keys(element).find((item) => item.startsWith('__reactProps$'));
+      // A DOM form exposes named inputs as its own properties. Read the renderer's key on its child.
+      const key = Object.getOwnPropertyNames(host.querySelector('input')!).find((item) =>
+        item.startsWith('__reactProps$'),
+      );
       if (!key) throw new Error('Missing rendered React event props');
       const callback = (element as Record<string, Record<string, unknown>>)[key]![name];
       if (typeof callback !== 'function') throw new Error(`Missing rendered ${name}`);
@@ -346,8 +379,9 @@ test('committed equal session results revoke the connected owner synchronously w
 
     await render();
     let editor = await ready(0);
-    expect(listenerCounts.get(client)!.active).toBe(1);
-    expect(listenerCounts.get(client)!.peak).toBe(1);
+    // One listener tracks the browser session and one serves all connected profile editors.
+    expect(listenerCounts.get(client)!.active).toBe(2);
+    expect(listenerCounts.get(client)!.peak).toBe(2);
     expect(new Set(observers.values()).size).toBe(1);
     // 1/10/100 real hook observers share the same read and cache subscription, including StrictMode replay.
     for (const count of [1, 10, 100, 1]) {
@@ -358,8 +392,8 @@ test('committed equal session results revoke the connected owner synchronously w
       await until(() => observers.size === count, 'the current observer population');
       expect(new Set(observers.values())).toEqual(new Set([editor]));
       expect(reads).toHaveLength(1);
-      expect(listenerCounts.get(client)!.active).toBe(1);
-      expect(listenerCounts.get(client)!.peak).toBe(1);
+      expect(listenerCounts.get(client)!.active).toBe(2);
+      expect(listenerCounts.get(client)!.peak).toBe(2);
     }
     await act(async () => editor.edit({ biography: 'Useful dirty draft', accountId: otherId, kind: 'actor' }));
     expect(editor.snapshot().draft?.accountId).toBe(accountId);
@@ -370,20 +404,28 @@ test('committed equal session results revoke the connected owner synchronously w
 
     // A genuine retained-success fetch and cancellation emits fetch/setState, not a committed success.
     const heldSession = deferred<ReturnType<typeof session>>();
-    const fetching = client
-      .fetchQuery({ ...sessionQuery, staleTime: 0, queryFn: () => heldSession.promise })
-      .catch(() => undefined);
+    let fetching!: Promise<unknown>;
+    await act(async () => {
+      fetching = client
+        .fetchQuery({ ...sessionQuery, staleTime: 0, queryFn: () => heldSession.promise })
+        .catch(() => undefined);
+    });
     await until(() => sessionRecord().state.fetchStatus === 'fetching', 'a real retained-success fetch');
     await ordinary();
     expect(latest.editor).toBe(editor);
-    await client.cancelQueries({ queryKey: sessionQuery.queryKey, exact: true });
+    await act(async () => client.cancelQueries({ queryKey: sessionQuery.queryKey, exact: true }));
     heldSession.resolve(session());
     await fetching;
     expect(editor.snapshot().draft?.biography).toBe('Useful dirty draft');
 
     await click(button(m.settings_profile_save()));
     await until(() => writes.length === 1, 'the current native write');
-    const original = writes[0]!.attempt;
+    const original = editor.snapshot().attempt!;
+    expect(writes[0]!.attempt).toEqual({
+      before: original.before,
+      after: original.after,
+      idempotencyKey: original.idempotencyKey,
+    });
     await ordinary();
     await editor.submit('profile');
     expect(writes).toHaveLength(1);
@@ -418,13 +460,18 @@ test('committed equal session results revoke the connected owner synchronously w
         },
       });
     });
-    const uncertain = writes[1]!.attempt;
+    const uncertain = editor.snapshot().attempt!;
+    expect(writes[1]!.attempt).toEqual({
+      before: uncertain.before,
+      after: uncertain.after,
+      idempotencyKey: uncertain.idempotencyKey,
+    });
     expect(editor.snapshot().phase).toBe('uncertain');
     expect(Object.isFrozen(uncertain)).toBe(true);
     expect(Object.isFrozen(uncertain.patch)).toBe(true);
     await ordinary();
     expect(editor.snapshot().attempt).toBe(uncertain);
-    const reread = editor.reload();
+    const reread = startPending(() => editor.reload());
     await until(() => reads.length === 3, 'the uncertain reread');
     await ordinary();
     await act(async () => {
@@ -440,7 +487,7 @@ test('committed equal session results revoke the connected owner synchronously w
     await ordinary();
     await click(button(m.settings_profile_retry_save()));
     await until(() => writes.length === 3, 'the original uncertain retry');
-    expect(writes[2]!.attempt).toBe(uncertain);
+    expect(writes[2]!.attempt).toEqual(writes[1]!.attempt);
     expect(writes[2]!.token).toBe(token);
     await ordinary();
     await act(async () => {
@@ -448,7 +495,7 @@ test('committed equal session results revoke the connected owner synchronously w
     });
     expect(reads).toHaveLength(3); // A denied reader cannot publish a receipt.
     expect(editor.snapshot().attempt).toBe(uncertain);
-    const recovered = editor.reload();
+    const recovered = startPending(() => editor.reload());
     await until(() => reads.length === 4, 'explicit recovery');
     await resolveRead(3, {
       ...uncertain.after,
@@ -482,14 +529,13 @@ test('committed equal session results revoke the connected owner synchronously w
     if (!form) throw new Error('Missing current profile form');
     const oldSubmit = handler(form, 'onSubmit');
     await act(async () => editor.edit({ biography: 'Retired dirty draft' }));
-    let navigation: Promise<unknown> | undefined;
     await act(async () => {
-      navigation = router.navigate({ to: '/elsewhere' });
+      void router.navigate({ to: '/elsewhere' });
       await Promise.resolve();
     });
-    await until(() => !!host.querySelector('[role="alertdialog"]'), 'the real departure decision');
+    await until(() => !!window.document.querySelector('[role="alertdialog"]'), 'the real departure decision');
     await ordinary();
-    expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();
+    expect(window.document.querySelector('[role="alertdialog"]')).not.toBeNull();
     const old = editor;
     const oldKey = privateQueries()[0]!.queryKey;
     const storedSession = client.getQueryData(sessionQuery.queryKey);
@@ -515,9 +561,12 @@ test('committed equal session results revoke the connected owner synchronously w
       expect(writes).toHaveLength(sends);
       expect(reads).toHaveLength(currentReads);
     });
-    await navigation;
+    await until(
+      () => !window.document.querySelector('[role="alertdialog"]'),
+      'the retired owner releases its departure decision',
+    );
     expect(router.state.location.pathname).toBe('/settings');
-    expect(host.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(window.document.querySelector('[role="alertdialog"]')).toBeNull();
     editor = await ready(currentReads);
     expect(editor).not.toBe(old);
     expect(editor.snapshot().draft).toEqual(profile());
@@ -531,7 +580,7 @@ test('committed equal session results revoke the connected owner synchronously w
     // A fetched equal result also commits success with structural sharing; a pending uncertainty is terminal.
     await act(async () => editor.edit({ biography: 'Frozen prior attempt' }));
     const uncertainIndex = writes.length;
-    const sending = editor.submit('profile');
+    const sending = startPending(() => editor.submit('profile'));
     await until(() => writes.length === uncertainIndex + 1, 'a fresh uncertain command');
     await act(async () => {
       writes[uncertainIndex]!.result.reject(new Error('Response lost'));
@@ -541,7 +590,10 @@ test('committed equal session results revoke the connected owner synchronously w
     expect(frozenAttempt).not.toBeNull();
     const prior = editor;
     const fetchedSession = deferred<ReturnType<typeof session>>();
-    const equalFetch = client.fetchQuery({ ...sessionQuery, staleTime: 0, queryFn: () => fetchedSession.promise });
+    let equalFetch!: Promise<unknown>;
+    await act(async () => {
+      equalFetch = client.fetchQuery({ ...sessionQuery, staleTime: 0, queryFn: () => fetchedSession.promise });
+    });
     await ordinary();
     expect(prior.snapshot().attempt).toBe(frozenAttempt);
     const nextRead = reads.length;
@@ -605,7 +657,7 @@ test('committed equal session results revoke the connected owner synchronously w
         if (operation === 'read' || operation === 'uncertain-read') {
           if (operation === 'uncertain-read') {
             const index = writes.length;
-            const send = originalEditor.submit('profile');
+            const send = startPending(() => originalEditor.submit('profile'));
             await until(() => writes.length === index + 1, 'the held original intent');
             await act(async () => {
               writes[index]!.result.resolve({
@@ -619,11 +671,11 @@ test('committed equal session results revoke the connected owner synchronously w
             expect(originalEditor.snapshot().attempt).not.toBeNull();
           }
           heldRead = reads.length;
-          pending = originalEditor.reload();
+          pending = startPending(() => originalEditor.reload());
           await until(() => reads.length === heldRead! + 1, 'the held original read');
         } else if (operation === 'save' || operation === 'readback') {
           const index = writes.length;
-          pending = originalEditor.submit('profile');
+          pending = startPending(() => originalEditor.submit('profile'));
           await until(() => writes.length === index + 1, 'the held original save');
           if (operation === 'save') heldWrite = index;
           else {
@@ -649,7 +701,7 @@ test('committed equal session results revoke the connected owner synchronously w
             originalClient.cancelQueries = cancelQueries;
           };
           heldWrite = writes.length;
-          pending = originalEditor.submit('profile');
+          pending = startPending(() => originalEditor.submit('profile'));
           await Promise.resolve();
           expect(writes).toHaveLength(heldWrite);
         }
@@ -760,7 +812,7 @@ test('committed equal session results revoke the connected owner synchronously w
         if (boundary !== 'null') {
           await act(async () => successor.edit({ biography: 'Successor pending draft' }));
           successorWrite = writes.length;
-          successorPending = successor.submit('profile');
+          successorPending = startPending(() => successor.submit('profile'));
           await until(() => writes.length === successorWrite! + 1, 'the successor pending write');
           expect(writes[successorWrite]!.token).toBe(token);
         } else {
@@ -786,7 +838,7 @@ test('committed equal session results revoke the connected owner synchronously w
         expect(privateQueries()).toHaveLength(1);
         if (successorWrite !== undefined) {
           expect(successor.snapshot().phase).toBe('saving');
-          expect(successor.snapshot().attempt).toBe(writes[successorWrite]!.attempt);
+          expect(successor.snapshot().attempt).toMatchObject(writes[successorWrite]!.attempt);
           // A duplicate current submit must still be refused after the retired finally has run.
           await act(async () => {
             host.querySelector('form')!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
@@ -808,7 +860,7 @@ test('committed equal session results revoke the connected owner synchronously w
           expect(successor.snapshot().known).toBeNull();
           editor = await ready(next);
         }
-        expect(listenerCounts.get(client)!.active).toBe(1);
+        expect(listenerCounts.get(client)!.active).toBe(2);
         if (originalClient !== client) expect(listenerCounts.get(originalClient)!.active).toBe(0);
       }
     }
@@ -823,7 +875,7 @@ test('committed equal session results revoke the connected owner synchronously w
     expect(mismatched.snapshot().known).toBeNull();
     expect(mismatched.snapshot().draft).toBeNull();
     next = reads.length;
-    const recovery = mismatched.reload();
+    const recovery = startPending(() => mismatched.reload());
     await until(() => reads.length === next + 1, 'the explicit matching recovery');
     await resolveRead(next);
     await recovery;
@@ -833,7 +885,7 @@ test('committed equal session results revoke the connected owner synchronously w
     const finalOwner = latest.editor;
     const finalKey = privateQueries()[0]!.queryKey;
     const finalRead = reads.length;
-    const finalReload = finalOwner.reload();
+    const finalReload = startPending(() => finalOwner.reload());
     await until(() => reads.length === finalRead + 1, 'the final held read');
     await act(async () => {
       root!.unmount();
@@ -860,7 +912,7 @@ test('committed equal session results revoke the connected owner synchronously w
     expect(privateQueries()).toHaveLength(0);
     expect(createdUrls.toSorted()).toEqual(revokedUrls.toSorted());
     for (const target of clients) {
-      expect(listenerCounts.get(target)!.peak).toBe(1);
+      expect(listenerCounts.get(target)!.peak).toBe(2);
       expect(listenerCounts.get(target)!.active).toBe(0);
       expect(
         JSON.stringify(

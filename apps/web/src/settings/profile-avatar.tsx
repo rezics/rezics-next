@@ -238,7 +238,7 @@ export function ProfileAvatar({
             className="h-auto min-h-11 max-w-full whitespace-normal break-words"
             disabled={disabled}
             onClick={() => {
-              if (disabled) return;
+              if (disabled || !upload.canInteract()) return;
               focusIntent.current = null;
               controller.cancel();
               choose.current?.focus();
@@ -268,7 +268,7 @@ export function ProfileAvatar({
             className="h-auto min-h-11 max-w-full whitespace-normal break-words"
             disabled={disabled || waiting}
             onClick={() => {
-              if (disabled) return;
+              if (disabled || waiting || !upload.canInteract()) return;
               focusIntent.current = null;
               controller.retry();
               choose.current?.focus();
@@ -284,7 +284,7 @@ export function ProfileAvatar({
             className="h-auto min-h-11 max-w-full whitespace-normal break-words"
             disabled={disabled || adviceWaiting}
             onClick={() => {
-              if (disabled || adviceWaiting) return;
+              if (disabled || adviceWaiting || !upload.canInteract()) return;
               controller.retryAdvice();
             }}
           >

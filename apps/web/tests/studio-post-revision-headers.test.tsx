@@ -77,7 +77,7 @@ function visit() {
 const address = (cursor: string | null = null) => ({ projectId: postId, postId, cursor });
 const signal = () => new AbortController().signal;
 
-test('Studio confirms the exact Text draft Subject save after a lost receipt', async () => {
+test('Studio distinguishes a refused Text draft save from a lost receipt and confirms an exact retry', async () => {
   const { port } = visit();
   const body = fromPlainText('Keep this exact opening.');
   const sha256 = await editionDocumentDigest(body);
@@ -85,6 +85,7 @@ test('Studio confirms the exact Text draft Subject save after a lost receipt', a
   const subjectId = '00000000-0000-8000-8000-000300000001';
   const boardId = '00000000-0000-8000-8000-000400000001';
   const idempotencyKey = '00000000-0000-8000-8000-000500000001';
+  const lockedKey = '00000000-0000-8000-8000-000500000003';
   const title = 'Current Book opening';
   const original = {
     id: postId,
@@ -117,6 +118,8 @@ test('Studio confirms the exact Text draft Subject save after a lost receipt', a
     if (call.method === 'GET' && path === basePath) return Response.json({ post: original });
     if (call.method === 'GET' && path === `${revisionsPath}/${savedRevisionId}`) return Response.json({ post: saved });
     if (call.method === 'POST' && path === revisionsPath) {
+      if (call.headers.get('idempotency-key') === JSON.stringify(lockedKey))
+        return Response.json({ code: 'thread_locked' }, { status: 409 });
       if (head === original) {
         head = saved;
         return Response.json({}, { status: 503 });
@@ -135,6 +138,13 @@ test('Studio confirms the exact Text draft Subject save after a lost receipt', a
     idempotencyKey,
     native: { boardId, licence: header.licence, subjectIds: [subjectId], visibility: 'draft' as const },
   };
+  expect(await port.saveDraft({ ...input, idempotencyKey: lockedKey }, signal())).toMatchObject({
+    ok: false,
+    error: { kind: 'denied' },
+  });
+  expect(head).toBe(original);
+  expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+  calls.length = 0;
   expect(await port.saveDraft(input, signal())).toMatchObject({ ok: false, error: { kind: 'uncertain' } });
   expect(head).toBe(saved);
   expect(await port.saveDraft(input, signal())).toMatchObject({

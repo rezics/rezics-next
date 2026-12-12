@@ -134,6 +134,13 @@ test('bounded Previous rereads exact kind/cursor addresses and failed recovery n
 
   await controller.first();
   for (let pageNumber = 1; pageNumber <= 10; pageNumber++) await controller.next();
+  expect(requests).toEqual(
+    Array.from({ length: 11 }, (_, page) => ({
+      kind: 'thread',
+      cursor: page === 0 ? null : `thread-${page}`,
+      limit: watchPageLimit,
+    })),
+  );
   failPrevious = true;
   expect(controller.snapshot()).toMatchObject({
     kind: 'thread',

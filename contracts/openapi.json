@@ -53709,6 +53709,18 @@
                             "minLength": 1,
                             "type": "string"
                           },
+                          "placeId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "publishedAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "question": {
+                            "const": true,
+                            "type": "boolean"
+                          },
                           "reactions": {
                             "additionalProperties": false,
                             "properties": {
@@ -53986,6 +53998,7 @@
                           "licence",
                           "subjectIds",
                           "boardId",
+                          "placeId",
                           "authorId",
                           "kind",
                           "title",

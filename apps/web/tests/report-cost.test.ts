@@ -113,10 +113,13 @@ test('report submission keeps K/D/R/A fixed as stored reports and sessions grow'
 });
 
 test('container report submission sends one exact target and treats concealed targets as refused', async () => {
-  for (const [index, kind] of (['board', 'space', 'realm'] as const).entries()) {
+  const { revisionId: _revision, ...input } = draft;
+  for (const kind of ['board', 'space']) {
+    expect(() => validateReport({ ...input, target: { kind, id: contentId(1) } })).toThrow('Invalid report');
+  }
+  for (const [index, kind] of (['subject', 'realm'] as const).entries()) {
     const target = { kind, id: contentId(index + 1) };
     expect(() => validateReport({ ...draft, target })).toThrow('Invalid report');
-    const { revisionId: _revision, ...input } = draft;
     const request = new Request('https://site.test/report', { method: 'POST' });
     const data = validateReport({ ...input, target });
     let calls = 0;

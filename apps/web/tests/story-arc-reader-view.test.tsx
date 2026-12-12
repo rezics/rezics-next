@@ -25,6 +25,8 @@ export async function ui() {
   const window = new Window({ url: `https://site.example/en/subjects/${arcId}/harbour-arc` });
   const globals = {
     window,
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,

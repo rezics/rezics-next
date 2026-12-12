@@ -24,13 +24,21 @@ test('public subject data is read through locale and view keyed public query fac
     subjectRatingQuery(id, 'en'),
   ];
   expect(queries.map((query) => query.queryKey)).toEqual([
-    ['subject-page', id, 'en', 'overview'],
+    ['subject-page', id, 'en', 'overview', null, null, null],
     ['subject-frame', 'schema:Book', 'en'],
     ['subject-relations', ['schema:author'], 'en'],
     ['subject-reactions', id, 'en'],
     ['subject-rating', id, 'en'],
   ]);
-  expect(queries.every((query) => query.staleTime === 60_000)).toBe(true);
+  expect(queries[0]!.staleTime).toBe(0);
+  expect(queries.slice(1).every((query) => query.staleTime === 60_000)).toBe(true);
+  const publicKey = queries[0]!.queryKey;
+  for (const key of [
+    subjectPageQuery(id, 'en', 'overview', 'realm'),
+    subjectPageQuery(id, 'en', 'overview', undefined, 'reader'),
+    subjectPageQuery(id, 'en', 'overview', undefined, null, 'board'),
+  ])
+    expect(key.queryKey).not.toEqual(publicKey);
   expect(queries.every((query) => typeof query.queryFn === 'function')).toBe(true);
 });
 
@@ -42,7 +50,7 @@ test('personal subject data queries are disabled during server rendering', async
     subjectOwnRatingQuery(id, 'en', anonymousPersonalScope),
   ];
   expect(queries.map((query) => query.queryKey)).toEqual([
-    ['subject-library', id, 'en'],
+    ['subject-library', id, 'en', null],
     ['subject-reader', id, 'en', null, 0, 'overview', 0, 0, 0],
     ['subject-own-reaction', id, 'en', null, 0, 'overview', 0],
     ['subject-own-rating', id, 'en', null, 0, 'overview', 0, 0, 0],

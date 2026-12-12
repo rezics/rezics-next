@@ -1,3 +1,4 @@
+import { deliverAuthorItems } from './support/deliver-author-items.ts';
 import { expect, test } from 'bun:test';
 import { fromPlainText, normalizeDocument } from '@rezics/document';
 import { listAuthorPosts } from '../../src/content/author-item-reads.ts';
@@ -26,8 +27,8 @@ test('author replies carry only their immediate public parent and retire changed
         title: 'Parent context',
         body: fromPlainText('Opening'),
         licence: 'CC0-1.0',
-        boardId: f.boardId,
-        subjectIds: [f.subjectId],
+        placeId: f.placeId,
+        subjectId: f.subjectId,
         visibility: 'published',
       },
     });
@@ -83,6 +84,7 @@ test('author replies carry only their immediate public parent and retire changed
     expect(result.parentContext.parent.revisionId).toBe(parent.revisionId);
     expect(JSON.stringify(result)).not.toContain('Opening');
     expect(JSON.stringify(result)).not.toContain('Invisible annotation');
+    await deliverAuthorItems(childId, f.system.database.pool);
     const mounted = await f.call('GET', `/v1/accounts/${f.author.accountId}/posts`);
     expect(mounted.response.status, mounted.text).toBe(200);
     expect(mounted.value.posts.find((item: { id: string }) => item.id === childId)?.parentContext).toEqual(
@@ -117,8 +119,8 @@ test('author page refuses publication revoked after selection without returning 
         title: 'Publication fence',
         body: fromPlainText('Opening'),
         licence: 'CC0-1.0',
-        boardId: f.boardId,
-        subjectIds: [f.subjectId],
+        placeId: f.placeId,
+        subjectId: f.subjectId,
         visibility: 'published',
       },
     });
@@ -128,6 +130,7 @@ test('author page refuses publication revoked after selection without returning 
       body: { body: fromPlainText('Published reply'), licence: 'CC0-1.0', subjectIds: [] },
     });
     expect(reply.response.status, reply.text).toBe(201);
+    await deliverAuthorItems(reply.value.post.id, f.system.database.pool);
     const gate = observer.hold({ statement: views.sql }, 'after');
     const pending = listAuthorPosts(
       {
@@ -142,18 +145,25 @@ test('author page refuses publication revoked after selection without returning 
       { actor: { kind: 'anonymous' }, deadline: Date.now() + 120_000 },
     );
     // Attach rejection before releasing the real asynchronous boundary.
-    const outcome = expect(pending).rejects.toMatchObject({ code: 'dependency_unavailable' });
+    const outcome = pending.then(
+      () => null,
+      (error: unknown) => error,
+    );
     try {
-      await gate.entered;
-      await f.admin.query('UPDATE access.account SET public_views=$3::jsonb WHERE route=$1 AND account_id=$2', [
-        routeOf(f.author.accountId),
-        f.author.accountId,
-        JSON.stringify({ posts: false, reviews: true }),
+      await Promise.race([
+        gate.entered,
+        outcome.then((error) => {
+          throw error ?? new Error('Author posts returned before the Accounts read');
+        }),
       ]);
+      await f.admin.query(
+        'UPDATE access.account SET public_views=public_views || $3::jsonb WHERE route=$1 AND account_id=$2',
+        [routeOf(f.author.accountId), f.author.accountId, JSON.stringify({ posts: false, reviews: true })],
+      );
     } finally {
       gate.release();
     }
-    await outcome;
+    expect(await outcome).toMatchObject({ code: 'dependency_unavailable' });
   } finally {
     await observer.close();
     await f.close();

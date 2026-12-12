@@ -40,7 +40,11 @@ mock.module('cloudflare:workers', () => ({
     },
   },
 }));
-mock.module('@tanstack/react-start', () => start);
+mock.module('@tanstack/react-start', () => ({
+  ...start,
+  // The browser story adapter chooses client handlers. These reads exercise the server transport.
+  createIsomorphicFn: () => ({ server: (handler: unknown) => ({ client: () => handler }) }),
+}));
 mock.module('@tanstack/react-start/server', () => ({
   getRequest: () => request,
   setResponseHeader: (name: string, value: string) => responseHeaders.set(name, value),
@@ -107,7 +111,7 @@ test('buyer history refuses an actually stale prepared Request before private or
 
     status = 'unavailable';
     for (const read of readers)
-      await expect(read()).rejects.toMatchObject({ problem: { status: 502, code: 'dependency_unavailable' } });
+      await expect(read()).rejects.toMatchObject({ problem: { status: 502, code: 'session_unavailable' } });
     expect(calls).toHaveLength(0);
 
     status = 'active';

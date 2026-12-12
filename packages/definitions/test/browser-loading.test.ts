@@ -31,7 +31,7 @@ test('the bundled display entry preserves released descriptions and fixed legacy
 });
 
 test('the display vocabulary preserves current states, legacy fallback and untrusted identifiers', () => {
-  expect(display.libraryStateLabels).toEqual(libraryStateDisplay(bundledRelease));
+  expect(libraryStateDisplay(bundledRelease)).toEqual(display.libraryStateLabels);
   expect(bundledLibraryStateLabels('__proto__', 'constructor')).toBeUndefined();
   const release = structuredClone(bundledRelease);
   const bookProfile = release.types['schema:Book']!.library!.profileId;
@@ -50,7 +50,7 @@ test('the display vocabulary preserves current states, legacy fallback and untru
 });
 
 test('a stored count takes one current descriptor before considering a legacy unit', () => {
-  expect(display.completedUnits).toEqual(completedUnitDisplay(bundledRelease));
+  expect(completedUnitDisplay(bundledRelease)).toEqual(display.completedUnits);
   expect(bundledCompletedUnit('__proto__', 'constructor')).toBeUndefined();
   const release = structuredClone(bundledRelease);
   const id = release.types['schema:Book']!.library!.profileId;

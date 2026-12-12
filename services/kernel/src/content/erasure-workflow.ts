@@ -342,11 +342,11 @@ export async function runAuthorErasure(
   const checkpoint = grouped ? step : inline;
   const command = grouped ? inline : step;
 
-  async function cleanupBlock(
+  const cleanupBlock = async (
     postIds: readonly string[],
     start: CleanupCursor,
     attempt: { limit: number },
-  ): Promise<CleanupBlock> {
+  ): Promise<CleanupBlock> => {
     let next: CleanupCursor = start;
     const limit = attempt.limit;
     for (let used = 0; used < limit && next.post < postIds.length; used++) {
@@ -393,11 +393,10 @@ export async function runAuthorErasure(
       next = pending.length || current.after ? { ...current, pending } : following;
       // Persist the exact purge identities before any storage I/O. A purge
       // failure replays that one prefix, never the preceding block.
-      if (media.length)
-        return { next, purge: { postId, revisionId, mediaIds: media.map((item) => item.media_id) } };
+      if (media.length) return { next, purge: { postId, revisionId, mediaIds: media.map((item) => item.media_id) } };
     }
     return { next, purge: null };
-  }
+  };
 
   // Re-seek the committed prefix in bounded pages. All logical decisions finish
   // before the first body is nulled. Cleanup does not affect logical counters.

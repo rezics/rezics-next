@@ -1,3 +1,4 @@
+import { openPasskeyPage } from './passkey-dev-page';
 import { recoveryPage } from '../../../services/auth/src/recovery-page';
 import { readRegistrationPage } from '../../../services/auth/src/registration-page';
 import { startNativeAuthIssuerProxy } from '../../web/tests/native/native-auth-security-fixture';
@@ -85,6 +86,14 @@ const fake = Bun.serve({
       );
     if (url.pathname === '/session' && request.method === 'GET')
       return signedIn ? json(sessionProof) : json({ error: 'authentication_required' }, 401);
+    if (url.pathname === '/authenticator/status' && request.method === 'POST')
+      return json({
+        account_id: accountId,
+        session_id: currentSecuritySession().id,
+        enabled: false,
+        factor_id: null,
+        step_up_required: false,
+      });
     if (url.pathname === '/account-identity' && request.method === 'POST')
       return json({ account_id: accountId, email });
     if (url.pathname === '/clients' && request.method === 'GET') return json({ clients: [], next: null });
@@ -211,7 +220,7 @@ async function open(path: string): Promise<{ page: Page }> {
     await context.addCookies([
       { name: 'auth_session', value: session, url: origin, secure: true, httpOnly: true, sameSite: 'Lax' },
     ]);
-  const page = await context.newPage();
+  const page = await openPasskeyPage(context, origin);
   // Count the explicit button ceremony; autofill has its own journey in passkeys.test.ts.
   if (path.startsWith('/login'))
     await page.addInitScript(() => {
@@ -295,6 +304,7 @@ function authRequests(since = 0): string[] {
 
 async function waitForSecurityAdvice(page: Page) {
   await page.getByText(email, { exact: true }).waitFor();
+  await page.getByText('Authenticator is off.', { exact: true }).waitFor();
   await page.getByText('No applications on this page.', { exact: true }).waitFor();
   await page.getByText('No applications appear on this page.', { exact: true }).waitFor();
 }
@@ -355,7 +365,7 @@ test(
 );
 
 test(
-  'the Security page uses five bounded reads however many passkeys the person has',
+  'the Security page uses six bounded reads however many passkeys the person has',
   async () => {
     for (const count of scales) {
       seed(count);
@@ -376,6 +386,7 @@ test(
           'GET /registration-page',
           'GET /security-page',
           'POST /account-identity',
+          'POST /authenticator/status',
         ]);
       } finally {
         await page.context().close();
@@ -401,6 +412,7 @@ test(
         const before = calls.length;
         await Promise.all([
           page.waitForResponse((response) => new URL(response.url()).pathname === '/passkeys/register'),
+          page.waitForResponse((response) => new URL(response.url()).pathname === '/authenticator/status'),
           page.getByRole('button', { name: 'Add a passkey', exact: true }).click(),
         ]);
         await page
@@ -418,6 +430,7 @@ test(
         expect(requests.slice(2).sort(), `${count} passkeys, after registration`).toEqual([
           'GET /registration-page',
           'GET /security-page',
+          'POST /authenticator/status',
         ]);
       } finally {
         await page.context().close();

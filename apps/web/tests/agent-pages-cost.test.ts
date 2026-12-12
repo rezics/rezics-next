@@ -5,7 +5,8 @@ import { createKernelClient } from '@rezics/client';
 import { agentAccount } from '../src/kernel/agent-fixtures.ts';
 import { createFakeKernelFetch } from '../src/kernel/fake.ts';
 import fixtures from '../src/kernel/fixtures.json';
-import { agentPath, loadAgentPage } from '../src/features/pages/agent.tsx';
+import { plannedAccountProfileSource } from '../src/features/pages/account-profile-reading';
+import { agentPath, loadAgentPage, loadAgentPages } from '../src/features/pages/agent.tsx';
 import { SubjectPage as SubjectPageContent } from '../src/features/pages/subject.tsx';
 import { subjectTabs } from '../src/features/pages/views.ts';
 import type { View } from '@rezics/composition';
@@ -34,8 +35,8 @@ const names = Object.fromEntries(
   ].map((view) => [view, view]),
 ) as Record<View, string>;
 
-// The previews hold four rows each; a view holds at most 20 posts, 20 reviews and 24 collections.
-const preview = { 'account-posts': 4, 'account-reviews': 4, 'account-collections': 4 } as const;
+// The overview and named documents have independent limits.
+const preview = { 'account-posts': 4, 'account-reviews': 4, 'account-collections': 3 } as const;
 const views = [
   ['posts', 'account-posts', 20],
   ['reviews', 'account-reviews', 20],
@@ -85,11 +86,13 @@ for (const scale of [1, 10, 100]) {
     const html = render(overview as never, 'overview');
     for (const [slot, limit] of Object.entries(preview)) expect(rows(html, slot)).toBe(Math.min(scale, limit));
 
-    // A view is one page read and holds its own limit, so the work stays flat once the lists outgrow it.
+    // Each named view pairs its bounded list with a fresh overview for canonical account identity.
     for (const [view, slot, limit] of views) {
       sent.length = 0;
-      const page = await loadAgentPage(client, 'scaled', view);
-      expect(sent).toEqual(['POST /v1/pages:read']);
+      const [page, canonical] = await loadAgentPages(client, 'scaled', view, 'en');
+      if (page.kind !== 'page' || canonical?.kind !== 'page') throw new Error('Missing named account page');
+      page.page.accountProfileSource = plannedAccountProfileSource(canonical.page);
+      expect(sent).toEqual(['POST /v1/pages:read', 'POST /v1/pages:read']);
       expect(rows(render(page as never, view), slot)).toBe(Math.min(scale, limit));
     }
   });

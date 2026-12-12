@@ -20,6 +20,8 @@ const { Window } = await import(
 const window = new Window({ url: 'https://site.test/en/realms/by-address/quiet-novel-club-appearance' });
 const globals = {
   window,
+  EventTarget: window.EventTarget,
+  CustomEvent: window.CustomEvent,
   document: window.document,
   navigator: window.navigator,
   location: window.location,

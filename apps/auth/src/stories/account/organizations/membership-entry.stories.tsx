@@ -37,7 +37,7 @@ function installRoster(role: 'owner' | 'member', observation: Observation) {
   window.sessionStorage.removeItem(commandStorage);
 
   const previous = globalThis.fetch;
-  const receive: typeof fetch = async (input, init) => {
+  const handle = async (...[input, init]: Parameters<typeof fetch>) => {
     const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
     if (url.origin !== origin) return previous(input, init);
@@ -85,6 +85,7 @@ function installRoster(role: 'owner' | 'member', observation: Observation) {
     }
     return new Response(null, { status: 403 });
   };
+  const receive = Object.assign(handle, { preconnect: previous.preconnect });
   globalThis.fetch = receive;
   return () => {
     if (globalThis.fetch === receive) globalThis.fetch = previous;

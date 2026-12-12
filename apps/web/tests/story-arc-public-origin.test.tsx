@@ -1,3 +1,4 @@
+import { PageVisitQueryProvider } from './helpers/page-visit';
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { planReads, platformRegistry, PAGE_GLOBAL_CONTEXT, type CompositionDocument } from '@rezics/composition';
@@ -17,6 +18,7 @@ import { storyArcProfileFixture, storyArcProfileId } from '../src/kernel/fake/ca
 import { storyArcType } from '../src/features/catalogue/story-arc-profile';
 import type { SubjectPageData } from '../src/features/pages/subject';
 import { subjectHref } from '../src/subject/subject-href';
+import { PageVisitBinding } from '../src/subject/page-visit-binding';
 
 const subjectId = '5d0a0000-0000-4000-8000-000000000001';
 const otherSubjectId = '5d0a0000-0000-4000-8000-000000000002';
@@ -31,14 +33,16 @@ test('StoryArc entry encodes current Context, admitted Realm, Definition and one
     realm: realmId,
   })!;
   const html = renderToStaticMarkup(
-    createElement(StoryArcProfileEntry, {
-      id: subjectId,
-      label: 'A named arc',
-      locale: 'en',
-      context: realmId,
-      realm: realmId,
-      definition: 'sha256:current-release',
-      via,
+    createElement(PageVisitBinding, {
+      children: createElement(StoryArcProfileEntry, {
+        id: subjectId,
+        label: 'A named arc',
+        locale: 'en',
+        context: realmId,
+        realm: realmId,
+        definition: 'sha256:current-release',
+        via,
+      }),
     }),
   );
   const href = html.match(/href="([^"]+)"/)?.[1]?.replaceAll('&amp;', '&');
@@ -159,7 +163,7 @@ test('the mounted Subject, canonical route, correction session and existing read
   const [
     { createRoot },
     { createMemoryHistory, createRootRoute, createRouter, RouterProvider },
-    { QueryClient, QueryClientProvider },
+    { QueryClient },
     { sessionQuery },
     { StoryArcProfileSession },
     { SubjectPage, loadSubjectPage, pageContext },
@@ -197,7 +201,7 @@ test('the mounted Subject, canonical route, correction session and existing read
     act(async () => {
       root.render(
         createElement(
-          QueryClientProvider,
+          PageVisitQueryProvider,
           { client },
           createElement(Contents.Provider, { value: node }, createElement(RouterProvider, { router })),
         ),

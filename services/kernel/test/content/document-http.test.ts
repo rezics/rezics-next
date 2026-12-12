@@ -163,6 +163,7 @@ async function fence(takenDown: boolean) {
 beforeAll(async () => {
   db = await openGrowthDatabase();
   configureTestReceiptKeys(db.pool);
+  configureTestReceiptKeys(db.admin);
   // Every reference checkout must release before the next, including Access preparation.
   db.pool.options.max = 1;
   expect(partitionOf(home)).not.toBe(partitionOf(route));

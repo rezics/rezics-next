@@ -28,7 +28,7 @@ import { validateRequestSourceAnchors } from './request-source-snapshot.ts';
 import type { WorkAllowance, WorkDimensions, WorkReceipt } from './scope-execution.ts';
 import { compareScopeOrderedTuple, validateScopeOrderedHit, type ScopeNameSortTuple } from './scope-ordered.ts';
 import { ScopeWork, zeroScopeWork } from './scope-work.ts';
-import type { ScopeRuntime } from './service-scope.ts';
+import type { BoundScopeRuntime } from './service-scope.ts';
 import { readSingleTypePublication } from './type-collection-rank.ts';
 
 type Window = Readonly<{
@@ -101,7 +101,7 @@ function phase(allowance: WorkAllowance, engine: OpenSearch, deadline: number) {
  * pinned predicate and reader authority. A Collection rank only proves the set.
  * Only the actual exhausted NAME query supplies order and keys. */
 export async function readZoneBookWindow(
-  runtime: ScopeRuntime,
+  runtime: BoundScopeRuntime,
   options: LeafOptions,
   releaseDigest: string,
   pageSize: number,
@@ -215,12 +215,16 @@ export async function readZoneBookWindow(
     if (!opening) return;
     if (!(await hasSubjectNameOrder(start.search, prefix, active))) return;
     if ((await readSubjectSortFormat(start.search, prefix, active)) !== SUBJECT_SORT_FORMAT) return unavailable();
-    const response = await searchSubjectHits(start.search, prefix, {
-      generation: active,
-      sort: 'name',
-      size: proofLimit + 1,
-      filter: filter.query,
-    });
+    // The first visitor may reach Books before any text search installs the hit template.
+    // Share the service's installation state and charge cold installation to this slot.
+    const response = await runtime.runIndexRequest(start.search, () =>
+      searchSubjectHits(start.search, prefix, {
+        generation: active,
+        sort: 'name',
+        size: proofLimit + 1,
+        filter: filter.query,
+      }),
+    );
     const { hits } = response;
     start.charge({ candidateKeys: hits.length, nativeRows: hits.length });
     if (response.generation !== active || hits.length !== opening.published.size) return unavailable();

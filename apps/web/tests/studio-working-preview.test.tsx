@@ -3,15 +3,14 @@ import { act } from 'react';
 import { installPostReadingDom } from './post-reading-dom';
 
 const dom = installPostReadingDom();
-const { createRoot } = await import('react-dom/client');
+const { mountAuthoringFixture, setAuthoringFixtureLocale } = await import('./helpers/authoring-mount');
 const { getByRole, queryByRole, waitFor } = await import('@testing-library/dom');
 const { serializeDocument } = await import('@rezics/document');
 const { StudioWorkbench } = await import('../src/studio/workspace');
 const { studioWorkbenchFixture, studioWorkingPreviewBody } = await import('../src/kernel/fake/studio-workbench');
 const { m } = await import('../src/paraglide/messages.js');
-const { setLocale } = await import('../src/paraglide/runtime.js');
 afterAll(async () => {
-  setLocale('en', { reload: false });
+  setAuthoringFixtureLocale('en');
   await dom.restore();
 });
 const button = (root: HTMLElement, name: string) =>
@@ -24,24 +23,16 @@ async function finishClose(dialog: HTMLElement) {
   await waitFor(() => expect(queryByRole(document.body, 'dialog')).toBeNull());
 }
 async function mount(profile: 'book' | 'column' = 'book', missing = false) {
-  setLocale('en', { reload: false });
+  setAuthoringFixtureLocale('en');
   const fixture = await studioWorkbenchFixture(profile, missing ? 'working-preview-missing' : 'working-preview', 'en');
-  const host = document.createElement('div');
-  document.body.append(host);
-  const root = createRoot(host);
-  const render = () =>
-    act(async () => root.render(<StudioWorkbench {...fixture.props} controller={fixture.controller} />));
-  await render();
+  const content = () => <StudioWorkbench {...fixture.props} controller={fixture.controller} />;
+  const { host, render, close } = await mountAuthoringFixture(content(), fixture.dispose);
   return {
     ...fixture,
     host,
-    render,
+    render: () => render(content()),
     preview: () => getByRole(host, 'region', { name: m.studio_workspace_preview_region(), exact: true }),
-    close: async () => {
-      await act(async () => root.unmount());
-      fixture.dispose();
-      host.remove();
-    },
+    close,
   };
 }
 
@@ -194,6 +185,7 @@ test.each(['body', 'reload', 'post', 'save', 'locale', 'source', 'write'] as con
       const editor = v.host.querySelector('.tiptap');
       const before = v.controller.snapshot().selected!;
       await click(v.host, m.studio_workspace_preview());
+      const write = button(v.host, m.studio_workspace_write());
       await click(v.preview(), m.thread_reveal_spoiler());
       await click(v.preview(), m.wide_document_code_inspect());
       const dialog = getByRole(document.body, 'dialog');
@@ -217,13 +209,13 @@ test.each(['body', 'reload', 'post', 'save', 'locale', 'source', 'write'] as con
             await waitFor(() => expect(v.controller.snapshot().selected!.dirty).toBe(false), { timeout: 3000 });
             break;
           case 'locale':
-            setLocale('ja', { reload: false });
+            setAuthoringFixtureLocale('ja');
             break;
           case 'source':
             v.props.port.isCurrent = () => false;
             break;
           case 'write':
-            button(v.host, m.studio_workspace_write()).click();
+            write.click();
             break;
         }
       });
@@ -255,7 +247,7 @@ test.each(['body', 'reload', 'post', 'save', 'locale', 'source', 'write'] as con
       else Reflect.deleteProperty(navigator, 'clipboard');
       outside.remove();
       await v.close();
-      setLocale('en', { reload: false });
+      setAuthoringFixtureLocale('en');
     }
   },
 );

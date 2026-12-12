@@ -9,6 +9,7 @@ import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import { ensureAccountAgent, accountAgentId } from '../../../src/semantic/index.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
 import { linkProjection } from '../../../src/semantic/links.ts';
+import { testReceiptKeys } from '../../support/receipt-keys.ts';
 import { createRealAccess } from '../real-access.ts';
 
 export async function createPenNameFixture() {
@@ -30,6 +31,7 @@ export async function createPenNameFixture() {
   const kernel = createKernel({
     pool,
     access: real.access,
+    receiptKeys: testReceiptKeys(),
     writeRate: real.writeRate,
     tokens: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(72)]]) },
     routeKey: new Uint8Array(32).fill(73),

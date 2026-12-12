@@ -187,6 +187,14 @@ async function mount(f: Awaited<ReturnType<typeof fixture>>, labels = false, wor
     },
   };
 }
+function consent(host: HTMLElement) {
+  const control = getByRole(host, 'checkbox')
+    .closest('label')
+    ?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+  if (!control) throw new Error('Missing article publication consent');
+  return control;
+}
+
 const button = (host: HTMLElement, name: string) =>
   getByRole(host, 'button', { name, exact: true }) as HTMLButtonElement;
 
@@ -239,7 +247,7 @@ test('equal-byte review replacement retires consent, operand details, wide inspe
     expect(view.host.textContent).toContain('Human licence');
     expect(view.host.textContent).toContain('Human subject');
     await act(async () => {
-      (getByRole(view.host, 'checkbox') as HTMLInputElement).click();
+      consent(view.host).click();
       button(view.host, m.thread_reveal_spoiler()).click();
       getByText(view.host, m.studio_article_references()).click();
     });
@@ -254,7 +262,7 @@ test('equal-byte review replacement retires consent, operand details, wide inspe
     expect(f.controller.snapshot().review).not.toBe(first);
     expect(f.controller.snapshot().review?.articleSnapshot).toEqual(first?.articleSnapshot);
     await waitFor(() => expect(queryByRole(document.body, 'dialog')).toBeNull());
-    expect((getByRole(view.host, 'checkbox') as HTMLInputElement).checked).toBe(false);
+    expect(consent(view.host).checked).toBe(false);
     expect(button(view.host, m.studio_release_publish_article()).disabled).toBe(true);
     expect(view.host.querySelector('.document-spoiler-revealed')).toBeNull();
     expect(getByText(view.host, m.studio_article_references()).closest('details')?.open).toBe(false);
@@ -286,7 +294,7 @@ test('sending and uncertain publication replay the same frozen intent without re
     }),
   );
   try {
-    await act(async () => (getByRole(view.host, 'checkbox') as HTMLInputElement).click());
+    await act(async () => consent(view.host).click());
     expect(view.host.textContent).toContain(m.studio_article_consented());
     await act(async () => button(view.host, m.studio_release_publish_article()).click());
     expect(view.host.textContent).toContain(m.studio_article_sending());

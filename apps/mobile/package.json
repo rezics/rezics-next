@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "android:sync": "cap sync android",
-    "android:sync:offline": "bun run --bun --cwd ../web vite build --config vite.mobile-offline.config.ts && cap sync android"
+    "android:sync:offline": "bun run --bun --cwd ../web vite build --config vite.mobile-offline.config.ts && cap sync android",
+    "typecheck": "bun check --no-script -p tsconfig.json",
+    "check": "oxfmt --check capacitor.config.ts && bun run typecheck"
   },
   "dependencies": {
     "@capacitor/android": "9.0.0",

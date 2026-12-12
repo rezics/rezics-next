@@ -1,8 +1,9 @@
+import { PageVisitQueryProvider } from './helpers/page-visit';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { createRequire } from 'node:module';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import type { ConnectionAddress, ConnectionVisit } from '../src/features/pages/subject-connections';
 import type { ConnectionRead } from '../src/features/pages/subject-connections-window';
 import type { GuideRelease } from '../src/features/catalogue/definition-guide';
@@ -169,7 +170,7 @@ test('composed Character keeps names, traits, appearances, credits, exact Work/P
       await act(async () =>
         root.render(
           createElement(
-            QueryClientProvider,
+            PageVisitQueryProvider,
             { client },
             createElement(
               OverviewContext.Provider,
@@ -237,7 +238,7 @@ test('composed Character keeps names, traits, appearances, credits, exact Work/P
       await act(async () =>
         root.render(
           createElement(
-            QueryClientProvider,
+            PageVisitQueryProvider,
             { client },
             createElement(
               OverviewContext.Provider,
@@ -282,7 +283,7 @@ test('composed Character keeps names, traits, appearances, credits, exact Work/P
     await act(async () =>
       root.render(
         createElement(
-          QueryClientProvider,
+          PageVisitQueryProvider,
           { client },
           createElement(
             OverviewContext.Provider,

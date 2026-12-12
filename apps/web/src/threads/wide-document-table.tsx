@@ -81,7 +81,7 @@ export function TableInspectionView({
 
   useLayoutEffect(() => {
     const viewport = region.current;
-    const firstRow = body.current?.rows[0];
+    const firstRow = body.current?.rows?.[0];
     if (!viewport || !firstRow || !firstRow.nextElementSibling || typeof ResizeObserver === 'undefined') return;
     // A mixed row or a header spanning data rows cannot be pinned independently.
     const cells = Array.from(firstRow.cells);

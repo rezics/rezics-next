@@ -247,7 +247,7 @@ test('sparse and empty pages retain native continuation and supplied kind-count 
   const sparse = {
     ...page,
     hits: [page.hits[4]!],
-    viewerFacts: { state: 'current' as const, rows: [] },
+    viewerFacts: { state: 'current' as const, question: null, rows: [] },
     next: 'native-next-page',
   };
   const sparseRead = await readDiscovery(request, async () => ({ status: 200, data: sparse }));

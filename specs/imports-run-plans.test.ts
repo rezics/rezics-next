@@ -312,22 +312,22 @@ test('exact UTF-8 envelope byte cap is accepted and one byte beyond splits', asy
     }
   }));
 
-test('300 private commands are accepted without raising the public request cap', async () =>
+test('the largest private plan is accepted without raising the public request cap', async () =>
   withStore(async (h) => {
     const r = record();
     const run = await h.ready([r]);
-    const commands = proposals(r, 300);
+    const commands = proposals(r, PLAN_CAPS.commands);
     expect(checkBatchWrite({ commands }).length).toBeGreaterThan(0);
     await h.d.prepare(run, 'Q1', { commands });
     const entries = await h.pending(run);
-    expect(entries.length).toBeGreaterThanOrEqual(3);
+    expect(entries.length).toBeGreaterThanOrEqual(Math.ceil(PLAN_CAPS.commands / PLAN_CAPS.envelopeCommands));
     expect(entries.flatMap(portable)).toEqual(commands);
     await h.ack(run, entries);
     await h.finish(run);
   }));
 
-test('301 private commands reject atomically before journalling any prefix', async () =>
-  withStore((h) => atomicReject(h, proposals(record(), 301))));
+test('one command beyond the private limit rejects atomically before journalling any prefix', async () =>
+  withStore((h) => atomicReject(h, proposals(record(), PLAN_CAPS.commands + 1))));
 
 test('private plans exceeding 2MiB reject atomically even when every single command fits', async () =>
   withStore(async (h) => {

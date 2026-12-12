@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { decodeJwt, importJWK, SignJWT } from 'jose';
 import { createPool, withConnection } from '../../src/database/pool.ts';
+import { actionCatalogue } from '../../src/http/request.ts';
 import { compileViewerActionBindings } from '../../src/access/viewer-actions.ts';
 import { viewerActionReadTime } from '../../src/access/read-bindings.ts';
 import { createDelegationCommands } from '../../src/access/delegation-commands.ts';
@@ -86,7 +87,7 @@ afterAll(async () => {
 });
 
 test('the real Account viewer-action registry exposes only actually authorized mounted management operations and the current profile consumes them without fabricated UI authority', async () => {
-  const bindings = compileViewerActionBindings(kernel.routes).get('access.account')!;
+  const bindings = compileViewerActionBindings(kernel.routes, actionCatalogue(kernel)).get('access.account')!;
   expect(bindings.find((binding) => binding.operationId === 'account.update')?.accountAuthority).toBe('profile');
   const own = await actions(owner.accountId, owner.bearer);
   expect(offers(own, 'account:update', 'account.update')).toBe(true);

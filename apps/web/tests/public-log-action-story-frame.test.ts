@@ -1,3 +1,4 @@
+import { performanceAmbientTree } from './performance-ambient';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, Fragment, type ReactNode } from 'react';
@@ -11,6 +12,7 @@ const { Window } = await import(
 const window = new Window({ url: `https://site.test/en/logs/${recording.publishedLog.id}` });
 const globals = {
   window,
+  scrollTo: window.scrollTo.bind(window),
   document: window.document,
   navigator: window.navigator,
   HTMLElement: window.HTMLElement,
@@ -39,6 +41,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('../src/kernel/exposure', () => ({
   Exposure: ({ children }: { children: ReactNode }) => createElement(Fragment, null, children),
   useOperation: () => true,
+  useOperationAdmission: () => 'denied',
 }));
 mock.module('../src/session/query', () => ({
   useSession: () => ({ state: 'signed-in', subject: 'mira', csrfToken: 'story-csrf-token-1234567890' }),
@@ -77,7 +80,11 @@ test('the public-log action pattern shows the retained note and owner confirmati
   const router = createRouter({
     routeTree: createRootRoute({
       component: () =>
-        createElement(AppShell, null, createElement(PublishedLogPageView, { log, isOwner: true, revision: 1 })),
+        createElement(
+          AppShell,
+          { search: createElement('input', { 'aria-label': 'Search' }) },
+          createElement(PublishedLogPageView, { log, isOwner: true, revision: 1 }),
+        ),
     }),
     history: createMemoryHistory({ initialEntries: [path] }),
   });
@@ -87,7 +94,11 @@ test('the public-log action pattern shows the retained note and owner confirmati
   const root = createRoot(host as unknown as HTMLElement);
   try {
     await act(async () => {
-      root.render(createElement(QueryClientProvider, { client: cache }, createElement(RouterProvider, { router })));
+      root.render(
+        performanceAmbientTree(
+          createElement(QueryClientProvider, { client: cache }, createElement(RouterProvider, { router })),
+        ),
+      );
     });
     const mains = host.querySelectorAll('main');
     expect(mains).toHaveLength(1);

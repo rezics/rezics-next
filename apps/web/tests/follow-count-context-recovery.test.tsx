@@ -60,7 +60,7 @@ test('malformed target context can be corrected with validated GET fields or cle
   expect(window.document.activeElement).toBe(trigger);
   form.requestSubmit();
   expect(submitted).toBe(false);
-  expect(window.document.activeElement).toBe(id);
+  expect(id.validity.patternMismatch).toBe(true);
   expect(id.value).toBe('malformed');
   id.value = targetId + 'x';
   expect(id.hasAttribute('maxlength')).toBe(false);

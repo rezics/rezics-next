@@ -328,6 +328,15 @@ function authCalls(path: string) {
   return calls.filter((call) => new URL(call.url, fake.url).pathname === path);
 }
 
+function expectSecurityReadsOnly() {
+  // Identity and authenticator status are reads. Recovery must send no mutation.
+  const reads = new Set(['/account-identity', '/authenticator/status']);
+  expect(calls.filter((call) => call.method !== 'GET' && !reads.has(call.url))).toEqual([]);
+  for (const path of reads) {
+    expect(authCalls(path).every((call) => call.method === 'POST' && call.body === '{}')).toBe(true);
+  }
+}
+
 function postBody(path: string, index = -1) {
   const call = authCalls(path).at(index);
   expect(call, `Auth receives ${path}`).toBeDefined();
@@ -720,9 +729,7 @@ test(
       expect(await page.getByLabel(m.auth_security_new_password(), { exact: true }).inputValue()).toBe('');
       expect(authCalls('/security-page')).toHaveLength(2);
       expect(authCalls('/sessions')).toHaveLength(0);
-      // Identity is an existing read carried by POST; inventory recovery must send no mutation.
-      expect(calls.filter((call) => call.method !== 'GET' && call.url !== '/account-identity')).toEqual([]);
-      expect(authCalls('/account-identity').every((call) => call.method === 'POST' && call.body === '{}')).toBe(true);
+      expectSecurityReadsOnly();
     } finally {
       inventoryUnavailable = false;
       await page.context().close();
@@ -767,9 +774,7 @@ test(
       expect(await reload.count()).toBe(1);
       expect(await page.getByText(m.auth_security_sessions_empty(), { exact: true }).count()).toBe(0);
       expect(authCalls('/sessions')).toHaveLength(0);
-      // Identity is an existing read carried by POST; inventory recovery must send no mutation.
-      expect(calls.filter((call) => call.method !== 'GET' && call.url !== '/account-identity')).toEqual([]);
-      expect(authCalls('/account-identity').every((call) => call.method === 'POST' && call.body === '{}')).toBe(true);
+      expectSecurityReadsOnly();
     } finally {
       release.resolve();
       beforeSessions = undefined;
@@ -802,9 +807,7 @@ test(
       expect(await page.getByRole('button', { name: 'Check current security settings', exact: true }).count()).toBe(0);
       expect(authCalls('/security-page')).toHaveLength(2);
       expect(authCalls('/sessions')).toHaveLength(0);
-      // Identity is an existing read carried by POST; inventory recovery must send no mutation.
-      expect(calls.filter((call) => call.method !== 'GET' && call.url !== '/account-identity')).toEqual([]);
-      expect(authCalls('/account-identity').every((call) => call.method === 'POST' && call.body === '{}')).toBe(true);
+      expectSecurityReadsOnly();
     } finally {
       inventoryUnavailable = false;
       await page.context().close();

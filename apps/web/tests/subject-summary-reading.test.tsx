@@ -154,6 +154,8 @@ test('mounted About chooses exact supplied language and candidate, shows selecte
       language: returnLanguage,
       locale: 'en',
       context: body.subject.context,
+      source: String(body.subject.revision),
+      subjectRelease: body.subject.release,
       expanded: true,
       focus: 'reading',
     })!;

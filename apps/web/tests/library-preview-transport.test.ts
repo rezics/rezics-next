@@ -34,6 +34,7 @@ test('preview layout reads one bounded native FULL page while ordinary navigatio
   expect(url.pathname).toBe('/v1/collections');
   expect(Object.fromEntries(url.searchParams)).toEqual({
     view: 'FULL',
+    ownerManagement: 'true',
     limit: '20',
     curatorAccountId: 'owner',
     preview: '3',

@@ -71,19 +71,26 @@ test('explicit activity save recovers refusal and uncertainty without losing lat
     [...host.querySelectorAll('label')]
       .find((element) => element.textContent === label)!
       .querySelector<HTMLButtonElement>('[role="switch"]')!;
+  const toggleSwitch = (element: HTMLElement) => {
+    const input = element.closest('label')?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    if (!input) throw new Error('Missing public activity switch input');
+    return act(() => input.click());
+  };
   const click = (element: HTMLElement) => act(() => element.click());
   try {
     await act(() =>
       root.render(
-        <>
-          <ProfileCard editor={editor} previewActive content={settingsContent} />
-          <PublicViewsCard editor={editor} />
-        </>,
+        performanceAmbientTree(
+          <>
+            <ProfileCard editor={editor} previewActive content={settingsContent} />
+            <PublicViewsCard editor={editor} />
+          </>,
+        ),
       ),
     );
     const posts = toggle(m.settings_public_posts());
-    await click(posts);
-    await click(toggle(m.settings_public_speakers()));
+    await toggleSwitch(posts);
+    await toggleSwitch(toggle(m.settings_public_speakers()));
     expect(sent).toHaveLength(0);
     expect(host.textContent).toContain(m.settings_public_activity_unsaved());
     await click(button(m.settings_profile_preview_open()));
@@ -109,7 +116,7 @@ test('explicit activity save recovers refusal and uncertainty without losing lat
     expect(button(m.settings_profile_save_activity()).disabled).toBe(true);
 
     // A return to the original choice must survive replay of the earlier opposite choice.
-    await click(posts);
+    await toggleSwitch(posts);
     await click(button(m.settings_profile_preview_open()));
     expect(sent).toHaveLength(2);
     await click(button(m.settings_public_activity_retry()));
