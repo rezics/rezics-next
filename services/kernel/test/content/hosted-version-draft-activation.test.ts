@@ -91,24 +91,26 @@ async function sealBuilder(
   catalogueId = fixture.catalogueId,
 ) {
   const deps = dependencies(fixture);
+  const captureContext = context();
   const captured = await captureHostedMigrationInput(
     deps,
-    fixture.native.author.actor,
+    await fixture.native.authenticate('author', captureContext.deadline),
     { catalogueId, expectedRevisionId: sourceRevisionId },
-    context(),
+    captureContext,
   );
   await transaction(fixture, (tx) => beginHostedVersionBuilder(tx, captured.value));
   let fromFrontier = captured.value.frontier;
   type BuilderPage = Parameters<typeof applyHostedVersionBuilderPage>[1];
   let finalPage: BuilderPage | null = null;
   while (finalPage === null) {
+    const advanceContext = context();
     const result = await advanceHostedMigrationInput(
       deps,
-      fixture.native.author.actor,
+      await fixture.native.authenticate('author', advanceContext.deadline),
       catalogueId,
       captured.value.inputId,
       { frontier: fromFrontier, limit: 20 },
-      context(),
+      advanceContext,
     );
     const page = { inputId: captured.value.inputId, fromFrontier, result };
     await transaction(fixture, (tx) => applyHostedVersionBuilderPage(tx, page));
@@ -221,9 +223,10 @@ test('activates a 513-entry sealed builder and accepts the first ordered point w
     const oldChildren = await fixture.retained.children(sourceRevisionId);
     expect(oldChildren.length).toBeGreaterThan(0);
 
+    const insertContext = context();
     const inserted = await insertHostedDraftPoint(
       dependencies(fixture),
-      fixture.native.author.actor,
+      await fixture.native.authenticate('author', insertContext.deadline),
       fixture.catalogueId,
       {
         expectedRevisionId: committed.revisionId,
@@ -233,7 +236,7 @@ test('activates a 513-entry sealed builder and accepts the first ordered point w
         title: 'First ordered chapter',
         placement: { kind: 'chapter', target },
       },
-      context(),
+      insertContext,
     );
     expect(inserted.value.revisionId).not.toBe(committed.revisionId);
     const next = await resolveHostedVersionRevision(
@@ -317,9 +320,10 @@ test('keeps subtree counts, withholds a private target and its title, and insert
       target: null,
     });
 
+    const nestedContext = context();
     const nested = await insertHostedDraftPoint(
       dependencies(fixture),
-      fixture.native.author.actor,
+      await fixture.native.authenticate('author', nestedContext.deadline),
       fixture.catalogueId,
       {
         expectedRevisionId: committed.revisionId,
@@ -329,7 +333,7 @@ test('keeps subtree counts, withholds a private target and its title, and insert
         title: 'Nested ordered chapter',
         placement: { kind: 'chapter', target },
       },
-      context(),
+      nestedContext,
     );
     const afterInsert = await resolveHostedVersionRevision(
       fixture.native.pool,
@@ -409,13 +413,14 @@ test('refuses stale CAS, cancelled source and empty activation without moving th
     await transaction(fixture, (tx) =>
       beginHostedVersionDraftActivation(tx, cancelledThread.firstPost.id, cancelled.inputId),
     );
+    const releaseContext = context();
     await releaseHostedMigrationInput(
       dependencies(fixture),
-      fixture.native.author.actor,
+      await fixture.native.authenticate('author', releaseContext.deadline),
       cancelledThread.firstPost.id,
       cancelled.inputId,
       { disposition: 'cancelled' },
-      context(),
+      releaseContext,
     );
     await expect(
       transaction(fixture, (tx) =>
