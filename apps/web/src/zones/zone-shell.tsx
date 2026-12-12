@@ -63,6 +63,7 @@ import { useSession } from '../session/query';
 import { zoneLabel, zonePageTitle, zoneRouteHeading } from './zone-title';
 import { zoneRouteHref } from './destinations';
 import { ZoneReaderPath } from './reader-path';
+import { readingComponents, readingSections, ZoneReadingSections } from './reading-sections';
 import { zoneNavigationDestinations } from './navigation';
 import { PageSectionLinkContext } from '../features/pages/layout';
 import { CatalogueContextExpected } from '../features/pages/catalogue-list-context/secondary';
@@ -624,14 +625,16 @@ export function ZoneComposedPage({
   const listHref =
     visit.target.kind === 'route' ? (node: string, cursor?: string) => slots.listHref(node, cursor) : undefined;
   const route = visit.target.kind === 'route' ? visit.target.route : '';
-  const clusterScope =
+  const routed =
     visit.target.kind === 'route' &&
     page.zone.id === visit.zoneId &&
     page.template.scope === 'route' &&
-    page.template.key === route
-      ? { zone: page.zone.id, revision: page.zone.revision, target: { route } }
-      : undefined;
+    page.template.key === route;
+  const clusterScope = routed ? { zone: page.zone.id, revision: page.zone.revision, target: { route } } : undefined;
   const document = page.document as CompositionDocument;
+  const reading = routed && !books ? document : undefined;
+  const sections = useMemo(() => (reading ? readingSections(reading, visit.locale) : []), [reading, visit.locale]);
+  const components = books ? bookPageComponents : sections.length > 1 ? readingComponents : undefined;
   return (
     <ZoneShell zone={page.zone} locale={visit.locale} route={route}>
       <ZonePageSurface zone={page.zone} document={document}>
@@ -646,7 +649,7 @@ export function ZoneComposedPage({
                   messages={subjectPageMessages(visit.locale)}
                   link={link ?? memberLink}
                   currentHref={slots.currentHref}
-                  {...(books ? { components: bookPageComponents } : {})}
+                  {...(components ? { components } : {})}
                   {...(listHref ? { listHref } : {})}
                   memberHref={memberHref}
                   renderJsonLd={false}
@@ -656,6 +659,12 @@ export function ZoneComposedPage({
             </CatalogueContextExpected.Provider>
           );
           if (books) return <BookPage context={books}>{content}</BookPage>;
+          if (sections.length > 1)
+            return (
+              <ZoneReadingSections address={slots.currentHref} sections={sections}>
+                {content}
+              </ZoneReadingSections>
+            );
           return (
             <>
               {content}
