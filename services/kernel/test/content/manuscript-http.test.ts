@@ -4,6 +4,7 @@ import { fromPlainText, serializeDocument } from '@rezics/document';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
 import type { HostedDocumentTarget } from '../../src/content/hosted-chapters-model.ts';
 import type { ManuscriptPage, ManuscriptView } from '../../src/content/manuscript-model.ts';
+import { PROBLEMS, type ProblemCode } from '../../src/http/problem-error.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { decodeSession } from '../../src/tokens/session.ts';
 import {
@@ -64,10 +65,11 @@ async function request<T>(path: string, status: number, options: Options = {}) {
   return { value, headers: result.headers };
 }
 
-async function problem(path: string, status: number, code: string, options: Options = {}) {
-  const { value } = await request<{ code: string }>(path, status, options);
+async function problem(path: string, status: number, code: ProblemCode, options: Options = {}) {
+  const { value } = await request<{ code: string; title: string }>(path, status, options);
   expect(value.code).toBe(code);
-  for (const field of ['body', 'items', 'title', 'sha256', 'revisionId', 'headRevisionId', 'documentId'])
+  expect(value.title).toBe(PROBLEMS[code].title);
+  for (const field of ['body', 'items', 'sha256', 'revisionId', 'headRevisionId', 'documentId'])
     expect(value).not.toHaveProperty(field);
 }
 
