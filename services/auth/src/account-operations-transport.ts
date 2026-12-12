@@ -2,6 +2,7 @@ import {
   parseAccountOperationApproval,
   parseTransferExecution,
   parseAccountOperationApprovalResponse,
+  parseRenameApprovalResponse,
   parseRenameExecutionResponse,
   parseDeletionExecutionResponse,
   parseMembershipApprovalResponse,
@@ -227,8 +228,9 @@ export function accountOperationTransport(
         }
         const projected = { reference: approval.reference, expiresAt: approval.expiresAt };
         if (
-          ['opening', 'rename', 'delete', 'organization'].includes(operation.kind) &&
-          !parseAccountOperationApprovalResponse(projected)
+          (operation.kind === 'rename' && !parseRenameApprovalResponse(projected)) ||
+          (['opening', 'delete', 'organization'].includes(operation.kind) &&
+            !parseAccountOperationApprovalResponse(projected))
         )
           return response({ error: 'unavailable' }, 503);
         if (operation.kind === 'membership' && !parseMembershipApprovalResponse(projected))
