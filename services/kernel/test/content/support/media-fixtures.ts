@@ -274,7 +274,6 @@ export async function mediaGrowthFixture(
           'INSERT INTO content.media SELECT * FROM jsonb_populate_recordset(NULL::content.media,$1::jsonb)',
           [JSON.stringify(rows)],
         );
-        await database.admin.query('VACUUM (ANALYZE)');
         return;
       }
       const population = { thread: [], post: [], revision: [], media: [] } as Record<

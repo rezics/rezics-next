@@ -288,7 +288,6 @@ test('checkGrowth proves the declared three-scale machine-independent bound', as
        FROM jsonb_to_recordset($3::jsonb) x(other_board uuid, other_id uuid)`,
       [boardRoute, targetBoard, JSON.stringify(rows)],
     );
-    await database.admin.query('VACUUM (ANALYZE) content.publication_policy_thread');
   }
   const report = await checkGrowth(db, {
     name: 'board candidate upsert and fixed keyset page',
