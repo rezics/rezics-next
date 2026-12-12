@@ -65,6 +65,7 @@ export async function readSubjectThreadWatchStates(
   if (route === null) throw new ProblemError('not_found');
   const ids = [...threadIds];
   const current = await readSubjectThreads(dependencies, ids, subjectId, placeId, { actor, deadline });
+  if (current.length !== ids.length) throw new ProblemError('dependency_unavailable');
   const disclosed = new Map<string, { thread: ThreadView; anchor: ThreadAnchor; watching: boolean }>();
   for (const [index, { value, anchor }] of current.entries()) {
     if (!value || value.firstPost.availability === 'withheld') continue;
@@ -81,6 +82,7 @@ export async function readSubjectThreadWatchStates(
     ),
   );
   for (const row of result.rows) {
+    if (!row.thread_id) throw new ProblemError('dependency_unavailable');
     const entry = disclosed.get(row.thread_id);
     if (!entry || entry.watching) throw new ProblemError('dependency_unavailable');
     entry.watching = true;

@@ -554,11 +554,32 @@ function assertIndexedSnapshots(capture: Capture): void {
   const watchKeys = capture.statements.flatMap((sql, index) => (sql === watches.sql ? [index] : []));
   expect(watchKeys).toHaveLength(2);
   for (const nodes of plansFor(capture, watchKeys)) {
+    if (process.env.REZICS_DISCUSSION_TIMING === '1') {
+      console.info(
+        'conversation-watch-plan',
+        JSON.stringify(
+          nodes
+            .filter((node) => node['Relation Name'] === 'thread_watch')
+            .map((node) => ({
+              index: node['Index Name'],
+              kind: node['Node Type'],
+              loops: node['Actual Loops'],
+              rows: node['Actual Rows'],
+              removed: node['Rows Removed by Filter'] ?? 0,
+              route: /route/.test(String(node['Index Cond'])),
+              thread: /thread_id/.test(String(node['Index Cond'])),
+              viewer: /watcher_account_id/.test(String(node['Index Cond'])),
+            })),
+        ),
+      );
+    }
     expect(
       nodes.some((node) => {
         const condition = String(node['Index Cond'] ?? '');
         return (
           node['Relation Name'] === 'thread_watch' &&
+          node['Index Name'] === 'thread_watch_identity_key' &&
+          node['Actual Loops'] === pageSize &&
           /Index/.test(String(node['Node Type'])) &&
           /route/.test(condition) &&
           /thread_id/.test(condition) &&
