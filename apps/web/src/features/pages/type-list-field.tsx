@@ -47,6 +47,7 @@ export function typeListItems(locale: string) {
     type: 'custom',
     label: m.curation_type({}, options),
     shortcuts: [
+      { value: 'schema:VideoGame', label: m.discover_games({}, options) },
       { value: 'schema:Book', label: m.bd_list_book({}, options) },
       { value: 'bf:Instance', label: m.bd_list_edition({}, options) },
     ],

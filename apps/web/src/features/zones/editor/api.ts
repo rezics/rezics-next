@@ -1,6 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import { requestLanguages } from '../../../kernel/languages';
 import { isPlatformClosedError } from '../../../kernel/platform-closed';
+import { conditionMetadata } from '../../../search/condition-editor-model';
 import type { Release } from '../../../subject/definitions';
 import {
   unavailable,
@@ -111,7 +112,10 @@ export async function scopes(readRelease: () => Promise<Release>): Promise<Optio
   try {
     const release = await readRelease();
     if (!release.digest) return unavailable;
-    return { kind: 'ready', value: { release: release.digest, ids: Object.keys(release.filters ?? {}).sort() } };
+    return {
+      kind: 'ready',
+      value: { ids: Object.keys(release.filters ?? {}).sort(), metadata: conditionMetadata(release) },
+    };
   } catch (error) {
     return caught(error);
   }
