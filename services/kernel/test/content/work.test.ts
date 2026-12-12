@@ -1,3 +1,4 @@
+import { installRealmMember } from './support/native-board-host.ts';
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import assert from 'node:assert/strict';
@@ -797,10 +798,11 @@ ON CONFLICT (route,media_id) DO UPDATE SET state='uploaded',actual_byte_count=EX
     const owner = system.actors.other;
     const { realm } = await call(
       '/v1/realms',
-      {  title: 'Work Realm', summary: '', visibility: 'public', contextId: GLOBAL_CONTEXT },
+      { title: 'Work Realm', summary: '', visibility: 'public', contextId: GLOBAL_CONTEXT },
       owner.bearer,
     );
-    await grant(system, person.actor.accountId, realm.realmId, ['board:create'], owner.bearer);
+    await installRealmMember(system.database.pool, realm.realmId, person.actor.accountId);
+    await grant(system, person.actor.accountId, realm.realmId, ['thread:create'], owner.bearer);
     const { subject: scheme } = await call('/v1/subjects', {
       type: 'skos:ConceptScheme',
       labels: { en: 'Work scheme' },
@@ -812,19 +814,12 @@ ON CONFLICT (route,media_id) DO UPDATE SET state='uploaded',actual_byte_count=EX
         'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
       },
     });
-    await call(`/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, owner.bearer, 'PUT', {
-      'if-match': JSON.stringify(realm.headRevisionId),
-    });
-    const { board } = await call(`/v1/realms/${realm.realmId}/audiences`, {
-      conceptId: concept.id,
-      title: 'Work board',
-      visibility: 'published',
-    });
     const command = await createThread(
       { clock: () => new Date(), pool: system.database.pool, access: system.access, routeKey: system.routeKey },
       person.actor,
       {
-        boardId: board.id,
+        placeId: realm.realmId,
+        kind: 'discussion',
         subjectIds: [concept.id],
         title: 'Work thread',
         licence: 'CC-BY-SA-4.0',
