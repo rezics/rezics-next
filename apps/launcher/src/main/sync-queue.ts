@@ -274,6 +274,10 @@ export function createSyncQueue(options: Options) {
         const signal = active(accountId);
         const entry = (await queue.list(accountId)).find((item) => item.key === key);
         if (!entry || !sameKey(base, entry.payload)) throw new Error('Review the pending change again.');
+        if (entry.payload.generation !== base.generation)
+          throw new Error('Cloud data was cleared. Discard this change and start a new review.');
+        if (base.kind === 'journal' && entry.payload.revision !== base.revision)
+          throw new Error('Discard this change and compare the journal in Game profiles again.');
         signal.throwIfAborted();
         await enqueue(accountId, base, entry.payload.value, key);
       }),

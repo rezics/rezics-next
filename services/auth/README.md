@@ -953,7 +953,7 @@ authorization code and S256 PKCE under [OAuth for Native Apps](https://www.rfc-e
 Recurring authorized desktop work warrants refresh credentials only on explicit named approval. Use rotation
 and replay detection for this public client, with idle expiry and a fixed reapproval deadline. This follows
 [OAuth Security Best Current Practice, section 4.14](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.14).
-The 30-day idle and 90-day absolute limits are product policy. The CLI needs a single short read.
+The 30-day idle and 90-day absolute limits are product policy. The Library CLI uses a single short read. A settings command can request a named grant and revoke it on exit.
 
 ### Registration and exchange
 

@@ -311,13 +311,19 @@ export function CloudPanel({ api, accountId, refresh, localOnly = false }: Cloud
                 <RecordComparison data={comparison} />
                 {!comparison.writable ? (
                   <p className="muted">Read-only access. Check this device’s write permissions.</p>
+                ) : entry.generation !== comparison.remote.generation ? (
+                  <p className="muted">
+                    Cloud data was cleared. Discard this change and start a new review to upload again.
+                  </p>
+                ) : entry.kind === 'journal' && entry.revision !== comparison.remote.revision ? (
+                  <p className="muted">
+                    The journal changed. Discard this change and compare again in Game profiles to choose which fields
+                    to transfer.
+                  </p>
                 ) : entry.status === 'conflict' ||
                   entry.status === 'blocked' ||
-                  entry.generation !== comparison.remote.generation ||
                   entry.revision !== comparison.remote.revision ? (
                   <p className="muted">
-                    {entry.generation !== comparison.remote.generation &&
-                      'Cloud data was cleared since this change was queued. '}
                     Discard to keep the cloud copy. To replace it, queue the entire reviewed change against this
                     revision and send it separately.
                   </p>
@@ -326,9 +332,10 @@ export function CloudPanel({ api, accountId, refresh, localOnly = false }: Cloud
                 )}
                 <div className="actions">
                   {comparison.writable &&
+                    entry.generation === comparison.remote.generation &&
+                    (entry.kind !== 'journal' || entry.revision === comparison.remote.revision) &&
                     (entry.status === 'conflict' ||
                       entry.status === 'blocked' ||
-                      entry.generation !== comparison.remote.generation ||
                       entry.revision !== comparison.remote.revision) && (
                       <ConfirmAction
                         label="Queue against this revision"

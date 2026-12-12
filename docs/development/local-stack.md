@@ -35,6 +35,21 @@ the test imports `playwright` and `playwright/test` directly from Auth instead o
 | PostgreSQL                   | 127.0.0.1:54329        |
 | OpenSearch                   | http://127.0.0.1:59200 |
 
+## Connect a local Launcher
+
+Use `REZICS_DEV_LAUNCHER=1 task dev` to register the public Launcher client with the local issuer.
+In a second terminal, start the desktop against that same stack.
+
+```sh
+REZICS_AUTH_URL=http://127.0.0.1:4200 REZICS_CATALOG_URL=http://127.0.0.1:4100 bun run --cwd apps/launcher dev
+```
+
+Choose **Device access** from the development mock. A human account needs its own direct Global
+`gate:device_authorization` grant. Add `gate:application_data` for profiles and settings and
+`gate:private_files` for private saves, plus the ordinary permissions for the selected actions.
+Registration creates no grantor and grants no account access. The native verification fixture keeps
+its separate setup. See [device authorization](../accounts.md#launcher-device-authorization).
+
 ## Development modes
 
 `task dev` starts the direct stack. `task dev:aspire` starts the application processes through

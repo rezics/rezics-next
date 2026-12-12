@@ -95,7 +95,7 @@ test('a cached single-field edit survives restart and can only reach the reviewe
   }
 });
 
-test('a concurrent clear keeps a queued edit visible and sends nothing until a new comparison is accepted', async () => {
+test('a concurrent clear leaves the old edit available to inspect and discard but never to requeue', async () => {
   const f = await fixture();
   try {
     const { sync, handlers } = f.open();
@@ -121,12 +121,10 @@ test('a concurrent clear keeps a queued edit visible and sends nothing until a n
     const comparison = await handlers.syncCompare(item!.key);
     expect(comparison.remote.value).toBeNull();
     expect(comparison.queued.value).toEqual({ favoriteExtensions: ['other.hint'] });
-    await handlers.syncResolve(comparison.review);
-    const [replacement] = await sync.list(owner);
-    expect(replacement!.key).not.toBe(item!.key);
-    expect(replacement!.payload).toMatchObject({ generation: 3, revision: 0 });
+    await expect(handlers.syncResolve(comparison.review)).rejects.toThrow('cleared');
+    expect((await sync.list(owner))[0]?.key).toBe(item!.key);
     expect(f.calls.every((call) => call.method === 'GET')).toBe(true);
-    await handlers.syncDiscard(replacement!.key);
+    await handlers.syncDiscard(item!.key);
     expect(await sync.list(owner)).toEqual([]);
   } finally {
     await f.close();

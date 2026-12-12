@@ -885,7 +885,7 @@ export async function assemble(options?: {
           postLogoutRedirectUris: [`${origins.web}/`],
           scopes: website.scopes,
         });
-        if (deviceAuthorizationWalk()) {
+        if (deviceAuthorizationWalk() || process.env.REZICS_DEV_LAUNCHER === '1') {
           await service.internal.registerClient({
             clientId: DEVICE_AUTHORIZATION_CLIENT_ID,
             displayName: 'REZICS Launcher',
@@ -893,7 +893,7 @@ export async function assemble(options?: {
             scopes: [...LAUNCHER_DEVICE_SCOPES],
             mode: 'create-or-match',
           });
-          await service.internal.registerClient(deviceWalkGrantorRegistration());
+          if (deviceAuthorizationWalk()) await service.internal.registerClient(deviceWalkGrantorRegistration());
         }
         if (!ordinaryAuthWalk()) {
           await service.internal.registerClient({

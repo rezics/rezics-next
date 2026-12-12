@@ -23,7 +23,8 @@ starting a game and restoring connectivity never send queue entries.
    remove these two fields from the account, queue preference deletion and send the reviewed deletion.
    Both actions leave games, local settings and other cloud records intact.
 
-Switching to disconnected mode or signing out hides the account tools and cancels outstanding requests.
+When connectivity drops, open **Settings** to review queued changes under the current device account.
+Explicitly switching to offline mode or signing out hides account tools and cancels outstanding requests.
 Local play continues. Reopen the same account on the same origin to inspect pending requests. If an
 action was interrupted after dispatch, check the current cloud copy before making a replacement.
 
@@ -63,7 +64,9 @@ snapshot over bounded pages. Launcher displays counts by kind. Export writes the
 a new private JSON file selected in the native dialog. It may contain private journal notes. Clearing
 requires write permission, an empty application data queue, explicit confirmation and the reviewed
 final cursor. A concurrent write invalidates that decision. A successful clear advances the generation,
-so another device must review any earlier queued upload before creating a new command.
+so another device can inspect and discard an earlier upload but cannot retry or reuse it. A fresh
+upload starts at its original review screen. A changed journal also requires a new field selection
+in Game profiles to preserve private fields excluded from the transfer.
 Clearing cloud records preserves local games, settings, save history, activity and separately stored
 private files.
 

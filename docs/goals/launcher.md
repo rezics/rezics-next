@@ -89,7 +89,11 @@ owns portable data classes. [Public scope](../scope.md) still governs access to 
 
 `apps/launcher`, `apps/overlay`, `packages/launcher-core` and `packages/launcher-contract` own desktop entry
 points, lifecycle and bundled features. Reuse `packages/ui` and `packages/client` within their existing ownership.
-The Kernel distribution module owns its catalogue and artifact metadata. Access owns account preferences.
+Auth owns device grants and renewal. Kernel Access owns account preferences, admission and account erasure.
+[Application Data](../../services/kernel/src/application-data/README.md) owns portable records.
+[Private files](../../services/kernel/src/private-files/README.md) owns snapshot storage and quota.
+The [distribution module](../../services/kernel/src/launcher/README.md) owns publisher admission, catalogue,
+artifact metadata and reports. Each desktop Host owns local task progress and recovery.
 The [acceptance matrix](launcher.capabilities.md) maps player and author journeys to executable checks.
 
 Verify the shared UI at desktop widths in both themes. Use a fixture executable and recorded provider
