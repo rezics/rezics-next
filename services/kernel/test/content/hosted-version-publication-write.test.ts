@@ -2,7 +2,11 @@ import { expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { ensureHostedOccurrenceIdentities } from '../../src/content/hosted-chapters-store.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
-import type { OrderedHostedPlacement, HostedChapterTarget } from '../../src/content/hosted-chapters-model.ts';
+import {
+  InvalidHostedStructureError,
+  type OrderedHostedPlacement,
+  type HostedChapterTarget,
+} from '../../src/content/hosted-chapters-model.ts';
 import {
   HostedVersionPublicationWriteError,
   type HostedVersionPublicationIndexRoots,
@@ -312,6 +316,26 @@ test('replacement changes one selected value without changing public placement o
     target: target(`revision-${OLD_SIZE / 2}`),
   });
   expect(plan.logicalWork.changedOccurrences).toBe(1);
+});
+
+test('public chapter replacement refuses a changed source or a new digest for the same revision', async () => {
+  const state = fixture();
+  const selection = replaceSelection('chapter-1024');
+  const chapter = selection.publicChapter;
+  if (chapter.kind !== 'chapter' || !('postId' in chapter.target)) throw new Error('Expected a Post chapter');
+  const source = chapter.target;
+  for (const target of [
+    { ...source, postId: 'another-post' },
+    { ...source, threadId: 'another-thread' },
+    { ...source, sha256: '1'.repeat(64) },
+    { catalogueId: source.threadId, documentId: source.postId, revisionId: source.revisionId, sha256: source.sha256 },
+  ]) {
+    const draftChapter = { ...chapter, target };
+    await expect(
+      writeHostedVersionPublicationPoint({ ...selection, draftChapter, changedPlacements: [draftChapter] }, state.port),
+    ).rejects.toBeInstanceOf(InvalidHostedStructureError);
+  }
+  expect(state.stagedOccurrences.size).toBe(0);
 });
 
 test('a mismatched publication snapshot is rejected before any index or occurrence write', async () => {

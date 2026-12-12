@@ -118,7 +118,7 @@ BEGIN
     ) THEN
       PERFORM 1 FROM content.manuscript opening
       WHERE opening.route=OLD.route AND opening.catalogue_id=OLD.catalogue_id
-        AND opening.document_id=OLD.catalogue_id AND (opening.availability='erased' OR opening.author_erased)
+        AND opening.document_id=OLD.catalogue_id AND opening.availability='erased' AND opening.author_erased
       FOR UPDATE OF opening;
     ELSE
       PERFORM 1 FROM content.hosted_catalogue catalogue

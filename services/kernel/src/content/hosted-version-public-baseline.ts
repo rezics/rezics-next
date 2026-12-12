@@ -1,7 +1,7 @@
 import type { QueryResultRow } from 'pg';
 import type { CommandTransaction } from '../command/command.ts';
 import { newId, routeOf } from '../route/route.ts';
-import type { HostedChapterTarget } from './hosted-chapters-model.ts';
+import { hostedBuilderTarget, type HostedBuilderTargetColumns } from './hosted-version-target.ts';
 import {
   HOSTED_VERSION_PUBLIC_BASELINE_PAGE_MAX,
   HOSTED_VERSION_PUBLIC_BASELINE_ZERO_ID,
@@ -98,19 +98,16 @@ type BuilderSourceRow = Readonly<{
   actor_binding: Uint8Array | null;
 }>;
 
-type PointerRow = Readonly<{ publication_id: string | null; thread_id: string }>;
+type PointerRow = Readonly<{ publication_id: string | null; thread_id: string | null }>;
 
-type OccurrenceFactRow = Readonly<{
-  source_ordinal: string;
-  occurrence_id: string;
-  parent_id: string | null;
-  kind: 'part' | 'chapter';
-  title: string | null;
-  target_thread_id: string | null;
-  target_post_id: string | null;
-  target_revision_id: string | null;
-  target_sha256: string | null;
-}>;
+type OccurrenceFactRow = HostedBuilderTargetColumns &
+  Readonly<{
+    source_ordinal: string;
+    occurrence_id: string;
+    parent_id: string | null;
+    kind: 'part' | 'chapter';
+    title: string | null;
+  }>;
 
 type SequenceNodeRow = Readonly<{
   sequence_kind: SequenceKind;
@@ -483,7 +480,7 @@ async function readOccurrencePage(
       tx,
       work,
       'read',
-      `SELECT p.source_ordinal::text,p.occurrence_id,p.parent_id,p.kind,p.title,p.target_thread_id,p.target_post_id,
+      `SELECT p.source_ordinal::text,p.occurrence_id,p.parent_id,p.kind,p.title,p.target_thread_id,p.target_post_id,p.target_document_id,
               p.target_revision_id,encode(p.target_sha256,'hex') AS target_sha256
        FROM content.hosted_version_builder_point p
        WHERE p.route=$1 AND p.catalogue_id=$2 AND p.input_id=$3 AND p.source_ordinal < $4::bigint
@@ -606,27 +603,14 @@ async function addParentSubtree(
   );
 }
 
-function targetFromFact(row: OccurrenceFactRow): HostedChapterTarget | null {
-  if (
-    row.kind !== 'chapter' ||
-    row.target_thread_id === null ||
-    row.target_post_id === null ||
-    row.target_revision_id === null ||
-    row.target_sha256 === null
-  ) {
-    return null;
-  }
-  return {
-    threadId: row.target_thread_id,
-    postId: row.target_post_id,
-    revisionId: row.target_revision_id,
-    sha256: row.target_sha256,
-  };
-}
-
-function occurrenceValue(row: OccurrenceFactRow, chapterCount: bigint): HostedVersionPublicationStoredValue {
+function occurrenceValue(
+  catalogueId: string,
+  row: OccurrenceFactRow,
+  chapterCount: bigint,
+): HostedVersionPublicationStoredValue {
+  const target = hostedBuilderTarget(catalogueId, row);
   if (row.kind === 'part') return { kind: 'part', title: row.title, chapterCount };
-  return { kind: 'chapter', title: row.title, target: targetFromFact(row), chapterCount };
+  return { kind: 'chapter', title: row.title, target, chapterCount };
 }
 
 async function materializeOccurrencePage(
@@ -646,7 +630,7 @@ async function materializeOccurrencePage(
     const childrenChapters = subtree === null ? 0n : BigInt(subtree.chapter_count);
     const chapterCount = (fact.kind === 'chapter' ? 1n : 0n) + childrenChapters;
     const subtreeSize = 1n + childrenSize;
-    const value = occurrenceValue(fact, chapterCount);
+    const value = occurrenceValue(state.catalogueId, fact, chapterCount);
     materialized.push({
       occurrenceId: fact.occurrence_id,
       state: { parentOccurrenceId: fact.parent_id, subtreeSize, value },

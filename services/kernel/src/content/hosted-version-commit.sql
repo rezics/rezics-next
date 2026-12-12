@@ -17,7 +17,7 @@ WITH write_input AS (
   SELECT 1
   FROM write_input input
   CROSS JOIN LATERAL jsonb_to_recordset($13::jsonb) AS binding(
-    occurrence_id uuid,kind text,thread_id uuid,post_id uuid,document_id uuid
+    occurrence_id uuid,kind text,thread_id uuid,post_id uuid,document_id uuid,revision_id uuid,sha256 text
   )
   LEFT JOIN content.hosted_occurrence identity
     ON identity.route=input.route AND identity.catalogue_id=input.catalogue_id
@@ -26,6 +26,13 @@ WITH write_input AS (
     OR ((binding.kind='part' OR binding.post_id IS NOT NULL OR binding.document_id IS NOT NULL)
       AND ROW(binding.thread_id,binding.post_id,binding.document_id)
         IS DISTINCT FROM ROW(identity.thread_id,identity.post_id,identity.document_id))
+    -- Only originals share this transaction home. Reused Posts keep their own attachment proof.
+    OR (binding.document_id IS NOT NULL AND NOT EXISTS (
+      SELECT FROM content.manuscript_revision revision
+      WHERE revision.route=input.route AND revision.catalogue_id=input.catalogue_id
+        AND revision.document_id=binding.document_id AND revision.revision_id=binding.revision_id
+        AND revision.body_sha256=decode(binding.sha256,'hex')
+    ))
   LIMIT 1
 ), advanced AS (
   UPDATE content.hosted_tree_generation generation

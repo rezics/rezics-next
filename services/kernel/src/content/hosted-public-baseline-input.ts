@@ -7,6 +7,8 @@ import { ContentNotFoundError, hostedPostAuthorization, RevisionPreconditionErro
 import { discloseHostedTargetMetadata, hostedTargetKey } from './hosted-chapters-disclosure.ts';
 import type { HostedCommandDependencies } from './hosted-chapters-commands.ts';
 import type { HostedChapterTarget, HostedCommandContext } from './hosted-chapters-model.ts';
+import { hostedStoredTarget } from './hosted-version-target.ts';
+import { sameHostedTarget } from './hosted-target.ts';
 import { snapshot } from './reads.ts';
 import readLastOrdinal from './hosted-public-baseline-input-last.sql';
 import readOrdinalKeys from './hosted-public-baseline-input-keys.sql';
@@ -32,7 +34,7 @@ type OrdinalRow = { ordinal: string };
 type PublicCatalogueRow = {
   route: number;
   catalogue_id: string;
-  thread_id: string;
+  thread_id: string | null;
   publication_id: string | null;
 };
 type ManifestRow = {
@@ -45,6 +47,7 @@ type ManifestRow = {
   kind: 'part' | 'chapter';
   thread_id: string | null;
   post_id: string | null;
+  document_id: string | null;
   target_revision_id: string | null;
   sha256: string | null;
 };
@@ -119,7 +122,8 @@ async function admittedCatalogue(
 ) {
   requireAccount(actor);
   const observed = await snapshot(dependencies, catalogueId, context, (client) => publicCatalogue(client, catalogueId));
-  if (!observed.value || routeOf(observed.value.thread_id) !== routeOf(catalogueId))
+  // Retained manifest capture cannot reinterpret an original ordered publication as Post data.
+  if (!observed.value?.thread_id || routeOf(observed.value.thread_id) !== routeOf(catalogueId))
     throw new HostedPublicBaselineInputUnavailableError();
   const authorization = hostedPostAuthorization(
     dependencies,
@@ -292,15 +296,10 @@ async function scanPage(
   };
 }
 
-function targetOf(row: ManifestRow): HostedChapterTarget | null {
+function targetOf(source: HostedPublicBaselineSource, row: ManifestRow): HostedChapterTarget | null {
   if (row.kind !== 'chapter') return null;
-  if (!row.thread_id || !row.post_id || !row.target_revision_id || !row.sha256) return null;
-  return {
-    threadId: row.thread_id,
-    postId: row.post_id,
-    revisionId: row.target_revision_id,
-    sha256: row.sha256,
-  };
+  if (row.target_revision_id === null && row.sha256 === null) return null;
+  return hostedStoredTarget(source.catalogueId, row);
 }
 
 function stableAddressMatches(initial: ManifestRow, current: ManifestRow): boolean {
@@ -310,17 +309,6 @@ function stableAddressMatches(initial: ManifestRow, current: ManifestRow): boole
     initial.parent_id === current.parent_id &&
     initial.position === current.position &&
     initial.kind === current.kind
-  );
-}
-
-function sameTarget(left: HostedChapterTarget | null, right: HostedChapterTarget | null): boolean {
-  return (
-    left !== null &&
-    right !== null &&
-    left.threadId === right.threadId &&
-    left.postId === right.postId &&
-    left.revisionId === right.revisionId &&
-    left.sha256 === right.sha256
   );
 }
 
@@ -361,12 +349,12 @@ function projectRow(
   };
   if (current.kind === 'part') return { ...common, availability: 'available', kind: 'part', title: current.title };
 
-  const initialTarget = targetOf(initial);
-  const currentTarget = targetOf(current);
+  const initialTarget = targetOf(source, initial);
+  const currentTarget = targetOf(source, current);
   if (
     !initialTarget ||
     !currentTarget ||
-    !sameTarget(initialTarget, currentTarget) ||
+    !sameHostedTarget(initialTarget, currentTarget) ||
     visibleTargets.get(hostedTargetKey(initialTarget)) !== true
   )
     return unavailable(source, current);
@@ -454,7 +442,7 @@ export async function readHostedPublicBaselineInputPage(
 
   const visibleTargets = new Map<string, boolean>();
   for (const row of scanned.value.rows) {
-    const target = targetOf(row);
+    const target = targetOf(source, row);
     if (!target || row.title === null || row.title_redacted) continue;
     const key = hostedTargetKey(target);
     if (!visibleTargets.has(key)) {

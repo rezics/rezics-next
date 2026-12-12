@@ -241,9 +241,9 @@ async function readHostedVersionSequenceNode<Value extends object>(
   const storedValue = state.value;
   assertHostedVersionIdentity(snapshot.catalogueId, row, storedValue);
   return {
+    ...state,
     id: row.node_id,
     treeParentId: row.tree_parent_id,
-    ...state,
     subtreeHeight: row.subtree_height ?? state.subtreeHeight ?? subtreeHeightOf(storedValue),
     maximumSubtreeHeight: row.maximum_subtree_height ?? state.maximumSubtreeHeight ?? null,
     maximumSubtreeOccurrenceId: row.maximum_subtree_occurrence_id ?? state.maximumSubtreeOccurrenceId ?? null,
@@ -279,9 +279,9 @@ async function readHostedVersionSequenceNodes<Value extends object>(
     const storedValue = state.value;
     assertHostedVersionIdentity(snapshot.catalogueId, row, storedValue);
     nodes.set(row.node_id, {
+      ...state,
       id: row.node_id,
       treeParentId: row.tree_parent_id,
-      ...state,
       subtreeHeight: row.subtree_height ?? state.subtreeHeight ?? subtreeHeightOf(storedValue),
       maximumSubtreeHeight: row.maximum_subtree_height ?? state.maximumSubtreeHeight ?? null,
       maximumSubtreeOccurrenceId: row.maximum_subtree_occurrence_id ?? state.maximumSubtreeOccurrenceId ?? null,
@@ -604,6 +604,8 @@ export async function commitHostedVersionWrite<Value extends object>(
     occurrence_id,
     kind,
     ...hostedSourceColumns(target),
+    revision_id: target?.revisionId ?? null,
+    sha256: target?.sha256 ?? null,
   }));
   const siblingRootRows = [...overlay.siblingRoots.values()].map((row) => ({
     parent_id: row.parentOccurrenceId,

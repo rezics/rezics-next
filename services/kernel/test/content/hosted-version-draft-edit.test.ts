@@ -696,6 +696,13 @@ function nativePreflightFixture() {
     materialize(preorder.nodes, preorder.rootId).filter((nodeId) => weighted.has(nodeId)),
     weighted,
   );
+  const target = { catalogueId, documentId: id(11), revisionId: id(12), sha256: 'f'.repeat(64) };
+  const identity = (occurrenceId: string) => ({
+    kind: weighted.has(occurrenceId) ? 'chapter' : 'part',
+    thread_id: null,
+    post_id: null,
+    document_id: weighted.has(occurrenceId) ? target.documentId : null,
+  });
   const facts = new Map<string, HostedVersionDraftMoveSelectedOccurrence>();
   for (const [occurrenceId, parentOccurrenceId, subtreeSize, chapterCount, subtreeHeight] of [
     [outer, null, 6006n, 3001n, 3],
@@ -715,8 +722,8 @@ function nativePreflightFixture() {
         kind: weighted.has(occurrenceId) ? 'chapter' : 'part',
         chapterCount,
         subtreeHeight,
-        title: null,
-        target: null,
+        title: 'Draft',
+        target: weighted.has(occurrenceId) ? target : null,
       },
     });
   }
@@ -759,6 +766,7 @@ function nativePreflightFixture() {
           rows: ids.map((nodeId) => {
             const fact = facts.get(nodeId)!;
             return {
+              ...identity(nodeId),
               occurrence_id: nodeId,
               parent_occurrence_id: fact.parentOccurrenceId,
               subtree_size: fact.subtreeSize.toString(),
@@ -780,9 +788,17 @@ function nativePreflightFixture() {
           rows: ids.map((nodeId) => {
             const node = nodes.get(nodeId)!;
             return {
+              ...identity(nodeId),
               node_id: nodeId,
               tree_parent_id: node.treeParentId,
-              node_state: encodePreflightValue(node),
+              node_state: encodePreflightValue({
+                ...node,
+                value: {
+                  kind: identity(nodeId).kind,
+                  title: 'Draft',
+                  target: weighted.has(nodeId) ? target : null,
+                },
+              }),
               sequence: '7',
               is_deleted: false,
             };
