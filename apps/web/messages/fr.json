@@ -12073,6 +12073,8 @@
   "rw_zones_intro": "Parcourez les Zones publiques ou ouvrez directement une rubrique.",
   "rw_zones_language": "Langue principale",
   "rw_zones_preview": "Aperçu",
+  "rwcriteria_active_questions": "Questions actives",
+  "rwcriteria_back_to_definition": "Revenir à la définition",
   "rwdraftfind_clear": "Effacer la recherche de brouillons",
   "rwdraftfind_label": "Titre ou destination",
   "rwdraftfind_no_match": "Aucun brouillon ne correspond sur cette page. Essayez un autre titre ou une autre destination.",

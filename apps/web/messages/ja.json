@@ -12073,6 +12073,8 @@
   "rw_zones_intro": "公開 Zone を探したり、気になるセクションを直接開いたりできます。",
   "rw_zones_language": "主な言語",
   "rw_zones_preview": "プレビュー",
+  "rwcriteria_active_questions": "有効な質問",
+  "rwcriteria_back_to_definition": "定義に戻る",
   "rwdraftfind_clear": "下書きの検索をクリア",
   "rwdraftfind_label": "タイトルまたは投稿先",
   "rwdraftfind_no_match": "このページに一致する下書きはありません。別のタイトルや投稿先をお試しください。",

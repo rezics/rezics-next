@@ -12073,6 +12073,8 @@
   "rw_zones_intro": "浏览公开区域，或直接打开感兴趣的章节。",
   "rw_zones_language": "主要语言",
   "rw_zones_preview": "预览",
+  "rwcriteria_active_questions": "已启用的问题",
+  "rwcriteria_back_to_definition": "返回问题定义",
   "rwdraftfind_clear": "清除草稿搜索",
   "rwdraftfind_label": "标题或发布位置",
   "rwdraftfind_no_match": "本页没有匹配的草稿。请尝试其他标题或发布位置。",

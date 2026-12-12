@@ -12073,6 +12073,8 @@
   "rw_zones_intro": "Explore public Zones or go straight to a section.",
   "rw_zones_language": "Primary language",
   "rw_zones_preview": "Preview",
+  "rwcriteria_active_questions": "Active questions",
+  "rwcriteria_back_to_definition": "Back to definition",
   "rwdraftfind_clear": "Clear draft search",
   "rwdraftfind_label": "Title or destination",
   "rwdraftfind_no_match": "No drafts on this page match. Try another title or destination.",
