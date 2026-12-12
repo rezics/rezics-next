@@ -45,6 +45,7 @@ import {
   providerSourceLabel,
   unavailableProviderContexts,
   type ProviderContextChoice,
+  type ProviderContextLookup,
   type ProviderContextSource,
 } from './provider-context-choice';
 import { providerAlwaysCurrent, useProviderVisit, type ProviderVisit } from './provider-visit';
@@ -102,9 +103,11 @@ export function ProviderQueue({
   const [status, setStatus] = useState<QueueScope['status']>(startingScope?.status ?? 'pending');
   const [invalidSource, setInvalidSource] = useState(false);
   const [choiceDenied, setChoiceDenied] = useState(false);
+  const [changingContext, setChangingContext] = useState(false);
   const [actionHeld, setActionHeld] = useState(false);
   const formVersion = useRef(0);
   const choiceVersion = useRef(0);
+  const lookup = useRef<ProviderContextLookup>({ query: '', pages: [] });
   const [choiceEpoch, setChoiceEpoch] = useState(0);
   const renderedForm = formVersion.current;
   const renderedChoice = choiceVersion.current;
@@ -114,6 +117,7 @@ export function ProviderQueue({
   }, [visit, choiceEpoch]);
   function replaceForm() {
     formVersion.current++;
+    setChangingContext(false);
     setChoiceEpoch((value) => value + 1);
   }
   const [load, setLoad] = useState<QueueLoad | null>(() =>
@@ -133,6 +137,9 @@ export function ProviderQueue({
   if (owned.current !== visit) {
     owned.current = visit;
     active.current = undefined;
+    lookup.current = { query: '', pages: [] };
+    setChangingContext(false);
+    setChoiceDenied(false);
     setLoad(null);
     setChoice(null);
   }
@@ -167,6 +174,7 @@ export function ProviderQueue({
             renderedForm !== formVersion.current ||
             renderedChoice !== choiceVersion.current ||
             active.current !== load?.id ||
+            changingContext ||
             actionHeld
           )
             return;
@@ -254,21 +262,28 @@ export function ProviderQueue({
               source={contexts}
               locale={locale}
               current={chooserCurrent}
+              selected={choice}
+              editing={changingContext}
+              onEditingChange={(editing) => {
+                if (!chooserCurrent()) return;
+                choiceVersion.current++;
+                setChangingContext(editing);
+              }}
+              initialLookup={lookup.current}
+              remember={(next) => {
+                if (chooserCurrent()) lookup.current = next;
+              }}
               onChange={(next) => {
                 if (!chooserCurrent()) return;
                 choiceVersion.current++;
                 invalidate();
+                setChangingContext(false);
                 setChoice(next);
                 setChoiceDenied(false);
               }}
             />
             <div className="col-span-full flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
-              {choice && (
-                <p role="status" className="me-auto min-w-0 text-sm font-medium">
-                  {m.provider_scope_selected({ label: choice.label }, { locale })}
-                </p>
-              )}
-              <Button type="submit" disabled={!choice}>
+              <Button type="submit" disabled={!choice || changingContext}>
                 {m.prq_load()}
               </Button>
             </div>
@@ -290,8 +305,14 @@ export function ProviderQueue({
           onReviewCandidate={onReviewCandidate}
           actionHeld={actionHeld}
           onActionHeldChange={setActionHeld}
+          onChoiceResolved={(next) => {
+            if (loadedCurrent())
+              setChoice((previous) => (previous?.id === next.id ? { ...previous, label: next.label } : next));
+          }}
           onChoiceRefused={() => {
-            if (visit.live()) {
+            if (loadedCurrent()) {
+              lookup.current = { query: '', pages: [] };
+              replaceForm();
               replace(null);
               setChoice(null);
               setChoiceDenied(true);
@@ -325,6 +346,7 @@ function ProviderQueueResults({
   onReviewCandidate,
   actionHeld,
   onActionHeldChange,
+  onChoiceResolved,
   onChoiceRefused,
 }: {
   transport: QueueTransport;
@@ -339,6 +361,7 @@ function ProviderQueueResults({
   onReviewCandidate?: ((visit: Omit<ProviderQueueReturnVisit, 'id'>) => boolean | void) | undefined;
   actionHeld: boolean;
   onActionHeldChange: (held: boolean) => void;
+  onChoiceResolved: (choice: ProviderContextChoice) => void;
   onChoiceRefused: () => void;
 }) {
   const visit = useProviderVisit(current, transport);
@@ -388,10 +411,12 @@ function ProviderQueueResults({
       return false;
     }
     const label = pageText(result.context.labels, locale).text;
-    setChoice({
+    const confirmed = {
       id: scope.context,
       label: scope.context === globalReviewContext ? m.prq_global() : label || m.provider_scope_unnamed(),
-    });
+    };
+    setChoice(confirmed);
+    onChoiceResolved(confirmed);
     return true;
   }
   function rememberHistory(next: QueuePageHistory) {
