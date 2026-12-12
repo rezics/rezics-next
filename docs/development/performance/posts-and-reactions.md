@@ -316,6 +316,15 @@ also distinguishes the future-account and no-purchase rows. No new timing or exe
 plan has been measured. Reject an unbounded seek, changed decision or deadline, and price
 any additional pool traffic against the saved commands before claiming a benefit.
 
+For the next price, the [buyer reader](../../../services/kernel/src/commerce/content-post-buyer-fact.ts)
+can send the two static setup commands in the same driver submission on an idle backend.
+Require both replies and the correct transaction status. The parameterized data read,
+COMMIT, release and final deadline check remain separate. Each new Post still sees a
+fresh buyer-home snapshot and intervening withdrawals. Metered work admits the commands
+separately. With 84 eligible visits the unmetered projection falls by another 84 driver
+submissions, from 1,169 to 1,085. This saves zero server statements. Charge the additional
+bounded-lifetime work and withhold a latency claim until a matched measurement.
+
 ### R1 · Cost of confirming a choice
 
 In the [M1 pair](shared-subject-journeys.md#equal-rate-interference-around-a-shared-subject)

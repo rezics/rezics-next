@@ -218,6 +218,18 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       const buyers = trace.records.filter(({ statement }) => statement.includes("content_post->'benefit'"));
       // Only selected posts receive a buyer probe. Both off-page parents need ordinary, independent access.
       expect(buyers).toHaveLength(6);
+      for (const buyer of buyers) {
+        const commands = trace.records.filter(
+          ({ connectionId, statement }) =>
+            connectionId === buyer.connectionId &&
+            (statement === buyer.statement || /^(BEGIN|SET LOCAL|COMMIT|ROLLBACK)\b/.test(statement)),
+        );
+        const position = commands.indexOf(buyer);
+        expect(commands[position - 1]?.statement).toMatch(
+          /^BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL statement_timeout = '[1-9][0-9]*ms'$/,
+        );
+        expect(commands[position + 1]?.statement).toBe('COMMIT');
+      }
       for (const { id } of [firstChild, secondChild, free])
         expect(buyers.filter(({ parameters }) => parameters.includes(id))).toHaveLength(2);
       // All five native Post decisions still run in each phase. Only the
