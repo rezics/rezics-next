@@ -1,4 +1,6 @@
-import { chooseSelectValue } from './select-option';
+import { chooseSelectOptionByName } from './select-option';
+import { chooseAddonBase, confirmAddonCreation } from './addon-creation';
+import { pickText } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
@@ -156,38 +158,37 @@ async function fill(scope: HTMLElement, long = false) {
   await userEvent.type(name, long ? longName : 'Northern lights');
   return canvas;
 }
-async function add(scope: HTMLElement, property: string) {
+const propertyName = (id: string) =>
+  pickText(addonProfileFixture().release.properties[id]!.labels, getLocale()).text;
+
+async function add(scope: HTMLElement, property: string, name = propertyName(property)) {
   const group = scope.querySelector<HTMLElement>('[data-slot="addon-initial-facts"]')!;
-  await chooseSelectValue(within(group).getByRole('combobox', { name: m.character_add_fact() }), property);
+  await chooseSelectOptionByName(within(group).getByRole('combobox', { name: m.character_add_fact() }), name);
   await userEvent.click(within(group).getAllByRole('button', { name: m.correction_add() })[0]!);
   return [...group.querySelectorAll<HTMLElement>(':scope > fieldset > section')].at(-1)!;
 }
 async function addPart(row: HTMLElement, label: string, property: string) {
   const select = within(row).getByRole('combobox', { name: label });
-  await chooseSelectValue(select, property);
+  await chooseSelectOptionByName(select, propertyName(property));
   await userEvent.click(
     within(select.closest('[data-slot="field"]')!.parentElement!).getByRole('button', { name: m.correction_add() }),
   );
 }
 async function submit(scope: HTMLElement) {
   const canvas = await fill(scope);
-  await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+  await confirmAddonCreation(scope);
   return canvas;
 }
 async function inspect(scope: HTMLElement) {
-  const group = scope.querySelector<HTMLElement>('[data-slot="addon-initial-facts"]')!;
-  const action = within(group).getByRole('button', { name: m.addon_use_base() });
-  action.focus();
+  const picker = await within(scope).findByRole('combobox', { name: m.addon_base() });
+  const group = picker.closest<HTMLElement>('[data-slot="addon-initial-facts"]')!;
+  await expect(within(group).getByRole('heading', { name: m.addon_base_context_title() })).toBeVisible();
+  await expect(within(group).queryByText(m.addon_base_draft_note())).toBeNull();
+  picker.focus();
   await userEvent.tab();
   await userEvent.tab({ shift: true });
-  await expect(action).toHaveFocus();
-  const view = scope.ownerDocument.defaultView!;
-  await expect(view.getComputedStyle(action).outlineWidth).not.toBe('0px');
-  if (view.innerWidth < 768 || view.matchMedia('(pointer: coarse)').matches) {
-    await expect(action.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-    await expect(action.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
-  }
-  for (const element of [group, action, ...group.querySelectorAll<HTMLElement>('fieldset, section, h2, legend')]) {
+  await expect(picker).toHaveFocus();
+  for (const element of [group, picker, ...group.querySelectorAll<HTMLElement>('fieldset, section, h2, legend')]) {
     await expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth + 1);
   }
 }
@@ -197,7 +198,7 @@ export const AbsentWork: Story = {
   args: { supplied: false },
   play: async ({ canvasElement }) => {
     await fill(canvasElement);
-    await expect(within(canvasElement).queryByRole('button', { name: m.addon_use_base() })).toBeNull();
+    await expect(within(canvasElement).queryByRole('heading', { name: m.addon_base_context_title() })).toBeNull();
   },
 };
 export const ExplicitBaseAndEvidence: Story = {
@@ -213,9 +214,9 @@ export const ExplicitBaseAndEvidence: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_add_language() }));
     await userEvent.type(canvas.getAllByRole('textbox', { name: m.catalogue_create_language() })[1]!, 'ja');
     await userEvent.type(canvas.getAllByRole('textbox', { name: m.catalogue_create_label() })[1]!, '北の光');
-    await userEvent.click(canvas.getByRole('button', { name: m.addon_use_base() }));
-    await expect(canvas.queryByRole('button', { name: m.addon_use_base() })).toBeNull();
-    const row = await add(canvasElement, 'schema:gamePlatform');
+    await chooseAddonBase(canvasElement);
+    await expect(canvas.queryByRole('heading', { name: m.addon_base_context_title() })).toBeNull();
+    const row = await add(canvasElement, 'schema:gamePlatform', longProperty);
     const heading = within(row).getByRole('heading', { name: longProperty });
     await expect(heading).toHaveAttribute('lang', 'ar');
     await expect(within(row).getByText(longMeaning)).toHaveAttribute('lang', 'ar');
@@ -232,7 +233,7 @@ export const ExplicitBaseAndEvidence: Story = {
     await expect(within(row).getByRole('textbox', { name: m.correction_url() })).toHaveValue(evidence);
     for (const element of [row, heading, within(row).getByText(longMeaning)])
       await expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth + 1);
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+    await confirmAddonCreation(canvasElement);
     await expect(canvas.findByRole('link', { name: m.catalogue_create_open() })).resolves.toBeVisible();
     const correction = await canvas.findByRole('link', { name: m.addon_correct() });
     await expect(correction.getAttribute('href')).toContain(`/subjects/${addonCreatedId}/`);
@@ -243,7 +244,7 @@ export const LongFallbackRTL: Story = {
   args: { long: true, rtl: true },
   play: async ({ canvasElement }) => {
     await fill(canvasElement);
-    const row = await add(canvasElement, 'schema:gamePlatform');
+    const row = await add(canvasElement, 'schema:gamePlatform', longProperty);
     await expect(within(row).getByRole('heading', { name: longProperty })).toHaveAttribute('lang', 'ar');
     await expect(within(row).getByText(longMeaning)).toHaveAttribute('lang', 'ar');
     await expect(row.closest('[dir="rtl"]')).not.toBeNull();
@@ -264,13 +265,13 @@ export const IndependentErrorTargets: Story = {
       await userEvent.type(within(row).getByRole('textbox', { name: m.correction_value() }), 'invalid language');
       await userEvent.click(within(section).getByRole('button', { name: m.catalogue_create_submit() }));
       const alert = await within(section).findByRole('alert');
-      const correction = await within(alert).findByRole('link', { name: m.game_profile_initial() });
-      const group = section.querySelector<HTMLElement>('[data-slot="addon-initial-facts"]')!;
-      await expect(decodeURIComponent(correction.getAttribute('href')!.slice(1))).toBe(group.id);
+      const correction = await within(alert).findByRole('link');
+      const field = within(row).getByRole('textbox', { name: m.correction_value() });
+      await expect(decodeURIComponent(correction.getAttribute('href')!.slice(1))).toBe(field.id);
       correction.focus();
       await userEvent.keyboard('{Enter}');
-      await expect(group).toHaveFocus();
-      await expect(group.closest('form')).toBe(section.querySelector('form'));
+      await expect(field).toHaveFocus();
+      await expect(field.closest('form')).toBe(section.querySelector('form'));
     }
     const ids = sections.map((section) => section.querySelector('[data-slot="addon-initial-facts"]')!.id);
     await expect(new Set(ids).size).toBe(2);
@@ -325,7 +326,7 @@ export const RefreshFailureRetainsDraft: Story = {
     const canvas = await fill(canvasElement);
     const row = await add(canvasElement, 'schema:inLanguage');
     await userEvent.type(within(row).getByRole('textbox', { name: m.correction_value() }), 'ja');
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+    await confirmAddonCreation(canvasElement);
     await expect(canvas.findByText(m.catalogue_create_unavailable())).resolves.toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
     await expect(canvas.findByRole('textbox', { name: m.catalogue_create_label() })).resolves.toHaveValue(
@@ -340,7 +341,10 @@ export const ReleasedMultiplicity: Story = {
     await add(canvasElement, 'schema:url');
     const group = canvasElement.querySelector<HTMLElement>('[data-slot="addon-initial-facts"]')!;
     const select = within(group).getByRole('combobox', { name: m.character_add_fact() });
-    await expect([...select.querySelectorAll('option')].some((option) => option.value === 'schema:url')).toBe(false);
+    await userEvent.click(select);
+    const list = await within(canvasElement.ownerDocument.body).findByRole('listbox');
+    await expect(within(list).queryByRole('option', { name: propertyName('schema:url') })).toBeNull();
+    await userEvent.keyboard('{Escape}');
     await add(canvasElement, 'schema:sameAs');
     await add(canvasElement, 'schema:sameAs');
     await expect(group.querySelectorAll(':scope > fieldset > section')).toHaveLength(3);

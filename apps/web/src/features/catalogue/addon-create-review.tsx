@@ -69,7 +69,6 @@ export function AddonCreateReview({
       <ContentItemHeading level={2} className="text-lg font-semibold">
         {m.addon_create_review_title({}, o)}
       </ContentItemHeading>
-      <p className="text-sm text-muted-foreground">{m.addon_create_review_intro({}, o)}</p>
       {stale && (
         <p role="status" className="text-sm">
           {m.addon_create_review_stale({}, o)}
@@ -83,9 +82,7 @@ export function AddonCreateReview({
             {typeMeaning.text}
           </p>
         )}
-        <p>
-          <code className="break-all">{item.type}</code>
-        </p>
+        {typeLabel.text && typeLabel.text !== item.type && <code className="break-all">{item.type}</code>}
         <Button type="button" variant="outline" className={wrap} onClick={() => onJump('create-type')}>
           {m.addon_create_review_open({}, o)}
         </Button>

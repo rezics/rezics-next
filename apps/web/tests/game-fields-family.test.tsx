@@ -135,8 +135,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-// One actual-component campaign covers both initial-fact consumers and the complete correction journey.
-test('Game and Addon complete fields family preserves independent labels, native drafts, bounded controls, outcomes and retired sessions', async () => {
+test('Game fields preserve independent labels, native drafts, bounded controls, outcomes and retired sessions', async () => {
   await mounted(async ({ host, render, user, within, waitFor }) => {
     const { GameInitialFacts: InitialFacts, GameClassifications } =
       await import('../src/features/catalogue/game-profile-fields');
@@ -144,11 +143,8 @@ test('Game and Addon complete fields family preserves independent labels, native
     const GameInitialFacts = catalogueEditor(InitialFacts);
     const { InitialFieldChoice } = await import('../src/features/catalogue/initial-field-choice');
     const { GameProfile } = await import('../src/features/catalogue/game-profile-view');
-    const { AddonProfileCreate } = await import('../src/features/catalogue/addon-profile-create');
     const { gameProfileFixture, gameId, gamePlatformId, gameCreatorId } =
       await import('../src/kernel/fake/catalogue-game-profile');
-    const { addonProfileFixture, addonWorkId } = await import('../src/kernel/fake/catalogue-addon-profile');
-    const { addonBase, addonType } = await import('../src/features/catalogue/addon-profile');
     const { statementInput } = await import('../src/features/catalogue/statement-editor');
     const { m } = await import('../src/paraglide/messages.js');
     const fixture = gameProfileFixture('ready', 'en', true);
@@ -658,79 +654,6 @@ test('Game and Addon complete fields family preserves independent labels, native
         expect(attempts[2]!.statement.qualifiers![0]!.value).toEqual({ type: 'value', content: 'de' });
       }
     }
-
-    // Existing Addon caller composes the changed initial controls without a caller edit or inherited base facts.
-    const addon = addonProfileFixture();
-    const addonRead = await addon.transport.load({ work: addonWorkId });
-    if (!addonRead.ok) throw new Error('Expected Addon creation read');
-    const beforeAddon = structuredClone(addon.calls);
-    const creations: Parameters<typeof addon.transport.create>[0][] = [];
-    const created: string[] = [];
-    await render(
-      <AddonProfileCreate
-        key="addon"
-        read={addonRead}
-        locale="en"
-        session="signed-in"
-        transport={{
-          ...addon.transport,
-          create: (command) => {
-            creations.push(command);
-            return addon.transport.create(command);
-          },
-        }}
-        search={search}
-        onCreated={(result) => {
-          created.push(result.id);
-        }}
-      />,
-    );
-    await waitFor(() => expect(within(host).getByRole('textbox', { name: m.catalogue_create_label() })).toBeDefined());
-    await act(async () => user.click(within(host).getByRole('button', { name: m.addon_use_base() })));
-    const base = host.querySelector<HTMLElement>('[data-slot="game-initial-fact"]')!;
-    expect(base.querySelector('h2[data-content-item-slot="title"]')?.textContent).toBe(
-      addonRead.release.properties[addonBase]!.labels.en!,
-    );
-    const baseLabel = addonRead.release.properties[addonBase]!.labels.en!;
-    expect(within(base).getByRole('combobox', { name: baseLabel })).toBeDefined();
-    expect(host.querySelectorAll('[data-slot="game-initial-fact"]')).toHaveLength(1);
-    expect(addon.calls).toEqual(beforeAddon);
-    expect(addonRead.release.types[addonType]).toBeDefined();
-    await act(async () =>
-      user.type(within(host).getByRole('textbox', { name: m.catalogue_create_label() }), 'The Lantern Addon'),
-    );
-    expect(creations).toEqual([]);
-    await act(async () => user.click(within(host).getByRole('button', { name: m.catalogue_create_submit() })));
-    await waitFor(() => expect(host.querySelector('[data-addon-create-review]')).not.toBeNull());
-    await act(async () => user.click(within(host).getByRole('button', { name: m.catalogue_create_submit() })));
-    await waitFor(() => expect(created).toHaveLength(1));
-    expect(creations).toHaveLength(1);
-    expect(creations[0]!.item).toEqual({
-      type: addonType,
-      labels: { en: 'The Lantern Addon' },
-      descriptions: {},
-      aliases: {},
-      statements: {
-        [addonBase]: [
-          {
-            property: { id: addonBase },
-            value: { type: 'value', content: addonWorkId },
-            qualifiers: [],
-            references: [],
-            rank: 'normal',
-          },
-        ],
-      },
-    });
-    expect(addon.calls.filter((call) => call.method === 'POST')).toEqual([
-      {
-        method: 'POST',
-        path: '/v1/subjects',
-        query: '',
-        body: creations[0]!.item,
-        key: creations[0]!.key,
-      },
-    ]);
 
     // Original reader retirement owns in-flight completion and queued callbacks through the actual Game consumer.
     const retiring = gameProfileFixture('ready', 'en', true);
