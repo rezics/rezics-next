@@ -424,7 +424,10 @@ test('a VN work and its exact release promote only their own destinations and re
   });
   work.statements['rezics:gamePlayUrl'] = [fact('rezics:gamePlayUrl', play, 10)];
   work.statements['schema:url'] = [fact('schema:url', 'https://home.example/', 11)];
+  // Activating a new catalogue with compatible fields does not repin the work or its edition.
+  const activeDigest = `sha256:${'2'.repeat(64)}`;
   const page = pageFor(publicRead, release, fixture.first);
+  page.catalogue!.digest = activeDigest;
   const mounted = await mount(page);
   const links = () => mounted.host.querySelector('[data-slot="game-external-links"]');
   try {
@@ -459,18 +462,32 @@ test('a VN work and its exact release promote only their own destinations and re
         labels: { en: 'Festival edition' },
         statements: {
           'schema:softwareVersion': [fact('schema:softwareVersion', '1.4', 12)],
-          'schema:downloadUrl': [fact('schema:downloadUrl', download, 13)],
-          'rezics:gameStoreUrl': [fact('rezics:gameStoreUrl', 'https://shop.example/festival', 14)],
+          'schema:downloadUrl': [
+            fact('schema:downloadUrl', download, 13),
+            fact('schema:downloadUrl', 'https://files.example/portable.zip', 15),
+            fact('schema:downloadUrl', download + '?platform=private#alternate', 16),
+          ],
+          'rezics:gameStoreUrl': [fact('rezics:gameStoreUrl', 'https://files.example/festival', 14)],
         },
       },
     };
     const edition = pageFor(exact, release);
+    edition.catalogue!.digest = activeDigest;
     await mounted.render(defaultReader, edition);
     expect(links()!.textContent).toContain('1.4');
     expect(links()!.textContent).toContain(m.game_reader_external_download());
     expect(links()!.textContent).toContain(m.game_reader_external_store());
     expect(links()!.textContent).toContain('example.test');
-    expect(links()!.querySelector(`a[href="${download}"]`)).not.toBeNull();
+    const choices = Array.from(links()!.querySelectorAll('a[href^="https://files.example/"]'));
+    expect(choices.map((link) => link.querySelector('bdi')?.textContent)).toEqual([
+      'files.example/release-1.4 (1)',
+      'files.example/portable.zip',
+      'files.example/release-1.4 (2)',
+      'files.example',
+    ]);
+    expect(choices[2]!.getAttribute('href')).toBe(download + '?platform=private#alternate');
+    expect(links()!.textContent).not.toContain('private');
+    expect(links()!.textContent).not.toContain('alternate');
     expect(links()!.querySelector(`a[href="${play}"]`)).toBeNull();
     await settle(() =>
       mounted.client.setQueryData(['session'], { state: 'signed-in', subject: 'other', csrfToken: 'changed' }),

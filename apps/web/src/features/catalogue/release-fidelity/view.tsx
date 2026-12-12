@@ -792,7 +792,6 @@ function ReleaseFidelityLive({
               read.public.subject.context === context ? (
                 <GameExternalLinks
                   subject={read.public.subject}
-                  digest={read.digest}
                   fields={gameDestinationFields(read.release, read.public.subject.type)}
                   locale={locale}
                   current={() => lifetime.active() && slice.active()}

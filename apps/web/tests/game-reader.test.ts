@@ -108,7 +108,7 @@ test('typed Game actions use selected, unspoiled statements admitted on the hold
   expect(factGroups(facts).text).toContain(play);
   expect(stageFact(facts, play, null)?.statement.property.id).toBe(play);
   const fields = gameDestinationFields(release, subject.type);
-  const read = () => gameExternalReading(subject, fields, release.digest);
+  const read = () => gameExternalReading(subject, fields);
   expect(read().links).toEqual([]);
   subject.statements[play] = [row];
   const page = await fixture.read();
@@ -116,8 +116,10 @@ test('typed Game actions use selected, unspoiled statements admitted on the hold
   expect(read().links.map(({ url }) => url.host)).toEqual(['game.example']);
   expect(read().version).toBeUndefined();
   expect(gameDestinationFields(release, 'wd:Q209163')).toEqual([]);
-  expect(gameExternalReading(subject, [], release.digest).links).toEqual([]);
-  expect(gameExternalReading(subject, fields, 'different').links).toEqual([]);
+  const withdrawn = structuredClone(release);
+  delete withdrawn.properties[play];
+  expect(gameExternalReading(subject, gameDestinationFields(withdrawn, subject.type)).links).toEqual([]);
+  expect(gameExternalReading({ ...subject, release: 'different' }, fields).links).toEqual([]);
   const preferred: typeof row = { ...row, id: 'other', rank: 'preferred' };
   subject.statements[play] = [row, preferred];
   for (const content of [

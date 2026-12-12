@@ -52,7 +52,9 @@ function sources(statement: GameStatement) {
   return [...addresses.values()];
 }
 
-export function gameExternalReading(subject: Subject, fields: readonly string[], digest: string) {
+export function gameExternalReading(subject: Subject, fields: readonly string[]) {
+  // The holder pins accepting meaning independently of the catalogue supplying the current field list.
+  const digest = subject.release;
   const facts = (id: string, datatype: string) => {
     const rows = subject.statements[id];
     if (!digest || !fields.includes(id) || !Array.isArray(rows) || rows.some((row) => !row)) return [];
@@ -83,5 +85,22 @@ export function gameExternalReading(subject: Subject, fields: readonly string[],
       return [{ property, id: statement.id, url, sources: citations }];
     }),
   );
-  return { version, links };
+  // Count only eligible destinations. A hidden sibling must never change a visible label.
+  const counts = new Map<string, number>();
+  const choices = links.map((link) => {
+    const host = `${link.property} ${link.url.host}`;
+    const path = host + link.url.pathname;
+    const ordinal = (counts.get(path) ?? 0) + 1;
+    counts.set(host, (counts.get(host) ?? 0) + 1);
+    counts.set(path, ordinal);
+    return { link, host, path, ordinal };
+  });
+  return {
+    version,
+    links: choices.map(({ link, host, path, ordinal }) => ({
+      ...link,
+      path: counts.get(host)! > 1 ? link.url.pathname : undefined,
+      ordinal: counts.get(path)! > 1 ? ordinal : undefined,
+    })),
+  };
 }
