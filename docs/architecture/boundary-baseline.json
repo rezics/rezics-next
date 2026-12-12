@@ -14737,26 +14737,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/semantic/concept-scheme-reference.ts",
-          "edge": "value import \"../access/permission.ts\" #1 => services/kernel/src/access/permission.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/concept-scheme-reference.ts",
-          "edge": "value import \"../access/unavailable.ts\" #1 => services/kernel/src/access/unavailable.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/concept-scheme-reference.ts",
-          "edge": "value import \"../content/source-fences.ts\" #1 => services/kernel/src/content/source-fences.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/concept-scheme-reference.ts",
-          "edge": "value import \"../partition/partition.ts\" #1 => services/kernel/src/partition/partition.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/semantic/context-directory.ts",
           "edge": "value import \"../access/unavailable.ts\" #1 => services/kernel/src/access/unavailable.ts"
         },

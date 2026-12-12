@@ -702,8 +702,8 @@ custom `rezics:spoilerLevel` quantity uses unit `1`, from 0 (no spoiler) through
 2 (major spoiler). This disclosure mechanism has no standard vocabulary term. Imported `spoil_gender` values retain the released enumeration, exact source value and uncertainty; they are not normalized or inferred.
 
 Genres, tags and detailed roles are SKOS concepts. A concept and its scheme are
-subjects, created and adopted like any other subject; a Realm's board scheme is
-one example. When a classification value stands for another subject, the concept
+subjects, created and adopted like any other subject. A Concept can identify
+its scheme with `skos:inScheme`. When a classification value stands for another subject, the concept
 names that subject with `foaf:focus`, whose range is `Thing` and whose target is
 `schema:Thing`. Any type under `Thing` matches that target through its `bases`.
 
