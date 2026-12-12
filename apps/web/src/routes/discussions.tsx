@@ -180,7 +180,15 @@ function GlobalDiscussions() {
         </div>
         {state !== 'closed' ? (
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <SavedDiscussions />
+            <SavedDiscussions
+              returnFor={(id) =>
+                state === 'ready' &&
+                page.state === 'ready' &&
+                [...page.pinnedThreads, ...page.threads].some((row) => row.id === id)
+                  ? returnHref
+                  : undefined
+              }
+            />
             <StartDiscussion returnTo={returnHref} />
           </div>
         ) : null}

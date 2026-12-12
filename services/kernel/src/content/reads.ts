@@ -4122,6 +4122,10 @@ async function readPostReferenceContexts<T>(
             }
           }
 
+          // The partition query has no row order. Compare epochs by partition in both disclosure rounds.
+          const epochs = [...anchors.values(), ...extraPartitions]
+            .sort((left, right) => left.partitionNo - right.partitionNo)
+            .map(({ partitionNo, epoch }) => [partitionNo, epoch]);
           const contexts = new Map<string, { value: T; witness: string }>();
           for (const reference of chunk) {
             const post = reference.postId === null ? null : posts.get(reference.postId);
@@ -4165,7 +4169,7 @@ async function readPostReferenceContexts<T>(
               opening && signature(opening),
               ...chain.map(signature),
               realm,
-              [...anchors.values(), ...extraPartitions].map((partition) => [partition.partitionNo, partition.epoch]),
+              epochs,
             ]);
             const partition = anchors.get(partitionOf(route(thread.id)))!;
             contexts.set(`${reference.threadId}/${reference.postId ?? ''}`, {

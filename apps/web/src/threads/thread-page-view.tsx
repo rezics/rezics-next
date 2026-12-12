@@ -194,7 +194,9 @@ export function ThreadReadingHeader({
             <FavoriteButton />
           ) : null}
           <DiscussionPositionEntry thread={{ id: page.thread.id, title }} placeReturn={origin} />
-          {publicationReturnCurrent ? <SavedDiscussions /> : null}
+          {publicationReturnCurrent ? (
+            <SavedDiscussions returnFor={(id) => (id === page.thread.id ? origin : undefined)} />
+          ) : null}
         </div>
       </div>
       <div data-slot="conversation-subject-context" className="min-w-0 space-y-3 empty:hidden">
