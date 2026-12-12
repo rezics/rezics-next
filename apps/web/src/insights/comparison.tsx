@@ -111,7 +111,7 @@ function EventExplorer({
           {dates(range)} · UTC
         </h2>
         {events.length ? (
-          <ul>
+          <ul className="px-1">
             {events.map((event) => (
               <EventItem
                 key={event.kind + (event.kind === 'publication' ? event.revision.id : event.report.id)}
