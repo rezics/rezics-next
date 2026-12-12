@@ -11,6 +11,7 @@ import { PreferredRichTextEditor } from '../editor/preferred-rich-text-editor';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
+import { atlasEditor } from './atlas-editor';
 import { hostedBookNative, hostedDraftPointNative, hostedRootAppendNative } from './hosted-actions';
 import {
   sameHostedTarget,
@@ -287,6 +288,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
             ) : null}
           </Field>
           <PreferredRichTextEditor
+            {...atlasEditor}
             className="studio-rich-text"
             toolbar="auto"
             lang={locale}

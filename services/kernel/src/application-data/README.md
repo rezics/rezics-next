@@ -12,6 +12,16 @@ The server selects the namespace. A payload, path parameter, OAuth client name o
 The namespace participates in the database key, command identity and cursor signature. A separate product
 must supply its own admission policy and typed contract before it can use the [store](store.ts).
 
+[Atlas exploration](atlas.ts) installs the `atlas` namespace. Only the account's direct `rezics-website`
+session with the same Global gate and respective read or write scope can use
+`/v1/accounts/{accountId}/application-data/atlas/exploration`. GET returns the full
+[journal](../../../../packages/document/src/atlas.ts) or null, its generation and revision, and write
+advice. PUT replaces the journal against both counters and returns the new counters. A null replacement
+clears this singleton namespace against the reviewed version under the same namespace lock. The new
+generation invalidates old clients even when a new record later reaches the old revision. Launcher
+tokens, Atlas editors and Realm roles have no access to someone else's progress. Neither namespace's
+clear operation affects the other. See [World atlases](../../../../docs/atlas.md) for consent and recovery.
+
 Launcher serves the authenticated owner under `/v1/accounts/{accountId}/application-data/launcher`. Every
 operation requires a direct Global identity grant for `gate:application_data`, an active, nondelegated
 `rezics-launcher` credential for that exact account, and the mounted own-account action. Reads need

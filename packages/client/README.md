@@ -21,6 +21,10 @@ token returned by the kernel. Use `onSession` to observe token changes, for exam
 The declarations in `src/kernel/` are generated through managed compiler placement by
 `bun run --cwd services/kernel typecheck --emit-client`.
 
+Use `client.atlases` for publications and `client.accounts({ accountId })['application-data'].atlas.exploration`
+for the account's private journal. Both use the mounted Kernel declarations and shared document types.
+See [World atlases](../../docs/atlas.md).
+
 [Application Data](../../services/kernel/src/application-data/README.md) stores typed private Launcher records.
 Use `readApplicationData(client, accountId, { kind: 'settings', id: 'default' })` for a review. Send the
 reviewed `generation`, `expectedRevision`, `kind`, `id`, replacement `value` and a fresh UUID `key` to

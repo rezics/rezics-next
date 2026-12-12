@@ -681,7 +681,13 @@ async function page(
         : null;
     const final = await selected.finishOccurrences(disclosed.items);
     disclosed.anchors.push(...final.anchors);
-    const value: HostedPageView = { ...selected.view, items: final.items, nextCursor };
+    const { originChapter } = mapped.value;
+    const value: HostedPageView = {
+      ...selected.view,
+      items: final.items,
+      ...(originChapter === undefined ? {} : { originChapter }),
+      nextCursor,
+    };
     return { value, anchors: disclosed.anchors };
   }
   throw new ContentNotFoundError();

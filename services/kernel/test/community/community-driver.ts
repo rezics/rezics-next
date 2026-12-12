@@ -256,6 +256,7 @@ async function buildShared(
   databaseUrl = process.env.DATABASE_URL,
   authPoolFactory?: ContentSystemOptions['authPoolFactory'],
   sharedSubject = false,
+  atlas = false,
 ): Promise<SharedCommunity> {
   if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
   // Durable operations preserve the exact authenticated scope ceiling. Request
@@ -271,6 +272,7 @@ async function buildShared(
       'account:suspend',
       'account:manage',
       'viewer_actions:read',
+      ...(atlas ? ['atlas:read', 'atlas:write'] : []),
       ...(sharedSubject ? ['feed_item:list', 'progress_session:list', 'progress_session:update'] : []),
       ...[...productionActions().keys()].filter((action) =>
         /^(account|access|realm|board|thread|post|subject|context|definitions|statement|document|copy|moderation|exposure|report|rating|follow|reaction|openapi):/.test(
@@ -369,11 +371,20 @@ export async function createCommunityDriver(
     authPoolFactory?: ContentSystemOptions['authPoolFactory'];
     /** Request Following and progress consent in a shared Subject session. Access and exposure are independent. */
     sharedSubject?: boolean;
+    atlas?: boolean;
   } = {},
 ): Promise<CommunityDriver> {
   if (shared?.retired) await closeShared(shared);
-  const base = (shared ??= await buildShared(options.databaseUrl, options.authPoolFactory, options.sharedSubject));
-  if (base.system.auth.ordinaryScopes.includes('progress_session:list') !== Boolean(options.sharedSubject))
+  const base = (shared ??= await buildShared(
+    options.databaseUrl,
+    options.authPoolFactory,
+    options.sharedSubject,
+    options.atlas,
+  ));
+  if (
+    base.system.auth.ordinaryScopes.includes('progress_session:list') !== Boolean(options.sharedSubject) ||
+    base.system.auth.ordinaryScopes.includes('atlas:read') !== Boolean(options.atlas)
+  )
     throw new Error('Close the current Community driver before changing the registered client scopes');
   return bindDriver(base, options.settleTimeoutMs ?? 30_000);
 }

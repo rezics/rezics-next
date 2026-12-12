@@ -16,6 +16,7 @@ import {
 } from '../../threads/document-media';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { createHostedCatalogueApi, hostedBodySchema, hostedId } from './native-api';
+import type { ChapterOrder } from './chapter-number';
 import { bookLanguagePreferenceSchema } from './address';
 import { bookLanguagePreferenceWithinBounds } from './languages';
 import { nativeBookRequestWithinBounds, readHostedBook } from './native-mapper';
@@ -94,7 +95,7 @@ type HostedBookWireResult =
       state: 'ready';
       page:
         | BookContentsPage
-        | (Omit<BookChapterPage, 'body'> & {
+        | (Omit<BookChapterPage, 'body'> & ChapterOrder & {
             body: Pick<BookDocument, 'document'> & { images?: readonly DocumentImagePresentation[] };
           });
     };

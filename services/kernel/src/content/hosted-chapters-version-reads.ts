@@ -41,6 +41,7 @@ export type HostedVersionedPageQuery = Readonly<{
 export type HostedVersionedPage = Readonly<{
   placements: readonly OrderedHostedPlacement[];
   origin: number;
+  originChapter?: number;
   lastAfter: number | null;
   hasMore: boolean;
 }>;
@@ -330,6 +331,7 @@ async function pageChapters(
   return {
     placements,
     origin,
+    ...(query.mode === 'previous' && originWeight === 1n ? { originChapter: origin + 1 } : {}),
     lastAfter: window.at(-1) ? wireRank(window.at(-1)!.rank) : null,
     hasMore: page.hasMore,
   };

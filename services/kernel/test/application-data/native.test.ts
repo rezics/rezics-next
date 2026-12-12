@@ -314,3 +314,41 @@ test('account tombstone removes all app namespaces and their records while prese
   expect((await pool.query('SELECT value FROM application_data.record WHERE account_id=$1', [id])).rows).toEqual([]);
   expect((await readApplicationData(await device(other), other, settings)).value).toEqual(settingsValue);
 });
+
+test('a private Atlas journal is isolated from the Launcher and clearing fences stale playthroughs', async () => {
+  const accountId = await person();
+  const client = await device(accountId, 'app_data:read app_data:write', 'rezics-website');
+  const launcher = await device(accountId);
+  const web = client.accounts({ accountId })['application-data'].atlas.exploration;
+  const other = await person();
+  expect((await client.accounts({ accountId: other })['application-data'].atlas.exploration.get()).status).toBe(403);
+  expect((await launcher.accounts({ accountId })['application-data'].atlas.exploration.get()).status).toBe(403);
+  expect((await web.get()).data).toEqual({ value: null, generation: 0, revision: 0, writable: true });
+  const run = {
+    atlasId: uuid(),
+    id: 'default',
+    label: 'First run',
+    profile: '',
+    gameVersion: '',
+    mod: '',
+    save: '',
+    targets: [{ target: 'shared:hall', visited: true, note: 'Take the stairs' }],
+  };
+  const body = { generation: 0, expectedRevision: 0, value: { runs: [run] } };
+  const options = () => ({ headers: { 'idempotency-key': JSON.stringify(uuid()) } });
+  const attempt = options();
+  expect((await web.put(body, attempt)).data).toEqual({ generation: 0, revision: 1 });
+  expect((await web.put(body, attempt)).data).toEqual({ generation: 0, revision: 1 });
+  expect((await web.get()).data?.value).toEqual(body.value);
+  expect((await listApplicationData(launcher, accountId)).items).toEqual([]);
+  await writeApplicationData(launcher, accountId, createSettings());
+  expect((await web.put({ ...body, value: null }, options())).status).toBe(409);
+  expect((await web.put({ ...body, expectedRevision: 1, value: { runs: [run, run] } }, options())).status).toBe(400);
+  expect((await web.put({ ...body, expectedRevision: 1, value: null }, options())).data).toEqual({
+    generation: 1,
+    revision: 0,
+  });
+  expect((await web.put(body, options())).status).toBe(409);
+  expect((await web.get()).data).toEqual({ value: null, generation: 1, revision: 0, writable: true });
+  expect((await readApplicationData(launcher, accountId, settings)).value).toEqual(settingsValue);
+});

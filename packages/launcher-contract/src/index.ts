@@ -36,13 +36,16 @@ export * from './local-game.ts';
 export * from './library-import.ts';
 import type { LocalGameApi } from './local-game.ts';
 
-export type DestinationId = 'info' | 'guide' | 'community';
+export * from './game-atlas.ts';
+import type { GameAtlasApi } from './game-atlas.ts';
+
+export type DestinationId = 'info' | 'guide' | 'community' | 'atlas';
 
 export type OverlayPanel = {
   id: string;
   title: string;
   text: string;
-  destination?: DestinationId;
+  destination?: Exclude<DestinationId, 'atlas'>;
 };
 
 export type Session = {
@@ -547,7 +550,8 @@ export type LaunchReport = {
 
 export type ModrinthPackInstallControl = { signal: AbortSignal; beginCommit?: () => void };
 
-export interface LauncherApi extends LocalGameApi, MinecraftOfflineApi, VisualNovelCatalogApi, VisualNovelPresetsApi {
+export interface LauncherApi
+  extends GameAtlasApi, LocalGameApi, MinecraftOfflineApi, VisualNovelCatalogApi, VisualNovelPresetsApi {
   footprintStatus(): Promise<{ enabled: boolean; error: string | null }>;
   setFootprintRecording(enabled: boolean): Promise<{ enabled: boolean; error: string | null }>;
   exportFootprints(destination: string, replace?: boolean): Promise<void>;
@@ -759,7 +763,7 @@ export interface LauncherApi extends LocalGameApi, MinecraftOfflineApi, VisualNo
 }
 
 export function isDestinationId(value: unknown): value is DestinationId {
-  return value === 'info' || value === 'guide' || value === 'community';
+  return value === 'info' || value === 'guide' || value === 'community' || value === 'atlas';
 }
 
 export function parseOverlayOutput(frame: string): OverlayOutput | undefined {

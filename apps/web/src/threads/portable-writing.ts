@@ -1,3 +1,4 @@
+import { atlasBlock } from '../atlas/embed-model';
 import { subjectExtension, previewUploads, replacePreviewUploads } from '@rezics/document';
 import {
   documentText,
@@ -111,7 +112,7 @@ function portableProjection(snapshot: DocumentSnapshot): { body: DocumentSnapsho
   const visit = (node: DocumentNode): DocumentNode => {
     const attachment = node.type === 'image' || node.type === 'media';
     const component = node.type === 'extensionBlock' || node.type === 'extensionInline';
-    if (component && subjectExtension(node)) {
+    if (component && (subjectExtension(node) || atlasBlock(node))) {
       repairs.attachments += previewUploads(node).length;
       const { marks, ...portable } = replacePreviewUploads(node, () => null);
       const safe = marks?.filter((mark) => mark.type !== 'link' || safeLink(mark.attrs?.href));

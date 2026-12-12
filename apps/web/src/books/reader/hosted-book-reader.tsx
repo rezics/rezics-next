@@ -21,6 +21,9 @@ import { getLocale, isLocale } from '../../paraglide/runtime.js';
 import { readerSessionSource, useReaderVisit } from '../../reader/lifetime';
 import type { ReadCredentialMode } from '../../reader/lifetime/contract';
 import { ShellContextNavigation } from '../../shell/contextual-navigation';
+import { AtlasDisclosureProvider } from '../../atlas/disclosure';
+import { renderBookAtlas } from './atlas';
+import { hostedChapterNumber } from './chapter-number';
 import { BookOutlineView } from './outline';
 import { dismissReadingDisclosure, ReaderWorkspace } from './reader-workspace';
 import { bookDisplayAttributes, BookDisplaySettings, useBookDisplay } from './display-settings';
@@ -441,7 +444,7 @@ function BookReaderView({
         !(event.target instanceof Element) ||
         !root.current?.contains(event.target) ||
         event.target.closest(
-          'input, textarea, select, button, a, summary, audio[controls], video[controls], ' +
+          'input, textarea, select, button, a, summary, audio[controls], video[controls], [data-slot="subject-map"], ' +
             '[contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="slider"], [role="combobox"], ' +
             '[role="menu"], [role="listbox"], [role="tree"], [role="tablist"], [role="radiogroup"], [role="toolbar"], [role="grid"]',
         )
@@ -693,17 +696,20 @@ function BookReaderView({
               tabIndex={-1}
               className={`book-reading-display min-w-0 py-2 sm:py-4 ${focusable}`}
             >
-              <PostReadingBody
-                {...page.body}
-                documentLanguage={page.language}
-                documentDirection={page.direction}
-                pinDocumentTools={!pinCheckpoint}
-                readerIdentity={state}
-                isReaderCurrent={isPageCurrent}
-                wideVisitKey={JSON.stringify(page.address)}
-                locale={locale}
-                returnFromFootnotes
-              />
+              <AtlasDisclosureProvider value={{ chapter: hostedChapterNumber(page) }}>
+                <PostReadingBody
+                  {...page.body}
+                  {...(!offline && state.state === 'ready' ? { renderExtension: renderBookAtlas } : {})}
+                  documentLanguage={page.language}
+                  documentDirection={page.direction}
+                  pinDocumentTools={!pinCheckpoint}
+                  readerIdentity={state}
+                  isReaderCurrent={isPageCurrent}
+                  wideVisitKey={JSON.stringify(page.address)}
+                  locale={locale}
+                  returnFromFootnotes
+                />
+              </AtlasDisclosureProvider>
             </article>
             {!offline && state.state === 'ready' && page.manuscript && isLocale(locale) ? (
               <div className="contents" onClick={chapterReturn.followReference}>

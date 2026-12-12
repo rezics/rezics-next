@@ -15,8 +15,10 @@ import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
 import { PreferredRichTextEditor as RichTextEditor } from '../editor/preferred-rich-text-editor';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
+import { previewBookAtlas } from '../books/reader/atlas';
 import { PostReadingBody } from '../threads/post-reading-body';
 import { uploadReplyImage, UploadRefusal } from '../threads/upload';
+import { atlasEditor } from './atlas-editor';
 import type { BookOrganizerPort, StudioInput, StudioPort, StudioPresentation } from './contract';
 import { StudioController, type WorkingDocument } from './controller';
 import { NativeDraftComposer } from './native-draft-composer';
@@ -1207,6 +1209,7 @@ function StudioWorkbenchVisit({
                   />
                 ) : null}
                 <RichTextEditor
+                  {...atlasEditor}
                   {...editorPresentation}
                   {...(upload ? { upload } : {})}
                   labels={editorLabels}
@@ -1468,6 +1471,7 @@ function WorkingPreview({
         </p>
       ) : (
         <PostReadingBody
+          renderExtension={previewBookAtlas}
           {...presentation.reader?.(source.revision.exact)}
           document={selected.dirty ? body : source.revision.body}
           readerIdentity={readerIdentity}

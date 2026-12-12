@@ -108,6 +108,8 @@ test('Contents, previous/next and occurrence metadata fetch zero bodies; exact o
   });
   const previous = await get(`/occurrences/${ids[3]}/navigation?direction=previous&limit=2`);
   expect(previous.status).toBe(200);
+  expect(previous.value.originChapter).toBe(4);
+  expect(next.value).not.toHaveProperty('originChapter');
   expect(previous.value.items[0]).toMatchObject({ occurrenceId: ids[2], availability: 'available' });
   expect(previous.value.items[1]).toEqual(unavailable(1));
   expect((await metadata(0)).value.occurrence).toMatchObject({ availability: 'available', target: f.target(source) });

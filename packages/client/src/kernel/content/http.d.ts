@@ -26439,6 +26439,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                     revisionId: string;
                                     kind: "publication" | "structure";
                                     sourceRevisionId: string | null;
+                                    originChapter?: number;
                                     items: ({
                                         occurrenceId: string;
                                         parentId: string | null;
@@ -26618,6 +26619,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                     revisionId: string;
                                     kind: "publication" | "structure";
                                     sourceRevisionId: string | null;
+                                    originChapter?: number;
                                     items: ({
                                         occurrenceId: string;
                                         parentId: string | null;
@@ -27336,6 +27338,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                             revisionId: string;
                                             kind: "publication" | "structure";
                                             sourceRevisionId: string | null;
+                                            originChapter?: number;
                                             items: ({
                                                 occurrenceId: string;
                                                 parentId: string | null;

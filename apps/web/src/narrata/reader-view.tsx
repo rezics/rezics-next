@@ -7,11 +7,13 @@ import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-selec
 import { cn } from '@rezics/ui/utils';
 import { ChevronDown, Map, Route } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { renderBookAtlas } from '../books/reader/atlas';
 import { bookDisplayAttributes, BookDisplaySettings, useBookDisplay } from '../books/reader/display-settings';
 import { dismissReadingDisclosure } from '../books/reader/reader-workspace';
 import { DocumentBody } from '../document-body';
 import type { Locale } from '../paraglide/runtime';
 import '../threads/post-reading.css';
+import { StoryAtlasDisclosure, type ConfirmedChoices } from './atlas-choices';
 import type { NarrataLanguage } from './book';
 import type { NarrataReaderCopy } from './reader-copy';
 
@@ -45,6 +47,7 @@ const readerClasses = {
 
 export function NarrataReaderView({
   controller,
+  choices,
   native,
   language,
   onLanguage,
@@ -53,6 +56,7 @@ export function NarrataReaderView({
   disabled = false,
 }: {
   controller: ReaderController;
+  choices?: ConfirmedChoices | undefined;
   native: NativeContentAdapter<DocumentNode>;
   language: NarrataLanguage;
   onLanguage: (language: NarrataLanguage) => void;
@@ -83,6 +87,13 @@ export function NarrataReaderView({
             <DocumentBody
               className="post-reading-document"
               locale={served}
+              renderExtension={(occurrence) => {
+                const atlas = renderBookAtlas(occurrence);
+                if (!atlas) return null;
+                // A page can retain presentations from older artifacts after an edition change.
+                const source = choices?.artifact === props.context.realization ? choices : undefined;
+                return <StoryAtlasDisclosure source={source}>{atlas}</StoryAtlasDisclosure>;
+              }}
               visitKey={JSON.stringify([served, body.revision, props.presentation])}
               document={{
                 version: 'rezics-document-v1',
@@ -96,7 +107,7 @@ export function NarrataReaderView({
       option: text,
       reference: text,
     };
-  }, [copy, native]);
+  }, [copy, native, choices]);
   return (
     <div className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-6 sm:gap-9">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2" onKeyDown={dismissReadingDisclosure}>

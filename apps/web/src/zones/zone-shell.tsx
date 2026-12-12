@@ -1,5 +1,8 @@
 import type { CompositionDocument, View } from '@rezics/composition';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Map as MapIcon } from 'lucide-react';
+import { atlasListHref } from '../atlas/address';
 import { useLocation, useRouter, notFound } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -178,6 +181,19 @@ export function ZoneShell({
           !subjectTitle && home ? (
             <>
               {mastheadSummary}
+              <a
+                href={atlasListHref({ scope: 'public' })}
+                aria-label={m.atlas_entry_public()}
+                title={m.atlas_entry_public()}
+                className={buttonVariants({
+                  variant: 'ghost',
+                  size: 'sm',
+                  className: 'min-h-9 min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+                })}
+              >
+                <MapIcon aria-hidden className="size-4" />
+                <span className="hidden lg:inline">{m.atlas_entry_public()}</span>
+              </a>
               <FollowTargetControl
                 targetId={zone.id}
                 renderAction={({ entry, following }) =>

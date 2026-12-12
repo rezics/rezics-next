@@ -11,6 +11,7 @@ import { RatingsPreviewContext } from '../src/features/pages/subject-ratings-vie
 import { GLOBAL, QUESTION, type RatingSources } from '../src/features/pages/subject-ratings';
 import { subjectTabs } from '../src/features/pages/views';
 import { SubjectCommunityRegion } from '../src/features/pages/subject-community-view';
+import { renderedDocument } from './support/rendered-document';
 import { withSubjectRoute } from './helpers/subject-render';
 
 const SubjectPage = withSubjectRoute(SubjectPageContent);
@@ -189,6 +190,20 @@ const datePublished = statement(
   'time',
   value({ time: '+1943-04-06T00:00:00Z', precision: 11, calendarmodel: 'http://www.wikidata.org/entity/Q1985727' }),
 );
+
+test('a Zone visit opens the public Atlas directory for the exact Subject without its return parameters', () => {
+  const page = pageOf({ subject: subject([]) });
+  const currentHref = `/en/zones/${otherMediaId}/subjects/${subjectId}?returnTo=private`;
+  const overview = renderedDocument(render(page, 'en', { currentHref, geographyZone: otherMediaId }));
+  const links = overview.querySelectorAll('a[href*="/atlases"]');
+  expect(links).toHaveLength(1);
+  const target = new URL(links[0]!.getAttribute('href')!, 'https://site.test');
+  expect(target.pathname).toBe('/en/atlases');
+  expect(target.searchParams.get('subjectId')).toBe(subjectId);
+  expect(target.searchParams.get('scope') ?? 'public').toBe('public');
+  expect(target.searchParams.has('realmId')).toBe(false);
+  expect(target.searchParams.has('returnTo')).toBe(false);
+});
 
 test("the subject header shows the cover at the default or explicit ratio, the title in the reader's language with the original beside it, type, date and principal creators", () => {
   const read = {

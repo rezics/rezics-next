@@ -1,3 +1,4 @@
+import { previousChapterOrder, type ChapterOrder } from './chapter-number';
 import { nativeBookPreference, nativeBookSelection, type BookLanguagePreference } from './languages';
 import { checkDocument, type DocumentSnapshot } from '@rezics/document';
 import {
@@ -372,6 +373,7 @@ export async function readHostedBook(
         currentLocationUnavailable = true;
       }
       requireCondition(row.availability === 'available');
+      let order: ChapterOrder = {};
       async function navigation(direction: 'previous' | 'next'): Promise<BookNavigation> {
         try {
           const response = await read(() =>
@@ -383,7 +385,9 @@ export async function readHostedBook(
             }),
           );
           requireCondition(sameRevision(response, frozen));
-          return mapHostedBookNavigation(response, publication, selection.occurrenceId, address.languagePreference);
+          const step = mapHostedBookNavigation(response, publication, selection.occurrenceId, address.languagePreference);
+          if (direction === 'previous') order = previousChapterOrder(response);
+          return step;
         } catch (error) {
           if (!(error instanceof FailedRead) || error.result.state === 'denied' || error.result.state === 'changed')
             throw error;
@@ -426,6 +430,7 @@ export async function readHostedBook(
           currentStructureRevisionId: now.sourceRevisionId!,
           currentReleaseRevisionId: now.revisionId,
           title: exact.occurrence.title,
+          ...order,
           ancestors: path,
           language: selection.bodyLanguage ?? null,
           ...(currentLocationUnavailable ? { currentLocationUnavailable: true as const } : {}),

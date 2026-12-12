@@ -195,8 +195,10 @@ import { createApp } from './app.ts';
 import { launcherDistributionRoutes } from '../launcher/routes.ts';
 import { canLinkFootprintProgress } from '../library/footprint-progress-link.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
+import { atlasRoutes } from '../atlas/routes.ts';
 import { templateRoutes } from '../templates/routes.ts';
 import { applicationDataRoutes } from '../application-data/routes.ts';
+import { atlasExplorationRoutes } from '../application-data/atlas.ts';
 import { footprintRoutes } from '../footprint/routes.ts';
 import { privateFileRoutes } from '../private-files/routes.ts';
 import type { SteamPlaytimeLookup } from '../footprint/steam.ts';
@@ -1373,7 +1375,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     clock,
     tokens,
   });
-  templateRoutes(zones as unknown as ReturnType<typeof createApp>, {
+  const publicationReaders: Parameters<typeof templateRoutes>[1] = {
     pool: dependencies.pool,
     clock,
     tokens,
@@ -1393,18 +1395,22 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
       await read.verify();
       if (ids.some((id) => !read.summaries.get(id))) throw new ProblemError('not_found');
     },
-  });
+  };
+  atlasRoutes(zones as unknown as ReturnType<typeof createApp>, publicationReaders);
+  templateRoutes(zones as unknown as ReturnType<typeof createApp>, publicationReaders);
   privateFileRoutes(zones as unknown as ReturnType<typeof createApp>, {
     pool: dependencies.pool,
     clock,
     routeKey: dependencies.routeKey,
   });
-  applicationDataRoutes(zones as unknown as ReturnType<typeof createApp>, {
+  const applicationData = {
     pool: dependencies.pool,
     clock,
     tokens,
     access: () => resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
-  });
+  };
+  applicationDataRoutes(zones as unknown as ReturnType<typeof createApp>, applicationData);
+  atlasExplorationRoutes(zones as unknown as ReturnType<typeof createApp>, applicationData);
   footprintRoutes(zones as unknown as ReturnType<typeof createApp>, {
     pool: dependencies.pool,
     clock,
@@ -1521,8 +1527,10 @@ type ZoneComposition = Omit<ReturnType<typeof zoneRoutes>, '~Routes'> & {
 
 type KernelComposition = ZoneComposition &
   ReturnType<typeof launcherDistributionRoutes> &
+  ReturnType<typeof atlasRoutes> &
   ReturnType<typeof templateRoutes> &
   ReturnType<typeof applicationDataRoutes> &
+  ReturnType<typeof atlasExplorationRoutes> &
   ReturnType<typeof footprintRoutes> &
   ReturnType<typeof privateFileRoutes> &
   ReturnType<typeof profileContributionSearchRoutes> &

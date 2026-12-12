@@ -1,19 +1,23 @@
 import { ConversationPostVisible } from '../conversation-visibility';
-import { useContext, useRef, useState } from 'react';
-import { Button } from '@rezics/ui/shadcn/button';
+import { lazy, Suspense, useContext, useRef, useState } from 'react';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import type { DocumentExtensionOccurrence } from '@rezics/editor/reader';
 import type { SubjectBoard, SubjectPreview, SubjectMap } from '@rezics/document';
+import type { AtlasReference, AtlasSource } from '@rezics/document/atlas';
+import { atlasNewHref, useAtlasSession } from '../../atlas/api';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { exactRevisionHref } from '../exact-revision-href';
 import type { ReplyQuoteReceiver } from '../reply-quote-blocks';
 import { BoardCompare } from './compare';
-import { downloadTemplate, readInput, reuseBoard } from './model';
+import { downloadTemplate, readAtlasInput, readInput, reuseBoard } from './model';
 import { MapReader } from './map-reader';
 import { BoardLayout } from './layout';
 import { BoardExport } from './layout-export';
 import { Preview } from './preview';
 import { usePreviews } from './preview-scope';
+
+const AtlasEmbed = lazy(() => import('../../atlas/embed').then(({ AtlasEmbed }) => ({ default: AtlasEmbed })));
 
 export type BoardSource = {
   postId: string;
@@ -107,8 +111,18 @@ function PublishedSubject({
   );
 }
 
+function PromoteMap({ source }: { source: AtlasSource }) {
+  const session = useAtlasSession();
+  if (!session.ready || !session.writable) return null;
+  return (
+    <a className={buttonVariants({ variant: 'outline', size: 'sm', className: action })} href={atlasNewHref(source)}>
+      {m.atlas_embed_promote()}
+    </a>
+  );
+}
+
 export function renderSubjectExtension(occurrence: DocumentExtensionOccurrence, source?: BoardSource) {
-  const data = readInput(occurrence);
+  const data = readAtlasInput(occurrence) ?? readInput(occurrence);
   if (!data) return null;
   return <PublishedExtension data={data} source={source} occurrence={occurrence} />;
 }
@@ -118,19 +132,26 @@ function PublishedExtension({
   source,
   occurrence,
 }: {
-  data: SubjectBoard | SubjectPreview | SubjectMap;
+  data: SubjectBoard | SubjectPreview | SubjectMap | AtlasReference;
   source?: BoardSource | undefined;
   occurrence: DocumentExtensionOccurrence;
 }) {
   if (!useContext(ConversationPostVisible)) return null;
-  if ('markers' in data)
+  if ('id' in data)
     return (
-      <MapReader
-        map={data}
-        immutable={!!source?.immutable}
-        source={source && { postId: source.postId, revisionId: source.revisionId, occurrenceId: occurrence.id }}
-      />
+      <Suspense fallback={<p role="status">{m.candidate_loading()}</p>}>
+        <AtlasEmbed view={data} />
+      </Suspense>
     );
+  if ('markers' in data) {
+    const mapSource = source && { postId: source.postId, revisionId: source.revisionId, occurrenceId: occurrence.id };
+    return (
+      <div className="min-w-0 space-y-2">
+        <MapReader map={data} immutable={!!source?.immutable} source={mapSource} />
+        {mapSource ? <PromoteMap source={mapSource} /> : null}
+      </div>
+    );
+  }
   return 'items' in data ? (
     <PublishedBoard board={data} source={source} occurrenceId={occurrence.id} />
   ) : (

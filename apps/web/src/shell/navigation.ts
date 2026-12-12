@@ -44,6 +44,7 @@ const discovery = [
   'shell.browse',
   'content.discussions',
   'templates.gallery',
+  'atlas.gallery',
   'semantic.catalogue',
   'shell.realms',
   'shell.zones',

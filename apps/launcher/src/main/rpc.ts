@@ -1,6 +1,7 @@
 import { cloudRpc } from './cloud-rpc';
 import {
   bundledPluginManifests,
+  gameAtlasLinkLimit,
   isDestinationId,
   isLauncherReleaseActivation,
   type BundledPluginId,
@@ -191,6 +192,16 @@ export function createDesktopRpc(
     },
     openRezicsLibrary: () => core.openRezicsLibrary(),
     openGameInfo: (id) => core.openGameInfo(text(id)),
+    readGameAtlas: (id) => core.readGameAtlas(text(id)),
+    setGameAtlas: (id, version, href) =>
+      core.setGameAtlas(
+        text(id),
+        version === null ? null : reviewRevision(version, 'Atlas link'),
+        href === null ? null : text(href, gameAtlasLinkLimit),
+      ),
+    openGameAtlas: (id, version) => core.openGameAtlas(text(id), reviewRevision(version, 'Atlas link')),
+    discoverGameAtlases: (id, expected) =>
+      core.discoverGameAtlases(text(id), expected === null ? null : text(expected, 36)),
     readTasks: async () => tasks.snapshot(),
     cancelTask: async (id) => tasks.cancel(text(id, 36)),
     dismissTask: async (id) => tasks.dismiss(text(id, 36)),

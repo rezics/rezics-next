@@ -1054,6 +1054,16 @@
       "postgresPaths": ["services/kernel/src/footprint/**"]
     },
     {
+      "id": "kernel-atlas",
+      "kind": "adapter",
+      "owner": "content",
+      "paths": ["services/kernel/src/atlas/**", "services/kernel/db/atlas/**"],
+      "publicEntries": ["services/kernel/src/atlas/events.ts", "services/kernel/src/atlas/routes.ts"],
+      "allowedDependencies": ["kernel-platform", "kernel-community", "kernel-access", "document"],
+      "capabilities": ["atlas-publication"],
+      "postgresPaths": ["services/kernel/src/atlas/**"]
+    },
+    {
       "id": "kernel-messaging",
       "kind": "adapter",
       "owner": "messaging",
@@ -1184,6 +1194,7 @@
         "definitions-compiler-adapter",
         "kernel-access",
         "kernel-access-contract",
+        "kernel-atlas",
         "kernel-commerce",
         "kernel-economy-contract",
         "kernel-economy-core",
@@ -2351,7 +2362,7 @@
       "kind": "UI/transport library",
       "owner": "web",
       "paths": ["packages/document/src/**", "packages/document/schema/**"],
-      "publicEntries": ["@rezics/document", "@rezics/document/schema/*.json"],
+      "publicEntries": ["@rezics/document", "@rezics/document/atlas", "@rezics/document/schema/*.json"],
       "allowedDependencies": [],
       "capabilities": ["document-rendering"]
     },

@@ -1,6 +1,7 @@
 import { useReader } from '@rezics/narrata/react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { confirmedChoices } from './atlas-choices';
 import { NarrataReaderView, ReadingMaps } from './reader-view';
 import type { Locale } from '../paraglide/runtime';
 import { useSession } from '../session/query';
@@ -104,10 +105,17 @@ function NarrataStory({
   const snapshot = useReader(controller);
   const view = snapshot.screen?.book.view;
   const mapReady = view && snapshot.phase === 'ready' && snapshot.save.status === 'saved';
+  const artifact = view && mapReady && view.execution === reader.opened.execution ? view.artifact_id : undefined;
+  const cursor = view?.cursor;
+  const choices = useMemo(
+    () => (artifact && cursor ? confirmedChoices(api, artifact, cursor) : undefined),
+    [api, artifact, cursor],
+  );
   return (
     <>
       <NarrataReaderView
         controller={controller}
+        choices={choices}
         native={native}
         language={language}
         onLanguage={onLanguage}
