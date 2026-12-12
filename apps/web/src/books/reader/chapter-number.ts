@@ -1,0 +1,22 @@
+import type { BookChapterPage } from './source';
+
+export type ChapterOrder = { originChapter?: number };
+
+/** A chapter's ordinal counts earlier chapters across part boundaries, including unavailable slots. */
+export function previousChapterOrder({
+  items,
+  nextCursor,
+  originChapter,
+}: ChapterOrder & { items: readonly unknown[]; nextCursor: string | null }): ChapterOrder {
+  if (originChapter === undefined || !Number.isSafeInteger(originChapter)) return {};
+  // This first page is nearest-first. Reject contradictory ranks without affecting chapter navigation.
+  const counted = items.length + 1;
+  if (nextCursor === null && originChapter !== counted) return {};
+  if (nextCursor !== null && (!items.length || originChapter <= counted)) return {};
+  return { originChapter };
+}
+
+export function hostedChapterNumber(page: BookChapterPage & ChapterOrder) {
+  const chapter = page.originChapter;
+  return chapter !== undefined && Number.isSafeInteger(chapter) && chapter > 0 ? chapter : undefined;
+}

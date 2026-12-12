@@ -3,6 +3,7 @@ import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
+import { previewBookAtlas } from '../books/reader/atlas';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import type { StudioFailure } from './contract';
@@ -71,7 +72,13 @@ export function ManuscriptReadOnly({
   return (
     <article className="studio-stack wrap-anywhere">
       <h3>{view.title}</h3>
-      <DocumentBody document={view.body} locale={binding.locale} renderImage={renderImage} visitKey={view.revisionId} />
+      <DocumentBody
+        renderExtension={previewBookAtlas}
+        document={view.body}
+        locale={binding.locale}
+        renderImage={renderImage}
+        visitKey={view.revisionId}
+      />
       <dl className="grid min-w-0 gap-2 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
         <dt>{m.own_drafts_licence({}, options)}</dt>
         <dd>{view.licence}</dd>

@@ -391,6 +391,17 @@ messages for the title and provider-level messages for navigation descriptions. 
 another provider would need the selected registration's pending or unsaved description. Standalone Studio
 supplies all three strings through its own boundary.
 
+## Atlas references
+
+In a Blocks manuscript, Book opening or Post draft, choose **Atlas** or type `/atlas`. Find a release
+or paste its link. Pin the selected revision to keep the same Atlas in a chapter, or choose to follow
+subsequent releases. Studio stores the reference and any note you write. The map, its media and the
+reader's route stay outside the chapter. Editing or removing the block changes only the working draft.
+
+Draft, saved version and publication previews open the referenced release with exploration saving disabled.
+An author can see sources their readers cannot. Each reader still needs access to the Atlas and the
+original Post. A missing source does not prevent reading the chapter or editing its reference.
+
 ## Interactive chapter choices
 
 An admitted interactive chapter can open Choices in the writing workbench. Studio edits localized option labels,

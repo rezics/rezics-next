@@ -18,7 +18,9 @@ import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { previewBookAtlas } from '../books/reader/atlas';
 import { PostReadingBody } from '../threads/post-reading-body';
+import { atlasEditor } from './atlas-editor';
 import type { NativeDraftCreate } from './contract';
 import type { StudioController } from './controller';
 import { StudioDraftPreview } from './draft-preview';
@@ -332,6 +334,7 @@ export function NativeDraftComposer({
         aria-label={m.studio_workspace_write_region({}, options)}
       >
         <RichTextEditor
+          {...atlasEditor}
           key={generation}
           value={form.body}
           label={m.studio_account_body({}, options)}
@@ -354,6 +357,7 @@ export function NativeDraftComposer({
           locale={locale}
         >
           <PostReadingBody
+            renderExtension={previewBookAtlas}
             document={form.body}
             locale={locale}
             readerIdentity={readerIdentity}

@@ -5,6 +5,7 @@ const excluded = [
   '.document-spoiler',
   '.sr-only',
   '[data-slot="document-footnotes"]',
+  '[data-slot="subject-map"]',
   'details:not([open])',
   'button',
   'summary',
