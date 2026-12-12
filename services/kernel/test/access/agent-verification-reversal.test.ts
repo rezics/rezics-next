@@ -26,7 +26,7 @@ import { createKernel } from '../../src/http/kernel.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { actionCatalogue, requestDigest } from '../../src/http/request.ts';
 import { EVENT_TYPES } from '../../src/events/log.ts';
-import { dropTestDatabase } from '../support/drop-test-database.ts';
+import { closeDatabaseResources, dropTestDatabase } from '../support/drop-test-database.ts';
 import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
 import { runCommand, noEffect } from '../../src/command/command.ts';
 import { bindCommandHistoryEvidence } from '../../src/history/command-evidence.ts';
@@ -172,20 +172,18 @@ beforeAll(async () => {
   await openVerification(staff);
 }, 180_000);
 
-afterAll(async () => {
-  try {
-    await identityWork?.stop();
-    await registration?.shutdown();
-    await workClient?.close();
-    await pool?.end();
-  } finally {
-    try {
-      if (databaseName) await dropTestDatabase(admin, databaseName);
-    } finally {
-      await admin?.end();
-    }
-  }
-}, 60_000);
+afterAll(
+  () =>
+    closeDatabaseResources(
+      () => identityWork?.stop(),
+      () => registration?.shutdown(),
+      () => workClient?.close(),
+      () => pool?.end(),
+      () => (databaseName ? dropTestDatabase(admin, databaseName) : undefined),
+      () => admin?.end(),
+    ),
+  60_000,
+);
 
 async function publishVerification(account: Seeded, subject: string, token: string) {
   const workflow = await approveVerification(account, subject, token, staff);
@@ -2587,12 +2585,13 @@ test('Genuine current source and SDK fences guard distinct History readiness and
         decision,
       ),
     ).rejects.toThrow('permanently retired');
-    await contender.query('ROLLBACK');
   } finally {
-    await contender.query('ROLLBACK');
-    contender.release();
-    await independent.close();
-    await client.close();
+    await closeDatabaseResources(
+      () => contender.query('ROLLBACK'),
+      () => contender.release(),
+      () => independent.close(),
+      () => client.close(),
+    );
   }
 }, 60_000);
 
