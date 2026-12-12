@@ -221,22 +221,53 @@ const chamberRealm = {
   official: true,
   includeInFeed: true,
 };
-const chamberQuestionId = classicFixtureId(chamber.id, 7001);
-const chamberQuestionTemplate = communityThread('discussion', false, chamberSubject);
-const chamberQuestion = {
-  ...chamberQuestionTemplate,
-  id: chamberQuestionId,
-  question: true as const,
-  title: 'Which chapter introduces the Grand View Garden?',
-  createdAt: '2026-10-26T00:00:00.000Z',
-  firstPost: {
-    ...chamberQuestionTemplate.firstPost,
-    id: classicFixtureId(chamber.id, 7002),
-    threadId: chamberQuestionId,
-    revisionId: classicFixtureId(chamber.id, 7003),
-    body: fromPlainText('I am comparing two editions and would like a chapter reference.', 'blocks'),
+const chamberQuestions = [
+  {
+    suffix: 7001,
+    title: 'Which chapter introduces the Grand View Garden?',
+    text: 'I am comparing two editions and would like a chapter reference.',
+    createdAt: '2026-10-26T00:00:00.000Z',
   },
-};
+  {
+    suffix: 7010,
+    title: 'Do your editions translate the names in the poetry club?',
+    text: 'My edition gives the poets new names. How do you keep track of who wrote each poem?',
+    createdAt: '2026-10-27T00:00:00.000Z',
+  },
+  {
+    suffix: 7020,
+    title: 'Where can I find a family tree without spoilers?',
+    text: 'I have just reached the first visit to the Jia household and want to follow the two branches.',
+    createdAt: '2026-10-25T00:00:00.000Z',
+  },
+].map(({ suffix, title, text, createdAt }, author) => {
+  const thread = withBookReviewAuthor(communityThread('discussion', false, chamberSubject), author);
+  const id = classicFixtureId(chamber.id, suffix);
+  return {
+    ...thread,
+    id,
+    question: true as const,
+    title,
+    createdAt,
+    licence: 'CC0-1.0',
+    viewerReaction: null,
+    ...(thread.card?.state === 'current'
+      ? {
+          card: { ...thread.card, comments, currentness: { ...thread.card.currentness, comments: 'current' as const } },
+        }
+      : {}),
+    firstPost: {
+      ...thread.firstPost,
+      id: classicFixtureId(chamber.id, suffix + 1),
+      threadId: id,
+      createdAt,
+      revisionId: classicFixtureId(chamber.id, suffix + 2),
+      licence: 'CC0-1.0',
+      body: fromPlainText(text, 'blocks'),
+    },
+  };
+});
+const communityThreads = [...openingThreads, ...chamberQuestions];
 const chamberQuoteId = classicFixtureId(chamber.id, 7004);
 const chamberQuoteSource = {
   id: classicFixtureId(chamber.id, 7005),
@@ -294,9 +325,9 @@ function classicCommunityVisit(id: string, request: Request) {
   const filter = params.get('kind') ?? 'all';
   const limit = Math.max(1, Math.min(20, Number(params.get('limit')) || 20));
   const subject = { id, label: classicSummary(id, language(request)).label.value };
-  const threadRows = [...openingThreads, chamberQuestion].flatMap((thread) => {
+  const threadRows = communityThreads.flatMap((thread) => {
     if (!thread.subjectIds.includes(id)) return [];
-    const kind = thread.id === chamberQuestionId ? 'question' : thread.kind;
+    const kind = 'question' in thread && thread.question ? 'question' : thread.kind;
     if (filter !== 'all' && filter !== kind) return [];
     const context = communityThreadPage(thread.kind, subject, [], null, PAGE_GLOBAL_CONTEXT).context;
     return [{ kind, thread, context, publishedAt: thread.createdAt }];
@@ -786,7 +817,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)(\/reading-page|\/posts)?$/,
     story: ({ request, match }) => {
-      const thread = [...openingThreads, chamberQuestion].find((row) => row.id === match?.[1]);
+      const thread = communityThreads.find((row) => row.id === match?.[1]);
       if (!thread) return;
       if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };
       if (!match?.[2]) return { status: 200, thread };
