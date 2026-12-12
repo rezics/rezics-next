@@ -64,6 +64,24 @@ test('native private favorites preserve the owner’s notes and order through cu
     );
     expect(await page(owner)).toEqual({ entries: [], nextCursor: null });
 
+    const resource = { resourceKind: 'realm', resourceId: fixture.placeId };
+    const state = (actor: string) => get(actor, favorites + '/states?' + new URLSearchParams(resource));
+    await grant(owner, 'realm:read', { route: routeOf(fixture.placeId)!, id: fixture.placeId });
+    const saved = await call(owner, 'PUT', favorites + '/target', resource);
+    expect(saved.status).toBe(200);
+    expect(await call(owner, 'PUT', favorites + '/target', resource)).toMatchObject({
+      status: 200,
+      value: saved.value,
+    });
+    expect(await state(owner)).toMatchObject({ value: { resource: { ...resource, favoriteId: saved.value.id } } });
+    expect((await page(owner)).entries).toMatchObject([{ target: resource }]);
+    expect((await page(peer)).entries).toEqual([]);
+    expect((await call(owner, 'PUT', favorites + '/target', { ...resource, threadId: fixture.placeId })).status).toBe(
+      400,
+    );
+    expect((await remove(owner, saved.value.id)).status).toBe(200);
+    expect(await state(owner)).toMatchObject({ value: { resource: { ...resource, favoriteId: null } } });
+
     const thread = await fixture.thread();
     const reply = await fixture.post(thread.id, author, thread.firstPost.id);
     const unrelated = await fixture.thread();

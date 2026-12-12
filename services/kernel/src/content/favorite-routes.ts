@@ -24,13 +24,25 @@ const idResult = t.Object({ id }, closed);
 const cursor = t.String({ minLength: 1, maxLength: 4096 });
 const date = t.String({ format: 'date-time' });
 const note = t.Union([t.String({ maxLength: FAVORITE_NOTE_LIMIT }), t.Null()]);
-const target = t.Object({ threadId: id, postId: t.Optional(id) }, closed);
+const resourceKind = t.Union([t.Literal('subject'), t.Literal('realm'), t.Literal('zone'), t.Literal('collection')]);
+const resource = { resourceKind, resourceId: id };
+const target = t.Union([t.Object({ threadId: id, postId: t.Optional(id) }, closed), t.Object(resource, closed)]);
 const targetPresentation = t.Object(
   { threadId: id, postId: t.Union([id, t.Null()]), title: t.Union([t.String({ maxLength: 512 }), t.Null()]) },
   closed,
 );
 const entry = t.Object(
-  { id, note, createdAt: date, updatedAt: date, target: t.Union([targetPresentation, t.Null()]) },
+  {
+    id,
+    note,
+    createdAt: date,
+    updatedAt: date,
+    target: t.Union([
+      targetPresentation,
+      t.Object({ ...resource, title: t.Union([t.String(), t.Null()]) }, closed),
+      t.Null(),
+    ]),
+  },
   closed,
 );
 const page = t.Object(
@@ -40,6 +52,7 @@ const page = t.Object(
 const states = t.Object(
   {
     available: t.Boolean(),
+    resource: t.Optional(t.Object({ ...resource, favoriteId: t.Union([id, t.Null()]) }, closed)),
     threadId: t.Union([id, t.Null()]),
     threadFavoriteId: t.Union([id, t.Null()]),
     posts: t.Array(t.Object({ postId: id, favoriteId: id }, closed), { maxItems: FAVORITE_POST_STATE_LIMIT }),
@@ -109,6 +122,8 @@ export function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDependencies
         query: t.Object(
           {
             threadId: t.Optional(id),
+            resourceKind: t.Optional(resourceKind),
+            resourceId: t.Optional(id),
             postIds: t.Optional(t.String({ minLength: 36, maxLength: FAVORITE_POST_STATE_LIMIT * 37 - 1 })),
           },
           closed,
@@ -135,7 +150,10 @@ export function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDependencies
           changeFavorite(
             deps,
             actor,
-            { kind: 'save', target: { threadId: body.threadId, postId: body.postId ?? null } },
+            {
+              kind: 'save',
+              target: 'threadId' in body ? { threadId: body.threadId, postId: body.postId ?? null } : body,
+            },
             { idempotencyKey: idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]), deadline: job.deadline },
           ),
         );

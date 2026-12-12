@@ -138,6 +138,7 @@ export function ThreadCardMenu({
   return (
     <div ref={host} data-slot="thread-card-menu" className="contents">
       <ResourceMoreActions
+        favoriteThreadId={threadId}
         target={postId ? { kind: 'post', id: postId } : { kind: 'thread', id: threadId }}
         {...(revisionId ? { revisionId } : {})}
         verification={verification}

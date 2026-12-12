@@ -30,7 +30,9 @@ The maintainer retired the combined Explore example from active product developm
 qualify or promote it. This does not retire the book catalogue, ordinary Zone pages and back
 navigation, Realm community pages, or the shared search entry point.
 
-Build two independent browse destinations with owner-provided data: a **Zone directory** for
+Discover's Browse by type links to independent destinations. It carries no combined inventory.
+A discovery home helps readers choose a destination. Its full catalogue retains filters and page position.
+Use owner-provided data for a **Zone directory** for
 discoverable published Zones, and a **Realm directory** for discoverable Realm communities.
 Reuse each owner's native visibility and continuation, and use the common Web shell, components
 and localization. A directory entry confers no membership or source access. The Zone directory

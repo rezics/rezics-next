@@ -182,6 +182,7 @@ test('main navigation limits fixed destinations and groups only the supplied Zon
         />,
       );
       expect(discover.match(/href="[^"]+"/g)).toEqual([
+        'href="/en/discover"',
         'href="/en/discussions"',
         'href="/en/catalogue"',
         'href="/en/realms/directory"',

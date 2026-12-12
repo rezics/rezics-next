@@ -132,6 +132,7 @@ function FavoriteToggle({
       if (action.kind === 'remove') return context.canRemove && action.id === saved;
       return (
         action.kind === 'save' &&
+        'threadId' in action &&
         context.canSave &&
         saved === null &&
         action.threadId === threadId &&

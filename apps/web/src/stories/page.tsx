@@ -1,3 +1,4 @@
+import { StorySavedResources } from './support/story-saved-resources';
 import { NativeAccountsProvider } from '../settings/adapters/accounts-browser';
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import { accountProfileHref } from '../accounts/profile-editor/address';
@@ -281,7 +282,9 @@ export function PageStory({
   return (
     <RatingsPreviewContext.Provider value={ratings}>
       <QueryClientProvider client={visit.queryClient}>
-        <RouterProvider router={visit.router} />
+        <StorySavedResources signedIn={visitor === 'Signed In'}>
+          <RouterProvider router={visit.router} />
+        </StorySavedResources>
         {limitation && <aside role="note">{limitation}</aside>}
       </QueryClientProvider>
     </RatingsPreviewContext.Provider>

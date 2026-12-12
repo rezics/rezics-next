@@ -76,7 +76,10 @@ export const readFavorites = createServerFn({ method: 'GET' })
       }
       const result = await client.states.get({
         ...options,
-        query: { threadId: data.threadId, ...(data.postIds.length ? { postIds: data.postIds.join(',') } : {}) },
+        query:
+          data.kind === 'resource'
+            ? data.resource
+            : { threadId: data.threadId, ...(data.postIds.length ? { postIds: data.postIds.join(',') } : {}) },
       });
       return result.status === 200 && !result.error && result.data?.available && Array.isArray(result.data.posts)
         ? { kind: 'states', readerOrigin, states: result.data }
@@ -102,7 +105,9 @@ export const writeFavorite = createServerFn({ method: 'POST' })
       const result =
         data.kind === 'save'
           ? await client.target.put(
-              { threadId: data.threadId, ...(data.postId === undefined ? {} : { postId: data.postId }) },
+              'resource' in data
+                ? data.resource
+                : { threadId: data.threadId, ...(data.postId === undefined ? {} : { postId: data.postId }) },
               request,
             )
           : data.kind === 'remove'
@@ -120,7 +125,8 @@ export const writeFavorite = createServerFn({ method: 'POST' })
         data.kind === 'remove'
           ? Object.keys(receipt).length === 0
           : data.kind === 'save'
-            ? typeof receipt.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(receipt.id)
+            ? typeof receipt.id === 'string' &&
+              /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(receipt.id)
             : receipt.id === data.id;
       return confirmed ? { kind: 'saved', readerOrigin } : { kind: 'unavailable' };
     } catch (error) {

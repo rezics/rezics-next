@@ -37,7 +37,7 @@ interface ContentActionsCommonProps {
   showCopyLink?: boolean;
   labels?: Partial<ContentActionsLabels>;
   triggerRef?: Ref<HTMLButtonElement>;
-  outlinedTrigger?: boolean;
+  onMenuOpenChange?: ((open: boolean) => void) | undefined;
   closeOnNavigation?: boolean;
   extraEntries?: MenuEntry[];
 }
@@ -67,16 +67,14 @@ export interface OtherContentActionsProps extends ContentActionsCommonProps {
 
 export type ContentActionsProps = OwnerContentActionsProps | OtherContentActionsProps;
 
-export function ContentActionTrigger({
-  outlined = false,
-  ...props
-}: Omit<ComponentProps<typeof Button>, 'children' | 'variant'> & { outlined?: boolean }) {
+export function ContentActionTrigger(props: Omit<ComponentProps<typeof Button>, 'children' | 'variant'>) {
   return (
     <Button
       type="button"
-      size={outlined ? 'icon' : 'icon-sm'}
-      variant={outlined ? 'outline' : 'ghost'}
-      className={outlined ? 'min-h-9 pointer-coarse:min-h-11 pointer-coarse:size-11' : undefined}
+      size="icon-sm"
+      variant="ghost"
+      data-slot="content-action-trigger"
+      className="rounded-sm bg-transparent shadow-none pointer-coarse:min-h-11 pointer-coarse:size-11"
       {...props}
     >
       <EllipsisIcon aria-hidden="true" />
@@ -87,7 +85,7 @@ export function ContentActionTrigger({
 export function ContentActionMenu({
   title,
   entries,
-  outlinedTrigger = false,
+  onMenuOpenChange,
   triggerRef,
   triggerSize,
   closeOnNavigation = false,
@@ -95,7 +93,7 @@ export function ContentActionMenu({
 }: {
   title: string;
   entries: MenuEntry[];
-  outlinedTrigger?: boolean;
+  onMenuOpenChange?: ((open: boolean) => void) | undefined;
   triggerRef?: Ref<HTMLButtonElement>;
   triggerSize?: ComponentProps<typeof Button>['size'];
   closeOnNavigation?: boolean;
@@ -106,14 +104,10 @@ export function ContentActionMenu({
       title={title}
       entries={entries}
       closeOnNavigation={closeOnNavigation}
+      {...(onMenuOpenChange ? { onOpenChange: onMenuOpenChange } : {})}
       {...(backLabel ? { backLabel } : {})}
       trigger={
-        <ContentActionTrigger
-          aria-label={title}
-          outlined={outlinedTrigger}
-          ref={triggerRef}
-          {...(triggerSize ? { size: triggerSize } : {})}
-        />
+        <ContentActionTrigger aria-label={title} ref={triggerRef} {...(triggerSize ? { size: triggerSize } : {})} />
       }
     />
   );
@@ -239,7 +233,7 @@ export function ContentActions(props: ContentActionsProps) {
       <ContentActionMenu
         title={labels.moreActions}
         backLabel={labels.cancel}
-        outlinedTrigger={props.outlinedTrigger ?? false}
+        onMenuOpenChange={props.onMenuOpenChange}
         triggerRef={triggerRef}
         closeOnNavigation={props.closeOnNavigation ?? false}
         entries={[

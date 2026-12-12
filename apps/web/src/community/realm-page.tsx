@@ -719,7 +719,6 @@ function RealmHome({
         target={{ kind: 'realm', id: page.realm.id }}
         verification={verification ?? undefined}
         canonicalHref={actionHref}
-        outlinedTrigger
         waitingForReader={waitingForReader}
         extraEntries={entries}
         {...(sourceIsCurrent ? { sourceIsCurrent } : {})}

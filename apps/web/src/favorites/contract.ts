@@ -1,15 +1,19 @@
-import type { FavoriteSort } from '@rezics/client';
+import type { FavoritePageKey, FavoriteSort } from '@rezics/client';
 
-export type { FavoriteEntry, FavoritePage, FavoriteSort, FavoriteStates } from '@rezics/client';
+export type { FavoriteEntry, FavoritePageKey, FavoritePage, FavoriteSort, FavoriteStates } from '@rezics/client';
 
 export const favoriteBatchLimit = 40;
 export const favoriteNoteLimit = 1_000;
 
 export type FavoriteListRead = { subject: string; kind: 'list'; sort: FavoriteSort; cursor?: string };
 export type FavoriteStatesRead = { subject: string; kind: 'states'; threadId: string; postIds: string[] };
-export type FavoriteRead = FavoriteListRead | FavoriteStatesRead;
+export type FavoriteRead =
+  | FavoriteListRead
+  | FavoriteStatesRead
+  | { subject: string; kind: 'resource'; resource: FavoritePageKey };
 export type FavoriteCommand =
   | { kind: 'save'; threadId: string; postId?: string }
+  | { kind: 'save'; resource: FavoritePageKey }
   | { kind: 'annotate'; id: string; note: string | null; expectedNote: string | null }
   | { kind: 'move'; id: string }
   | { kind: 'remove'; id: string };
@@ -36,6 +40,18 @@ function id(value: unknown): string {
   return result;
 }
 
+function pageKey(value: unknown): FavoritePageKey {
+  const { resourceKind, resourceId } = object(value);
+  if (
+    resourceKind !== 'subject' &&
+    resourceKind !== 'zone' &&
+    resourceKind !== 'realm' &&
+    resourceKind !== 'collection'
+  )
+    throw new Error('Invalid favorite page');
+  return { resourceKind, resourceId: id(resourceId) };
+}
+
 export function isFavoriteNote(value: unknown): value is string | null {
   return (
     value === null ||
@@ -54,6 +70,7 @@ export function parseFavoriteSort(value: unknown): FavoriteSort {
 export function validateFavoriteRead(value: unknown): FavoriteRead {
   const input = object(value);
   const subject = string(input.subject, 256);
+  if (input.kind === 'resource') return { subject, kind: 'resource', resource: pageKey(input.resource) };
   if (input.kind === 'list')
     return {
       subject,
@@ -73,6 +90,8 @@ export function validateFavoriteWrite(value: unknown): FavoriteWrite {
     csrfFingerprint: string(input.csrfFingerprint, 64),
     idempotencyKey: string(input.idempotencyKey, 36),
   };
+  if (input.kind === 'save' && 'resource' in input)
+    return { ...owner, kind: 'save', resource: pageKey(input.resource) };
   if (input.kind === 'save')
     return {
       ...owner,

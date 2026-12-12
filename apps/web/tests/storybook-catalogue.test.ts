@@ -190,7 +190,13 @@ describe('Storybook catalogue', () => {
       if (!first.has(entry.title)) first.set(entry.title, entry);
     }
     const zones = [...first.keys()].filter((title) => title.startsWith('Zones/'));
-    expect(zones.slice(0, 2)).toEqual(['Zones/Discovery/Books', 'Zones/Discovery/Anime']);
+    expect(zones.slice(0, 4)).toEqual([
+      'Zones/Discovery/Zones',
+      'Zones/Discovery/Realms',
+      'Zones/Discovery/Books',
+      'Zones/Discovery/Anime',
+    ]);
+    expect(first.get('Discover/Browse by Type')?.name).toBe('Home');
     expect(first.get('Zones/Encyclopedia/The Siltglass Meridian')?.id).toBe('zones-work-encyclopedia--home');
     expect(visibleStories(launcher)[0]?.id).toBe('library-installed-games--returning-player');
     for (const [title, entry] of first) {
@@ -266,8 +272,8 @@ describe('Storybook catalogue', () => {
         '/docs/launcher_overview--docs',
         '/story/launcher_library-installed-games--returning-player',
         '/story/launcher_hosts-launcher-package-install-review--changes-ready',
-        '/story/zones-realm-directory--public-home',
-        '/story/zones-zone-directory--public-home',
+        '/story/zones-realm-directory--home',
+        '/story/zones-zone-directory--home',
         '/story/zones-game--home',
         '/story/realms-readers-across-languages--home',
         '/docs/discovery-directories-discovery-card--docs',

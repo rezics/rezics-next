@@ -79,6 +79,31 @@ async function dismissMenu(menu: HTMLElement, opener: () => HTMLElement) {
 }
 
 export const Home: Story = {
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path={realmPath} />,
+  play: async (context) => {
+    const view = await realmHome(context);
+    const header = within(view.getByRole('region', { name: interfaceRealmTitle }));
+    await waitFor(() => expect(header.getByRole('button', { name: m.report_more() })).toBeEnabled());
+  },
+};
+
+export const ToggleSavedRealm: Story = {
+  tags: ['!dev', 'interaction'],
+  render: Home.render!,
+  play: async (context) => {
+    const header = within((await realmHome(context)).getByRole('region', { name: interfaceRealmTitle }));
+    const portal = within(context.canvasElement.ownerDocument.body);
+    const more = header.getByRole('button', { name: m.report_more() });
+    await waitFor(() => expect(more).toBeEnabled());
+    for (const action of [m.favorites_save(), m.favorites_unsave()]) {
+      await userEvent.click(more);
+      await userEvent.click(await portal.findByText(action, { selector: '[data-slot="menu-entry-label"]' }));
+      await waitFor(() => expect(more).not.toHaveAttribute('aria-expanded', 'true'));
+    }
+  },
+};
+
+export const Guest: Story = {
   render: () => <PageStory visitor="Signed Out" path={realmPath} />,
   play: async (context) => {
     const view = await realmHome(context);

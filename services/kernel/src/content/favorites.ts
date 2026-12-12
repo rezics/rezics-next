@@ -23,6 +23,7 @@ import {
   favoriteReceipt,
   type FavoriteDependencies,
   type FavoriteOwner,
+  type FavoritePageKey,
 } from './favorite-authority.ts';
 import {
   ContentNotFoundError,
@@ -41,7 +42,12 @@ export const FAVORITE_NOTE_LIMIT = 1000;
 export type FavoriteSort = 'manual' | 'newest' | 'oldest';
 type FavoriteTarget = { threadId: string; postId: string | null };
 type FavoriteReference = FavoriteTarget & { id: string };
-type FavoriteRow = FavoriteReference & { note: string | null; createdAt: string; updatedAt: string; sortKey: string };
+type FavoriteRow = {
+  id: string;
+  targetKind: 'thread' | FavoritePageKey['resourceKind'];
+  targetId: string;
+  postId: string | null;
+} & { note: string | null; createdAt: string; updatedAt: string; sortKey: string };
 type FavoritePresentation = FavoriteTarget & { title: string | null };
 type FavoriteUpdate =
   | { note: string | null; expectedNote: string | null; moveToFirst?: true }
@@ -157,6 +163,14 @@ async function discloseFavoriteTargets(
   });
 }
 
+async function discloseSavedPages(deps: FavoriteDependencies, actor: Actor, deadline: number, keys: FavoritePageKey[]) {
+  if (!keys.length) return [];
+  if (!deps.favoritePages) throw new ProblemError('dependency_unavailable');
+  const labels = await deps.favoritePages(actor, keys, deadline);
+  if (labels.length !== keys.length) throw new ProblemError('dependency_unavailable');
+  return keys.map((key, index) => (labels[index] ? { ...key, title: labels[index]!.title } : null));
+}
+
 async function ownerPartitionEpoch(client: AccessClient, owner: FavoriteOwner): Promise<number> {
   const state = await readPartition(client, owner.partition);
   if (!state || state.writeState === 'moved') throw new ProblemError('partition_unavailable');
@@ -206,7 +220,7 @@ export async function listFavorites(
         parameters.push(cursor.after[0], cursor.after[1]);
       }
       const { rows } = await client.query<FavoriteRow>(
-        `SELECT favorite_id AS id,thread_id AS "threadId",post_id AS "postId",note,
+        `SELECT favorite_id AS id,target_kind AS "targetKind",target_id AS "targetId",post_id AS "postId",note,
                 created_at::text AS "createdAt",updated_at::text AS "updatedAt",${sortColumn}::text AS "sortKey"
          FROM content.favorite WHERE route=$1 AND account_id=$2 ${seek}
          ORDER BY ${sortColumn} ${direction}, favorite_id ${direction} LIMIT $3`,
@@ -218,7 +232,19 @@ export async function listFavorites(
   );
 
   const page = rows.slice(0, limit);
-  const targets = await discloseFavoriteTargets(deps, actor, deadline, page);
+  const discussions = page.flatMap((row) =>
+    row.targetKind === 'thread' ? [{ threadId: row.targetId, postId: row.postId }] : [],
+  );
+  const resources = page.flatMap((row) =>
+    row.targetKind === 'thread' ? [] : [{ resourceKind: row.targetKind, resourceId: row.targetId }],
+  );
+  const [threads, pages] = await Promise.all([
+    discloseFavoriteTargets(deps, actor, deadline, discussions),
+    discloseSavedPages(deps, actor, deadline, resources),
+  ]);
+  let threadIndex = 0;
+  let pageIndex = 0;
+  const targets = page.map((row) => (row.targetKind === 'thread' ? threads[threadIndex++] : pages[pageIndex++]));
   const last = page.at(-1);
   const nextCursor =
     last && rows.length > limit
@@ -249,12 +275,34 @@ export async function listFavorites(
 export async function readFavoriteStates(
   deps: FavoriteDependencies,
   actor: Actor,
-  input: { threadId?: string; postIds?: string },
+  input: { threadId?: string; postIds?: string; resourceKind?: FavoritePageKey['resourceKind']; resourceId?: string },
   deadline: number,
 ) {
   const owner = favoriteOwner(actor);
   await authorizeFavoriteList(deps, owner, deadline);
   const empty = { available: true, threadId: null, threadFavoriteId: null, posts: [] };
+  if (input.resourceKind !== undefined || input.resourceId !== undefined) {
+    const { resourceKind, resourceId } = input;
+    if (!resourceKind || !resourceId || input.threadId || input.postIds || routeOf(resourceId) === null)
+      throw new ProblemError('invalid_request');
+    const id = await withBoundedReadConnection(
+      deps.pool,
+      deadline,
+      async (client) => {
+        await ownerPartitionEpoch(client, owner);
+        const { rows } = await client.query<{ id: string }>(
+          `SELECT favorite_id AS id FROM content.favorite
+          WHERE route=$1 AND account_id=$2 AND target_kind=$3 AND target_id=$4 AND post_id IS NULL LIMIT 1`,
+          [owner.route, owner.id, resourceKind, resourceId],
+        );
+        return rows[0]?.id ?? null;
+      },
+      watchReadOptions,
+    );
+    const [page] = await discloseSavedPages(deps, actor, deadline, [{ resourceKind, resourceId }]);
+    await authorizeFavoriteList(deps, owner, deadline);
+    return page ? { ...empty, resource: { resourceKind, resourceId, favoriteId: id } } : empty;
+  }
   const postIds = input.postIds?.split(',') ?? [];
   if (postIds.length > FAVORITE_POST_STATE_LIMIT || new Set(postIds).size !== postIds.length)
     throw new ProblemError('invalid_request');
@@ -271,14 +319,14 @@ export async function readFavoriteStates(
     async (client) => {
       await ownerPartitionEpoch(client, owner);
       const { rows } = await client.query<FavoriteReference>(
-        `(SELECT favorite_id AS id,thread_id AS "threadId",post_id AS "postId"
-           FROM content.favorite WHERE route=$1 AND account_id=$2 AND thread_id=$3 AND post_id IS NULL LIMIT 1)
+        `(SELECT favorite_id AS id,target_id AS "threadId",post_id AS "postId"
+           FROM content.favorite WHERE route=$1 AND account_id=$2 AND target_kind='thread' AND target_id=$3 AND post_id IS NULL LIMIT 1)
          UNION ALL
          SELECT f.id,$3::uuid AS "threadId",requested.post_id AS "postId"
          FROM unnest($4::uuid[]) AS requested(post_id)
          CROSS JOIN LATERAL (
            SELECT favorite_id AS id FROM content.favorite
-           WHERE route=$1 AND account_id=$2 AND thread_id=$3 AND post_id=requested.post_id LIMIT 1
+           WHERE route=$1 AND account_id=$2 AND target_kind='thread' AND target_id=$3 AND post_id=requested.post_id LIMIT 1
          ) AS f`,
         [owner.route, owner.id, threadId, postIds],
       );
@@ -304,7 +352,7 @@ export async function readFavoriteStates(
 
 type FavoriteWriteContext = { idempotencyKey: string; deadline: number };
 type FavoriteChange =
-  | { kind: 'save'; target: FavoriteTarget }
+  | { kind: 'save'; target: FavoriteTarget | FavoritePageKey }
   | { kind: 'update'; id: string; changes: FavoriteUpdate }
   | { kind: 'remove'; id: string };
 
@@ -325,14 +373,19 @@ async function declareFavoriteHistory(tx: CommandTransaction, owner: FavoriteOwn
   });
 }
 
-async function applyFavoriteSave(tx: CommandTransaction, owner: FavoriteOwner, target: FavoriteTarget) {
-  const wherePost = target.postId === null ? 'post_id IS NULL' : 'post_id=$4';
-  const values = [owner.route, owner.id, target.threadId];
-  if (target.postId !== null) values.push(target.postId);
+async function applyFavoriteSave(
+  tx: CommandTransaction,
+  owner: FavoriteOwner,
+  target: FavoriteTarget | FavoritePageKey,
+) {
+  const [kind, idKey, post] =
+    'threadId' in target
+      ? (['thread', target.threadId, target.postId] as const)
+      : ([target.resourceKind, target.resourceId, null] as const);
   const { rows } = await tx.query<{ id: string }>(
     `SELECT favorite_id AS id FROM content.favorite
-     WHERE route=$1 AND account_id=$2 AND thread_id=$3 AND ${wherePost}`,
-    values,
+     WHERE route=$1 AND account_id=$2 AND target_kind=$3 AND target_id=$4 AND ${post === null ? 'post_id IS NULL' : 'post_id=$5'}`,
+    [owner.route, owner.id, kind, idKey, ...(post === null ? [] : [post])],
   );
   const previous = rows[0];
   await declareFavoriteHistory(tx, owner, !previous);
@@ -341,11 +394,11 @@ async function applyFavoriteSave(tx: CommandTransaction, owner: FavoriteOwner, t
   const id = newId(owner.route);
   const inserted = await tx.query(
     `WITH written_at AS MATERIALIZED (SELECT clock_timestamp() AS at)
-     INSERT INTO content.favorite(route,account_id,favorite_id,thread_id,post_id,created_at,updated_at,ranked_at)
-     SELECT $1::integer,$2::uuid,$3::uuid,$4::uuid,$5::uuid,at,at,
-            GREATEST(at,$6::timestamptz + interval '1 microsecond') FROM written_at WHERE true
-     ON CONFLICT (route,account_id,thread_id,post_id) DO NOTHING RETURNING favorite_id`,
-    [owner.route, owner.id, id, target.threadId, target.postId, rank?.rank ?? null],
+     INSERT INTO content.favorite(route,account_id,favorite_id,target_kind,target_id,post_id,created_at,updated_at,ranked_at)
+     SELECT $1::integer,$2::uuid,$3::uuid,$4::text,$5::uuid,$6::uuid,at,at,
+            GREATEST(at,$7::timestamptz + interval '1 microsecond') FROM written_at WHERE true
+     ON CONFLICT (route,account_id,target_kind,target_id,post_id) DO NOTHING RETURNING favorite_id`,
+    [owner.route, owner.id, id, kind, idKey, post, rank?.rank ?? null],
   );
   if (inserted.rowCount !== 1) throw new ProblemError('transaction_retry_exhausted');
   return favoriteChanged(owner, { id });
@@ -429,7 +482,10 @@ export function changeFavorite(
   const validateTarget =
     input.kind === 'save'
       ? async () => {
-          const [target] = await discloseFavoriteTargets(deps, actor, context.deadline, [input.target]);
+          const [target] =
+            'threadId' in input.target
+              ? await discloseFavoriteTargets(deps, actor, context.deadline, [input.target])
+              : await discloseSavedPages(deps, actor, context.deadline, [input.target]);
           if (!target) throw new ProblemError('not_found');
         }
       : undefined;

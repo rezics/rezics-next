@@ -46,11 +46,15 @@ async function home(context: { canvasElement: HTMLElement }) {
 }
 
 export const Home: Story = {
-  render: () => <PageStory visitor="Signed Out" path={realmPath} />,
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path={realmPath} />,
   play: async (context) => {
     const view = await home(context);
     await view.findByRole('link', { name: thread });
   },
+};
+
+export const Guest: Story = {
+  render: () => <PageStory visitor="Signed Out" path={realmPath} />,
 };
 
 export const OpenPublications: Story = {

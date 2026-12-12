@@ -1656,7 +1656,6 @@ function CollectionPageLifetime({
                   ) : null}
                   <ResourceAccessLink resourceId={page.id} />
                   <ResourceMoreActions
-                    outlinedTrigger
                     target={{ kind: 'collection', id: page.id }}
                     labels={{ moreActions: m.library_collection_actions(), report: m.report_action() }}
                     canonicalHref={collectionHref(page.id)}

@@ -288,11 +288,11 @@ export const FoldedCommunities: Story = {
       'href',
       `/${getLocale()}/catalogue`,
     );
-    await expect(discover.getByRole('link', { name: m.realm_directory_heading() })).toHaveAttribute(
+    await expect(discover.getByRole('link', { name: m.following_kind_realm() })).toHaveAttribute(
       'href',
       `/${getLocale()}/realms/directory`,
     );
-    await expect(discover.getByRole('link', { name: m.zone_directory_heading() })).toHaveAttribute(
+    await expect(discover.getByRole('link', { name: m.following_kind_zone() })).toHaveAttribute(
       'href',
       `/${getLocale()}/zones`,
     );
@@ -306,7 +306,7 @@ export const FoldedCommunities: Story = {
       'href',
       `/${getLocale()}/zones/${directoryZoneFixtureIds.zones}`,
     );
-    await expect(within(realms).queryByRole('link', { name: m.realm_directory_heading() })).toBeNull();
+    await expect(within(realms).queryByRole('link', { name: m.following_kind_realm() })).toBeNull();
     await expect(surface.queryByRole('link', { name: m.nav_search() })).toBeNull();
 
     const toggle = zones.querySelector('summary')!;

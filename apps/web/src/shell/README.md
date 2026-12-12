@@ -20,11 +20,18 @@ remains available. Review current shell navigation in [App Shell](https://storyb
 ## Global sidebar
 
 The desktop rail, script-free fallback and phone drawer start with Home and a signed-in reader's Library.
-Library indicates when its operation is unavailable. A separate Discover group opens global Discussions,
-the [encyclopedia](../features/catalogue/README.md#encyclopedia), the Realm directory and the Zone directory. These public entrances stay useful before a visitor joins
+Library indicates when its operation is unavailable. The Discover group opens Browse by type, global Discussions,
+the [encyclopedia](../features/catalogue/README.md#encyclopedia), Realms and Zones. These public entrances stay useful before a visitor joins
 or follows anything. Render the native discussion contribution once. Keep configured Zones and actual
 subscriptions in their own short groups below the public links. Directories still resolve their assigned
 Zone at the destination. The top bar owns search and Create. Inbox stays in the top bar and phone navigation.
+
+[Browse by type](../discovery/browse.tsx) at `/discover` links to the owners of each catalogue.
+Zones and Realms offer both a discovery home and a full listing. Work and People shortcuts open
+typed Search in place, so closing it restores the index. Set `DISCOVER_OCCUPATIONS` to a query string
+with any of `writers`, `video`, `artists`, and `developers` mapped to public occupation Concept UUIDs.
+Each configured link applies the Person occupation predicate (`wdt:P106`). Without a binding, a link
+starts a localized keyword search within People. A Person can have multiple occupations.
 
 Set `GUEST_SIDEBAR_ZONE_IDS` to an ordered, comma-separated list of saved Zone UUIDs. After session observation
 confirms a signed-out visitor, the shell requests metadata for up to 12 distinct IDs in parallel with a three-second
