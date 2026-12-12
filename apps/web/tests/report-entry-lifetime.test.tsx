@@ -953,8 +953,8 @@ for (const [result, message] of [
   [{ ok: false, reason: 'closed' }, () => m.platform_closed_message()],
   [{ ok: false, reason: 'invalid' }, () => m.report_invalid()],
   [{ ok: false, reason: 'rate-limited', retryAfter: 3 }, () => m.report_rate_limited({ seconds: 3 })],
-  [{ ok: false, reason: 'unavailable' }, () => m.report_unavailable()],
-  [new Error('UNTRUSTED TRANSPORT TEXT'), () => m.report_unavailable()],
+  [{ ok: false, reason: 'unavailable' }, () => m.report_retry_uncertain()],
+  [new Error('UNTRUSTED TRANSPORT TEXT'), () => m.report_retry_uncertain()],
 ] satisfies [ReportResult | Error, () => string][]) {
   test(`the installed form preserves the original command key after ${result instanceof Error ? 'a lost response' : result.ok ? 'success' : result.reason}`, async () => {
     await openReport();
@@ -971,21 +971,59 @@ for (const [result, message] of [
     await click(button(m.report_submit(), dialog()));
     const original = calls[0]!;
     await settle(0, result);
-    expect(window.document.querySelector('[role="alert"]')?.textContent).toBe(message());
-    expect(dialog().textContent).not.toContain('UNTRUSTED');
-    expect(detailField().value).toBe('x'.repeat(4096));
-    expect(radio(m.report_illegal()).getAttribute('aria-checked')).toBe('true');
-    expect(button(m.report_submit(), dialog()).hasAttribute('disabled')).toBe(true);
-    await paint({ target: { ...props.target }, verification: { ...props.verification } });
-    await verify(widget);
-    await click(button(m.report_submit(), dialog()));
+    const uncertain = result instanceof Error || (!result.ok && result.reason === 'unavailable');
+    if (uncertain) {
+      const recovery = host.querySelector<HTMLElement>('[data-slot="report-recovery"]')!;
+      expect(recovery.textContent).toContain(message());
+      expect(recovery.textContent).not.toContain('UNTRUSTED');
+      expect(original.data.evidence).toBe('x'.repeat(4096));
+      expect(original.data.reason).toBe('illegal');
+      expect(statusLink()).toBeNull();
+      await paint({ target: { ...props.target }, verification: { ...props.verification } });
+      const retry = button(m.editorial_retry(), recovery);
+      const fresh = activeWidget(api);
+      expect(fresh).not.toBe(widget);
+      expect(retry.disabled).toBe(true);
+      await verify(fresh);
+      await click(button('Expire test challenge', fresh.container));
+      expect(retry.disabled).toBe(true);
+      expect(calls).toHaveLength(1);
+      await verify(fresh);
+      expect(retry.disabled).toBe(false);
+      await act(async () => {
+        retry.click();
+        retry.click();
+        await tick();
+      });
+      expect(retry.disabled).toBe(true);
+    } else {
+      expect(window.document.querySelector('[role="alert"]')?.textContent).toBe(message());
+      expect(dialog().textContent).not.toContain('UNTRUSTED');
+      expect(detailField().value).toBe('x'.repeat(4096));
+      expect(radio(m.report_illegal()).getAttribute('aria-checked')).toBe('true');
+      expect(button(m.report_submit(), dialog()).hasAttribute('disabled')).toBe(true);
+      await paint({ target: { ...props.target }, verification: { ...props.verification } });
+      await verify(widget);
+      await click(button(m.report_submit(), dialog()));
+      expect(api.resets).toEqual([widget.id]);
+      expect(api.widgets.size).toBe(1);
+    }
     expect(calls).toHaveLength(2);
     expect(calls[1]!.data).toEqual({ ...original.data, botToken: calls[1]!.data.botToken });
     expect(calls[1]!.data.botToken).not.toBe(original.data.botToken);
     expect(calls[1]!.headers.get('x-csrf-token')).toBe('csrf-one');
-    expect(api.resets).toEqual([widget.id]);
-    expect(api.widgets.size).toBe(1);
-    await settle(1, { ok: true, reportId: 'retried-original-command' });
+    const reportId = '0192f3a0-6c1e-7b2a-9d4e-000000000101';
+    if (!(result instanceof Error) && !result.ok && result.reason === 'unavailable') {
+      await act(async () => {
+        client.setQueryData(sessionQuery.queryKey, visitor('reader-two', 'csrf-two'));
+      });
+      await settle(1, { ok: true, reportId });
+      expect(statusLink()).toBeNull();
+      expect(host.querySelector('[data-slot="report-recovery"]')).toBeNull();
+      return;
+    }
+    await settle(1, { ok: true, reportId });
+    expect(statusLink()?.getAttribute('href')).toBe(`/en/moderation/reports/${reportId}`);
   });
 }
 
