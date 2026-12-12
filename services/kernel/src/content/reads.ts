@@ -3418,11 +3418,11 @@ async function guestPublishedPosts(
  */
 async function publishedPostPage(
   dependencies: ContentReadDependencies,
-  context: ReadContext,
+  context: RealmSubjectReadContext,
   threadId: string,
   keys: readonly Key[],
 ) {
-  if (keys.length < 2 || keys.length > 21 || (context as RealmSubjectReadContext).work) return null;
+  if (keys.length < 2 || keys.length > 21 || context.work) return null;
   const ids = keys.map(({ id }) => id);
   const observed = await snapshot(dependencies, threadId, context, (client) =>
     publishedPostChains(client, threadId, ids),
@@ -3490,9 +3490,8 @@ async function publishedPostPage(
             prepareSiblingPosts(dependencies.pool, context.deadline, selected, (id) =>
               prepareCheck(source.get(id)!.posts[0]!, contentPostBenefitForPost(id)),
             );
-          const checks = readingPagePlans.getStore() && !context.work
-            ? await withPostListingBuyerPlan(time, siblings)
-            : await siblings();
+          const checks =
+            readingPagePlans.getStore() && !context.work ? await withPostListingBuyerPlan(time, siblings) : await siblings();
           for (const [index, id] of selected.entries()) targets.set(id, checks[index]!);
         } else if (!guest) {
           for (const id of selected) {
