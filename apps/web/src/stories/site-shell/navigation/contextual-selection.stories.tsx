@@ -19,20 +19,20 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 const page = () => within(document.body);
-const navigationName = () => ({ name: m.shell_navigation(), exact: true });
+const navigationName = () => ({ name: m.shell_navigation() });
 const compact = (canvas: HTMLElement) => canvas.ownerDocument.defaultView!.matchMedia('(max-width: 767px)').matches;
 const menuClosed = () => waitFor(() => expect(page().queryByRole('dialog', navigationName())).not.toBeInTheDocument());
 
 async function openNavigation(canvas: HTMLElement) {
   const view = within(canvas);
   if (compact(canvas)) {
-    const trigger = await view.findByRole('button', { name: m.shell_open_navigation(), exact: true });
+    const trigger = await view.findByRole('button', { name: m.shell_open_navigation() });
     await waitFor(() => expect(trigger).toBeEnabled());
     await userEvent.click(trigger);
     return page().findByRole('dialog', navigationName());
   }
 
-  const expand = view.queryByRole('button', { name: m.shell_expand_navigation(), exact: true });
+  const expand = view.queryByRole('button', { name: m.shell_expand_navigation() });
   if (expand) {
     await waitFor(() => expect(expand).toBeEnabled());
     await userEvent.click(expand);
@@ -64,7 +64,7 @@ const studioSelection: Story['play'] = async ({ canvasElement, args }) => {
   const second = args.profile === 'book' ? 'A map drawn from memory' : 'The case for taking the slow ferry';
   const originalTitle = selectTitleRange();
   const navigation = within(await openNavigation(canvasElement));
-  const choice = await navigation.findByRole('button', { name: rowName(second), exact: true });
+  const choice = await navigation.findByRole('button', { name: rowName(second) });
   choice.focus();
   await userEvent.keyboard('{Enter}');
   await selectionAccepted(canvasElement);
@@ -91,7 +91,7 @@ const studioSelection: Story['play'] = async ({ canvasElement, args }) => {
   const currentBody = await canvas.findByRole('textbox', { name: bodyName });
   const currentBodyText = currentBody.textContent;
   const currentNavigation = within(await openNavigation(canvasElement));
-  const currentRow = await currentNavigation.findByRole('button', { name: rowName(selected), exact: true });
+  const currentRow = await currentNavigation.findByRole('button', { name: rowName(selected) });
   await expect(currentRow).toHaveAttribute('aria-current', args.profile === 'book' ? 'true' : 'page');
   await userEvent.click(currentRow);
   await selectionAccepted(canvasElement);
@@ -110,7 +110,7 @@ export const BookChapter: Story = {
     await within(canvasElement).findByRole('heading', { level: 1 });
     const surface = await openNavigation(canvasElement);
     const navigation = within(surface);
-    await userEvent.click(await navigation.findByRole('button', { name: m.book_reader_root(), exact: true }));
+    await userEvent.click(await navigation.findByRole('button', { name: m.book_reader_root() }));
     await userEvent.click(
       await navigation.findByRole('button', { name: `${m.book_reader_contents()} · Part I · The journey` }),
     );
@@ -194,14 +194,14 @@ export const MenuDismissalFocus: Story = {
       await userEvent.keyboard('{Enter}');
       await expect(await canvas.findByRole('navigation', navigationName())).toBe(navigation);
       await expect(toggle).toHaveFocus();
-      const destination = canvas.getByRole('button', { name: unmountReader, exact: true });
+      const destination = canvas.getByRole('button', { name: unmountReader });
       await userEvent.click(destination);
       await expect(navigation).not.toBeInTheDocument();
       await expect(destination).toHaveFocus();
       return;
     }
     await waitFor(() => expect(canvasElement.querySelector('[data-open-navigation]')).toBeEnabled());
-    const trigger = await canvas.findByRole('button', { name: m.shell_open_navigation(), exact: true });
+    const trigger = await canvas.findByRole('button', { name: m.shell_open_navigation() });
     const openMenu = async () => {
       await userEvent.click(trigger);
       await page().findByRole('dialog', navigationName());
@@ -229,7 +229,7 @@ export const MenuDismissalFocus: Story = {
     await waitFor(() => expect(trigger).toHaveFocus());
 
     for (const name of [replaceReaderAdmission, unmountReader]) {
-      const destination = canvas.getByRole('button', { name, exact: true });
+      const destination = canvas.getByRole('button', { name });
       await openMenu();
       fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
       fireEvent.click(destination);

@@ -82,6 +82,7 @@ import {
   ShellContextNavigationOutlet,
   ShellContextNavigationProvider,
   useShellContextNavigationMenuScope,
+  useShellPhoneNavigation,
 } from './contextual-navigation';
 type ShellSession = NavigationSession;
 
@@ -236,6 +237,7 @@ export function NavigationToggle({
 }) {
   const hydrated = useHydrated();
   const navigationScope = useShellContextNavigationMenuScope();
+  const navigationOpener = useShellPhoneNavigation();
   const communities = useSideNavCommunities();
   const navigation = (
     <nav aria-label={m.shell_navigation()} className="grid gap-3">
@@ -251,6 +253,7 @@ export function NavigationToggle({
       closeOnNavigation
       navigationAddress={navigationAddress}
       navigationScope={navigationScope}
+      navigationOpener={navigationOpener}
       content={navigation}
       trigger={
         <Button
