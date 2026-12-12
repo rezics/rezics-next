@@ -1,0 +1,5 @@
+arm,present,configuration,planned,issued,received,skipped,no_trigger,missing,full,degraded,timely,sql,malformed,foreign,duplicate,off_schedule,invalid_clock,observed_pages,warm_priced,qualified,strict,reduced,completeAccounting,strictPhaseAccounting,explainedEffects,readerObserved,priorAndConverged,incidentsProved,allPublicTargetsObserved,controlComplete,recordedPass
+r1-paired-1-base,True,True,864,864,864,0,0,0,856,8,760,168801,0,0,0,0,0,96,True,True,False,True,True,False,True,True,True,True,True,True,True
+r1-paired-2-both,True,True,864,864,864,0,0,0,856,8,754,128496,0,0,0,0,0,96,True,True,False,True,True,False,True,True,True,True,True,True,True
+r1-paired-3-both,True,True,864,864,864,0,0,0,856,8,761,128161,0,0,0,0,0,96,True,True,False,True,True,False,True,True,True,True,True,True,True
+r1-paired-4-base,True,True,864,864,864,0,0,0,856,8,763,168907,0,0,0,0,0,96,True,True,False,True,True,False,True,True,True,True,True,True,True

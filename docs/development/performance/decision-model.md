@@ -35,6 +35,52 @@ The magnitude of the p50 error relative to the observed time reached 14.29%, and
 The omission ranges describe this sample only. The 12-visit p95 is the slowest observed visit.
 Measure the entire page and the actual browser interaction on any surviving proposal.
 
+### An independent voting offer
+
+Hold the combined factor fixed at 0.726879. Apply it to the earlier implementation
+in each order of [another offer on A](posts-and-reactions.md#voting-during-a-full-discussion-read).
+The parent chains, traffic, and per-page charges here differ from the original trace.
+A positive error means the measured time exceeded the estimate. Divide the difference
+by the observation throughout. Use [all pairs](models/reaction_forecast.csv), including
+the direction that degraded.
+
+| Member visits | Reference p95 ms | Predicted p95 ms | Observed p95 ms | Error |
+| --- | ---: | ---: | ---: | ---: |
+| 72 ordinary, earlier work first | 656 | 477 | 484 | +1.47% |
+| 72 ordinary, both changes first | 569 | 414 | 612 | +32.33% |
+| 24 separate-target subset, earlier work first | 661 | 481 | 462 | −4.06% |
+| 24 separate-target subset, both changes first | 491 | 357 | 634 | +43.78% |
+
+**Retire 18.27% as a limit for another offer.** In the second order even copying
+the reference p95 missed by just 42 ms, against 198 ms with the model. At the
+earlier SQL share, reaching 250 ms in the two ordinary comparisons would require
+removing 65.09% and 79.55% of SQL coverage with prices and overlap unchanged.
+Even free totals would leave 483 and 610 ms.
+
+Examine the [twelve matched windows](models/forum_pressure.csv) of 12 seconds each.
+Price the page by the geometric mean of two median ratios, changed arm divided by
+reference, for the concurrent Following and guest observations. Multiply the
+earlier factor by this price. The companions may themselves be affected by the
+change. This retrospective adjustment describes correlated cost, without identifying
+which component caused it.
+
+| Mean absolute error, ms | Copy reference | Fixed factor | Factor × same-window price | Factor × preceding price |
+| --- | ---: | ---: | ---: | ---: |
+| 12 page medians | 120.83 | 62.23 | 40.51 | — |
+| 12 page p95s | 122.29 | 119.71 | 86.69 | — |
+| 10 medians after the first window of each order | 114.50 | 64.42 | 44.85 | 64.25 |
+| 10 p95s after the first window of each order | 107.36 | 127.42 | 99.12 | 126.47 |
+
+Each 12-page p95 is the maximum. The prior window is a poor guide to the next
+one even with the matched reference already in hand. The fixed estimate and
+observations both missed 250 ms in all twelve windows at both quantiles.
+The unchanged reference also rejected all twelve. There are no successful
+windows here to test a positive prediction. Keep the structural work price and
+screen out changes too small to remove the measured gap. Require actual
+two-order observations to accept a latency claim. Running
+`python3 reaction_forecast.py` and `python3 forum_pressure.py` from the models
+directory reproduces both comparisons.
+
 ### What could justify a freshness window?
 
 [Replaying public totals](posts-and-reactions.md#how-much-of-a-public-count-could-be-reused) gives a
@@ -59,7 +105,7 @@ the union. The 250 ms deadline is a product experiment, distinct from the public
 | Remove three quarters of SQL coverage | 216 | 183–264 |
 
 The [stress calculation](models/forum_budget.csv) divides each projection by 1 ± the largest relative
-p95 error above. This is a robustness check, without a confidence level. It uses a single signed
+p95 error in the first six comparisons. The voting offer exceeds this stress. It uses a single signed
 trace. A different critical path, reduced contention or new queue can change the conclusion. The
 free rows identify limits for local changes. They do not authorize skipping permission checks.
 Pursue a change spanning multiple stages or a shorter route to the first readable text. Price the
