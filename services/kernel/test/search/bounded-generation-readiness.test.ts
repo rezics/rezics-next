@@ -186,7 +186,7 @@ async function deployment() {
   deployments.push({ prefix, runner });
   const index = indices.subjectIndexName(prefix, 1);
   await eventually(async () => (await native(index)).length === subjects.length);
-  // Establish the legal public baseline before resolving any new format capability.
+  // Capture the original public order before replacing the generation.
   const baseline = await page(app(prefix), { filter, sort: 'id', limit: 100 });
   expect(baseline.subjects.map(({ id }) => id).sort()).toEqual(subjects.map(({ id }) => id).sort());
   for (const subject of baseline.subjects)
@@ -227,12 +227,7 @@ async function boundedTraversal(prefix: string, generation: number) {
     if (subject.label.includes('\uFDFA')) expect(hit.sort[0]).toBeNull();
     else if (subject.label === labels[2]) expect(hit.sort[0]).toBe(labels[2]);
   }
-  // Resolve the new capability after the actual legal baseline and production replay, never an import-time red.
-  const capability = (indices as unknown as Record<string, unknown>).readSubjectSortFormat;
-  expect(capability).toBeFunction();
-  expect(
-    await (capability as (s: OpenSearch, p: string, g: number) => Promise<number | null>)(engine, prefix, generation),
-  ).toBe(1);
+  expect(await indices.readSubjectSortFormat(engine, prefix, generation)).toBe(1);
   expect((await mapping(index))._meta?.name_sort_format).toBe(1);
   for (const sort of ['name', 'collections'] as const) {
     const application = app(prefix);

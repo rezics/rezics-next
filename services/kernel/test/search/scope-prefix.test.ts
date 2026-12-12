@@ -23,11 +23,7 @@ import { activeRelease, bootstrapRelease, GLOBAL_CONTEXT } from '../../src/seman
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import { createRealAccess } from '../semantic/real-access.ts';
 
-import { createSearchScopeSource, type SearchScopePrefix } from '../../src/search/scope-source.ts';
-
-type Prefix = SearchScopePrefix;
-type Scope = ReturnType<typeof createSearchScopeSource>;
-type Factory = typeof createSearchScopeSource;
+import type { SearchScopePrefix as Prefix } from '../../src/search/scope-source.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 const searchUrl = process.env.OPENSEARCH_URL;
@@ -123,22 +119,15 @@ afterAll(async () => {
   await admin.end();
 });
 
-async function scope(target = prefix, transport = client): Promise<Scope> {
-  const path = new URL('../../src/search/scope-source.ts', import.meta.url);
-  const exists = await Bun.file(path).exists();
-  expect(exists, 'native setup succeeded; missing createSearchScopeSource prepare/prefix capability').toBe(true);
-  const module = (await import(path.href)) as { createSearchScopeSource?: Factory };
-  expect(typeof module.createSearchScopeSource, 'createSearchScopeSource must be a runtime export').toBe('function');
-  return module.createSearchScopeSource!({ pool, client: transport, prefix: target, source });
+async function scope(target = prefix, transport = client) {
+  const { createSearchScopeSource } = await import('../../src/search/scope-source.ts');
+  return createSearchScopeSource({ pool, client: transport, prefix: target, source });
 }
 
 async function prepared(target = prefix, transport = client) {
   const runtime = await scope(target, transport);
-  // A readiness exception here is an intended missing native canonical-basis
-  // prerequisite. Do not catch it and forge evidence to reach the positive cases.
   const handle = await runtime.prepare(filter);
   expect(handle.basis.generation).toBe(1);
-  expect(handle.basis, 'prepare needs a real structural canonical basis').toBeDefined();
   return { runtime, handle };
 }
 
