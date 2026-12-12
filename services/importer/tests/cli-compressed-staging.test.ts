@@ -5,14 +5,14 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
 import { runImportCli } from '../src/cli.ts';
 import { Importer } from '../src/runtime/importer.ts';
 import { ImportSession } from '../src/runtime/import-session.ts';
 import { STAGING_INCOMPATIBLE } from '../src/runtime/staging-checkpoint.ts';
-import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import workSource from '../../../specs/fixtures/imports/open-library/work.json';
 import editionSource from '../../../specs/fixtures/imports/open-library/edition.json';
+import { stagingTransport } from './support/batch-transport.ts';
+import { conversionObserver } from './support/staging.ts';
 
 const fixture = JSON.parse(
   readFileSync(join(import.meta.dir, '../../../specs/fixtures/imports/ledger/wikidata.jsonl'), 'utf8').split('\n')[0]!,
@@ -39,46 +39,6 @@ function olLine(id: number, title: string) {
     revision: 1,
     title,
   })}\n`;
-}
-
-function fake() {
-  const requests: BatchWriteRequest[] = [];
-  return {
-    requests,
-    transport: {
-      setSourceRecordMetadata: sourceRecordMetadataFixture().setSourceRecordMetadata,
-      async batchWrite(request: BatchWriteRequest): Promise<BatchWriteResult> {
-        requests.push(structuredClone(request));
-        return {
-          results: request.commands.map((command) => ({
-            key: command.key,
-            status: 200 as const,
-            value:
-              command.op === 'create'
-                ? { id: randomUUID(), revision: 1 }
-                : command.op === 'propose'
-                  ? { candidate: randomUUID(), revision: 1 }
-                  : { revision: 1 },
-          })),
-        };
-      },
-      async readFence() {
-        return { fenced: false, securityRevision: null };
-      },
-    },
-  };
-}
-
-function wrap(kind: 'wikidata' | 'openlibrary', convert: (n: number) => void) {
-  let n = 0;
-  return {
-    observer: {
-      onStagingConversion() {
-        convert(++n);
-      },
-    },
-    conversions: () => n,
-  };
 }
 
 async function account(root: string) {
@@ -124,7 +84,7 @@ test('help names dump-set checkpointing and gzip dump-set files are admitted bef
   try {
     const key = await account(root);
     await writeFile(join(root, 'dump.json.gz'), gzipSync(Buffer.from(wikiDump([wiki(1)]))), { mode: 0o600 });
-    const host = fake();
+    const host = stagingTransport();
     const gzip = await runImportCli(
       argv(root, key, [
         '--source',
@@ -186,9 +146,9 @@ test('gzip Open Library and gzip/zstd Wikidata CLI resume convert only the suffi
         '--client',
         'local',
       ];
-      const f = fake();
+      const f = stagingTransport();
       const stop = new AbortController();
-      const first = wrap(source, (n) => {
+      const first = conversionObserver((n) => {
         if (n === 3) {
           stop.abort(new DOMException('stop', 'AbortError'));
           throw stop.signal.reason;
@@ -223,7 +183,7 @@ test('gzip Open Library and gzip/zstd Wikidata CLI resume convert only the suffi
       ]);
       expect(inspected.code).toBe(0);
       expect(JSON.parse(inspected.stdout).generation.checkpoint).toMatchObject({ committedOrdinal: 2, memberCount: 1 });
-      const second = wrap(source, () => {});
+      const second = conversionObserver(() => {});
       const resumed = await runImportCli([...flags, '--resume-staging', '--generation', '1'], {
         fetch: blocked,
         createImporter: (options) =>
@@ -281,9 +241,9 @@ test('dump-set CLI resumes the same generation and a changed budget keeps the ch
       { mode: 0o600 },
     );
     const flags = argv(root, key, ['--source', 'openlibrary', '--dump-set', manifest]);
-    const f = fake();
+    const f = stagingTransport();
     const stop = new AbortController();
-    const first = wrap('openlibrary', (n) => {
+    const first = conversionObserver((n) => {
       if (n === 2) {
         stop.abort(new DOMException('stop', 'AbortError'));
         throw stop.signal.reason;
@@ -317,7 +277,7 @@ test('dump-set CLI resumes the same generation and a changed budget keeps the ch
     } finally {
       kept.close();
     }
-    const second = wrap('openlibrary', () => {});
+    const second = conversionObserver(() => {});
     const resumed = await runImportCli([...flags, '--resume-staging', '--generation', '1'], {
       fetch: blocked,
       createImporter: (options) =>
@@ -339,7 +299,7 @@ test('concatenated gzip with a truncated final member keeps the prefix and publi
     const truncated = gzipSync(Buffer.from(olLine(3, 'Broken') + olLine(4, 'Tail'))).subarray(0, 16);
     const dump = join(root, 'works.gz');
     await writeFile(dump, Buffer.concat([first, truncated]), { mode: 0o600 });
-    const f = fake();
+    const f = stagingTransport();
     const result = await runImportCli(
       argv(root, key, ['--source', 'openlibrary', '--dump', dump, '--compression', 'gzip', '--checkpoint-staging']),
       {

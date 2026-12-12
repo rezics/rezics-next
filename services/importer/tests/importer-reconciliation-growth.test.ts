@@ -1,8 +1,5 @@
-import { sourceRecordMetadataFixture } from './transport-driver.ts';
 import { expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { Importer } from '../src/runtime/importer.ts';
 import { createSourceRegistration } from '../src/providers/source-registry.ts';
 import { createSqliteProbe } from './support/sqlite-growth.ts';
@@ -13,71 +10,15 @@ import {
   type CountedCheck,
   type CountedValues,
 } from '../../kernel/test/support/growth-counters.ts';
-import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
-const fixture = JSON.parse(
-  readFileSync(join(import.meta.dir, '../../../specs/fixtures/imports/ledger/wikidata.jsonl'), 'utf8').split('\n')[0]!,
-);
+import { sessionTransport } from './support/batch-transport.ts';
+import { records, row } from './support/wikidata-ledger.ts';
+
 const registration = createSourceRegistration('wikidata');
 const identityCheck = (config: Omit<CountedCheck, 'read'>): CountedCheck => ({
   read: (value: unknown) => value as CountedValues,
   ...config,
 });
-function row(id = 1, title = 'Target', aliases = 0) {
-  const r = structuredClone(fixture);
-  r.id = `Q${id}`;
-  r.labels.en.value = title;
-  r.aliases = { en: Array.from({ length: aliases }, (_, i) => ({ language: 'en', value: `Alias ${i}` })) };
-  for (const claims of Object.values(r.claims) as any[][])
-    for (const c of claims) c.id = c.id.replace(/^Q1\$/, `${r.id}$`);
-  return { source: 'wikidata' as const, key: r.id, revision: String(r.lastrevid), payload: r };
-}
-async function* records(...rows: ReturnType<typeof row>[]) {
-  yield* rows;
-}
-function fake() {
-  const receipts = new Map<string, { body: string; result: BatchWriteResult['results'][number] }>();
-  const requests: BatchWriteRequest[] = [];
-  let fenceCalls = 0;
-  const transport = {
-    setSourceRecordMetadata: sourceRecordMetadataFixture().setSourceRecordMetadata,
-    async batchWrite(request: BatchWriteRequest): Promise<BatchWriteResult> {
-      requests.push(structuredClone(request));
-      return {
-        results: request.commands.map((c) => {
-          const prior = receipts.get(c.key);
-          if (prior) {
-            expect(JSON.stringify(c)).toBe(prior.body);
-            return structuredClone(prior.result);
-          }
-          const result = {
-            key: c.key,
-            status: 200 as const,
-            value:
-              c.op === 'create'
-                ? { id: randomUUID(), revision: 1 }
-                : c.op === 'propose'
-                  ? { candidate: randomUUID(), revision: 1 }
-                  : { revision: 1 },
-          };
-          receipts.set(c.key, { body: JSON.stringify(c), result });
-          return result;
-        }),
-      };
-    },
-    async readFence() {
-      fenceCalls++;
-      return { fenced: false, securityRevision: null };
-    },
-  };
-  return {
-    transport,
-    requests,
-    receipts,
-    get fenceCalls() {
-      return fenceCalls;
-    },
-  };
-}
+
 // Attribute nested calls to the outer synchronous entry point so the totals count
 // each SQL execution once. Actual SQL, returned rows and EQP come from the probe.
 function instrument(importer: Importer, probe: ReturnType<typeof createSqliteProbe>) {
@@ -127,7 +68,7 @@ function instrument(importer: Importer, probe: ReturnType<typeof createSqlitePro
 test('actual coordinator fixed work searches same-source keys/history at three scales; command width is a separate bounded axis', async () => {
   // Seed full same-source history through the native coordinator without disk flush latency.
   const dir = mkdtempSync('/dev/shm/importer-reconciliation-growth-'),
-    f = fake();
+    f = sessionTransport();
   let probe!: ReturnType<typeof createSqliteProbe>;
   const importer = new Importer({
     path: `${dir}/state.sqlite`,
