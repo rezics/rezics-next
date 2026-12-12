@@ -38,16 +38,19 @@ type Story = StoryObj<typeof meta>;
 
 function LoansStory({ mode, copy = false }: { mode: LoansStoryMode; copy?: boolean }) {
   const prepareFixture = useCallback(() => {
+    const release = prepareStoryServerRequests();
     setLoansStoryMode(mode);
     if (copy) setCopiesStoryMode('one');
     return () => {
       resetLoansStoryMode();
       if (copy) setCopiesStoryMode('many');
+      release();
     };
   }, [mode, copy]);
   return (
     <PageStory
       visitor="Signed In"
+      credentialMode="session"
       path={copy ? '/library/copies' : mode === 'history' ? '/library/loans?filter=history' : '/library/loans'}
       prepareFixture={prepareFixture}
     />
@@ -56,7 +59,22 @@ function LoansStory({ mode, copy = false }: { mode: LoansStoryMode; copy?: boole
 
 export const OpenDueUndated: Story = {
   name: 'Illustrative: open, due and undated',
+  tags: ['interaction'],
   render: () => <LoansStory mode="open" />,
+  play: async ({ canvasElement }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    const [review] = await main.findAllByRole('button', { name: m.library_loans_inspect() });
+    review!.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await main.findByRole('heading', { name: m.library_loans_inspect() })).toHaveFocus();
+    const mark = main.getByRole('button', { name: m.library_loans_return() });
+    await userEvent.click(mark);
+    await expect(main.getByRole('heading', { name: m.library_loans_return() })).toHaveFocus();
+    await userEvent.click(main.getByRole('button', { name: m.library_loans_back() }));
+    await expect(mark).toHaveFocus();
+    await userEvent.click(main.getByRole('button', { name: m.library_loans_close() }));
+    await expect(review).toHaveFocus();
+  },
   parameters: {
     docs: {
       description: {
@@ -92,7 +110,20 @@ export const ConcealedContext: Story = {
 };
 export const UnknownExactRetry: Story = {
   name: 'Illustrative: unknown outcome, original receipt retry',
+  tags: ['interaction'],
   render: () => <LoansStory mode="uncertain" />,
+  play: async ({ canvasElement }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    const review = await main.findByRole('button', { name: m.library_loans_inspect() });
+    await userEvent.click(review);
+    await userEvent.click(main.getByRole('button', { name: m.library_loans_return() }));
+    await userEvent.click(main.getByRole('button', { name: m.library_loans_return() }));
+    await expect(await main.findByText(m.library_loans_unknown())).toBeVisible();
+    await userEvent.click(main.getByRole('button', { name: m.library_loans_close() }));
+    await userEvent.click(review);
+    await userEvent.click(main.getByRole('button', { name: m.library_loans_retry_exact() }));
+    await expect(await main.findByText(m.library_loans_receipt())).toBeVisible();
+  },
   parameters: {
     docs: {
       description: {
@@ -116,6 +147,7 @@ export const ConflictRecovery: Story = {
 };
 export const SelectedCopyCreation: Story = {
   name: 'Illustrative: record a loan for the selected copy',
+  tags: ['interaction'],
   render: () => <LoansStory mode="copy" copy />,
   play: async ({ canvasElement }) => {
     const main = within(await within(canvasElement).findByRole('main'));
@@ -124,13 +156,25 @@ export const SelectedCopyCreation: Story = {
     await expect(await main.findByRole('heading', { level: 1, name: m.library_loans_heading() })).toBeVisible();
     await userEvent.click(await main.findByRole('link', { name: m.library_loans_create() }));
     await expect(await main.findByRole('heading', { level: 1, name: m.library_copy_heading() })).toBeVisible();
-    await expect(await main.findByRole('button', { name: m.library_copy_more_actions() })).toBeVisible();
+    await userEvent.click(await main.findByRole('link', { name: m.library_copy_open_exact() }));
+    const inspect = await main.findByRole('button', { name: m.library_loans_inspect() });
+    await userEvent.click(inspect);
+    await userEvent.click(await main.findByRole('button', { name: m.library_loans_create() }));
+    await userEvent.type(main.getByRole('textbox', { name: m.library_loans_counterparty() }), 'Mina, reading group');
+    await userEvent.click(main.getByRole('button', { name: m.library_loans_submit() }));
+    await expect(await main.findByText(m.library_loans_receipt())).toBeVisible();
+    await userEvent.click(main.getByRole('button', { name: m.library_loans_refresh() }));
+    await expect(await main.findByText(m.library_loans_open_copy())).toBeVisible();
+    await userEvent.click(main.getByRole('button', { name: m.library_loans_close() }));
+    await expect(inspect).toHaveFocus();
+    await userEvent.click(inspect);
+    await expect(await main.findByRole('button', { name: m.library_loans_return() })).toBeEnabled();
   },
   parameters: {
     docs: {
       description: {
         story:
-          'Inspect the copy through the installed Copies route. Keep a Copy field focused while its initial loan read completes, then Review and Close to check the return focus. Choose Record a loan, enter a private counterparty and save. Use the explicit current refresh and check its visible destination. The command captures this copy and revision; loan fields do not join Copy Save.',
+          'Open the holding from Copies, record a loan and refresh from the receipt. Close and reopen review to find the return action without entering the copy editor.',
       },
     },
   },
@@ -207,5 +251,32 @@ export const ExactLoanConcealed: Story = {
     await expect(main.queryByText(loan.dueOn!, { exact: true })).not.toBeInTheDocument();
     await expect(main.queryByRole('button', { name: m.library_loans_extend() })).not.toBeInTheDocument();
     await expect(main.queryByRole('button', { name: m.library_loans_calendar_download() })).not.toBeInTheDocument();
+  },
+};
+
+export const FilteredLoanReturn: Story = {
+  name: 'Due through Saturday, return from loan details',
+  tags: ['interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path="/library/loans?direction=lent&dueThrough=2026-11-14"
+      prepareFixture={prepareExactLoanFixture}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    await userEvent.click(await main.findByRole('button', { name: m.library_loans_inspect() }));
+    await userEvent.click(main.getByRole('link', { name: m.library_loan_exact_heading() }));
+    await expect(await main.findByRole('heading', { level: 1, name: m.library_loan_exact_heading() })).toBeVisible();
+    const back = main.getByRole('link', { name: m.library_copy_exact_back_to_loans() });
+    const query = new URL(back.getAttribute('href')!, document.baseURI).searchParams;
+    expect(query.get('direction')).toBe('lent');
+    expect(query.get('dueThrough')).toBe('2026-11-14');
+    await userEvent.click(back);
+    expect(await main.findByRole('combobox', { name: m.library_loans_direction() })).toHaveValue('lent');
+    expect(await main.findByText(m.library_loans_overdue())).toBeVisible();
+    expect(main.queryByText('Kokoro')).toBeNull();
   },
 };

@@ -1,3 +1,4 @@
+import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, useState } from 'react';
@@ -12,7 +13,7 @@ import type { StatementInput } from '../src/features/catalogue/statement-editor'
 import type { ScreenRow } from '../src/features/catalogue/screen-profile-fields';
 
 // The production components and request-backed story fixtures run in a DOM, without native services or a browser.
-test('A contributor starts the actual creation task before alternative editors and completes a story arc without duplicate creation headings', async () => {
+test('A contributor can choose every standalone creator before starting a draft and review an arc without a duplicate heading', async () => {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
@@ -24,6 +25,13 @@ test('A contributor starts the actual creation task before alternative editors a
     HTMLElement: window.HTMLElement,
     Element: window.Element,
     Node: window.Node,
+    Document: window.Document,
+    DocumentFragment: window.DocumentFragment,
+    MutationObserver: window.MutationObserver,
+    ResizeObserver: window.ResizeObserver,
+    getComputedStyle: window.getComputedStyle.bind(window),
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -38,7 +46,7 @@ test('A contributor starts the actual creation task before alternative editors a
   const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { CreateSubjectForm } = await import('../src/features/catalogue/create-subject-form');
   const { StoryArcProfile } = await import('../src/features/catalogue/story-arc-profile-view');
-  const { catalogueCreateFixture } = await import('../src/kernel/fake/catalogue-create');
+  const { catalogueIntakeFixture } = await import('../src/stories/catalogue-create-fixture');
   const { storyArcProfileFixture, storyArcCreatedId } = await import('../src/kernel/fake/catalogue-story-arc-profile');
   const { storyArcType } = await import('../src/features/catalogue/story-arc-profile');
   const { m } = await import('../src/paraglide/messages.js');
@@ -48,7 +56,7 @@ test('A contributor starts the actual creation task before alternative editors a
   const root = createRoot(host as unknown as HTMLElement);
   const canvas = within(host as unknown as HTMLElement);
   const user = userEvent.setup({ document: window.document });
-  const generic = catalogueCreateFixture();
+  const generic = catalogueIntakeFixture('ready', 'en');
   try {
     await act(async () => {
       root.render(
@@ -62,53 +70,50 @@ test('A contributor starts the actual creation task before alternative editors a
               locale: 'en',
               session: 'signed-in',
               transport: generic.transport,
+              identityIntake: generic.identityIntake,
               onNavigate() {},
             }),
           ),
         ),
       );
     });
-    await waitFor(async () => {
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      });
-      canvas.getByRole('textbox', { name: m.catalogue_create_label() });
-    });
-    const name = canvas.getByRole('textbox', { name: m.catalogue_create_label() });
-    const language = canvas.getByRole('textbox', { name: m.catalogue_create_language() });
-    const directory = canvas.getByRole('navigation', { name: m.facts_other_editors(), hidden: true });
-    expect(host.querySelector('input, select, textarea')).toBe(name);
-    expect(name.compareDocumentPosition(directory) & window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(language.compareDocumentPosition(directory) & window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const directory = canvas.getByRole('navigation', { name: m.rw_catalogue_choices() });
+    const groups = (directory as HTMLElement).querySelectorAll('ul');
     expect(
-      name.closest('form')!.compareDocumentPosition(directory) & window.Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    const disclosure = directory.closest('details')!;
-    expect(disclosure.open).toBe(false);
-    expect(disclosure.querySelector('summary')!.textContent).toBe(m.facts_other_editors());
-    expect(Array.from(directory.querySelectorAll('a'), (link) => link.getAttribute('href'))).toEqual([
-      '/en/catalogue/literary',
-      '/en/catalogue/game',
-      '/en/catalogue/recipe',
-      '/en/catalogue/character',
-      '/en/catalogue/screen',
-      '/en/catalogue/manga',
-      '/en/catalogue/people',
-      '/en/catalogue/album',
-      '/en/catalogue/music-context',
-      '/en/catalogue/file',
+      Array.from(groups, (group) => Array.from(group.querySelectorAll('a'), (link) => link.getAttribute('href'))),
+    ).toEqual([
+      ['/en/catalogue/literary', '/en/catalogue/manga', '/en/catalogue/story-arc', '/en/catalogue/character'],
+      ['/en/catalogue/screen', '/en/catalogue/game', '/en/catalogue/addon'],
+      ['/en/catalogue/people', '/en/catalogue/concept', '/en/catalogue/recipe'],
+      ['/en/catalogue/album', '/en/catalogue/music-context', '/en/catalogue/file'],
     ]);
+    expect(host.querySelector('#create-label-0')).toBeNull();
+    expect(host.querySelector('#create-subject-submit')).toBeNull();
+    const query = canvas.getByRole('textbox', { name: m.catalogue_create_type_search() });
+    await act(async () => user.type(query, 'food{Enter}'));
+    const results = await canvas.findByRole('list', { name: m.catalogue_create_type_results() });
+    await act(async () => user.click(within(results).getByText(m.catalogue_create_type_select())));
+    const name = await canvas.findByRole('textbox', { name: m.catalogue_create_label() });
+    const language = canvas.getByRole('textbox', { name: m.catalogue_create_language() });
+    expect(language.value).toBe('');
     await act(async () => {
       await user.type(name, '  A name & another  ');
-      await user.selectOptions(canvas.getByRole('combobox', { name: m.catalogue_create_type() }), 'schema:Movie');
+      await user.type(language, 'en');
     });
+    expect(canvas.getByRole('button', { name: m.identity_intake_search() }).disabled).toBe(false);
+    expect(canvas.getByRole('button', { name: m.rw_catalogue_review() }).disabled).toBe(true);
     const search = canvas.getByRole('link', { name: `${m.catalogue_create_search()} · ${m.guide_new_tab()}` });
     expect(search.getAttribute('href')).toBe('/en/search?q=A%20name%20%26%20another');
     expect(name.getAttribute('aria-describedby')!.split(' ')).toContain(search.parentElement!.id);
     expect(search.getAttribute('target')).toBe('_blank');
     expect(search.getAttribute('rel')).toBe('noopener noreferrer');
     expect(name.value).toBe('  A name & another  ');
-    expect(canvas.getByRole('combobox', { name: m.catalogue_create_type() }).value).toBe('schema:Movie');
+    const change = canvas.getByRole('button', { name: m.rw_catalogue_change() });
+    await act(async () => user.click(change));
+    expect(query.value).toBe('food');
+    await act(async () => user.type(query, '{Escape}'));
+    expect(window.document.activeElement).toBe(change);
+    expect(name.value).toBe('  A name & another  ');
     expect(generic.calls).toEqual([]);
 
     const arc = storyArcProfileFixture();
@@ -139,7 +144,7 @@ test('A contributor starts the actual creation task before alternative editors a
     expect(host.querySelector('select#create-type')).toBeNull();
     expect(canvas.queryByText(m.catalogue_create_grain())).toBeNull();
     const arcName = canvas.getByRole('textbox', { name: m.catalogue_create_label() });
-    expect(arcName.closest('section')!.querySelectorAll('h1, h2')).toHaveLength(0);
+    expect(arcName.closest('fieldset')!.querySelectorAll('h1, h2')).toHaveLength(0);
     const form = within(arcName.closest('form')!);
     expect(form.getByText(storyArcType)).toBeDefined();
     expect(form.getByText(arc.release.types[storyArcType]!.labels.en!)).toBeDefined();
@@ -163,6 +168,8 @@ test('A contributor starts the actual creation task before alternative editors a
       await user.type(form.getAllByRole('textbox', { name: m.catalogue_create_aliases() })[1]!, '旅路編');
       await user.click(form.getByRole('button', { name: m.catalogue_create_submit() }));
     });
+    expect(arc.creation.calls.filter((call) => call.method === 'POST')).toHaveLength(0);
+    await act(async () => user.click(form.getByRole('button', { name: m.catalogue_create_submit() })));
     const writes = arc.creation.calls.filter((call) => call.method === 'POST');
     expect(writes).toHaveLength(1);
     expect(writes[0]).toMatchObject({
@@ -207,6 +214,13 @@ test('Creation corrections lead with current human fields, disclose exact failur
     HTMLElement: window.HTMLElement,
     Element: window.Element,
     Node: window.Node,
+    Document: window.Document,
+    DocumentFragment: window.DocumentFragment,
+    MutationObserver: window.MutationObserver,
+    ResizeObserver: window.ResizeObserver,
+    getComputedStyle: window.getComputedStyle.bind(window),
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -293,7 +307,7 @@ test('Creation corrections lead with current human fields, disclose exact failur
     await act(async () => {
       await user.type(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), 'A new film');
       const select = canvas.queryByRole('combobox', { name: m.catalogue_create_type() });
-      if (select) await user.selectOptions(select, 'schema:Movie');
+      if (select && selectValue(select) !== 'schema:Movie') await chooseSelect(select, 'schema:Movie');
     });
   };
   const submit = async () => {
@@ -402,7 +416,7 @@ test('Creation corrections lead with current human fields, disclose exact failur
     );
     await fill();
     await act(async () => {
-      await user.selectOptions(canvas.getByRole('combobox', { name: m.character_add_fact() }), 'schema:duration');
+      await chooseSelect(canvas.getByRole('combobox', { name: m.character_add_fact() }), 'schema:duration');
       await user.click(canvas.getByRole('button', { name: m.correction_add() }));
     });
     await submit();
@@ -471,10 +485,7 @@ test('Creation corrections lead with current human fields, disclose exact failur
       const formName = canvas.getByRole('textbox', { name: m.catalogue_create_label({}, o) });
       await act(async () => {
         await user.type(formName, '映画 — A film');
-        await user.selectOptions(
-          canvas.getByRole('combobox', { name: m.catalogue_create_type({}, o) }),
-          'schema:Movie',
-        );
+        await chooseSelect(canvas.getByRole('combobox', { name: m.catalogue_create_type({}, o) }), 'schema:Movie');
         await user.click(canvas.getByRole('button', { name: m.catalogue_create_submit({}, o) }));
       });
       const unknownAlert = canvas.getByRole('alert');
@@ -576,7 +587,7 @@ test('Creation corrections lead with current human fields, disclose exact failur
     expect(currentRows[0]!.statement.value).toEqual({ type: 'value', content: partChoice.id });
 
     await act(async () => {
-      await user.selectOptions(canvas.getByRole('combobox', { name: m.character_add_fact() }), 'wdt:P725');
+      await chooseSelect(canvas.getByRole('combobox', { name: m.character_add_fact() }), 'wdt:P725');
       await user.click(canvas.getByRole('button', { name: m.correction_add() }));
       oldCredit([retiredChoice]);
     });
@@ -620,12 +631,18 @@ test('Creation corrections lead with current human fields, disclose exact failur
     });
     expect(screenCommands[0]).toEqual(sealed);
 
+    // These recovery cases exercise the release-list transport. The paged creator has separate review tests.
+    const listTransport = ({ definitions, submit, read }: CreateTransport) => ({
+      definitions: definitions!,
+      submit,
+      read,
+    });
     const uncertain = catalogueCreateFixture('uncertain');
     await mount(
       createElement(CreateSubjectForm, {
         locale: 'en',
         session: 'signed-in',
-        transport: uncertain.transport,
+        transport: listTransport(uncertain.transport),
         onNavigate() {},
       }),
     );
@@ -646,7 +663,7 @@ test('Creation corrections lead with current human fields, disclose exact failur
       createElement(CreateSubjectForm, {
         locale: 'en',
         session: 'signed-in',
-        transport: conflict.transport,
+        transport: listTransport(conflict.transport),
         onNavigate() {},
       }),
     );
@@ -697,7 +714,7 @@ test('Creation corrections lead with current human fields, disclose exact failur
         createElement(CreateSubjectForm, {
           locale: 'en',
           session: 'signed-in',
-          transport: recovery.transport,
+          transport: listTransport(recovery.transport),
           onNavigate() {},
         }),
       );
@@ -706,7 +723,7 @@ test('Creation corrections lead with current human fields, disclose exact failur
       if (scenario === 'invalid') {
         expect(recovery.refreshes).toBe(1);
         expect(canvas.getByRole('alert').textContent).toContain(m.catalogue_create_refresh());
-        expect(canvas.getByRole('combobox', { name: m.catalogue_create_type() }).value).toBe('schema:Movie');
+        expect(selectValue(canvas.getByRole('combobox', { name: m.catalogue_create_type() }))).toBe('schema:Movie');
         const name = canvas.getByRole('textbox', { name: m.catalogue_create_label() });
         expect(name.value).toBe('A new film');
         const failedKey = recovery.calls[0]!.key;

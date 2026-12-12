@@ -352,6 +352,7 @@ export function CopyInventoryReview({
     wasOpen.current = selection.open;
   }, [selection.open]);
   const focusHeading = () => heading.current?.focus();
+  const compact = !selection.open && !selection.count && !selection.retired.length;
   // Wide screens align records side by side. Narrow screens show one complete record at a time.
   const columns =
     selection.count === 4
@@ -362,19 +363,23 @@ export function CopyInventoryReview({
           ? 'lg:grid-cols-2'
           : 'lg:grid-cols-1';
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="min-w-0 space-y-4 border-t border-border pt-4">
-      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 space-y-2">
+    <section id={id} aria-labelledby={`${id}-title`} className="min-w-0 space-y-4 border-t border-border pt-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0 space-y-1">
           <h2
             id={`${id}-title`}
             ref={heading}
             tabIndex={-1}
-            className="rounded-md text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className={
+              compact
+                ? 'sr-only focus:not-sr-only'
+                : 'rounded-md font-semibold focus-visible:outline-2 focus-visible:outline-ring'
+            }
           >
             {m.library_copy_compare_heading()}
           </h2>
-          <p className="text-sm text-muted-foreground">{m.library_copy_compare_scope()}</p>
-          <p role="status" aria-atomic="true" className="text-sm font-medium">
+          {selection.open ? <p className="text-sm text-muted-foreground">{m.library_copy_compare_scope()}</p> : null}
+          <p role="status" aria-atomic="true" className="text-sm text-muted-foreground">
             {m.library_copy_compare_count({ count: selection.count })}
           </p>
         </div>
@@ -406,6 +411,7 @@ export function CopyInventoryReview({
             type="button"
             variant="outline"
             className={control}
+            hidden={compact}
             disabled={!selection.count && !selection.retired.length}
             onClick={() => {
               selection.reset();

@@ -6,9 +6,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { loadThreadPage, type LoadedThreadPage } from '../src/threads/thread-page';
+import { m } from '../src/paraglide/messages.js';
 import { threadLocation, threadSearch } from '../src/threads/thread-href';
-import thread from '../src/kernel/recorded/thread.json';
-import recorded from '../src/kernel/recorded/thread-posts.json';
+import { conversationDiscussion as thread, conversationDiscussionReplies } from '../src/kernel/fake/board-conversation';
+import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
 import { homeFeedDestination } from '../src/features/pages/home-feed-destination';
 import { homeFeedStoryPage } from '../src/kernel/fake/home-feed-stories';
 
@@ -16,7 +17,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { ThreadReading, focusThreadPostLocation } = await import('../src/threads/thread-reading');
 const { ThreadReadingHeader, ThreadReadingPost } = await import('../src/threads/thread-page-view');
 const target = {
-  ...recorded.posts[0]!,
+  ...conversationDiscussionReplies[0]!,
   id: '0192f3a0-6c1e-7b2a-9d4e-000000009999',
   body: fromPlainText('Linked post beyond the first page.', 'blocks'),
 };
@@ -31,20 +32,22 @@ function native(mode: 'available' | 'missing' | 'withdrawn') {
       const url = new URL(request.url);
       paths.push(url.pathname + url.search);
       expect(request.headers.get('authorization')).toBeNull();
-      if (url.pathname === `/v1/threads/${thread.thread.id}`) return Response.json(thread);
+      if (url.pathname === `/v1/threads/${thread.id}`) return Response.json({ thread });
       if (url.pathname.endsWith('/location')) {
         expect(request.cache).toBe('no-store');
         return mode === 'missing' ? Response.json({}, { status: 404 }) : Response.json({ cursor });
       }
-      if (url.pathname.endsWith('/posts')) {
-        if (mode === 'missing') {
-          expect(url.search).toBe('');
-          return Response.json({ posts: [], next: null });
+      if (url.pathname === `/v1/threads/${thread.id}/reading-page`) {
+        expect(request.cache).toBe('no-store');
+        if (mode === 'missing') expect(url.search).toBe('');
+        else expect(url.searchParams.get('cursor')).toBe(cursor);
+        const page = authoredReadingPage(thread, mode === 'available' ? [target] : []);
+        if (mode !== 'missing') {
+          page.query.cursor = cursor;
+          page.replies.next = 'signed-next';
         }
-        expect(url.searchParams.get('cursor')).toBe(cursor);
-        return Response.json({ posts: mode === 'withdrawn' ? [] : [target], next: 'signed-next' });
+        return Response.json(page);
       }
-      if (url.pathname.startsWith('/v1/audiences/')) return Response.json({}, { status: 404 });
       throw new Error(`Unexpected read: ${url}`);
     },
   });
@@ -68,7 +71,10 @@ async function render(loaded: LoadedThreadPage) {
       />
     ),
   });
-  const router = createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
+  const router = createRouter({
+    routeTree: root,
+    history: createMemoryHistory({ initialEntries: ['/?cursor=unrelated-old-page'] }),
+  });
   await router.load();
   return renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
@@ -78,7 +84,7 @@ async function render(loaded: LoadedThreadPage) {
 }
 
 const request = new Request('https://web.test/en/threads/linked');
-const input = { id: thread.thread.id, post: target.id, cursor: 'unrelated-old-page' };
+const input = { id: thread.id, post: target.id, cursor: 'unrelated-old-page' };
 
 test.each(['moderation', 'Home'])(
   '%s cross-page link renders the exact admitted post through one native page, with ordinary continuation',
@@ -90,7 +96,7 @@ test.each(['moderation', 'Home'])(
       kind: 'post',
       state: 'available',
       post: target,
-      thread: thread.thread,
+      thread,
       now: '2030-01-01T00:00:00Z',
       documentMedia: { kind: 'unavailable' },
     };
@@ -107,21 +113,24 @@ test.each(['moderation', 'Home'])(
         : homeFeedDestination(
             {
               ...homeFeedStoryPage().feedItems.find((item) => item.destination.kind === 'thread')!,
-              destination: { kind: 'post', threadId: thread.thread.id, title: thread.thread.title, postId: target.id },
+              destination: { kind: 'post', threadId: thread.id, title: thread.title, postId: target.id },
             },
             'en',
           )!;
     const destination = new URL(href, request.url);
+    expect(destination.searchParams.get('post')).toBe(target.id);
+    expect(destination.hash).toBe(`#post-${target.id}`);
     const linkedInput = { id: input.id, ...threadSearch(Object.fromEntries(destination.searchParams)) };
     const page = await loadThreadPage(client, request, {}, linkedInput, verification, 'anonymous');
-    expect(page.posts.posts.map((post) => post.id)).toEqual([target.id]);
+    expect(page.posts.posts.map((post) => post.id)).toEqual([thread.firstPost.id, target.id]);
     const html = await render(page);
     expect(html).toContain(`id="post-${target.id}"`);
     expect(html).toContain('Linked post beyond the first page.');
     expect(html).toContain('?cursor=signed-next');
     expect(html).not.toContain(`?post=${target.id}`);
     expect(paths.filter((path) => path.includes('/location'))).toHaveLength(1);
-    expect(paths.filter((path) => path.includes('/posts?'))).toHaveLength(1);
+    expect(paths.filter((path) => path.includes('/reading-page?'))).toHaveLength(1);
+    expect(paths).toHaveLength(2);
   },
 );
 
@@ -134,8 +143,10 @@ for (const mode of ['missing', 'withdrawn'] as const) {
     expect(html).not.toContain('Linked post beyond the first page.');
     expect(html).not.toContain(`id="post-${target.id}"`);
     expect(html).toContain('role="status"');
-    expect(html).toContain(`href="${threadLocation('en', thread.thread)}"`);
-    expect(paths.filter((path) => /\/posts(?:\?|$)/.test(path))).toHaveLength(1);
+    expect(html.includes(m.board_directory_restart())).toBe(mode === 'withdrawn');
+    expect(html).toContain(`href="${threadLocation('en', thread)}"`);
+    expect(paths.filter((path) => /\/reading-page(?:\?|$)/.test(path))).toHaveLength(1);
+    expect(paths).toHaveLength(2);
   });
 }
 
@@ -150,10 +161,10 @@ test('canonical redirects retain a linked post and fragment before any downstrea
     'anonymous',
   );
   expect('redirect' in page).toBe(true);
-  expect(paths).toEqual([`/v1/threads/${thread.thread.id}`]);
+  expect(paths).toEqual([`/v1/threads/${thread.id}`]);
   const search = threadSearch({ post: target.id, cursor });
-  for (const title of [thread.thread.title, null]) {
-    const href = threadLocation('en', { id: thread.thread.id, title }, search.cursor, search.post);
+  for (const title of [thread.title, null]) {
+    const href = threadLocation('en', { id: thread.id, title }, search.cursor, search.post);
     const url = new URL(href, 'https://web.test');
     expect(url.searchParams.get('post')).toBe(target.id);
     expect(url.searchParams.get('cursor')).toBe(cursor);
@@ -176,18 +187,18 @@ test('a rendered admitted permalink focuses its visible boundary and rejects sta
     host.innerHTML = await render(page);
     window.document.body.append(host);
     const boundary = host.querySelector<HTMLElement>(`#post-${target.id}`)!;
-    const list = host.querySelector<HTMLOListElement>(`#thread-${thread.thread.id}`)!;
-    focusThreadPostLocation(`#post-${target.id}`, thread.thread.id, page.posts.posts, list, true);
+    const list = host.querySelector<HTMLOListElement>(`#thread-${thread.id}`)!;
+    focusThreadPostLocation(`#post-${target.id}`, thread.id, page.posts.posts, list, true);
     expect(boundary.tabIndex).toBe(-1);
-    expect(boundary.className).toContain('scroll-mt-24');
+    expect(boundary.classList.contains('scroll-mt-[calc(var(--shell-header-height,4rem)+4rem)]')).toBe(true);
     expect(window.document.activeElement).toBe(boundary);
     expect(scrolls).toEqual([{ element: boundary, block: 'start' }]);
 
     const interruption = window.document.createElement('button');
     window.document.body.append(interruption);
     interruption.focus();
-    focusThreadPostLocation(`#post-${target.id}`, thread.thread.id, page.posts.posts, list, false);
-    focusThreadPostLocation(`#post-${target.id}`, thread.thread.id, [], list, true);
+    focusThreadPostLocation(`#post-${target.id}`, thread.id, page.posts.posts, list, false);
+    focusThreadPostLocation(`#post-${target.id}`, thread.id, [], list, true);
     expect(window.document.activeElement).toBe(interruption);
     expect(scrolls).toEqual([{ element: boundary, block: 'start' }]);
   } finally {

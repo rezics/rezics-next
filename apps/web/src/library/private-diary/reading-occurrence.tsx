@@ -1,5 +1,5 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { ContentItem } from '@rezics/ui/content-item';
@@ -88,6 +88,14 @@ export function ReadingOccurrence({
   position: number;
   total: number;
 }) {
+  const disclosure = useRef<HTMLDetailsElement>(null);
+  // A replacement window can repeat this occurrence with different private facts.
+  useLayoutEffect(() => {
+    const node = disclosure.current;
+    return () => {
+      if (node) node.open = false;
+    };
+  }, [page]);
   const subjectLabel = occurrence.subject?.label ?? m.library_diary_subject_unavailable();
   const subjectLanguage = occurrence.subject?.language ?? m.library_diary_language_unavailable();
   const title =
@@ -131,25 +139,20 @@ export function ReadingOccurrence({
       headingLevel={3}
       className="h-auto min-w-0 [&_h3]:text-lg [&_h3]:[overflow-wrap:anywhere]"
       state={
-        <span className="h-auto max-w-full rounded-full bg-muted px-2.5 py-1 text-start text-xs font-medium [overflow-wrap:anywhere]">
+        <span className="h-auto max-w-full text-start text-sm font-medium [overflow-wrap:anywhere]">
           {m.library_diary_state({ state: stateLabel(occurrence.state) })}
         </span>
       }
       metadata={
-        <div className="h-auto min-w-0 space-y-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-          <p>{m.library_history_recorded_event()}</p>
-          <p lang={versionAttached ? (occurrence.versionSubject?.language ?? undefined) : undefined}>
+        versionAttached ? (
+          <p lang={occurrence.versionSubject?.language ?? undefined}>
             <span className="font-medium">{m.library_diary_version_subject()}:</span> {versionLabel}
           </p>
-          <p>
-            <span className="font-medium">{m.library_diary_page_order()}:</span>{' '}
-            {new Intl.NumberFormat(getLocale()).format(position)} / {new Intl.NumberFormat(getLocale()).format(total)}
-          </p>
-        </div>
+        ) : null
       }
       preview={
         <div className="min-w-0 space-y-3">
-          <dl className="grid min-w-0 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+          <dl className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-2 text-sm">
             <div className="min-w-0">
               <dt className="h-auto min-w-0 text-muted-foreground [overflow-wrap:anywhere]">
                 {m.library_diary_reported_start()}
@@ -163,11 +166,17 @@ export function ReadingOccurrence({
               <dd className="h-auto mt-0.5 min-w-0 [overflow-wrap:anywhere]">{finishDate}</dd>
             </div>
           </dl>
-          <details className="min-w-0 border-t">
+          <details ref={disclosure} className="min-w-0 border-t">
             <LibraryDisclosureSummary className="rounded px-1 text-sm text-muted-foreground underline-offset-4 hover:underline">
               {m.library_diary_review_details()}
             </LibraryDisclosureSummary>
             <div className="h-auto min-w-0 space-y-4 pb-4 pt-2 [&_h4]:[overflow-wrap:anywhere] [&_p]:[overflow-wrap:anywhere]">
+              <p>{m.library_history_recorded_event()}</p>
+              <p>
+                <span className="font-medium">{m.library_diary_page_order()}:</span>{' '}
+                {new Intl.NumberFormat(getLocale()).format(position)} /{' '}
+                {new Intl.NumberFormat(getLocale()).format(total)}
+              </p>
               <p className="text-sm">{m.library_diary_review_read_only()}</p>
               <dl className="grid min-w-0 gap-x-5 gap-y-3 sm:grid-cols-2">
                 {facts.map(({ id, label, value }) => (
@@ -212,7 +221,7 @@ export function ReadingOccurrence({
         <Link
           className={buttonVariants({
             variant: 'outline',
-            className: 'h-auto min-h-7 w-full whitespace-normal sm:w-auto',
+            className: 'h-auto min-h-11 max-w-full whitespace-normal',
           })}
           id={'diary-occurrence-' + occurrence.id}
           to="/library/progress/$id"

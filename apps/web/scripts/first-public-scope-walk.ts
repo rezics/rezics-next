@@ -1050,21 +1050,6 @@ async function walkPaths<Fixture extends CommunityFixture>(
         hourly(results, paths.length);
         continue;
       }
-      if (path.auth === 'signed-in' && !ctx.signIn.ok) {
-        results.push({
-          id: path.id,
-          job: path.job,
-          auth: path.auth,
-          status: 'FAIL-unreached',
-          persona: 'signed-in',
-          elapsedMs: Math.round(performance.now() - started),
-          source,
-          evidence: { cause: ctx.signIn.detail },
-          firstWrong: ctx.signIn.detail,
-        });
-        hourly(results, paths.length);
-        continue;
-      }
       const walker = walkers[path.id];
       if (!walker) {
         const cause = !ctx.signIn.ok ? ctx.signIn.detail : 'no walker';

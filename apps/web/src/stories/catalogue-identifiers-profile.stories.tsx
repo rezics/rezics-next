@@ -18,11 +18,10 @@ import {
   identifiersCitation,
   type IdentifiersScenario,
 } from '../kernel/fake/catalogue-identifiers-profile';
-import recording from '../kernel/recorded/subject.json';
 import { getLocale } from '../paraglide/runtime';
 import { m } from '../paraglide/messages.js';
 import { AppShell } from '../shell/shell';
-import { PageStory, PatternStory } from './page';
+import { PageStory, pagePaths, PatternStory } from './page';
 
 function Example({ scenario = 'ready' }: { scenario?: IdentifiersScenario }) {
   const locale = getLocale();
@@ -129,9 +128,16 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const RouteEntry: Story = {
-  render: () => (
-    <PageStory visitor="Signed In" path={`/subjects/${recording.subject.id}/le-petit-prince/identifiers`} />
-  ),
+  render: () => <PageStory visitor="Signed In" prepareSessionOnEntry path={`${pagePaths.subject}/identifiers`} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const open = await canvas.findByRole('button', { name: m.identifiers_inspect_open() });
+    open.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(canvas.getByRole('heading', { name: m.identifiers_public_heading(), level: 2 })).toBeVisible();
+    expect(canvas.queryByRole('button', { name: m.identifiers_inspect_open() })).toBeNull();
+    expect(await canvas.findByRole('button', { name: m.identifiers_public_reload() })).toBeVisible();
+  },
 };
 export const CurrentEvidence: Story = {};
 export const SelectedRealmOrigin: Story = { render: () => <OriginVisitExample /> };

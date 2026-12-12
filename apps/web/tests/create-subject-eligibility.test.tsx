@@ -36,6 +36,7 @@ async function renderCreator(eligibility: () => Promise<CreateAuthority>, scenar
   const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
   const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
   const { CreateSubjectForm } = await import('../src/features/catalogue/create-subject-form');
+  const { withPageVisitHost } = await import('./helpers/subject-render');
   const { catalogueCreateFixture } = await import('../src/kernel/fake/catalogue-create');
   const { createTypes } = await import('../src/features/catalogue/create-subject');
   const { m } = await import('../src/paraglide/messages.js');
@@ -93,7 +94,12 @@ async function renderCreator(eligibility: () => Promise<CreateAuthority>, scenar
       h(
         QueryClientProvider,
         { client: queryClient },
-        h(CreateSubjectForm, { locale: 'en', session: 'signed-in', transport, onNavigate: () => {} }),
+        h(withPageVisitHost(CreateSubjectForm), {
+          locale: 'en',
+          session: 'signed-in',
+          transport,
+          onNavigate: () => {},
+        }),
       ),
     ),
   );
@@ -131,11 +137,18 @@ test('refused parent eligibility keeps the draft and match search, and blocks a 
   const page = await renderCreator(async () => ({ state: 'refused', reason: 'permission' }));
   try {
     await page.waitFor(() =>
-      expect(page.canvas().getByRole('alert')).toHaveTextContent(page.m.identity_intake_authority_refused_permission()),
+      expect(page.canvas().getByRole('alert').textContent).toContain(
+        page.m.identity_intake_authority_refused_permission(),
+      ),
     );
-    await page.user.type(page.canvas().getByRole('textbox', { name: page.m.catalogue_create_label() }), 'Kept draft');
     await page.chooseFood();
-    expect(page.canvas().getByRole('button', { name: page.m.catalogue_create_submit() })).toBeDisabled();
+    await page.user.type(
+      await page.canvas().findByRole('textbox', { name: page.m.catalogue_create_label() }),
+      'Kept draft',
+    );
+    expect(
+      (page.canvas().getByRole('button', { name: page.m.rw_catalogue_review() }) as HTMLButtonElement).disabled,
+    ).toBe(true);
     expect(
       (page.canvas().getByRole('textbox', { name: page.m.catalogue_create_label() }) as HTMLInputElement).value,
     ).toBe('Kept draft');
@@ -150,19 +163,22 @@ test('fresh create uses a current allowed observation; a later refusal does not 
   const page = await renderCreator(async () => observation, 'uncertain');
   try {
     await page.waitFor(() => expect(page.canvas().getByText(page.m.identity_intake_authority_allowed())).toBeDefined());
+    await page.chooseFood();
     await page.user.type(
-      page.canvas().getByRole('textbox', { name: page.m.catalogue_create_label() }),
+      await page.canvas().findByRole('textbox', { name: page.m.catalogue_create_label() }),
       'Eligible food',
     );
-    await page.chooseFood();
     const submit = () => page.canvas().getByRole('button', { name: page.m.catalogue_create_submit() });
-    await page.waitFor(() => expect(submit()).not.toBeDisabled());
-    await page.user.click(submit());
+    const review = page.canvas().getByRole('button', { name: page.m.rw_catalogue_review() }) as HTMLButtonElement;
+    await page.waitFor(() => expect(review.disabled).toBe(false));
+    await page.user.click(review);
     await page.canvas().findByRole('region', { name: page.m.catalogue_create_review_title() });
     observation = { state: 'refused', reason: 'permission' };
     await page.user.click(submit());
     await page.waitFor(() =>
-      expect(page.canvas().getByRole('alert')).toHaveTextContent(page.m.identity_intake_authority_refused_permission()),
+      expect(page.canvas().getByRole('alert').textContent).toContain(
+        page.m.identity_intake_authority_refused_permission(),
+      ),
     );
     expect(page.fixture.calls.filter((call) => call.method === 'POST' && call.path === '/v1/subjects')).toHaveLength(0);
 

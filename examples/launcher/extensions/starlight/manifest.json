@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "example.starlight",
+  "version": "1.0.0",
+  "name": "Starlight",
+  "description": "Recognizes a fictional local game. Other extensions can target example.starlight/game.",
+  "contributes": {
+    "games": [
+      {
+        "id": "game",
+        "title": "Starlight",
+        "executable": "Starlight.exe"
+      }
+    ],
+    "views": [
+      {
+        "id": "welcome",
+        "title": "Starlight",
+        "location": "game",
+        "game": "example.starlight/game",
+        "text": "Starlight Loader manages .pak files in Mods."
+      },
+      {
+        "id": "guide",
+        "title": "Starlight controls",
+        "location": "overlay",
+        "game": "example.starlight/game",
+        "text": "Press M for the star map. Press J for the journal."
+      }
+    ]
+  }
+}

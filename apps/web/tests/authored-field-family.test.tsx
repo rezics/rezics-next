@@ -94,10 +94,26 @@ async function mountedFamily() {
       await replace(input(scope, m.authored_citation()), 'https://example.org/original-notes');
       await act(async () => user.click(within(scope).getByRole('checkbox', { name: m.authored_original() })));
     };
+    const review = async (scope: HTMLElement) => {
+      await click(scope, m.authored_preview_draft());
+      expect(window.document.activeElement).toBe(
+        within(scope).getByRole('region', { name: m.authored_preview_step() }),
+      );
+      await click(scope, m.authored_continue_review());
+      expect(window.document.activeElement).toBe(
+        within(scope).getByRole('region', { name: m.authored_continue_review() }),
+      );
+    };
+    const submit = async (scope: HTMLElement) => {
+      await review(scope);
+      await click(scope, m.authored_submit_contribution());
+    };
     return {
       window,
       host,
       root,
+      review,
+      submit,
       render,
       user,
       within,
@@ -175,7 +191,7 @@ test('Authored forms have stable independent labels, local error destinations an
     await editor(b, 'Second private original, kept separate.');
     await replace(input(b, m.authored_language()), 'ja');
     await act(async () => user.click(within(b).getByRole('checkbox', { name: m.authored_original() })));
-    await click(a, m.correction_submit());
+    await click(a, m.authored_preview_draft());
     const error = within(a).getByRole('alert');
     expect(error.textContent).toContain(m.authored_invalid());
     expect(within(b).queryByRole('alert')).toBeNull();
@@ -253,8 +269,9 @@ test('Authored uncertain, stale, current-read recovery and denied private conten
     expect(read).not.toHaveBeenCalled();
     expect(review).not.toHaveBeenCalled();
     expect(confirm).not.toHaveBeenCalled();
-    await click(host, m.correction_submit());
+    await view.submit(host);
     expect(host.textContent).toContain(m.correction_unavailable());
+    await click(host, m.authored_compose_step());
     const request = structuredClone(propose.mock.calls[0]![0]);
     expect(request.session).toBe(initial.ok ? initial.session : undefined);
     expect(input(host, m.authored_language()).disabled).toBe(true);
@@ -338,21 +355,22 @@ test('Authored uncertain, stale, current-read recovery and denied private conten
       />,
     );
     await compose(host, 'A draft retained for explicit stale review.');
-    await click(host, m.correction_submit());
+    await view.submit(host);
+    await click(host, m.authored_compose_step());
     const first = structuredClone(stalePropose.mock.calls[0]![0]);
     expect(host.textContent).toContain(m.correction_stale());
     expect(input(host, m.authored_language()).disabled).toBe(true);
-    expect(within(host).getByRole('button', { name: m.correction_submit() }).disabled).toBe(true);
+    expect(within(host).getByRole('button', { name: m.authored_preview_draft() }).disabled).toBe(true);
     expect(input(host, m.authored_text()).textContent).toContain('A draft retained for explicit stale review.');
     expect(within(host).getByRole('button', { name: m.authored_discard() }).disabled).toBe(true);
-    expect(staleReads).not.toHaveBeenCalled();
-    await click(host, m.authored_review_draft());
     expect(staleReads).toHaveBeenCalledTimes(1);
+    await click(host, m.authored_review_draft());
+    expect(staleReads).toHaveBeenCalledTimes(2);
     expect(stalePropose).toHaveBeenCalledTimes(1);
     expect(input(host, m.authored_language()).disabled).toBe(false);
     expect(input(host, m.authored_licence()).value).toBe('CC-BY-4.0');
     await replace(input(host, m.authored_licence()), 'CC0-1.0');
-    await click(host, m.correction_submit());
+    await view.submit(host);
     const next = stalePropose.mock.calls[1]![0];
     expect(next.key).not.toBe(first.key);
     expect(next.statement.value).toMatchObject({ content: { licence: 'CC0-1.0' } });
@@ -805,7 +823,7 @@ test('a Literary reading refusal retains authored originals while retiring old c
       form,
       Object.keys(form).find((key) => key.startsWith('__reactProps$'))!,
     ).onSubmit;
-    await click(host, m.correction_submit());
+    await view.submit(host);
     const original = structuredClone(propose.mock.calls[0]![0]);
     await show(false);
     expect(host.innerHTML).toBe('');
@@ -814,7 +832,8 @@ test('a Literary reading refusal retains authored originals while retiring old c
     });
     expect(host.innerHTML).toBe('');
     await show(true);
-    expect(read.mock.calls).toEqual([[initial.ok ? initial.property : '', initial.ok ? initial.session : undefined]]);
+    const address = [initial.ok ? initial.property : '', initial.ok ? initial.session : undefined];
+    expect(read.mock.calls).toEqual([address, address]);
     expect(input(host, m.authored_text()).textContent).toContain('Retained original literary prose.');
     expect(input(host, m.authored_language()).disabled).toBe(true);
     expect(host.textContent).toContain(m.correction_unavailable());
@@ -830,3 +849,51 @@ test('a Literary reading refusal retains authored originals while retiring old c
     await view.close();
   }
 });
+
+test('checking permission keeps an exact reviewed draft and never proposes it as a side effect', async () => {
+  const view = await mountedFamily();
+  const { host, window, within, authoredFixture, AuthoredField, compose, click, render, m } = view;
+  try {
+    const fixture = authoredFixture();
+    const initial = await fixture.transport.read();
+    if (!initial.ok) throw new Error('Expected a readable document');
+    let current = initial;
+    const propose = mock(fixture.transport.propose);
+    const read = mock(async () => current);
+    await render(
+      <AuthoredField
+        initial={initial}
+        locale="en"
+        transport={{ ...fixture.transport, read, propose }}
+        confirm={fixture.confirm}
+      />,
+    );
+    const jump = within(host).getByRole('button', { name: m.authored_replacement() });
+    const address = window.location.href;
+    jump.focus();
+    await act(async () => view.user.keyboard('{Enter}'));
+    expect(window.document.activeElement).toBe(host.querySelector('form'));
+    expect(window.location.href).toBe(address);
+    await compose(host);
+    await view.review(host);
+    current = { ...initial, actions: { ...initial.actions, context: { state: 'available', actions: [] } } };
+    await click(host, m.authored_submit_contribution());
+    expect(host.textContent).toContain(m.authored_action_denied());
+    expect(within(host).queryByRole('button', { name: m.authored_submit_contribution() })).toBeNull();
+    expect(propose).not.toHaveBeenCalled();
+    current = structuredClone(initial);
+    await click(host, m.authored_check_actions());
+    expect(within(host).getByRole('region', { name: m.authored_continue_review() }).textContent).toContain(
+      'A separate original draft.',
+    );
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(propose).not.toHaveBeenCalled();
+    current.public.subject.revision += 1;
+    await click(host, m.authored_submit_contribution());
+    expect(within(host).queryByRole('region', { name: m.authored_continue_review() })).toBeNull();
+    expect(view.input(host, m.authored_text()).textContent).toContain('A separate original draft.');
+    expect(propose).not.toHaveBeenCalled();
+  } finally {
+    await view.close();
+  }
+}, 15_000);

@@ -6,6 +6,7 @@ import { m } from '../../../paraglide/messages.js';
 import { defaultReader } from '../../../subject/reader';
 import { spoilerLevel } from '../../pages/shared';
 import { SpoilerGate } from '../../pages/values';
+import { useCurrentReadingVisible } from '../editor-lifetime';
 import { PartValue } from '../statement-editor-view';
 import type { FactsCurrent } from '../subject-facts';
 import { peopleBiographyFieldAnchor, peopleBiographyAssertionAnchor, PeopleBiographyAssertion } from './assertion';
@@ -13,7 +14,7 @@ import { PeopleBiographyOuterReturn, peopleBiographyAddress as biographyAddress 
 import { peopleBiographyHref, peopleSubjectLabel, type PeopleBiographyField } from './index';
 
 const actionClass =
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
+  'h-auto min-h-10 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
 
 /** Biography is the existing authored document, never a short description rewritten as long text. */
 export function PeopleBiographyDocuments({
@@ -28,6 +29,8 @@ export function PeopleBiographyDocuments({
   restoredAssertion?: string | undefined;
 }) {
   const outerReturn = useContext(PeopleBiographyOuterReturn);
+  const visible = useCurrentReadingVisible();
+  if (!visible) return null;
   const o = { locale: locale as never };
   const subject = read.public.subject;
   const title = peopleSubjectLabel(subject, locale).text;
@@ -78,9 +81,6 @@ export function PeopleBiographyDocuments({
         const content = (
           <article id={peopleBiographyAssertionAnchor(fact.id)} tabIndex={-1} className="min-w-0 space-y-2 ">
             <PartValue part={fact.statement} read={read} locale={locale} />
-            <p className="text-sm text-muted-foreground">
-              {m.people_biography_document_id({}, o)} <code className="break-all">{fact.id}</code>
-            </p>
             <PeopleBiographyAssertion
               fact={fact}
               field={field}

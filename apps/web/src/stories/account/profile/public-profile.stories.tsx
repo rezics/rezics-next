@@ -1,6 +1,6 @@
+import { formatCount } from '../../../features/count';
 import { defaultReader } from '../../../subject/reader';
 import type { ProfileReading } from '../../../accounts/public-profile/reader-presentation/adapter';
-import preferences from '../../../kernel/recorded/settings-preferences.json';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { PublicProfilePage } from '../../../accounts/public-profile/page';
@@ -81,12 +81,9 @@ function Example({
                 reading: {
                   state: readingState,
                   response: readingState,
-                  reader:
-                    readingState === 'ready'
-                      ? { spoilerLevel: preferences.spoilerLevel, suitability: preferences.suitability }
-                      : defaultReader,
+                  reader: readingState === 'ready' ? { spoilerLevel: 1, suitability: 'blur' } : defaultReader,
                   ...(readingState !== 'conservative' ? { retry: () => {} } : {}),
-                } as ProfileReading,
+                } satisfies ProfileReading,
               }
             : {})}
           locale={locale}
@@ -184,8 +181,14 @@ export const Owner: Story = {
   ),
   play: async ({ canvasElement }) => {
     const view = await profileShellReady(canvasElement, 'Mira Okabe');
-    const settings = await view.findByRole('link', { name: m.settings_heading() });
-    await expect(settings.closest('[data-slot="account-management-links"]')).toBeTruthy();
+    const management = await view.findByRole('navigation', { name: m.av_accounts() });
+    await expect(management).toHaveAttribute('data-slot', 'account-management-links');
+    await expect(management.closest('[data-slot="agent-actions"]')).toBeNull();
+    const settings = within(management).getByRole('link', { name: m.settings_heading() });
+    await expect(within(management).getByRole('link', { name: m.av_accounts() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/accounts`,
+    );
     await expect(settings).toHaveAttribute('href', `/${getLocale()}/settings`);
     await expect(
       canvasElement.querySelector('main [data-slot="view-tabs"], main [data-slot="profile-staff"] nav'),
@@ -283,10 +286,11 @@ export const Verified: Story = {
     const profile = await profileShellReady(canvasElement, 'Haruka Aizawa');
     const activity = within(profile.getByRole('navigation', { name: m.settings_public_activity_heading() }));
     await expect(activity.getByRole('link', { name: m.subject_overview() })).toHaveAttribute('aria-current', 'page');
-    await expect(activity.getByRole('link', { name: new RegExp(m.subject_posts()) })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/@haruka/posts`,
-    );
+    await expect(
+      activity.getByRole('link', {
+        name: `${m.subject_posts()} ${formatCount({ value: 4, relation: 'lower_bound' }, getLocale())}`,
+      }),
+    ).toHaveAttribute('href', `/${getLocale()}/@haruka/posts`);
     await expect(activity.queryByRole('link', { name: m.subject_details() })).toBeNull();
     const more = within(profile.getByRole('navigation', { name: m.public_account_more() }));
     await expect(more.getByRole('link', { name: m.subject_details() })).toHaveAttribute(
@@ -334,10 +338,10 @@ export const PrivateActivity: Story = {
       m.subject_lists(),
       m.subject_collections(),
     ])
-      await expect(profile.queryByRole('heading', { level: 2, name, exact: true })).toBeNull();
+      await expect(profile.queryByRole('heading', { level: 2, name })).toBeNull();
     await expect(canvasElement.querySelector('main [data-slot="count"]')).toBeNull();
     await expect(profile.queryByText(m.subject_section_failed())).toBeNull();
-    await expect(profile.queryByRole('link', { name: m.subject_section_retry(), exact: true })).toBeNull();
+    await expect(profile.queryByRole('link', { name: m.subject_section_retry() })).toBeNull();
   },
 };
 export const LongContent: Story = {

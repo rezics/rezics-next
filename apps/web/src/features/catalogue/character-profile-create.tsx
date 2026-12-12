@@ -1,3 +1,4 @@
+import { CreateSubjectActions } from './create-subject-layout';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useId, useRef, useState, useLayoutEffect, type MouseEvent } from 'react';
@@ -1087,25 +1088,30 @@ function CharacterProfileCreateLive({
           onOpen={(holder, index) => isCurrent() && setFocusCopy({ holder, index, nonce: Date.now() })}
         />
       )}
-      <Button
-        className={actionClassName}
-        type="submit"
-        disabled={
-          busy ||
-          refreshing ||
-          failure?.reason === 'conflict' ||
-          (definitionsRequired && !pending.current) ||
-          eligibilityBlocksNewCreate
-        }
+      <CreateSubjectActions
+        name={review.status === 'current' && review.fingerprint === fingerprint ? undefined : terms[0]?.label}
       >
-        {busy
-          ? m.catalogue_create_saving({}, o)
-          : pending.current
-            ? m.correction_retry({}, o)
-            : review.status === 'current' && review.fingerprint === fingerprint
-              ? m.character_create({}, o)
-              : m.character_create_review({}, o)}
-      </Button>
+        <Button
+          className={actionClassName}
+          type="submit"
+          size="lg"
+          disabled={
+            busy ||
+            refreshing ||
+            failure?.reason === 'conflict' ||
+            (definitionsRequired && !pending.current) ||
+            eligibilityBlocksNewCreate
+          }
+        >
+          {busy
+            ? m.catalogue_create_saving({}, o)
+            : pending.current
+              ? m.correction_retry({}, o)
+              : review.status === 'current' && review.fingerprint === fingerprint
+                ? m.character_create({}, o)
+                : m.character_create_review({}, o)}
+        </Button>
+      </CreateSubjectActions>
     </form>
   );
 }

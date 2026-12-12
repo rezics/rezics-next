@@ -109,6 +109,38 @@ async function mounted(character = false, overview = false) {
   };
 }
 
+test('switching fields restores the preview without carrying over hidden rows or a pager', async () => {
+  const page = await mounted();
+  try {
+    const { host, fixture, click, button, window } = page;
+    const next = structuredClone(fixture.read);
+    const languages = next.subject.statements['schema:knowsLanguage']!;
+    const language = () => host.querySelector('[id="profile-fact-schema%3AknowsLanguage"]')!.parentElement!;
+    expect(button(m.people_facts_browse(), language())).toBeUndefined();
+    languages.push({ ...languages[0]!, id: '00000000-0000-4000-8000-000000000099' });
+    page.replace(next);
+    await page.draw();
+    const occupation = host.querySelector('[id="profile-fact-wdt%3AP106"]')!.parentElement!;
+    await click(button(m.people_facts_browse(), occupation));
+    await click(button(m.people_facts_next(), occupation));
+    expect(window.document.activeElement).toBe(occupation.querySelector('h4'));
+    const input = occupation.querySelector('input')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, 'nothing here');
+      input.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    expect(occupation.textContent).toContain(m.people_facts_empty());
+    await click(button(m.people_facts_browse(), language()));
+    expect(language().querySelector('input')).not.toBeNull();
+    expect(button(m.people_facts_next(), language())).toBeUndefined();
+    expect(occupation.querySelector('li[hidden]')).toBeNull();
+    expect(occupation.textContent).toContain('Condition 2');
+    expect(occupation.querySelector('input')).toBeNull();
+  } finally {
+    await page.close();
+  }
+});
+
 test('Person and Character overviews retain facts, selection and evidence through first preferences, then retire on replacement', async () => {
   for (const character of [false, true]) {
     const page = await mounted(character, true);

@@ -1,3 +1,4 @@
+import { LibraryDisclosureSummary } from './disclosure-summary';
 import { ResultEmptyState } from '../search/result-empty-state';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -338,14 +339,30 @@ export function MyLogsPageView({
   };
   const windowControlClass = buttonVariants({
     variant: 'outline',
-    className: 'h-auto min-h-7 max-w-full whitespace-normal text-start',
+    className:
+      'h-auto min-h-11 max-w-full whitespace-normal text-start wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
   });
   return (
-    <article ref={listRoot} className="min-w-0 max-w-4xl space-y-6 text-foreground [overflow-wrap:anywhere]">
+    <article ref={listRoot} className="mx-auto min-w-0 max-w-4xl space-y-5 text-foreground [overflow-wrap:anywhere]">
       <header className="space-y-2">
-        <PageHeading ref={listHeading} tabIndex={-1}>
-          {m.library_my_logs_heading()}
-        </PageHeading>
+        <div className="flex flex-wrap items-center justify-between gap-x-5">
+          <PageHeading ref={listHeading} tabIndex={-1}>
+            {m.library_my_logs_heading()}
+          </PageHeading>
+          {page.state === 'loaded' ? (
+            <Exposure operation="progress_session.list">
+              <a
+                href={`/${locale}/library/progress`}
+                className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+                onClick={(event) => {
+                  if (origin?.isCurrent() === false) event.preventDefault();
+                }}
+              >
+                {m.library_progress_heading()}
+              </a>
+            </Exposure>
+          ) : null}
+        </div>
         <p className="max-w-prose text-muted-foreground">{m.library_my_logs_description()}</p>
         <p className="text-sm text-muted-foreground">{m.library_journal_public_boundary()}</p>
       </header>
@@ -355,7 +372,7 @@ export function MyLogsPageView({
           <a
             href={newest.link}
             onClick={openNewest}
-            className="max-w-full text-start whitespace-normal text-primary underline underline-offset-4"
+            className="inline-flex min-h-11 max-w-full items-center whitespace-normal text-start text-primary underline underline-offset-4 focus-visible:outline-2"
           >
             {m.library_my_logs_newest()}
           </a>
@@ -363,7 +380,7 @@ export function MyLogsPageView({
       ) : page.state === 'signed-out' ? (
         <a
           href={`/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/library/logs`)}`}
-          className="max-w-full text-start whitespace-normal text-primary underline underline-offset-4"
+          className="inline-flex min-h-11 max-w-full items-center whitespace-normal text-start text-primary underline underline-offset-4 focus-visible:outline-2"
         >
           {m.library_my_logs_sign_in()}
         </a>
@@ -379,7 +396,7 @@ export function MyLogsPageView({
           {onRetry ? (
             <Button
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+              className="h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere] focus-visible:outline-2"
               onClick={onRetry}
             >
               {m.library_my_logs_retry()}
@@ -409,7 +426,7 @@ export function MyLogsPageView({
                     headingLevel={2}
                     context={
                       index === 0 || page.logs[index - 1]!.publishedAt.slice(0, 10) !== log.publishedAt.slice(0, 10) ? (
-                        <p data-log-date-group className="mb-2 text-sm font-medium text-muted-foreground">
+                        <p data-log-date-group className="mb-2 text-sm font-semibold">
                           {recordedDayLabel(log.publishedAt.slice(0, 10), getLocale())}
                         </p>
                       ) : null
@@ -422,7 +439,7 @@ export function MyLogsPageView({
                       </p>
                     }
                     metadata={
-                      <div className="flex flex-col gap-1">
+                      <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums [&>span:first-child]:w-full [&>span:first-child]:text-foreground">
                         <SnapshotDate label={m.library_logs_published()} value={log.publishedAt} />
                         <SnapshotDate label={m.library_logs_started()} value={log.startedAt} />
                         {log.completedAt ? (
@@ -439,7 +456,7 @@ export function MyLogsPageView({
                             title: title.text,
                             date: fullDateTime(log.publishedAt, getLocale()),
                           })}
-                          className="text-sm text-primary underline underline-offset-4"
+                          className="inline-flex min-h-11 max-w-full items-center whitespace-normal text-start text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                           onClick={(event) =>
                             logsDestinationClick(
                               event,
@@ -457,20 +474,24 @@ export function MyLogsPageView({
                     preview={
                       log.note ? (
                         <details className="group/note min-w-0">
-                          <summary className="cursor-pointer list-none rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+                          <LibraryDisclosureSummary className="cursor-pointer list-none rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
                             <span
                               aria-hidden="true"
-                              className="line-clamp-3 whitespace-pre-wrap [overflow-wrap:anywhere] group-open/note:hidden"
+                              dir="auto"
+                              className="line-clamp-3 max-w-prose whitespace-pre-wrap text-base leading-relaxed [overflow-wrap:anywhere] [unicode-bidi:plaintext] group-open/note:hidden"
                             >
                               {log.note}
                             </span>
-                            <span className="text-sm text-primary underline underline-offset-4">
-                              {m.library_my_logs_full_note()}
+                            <span className="inline-flex min-h-11 max-w-full items-center whitespace-normal text-start text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                              <span className="group-open/note:hidden">{m.library_my_logs_full_note()}</span>
+                              <span className="hidden group-open/note:inline">
+                                {m.library_progress_log_reader_collapse_note()}
+                              </span>
                             </span>
-                          </summary>
+                          </LibraryDisclosureSummary>
                           <p
                             dir="auto"
-                            className="max-w-prose whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere] [unicode-bidi:plaintext]"
+                            className="max-w-prose whitespace-pre-wrap text-base leading-relaxed [overflow-wrap:anywhere] [unicode-bidi:plaintext]"
                           >
                             {log.note}
                           </p>

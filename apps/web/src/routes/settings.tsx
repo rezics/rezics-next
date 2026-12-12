@@ -1,5 +1,4 @@
-import { ChevronDown } from 'lucide-react';
-import { Button } from '@rezics/ui/shadcn/button';
+import { WorkspaceSectionButton } from '../shell/workspace-section';
 import { ShellContextNavigation } from '../shell/contextual-navigation';
 import type { SettingsWorkspaceProps } from '../settings/sections-navigation';
 import { NativeAccountsProvider } from '../settings/adapters/accounts-browser';
@@ -49,21 +48,7 @@ function SettingsWorkspace({ current, children }: SettingsWorkspaceProps) {
       <ShellContextNavigation workspace label={m.settings_sections_label()}>
         {children}
       </ShellContextNavigation>
-      <Button
-        type="button"
-        variant="outline"
-        aria-haspopup="dialog"
-        aria-label={`${m.settings_sections_label()} · ${current}`}
-        className="h-auto min-h-11 min-w-0 max-w-full whitespace-normal md:hidden"
-        onClick={(event) => {
-          // Reuse the shell's single Menu, including its Escape, Back and link dismissal.
-          const shell = event.currentTarget.closest('[data-slot="sidebar-wrapper"]');
-          shell?.querySelector<HTMLButtonElement>('[data-open-navigation]')?.click();
-        }}
-      >
-        <span className="min-w-0 text-start wrap-anywhere">{current}</span>
-        <ChevronDown aria-hidden="true" />
-      </Button>
+      <WorkspaceSectionButton label={m.settings_sections_label()} current={current} />
     </>
   );
 }

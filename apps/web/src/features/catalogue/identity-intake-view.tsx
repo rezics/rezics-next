@@ -225,11 +225,11 @@ export function IdentityIntakePanel({
       {!hasType ? <p role="status">{m.identity_intake_choose_type({}, options)}</p> : null}
       {hasType && !typeCurrent ? <p role="alert">{m.identity_intake_changed({}, options)}</p> : null}
       {hasType && typeCurrent && !termsReady ? <p role="status">{m.identity_intake_enter_terms({}, options)}</p> : null}
-      {hasType && typeCurrent && termsReady && !query ? (
+      {hasType && typeCurrent && termsReady && (!query || !validIdentityLanguage(intent.language)) ? (
         <p role="alert">{m.identity_intake_invalid({}, options)}</p>
       ) : null}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex min-w-0 flex-wrap gap-2 [&>button]:h-auto [&>button]:min-h-11 [&>button]:max-w-full [&>button]:whitespace-normal [&>button]:wrap-anywhere">
         {!retry ? (
           <Button type="button" disabled={!validIntent || disabled || loading} onClick={() => void search()}>
             {loading ? m.identity_intake_searching({}, options) : m.identity_intake_search({}, options)}
@@ -361,7 +361,7 @@ export function IdentityIntakePanel({
         {...(authorityPending ? { pending: true } : {})}
         {...(onRefreshAuthority ? { onRetry: onRefreshAuthority } : {})}
       />
-      <div className="flex flex-wrap gap-2">
+      <div className="flex min-w-0 flex-wrap gap-2 [&>button]:h-auto [&>button]:min-h-11 [&>button]:max-w-full [&>button]:whitespace-normal [&>button]:wrap-anywhere">
         {continueWithResults && intentKey ? (
           <Button type="button" disabled={disabled || confirmed} onClick={() => onContinue(intentKey, false)}>
             {m.identity_intake_continue({}, options)}

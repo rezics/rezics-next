@@ -16,10 +16,11 @@ afterAll(async () => {
   await stack?.stop();
 }, 180_000);
 
-async function chooseBook(page: Page) {
-  await page.locator('#create-type-search-mode').selectOption('id');
+async function chooseFood(page: Page) {
+  await page.locator('#create-type-search-mode').click();
+  await page.getByRole('option', { name: 'Exact Type ID' }).click();
   const query = page.locator('#create-type-query');
-  await query.fill('schema:Book');
+  await query.fill('wd:Q2095');
   await query.press('Enter');
   const select = page.getByRole('button', { name: /^Select / });
   await select.waitFor({ state: 'visible' });
@@ -28,7 +29,7 @@ async function chooseBook(page: Page) {
 
 async function fillTerms(page: Page, token: string) {
   const en = {
-    label: `Native catalogue book ${token}`,
+    label: `Native catalogue food ${token}`,
     description: `English description ${token}`,
     alias: `English alias ${token}`,
   };
@@ -37,14 +38,19 @@ async function fillTerms(page: Page, token: string) {
     description: `中文说明 ${token}`,
     alias: `中文别名 ${token}`,
   };
+  await page.locator('#create-language-0').fill('en');
   await page.locator('#create-label-0').fill(en.label);
   await page.locator('#create-description-0').fill(en.description);
   await page.locator('#create-aliases-0').fill(en.alias);
-  await page.getByRole('button', { name: /add language/i }).click();
+  await page.getByRole('button', { name: /add a language/i }).click();
   await page.locator('#create-language-1').fill('zh-Hans');
   await page.locator('#create-label-1').fill(zh.label);
   await page.locator('#create-description-1').fill(zh.description);
   await page.locator('#create-aliases-1').fill(zh.alias);
+  await page.getByRole('button', { name: 'Search catalogue identities' }).click();
+  await page.getByRole('button', { name: /continue with this type/i }).click();
+  await page.getByRole('button', { name: 'Review subject', exact: true }).click();
+  await page.getByRole('region', { name: 'Review the subject before creating' }).waitFor();
   return { en, zh };
 }
 
@@ -87,9 +93,9 @@ test('signed-in generic creation uses the native subject POST, exact uncertain r
       browserFunctionResponses.push(response.text().catch(() => ''));
   });
 
-  await page.locator('form').waitFor({ state: 'visible' });
+  await page.locator('#create-type-query').waitFor({ state: 'visible' });
   expect(await page.locator('html').getAttribute('lang')).toBe('en');
-  await chooseBook(page);
+  await chooseFood(page);
   const first = await fillTerms(page, crypto.randomUUID());
 
   let droppedResponse: { status: number; body: string } | undefined;
@@ -103,7 +109,7 @@ test('signed-in generic creation uses the native subject POST, exact uncertain r
     await route.continue();
   };
   await page.route('**/_serverFn/**', dropFirstCreateResponse);
-  const submit = page.locator('form button[type="submit"]');
+  const submit = page.locator('#create-subject-submit');
   await submit.click();
   await page.getByRole('alert').waitFor({ state: 'visible' });
   expect(await submit.innerText()).toMatch(/retry/i);
@@ -121,7 +127,7 @@ test('signed-in generic creation uses the native subject POST, exact uncertain r
   expect(firstPosts[1]?.body).toBe(firstPosts[0]?.body);
   expect(firstPosts[0]?.authorization?.startsWith('Bearer ')).toBe(true);
   expect(JSON.parse(firstPosts[0]!.body!)).toEqual({
-    type: 'schema:Book',
+    type: 'wd:Q2095',
     labels: { en: first.en.label, 'zh-Hans': first.zh.label },
     descriptions: { en: first.en.description, 'zh-Hans': first.zh.description },
     aliases: { en: [first.en.alias], 'zh-Hans': [first.zh.alias] },
@@ -132,16 +138,14 @@ test('signed-in generic creation uses the native subject POST, exact uncertain r
   expect(await publicSubjectIds(first.en.label)).toEqual([firstId]);
 
   await page.goto(`${stack.web}/en/catalogue/new`, { waitUntil: 'domcontentloaded' });
-  await page.locator('form').waitFor({ state: 'visible' });
-  await chooseBook(page);
+  await page.locator('#create-type-query').waitFor({ state: 'visible' });
+  await chooseFood(page);
   const second = await fillTerms(page, crypto.randomUUID());
-  await stack.injectKernelFailureOnce({
-    method: 'GET',
-    path: '/v1/subjects/*',
+  await stack.injectCreatedSubjectReadFailureOnce({
     status: 503,
     body: '{"title":"Reader temporarily unavailable","status":503}',
   });
-  await page.locator('form button[type="submit"]').click();
+  await page.locator('#create-subject-submit').click();
 
   const outcome = page.locator('section[role="status"]');
   await outcome.waitFor({ state: 'visible' });

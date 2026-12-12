@@ -1,3 +1,4 @@
+import { CreateSubjectActions } from './create-subject-layout';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
@@ -49,9 +50,10 @@ import { emptyCreationStatement, type StatementInput } from './statement-editor'
 import { publicationEditorHref } from './publication-editor-address';
 import type { StatementFieldsRead } from './statement-editor-view';
 
-const actionClassName = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] text-center';
+const actionClassName = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere] text-center';
 const recoveryFocusClassName = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
-const selectClassName = 'w-full min-w-0 max-w-full';
+const selectClassName =
+  'min-h-11 w-full min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:min-w-0';
 const labelClassName = 'min-w-0 max-w-full flex-wrap [overflow-wrap:anywhere]';
 const linkClassName = 'inline-flex max-w-full items-center underline [overflow-wrap:anywhere]';
 const actionLinkClassName = cn(buttonVariants(), actionClassName);
@@ -199,14 +201,15 @@ function PublicationEditorLive({
   const [failure, setFailure] = useState<CreateFailure>();
   const [corrections, setCorrections] = useState<PublicationCorrection[]>([]);
   const [created, setCreated] = useState<Extract<CreateResult, { ok: true }>>();
+  const [checking, setChecking] = useState(false);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const command = useRef<PublicationCommand | null>(null);
   const uncertain = failure?.reason === 'unavailable' && command.current !== null;
-  const locked = busy || uncertain || (failure?.reason === 'conflict' && !reviewDefinitions);
+  const locked = checking || busy || uncertain || (failure?.reason === 'conflict' && !reviewDefinitions);
   const disabled = locked || session !== 'signed-in' || !read || refreshRequiredRef.current;
   const eligibilityBlocksNewCreate =
-    !!transport.eligibility && !command.current && !isAllowedCreateAuthority(observedAuthority);
+    checking || (!!transport.eligibility && !command.current && !isAllowedCreateAuthority(observedAuthority));
   const admission = useRef({ disabled, created, field });
   admission.current = { disabled, created, field };
   const editable = () =>
@@ -324,7 +327,7 @@ function PublicationEditorLive({
   });
   useLayoutEffect(() => {
     const target = pendingHolderFocus.current;
-    if (!target || reviewing) return;
+    if (!target || (reviewing && target !== `${id}-whole-review`)) return;
     pendingHolderFocus.current = undefined;
     document.getElementById(target)?.focus();
   });
@@ -448,18 +451,26 @@ function PublicationEditorLive({
           reject(draft.errors);
           return;
         }
+        pendingHolderFocus.current = `${id}-whole-review`;
         setReviewed(draft.item);
         setReviewing(true);
         return;
       }
       if (!reviewed) return;
       if (transport.eligibility) {
+        // A second confirmation or an edit must not race the last authority read.
+        running.current = true;
+        setChecking(true);
         const current = await refreshCreateEligibility();
+        running.current = false;
+        setChecking(false);
         if (
           !lifetime.active() ||
           viewer.current.session !== started.session ||
           viewer.current.locale !== started.locale ||
-          viewer.current.work !== started.work
+          viewer.current.work !== started.work ||
+          renderedReadingGeneration !== readingGeneration.current ||
+          refreshRequiredRef.current
         )
           return;
         if (!isAllowedCreateAuthority(current)) return;
@@ -508,6 +519,7 @@ function PublicationEditorLive({
     } catch {
       if (!lifetime.active()) return;
       admission.current.disabled = true;
+      setReviewing(false);
       setFailure({ ok: false, reason: 'unavailable' });
     } finally {
       if (!lifetime.active()) return;
@@ -551,6 +563,7 @@ function PublicationEditorLive({
   }
 
   function focusHolder(target: string) {
+    if (!editable()) return;
     pendingHolderFocus.current = target;
     edit(() => {});
   }
@@ -580,7 +593,9 @@ function PublicationEditorLive({
       </AlertDialog>
       <header className="space-y-3">
         <PageHeading>{m.publication_add({}, o)}</PageHeading>
-        <p className="text-muted-foreground">{m.publication_intro({}, o)}</p>
+        {!created && !reviewing && (
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.publication_intro({}, o)}</p>
+        )}
       </header>
       {created ? (
         <ContentItemFrame
@@ -678,7 +693,7 @@ function PublicationEditorLive({
           )}
           {read && (
             <>
-              <ul className="min-w-0 list-none">
+              <ul className="min-w-0 list-none border-y border-border py-3">
                 <ContentItem
                   title={title || m.subject_value_unlabelled({}, o)}
                   href={back}
@@ -716,7 +731,12 @@ function PublicationEditorLive({
             </>
           )}
           {profile && (read || (refreshRequired && privateDefinitions.current)) && (
-            <form onSubmit={(event) => void submit(event)} noValidate className="space-y-6" aria-busy={busy}>
+            <form
+              onSubmit={(event) => void submit(event)}
+              noValidate
+              className="space-y-7"
+              aria-busy={busy || checking}
+            >
               {reviewDefinitions && (
                 <ContentItemFrame as="div" role="status" className="min-w-0 space-y-3 p-4">
                   <ContentItemHeading id={`${id}-review-heading`} tabIndex={-1} className={recoveryFocusClassName}>
@@ -784,10 +804,11 @@ function PublicationEditorLive({
                   read={reviewContext}
                   locale={locale}
                   onEdit={focusHolder}
+                  disabled={locked}
                 />
               ) : (
                 <>
-                  <ContentItemFrame as="div" className="min-w-0 p-4 sm:p-6">
+                  <ContentItemFrame as="div" className="min-w-0 bg-transparent">
                     <FieldSet
                       disabled={disabled}
                       aria-describedby={profile.description ? `${id}-profile-description` : undefined}
@@ -816,6 +837,20 @@ function PublicationEditorLive({
                           )}
                         </FieldDescription>
                       )}
+                      <Field orientation="horizontal" data-invalid={hasControlError(`${id}-independent`) || undefined}>
+                        <Checkbox
+                          nativeButton
+                          render={<button type="button" />}
+                          id={`${id}-independent`}
+                          aria-describedby={controlErrorId(`${id}-independent`)}
+                          checked={independent}
+                          aria-invalid={hasControlError(`${id}-independent`) || undefined}
+                          onCheckedChange={(value) => edit(() => setIndependent(value))}
+                        />
+                        <FieldLabel className={`${labelClassName} min-h-11 items-center`} htmlFor={`${id}-independent`}>
+                          {m.publication_independent({}, o)}
+                        </FieldLabel>
+                      </Field>
                       <PublicationTerms
                         id={id}
                         terms={terms}
@@ -843,7 +878,7 @@ function PublicationEditorLive({
                           return true;
                         }}
                       />
-                      <Field>
+                      <Field className="border-t border-border pt-5">
                         <FieldLabel className={labelClassName} htmlFor={`${id}-relation`}>
                           {m.relation_property({}, o)}
                         </FieldLabel>
@@ -873,28 +908,18 @@ function PublicationEditorLive({
                                 </SelectItem>
                               )}
                               {(read ? (currentProfile?.relations ?? []) : profile.relations).map((property) => (
-                                <SelectItem key={property} value={property}>
-                                  {name(property)}
+                                <SelectItem
+                                  className="[&>span]:min-w-0 [&>span]:shrink [&>span]:whitespace-normal [overflow-wrap:anywhere]"
+                                  key={property}
+                                  value={property}
+                                >
+                                  {name(property) || property}
                                 </SelectItem>
                               ))}
                             </SelectGroup>
                           </SelectContent>
                         </Select>
                         {unsupportedRelation && <FieldError>{m.publication_choice_review({}, o)}</FieldError>}
-                      </Field>
-                      <Field orientation="horizontal" data-invalid={hasControlError(`${id}-independent`) || undefined}>
-                        <Checkbox
-                          nativeButton
-                          render={<button type="button" />}
-                          id={`${id}-independent`}
-                          aria-describedby={controlErrorId(`${id}-independent`)}
-                          checked={independent}
-                          aria-invalid={hasControlError(`${id}-independent`) || undefined}
-                          onCheckedChange={(value) => edit(() => setIndependent(value))}
-                        />
-                        <FieldLabel className={`${labelClassName} items-center`} htmlFor={`${id}-independent`}>
-                          {m.publication_independent({}, o)}
-                        </FieldLabel>
                       </Field>
                     </FieldSet>
                   </ContentItemFrame>
@@ -1003,15 +1028,22 @@ function PublicationEditorLive({
                   )}
                 </ContentItemFrame>
               )}
-              <ContentItemFrame as="div" className="flex min-w-0 flex-wrap gap-3 p-4">
+              <CreateSubjectActions name={reviewing ? undefined : terms[0]?.label}>
                 {reviewing && !uncertain && (
-                  <Button className={actionClassName} type="button" variant="outline" onClick={() => edit(() => {})}>
+                  <Button
+                    className={actionClassName}
+                    type="button"
+                    variant="outline"
+                    disabled={locked}
+                    onClick={() => focusHolder(`${id}-profile-heading`)}
+                  >
                     {m.publication_continue({}, o)}
                   </Button>
                 )}
                 <Button
                   className={actionClassName}
                   type="submit"
+                  size="lg"
                   disabled={
                     busy ||
                     session !== 'signed-in' ||
@@ -1034,7 +1066,7 @@ function PublicationEditorLive({
                     {m.publication_back({}, o)}
                   </a>
                 )}
-              </ContentItemFrame>
+              </CreateSubjectActions>
             </form>
           )}
         </>
