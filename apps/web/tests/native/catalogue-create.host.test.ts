@@ -4,6 +4,7 @@ import type { Page } from 'playwright';
 import {
   chooseFood,
   creationPosts,
+  creationReadStatuses,
   expectExactCreationRetry,
   loseCreationResponse,
 } from './catalogue-command-response.ts';
@@ -122,10 +123,7 @@ test('signed-in generic creation uses the native subject POST, exact uncertain r
   expect(secondId).toMatch(/^[0-9a-f-]{36}$/i);
   const secondPosts = await creationPosts(stack, second.en.label);
   expect(secondPosts.map((request) => request.responseStatus)).toEqual([201]);
-  const reads = stack.kernelRequests().filter(
-    (request) => !request.fixtureRequest && request.method === 'GET' && request.url === `/v1/subjects/${secondId}`,
-  );
-  expect(reads.map((request) => request.failure?.status)).toEqual([503]);
+  expect(await creationReadStatuses(stack, secondId)).toEqual([503]);
 
   await outcome.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes(`/subjects/${secondId}`));

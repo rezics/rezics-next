@@ -7,7 +7,7 @@ import type { NativeKernelRequest, NativeWebStack } from './stack.ts';
 
 const serverFunctions = '**/_serverFn/**';
 
-/** Only intercept the submitted draft. Eligibility and other server functions also use POST. */
+/** Only intercept the submitted draft. Leave preflight and unrelated server functions alone. */
 export async function withCommandRoute(
   page: Page,
   marker: string,
@@ -90,6 +90,14 @@ export async function creationPosts(stack: NativeWebStack, label: string) {
       return false;
     return (JSON.parse(request.body) as { labels?: { en?: string } }).labels?.en === label;
   });
+}
+
+export async function creationReadStatuses(stack: NativeWebStack, id: string) {
+  await stack.syncKernelRequests();
+  return stack
+    .kernelRequests()
+    .filter((request) => !request.fixtureRequest && request.method === 'GET' && request.url === `/v1/subjects/${id}`)
+    .map((request) => request.responseStatus);
 }
 
 export async function addCitationPart(group: Locator, label: string, value: string) {

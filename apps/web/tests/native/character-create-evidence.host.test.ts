@@ -4,6 +4,7 @@ import { chooseBrowserSelect } from '../support/browser-select.ts';
 import {
   addCitationPart,
   creationPosts,
+  creationReadStatuses,
   expectExactCreationRetry,
   loseCreationResponse,
 } from './catalogue-command-response.ts';
@@ -136,7 +137,7 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
   await retry.click();
   const created = page.locator('[data-slot="character-created"]');
   await playExpect(created).toBeVisible();
-  await playExpect(created).toContainText(/created/i);
+  await playExpect(created.getByRole('status')).toHaveText(m.character_created());
 
   const characterPosts = await creationPosts(fixture.stack, label);
   expect(characterPosts[0]?.responseStatus).toBe(422);
@@ -190,23 +191,17 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
     },
   ]);
 
-  const failedRead = fixture.stack
-    .kernelRequests()
-    .findLast(
-      (request) =>
-        request.method === 'GET' && request.failure?.status === 503 && request.url.startsWith('/v1/subjects/'),
-    );
-  expect(failedRead).toBeDefined();
-  const characterId = new URL(failedRead!.url, fixture.stack.kernelOrigin).pathname.slice('/v1/subjects/'.length);
   await created.locator('summary').click();
-  await playExpect(created.locator('code')).toHaveText(characterId);
-
+  const characterId = (await created.locator('code').innerText()).trim();
+  expect(characterId).toMatch(/^[0-9a-f-]{36}$/i);
+  await playExpect(created.getByText(m.catalogue_create_reader_unavailable())).toBeVisible();
   await created.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
   await playExpect(created.getByRole('link', { name: m.candidate_view_public() })).toHaveAttribute(
     'href',
     new RegExp(`^/en/subjects/${characterId}(/|$)`),
   );
   expect(await creationPosts(fixture.stack, label)).toHaveLength(3);
+  expect(await creationReadStatuses(fixture.stack, characterId)).toEqual([200, 503, 200]);
   const createdRead = await readCreated(characterId);
   expect(createdRead.type).toBe('wd:Q95074');
   expect(createdRead.labels.ja).toBe('旅人');

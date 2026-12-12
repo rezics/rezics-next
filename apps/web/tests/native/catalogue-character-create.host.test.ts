@@ -3,6 +3,7 @@ import { m } from '../../src/paraglide/messages.js';
 import type { Page } from 'playwright';
 import {
   creationPosts,
+  creationReadStatuses,
   expectExactCreationRetry,
   failNextCreationCheck,
   loseCreationResponse,
@@ -129,10 +130,7 @@ test('eligible Character create from a work context retries unknown delivery and
   await open.waitFor();
   expect(await open.getAttribute('href')).toContain(`/subjects/${createdId}/`);
   expect(await creationPosts(stack, label)).toHaveLength(2);
-  const reads = stack.kernelRequests().filter(
-    (request) => !request.fixtureRequest && request.method === 'GET' && request.url === `/v1/subjects/${createdId}`,
-  );
-  expect(reads.map((request) => request.responseStatus)).toEqual([200, 503, 200]);
+  expect(await creationReadStatuses(stack, createdId)).toEqual([200, 503, 200]);
   const native = await json<{ subject: { id: string; type: string } }>(
     await stack.kernel(`/v1/subjects/${createdId}`),
     'read created Character',

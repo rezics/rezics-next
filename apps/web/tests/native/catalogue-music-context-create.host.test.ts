@@ -4,6 +4,7 @@ import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
 import {
   creationPosts,
+  creationReadStatuses,
   expectExactCreationRetry,
   failNextCreationCheck,
   loseCreationResponse,
@@ -202,6 +203,7 @@ test('unknown delivery retries the same bytes and key; a known acknowledgment re
   const recoveredId = (await outcome.locator('code').innerText()).trim();
   expect(recoveredId).toMatch(/^[0-9a-f-]{36}$/i);
   expect(await creationPosts(stack, recoveredLabel)).toHaveLength(1);
+  expect(await creationReadStatuses(stack, recoveredId)).toEqual([503]);
   await outcome.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes(`/subjects/${recoveredId}`));
   expect(await creationPosts(stack, recoveredLabel)).toHaveLength(1);

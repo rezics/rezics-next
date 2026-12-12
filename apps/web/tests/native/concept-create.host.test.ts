@@ -6,6 +6,7 @@ import { candidateContext } from '../../src/subject/candidates.ts';
 import { subjectHref } from '../../src/subject/subject-href.ts';
 import {
   creationPosts,
+  creationReadStatuses,
   expectExactCreationRetry,
   failNextCreationCheck,
   loseCreationResponse,
@@ -85,11 +86,12 @@ test('eligible Concept create retries unknown delivery with the same key and rec
   await confirmIdentity(page, recoveredLabel);
   await stack.injectCreatedSubjectReadFailureOnce({ status: 503, body: '{"title":"Reader temporarily unavailable"}' });
   await confirmCreate(page);
-  const outcome = page.locator('section[role="status"]');
-  await outcome.waitFor({ state: 'visible' });
+  const outcome = page.getByRole('status').filter({ hasText: m.catalogue_create_created() });
+  await outcome.getByText(m.catalogue_create_reader_unavailable()).waitFor();
   const recoveredId = (await outcome.locator('code').innerText()).trim();
   expect(recoveredId).toMatch(/^[0-9a-f-]{36}$/i);
   expect(await creationPosts(stack, recoveredLabel)).toHaveLength(1);
+  expect(await creationReadStatuses(stack, recoveredId)).toEqual([503]);
   await outcome.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes(`/subjects/${recoveredId}`));
   expect(await creationPosts(stack, recoveredLabel)).toHaveLength(1);
@@ -227,12 +229,13 @@ test('an acknowledged detour resumes by UUID and returns a fresh suggestion with
     body: '{"title":"Reader temporarily unavailable"}',
   });
   await confirmCreate(page);
-  const result = page.locator('section[role="status"]');
-  await result.waitFor({ state: 'visible' });
+  const result = page.getByRole('status').filter({ hasText: m.catalogue_create_created() });
+  await result.getByText(m.catalogue_create_reader_unavailable()).waitFor();
   const createdId = (await result.locator('code').innerText()).trim();
   expect(createdId).toMatch(/^[0-9a-f-]{36}$/i);
   expect(await creationPosts(stack, label)).toHaveLength(1);
 
+  expect(await creationReadStatuses(stack, createdId)).toEqual([503]);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByText(createdId, { exact: true }).waitFor({ state: 'visible' });
   expect(await creationPosts(stack, label)).toHaveLength(1);
@@ -241,17 +244,14 @@ test('an acknowledged detour resumes by UUID and returns a fresh suggestion with
   await page.getByText(label, { exact: true }).waitFor({ state: 'visible' });
   await page.getByText('skos:Concept', { exact: true }).waitFor({ state: 'visible' });
   await page.getByText('schema:Thing', { exact: true }).waitFor({ state: 'visible' });
-  await page.getByRole('button', { name: 'Return to the classification draft', exact: true }).click();
+  expect(await creationReadStatuses(stack, createdId)).toEqual([503, 200]);
+  await page.getByRole('button', { name: m.classification_create_return_to_draft(), exact: true }).click();
   await page.waitForURL((url) => url.pathname === returnPath);
-  await page.getByRole('button', { name: 'Choose this concept', exact: true }).waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: m.classification_create_choose(), exact: true }).waitFor({ state: 'visible' });
   const attempts = await creationPosts(stack, label);
   expect(attempts).toHaveLength(1);
   const [createdPost] = attempts;
   expect(createdPost && (JSON.parse(createdPost.body!) as { type?: string }).type).toBe('skos:Concept');
-  const exactReads = stack
-    .kernelRequests()
-    .filter((request) => request.method === 'GET' && request.url === `/v1/subjects/${createdId}`);
-  expect(exactReads.length).toBeGreaterThanOrEqual(2);
   expect(
     stack.kernelRequests().some((request) => request.method === 'POST' && request.url === '/v1/viewerActions'),
   ).toBe(true);

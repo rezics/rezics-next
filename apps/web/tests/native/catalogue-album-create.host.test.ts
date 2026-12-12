@@ -3,6 +3,7 @@ import type { Page } from 'playwright';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
 import {
+  creationReadStatuses,
   expectExactCreationRetry,
   failNextCreationCheck,
   loseCreationResponse,
@@ -25,9 +26,9 @@ afterAll(async () => {
 }, 180_000);
 
 async function confirmAlbum(page: Page) {
-  await page.getByRole('button', { name: 'Review album', exact: true }).click();
+  await page.getByRole('button', { name: m.album_create_review(), exact: true }).click();
   await page.locator('[data-album-create-review]').waitFor({ state: 'visible' });
-  await page.getByRole('button', { name: 'Create album', exact: true }).click();
+  await page.getByRole('button', { name: m.album_create(), exact: true }).click();
 }
 
 async function createdAlbumId(page: Page) {
@@ -67,7 +68,7 @@ test('guest eligibility keeps album reading useful and does not create', async (
     .filter({ hasText: m.identity_intake_authority_guest() })
     .waitFor({ state: 'visible' });
   await page.getByRole('heading', { name: m.album_title() }).waitFor({ state: 'visible' });
-  expect(await page.getByRole('button', { name: 'Review album', exact: true }).isDisabled()).toBe(true);
+  expect(await page.getByRole('button', { name: m.album_create_review(), exact: true }).isDisabled()).toBe(true);
   expect(await subjectPosts()).toHaveLength(before.length);
   await page.close();
 }, 300_000);
@@ -107,7 +108,7 @@ test('eligible album create, revoked authority, unknown delivery, and exact-id r
       .waitFor({ state: 'visible' });
     const refusedLabel = `Refused album ${crypto.randomUUID()}`;
     await page.getByRole('textbox', { name: 'Name', exact: true }).fill(refusedLabel);
-    expect(await page.getByRole('button', { name: 'Review album', exact: true }).isDisabled()).toBe(true);
+    expect(await page.getByRole('button', { name: m.album_create_review(), exact: true }).isDisabled()).toBe(true);
     expect(await subjectPosts(refusedLabel)).toHaveLength(0);
   });
 
@@ -135,6 +136,7 @@ test('eligible album create, revoked authority, unknown delivery, and exact-id r
   await page.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
   await open.waitFor({ state: 'visible' });
   expect(await open.getAttribute('href')).toContain(`/subjects/${recoveredId}`);
+  expect(await creationReadStatuses(stack, recoveredId)).toEqual([503, 200]);
   expect(await subjectPosts(recoveredLabel)).toHaveLength(1);
 }, 900_000);
 

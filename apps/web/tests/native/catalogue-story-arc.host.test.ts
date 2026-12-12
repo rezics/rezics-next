@@ -5,6 +5,8 @@ import { subjectHref } from '../../src/subject/subject-href.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect, openBrowserSelect } from '../support/browser-select.ts';
 import {
+  creationPosts,
+  creationReadStatuses,
   expectExactCreationRetry,
   failNextCreationCheck,
   loseCreationResponse,
@@ -44,14 +46,6 @@ type RelationProposal = {
   source?: unknown;
   sourceRecords?: unknown;
 };
-
-function subjectPosts(label: string): NativeKernelRequest[] {
-  return fixture.stack.kernelRequests().filter((request) => {
-    if (request.fixtureRequest || request.method !== 'POST' || request.url !== '/v1/subjects' || !request.body)
-      return false;
-    return (JSON.parse(request.body) as CreatedInput).labels?.en === label;
-  });
-}
 
 function candidatePosts(id: string): NativeKernelRequest[] {
   return fixture.stack
@@ -99,11 +93,10 @@ test('creating a story arc keeps parent linking, read recovery, and selection as
   await create.click();
   await playExpect(page.getByRole('region', { name: 'Review this story arc' })).toBeVisible();
   await create.click();
-  await playExpect(page.getByRole('status').filter({ hasText: 'Subject created.' })).toBeVisible();
-  await playExpect(page.getByText(m.catalogue_create_reader_unavailable())).toBeVisible();
+  const outcome = page.getByRole('status').filter({ hasText: m.catalogue_create_created() });
+  await playExpect(outcome.getByText(m.catalogue_create_reader_unavailable())).toBeVisible();
 
-  await fixture.stack.syncKernelRequests();
-  const created = subjectPosts(arcLabel);
+  const created = await creationPosts(fixture.stack, arcLabel);
   expect(created).toHaveLength(1);
   expect(created[0]?.responseStatus).toBe(201);
   expect(created[0]?.authorization?.startsWith('Bearer ')).toBe(true);
@@ -113,14 +106,9 @@ test('creating a story arc keeps parent linking, read recovery, and selection as
   expect(body).not.toHaveProperty('statements');
   expect(body).not.toHaveProperty('source');
   expect(body).not.toHaveProperty('sourceRecords');
-  const failedRead = fixture.stack
-    .kernelRequests()
-    .find(
-      (request) =>
-        request.method === 'GET' && request.url.startsWith('/v1/subjects/') && request.failure?.status === 503,
-    );
-  expect(failedRead).toBeDefined();
-  const arcId = failedRead!.url.slice('/v1/subjects/'.length);
+  const arcId = (await outcome.locator('code').innerText()).trim();
+  expect(arcId).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(await creationReadStatuses(fixture.stack, arcId)).toEqual([503]);
   expect(await readPublicStatements(fixture.stack, fixture.parent.id, storyArcProperty)).toEqual([]);
   const arc = await fixture.stack.kernel(`/v1/subjects/${arcId}`);
   expect(arc.status).toBe(200);
@@ -129,7 +117,9 @@ test('creating a story arc keeps parent linking, read recovery, and selection as
   expect(arcRead.subject.statements?.[storyArcProperty]).toBeUndefined();
 
   await page.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
-  await playExpect(page.getByRole('link', { name: 'Connect and correct this arc' })).toBeVisible();
+  await playExpect(page.getByRole('link', { name: m.story_arc_continue() })).toBeVisible();
+  expect(await creationReadStatuses(fixture.stack, arcId)).toEqual([503, 200]);
+  expect(await creationPosts(fixture.stack, arcLabel)).toHaveLength(1);
   await waitForSuggestion(fixture.stack, { id: arcId, type: storyArcType, label: arcLabel });
   const editor = subjectHref({ id: arcId, label: arcLabel }, 'en');
   const editorOpened = await page.goto(`${fixture.stack.web}${editor.href}/story-arc?work=${fixture.parent.id}`, {
@@ -284,8 +274,7 @@ test('guest, unsigned grant, and unavailable observation keep work readable and 
   const bobLabel = `Unsigned story arc ${crypto.randomUUID()}`;
   await bobPage.getByRole('textbox', { name: 'Name', exact: true }).fill(bobLabel);
   expect(await bobPage.getByRole('button', { name: 'Create subject', exact: true }).isDisabled()).toBe(true);
-  await fixture.stack.syncKernelRequests();
-  expect(subjectPosts(bobLabel)).toHaveLength(0);
+  expect(await creationPosts(fixture.stack, bobLabel)).toHaveLength(0);
   await bobPage.close();
 
   const page = await fixture.alice.context.newPage();
@@ -332,8 +321,7 @@ test('revoked Story Arc eligibility refuses a stale review, then exact-key recov
       .getByRole('alert')
       .filter({ hasText: m.identity_intake_authority_refused_permission() })
       .waitFor({ state: 'visible' });
-    await fixture.stack.syncKernelRequests();
-    expect(subjectPosts(arcLabel)).toHaveLength(0);
+    expect(await creationPosts(fixture.stack, arcLabel)).toHaveLength(0);
   });
   await page.getByRole('button', { name: m.identity_intake_authority_retry(), exact: true }).click();
   await page
@@ -348,16 +336,15 @@ test('revoked Story Arc eligibility refuses a stale review, then exact-key recov
   });
   await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   const outcome = page.getByRole('status').filter({ hasText: m.catalogue_create_created() });
-  await playExpect(outcome).toBeVisible();
+  await playExpect(outcome.getByText(m.catalogue_create_reader_unavailable())).toBeVisible();
   const createdId = (await outcome.locator('code').innerText()).trim();
   expect(createdId).toMatch(/^[0-9a-f-]{36}$/i);
-  await fixture.stack.syncKernelRequests();
-  const created = subjectPosts(arcLabel);
+  const created = await creationPosts(fixture.stack, arcLabel);
   expectExactCreationRetry(created);
   await page.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
-  await playExpect(page.getByRole('link', { name: 'Connect and correct this arc' })).toBeVisible();
-  await fixture.stack.syncKernelRequests();
-  expect(subjectPosts(arcLabel).length).toBe(created.length);
+  await playExpect(page.getByRole('link', { name: m.story_arc_continue() })).toBeVisible();
+  expect(await creationPosts(fixture.stack, arcLabel)).toHaveLength(2);
+  expect(await creationReadStatuses(fixture.stack, createdId)).toEqual([200, 503, 200]);
   const native = await fixture.stack.kernel(`/v1/subjects/${createdId}`);
   expect(native.status).toBe(200);
   expect(((await native.json()) as { subject: { id: string; type: string } }).subject).toMatchObject({

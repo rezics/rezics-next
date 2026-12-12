@@ -7,6 +7,7 @@ import { chooseBrowserSelect, openBrowserSelect } from '../support/browser-selec
 import {
   changeCreationGrant,
   creationPosts,
+  creationReadStatuses,
   expectExactCreationRetry,
   failNextCreationCheck,
   failNextIdentitySearch,
@@ -228,6 +229,7 @@ test('Manga creation uses current parent authority, exact identity review and na
   await openVolume.waitFor({ state: 'visible' });
   expect(await openVolume.getAttribute('href')).toContain(`/subjects/${volumeId}`);
   expect(await creationPosts(stack, volumeLabel)).toHaveLength(1);
+  expect(await creationReadStatuses(stack, volumeId)).toEqual([503, 200]);
   const volume = await readCreated(volumeId);
   expect(volume.subject.type).toBe('schema:PublicationVolume');
   expect(volume.subject.labels.en).toBe(volumeLabel);
