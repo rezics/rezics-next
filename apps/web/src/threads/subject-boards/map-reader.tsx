@@ -13,11 +13,12 @@ import { CopyDiscussionLink } from '../copy-discussion-link';
 import { MapCanvas, MapSymbol, type MapViewport } from './map-canvas';
 import {
   initialMapView,
+  linkedMapView,
   mapChecks,
   markerHref,
-  markerTarget,
   searchMarkers,
   toggleKey,
+  visibleMarkers,
   type MapSource,
   type MapView,
 } from './map-reading';
@@ -41,9 +42,9 @@ function Explore({ map, source, immutable, editing }: Props) {
   useEffect(() => {
     if (!immutable || !source) return;
     const follow = () => {
-      const item = markerTarget(source, map, window.location.hash);
-      if (!item) return;
-      change({ ...initialMapView(map), selection: item.key });
+      const linked = linkedMapView(source, map, window.location.hash);
+      if (!linked) return;
+      change(linked);
       root.current?.scrollIntoView?.({ block: 'center' });
     };
     follow();
@@ -107,7 +108,7 @@ export function MapExplorer({
   const { layers, selection, query, hide, notesOnly } = view;
   const select = (key: string | null) => onChange({ ...view, selection: key });
   const reset = () => onChange(initialMapView(map));
-  const allowed = map.markers.filter((marker) => layers.has(marker.layer));
+  const allowed = visibleMarkers(map, layers);
   const {
     checked: visited,
     notes,

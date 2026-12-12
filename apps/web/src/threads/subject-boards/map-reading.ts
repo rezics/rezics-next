@@ -44,6 +44,10 @@ export function initialLayers(map: SubjectMap) {
   return new Set(map.layers.filter((layer) => !layer.spoiler).map((layer) => layer.key));
 }
 
+export function visibleMarkers(map: SubjectMap, layers: ReadonlySet<string>) {
+  return map.markers.filter((marker) => layers.has(marker.layer));
+}
+
 export function toggleKey(keys: ReadonlySet<string>, key: string) {
   const next = new Set(keys);
   if (next.has(key)) next.delete(key);
@@ -74,9 +78,11 @@ export function markerHref(source: MapSource, ordinal: number, locale: string) {
   return exactRevisionHref(source, locale) + '#' + hash.toString();
 }
 
-export function markerTarget(source: MapSource, map: SubjectMap, hash: string) {
+export function linkedMapView(source: MapSource, map: SubjectMap, hash: string): MapView | undefined {
   const params = new URLSearchParams(hash.slice(1));
   const ordinal = params.get('marker');
   if (params.get('map') !== source.occurrenceId || !ordinal || !/^[1-9][0-9]{0,2}$/.test(ordinal)) return;
-  return map.markers[Number(ordinal) - 1];
+  const item = map.markers[Number(ordinal) - 1];
+  if (!item) return;
+  return { ...initialMapView(map), selection: item.key };
 }
