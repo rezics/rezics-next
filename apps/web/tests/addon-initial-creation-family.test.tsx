@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { chooseSelect, selectOptions } from './support/select';
@@ -330,15 +331,12 @@ test('add-on initial creation preserves explicit bases, independent corrections,
       expect(window.document.activeElement).toBe(field);
       expect(form.contains(window.document.activeElement as unknown as Node)).toBe(true);
       expect(correction.textContent).not.toContain('/statements');
-      await act(async () =>
-        user.click(
-          within(within(form).getByRole('alert')).getByText(m.catalogue_creation_technical_details(), {
-            selector: 'summary',
-          }),
-        ),
+      const diagnostics = await openResourceDetails(
+        within(form).getByRole('alert'),
+        m.catalogue_creation_technical_details(),
       );
-      // Diagnostics retain the exact pointer in native details, independently of the human correction name.
-      expect(form.textContent).toContain('/statements/schema:inLanguage/0/value/content');
+      expect(diagnostics.textContent).toContain('/statements/schema:inLanguage/0/value/content');
+      await closeResourceDetails(diagnostics);
       await input(within(row).getByRole('textbox', { name: m.correction_value() }), 'ja');
       expect(rows(form)).toHaveLength(1);
     }

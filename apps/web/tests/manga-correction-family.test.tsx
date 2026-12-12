@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { selectValue, selectTrigger } from './support/select';
 import { PageVisitBinding } from '../src/subject/page-visit-binding';
 import { expect, mock, test } from 'bun:test';
@@ -325,15 +326,14 @@ test('Complete Manga correction groups and deliberate submission family retains 
       expect(button(mount, m.correction_reload()).disabled).toBe(false);
       const header = mount.querySelector('header')!;
       const identity = header.querySelector('h2')!;
-      const reference = [...header.querySelectorAll('summary')].find(
-        (node) => node.textContent === m.specialist_identity_reference(),
-      )!;
+      const reference = header.querySelector('[data-slot="resource-details"] button')!;
       expect(identity.compareDocumentPosition(reference) & 4).toBeTruthy();
-      expect(reference.closest('details')!.open).toBe(false);
-      expect([...reference.closest('details')!.querySelectorAll('code')].map((node) => node.textContent)).toEqual([
+      const details = await openResourceDetails(header, m.specialist_identity_reference());
+      expect([...details.querySelectorAll('code')].map((node) => node.textContent)).toEqual([
         mangaVolumeId,
         'schema:PublicationVolume',
       ]);
+      await closeResourceDetails(details);
       expect(mount.querySelector('a a, a button')).toBeNull();
     }
     expect(fixture.calls).toEqual(initialCalls);

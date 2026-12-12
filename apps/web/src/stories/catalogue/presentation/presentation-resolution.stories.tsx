@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import {
@@ -192,8 +193,9 @@ export const CurrentResolution: Story = {
     const canvas = within(canvasElement);
     const preview = within(canvas.getByRole('region', { name: m.presentation_preview_title() }));
     await expect(preview.getByRole('heading', { name: m.presentation_editor_preview_current() })).toBeVisible();
-    await userEvent.click(preview.getByText(m.presentation_editor_preview_details()));
-    await expect(preview.getByText(digest)).toBeVisible();
+    const details = await openResourceDetails(canvasElement, m.presentation_editor_preview_details());
+    await expect(details.getByText(digest)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(canvas.getByText(m.presentation_preview_document()));
     await expect(canvas.getByText(/"SubjectHeader"/)).toBeVisible();
   },
@@ -247,9 +249,7 @@ export const IndependentForms: Story = {
     await expect(second.queryByLabelText(m.presentation_preview_realm())).toBeNull();
     const secondAddress = second.getByLabelText(m.presentation_preview_route());
     const retainedAddress = (secondAddress as HTMLInputElement).value;
-    const realmDetails = first.getByText(m.presentation_editor_preview_details());
-    realmDetails.focus();
-    await userEvent.keyboard('{Enter}');
+    const realmDetails = await openResourceDetails(subjectPanel!, m.presentation_editor_preview_details());
     for (const panel of [subjectPanel!, routePanel!]) {
       for (const summary of panel.querySelectorAll('summary')) {
         await expect(summary.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
@@ -259,8 +259,9 @@ export const IndependentForms: Story = {
       }
       await expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1);
     }
-    const context = first.getByText(/Published Realm with a long readable title/);
+    const context = realmDetails.getByText(/Published Realm with a long readable title/);
     await expect(context.scrollWidth).toBeLessThanOrEqual(context.clientWidth + 1);
+    await userEvent.keyboard('{Escape}');
     await selectSharedOption(first.getByLabelText(m.presentation_preview_target()), m.presentation_preview_route());
     await userEvent.type(first.getByLabelText(m.presentation_preview_route()), '/');
     await userEvent.click(first.getByRole('button', { name: m.presentation_preview_inspect() }));
@@ -269,10 +270,8 @@ export const IndependentForms: Story = {
     await expect(first.queryByRole('heading', { name: m.presentation_editor_preview_current() })).toBeNull();
     await expect(second.getByRole('heading', { name: m.presentation_editor_preview_current() })).toBeVisible();
     await expect(secondAddress).toHaveValue(retainedAddress);
-    const details = second.getByText(m.presentation_editor_preview_details());
-    details.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(second.getByText(comparisonDigest)).toBeVisible();
+    const details = await openResourceDetails(routePanel!, m.presentation_editor_preview_details());
+    await expect(details.getByText(comparisonDigest)).toBeVisible();
   },
 };
 export const IndependentFormsTraditionalChinese: Story = {

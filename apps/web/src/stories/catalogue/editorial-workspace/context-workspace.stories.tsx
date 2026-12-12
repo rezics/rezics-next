@@ -1,7 +1,8 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useLocation } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { ContextCreateView, ContextDetailView, ContextDirectoryView } from '../../../features/contexts/view';
 import { ContextSubjectReturn } from '../../../features/contexts/subject-return';
 import { EditorialContextWorkspace } from '../../../features/catalogue/editorial-context-view';
@@ -584,18 +585,16 @@ function ReaderExample({
 }
 async function readTechnicalDetails({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
-  const summary = (await canvas.findAllByText(m.ctx_reader_settings_details()))[0]!;
-  await expect(summary).toBeVisible();
-  const details = summary.closest('details')!;
-  await expect(details).not.toHaveAttribute('open');
-  await expect(within(details).getByText(longSettingsId)).not.toBeVisible();
-  summary.focus();
-  await expect(summary).toHaveFocus();
-  await userEvent.keyboard('{Enter}');
-  await expect(within(details).getByText(longSettingsId)).toBeVisible();
-  await expect(within(details).getByText(longRelease)).toBeVisible();
-  await userEvent.keyboard(' ');
-  await expect(details).not.toHaveAttribute('open');
+  const reference = canvasElement.querySelector<HTMLButtonElement>(
+    `[data-details-label="${m.ctx_reader_settings_details()}"] button`,
+  )!;
+  await expect(reference).toBeVisible();
+  await expect(canvas.queryByText(longSettingsId)).toBeNull();
+  const details = await openResourceDetails(canvasElement, m.ctx_reader_settings_details());
+  await expect(details.getByText(longSettingsId)).toBeVisible();
+  await expect(details.getByText(longRelease)).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(reference).toHaveFocus());
   await userEvent.tab();
   const rule = canvas.getAllByText(m.ctx_reader_rule_reference({ number: 1 }))[0]!;
   await expect(rule).toHaveFocus();

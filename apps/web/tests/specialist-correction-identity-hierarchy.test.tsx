@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, type ReactNode } from 'react';
@@ -170,19 +171,13 @@ test('Specialist corrections lead with human identity and retain exact optional 
         await render(node());
         await waitFor(() => canvas.getByRole('heading', { level: 2, name: title }));
         const heading = canvas.getByRole('heading', { level: 2, name: title });
-        const reference = canvas.getByText(m.specialist_identity_reference({}, o), { selector: 'summary' });
-        const details = reference.closest('details')!;
+        const reference = host.querySelector<HTMLButtonElement>(
+          `[data-details-label="${m.specialist_identity_reference({}, o)}"] button`,
+        )!;
         expect(host.querySelector('h1')!.compareDocumentPosition(heading) & 4).toBeTruthy();
         expect(heading.compareDocumentPosition(reference) & 4).toBeTruthy();
         expect(heading.closest('details')).toBeNull();
-        expect(details.open).toBe(false);
-        const code = [...details.querySelectorAll('code')];
-        expect(code.map((node) => node.textContent)).toEqual([id, type]);
-        expect(details.textContent).toContain(m.specialist_identity_subject_id({}, o));
-        expect(details.textContent).toContain(m.specialist_identity_type({}, o));
-        for (const node of code) {
-          expect(node.dir).toBe('ltr');
-        }
+        expect(reference.getAttribute('aria-expanded')).not.toBe('true');
         expect(canvas.getByText(typeName).closest('details')).toBeNull();
         const warnings = {
           game: m.game_profile_grain({}, o),
@@ -211,9 +206,7 @@ test('Specialist corrections lead with human identity and retain exact optional 
         const calls = () => JSON.stringify([game.calls, literary.calls, album.calls, manga.calls]);
         const before = calls();
         const mountsBefore = relationMounts;
-        // Native summary is a single, enabled keyboard stop, with no custom role or event adapter.
-        expect(reference.tagName).toBe('SUMMARY');
-        expect(reference.getAttribute('role')).toBeNull();
+        expect(reference.tagName).toBe('BUTTON');
         expect(reference.getAttribute('tabindex')).not.toBe('-1');
         reference.focus();
         expect(window.document.activeElement).toBe(reference);
@@ -223,14 +216,14 @@ test('Specialist corrections lead with human identity and retain exact optional 
         });
         expect(window.document.activeElement).toBe(reference);
         for (let i = 0; i < 3; i++) {
-          await act(async () => {
-            await user.click(reference);
-          });
-          expect(details.open).toBe(true);
-          await act(async () => {
-            await user.click(reference);
-          });
-          expect(details.open).toBe(false);
+          const details = await openResourceDetails(host, m.specialist_identity_reference({}, o));
+          const code = [...details.querySelectorAll('code')];
+          expect(code.map((node) => node.textContent)).toEqual([id, type]);
+          expect(details.textContent).toContain(m.specialist_identity_subject_id({}, o));
+          expect(details.textContent).toContain(m.specialist_identity_type({}, o));
+          for (const node of code) expect(node.dir).toBe('ltr');
+          await closeResourceDetails(details);
+          await waitFor(() => expect(window.document.activeElement).toBe(reference));
         }
         const names = canvas.getByText(m.specialist_identity_names({}, o), { selector: 'summary' });
         await act(async () => {
@@ -315,10 +308,10 @@ test('Specialist corrections lead with human identity and retain exact optional 
         const uncertainMessage = kind === 'game' ? m.correction_unavailable({}, o) : m.facts_uncertain({}, o);
         await waitFor(() => field.getByText(uncertainMessage));
         const uncertainty = field.getByText(uncertainMessage);
-        expect(details.contains(uncertainty)).toBe(false);
+        expect(uncertainty.closest('[role="dialog"]')).toBeNull();
         if (uncertainty.closest('details')) expect(uncertainty.closest('details')!.open).toBe(true);
         expect(input.value).toBe(changedValue);
-        expect(details.open).toBe(false);
+        expect(reference.getAttribute('aria-expanded')).not.toBe('true');
         expect(canvas.queryByText(m.correction_proposed({}, o))).toBeNull();
         const writesBeforeSignOut = [game.calls, literary.calls, album.calls, manga.calls]
           .flat()
@@ -348,7 +341,7 @@ test('Specialist corrections lead with human identity and retain exact optional 
         expect(host.innerHTML).not.toContain(description);
         expect(host.innerHTML).not.toContain(alias);
         expect(host.innerHTML).not.toContain(id);
-        expect(canvas.queryByText(m.specialist_identity_reference({}, o))).toBeNull();
+        expect(host.querySelector(`[data-details-label="${m.specialist_identity_reference({}, o)}"]`)).toBeNull();
       }
     }
   } finally {

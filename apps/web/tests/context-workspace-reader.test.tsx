@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 // Authored UNRUN: focused presentation regressions; native and browser proof remain with integration.
 import { afterAll, expect, test } from 'bun:test';
@@ -120,9 +121,10 @@ test('human settings and ordered inherit/suppress facts lead while exact referen
       text.indexOf(m.ctx_reader_rule({ number: 2 }, o)),
     );
     expect(text.indexOf(m.ctxw_inherit({}, o))).toBeLessThan(text.indexOf(m.ctxw_suppress({}, o)));
-    const settings = summary(panel.host, m.ctx_reader_settings_details({}, o));
-    const details = settings.closest('details')!;
-    expect(details.open).toBe(false);
+    const settings = panel.host.querySelector<HTMLButtonElement>('[data-slot="resource-details"] button')!;
+    settings.focus();
+    expect(window.document.activeElement).toBe(settings);
+    const details = await openResourceDetails(panel.host, m.ctx_reader_settings_details({}, o));
     expect([...details.querySelectorAll('dt')].map((node) => node.textContent)).toEqual([
       m.ctxw_setting({}, o),
       m.ctxw_release({}, o),
@@ -134,11 +136,7 @@ test('human settings and ordered inherit/suppress facts lead while exact referen
     for (const node of details.querySelectorAll('dd')) {
       expect(node.getAttribute('dir')).toBe('auto');
     }
-    settings.focus();
-    expect(window.document.activeElement).toBe(settings);
-    await act(async () => userEvent.click(settings));
-    expect(details.open).toBe(true);
-    await act(async () => userEvent.click(settings));
+    await closeResourceDetails(details);
     await act(async () => userEvent.tab());
     const firstRule = summary(panel.host, m.ctx_reader_rule_reference({ number: 1 }, o));
     expect(window.document.activeElement).toBe(firstRule);
@@ -185,13 +183,13 @@ test('many long supplied references preserve insertion order and independent dis
   );
   try {
     const [first, second] = [...panel.host.querySelectorAll('article')];
-    expect(first!.querySelectorAll('details')).toHaveLength(161);
-    const references = [...first!.querySelectorAll('details')].slice(1);
+    expect(first!.querySelectorAll('details')).toHaveLength(160);
+    const references = [...first!.querySelectorAll('details')];
     expect(references.map((node) => node.querySelector('dd')!.textContent)).toEqual(entries.map(([key]) => key));
     expect(first!.querySelectorAll('details[open]')).toHaveLength(0);
-    await act(async () => userEvent.click(summary(first!, m.ctx_reader_settings_details({}, o))));
+    await closeResourceDetails(await openResourceDetails(first!, m.ctx_reader_settings_details({}, o)));
     await act(async () => userEvent.click(summary(first!, m.ctx_reader_rule_reference({ number: 160 }, o))));
-    expect(first!.querySelectorAll('details[open]')).toHaveLength(2);
+    expect(first!.querySelectorAll('details[open]')).toHaveLength(1);
     expect(second!.querySelectorAll('details[open]')).toHaveLength(0);
     expect(reads).toBe(0);
     expect(supplied.data).toEqual(before);
@@ -263,7 +261,9 @@ test('every supplied unavailable/refusal and lifecycle state keeps decision fact
       await panel.render(<ContextDetailView key={`actions-${kind}`} {...supplied} />);
       expect(button(panel.host, m.ctxw_delete({}, o)).disabled).toBe(true);
       expect(visibleText(panel.host)).toContain(m.ctxw_actions_unavailable({}, o));
-      expect(visibleText(panel.host)).toContain(m.ctx_reader_settings_details({}, o));
+      expect(panel.host.querySelector('[data-slot="resource-details"]')?.getAttribute('data-details-label')).toBe(
+        m.ctx_reader_settings_details({}, o),
+      );
     }
     const noDeadline = props('deleted');
     ready(noDeadline.data).lifecycle!.purgeAfter = null;
@@ -488,12 +488,12 @@ test('localized settings disclose technical references separately from numbered 
       expect(text).toContain(m.ctx_reader_settings_selected({}, options));
       expect(text).not.toContain(settings.id);
       expect(text).not.toContain(settings.release);
-      const disclosure = summary(panel.host, m.ctx_reader_settings_details({}, options)).closest('details')!;
-      expect(disclosure.open).toBe(false);
+      const disclosure = await openResourceDetails(panel.host, m.ctx_reader_settings_details({}, options));
       expect([...disclosure.querySelectorAll('dd')].map((node) => node.textContent)).toEqual([
         settings.id,
         settings.release,
       ]);
+      await closeResourceDetails(disclosure);
       for (const number of [1, 2]) {
         expect(text).toContain(m.ctx_reader_rule({ number }, options));
         const rule = summary(panel.host, m.ctx_reader_rule_reference({ number }, options));

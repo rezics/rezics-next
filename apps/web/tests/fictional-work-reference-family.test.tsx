@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
@@ -159,24 +160,22 @@ test('Fictional work references share family parts and retain independent exact 
       expect(within(row).getAllByRole('link')).toHaveLength(1);
       expect(row.querySelector('form, input, select')).toBeNull();
       expect(host.querySelector('a a, a button, a input, a select, a form')).toBeNull();
-      const summary = row.querySelector<HTMLElement>('summary')!;
-      expect(summary.textContent).toBe(m.fictional_work_technical_details());
-      expect(row.querySelector('details')!.open).toBe(false);
-      const codes = [...row.querySelectorAll<HTMLElement>('code')];
+      const more = row.querySelector<HTMLElement>('[data-slot="resource-details"] button')!;
+      const readCount = fixture.calls.length;
+      primary.focus();
+      await act(async () => user.tab());
+      expect(window.document.activeElement).toBe(more);
+      const technical = await openResourceDetails(row, m.fictional_work_technical_details());
+      const codes = [...technical.querySelectorAll<HTMLElement>('code')];
       expect(codes.map((code) => code.textContent)).toEqual([fixture.work.id, fixture.work.publicRead.subject.type]);
       for (const code of codes) {
         expect(code.tabIndex).toBe(0);
         expect(code.closest('a')).toBeNull();
+        code.focus();
+        expect(window.document.activeElement).toBe(code);
       }
-      const readCount = fixture.calls.length;
-      primary.focus();
-      await act(async () => user.tab());
-      expect(window.document.activeElement).toBe(summary);
-      await act(async () => user.keyboard('{Enter}'));
-      await act(async () => user.tab());
-      expect(window.document.activeElement).toBe(codes[0]);
-      await act(async () => user.tab());
-      expect(window.document.activeElement).toBe(codes[1]);
+      await closeResourceDetails(technical);
+      await waitFor(() => expect(window.document.activeElement).toBe(more));
       await act(async () => user.tab());
       expect(window.document.activeElement).toBe(button(m.fictional_work_choose_another()));
       expect(fixture.calls.length).toBe(readCount);
@@ -206,7 +205,10 @@ test('Fictional work references share family parts and retain independent exact 
         await waitFor(() => expect(within(window.document.body).getAllByRole('option')).toHaveLength(1));
         await act(async () => user.keyboard('{ArrowDown}{Enter}'));
         const expectedId = useReplacement ? replacement.subject.id : fixture.work.id;
-        await waitFor(() => expect(reference()?.querySelector('code')?.textContent).toBe(expectedId));
+        await waitFor(() => expect(reference()).not.toBeNull());
+        const details = await openResourceDetails(reference(), m.fictional_work_technical_details());
+        expect(details.querySelector('code')?.textContent).toBe(expectedId);
+        await closeResourceDetails(details);
         expect(loads.at(-1)?.work).toBe(expectedId);
         expect(relationIds.at(-1)).toBe(expectedId);
         expect(host.querySelectorAll('[data-slot="fictional-work-reference"]')).toHaveLength(1);

@@ -1,3 +1,5 @@
+import { openPostPanel } from './support/post-inspection';
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
 import { selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
@@ -312,11 +314,10 @@ test('Creation corrections lead with current human fields, disclose exact failur
     expect(type.textContent).toContain(typeLabel);
     expect(type.textContent).not.toContain('schema:Movie');
     expect(type.getAttribute('aria-labelledby')).toBe('create-type-label');
-    const typeDetails = host.querySelector('code')!.closest('details')!;
-    expect(typeDetails.open).toBe(false);
-    expect(typeDetails.querySelector('summary')!.textContent).toBe(m.catalogue_creation_technical_details());
+    const typeDetails = await openResourceDetails(host, m.catalogue_creation_technical_details());
     expect(codes(typeDetails)).toEqual(['schema:Movie']);
     expect(typeDetails.querySelector('dt')!.textContent).toBe(m.catalogue_creation_type_id());
+    await closeResourceDetails(typeDetails);
     await submit();
     const alert = canvas.getByText(m.catalogue_create_invalid()).closest('[role="alert"]')!;
     const link = within(alert).getByRole('link', { name: m.catalogue_create_label() });
@@ -330,17 +331,13 @@ test('Creation corrections lead with current human fields, disclose exact failur
     });
     expect(window.document.activeElement).toBe(name);
     await waitFor(() => expect(window.location.hash).toBe('#create-label-0'));
-    const failureDetails = alert.querySelector('details')!;
-    expect(failureDetails.open).toBe(false);
+    const failureDetails = await openResourceDetails(alert, m.catalogue_creation_technical_details());
     expect(codes(failureDetails)).toEqual(['/labels/en', 'invalid_format']);
     expect(Array.from(failureDetails.querySelectorAll('dt'), (node) => node.textContent)).toEqual([
       m.catalogue_creation_pointer(),
       m.catalogue_creation_error_code(),
     ]);
-    await act(async () => {
-      await user.click(failureDetails.querySelector('summary')!);
-    });
-    expect(failureDetails.open).toBe(true);
+    await closeResourceDetails(failureDetails);
     expect(fixture.calls).toEqual([]);
 
     await mount(
@@ -367,7 +364,9 @@ test('Creation corrections lead with current human fields, disclose exact failur
     );
     expect(host.querySelector('#create-type')!.textContent).toContain(m.catalogue_creation_type_unlabelled());
     expect(host.querySelector('#create-type')!.textContent).not.toContain('schema:Movie');
-    expect(codes(host)).toEqual(['schema:Movie']);
+    const unnamed = await openResourceDetails(host, m.catalogue_creation_technical_details());
+    expect(codes(unnamed)).toEqual(['schema:Movie']);
+    await closeResourceDetails(unnamed);
 
     // Keep the exact Screen value target while its released heading and language refresh.
     const screen = screenProfileFixture();
@@ -403,8 +402,9 @@ test('Creation corrections lead with current human fields, disclose exact failur
     expect(field.contains(window.document.activeElement)).toBe(true);
     await waitFor(() => expect(decodeURIComponent(window.location.hash.slice(1))).toBe(field.id));
     expect(screen.creation.calls).toEqual([]);
-    expect(codes(screenAlert).some((value) => value?.startsWith('/statements/schema:duration/'))).toBe(true);
-    expect(Array.from(screenAlert.querySelectorAll('details')).every((details) => !details.open)).toBe(true);
+    const screenError = await openResourceDetails(screenAlert, m.catalogue_creation_technical_details());
+    expect(codes(screenError).some((value) => value?.startsWith('/statements/schema:duration/'))).toBe(true);
+    await closeResourceDetails(screenError);
     const updatedLabel = 'Current running time';
     current = { ...read, release: structuredClone(read.release) };
     current.release.properties['schema:duration']!.labels = { en: updatedLabel };
@@ -462,10 +462,13 @@ test('Creation corrections lead with current human fields, disclose exact failur
       expect(unknownAlert.textContent).toContain(m.catalogue_create_invalid({}, o));
       expect(within(unknownAlert).queryAllByRole('link')).toHaveLength(0);
       expect(within(unknownAlert).getAllByText(m.catalogue_creation_field_unknown({}, o))).toHaveLength(3);
-      expect(codes(unknownAlert)).toEqual(unknown.flatMap((error) => [error.pointer, error.code]));
-      expect(Array.from(unknownAlert.querySelectorAll('summary'), (node) => node.textContent)).toEqual(
-        unknown.map(() => m.catalogue_creation_technical_details({}, o)),
-      );
+      const menus = unknownAlert.querySelectorAll('[data-slot="resource-details"]');
+      expect(menus).toHaveLength(unknown.length);
+      for (const [index, menu] of [...menus].entries()) {
+        const diagnostics = await openPostPanel(menu, m.catalogue_creation_technical_details({}, o));
+        expect(codes(diagnostics)).toEqual([unknown[index]!.pointer, unknown[index]!.code]);
+        await closeResourceDetails(diagnostics);
+      }
       expect(formName.getAttribute('aria-invalid')).toBe('false');
       expect(formName.value).toBe('映画 — A film');
     }

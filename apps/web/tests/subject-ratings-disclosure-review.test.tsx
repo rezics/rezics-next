@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 // UNRUN under MINIMAL: mounted DOM/interaction regression, not browser or native evidence.
 import { afterAll, expect, mock, test } from 'bun:test';
@@ -133,13 +134,12 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
         m.subject_ratings_imported({ count: number(50), date }, options),
       ])
         expect(imported.textContent).toContain(text);
-      const rights = imported.querySelector('details')!;
-      expect(rights.open).toBe(false);
-      expect(rights.querySelector('summary')?.textContent).toBe(m.rating_source_details({}, options));
+      const rights = await openResourceDetails(imported, m.rating_source_details({}, options));
       expect(rights.textContent).toContain(m.rating_import_licence({ licence: data.statistics[0]!.licence! }, options));
       expect(rights.textContent).toContain(
         m.rating_import_attribution({ attribution: data.statistics[0]!.attribution! }, options),
       );
+      await closeResourceDetails(rights);
       const distribution = disclosure('rating-distribution', m.subject_ratings_distribution({}, options));
       expect(distribution.querySelectorAll('ol[aria-label] > li')).toHaveLength(21);
       expect(distribution.querySelector('ol')?.getAttribute('aria-label')).toBe(

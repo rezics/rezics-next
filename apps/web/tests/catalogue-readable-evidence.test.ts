@@ -1,3 +1,5 @@
+import { openPostPanel } from './support/post-inspection';
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import type { ReactNode } from 'react';
@@ -55,16 +57,7 @@ test('A contributor reads the selected value and composition evidence before tec
   };
   const precedes = (evidence: Element, details: Element) =>
     expect(evidence.compareDocumentPosition(details) & window.Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-  const detailsFor = (region: Element, bytes: string) => {
-    const details = [...region.querySelectorAll<HTMLDetailsElement>('details')].find((item) =>
-      item.textContent?.includes(bytes),
-    );
-    expect(details).toBeDefined();
-    expect(details!.open).toBe(false);
-    expect(details!.querySelector('summary')?.textContent).toBe(m.catalogue_technical_details());
-    expect(mainText(region)).not.toContain(bytes);
-    return details!;
-  };
+  const technicalMenu = (region: Element) => region.querySelector('[data-slot="resource-details"]')!;
   const render = async (id: string, page: ReactNode) => {
     await act(async () => root.render(h(ConnectedStory, { key: id, storyId: id }, page)));
   };
@@ -73,7 +66,7 @@ test('A contributor reads the selected value and composition evidence before tec
     const result = await value.transport();
     if (result.kind !== 'ready') throw new Error('Expected the current selected value');
     await render('pages-catalogue-why-this-value--selected', h(ValueExplanationPage, { result, locale: 'en' }));
-    const technical = detailsFor(container, value.selected.rezics.release);
+    expect(mainText(container)).not.toContain(value.selected.rezics.release);
     const selected = [...container.querySelectorAll('h2')].find(
       (heading) => heading.textContent === result.page.propertyLabel.text,
     )!;
@@ -85,7 +78,8 @@ test('A contributor reads the selected value and composition evidence before tec
       citations,
       [...container.querySelectorAll('h2')].find((heading) => heading.textContent === m.value_decision())!,
     );
-    precedes(citations, technical);
+    precedes(citations, technicalMenu(container));
+    const technical = await openResourceDetails(container, m.catalogue_technical_details());
     expect(mainText(container)).toContain('9780156012195');
     expect(mainText(container)).toContain('Édition originale');
     expect(container.querySelector('[lang="fr"]')?.textContent).toContain('Édition originale');
@@ -107,9 +101,8 @@ test('A contributor reads the selected value and composition evidence before tec
     ]);
     expect(container.textContent).not.toContain('UNSELECTED PRIVATE ALTERNATIVE');
     expect(container.textContent).not.toContain('PRIVATE SOURCE');
-    // A closed disclosure retains the exact bytes and can be opened without another request.
-    technical.open = true;
     expect(technical.textContent).toContain(value.selected.rezics.release);
+    await closeResourceDetails(technical);
     expect(value.calls.every((call) => call.method === 'GET')).toBe(true);
 
     const paged = valueExplanationFixture('paged');
@@ -177,16 +170,23 @@ test('A contributor reads the selected value and composition evidence before tec
     expect(mainText(row)).toContain('2');
     expect(mainText(row)).not.toContain('1');
     expect(mainText(container)).toContain(m.work_parts_count({ accuracy: m.work_parts_at_least(), count: 2 }));
-    const rowDetails = detailsFor(row, original.id);
+    expect(mainText(row)).not.toContain(original.id);
+    const rowDetails = await openResourceDetails(row, m.catalogue_technical_details());
+    expect(rowDetails.textContent).toContain(original.id);
     expect(rowDetails.textContent).toContain(workPartId);
     expect(rowDetails.textContent).toContain(parts.property);
     expect(JSON.parse(rowDetails.querySelector('pre')!.textContent!)).toEqual(original);
-    precedes(row.querySelector('a')!, rowDetails);
-    precedes(row.querySelector(`section[aria-label="${m.sources_citations()}"]`)!, rowDetails);
+    await closeResourceDetails(rowDetails);
+    precedes(row.querySelector('a')!, technicalMenu(row));
+    precedes(row.querySelector(`section[aria-label="${m.sources_citations()}"]`)!, technicalMenu(row));
     expect(row.querySelector<HTMLAnchorElement>('a[href="https://example.org/contents"]')).not.toBeNull();
+    const partMenus = container.querySelectorAll('[data-slot="resource-details"]');
+    const partDetails = await openPostPanel(partMenus[partMenus.length - 1]!, m.catalogue_technical_details());
     for (const bytes of [parts.id, parts.anchor.subject.type, parts.property, 'schema:position']) {
-      detailsFor(container, bytes);
+      expect(mainText(container)).not.toContain(bytes);
+      expect(partDetails.textContent).toContain(bytes);
     }
+    await closeResourceDetails(partDetails);
     expect(partCorrection(read.rows[0]!, read.stream)).toEqual({
       id: workPartId,
       statement: relationDraft(original),
@@ -362,10 +362,10 @@ test('Work Parts summary headings preserve supplied language, unresolved authori
     const correction = [...item.querySelectorAll<HTMLButtonElement>('button')].find(
       (button) => button.textContent === m.work_parts_correct(),
     )!;
-    const disclosure = item.querySelector('details')!;
-    const toggle = disclosure.querySelector('summary')!;
-    expect(disclosure.open).toBe(false);
+    const toggle = item.querySelector<HTMLButtonElement>('[data-slot="resource-details"] button')!;
+    const disclosure = await openResourceDetails(item, m.catalogue_technical_details());
     expect(JSON.parse(disclosure.querySelector('pre')!.textContent!)).toEqual(first.statement);
+    await closeResourceDetails(disclosure);
     expect(item.querySelector('a a, a button, a details')).toBeNull();
     for (const control of [primary, citation, correction, toggle]) {
       control.focus();
@@ -376,7 +376,7 @@ test('Work Parts summary headings preserve supplied language, unresolved authori
     expect([...container.querySelectorAll('button')].some((button) => button.textContent === m.relation_open())).toBe(
       true,
     );
-    expect(disclosure.open).toBe(false);
+    expect(toggle.getAttribute('aria-expanded')).not.toBe('true');
     expect(fixture.calls).toHaveLength(calls);
     expect(initial).toEqual(before);
 
@@ -387,7 +387,9 @@ test('Work Parts summary headings preserve supplied language, unresolved authori
     expect(
       [...unresolved.querySelectorAll('button')].some((button) => button.textContent === m.work_parts_correct()),
     ).toBe(true);
-    expect(JSON.parse(unresolved.querySelector('pre')!.textContent!)).toEqual(first.statement);
+    const unresolvedDetails = await openResourceDetails(unresolved, m.catalogue_technical_details());
+    expect(JSON.parse(unresolvedDetails.querySelector('pre')!.textContent!)).toEqual(first.statement);
+    await closeResourceDetails(unresolvedDetails);
 
     const { statement: _statement, ...withoutAssertion } = row;
     const missing = await render('semantic-parts-missing', [withoutAssertion]);
@@ -397,7 +399,7 @@ test('Work Parts summary headings preserve supplied language, unresolved authori
     expect(
       [...missing.querySelectorAll('button')].some((button) => button.textContent === m.work_parts_correct()),
     ).toBe(false);
-    expect(missing.querySelector('details')?.open).toBe(false);
+    expect(missing.querySelector('[data-slot="resource-details"] button')).not.toBeNull();
     expect(missing.querySelector('pre')).toBeNull();
     expect(fixture.calls).toHaveLength(calls);
   } finally {

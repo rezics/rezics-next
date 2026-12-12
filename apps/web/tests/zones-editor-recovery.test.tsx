@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './support/select';
 import { afterAll, expect, test } from 'bun:test';
@@ -194,10 +195,9 @@ test('Zone configuration validation identifies a readable field and reachable co
   await mounted(session, async (host) => {
     expect(document.activeElement?.id).toBe('zone-validation');
     expect(withoutDiagnostics(host)).not.toContain('/pages/1/route');
-    const technical = [...host.querySelectorAll('details')].find(
-      (item) => item.querySelector('summary')?.textContent === m.zone_recovery_details(),
-    )!;
-    expect(technical.open).toBe(false);
+    const technical = await openResourceDetails(host, m.zone_recovery_details());
+    expect(technical.textContent).toContain('/pages/1/route');
+    await closeResourceDetails(technical);
     await act(async () => correction(host, m.zone_recovery_route({ page: 2 })).click());
     expect(host.querySelector('#zone-page')?.textContent).toBe('subjects/guide');
     expect(document.activeElement?.id).toBe('zone-route');
@@ -263,9 +263,9 @@ test('Denied conflict unavailable and unknown failures keep their actual consequ
       host.innerHTML = renderToStaticMarkup(<EditorFailure failure={failure} context={context} locale={locale} />);
       expect(withoutDiagnostics(host)).toContain(expected);
       expect(withoutDiagnostics(host)).not.toContain(failure.code);
-      const details = host.querySelector('details')!;
-      expect(details.open).toBe(false);
-      expect(details.textContent).toContain(`${failure.status} · ${failure.code}`);
+      const details = host.querySelector('[data-slot="resource-details"]')!;
+      expect(details.getAttribute('data-details-label')).toBe(m.zone_recovery_details({}, options));
+      expect(details.querySelector('button')).not.toBeNull();
       if ('retryAfter' in failure)
         expect(withoutDiagnostics(host)).toContain(m.zone_editor_retry_after({ seconds: '17' }, options));
       if (context === 'preview') expect(withoutDiagnostics(host)).toContain(m.zone_recovery_preview({}, options));
@@ -285,7 +285,7 @@ test('Denied conflict unavailable and unknown failures keep their actual consequ
       m.zone_recovery_name({ language: new Intl.DisplayNames([locale], { type: 'language' }).of('en')! }, options),
     );
     expect(withoutDiagnostics(host)).not.toContain('private');
-    expect(host.querySelector('details')?.textContent).toContain('/configuration/private~1payload~0value');
+    expect(host.querySelector('[data-slot="resource-details"] button')).not.toBeNull();
   }
 });
 

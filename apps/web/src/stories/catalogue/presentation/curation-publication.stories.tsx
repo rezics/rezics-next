@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { createKernelClient } from '@rezics/client';
 import { PROFILE_FORMAT, profileDigest, type PresentationProfile } from '@rezics/composition';
@@ -150,8 +151,10 @@ async function retry(canvasElement: HTMLElement, name: string) {
 async function expectPublished(canvasElement: HTMLElement, head: number) {
   const canvas = within(canvasElement);
   await expect(await canvas.findByText(m.presentation_editor_published())).toBeVisible();
-  const receipt = within(canvas.getByRole('region', { name: m.presentation_editor_publication_details() }));
-  await userEvent.click(receipt.getByText(m.presentation_editor_publication_details()));
+  const receipt = await openResourceDetails(
+    canvas.getByRole('region', { name: m.presentation_editor_publication_details() }),
+    m.presentation_editor_publication_details(),
+  );
   await expect(
     await receipt.findByText(m.presentation_editor_version_reference({ head, digest: profileDigest(editedProfile) })),
   ).toBeVisible();
@@ -182,8 +185,10 @@ export const CurrentHeadConflict: Story = {
   play: async ({ canvasElement }) => {
     await editDraft(canvasElement);
     const canvas = await submit(canvasElement);
-    await userEvent.click(await canvas.findByText(m.presentation_editor_active_version_details()));
-    await canvas.findByText(m.curation_actual_head({ head: 9, digest: profileDigest(initialProfile) }));
+    await canvas.findByRole('button', { name: m.curation_reconcile() });
+    const details = await openResourceDetails(canvasElement, m.presentation_editor_active_version_details());
+    await details.findByText(m.curation_actual_head({ head: 9, digest: profileDigest(initialProfile) }));
+    await userEvent.keyboard('{Escape}');
     await expect(canvas.getByRole('combobox', { name: m.curation_template() })).toHaveTextContent(
       `${m.curation_route()}: /books`,
     );

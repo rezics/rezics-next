@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { pickText } from '@rezics/composition';
@@ -326,8 +327,8 @@ export const PagedTypeSelectionRetainsDraft: Story = {
     await expect(change).toHaveFocus();
     await expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() })).toHaveValue('Red bean paste');
     await expect(canvas.getByRole('button', { name: m.rw_catalogue_review() })).toBeEnabled();
-    await userEvent.click(canvas.getByText(m.catalogue_creation_technical_details()));
-    await expect(canvas.getByText('wd:Q2095')).toBeVisible();
+    const technical = await openResourceDetails(canvasElement, m.catalogue_creation_technical_details());
+    await expect(technical.getByText('wd:Q2095')).toBeVisible();
   },
 };
 export const Loading: Story = {
@@ -448,14 +449,11 @@ export const RejectedValuesRefreshTypes: Story = {
     expect(correction).not.toHaveTextContent('/labels/en');
     await userEvent.click(correction);
     expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() })).toHaveFocus();
-    const details = alert.querySelector('details')!;
-    expect(details.open).toBe(false);
-    await userEvent.click(within(details).getByText(m.catalogue_creation_technical_details()));
-    expect(details.open).toBe(true);
-    expect(within(details).getByText('/labels/en')).toBeVisible();
-    expect(within(details).getByText('invalid_format')).toBeVisible();
-    expect(within(details).getByText(m.catalogue_creation_pointer())).toBeVisible();
-    expect(within(details).getByText(m.catalogue_creation_error_code())).toBeVisible();
+    const details = await openResourceDetails(alert, m.catalogue_creation_technical_details());
+    expect(details.getByText('/labels/en')).toBeVisible();
+    expect(details.getByText('invalid_format')).toBeVisible();
+    expect(details.getByText(m.catalogue_creation_pointer())).toBeVisible();
+    expect(details.getByText(m.catalogue_creation_error_code())).toBeVisible();
   },
 };
 export const Conflict: Story = {

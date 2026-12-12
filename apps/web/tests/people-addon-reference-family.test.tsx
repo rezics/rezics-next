@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
@@ -118,12 +119,8 @@ test('People credit and Addon base references share installed parts without chan
       expect(link.querySelector('a, button, input, select, details')).toBeNull();
     }
   }
-  async function references(details: HTMLDetailsElement, values: string[]) {
-    expect(details.getAttribute('aria-label')).toContain(m.profile_work_reference_details());
-    const summary = details.querySelector('summary')!;
-    expect(summary.textContent).toBe(m.profile_work_reference_details());
-    await act(async () => user.click(summary));
-    expect(details.open).toBe(true);
+  async function references(root: Element, values: string[]) {
+    const details = await openResourceDetails(root, m.profile_work_reference_details());
     const codes = [...details.querySelectorAll('code')];
     expect(codes.map((code) => code.textContent)).toEqual(values);
     for (const code of codes) {
@@ -131,6 +128,7 @@ test('People credit and Addon base references share installed parts without chan
       code.focus();
       expect(window.document.activeElement).toBe(code);
     }
+    await closeResourceDetails(details);
   }
   try {
     const workTitle = `Shared 灯籠の歌 등불의노래 Chansons مرفأ ${'longunbrokentitle'.repeat(18)}`;
@@ -177,8 +175,8 @@ test('People credit and Addon base references share installed parts without chan
       await act(async () => user.keyboard('{Enter}'));
       expect(navigations.at(-1)).toBe(`${href}/relation-edit`);
       await act(async () => user.tab());
-      expect(window.document.activeElement).toBe(credit.querySelector('summary'));
-      await references(credit.querySelector('details')!, [peopleWorkId]);
+      expect(window.document.activeElement).toBe(credit.querySelector('[data-slot="resource-details"] button'));
+      await references(credit, [peopleWorkId]);
       expect(peopleLoads).toBe(1);
       expect(host.querySelectorAll('form')).toHaveLength(1);
 
@@ -505,15 +503,13 @@ test('People credit and Addon base references share installed parts without chan
       expect(publicLinks.map((link) => link.getAttribute('href'))).toContain(
         subjectHref({ id: addonProfileId, label: addonTitle }, 'en').href,
       );
-      const details = host.querySelector<HTMLDetailsElement>('details[aria-label]')!;
       expect(readingText()).not.toContain(addonType);
       expect(readingText()).toContain(addonSupplied.release.types[addonType]!.labels.en!);
-      await references(details, [addonType, addonProfileId, addonWorkId]);
+      await references(host, [addonType, addonProfileId, addonWorkId]);
       expect(host.querySelectorAll('form')).toHaveLength(1);
       expect(addonLoads).toBe(1);
       expect(searches).toBe(0);
       const form = host.querySelector('form')!;
-      await act(async () => user.click(details.querySelector('summary')!));
       expect(host.querySelector('form')).toBe(form);
       expect(addonLoads).toBe(1);
 

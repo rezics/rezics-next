@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
@@ -93,9 +94,8 @@ export const QualifiedRecordingCredit: Story = {
     await canvas.findByText('Mina Kato');
     await canvas.findByText('lead vocals');
     const inspection = canvasElement.querySelector<HTMLElement>('[data-slot="music-release-inspection"]')!;
-    const details = within(inspection).getByText(m.catalogue_technical_details(), { selector: 'summary' });
-    await userEvent.click(details);
-    await expect(within(inspection).getByText(m.music_release_pinned_release())).toBeVisible();
+    const details = await openResourceDetails(inspection, m.catalogue_technical_details());
+    await expect(details.getByText(m.music_release_pinned_release())).toBeVisible();
   },
 };
 export const PartialDate: Story = {};

@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -305,14 +306,9 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
     expect(h.reads).toEqual([]);
     expect(h.publishes).toEqual([]);
 
-    const resolver = [...h.panel(1).querySelectorAll('summary')].find(
-      (node) => node.textContent === m.presentation_editor_resolver_details(),
-    )!;
-    resolver.focus();
-    expect(h.window.document.activeElement).toBe(resolver);
-    await h.click(resolver);
-    expect(resolver.closest('details')!.open).toBe(true);
-    expect(resolver.closest('details')!.textContent).toContain(m.curation_fallback());
+    const resolver = await openResourceDetails(h.panel(1), m.presentation_editor_resolver_details());
+    expect(resolver.textContent).toContain(m.curation_fallback());
+    await closeResourceDetails(resolver);
     expect(h.panel(1).textContent).toContain(m.curation_unsaved());
     await h.click(h.button(1, m.curation_reload()));
     const dialog = h.window.document.querySelector('[role="alertdialog"]')!;
@@ -361,17 +357,12 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
     const recovery = [...h.panel(1).querySelectorAll('section')].find(
       (node) => node.getAttribute('aria-label') === m.curation_recovery(),
     )!;
-    const originalDetails = [...recovery.querySelectorAll('summary')].find(
-      (node) => node.textContent === m.presentation_editor_publication_details(),
-    )!;
-    originalDetails.focus();
-    expect(h.window.document.activeElement).toBe(originalDetails);
-    await h.click(originalDetails);
-    expect(originalDetails.closest('details')!.open).toBe(true);
-    await act(async () => h.user.tab());
-    const originalProfile = originalDetails.closest('details')!.querySelector('pre')!;
+    const originalDetails = await openResourceDetails(recovery, m.presentation_editor_publication_details());
+    const originalProfile = originalDetails.querySelector('pre')!;
+    originalProfile.focus();
     expect(h.window.document.activeElement).toBe(originalProfile);
     expect(JSON.parse(originalProfile.textContent!)).toEqual(h.publishes[1]!.input.profile);
+    await closeResourceDetails(originalDetails);
     expect(
       h.publishes.map(({ panel, reader: subject, input }) => ({ panel, subject, head: input.expectedHead })),
     ).toEqual([

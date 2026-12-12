@@ -117,6 +117,13 @@ async function visit(path: string): Promise<Page> {
   return page;
 }
 
+async function openSavedSettings(page: Page) {
+  await page.locator('[data-context-captured-settings] [data-slot="resource-details"] button').click();
+  const label = m.ctx_reader_settings_details();
+  await page.locator('[data-slot="menu-entry-label"]').and(page.getByText(label, { exact: true })).click();
+  return page.getByRole('dialog', { name: label, exact: true });
+}
+
 function isServerFn(url: string): boolean {
   const path = new URL(url).pathname;
   return path === '/_serverFn' || path.startsWith('/_serverFn/');
@@ -148,10 +155,10 @@ test('both Web creation callers capture a reviewed released policy and keep nati
   await personal.getByRole('button', { name: 'Create a Context' }).click();
   expect((await personalBff).status()).toBe(200);
   await ui(personal.getByText(m.ctxw_confirmed())).toBeVisible();
-  const captured = personal.locator('[data-context-captured-settings]');
-  await captured.getByText(m.ctx_reader_settings_details(), { exact: true }).click();
+  const captured = await openSavedSettings(personal);
   await ui(captured.getByText('suppress-readers', { exact: true })).toBeVisible();
   await ui(captured.getByText(first, { exact: true })).toBeVisible();
+  await personal.keyboard.press('Escape');
   const personalWrites = bffRequests(personalStart).filter(
     (request) => request.method === 'POST' && new URL(request.url, stack.kernelOrigin).pathname === '/v1/contexts',
   );
@@ -345,8 +352,8 @@ test('both Web creation callers capture a reviewed released policy and keep nati
   expect(racedRead.context.settings?.release).toBe(later);
   expect(racedRead.context.defaults).toEqual({ 'schema:url': 'suppress' });
   const saved = raced.locator('[data-context-captured-settings]');
-  await saved.getByText(m.ctx_reader_settings_details(), { exact: true }).click();
-  await ui(saved.getByText(later, { exact: true })).toBeVisible();
+  const savedSettings = await openSavedSettings(raced);
+  await ui(savedSettings.getByText(later, { exact: true })).toBeVisible();
   await ui(saved.getByText(m.ctxw_captured_mismatch())).toHaveCount(0);
   await raced.close();
 
