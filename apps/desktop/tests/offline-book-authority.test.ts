@@ -10,7 +10,7 @@ const cookieA: WebsiteCookie = { value: 'A'.repeat(43), expiresAt };
 const cookieANew: WebsiteCookie = { value: 'N'.repeat(43), expiresAt };
 const cookieB: WebsiteCookie = { value: 'B'.repeat(43), expiresAt };
 const tempRoot = resolve(import.meta.dirname, '../.temp');
-const unavailable = { state: 'unavailable' };
+const unavailable = { state: 'unavailable' } as const;
 
 async function withProfile(run: (file: string, profile: string) => Promise<void>) {
   mkdirSync(tempRoot, { recursive: true, mode: 0o700 });
