@@ -1,12 +1,23 @@
-import { ContentItemHeading } from '@rezics/ui/content-item';
+import { useId, useRef } from 'react';
+import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { pageText } from '../pages/shared';
 import { PartValue } from './statement-editor-view';
-import { type ReuseCapture, type ReuseRefusal, type ReuseSource } from './reference-reuse';
-import { ReferenceReusePanel } from './reference-reuse-view';
-import { FactsChangedReview, FactsResultBoard } from './subject-facts-review';
 import {
+  completeReferenceGroup,
+  reuseTargetLimit,
+  type ReuseCapture,
+  type ReuseRefusal,
+  type ReuseSource,
+} from './reference-reuse';
+import { ReferenceReusePanel } from './reference-reuse-view';
+import { FactsResultBoard } from './subject-facts-review';
+import { StatementSummary } from './statement-summary';
+import { classificationStatementInput } from './classification-create-return';
+import {
+  factChanged,
   factHolder,
   factLimit,
   includedChanges,
@@ -29,7 +40,31 @@ import {
 } from './character-classification-review';
 
 const wrap =
-  'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'h-auto min-h-9 max-w-full whitespace-normal max-md:min-h-11 pointer-coarse:min-h-11 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+
+/** The same display name can identify two different properties in one correction. */
+export function classificationFieldLabels(read: FactsCurrent, fields: string[], locale: string) {
+  const labels = new Map<string, string>();
+  const first = new Map<string, string>();
+  for (const property of fields) {
+    const text = pageText(read.release.properties[property]?.labels, locale).text.trim();
+    const prior = first.get(text);
+    if (!text) labels.set(property, property);
+    else if (prior) {
+      labels.set(prior, `${text} · ${prior}`);
+      labels.set(property, `${text} · ${property}`);
+    } else first.set(text, property);
+  }
+  return labels;
+}
+
+function targetKey({ value }: Pick<FactDraft['statement'], 'value'>) {
+  return value.type === 'value' && typeof value.content === 'string' && value.content ? (
+    <code dir="ltr" className="block break-all text-xs text-muted-foreground">
+      {value.content}
+    </code>
+  ) : null;
+}
 
 function reuseReasonText(reason: NonNullable<ReturnType<typeof classificationReuseReason>>, locale: string) {
   const o = { locale: locale as never };
@@ -56,10 +91,14 @@ export function ClassificationSelectedValues({
   property,
   read,
   locale,
+  except,
+  compare = false,
 }: {
   property: string;
   read: FactsCurrent;
   locale: string;
+  except?: string;
+  compare?: boolean;
 }) {
   const o = { locale: locale as never };
   const selected = read.public.subject.statements[property] ?? [];
@@ -67,12 +106,20 @@ export function ClassificationSelectedValues({
   return (
     <ol className="min-w-0 space-y-2" aria-label={m.facts_choose_value({}, o)}>
       {selected.map((statement, index) => {
+        if (statement.id === except) return null;
         const target = selectedClassificationTarget(statement, read.public.related, locale);
         return (
           <li key={statement.id} data-classification-selected={statement.id} className="min-w-0 space-y-1 text-sm">
             <p className="font-medium">{m.facts_selected_value({ number: index + 1 }, o)}</p>
             {target.state === 'hidden' ? (
               <p className="text-muted-foreground">{m.classification_selected_hidden({ id: target.id }, o)}</p>
+            ) : compare ? (
+              <StatementSummary
+                statement={{ ...classificationStatementInput(statement), rank: statement.rank }}
+                read={read}
+                locale={locale}
+                notice={targetKey(statement)}
+              />
             ) : (
               <>
                 <p>
@@ -92,52 +139,149 @@ export function ClassificationSelectedValues({
 export function ClassificationChangedSet({
   items,
   drafts,
+  labels,
   read,
   locale,
   stale,
   readFailed,
   retained,
   onJump,
+  reuseChoice,
 }: {
   items: ReturnType<typeof projectChangedSet>;
   drafts: FactDraft[];
+  labels: ReadonlyMap<string, string>;
   read: FactsCurrent;
   locale: string;
   stale: boolean;
   readFailed: boolean;
   retained: FactDraft[];
   onJump: (holder: string) => void;
+  reuseChoice?: (draft: FactDraft) => (() => void) | undefined;
 }) {
   const o = { locale: locale as never };
+  const prefix = useId();
   return (
-    <div className="min-w-0 space-y-4" data-classification-review>
-      <FactsChangedReview items={items} read={read} locale={locale} stale={stale} onJump={onJump} />
+    <section
+      data-classification-review
+      data-fact-review
+      tabIndex={-1}
+      aria-label={m.facts_review_title({}, o)}
+      className="min-w-0 scroll-mt-24 space-y-3 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      <ContentItemHeading level={2} className="text-lg font-semibold">
+        {m.facts_review_title({}, o)}
+      </ContentItemHeading>
+      <p className="text-sm text-muted-foreground">{m.facts_review_independent({}, o)}</p>
+      {stale && <p role="status">{m.facts_review_stale({}, o)}</p>}
       {readFailed && <p role="status">{m.classification_read_failed({}, o)}</p>}
-      {!!retained.length && <p className="text-sm text-muted-foreground">{m.classification_retained_locked({}, o)}</p>}
-      <ul className="min-w-0 space-y-2 text-sm">
-        {items.map((item) => {
+      {retained.some((draft) => draft.result?.ok) && (
+        <p className="text-sm text-muted-foreground">{m.classification_retained_locked({}, o)}</p>
+      )}
+      {!items.length && <p className="text-sm text-muted-foreground">{m.facts_review_none({}, o)}</p>}
+      <ol className="min-w-0 space-y-3">
+        {items.map((item, index) => {
           const draft = drafts.find((entry) => factHolder(entry) === item.holder);
-          const baseline = classificationBaselineKind(item, read, item.property);
-          const siblings = draft ? retainedClassificationSiblings(read, draft) : [];
+          const name = pageText(read.release.properties[item.property]?.labels, locale);
+          const openChoice = draft && reuseChoice?.(draft);
+          const heading = `${prefix}-field-${index}`;
+          const baseline = classificationBaselineKind(item, readFailed ? { ok: false } : read, item.property);
+          const selected = readFailed ? [] : (read.public.subject.statements[item.property] ?? []);
+          const source = selected.find((statement) => statement.id === item.source);
+          const current = source && classificationStatementInput(source);
+          const revised = !!current && !!draft && factChanged({ ...draft, statement: current });
+          const siblings = !readFailed && draft ? retainedClassificationSiblings(read, draft) : [];
           return (
-            <li key={item.holder} className="min-w-0 space-y-1">
-              <p>
-                {baseline === 'absent'
-                  ? m.classification_baseline_absent({}, o)
-                  : baseline === 'withdrawn'
-                    ? m.classification_baseline_withdrawn({}, o)
-                    : baseline === 'unread'
-                      ? m.classification_read_failed({}, o)
-                      : m.facts_review_current({}, o)}
-              </p>
-              {!!siblings.length && (
-                <p className="text-muted-foreground">{m.classification_siblings_retained({}, o)}</p>
-              )}
+            <li key={item.holder} data-classification-change={item.property}>
+              <ContentItemFrame as="div" className="min-w-0 space-y-3 border-t border-border py-4">
+                <ContentItemHeading level={3} id={heading} className="text-base font-semibold">
+                  <bdi lang={name.lang}>{labels.get(item.property) ?? (name.text || item.property)}</bdi>
+                </ContentItemHeading>
+                {baseline === 'absent' && <p className="text-sm">{m.classification_baseline_absent({}, o)}</p>}
+                {baseline === 'withdrawn' && <p className="text-sm">{m.classification_baseline_withdrawn({}, o)}</p>}
+                {(revised || baseline === 'withdrawn') && item.baseline && (
+                  <div className="space-y-1 text-sm">
+                    <p role="status">{m.rwclassfocus_changed({}, o)}</p>
+                    <NativeDisclosure label={m.rwclassfocus_start({}, o)}>
+                      <StatementSummary
+                        statement={item.baseline}
+                        read={read}
+                        locale={locale}
+                        notice={targetKey(item.baseline)}
+                      />
+                    </NativeDisclosure>
+                  </div>
+                )}
+                <div className={readFailed ? 'min-w-0' : 'grid min-w-0 gap-4 md:grid-cols-2 md:gap-6'}>
+                  {!readFailed && (
+                    <section className="min-w-0 space-y-2" aria-label={m.facts_review_current({}, o)}>
+                      <h4 className="text-sm font-semibold text-muted-foreground">{m.facts_review_current({}, o)}</h4>
+                      {source && current ? (
+                        <StatementSummary
+                          statement={{ ...current, rank: source.rank }}
+                          read={read}
+                          locale={locale}
+                          notice={targetKey(current)}
+                        />
+                      ) : (
+                        <ClassificationSelectedValues compare property={item.property} read={read} locale={locale} />
+                      )}
+                      {!source && !!siblings.length && (
+                        <p className="text-sm text-muted-foreground">{m.classification_siblings_retained({}, o)}</p>
+                      )}
+                      {source && !!siblings.length && (
+                        <NativeDisclosure label={m.classification_siblings_retained({}, o)}>
+                          <ClassificationSelectedValues
+                            property={item.property}
+                            read={read}
+                            locale={locale}
+                            except={source.id}
+                          />
+                        </NativeDisclosure>
+                      )}
+                    </section>
+                  )}
+                  <section
+                    className="min-w-0 space-y-2 border-s-2 border-primary ps-4"
+                    aria-label={m.facts_review_proposed({}, o)}
+                  >
+                    <h4 className="text-sm font-semibold">{m.facts_review_proposed({}, o)}</h4>
+                    <StatementSummary
+                      statement={item.statement}
+                      read={read}
+                      locale={locale}
+                      notice={targetKey(item.statement)}
+                    />
+                  </section>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={wrap}
+                    aria-describedby={heading}
+                    onClick={() => onJump(item.holder)}
+                  >
+                    {m.facts_review_open_field({}, o)}
+                  </Button>
+                  {openChoice && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className={wrap}
+                      aria-describedby={heading}
+                      onClick={openChoice}
+                    >
+                      {m.rwclassfocus_choice({}, o)}
+                    </Button>
+                  )}
+                </div>
+              </ContentItemFrame>
             </li>
           );
         })}
-      </ul>
-    </div>
+      </ol>
+    </section>
   );
 }
 
@@ -175,11 +319,13 @@ export function RemovedClassificationDiagnostics({
 
 export function ClassificationReviewWorkspace({
   drafts,
+  labels,
   proposalBlocked,
   read,
   locale,
   changedReview,
   busy,
+  reading,
   success,
   readFailed,
   reuse,
@@ -195,10 +341,12 @@ export function ClassificationReviewWorkspace({
   onReuseOpen,
 }: {
   drafts: FactDraft[];
+  labels: ReadonlyMap<string, string>;
   read: FactsCurrent;
   locale: string;
   changedReview: ChangedSetReview;
   busy: boolean;
+  reading: boolean;
   success: number;
   readFailed: boolean;
   proposalBlocked?: 'denied' | 'unavailable' | undefined;
@@ -222,6 +370,7 @@ export function ClassificationReviewWorkspace({
 }) {
   const o = { locale: locale as never };
   const changed = includedChanges(drafts);
+  const workspace = useRef<HTMLDivElement>(null);
   const items = projectChangedSet(classificationReviewableDrafts(drafts));
   const retained = classificationRetainedOutcomes(drafts, read);
   const admitted = new Set(
@@ -233,18 +382,45 @@ export function ClassificationReviewWorkspace({
     admitted,
     readFailed,
   });
+  function reuseChoice(draft: FactDraft) {
+    if (!reuse || busy) return;
+    const { source, selected } = reuse;
+    const origin = drafts.find((entry) => factHolder(entry) === source.holder);
+    const holder = factHolder(draft);
+    if (
+      !completeReferenceGroup(origin?.statement.references[source.groupIndex]) ||
+      (!selected.includes(holder) && selected.length >= reuseTargetLimit) ||
+      classificationReuseReason(draft, source.snapshot, read.release, source.holder, admitted.has(draft.property))
+    )
+      return;
+    return () => {
+      const panel = workspace.current?.querySelector<HTMLElement>('[data-fact-reuse]');
+      const title = panel?.getAttribute('aria-labelledby');
+      if (!panel || !title) return;
+      // ReferenceReusePanel keys its checkbox by the panel title and the stable draft holder.
+      const label = `${title}-target-${holder}-property`;
+      const choice = [...panel.querySelectorAll<HTMLElement>('[role="checkbox"]')].find(
+        (node) => node.id === `${title}-${holder}` || node.getAttribute('aria-labelledby')?.split(' ').includes(label),
+      );
+      if (!choice?.isConnected || choice.matches(':disabled, [aria-disabled="true"], [data-disabled]')) return;
+      choice.focus();
+      choice.scrollIntoView?.({ block: 'center' });
+    };
+  }
   return (
-    <div className="min-w-0 space-y-4">
+    <div ref={workspace} className="min-w-0 space-y-4">
       {changedReview.status !== 'closed' && (
         <ClassificationChangedSet
           items={items}
           drafts={drafts}
+          labels={labels}
           read={read}
           locale={locale}
           stale={changedReview.status === 'stale'}
           readFailed={readFailed}
           retained={retained}
           onJump={onJump}
+          reuseChoice={reuseChoice}
         />
       )}
       <FactsResultBoard drafts={drafts} read={read} locale={locale} />
@@ -261,7 +437,7 @@ export function ClassificationReviewWorkspace({
             {proposalBlocked === 'denied' ? m.correction_denied({}, o) : m.correction_actions_unavailable({}, o)}
           </p>
         )}
-        {busy && <p role="status">{m.correction_saving({}, o)}</p>}
+        {busy && <p role="status">{reading ? m.candidate_loading({}, o) : m.correction_saving({}, o)}</p>}
         <div className="flex min-w-0 flex-wrap gap-2">
           <Button
             type="button"
@@ -289,6 +465,7 @@ export function ClassificationReviewWorkspace({
         <ClassificationReuse
           source={reuse.source}
           drafts={drafts}
+          labels={labels}
           selected={reuse.selected}
           read={read}
           locale={locale}
@@ -309,6 +486,7 @@ export function ClassificationReviewWorkspace({
 function ClassificationReuse({
   source,
   drafts,
+  labels,
   selected,
   read,
   locale,
@@ -323,6 +501,7 @@ function ClassificationReuse({
 }: {
   source: ReuseSource;
   drafts: FactDraft[];
+  labels: ReadonlyMap<string, string>;
   selected: readonly string[];
   read: FactsCurrent;
   locale: string;
@@ -338,11 +517,24 @@ function ClassificationReuse({
   const o = { locale: locale as never };
   const origin = drafts.find((draft) => factHolder(draft) === source.holder);
   const group = origin?.statement.references[source.groupIndex] ?? source.snapshot;
+  // Only the local presentation receives disambiguated labels. Keep the source release and draft bodies intact.
+  const properties = labels.size ? { ...read.release.properties } : read.release.properties;
+  for (const [property, text] of labels) {
+    const definition = properties[property];
+    if (!definition) continue;
+    properties[property] = { ...definition, labels: { ...definition.labels, [locale]: text } };
+  }
   const admitted = (property: string) =>
     !!read.release.types[read.public.subject.type]?.properties.includes(property) &&
     read.release.properties[property]?.relation?.group === 'classification';
   return (
-    <div className="min-w-0 space-y-3">
+    <div
+      data-classification-reuse
+      tabIndex={-1}
+      role="group"
+      aria-label={m.facts_reuse_title({}, o)}
+      className="min-w-0 scroll-mt-24 space-y-3 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
+    >
       <ul className="min-w-0 space-y-1 text-sm">
         {drafts
           .filter((draft) => factHolder(draft) !== source.holder)
@@ -357,7 +549,8 @@ function ClassificationReuse({
             if (!reason || reason === 'self') return null;
             return (
               <li key={factHolder(draft)}>
-                {pageText(read.release.properties[draft.property]?.labels, locale).text || draft.property}:{' '}
+                {labels.get(draft.property) ??
+                  (pageText(read.release.properties[draft.property]?.labels, locale).text || draft.property)}{' '}
                 {reuseReasonText(reason, locale)}
               </li>
             );
@@ -367,7 +560,7 @@ function ClassificationReuse({
         source={source}
         drafts={drafts}
         selected={selected}
-        read={read}
+        read={{ public: read.public, release: { properties, types: read.release.types } }}
         locale={locale}
         capture={capture}
         applied={applied}
@@ -378,7 +571,6 @@ function ClassificationReuse({
         onRefresh={onRefresh}
         onOpen={onOpen}
       />
-      <p className="text-sm text-muted-foreground">{m.facts_reuse_intro({}, o)}</p>
     </div>
   );
 }
