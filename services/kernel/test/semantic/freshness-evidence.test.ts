@@ -253,12 +253,15 @@ for (const kind of ['links', 'relations'] as const) {
     const as = await actor('moderator');
     const observer = observeSql(pool);
     try {
+      // A two-second request reserves at most one second for this wait.
+      // Use the mounted test request budget so the real one-second proof
+      // expires before the query is released, inside the normal poll ceiling.
+      const deadline = Date.now() + TEST_REQUEST_DEADLINE_MS;
       const result = await held(
         observer,
         coverageSql,
         () =>
-          withRequestDeadline(Date.now() + DEFAULT_REQUEST_DEADLINE_MS, async () => {
-            const deadline = Date.now() + DEFAULT_REQUEST_DEADLINE_MS;
+          withRequestDeadline(deadline, async () => {
             const prepareAuthorization = () =>
               accessCheck(
                 access,
@@ -275,6 +278,7 @@ for (const kind of ['links', 'relations'] as const) {
                 property,
                 limit: 20,
                 release: bundledRelease,
+                deadline,
                 authorize: check,
                 prepareAuthorization,
                 seen: [holder.component],
@@ -609,12 +613,12 @@ test('a native relations retry cannot reuse a formerly allowed moderator audienc
   const as = await actor('moderator');
   const observer = observeSql(pool);
   try {
+    const deadline = Date.now() + TEST_REQUEST_DEADLINE_MS;
     const result = await held(
       observer,
       coverageSql,
       () =>
-        withRequestDeadline(Date.now() + DEFAULT_REQUEST_DEADLINE_MS, async () => {
-          const deadline = Date.now() + DEFAULT_REQUEST_DEADLINE_MS;
+        withRequestDeadline(deadline, async () => {
           const prepareAuthorization = () =>
             accessCheck(
               access,
@@ -631,6 +635,7 @@ test('a native relations retry cannot reuse a formerly allowed moderator audienc
               property,
               limit: 20,
               release: bundledRelease,
+              deadline,
               authorize: check,
               prepareAuthorization,
               seen: [holder.component],
@@ -643,7 +648,8 @@ test('a native relations retry cannot reuse a formerly allowed moderator audienc
       },
     );
     expect(result.relations).toHaveLength(0);
-    expect(result.count).toEqual({ value: 0, exact: true });
+    expect(result).not.toHaveProperty('count');
+    expect(result.next).toBeNull();
   } finally {
     await real.grant({ route: 0, id: GLOBAL_CONTEXT }, 'moderator', 'moderation:hide');
     await observer.close();

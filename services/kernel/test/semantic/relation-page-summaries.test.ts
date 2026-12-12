@@ -240,7 +240,15 @@ beforeAll(async () => {
     });
     pageSources.push(source.id);
   }
-  await catchUp([book.id, instance.id, unreadableBook.id, unreadableInstance.id, unreadableForward.id, ...pageSources]);
+  await catchUp([
+    book.id,
+    instance.id,
+    unreadableBook.id,
+    unreadableInstance.id,
+    unreadableForward.id,
+    ...pageSources,
+    pageTarget.id,
+  ]);
   for (const id of [book.id, instance.id, unreadableForward.id])
     await access.grant({ route: routeOf(id)!, id }, 'reader', 'subject:read');
 
