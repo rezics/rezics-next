@@ -39,6 +39,7 @@ async function waitForSubmission(
   offset: number,
   stage: (operation: string) => void,
   method: 'POST' | 'PUT' = 'POST',
+  expectedStatus = method === 'POST' ? 201 : 204,
 ) {
   const operation = method.toLowerCase();
   const deadline = performance.now() + 30_000;
@@ -59,8 +60,7 @@ async function waitForSubmission(
       observedWrite ||= write !== undefined;
       if (write?.responseStatus !== undefined) {
         stage(`native-${operation}-http-${write.responseStatus}`);
-        if (write.responseStatus !== (method === 'POST' ? 201 : 204))
-          throw new Error('Kernel did not accept the command');
+        if (write.responseStatus !== expectedStatus) throw new Error('Kernel did not accept the command');
         return;
       }
     }
@@ -269,20 +269,39 @@ export async function answerQuestionAndReturn({
 
   stage('B edits the selected Post without changing its Post ID');
   const originalRow = replyRow(responder, reply.id);
-  await activate(originalRow.getByRole('button', { name: 'More actions', exact: true }));
+  const editStage = (phase: string) => stage(`edit-selected-${phase}`);
+  await activate(originalRow.getByRole('button', { name: 'More actions', exact: true }), (phase) =>
+    editStage(`open-actions-${phase}`),
+  );
   const editMenuItem = responder.getByRole('menuitem', { name: 'Edit', exact: true });
   const editSheetButton = responder
     .getByRole('dialog', { name: 'More actions', exact: true })
     .getByRole('button', { name: 'Edit', exact: true });
-  await activate(editMenuItem.or(editSheetButton));
-  await typeText(originalRow.locator('.ProseMirror[contenteditable="true"]'), edited);
-  await activate(originalRow.getByRole('button', { name: 'Save changes', exact: true }));
+  const editAction = editMenuItem.or(editSheetButton);
+  await activate(editAction, (phase) => editStage(`choose-edit-${phase}`));
+  editStage('dismiss-actions');
+  await expect(editAction).toBeHidden();
+  const editBody = originalRow.locator('.thread-post-editor .ProseMirror[contenteditable="true"]');
+  await typeText(editBody, edited, editStage);
+  editStage('check-text');
+  await expect(editBody).toHaveText(edited);
+  const beforeEdit = (await stack.sampleKernelRequests()).length;
+  await activate(originalRow.getByRole('button', { name: 'Save changes', exact: true }), (phase) =>
+    editStage(`save-${phase}`),
+  );
+  editStage('await-revision');
+  await waitForSubmission(stack, `/v1/posts/${reply.id}/revisions`, beforeEdit, editStage, 'POST', 200);
+  editStage('render-revision');
   const renderedEdit = originalRow.locator('.post-reading-body').getByText(edited, { exact: true });
   const completeEdit = originalRow.getByRole('button', { name: 'Complete and return', exact: true });
   await renderedEdit.or(completeEdit).first().waitFor();
-  if (!(await renderedEdit.isVisible())) await activate(completeEdit);
+  if (!(await renderedEdit.isVisible())) {
+    await activate(completeEdit, (phase) => editStage(`return-${phase}`));
+  }
+  editStage('check-edited-post');
   await renderedEdit.waitFor();
-  const current = await readReply(edited);
+  editStage('read-edited-post');
+  const current = await readReply(edited, (status) => editStage(`read-http-${status}`));
   if (current.id !== reply.id || current.revisionId === reply.revisionId)
     throw new Error('The edit did not produce a new revision on the selected Post');
 

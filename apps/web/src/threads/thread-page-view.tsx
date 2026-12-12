@@ -1452,6 +1452,7 @@ export function ThreadReadingPost({
             ) : ownsPost ? (
               <ContentActions
                 key={lifetime.id}
+                closeOnNavigation
                 labels={labels}
                 onCopyLink={copyLink}
                 onDelete={deletePost}
