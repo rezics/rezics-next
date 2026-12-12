@@ -1951,6 +1951,52 @@ test('an external page success during the refresh response await prevents stale 
   }
 });
 
+test('a new window starts with its own personal target even when its width is unchanged', async () => {
+  const threadId = id(838);
+  const withReply = (reply: string) => {
+    const value = pageFor(threadId, { privateRead: true });
+    const row = {
+      ...value.posts.posts[0]!,
+      id: reply,
+      revisionId: reply === id(839) ? id(841) : id(842),
+      parentId: value.thread.firstPost.id,
+      mediaIds: [],
+      body: fromPlainText('Reply in current window', 'blocks'),
+    } as ThreadReadingPage['posts']['posts'][number];
+    value.posts.posts = [...value.posts.posts, row];
+    return value;
+  };
+  const page = await mountRoute({ threadId, cursor: 'first-cursor', mode: 'session', session: signedIn() });
+  const targets: unknown[][] = [];
+  const stop = page.client.getQueryCache().subscribe((event) => {
+    if (event.type !== 'added') return;
+    const key = event.query.queryKey;
+    if (key[0] === 'thread-personal' && key[1] === threadId && key[2] === 'next-cursor')
+      targets.push(key.slice(5));
+  });
+  try {
+    await page.settlePage(0, withReply(id(839)));
+    await page.settlePersonal(0, personalFor(threadId, id(41)));
+    const next = page.router.navigate({ href: `/threads/${threadId}/${slug}?cursor=next-cursor` });
+    page.setOperation(next);
+    await until(() => pageReads.length === 2, 'the second window');
+    expectPrivatePageHidden(page.host);
+    await page.settlePage(1, withReply(id(840)));
+    expect(targets.length).toBeGreaterThan(0);
+    for (const target of targets) expect(target).toEqual([id(41), id(840)]);
+    expect(personalReads).toHaveLength(2);
+    expect(personalReads[1]!.signal?.aborted).toBe(false);
+    await page.settlePersonal(1, personalFor(threadId, id(41)));
+    await page.rerender();
+    expect(personalReads).toHaveLength(2);
+    expect(page.host.querySelector('#post-' + id(839))).toBeNull();
+    expect(page.host.querySelector('#post-' + id(840))).not.toBeNull();
+  } finally {
+    stop();
+    await page.dispose();
+  }
+});
+
 test('cursor and locale changes retire the original mounted route before its old page can be reused', async () => {
   const threadId = id(150);
   const page = await mountRoute({ threadId, cursor: 'first-cursor', mode: 'session', session: signedIn() });
