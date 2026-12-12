@@ -68,9 +68,10 @@ function InstallationPicker({ games, choose }: { games: Instance[]; choose(id: s
 }
 
 export function CloudWorkspace({
-  accountId, api, instances, initialId, openGame, refresh,
+  accountId, api, instances, initialId, openGame, refresh, localOnly = false,
 }: {
   accountId: string;
+  localOnly?: boolean;
   api: DesktopApi;
   instances: Instance[];
   initialId: string | undefined;
@@ -88,6 +89,7 @@ export function CloudWorkspace({
       if (game) openGame(game);
     },
   };
+  if (localOnly) return <Sync {...props} localOnly />;
   const { Panel } = destinations.find((destination) => destination.id === page)!;
   const perGame = page !== 'sources' && page !== 'sync';
   return (

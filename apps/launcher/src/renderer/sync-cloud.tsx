@@ -89,7 +89,7 @@ function Send({ entry, disabled, send }: { entry: PendingChange; disabled: boole
   );
 }
 
-export function CloudPanel({ api, accountId, refresh }: CloudProps) {
+export function CloudPanel({ api, accountId, refresh, localOnly = false }: CloudProps & { localOnly?: boolean }) {
   const [preferences, showPreferences] = useState<PreferenceReview>();
   const [comparison, compare] = useState<ChangeReview>();
   const [changes, showChanges] = useState<CloudChanges>();
@@ -148,7 +148,7 @@ export function CloudPanel({ api, accountId, refresh }: CloudProps) {
         <div className="actions">
           <Button
             size="sm"
-            disabled={pending}
+            disabled={pending || localOnly}
             onClick={() => void run(async () => showPreferences(await api.reviewSyncPreferences('live')))}
           >
             Compare with cloud
@@ -285,7 +285,7 @@ export function CloudPanel({ api, accountId, refresh }: CloudProps) {
               <Button
                 size="sm"
                 variant="outline"
-                disabled={pending}
+                disabled={pending || localOnly}
                 onClick={() => void run(async () => compare(await api.syncCompare(entry.key)))}
               >
                 {entry.kind === 'journal' ? 'Compare including private notes' : 'Compare copies'}
@@ -363,7 +363,7 @@ export function CloudPanel({ api, accountId, refresh }: CloudProps) {
             <Button
               size="sm"
               variant="outline"
-              disabled={pending}
+              disabled={pending || localOnly}
               onClick={() =>
                 void run(async () => {
                   showChanges(await api.syncChanges());
@@ -398,7 +398,7 @@ export function CloudPanel({ api, accountId, refresh }: CloudProps) {
           <div className="actions">
             <Button
               size="sm"
-              disabled={pending}
+              disabled={pending || localOnly}
               variant="outline"
               onClick={() => void run(async () => showSnapshot(await api.reviewSyncData()))}
             >

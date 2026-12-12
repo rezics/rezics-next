@@ -28,6 +28,15 @@ export function DeviceDialog({
   const [name, setName] = useState('Gaming PC');
   const [remember, setRemember] = useState(false);
   const [scopes, setScopes] = useState<string[]>([...devicePermissions[0].scopes]);
+  const needs = [
+    ['subject:read', 'Read game Subjects', ['collection:read', 'footprint:read', 'footprint:write', 'library_entry:update', 'rating:vote', 'progress_session:create', 'progress_session:update']],
+    ['footprint:read', 'Read Footprints', ['footprint:write']],
+    ['app_data:read', 'Read Launcher data', ['app_data:write']],
+    ['private_file:read', 'Read private saves', ['private_file:write']],
+    ['library_entry:read', 'Read Library entries', ['library_entry:update']],
+    ['progress_session:list', 'Read Library shelves and progress', ['progress_session:create','progress_session:update']],
+  ] as const;
+  const missing = needs.filter(([scope, , actions]) => !scopes.includes(scope) && actions.some(action => scopes.includes(action)));
   const [waiting, setWaiting] = useState(false);
   const request = useRef<string | undefined>(undefined);
   const active = useRef(true);
@@ -206,13 +215,16 @@ export function DeviceDialog({
                 </label>
               ))}
             </fieldset>
+            {missing.length > 0 && (
+              <p role="status">Also select the permissions needed to review these changes: {missing.map(([, label]) => label).join(', ')}.</p>
+            )}
             <label className="flex items-center gap-2 border-t border-border pt-3">
               <Checkbox checked={remember} onCheckedChange={setRemember} />
               Remember this device in protected storage
             </label>
             <p className="muted">Access renews while in use. You can revoke it in REZICS Security.</p>
             <div className="flex flex-wrap gap-2">
-              <Button disabled={!online || action.pending || !name.trim() || !scopes.length} onClick={approve}>
+              <Button disabled={!online || action.pending || !name.trim() || !scopes.length || missing.length > 0} onClick={approve}>
                 Request sign-in code
               </Button>
               <Button

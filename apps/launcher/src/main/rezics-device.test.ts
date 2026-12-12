@@ -258,3 +258,19 @@ test('a locked vault or mismatched issuer cannot expose the account, send a cred
   await locked.handlers.signOutRezicsDevice(false);
   expect(existsSync(file)).toBe(false);
 });
+
+test('losing the network invalidates online work but retains the local queue until explicit disconnect', async () => {
+  const { device, approve, requests } = fixture();
+  await approve();
+  const firstSession = await device.authorize(scopes);
+  const count = requests.length;
+  await device.handlers.setRezicsConnected(false, true);
+  expect(firstSession.signal.aborted).toBe(true);
+  expect(device.currentAccount()?.accountId).toBe(first.account_id);
+  await expect(device.authorize(scopes)).rejects.toThrow();
+  expect(requests).toHaveLength(count);
+  const offline = device.currentAccount()!;
+  await device.handlers.setRezicsConnected(false);
+  expect(offline.signal.aborted).toBe(true);
+  expect(device.currentAccount()).toBeUndefined();
+});

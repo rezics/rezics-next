@@ -86,9 +86,9 @@ export function LauncherMode({
   useEffect(() => managed?.onRezicsDeviceChanged(read.reload), [managed, read.reload]);
   useEffect(() => {
     if (!managed || (online && mode !== 'device')) return;
-    void managed.setRezicsConnected(online).then(read.reload, read.reload);
+    void managed.setRezicsConnected(online, !online && mode === 'device').then(read.reload, read.reload);
   }, [managed, online, mode, read.reload]);
-  const accountId = mode === 'device' && online && read.data?.connected ? read.data.account?.id : undefined;
+  const accountId = mode === 'device' && (online ? read.data?.connected : read.data?.localOnly) ? read.data?.account?.id : undefined;
   const offline = mode === 'offline' || !online || (mode === 'device' && !accountId);
 
   function select(next: Mode, expire = false) {
@@ -163,7 +163,7 @@ export function LauncherMode({
             : mode === 'web'
               ? 'REZICS web'
               : accountId
-                ? 'REZICS device'
+                ? online ? 'REZICS device' : 'Device · Offline'
                 : 'Disconnected'}
       </div>
       {mode === 'device' && !dialog && (
@@ -175,7 +175,7 @@ export function LauncherMode({
         </>
       )}
       {expired && <p className="muted">Mock session expired.</p>}
-      {!online && mode !== 'offline' && <p className="muted">No connection. Using your local library.</p>}
+      {!online && mode !== 'offline' && <p className="muted">No connection. Using your local library.{accountId && ' Manage pending changes in Settings.'}</p>}
       {temporary && <p role="alert">Could not save this choice for next time.</p>}
       {device && (mode !== 'offline' || unavailable) && (
         <Button size="sm" variant="outline" onClick={() => setDialog(true)}>

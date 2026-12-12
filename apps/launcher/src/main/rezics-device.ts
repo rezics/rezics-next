@@ -71,6 +71,7 @@ export function createRezicsDevice(options: DeviceOptions, time?: Parameters<typ
   let account: Account | undefined;
   let approval: Approval | undefined;
   let enabled = false;
+  let localOnly = false;
   let blocked = false;
   let warning: string | undefined;
   let boundary = new AbortController();
@@ -81,6 +82,7 @@ export function createRezicsDevice(options: DeviceOptions, time?: Parameters<typ
 
   function disconnect() {
     enabled = false;
+    localOnly = false;
     boundary.abort();
     boundary = new AbortController();
     approval?.controller.abort();
@@ -191,6 +193,7 @@ export function createRezicsDevice(options: DeviceOptions, time?: Parameters<typ
       await load();
       return {
         connected: !!account && enabled,
+        ...(account && localOnly && { localOnly: true as const }),
         ...(account && {
           account: {
             id: account.grant.accountId,
@@ -204,13 +207,17 @@ export function createRezicsDevice(options: DeviceOptions, time?: Parameters<typ
         ...(blocked && { blocked: true }),
       };
     },
-    async setRezicsConnected(value: unknown) {
-      if (typeof value !== 'boolean') throw new Error('Choose an online or offline session.');
-      if (!value) return disconnect();
+    async setRezicsConnected(value: unknown, keepLocal: unknown = false) {
+      if (typeof value !== 'boolean' || typeof keepLocal !== 'boolean' || (value && keepLocal))
+        throw new Error('Choose an online or offline session.');
+      if (!value && !keepLocal) return disconnect();
+      if (enabled === value && localOnly === keepLocal) return;
+      disconnect();
       const current = boundary;
       await load();
-      if (current !== boundary || enabled || !account) return;
-      enabled = true;
+      if (current !== boundary || !account) return;
+      enabled = value;
+      localOnly = keepLocal;
       changed();
     },
     async signInRezicsDevice(requestId: unknown, input: unknown) {
@@ -306,7 +313,7 @@ export function createRezicsDevice(options: DeviceOptions, time?: Parameters<typ
     handlers,
     authorize,
     currentAccount() {
-      return enabled && account ? { accountId: account.grant.accountId, signal: boundary.signal } : undefined;
+      return (enabled || localOnly) && account ? { accountId: account.grant.accountId, signal: boundary.signal } : undefined;
     },
     subscribe(callback: () => void) {
       listeners.add(callback);

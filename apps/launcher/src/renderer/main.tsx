@@ -389,6 +389,18 @@ function Launcher({ account }: { account: ReactNode }) {
             <h1>Settings</h1>
             <div className="stack">
               <AppearanceSettings />
+              {offline && accountId && (
+                <CloudWorkspace
+                  key={accountId}
+                  localOnly
+                  accountId={accountId}
+                  api={api}
+                  instances={instances}
+                  initialId={undefined}
+                  openGame={openGame}
+                  refresh={reloadInstances}
+                />
+              )}
               <OverlayPreferencePanel api={api} />
               <div className="installed-options">
                 {bundledLibraryPanels.map(({ key, Component }) => (
@@ -492,7 +504,7 @@ function Launcher({ account }: { account: ReactNode }) {
             openInstance={created}
             openPanel={openPanel}
             openArchive={openArchive}
-            openCloud={accountId ? () => setView({ type: 'library', instanceId: game.id }) : undefined}
+            openCloud={!offline && accountId ? () => setView({ type: 'library', instanceId: game.id }) : undefined}
             openCatalogue={() => setView({ type: 'open-source', from: game })}
             preparation={preparations.get(game.id)}
             preparingMinecraft={activePreparations.length > 0}
