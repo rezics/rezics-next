@@ -12212,6 +12212,8 @@
   "rwcontextselect_status": "語境狀態",
   "rwcopyreceipt_loan_id": "借閱 ID",
   "rwcountback_membership": "追蹤人數與成員人數可能不同。",
+  "rwcountfix_id": "請輸入完整的 36 位 UUID，包含連字號。",
+  "rwcountfix_type": "請選擇你管理的資源類型。",
   "rwcountshelf_followers": "查看此收藏集的追蹤人數",
   "rwcreatorreply_changed": "已切換帳號。請從第一頁查看這個帳號發表的內容。",
   "rwcreatorreply_denied": "這個帳號目前無法在此查看回覆情況。",

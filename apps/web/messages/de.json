@@ -12212,6 +12212,8 @@
   "rwcontextselect_status": "Status des Kontexts",
   "rwcopyreceipt_loan_id": "Ausleih-ID",
   "rwcountback_membership": "Die Zahl der Follower kann von der Mitgliederzahl abweichen.",
+  "rwcountfix_id": "Gib die vollständige UUID mit allen 36 Zeichen einschließlich der Bindestriche ein.",
+  "rwcountfix_type": "Wähle den Typ der Ressource aus, die du verwaltest.",
   "rwcountshelf_followers": "Anzahl der Follower dieser Sammlung anzeigen",
   "rwcreatorreply_changed": "Du hast das Konto gewechselt. Öffne die erste Seite, um die Beiträge dieses Kontos zu sehen.",
   "rwcreatorreply_denied": "Mit diesem Konto kannst du die Antworten hier nicht einsehen.",

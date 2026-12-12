@@ -12212,6 +12212,8 @@
   "rwcontextselect_status": "语境状态",
   "rwcopyreceipt_loan_id": "借阅 ID",
   "rwcountback_membership": "关注人数与成员人数可能不同。",
+  "rwcountfix_id": "请输入完整的 36 位 UUID，包含连字符。",
+  "rwcountfix_type": "请选择你管理的资源类型。",
   "rwcountshelf_followers": "查看此收藏集的关注者人数",
   "rwcreatorreply_changed": "已切换账号。请从第一页查看这个账号发表的内容。",
   "rwcreatorreply_denied": "这个账号目前无法在此查看回复情况。",
