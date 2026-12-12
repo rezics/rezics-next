@@ -284,3 +284,55 @@ tables. Run `python3 opening/ledger.py CONTROL` for the archived intervals and
 `python3 publication/phases.py CONTROL` and `python3 publication/joint.py CONTROL` for the four writer arms in
 `CONTROL/role-32c29d0/artifacts`. These reductions write only aggregates beside
 the scripts.
+
+### Can later enrollment protect both ranked pages?
+
+Single A `mxkn7i3i-610ec304` observed four 20 s offers at 45 Detail, 9 Search
+and 6 Create per second on the same anchored source `32c29d0557f3a`. The two
+inside arms added passive timestamps at enrollment, dispatch, sealing, retention
+and final proof. Preserve the same native History checks, projection, 32 Normal
+permits, 40 data connections and full durability. The [issuer](models/seal_routes.csv)
+counts all 4,800 originals. A completed Search needs both pages and the linked
+Detail. The 100 ms column is a strict diagnostic, independent of capacity.
+
+| Arm | Correct first / 180 | Second and linked | In window | Within 100 ms | All Search p50 / p95 / p99 ms | Durable / 120 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Control | 122 | 51 | 51 | 0 | 452 / 1,284 / 1,617 | 98 |
+| Observed | 127 | 68 | 65 | 0 | 466 / 1,257 / 1,417 | 86 |
+| Observed reverse | 134 | 67 | 65 | 0 | 228 / 483 / 625 | 119 |
+| Control reverse | 140 | 77 | 76 | 0 | 224 / 659 / 729 | 117 |
+
+The all-attempt latency includes fast failures. Successful Search p50 values
+were 841, 1,046, 298 and 260 ms. The [controls](models/seal_controls.csv) paid 46,396 / 42,837 / 42,323 / 41,581
+SQL submissions for listener starts during the offer. The CPU samples cover
+19.77–19.95 seconds each. Both families covered all recorded births after drain.
+In the first arm some positions were pending at the drain observation. All four
+replays matched. Each listener exited normally. All four workloads failed their
+thresholds. The inside arms gained 17 and lost 10 completed searches against
+their adjacent controls, with large changes in query and lease costs. Do not
+infer a causal improvement from the probes.
+
+Observe the grant in [a,b] and the final continuation proof in [c,d] on the
+same monotonic clock. Their separation is in [c−b,d−a]. The last admitted member
+of a shared group joins before the server seals the roster at s. Credit the
+entire time before sealing for free and count only [c−s,d−s]. This is elapsed
+exposure. It does not prove a conflict or require a publication freeze.
+
+Of 360 measured openings, 261 reached the second page. Of these, 50 received
+503, 76 received 409 and 135 reached the linked Detail. Of 211 paired proof
+observations, 197 could be joined to a sealed roster, including 126 successes
+and 71 refusals. The [intervals](models/seal_spans.csv) count a continuation per
+reader, so two readers can share the same first-page work. The 14 unknown
+rosters remain unpriced. Of the 126 successes, 87 had at least 4 ms between the
+grant and sealing even using the lower bound. Yet the smallest lower bound after
+sealing among those 126 was **108.525 ms**. Even the short direct cases had
+medians of 576.341 and 142.368 ms for the lower bound. None could fit 24.356 ms,
+let alone 7.943 ms, under the continuous protection assumption. The actual
+sampled checks can succeed across intervening publication. Keep those independent
+checks. Do not add a roster delay or freeze the publisher to protect the whole
+interval. A different protocol has to price the much shorter instants during
+which exact membership and rank evidence are needed.
+
+The [reducer](models/seal_prices.py) requires the original observation and
+source digests. Run `python3 seal_prices.py CONTROL/commands-32c29d0-seal --out .`
+in the models directory on the original return.
