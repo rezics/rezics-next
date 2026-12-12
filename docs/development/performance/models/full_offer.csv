@@ -1,0 +1,5 @@
+arm,allIssued,searches,hanOffers,plannedNames,asciiNames,shortestName,longestName,durable,durableAscii,timelyBirths,copy0,copy1,exactFirst,firstUnderBudget,exactSecond,exactLinked,timelyLinked,overloaded,storedExecutions,storedRosterSeats,searchHttp,leaderStarts,maxProbeStarts,minHanLeaders,won200,minHanWon200,retries,retry200,missedRetain,twiceNoRetain,failedAfterRetainSQL,claimCalls,retainCalls,claimMs,retainMs,retryClaimMs,noRetainNormalMs,failedLeaderNormalMs
+factor-record/candidate,20000,3000,3000,2000,2000,19,21,31,31,28,31,31,413,0,209,160,136,2722,56,413,3429,76,18,58,57,56,6,4,2,2,17,82,74,1883.52,2847.75,331.19,785.72,21558.95
+summary-abba/control,20000,3000,3000,2000,2000,19,21,21,21,17,21,21,444,0,228,172,137,2754,57,444,3482,69,19,50,58,57,8,7,1,1,10,77,68,2031.66,2773.69,646.46,5403.2,11436.97
+summary-abba/control2,20000,3000,3000,2000,2000,19,21,25,25,22,25,25,386,0,188,145,122,2754,50,386,3441,69,49,20,51,50,6,2,3,2,15,75,66,1891.96,2654.7,464.94,375.14,16093.78
+mix/candidate,20000,3000,3000,2000,2000,19,21,33,33,29,33,33,484,0,211,166,143,2687,71,484,3490,80,5,75,72,71,9,7,2,2,6,89,78,1756.35,2447.41,549.4,1409.42,9786.12

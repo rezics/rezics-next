@@ -604,6 +604,30 @@ for each new search. A continuation needs the original score order, exact cursor
 and a current proof of membership, visibility and withdrawal for every relevant
 change. An unknown copy keeps the existing refusal.
 
+#### Can an unrelated new title explain the mixed-offer shortfall?
+
+On A `mxjnjfj8-d75cfc2e` and the two controls of `mxjlwgls-932d7d82`, all 60,000
+original actions were issued. The 9,000 planned named queries used Han characters.
+The 6,000 generated titles contained ASCII letters and digits. This difference alone
+proves neither what the deployed analyzer indexed nor the absence of an older eligible
+version. The [offer reducer](models/full_offer.py) charges the separate indexing probes
+to the listener and keeps them outside the user numerator.
+
+The [three controls](models/full_offer.csv) issued 214 leader requests with opening
+claims. Twenty repeated their claim. Six leaders never reached retention SQL and
+42 more failed after reaching it. With the observed eight-seat cap and admission held
+fixed, recovering every seat from the first six can add at most 48/60 = 0.80 first
+pages/s. Even recovering all 48 failed leaders gives at most 384/60 = 6.40 first
+pages/s. Neither bound promises a second page or a linked Detail. Successful
+requests can also benefit from shorter waits, and freeing permits can change who is
+admitted. Those effects require another measurement.
+
+The two claim and retention steps used 5.81 and 8.28 aggregate SQL seconds. The 48
+failed leaders occupied 49.09 Normal permit seconds. No immutable per-copy proof was
+recorded. Do not bypass an unknown copy or spend a run on a title heuristic. Prioritize
+the work paid on every page. The separate `mxjioohb-d6bbea69` row preserves the
+earlier mixed result and is excluded from these 60-second calculations.
+
 ### Sharing a verified population across name orders
 
 Consider a visitor looking for a Character before a new community exists. The proposed
