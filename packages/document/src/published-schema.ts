@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import * as Type from 'typebox/type';
 import type { TSchema } from 'typebox/type';
-import { choice, closed, wireRules } from './schema.ts';
+import { choice, closed, documentAttributes, wireRules } from './schema.ts';
 import { documentVersion, type DocumentProfile } from './types.ts';
 
 /** Manufacture recursive profile definitions only for consumers of the published schemas. */
@@ -20,7 +20,10 @@ function wireSchema(profile: DocumentProfile): TSchema {
       },
       closed,
     ),
-    [definition('Doc')]: Type.Object({ type: Type.Literal('doc'), content: array(rules.content.doc!) }, closed),
+    [definition('Doc')]: Type.Object(
+      { type: Type.Literal('doc'), attrs: Type.Optional(documentAttributes), content: array(rules.content.doc!) },
+      closed,
+    ),
   };
   for (const name of rules.names) {
     const shell = rules.shells[name]!;
@@ -62,7 +65,14 @@ export const CoreSnapshotSchema = Type.Cyclic(
       {
         version: Type.Literal(documentVersion),
         profile: choice(['text', 'blocks']),
-        doc: Type.Object({ type: Type.Literal('doc'), content: Type.Array(Type.Ref('CoreNode')) }, closed),
+        doc: Type.Object(
+          {
+            type: Type.Literal('doc'),
+            attrs: Type.Optional(documentAttributes),
+            content: Type.Array(Type.Ref('CoreNode')),
+          },
+          closed,
+        ),
       },
       closed,
     ),
