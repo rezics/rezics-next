@@ -407,7 +407,7 @@ export declare function sessionDiscoveryPagePlan(input: Input<typeof discoveryPa
         subjectId: string;
         versionSubjectId: string | null;
         libraryProfilePin: import("reylo").Json;
-        mode: "scalar_amount" | "cursor_position" | "completed_units";
+        mode: string;
         unit: string;
         total: string | null;
         amount: string | null;
@@ -415,7 +415,7 @@ export declare function sessionDiscoveryPagePlan(input: Input<typeof discoveryPa
         locator: string | null;
         position: string | null;
         completedUnitCount: number;
-        state: "active" | "completed" | "abandoned" | "retired";
+        state: string;
         revision: number;
         startedAt: string;
         completedAt: string | null;

@@ -204,7 +204,7 @@ export interface SubjectSource {
     /** Exact current identity and source position, without presentation or ranking data. */
     readAnchors?(ids: readonly string[], deadline?: number, bookPositions?: BookSourcePositions): Promise<ReadonlyMap<number, SubjectAnchorSnapshot>>;
     /** Close the retained Book candidates on the caller's native FINAL snapshot. */
-    readBookAnchorsOnSnapshot?(client: AccessClient, ids: readonly string[], deadline: number, bookPositions: BookSourcePositions): Promise<ReadonlyMap<number, SubjectAnchorSnapshot>>;
+    readBookAnchorsOnSnapshot?(client: AccessClient, ids: readonly string[], deadline: number, bookPositions: BookSourcePositions, subjectType?: 'schema:Book' | 'bf:Instance'): Promise<ReadonlyMap<number, SubjectAnchorSnapshot>>;
     /** Complete native text and language fallback for simple catalogue pages. Null requests the full Source. */
     readCandidateTerms?(ids: readonly string[], deadline?: number): Promise<ReadonlyMap<number, SubjectSnapshot> | null>;
     /** Current Book names, text, language and word count. Positive tags require separate live relation evidence. */

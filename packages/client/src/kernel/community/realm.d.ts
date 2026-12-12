@@ -1,5 +1,5 @@
 export { RealmInputError } from './contract/index.ts';
-export { readRealm, readRealmSettingsHead, realmReadEligibility, allowRealmRead, realmViewerActionResource, } from './realm-read.ts';
+export { readRealm, prepareRealmHeadRead, readRealmSettingsHead, realmReadEligibility, allowRealmRead, realmViewerActionResource, } from './realm-read.ts';
 import type { Pool } from 'pg';
 import type { Access, Actor } from '../request/access.ts';
 import { type RealmContinuity } from './realm-governance.ts';

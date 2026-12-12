@@ -16,6 +16,8 @@ export type AuthenticationConfig = {
     jwksUrl: string;
     /** Public JWKS transport only. No credential, token or private key is passed. */
     fetch?: FetchImplementation;
+    /** Private same-issuer transport for non-redeemable device status proofs. */
+    deviceStatusFetch?: (request: Request) => Promise<Response>;
 };
 type Identity = IdentityExpiry & {
     account: Account;

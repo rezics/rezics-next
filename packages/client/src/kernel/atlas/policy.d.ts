@@ -1,0 +1,61 @@
+import type { Pool } from 'pg';
+import { type AtlasCard, type AtlasDraft, type AtlasVisibility } from '@rezics/document/atlas';
+import { type AuthoritativeTime } from '../command/command.ts';
+import { ProblemError } from '../http/problem-error.ts';
+import { type Access, type AccessClient, type AccessRealmRoleReader, type Actor } from '../request/access.ts';
+import type { KeyRing } from '../tokens/seal.ts';
+export type Config = {
+    pool: Pool;
+    clock: () => Date;
+    tokens: KeyRing;
+    access: () => Access;
+    roles: AccessRealmRoleReader;
+    requireSubjects(actor: Actor, ids: string[], deadline: number): Promise<void>;
+};
+export type Head = {
+    route: number;
+    id: string;
+    owner_id: string;
+    realm_id: string | null;
+    version: number;
+    latest: number;
+    visibility: AtlasVisibility;
+    retired: boolean;
+    published: number | null;
+    source_id: string | null;
+    source_revision: number | null;
+    updated_at: Date;
+    published_at: Date | null;
+};
+export type Item = {
+    revision: number;
+    author_id: string;
+    title: string;
+    description: string;
+    subject_ids: string[];
+};
+export declare const denied: () => ProblemError;
+export declare const forbidden: () => ProblemError;
+export declare const invalid: () => ProblemError;
+export declare const conflict: () => ProblemError;
+export declare function requireRoute(id: string): number;
+export declare function requireAccount(actor: Actor): import("../request/access.ts").AccountActor;
+export declare function viewerId(actor: Actor): string | null;
+export declare function checkText(value: string): void;
+export declare function validateDraft(draft: AtlasDraft): {
+    title: string;
+    description: string;
+    subjectIds: string[];
+    definition: string;
+};
+export declare function requireSubjects(config: Config, actor: Actor, draft: AtlasDraft, deadline: number): Promise<void>;
+export type Permission = {
+    realmId: string | null;
+    read: boolean;
+    manage: boolean;
+};
+export declare function prepareRealm(config: Config, actor: Actor, realmId: string | null, deadline: number): Promise<(db: AccessClient, time: AuthoritativeTime) => Promise<Permission>>;
+export declare function activeAccounts(db: AccessClient, accounts: string[]): Promise<Set<string>>;
+export declare function canEdit(head: Head, viewer: string | null, permission: Permission): boolean;
+export declare function hasAudience(head: Head, permission: Permission): boolean;
+export declare function card(head: Head, item: Item, editable: boolean, cite: boolean): AtlasCard;
