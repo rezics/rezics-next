@@ -91,6 +91,8 @@ import {
   remoteCheckPhaseReporter,
 } from './remote-check.ts';
 
+import { cleanTestEnvironment, isolateCheckSuite } from './test-support/check-environment.ts';
+
 const repository = resolve(import.meta.dir, '..');
 const kernel = join(repository, 'services/kernel');
 const remoteCheck = join(repository, 'scripts/remote-check.ts');
@@ -1473,37 +1475,14 @@ type HostConfig = {
 let root: string;
 const treeWorkspaces: string[] = [];
 let counter = 0;
-const inheritedCheckEnvironment = { ...process.env };
-
-function cleanTestEnvironment(environment: Record<string, string | undefined>): Record<string, string | undefined> {
-  const clean = { ...environment };
-  for (const key of Object.keys(clean)) {
-    if (
-      (key.startsWith('REZICS_CHECK_') && key !== 'REZICS_CHECK_LEDGER_DIR') ||
-      key.startsWith('REZICS_STACK_') ||
-      key === 'KERNEL_CHECK_REMOTE' ||
-      key === 'KERNEL_CHECK_ON_REMOTE'
-    )
-      delete clean[key];
-  }
-  return clean;
-}
+let suite: ReturnType<typeof isolateCheckSuite>;
 
 beforeAll(() => {
-  for (const key of Object.keys(process.env)) {
-    if (
-      key.startsWith('REZICS_CHECK_') ||
-      key.startsWith('REZICS_STACK_') ||
-      key === 'KERNEL_CHECK_REMOTE' ||
-      key === 'KERNEL_CHECK_ON_REMOTE'
-    )
-      delete process.env[key];
-  }
   mkdirSync(join(repository, '.temp'), { recursive: true });
   const fixtureRoot = isCheckHostRunCandidate(repository) ? tmpdir() : join(repository, '.temp');
   mkdirSync(fixtureRoot, { recursive: true });
   root = mkdtempSync(join(fixtureRoot, 'remote-check-test-'));
-  process.env.REZICS_CHECK_LEDGER_DIR = join(root, 'check-ledger');
+  suite = isolateCheckSuite(repository, root);
   mkdirSync(join(root, 'bin'));
   writeFileSync(join(root, 'bin/package.json'), JSON.stringify({ type: 'commonjs' }));
   for (const [name, source] of [
@@ -1531,41 +1510,12 @@ afterEach(async () => {
 });
 
 afterAll(() => {
-  for (const directory of treeWorkspaces) rmSync(directory, { recursive: true, force: true });
-  rmSync(root, { recursive: true, force: true });
-  for (const key of Object.keys(process.env)) {
-    if (
-      key.startsWith('REZICS_CHECK_') ||
-      key.startsWith('REZICS_STACK_') ||
-      key === 'KERNEL_CHECK_REMOTE' ||
-      key === 'KERNEL_CHECK_ON_REMOTE'
-    )
-      delete process.env[key];
+  try {
+    suite.finish();
+  } finally {
+    for (const directory of treeWorkspaces) rmSync(directory, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
   }
-  for (const [key, value] of Object.entries(inheritedCheckEnvironment)) {
-    if (
-      key.startsWith('REZICS_CHECK_') ||
-      key.startsWith('REZICS_STACK_') ||
-      key === 'KERNEL_CHECK_REMOTE' ||
-      key === 'KERNEL_CHECK_ON_REMOTE'
-    ) {
-      if (value !== undefined) process.env[key] = value;
-    }
-  }
-});
-
-test('nested remote checks start with default placement environment', () => {
-  const environment = cleanTestEnvironment({
-    ...process.env,
-    REZICS_CHECK_SLICE: 'outer.slice',
-    REZICS_CHECK_RUN: 'outer-run',
-    KERNEL_CHECK_REMOTE: '/outer/hosts.json',
-    KERNEL_CHECK_ON_REMOTE: '1',
-  });
-  expect(environment.REZICS_CHECK_SLICE).toBeUndefined();
-  expect(environment.REZICS_CHECK_RUN).toBeUndefined();
-  expect(environment.KERNEL_CHECK_REMOTE).toBeUndefined();
-  expect(environment.KERNEL_CHECK_ON_REMOTE).toBeUndefined();
 });
 
 function scenario(hosts: Record<string, HostConfig>): { env: Record<string, string>; events: () => Event[] } {
