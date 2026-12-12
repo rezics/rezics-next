@@ -891,6 +891,271 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
             };
         };
     };
+} & {
+    v1: {
+        accounts: {
+            ":accountId": {
+                "application-data": {
+                    launcher: {
+                        clear: {
+                            post: {
+                                body: {
+                                    cursor: string;
+                                };
+                                params: {
+                                    accountId: string;
+                                };
+                                query: unknown;
+                                headers: {
+                                    'idempotency-key': string;
+                                };
+                                response: {
+                                    200: {
+                                        generation: number;
+                                    };
+                                    400: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    401: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    403: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    409: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    410: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                        effect_status: "applied";
+                                    };
+                                    413: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    422: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    429: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    503: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                };
+                                error: never;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        accounts: {
+            ":accountId": {
+                "application-data": {
+                    "game-saves": {
+                        ":gameKey": {
+                            get: {
+                                body: unknown;
+                                params: {
+                                    accountId: string;
+                                    gameKey: string;
+                                };
+                                query: unknown;
+                                headers: unknown;
+                                response: {
+                                    200: {
+                                        generation: number;
+                                        revision: number;
+                                        value: {
+                                            slots: {
+                                                name: string;
+                                                data: string;
+                                            }[];
+                                        } | null;
+                                        writable: boolean;
+                                    };
+                                    400: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    401: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    403: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    409: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    410: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                        effect_status: "applied";
+                                    };
+                                    413: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    422: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    429: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                    503: Response | {
+                                        type: unknown;
+                                        title: unknown;
+                                        status: number;
+                                        code: unknown;
+                                        retryable: unknown;
+                                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                        request_id: string;
+                                        detail: unknown;
+                                        errors: unknown;
+                                    };
+                                };
+                                error: never;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
 }, import("elysia").DefaultEphemeral, {
     derive: {
         readonly admission: Admission;
@@ -913,9 +1178,10 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
     schemas: {};
     response: {};
     error: [];
-}, "post", "/v1/accounts/:accountId/application-data/launcher/clear", import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
+}, "put", "/v1/accounts/:accountId/application-data/game-saves/:gameKey", import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
     params: import("typebox").TObject<{
         accountId: import("typebox").TString;
+        gameKey: import("typebox").TString;
     }>;
     headers: import("typebox").TObject<{
         'idempotency-key': import("typebox").TString;
@@ -926,15 +1192,36 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
             vendor: string;
             types: {
                 input: {
-                    cursor: string;
+                    expectedRevision: number;
+                    generation: number;
+                    value: {
+                        slots: {
+                            name: string;
+                            data: string;
+                        }[];
+                    } | null;
                 };
                 output: {
-                    cursor: string;
+                    expectedRevision: number;
+                    generation: number;
+                    value: {
+                        slots: {
+                            name: string;
+                            data: string;
+                        }[];
+                    } | null;
                 };
             } | undefined;
             validate(value: unknown): {
                 value: {
-                    cursor: string;
+                    expectedRevision: number;
+                    generation: number;
+                    value: {
+                        slots: {
+                            name: string;
+                            data: string;
+                        }[];
+                    } | null;
                 };
                 issues?: never;
             } | {
@@ -945,10 +1232,24 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
             };
             jsonSchema: {
                 input: () => import("typebox").TObject<{
-                    cursor: import("typebox").TString;
+                    expectedRevision: import("typebox").TInteger;
+                    generation: import("typebox").TInteger;
+                    value: import("typebox").TUnion<[import("typebox").TObject<{
+                        slots: import("typebox").TArray<import("typebox").TObject<{
+                            name: import("typebox").TString;
+                            data: import("typebox").TString;
+                        }>>;
+                    }>, import("typebox").TNull]>;
                 }>;
                 output: () => import("typebox").TObject<{
-                    cursor: import("typebox").TString;
+                    expectedRevision: import("typebox").TInteger;
+                    generation: import("typebox").TInteger;
+                    value: import("typebox").TUnion<[import("typebox").TObject<{
+                        slots: import("typebox").TArray<import("typebox").TObject<{
+                            name: import("typebox").TString;
+                            data: import("typebox").TString;
+                        }>>;
+                    }>, import("typebox").TNull]>;
                 }>;
             };
         };
@@ -1082,11 +1383,12 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
         }>;
         200: import("typebox").TObject<{
             generation: import("typebox").TInteger;
+            revision: import("typebox").TInteger;
         }>;
     };
     detail: {
         operationId: string;
-        'x-action': string;
+        'x-action': "app_data:read" | "app_data:write" | "game_save:read" | "game_save:write";
         'x-authority-anchor': string;
         'x-authority-resource-types': string[];
         'x-exposure': string;
@@ -1097,7 +1399,7 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
         'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
         'x-body-limit'?: number;
     };
-}, {}, "/v1/accounts/:accountId/application-data/launcher/clear">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>, {}, (ctx: {
+}, {}, "/v1/accounts/:accountId/application-data/game-saves/:gameKey">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>, {}, (ctx: {
     server: import("elysia").Server | null;
     redirect: import("elysia").redirect;
     set: {
@@ -1208,6 +1510,7 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
         };
         200: {
             generation: number;
+            revision: number;
         };
     }>;
     problem: import("elysia").SelectiveProblem<{
@@ -1312,11 +1615,13 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
         };
         200: {
             generation: number;
+            revision: number;
         };
     }>;
     defer: (fn: import("elysia/types").AfterResponseHandler<NoInfer<import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
         params: import("typebox").TObject<{
             accountId: import("typebox").TString;
+            gameKey: import("typebox").TString;
         }>;
         headers: import("typebox").TObject<{
             'idempotency-key': import("typebox").TString;
@@ -1327,15 +1632,36 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
                 vendor: string;
                 types: {
                     input: {
-                        cursor: string;
+                        expectedRevision: number;
+                        generation: number;
+                        value: {
+                            slots: {
+                                name: string;
+                                data: string;
+                            }[];
+                        } | null;
                     };
                     output: {
-                        cursor: string;
+                        expectedRevision: number;
+                        generation: number;
+                        value: {
+                            slots: {
+                                name: string;
+                                data: string;
+                            }[];
+                        } | null;
                     };
                 } | undefined;
                 validate(value: unknown): {
                     value: {
-                        cursor: string;
+                        expectedRevision: number;
+                        generation: number;
+                        value: {
+                            slots: {
+                                name: string;
+                                data: string;
+                            }[];
+                        } | null;
                     };
                     issues?: never;
                 } | {
@@ -1346,10 +1672,24 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
                 };
                 jsonSchema: {
                     input: () => import("typebox").TObject<{
-                        cursor: import("typebox").TString;
+                        expectedRevision: import("typebox").TInteger;
+                        generation: import("typebox").TInteger;
+                        value: import("typebox").TUnion<[import("typebox").TObject<{
+                            slots: import("typebox").TArray<import("typebox").TObject<{
+                                name: import("typebox").TString;
+                                data: import("typebox").TString;
+                            }>>;
+                        }>, import("typebox").TNull]>;
                     }>;
                     output: () => import("typebox").TObject<{
-                        cursor: import("typebox").TString;
+                        expectedRevision: import("typebox").TInteger;
+                        generation: import("typebox").TInteger;
+                        value: import("typebox").TUnion<[import("typebox").TObject<{
+                            slots: import("typebox").TArray<import("typebox").TObject<{
+                                name: import("typebox").TString;
+                                data: import("typebox").TString;
+                            }>>;
+                        }>, import("typebox").TNull]>;
                     }>;
                 };
             };
@@ -1483,11 +1823,12 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
             }>;
             200: import("typebox").TObject<{
                 generation: import("typebox").TInteger;
+                revision: import("typebox").TInteger;
             }>;
         };
         detail: {
             operationId: string;
-            'x-action': string;
+            'x-action': "app_data:read" | "app_data:write" | "game_save:read" | "game_save:write";
             'x-authority-anchor': string;
             'x-authority-resource-types': string[];
             'x-exposure': string;
@@ -1498,7 +1839,7 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
             'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
             'x-body-limit'?: number;
         };
-    }, {}, "/v1/accounts/:accountId/application-data/launcher/clear">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
+    }, {}, "/v1/accounts/:accountId/application-data/game-saves/:gameKey">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>>, NoInfer<import("elysia").DefaultSingleton & {
         derive: {
             readonly admission: Admission;
             readonly runWritePreflight: (request: Request) => Promise<void>;
@@ -1523,11 +1864,19 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
     request: Request;
     store: {};
     body: {
-        cursor: string;
+        expectedRevision: number;
+        generation: number;
+        value: {
+            slots: {
+                name: string;
+                data: string;
+            }[];
+        } | null;
     };
     query: Record<string, string | undefined>;
     params: {
         accountId: string;
+        gameKey: string;
     };
     headers: {
         'idempotency-key': string;
@@ -1550,9 +1899,11 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
     readonly authorizeCommand: (resource: import("../request/access.ts").Resource, denied: () => Error) => Promise<import("../request/access.ts").AccessCommandAuthorization>;
 }) => Promise<{
     generation: number;
+    revision: number;
 }>, {
     params: import("typebox").TObject<{
         accountId: import("typebox").TString;
+        gameKey: import("typebox").TString;
     }>;
     headers: import("typebox").TObject<{
         'idempotency-key': import("typebox").TString;
@@ -1563,15 +1914,36 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
             vendor: string;
             types: {
                 input: {
-                    cursor: string;
+                    expectedRevision: number;
+                    generation: number;
+                    value: {
+                        slots: {
+                            name: string;
+                            data: string;
+                        }[];
+                    } | null;
                 };
                 output: {
-                    cursor: string;
+                    expectedRevision: number;
+                    generation: number;
+                    value: {
+                        slots: {
+                            name: string;
+                            data: string;
+                        }[];
+                    } | null;
                 };
             } | undefined;
             validate(value: unknown): {
                 value: {
-                    cursor: string;
+                    expectedRevision: number;
+                    generation: number;
+                    value: {
+                        slots: {
+                            name: string;
+                            data: string;
+                        }[];
+                    } | null;
                 };
                 issues?: never;
             } | {
@@ -1582,10 +1954,24 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
             };
             jsonSchema: {
                 input: () => import("typebox").TObject<{
-                    cursor: import("typebox").TString;
+                    expectedRevision: import("typebox").TInteger;
+                    generation: import("typebox").TInteger;
+                    value: import("typebox").TUnion<[import("typebox").TObject<{
+                        slots: import("typebox").TArray<import("typebox").TObject<{
+                            name: import("typebox").TString;
+                            data: import("typebox").TString;
+                        }>>;
+                    }>, import("typebox").TNull]>;
                 }>;
                 output: () => import("typebox").TObject<{
-                    cursor: import("typebox").TString;
+                    expectedRevision: import("typebox").TInteger;
+                    generation: import("typebox").TInteger;
+                    value: import("typebox").TUnion<[import("typebox").TObject<{
+                        slots: import("typebox").TArray<import("typebox").TObject<{
+                            name: import("typebox").TString;
+                            data: import("typebox").TString;
+                        }>>;
+                    }>, import("typebox").TNull]>;
                 }>;
             };
         };
@@ -1719,11 +2105,12 @@ export declare function applicationDataRoutes(app: ReturnType<typeof createApp>,
         }>;
         200: import("typebox").TObject<{
             generation: import("typebox").TInteger;
+            revision: import("typebox").TInteger;
         }>;
     };
     detail: {
         operationId: string;
-        'x-action': string;
+        'x-action': "app_data:read" | "app_data:write" | "game_save:read" | "game_save:write";
         'x-authority-anchor': string;
         'x-authority-resource-types': string[];
         'x-exposure': string;

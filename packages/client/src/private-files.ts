@@ -21,46 +21,6 @@ export type PrivateFileSnapshot = PrivateFileInput & {
 };
 export type PrivateFileList = { snapshots: PrivateFileSnapshot[]; usedBytes: number; quotaBytes: number };
 
-type Account = { accountId: string };
-type FileKey = Account & { snapshotId: string };
-type ChunkKey = FileKey & { chunkIndex: string };
-type Chunk = { base64: string; sha256: string };
-type Ack = { done: boolean };
-type Method<P, B, T> = {
-  params: P;
-  query: unknown;
-  body: B;
-  headers: B extends undefined ? unknown : { 'idempotency-key': string };
-  response: {
-    200: T;
-    400: unknown;
-    401: unknown;
-    403: unknown;
-    404: unknown;
-    409: unknown;
-    410: unknown;
-    413: unknown;
-    422: unknown;
-    429: unknown;
-    503: unknown;
-  };
-  error: never;
-};
-type FileRoutes = {
-  get: Method<Account, undefined, PrivateFileList>;
-  post: Method<Account, PrivateFileInput, PrivateFileSnapshot>;
-  ':snapshotId': {
-    chunks: { ':chunkIndex': { get: Method<ChunkKey, undefined, Chunk>; put: Method<ChunkKey, Chunk, Ack> } };
-    $complete: { post: Method<FileKey, {}, PrivateFileSnapshot> };
-    $retire: { post: Method<FileKey, {}, Ack> };
-  };
-};
-
-/** Prefer the mounted declaration when published by the Kernel client producer. */
-export type PrivateFileAccounts<Mounted> = Mounted extends { ':accountId': { 'private-files': unknown } }
-  ? Mounted
-  : Mounted & { ':accountId': { 'private-files': FileRoutes } };
-
 export class PrivateFileError extends Error {
   constructor(readonly status: number) {
     super(`Private file request failed (${status}).`);

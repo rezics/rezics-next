@@ -342,7 +342,7 @@ export declare function atlasExplorationRoutes(app: ReturnType<typeof createApp>
             bearerAuth: never[];
         }[];
         operationId: string;
-        'x-action': string;
+        'x-action': "app_data:write";
         'x-rate-limit': Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
         'x-body-limit': number;
     };
@@ -756,7 +756,7 @@ export declare function atlasExplorationRoutes(app: ReturnType<typeof createApp>
                 bearerAuth: never[];
             }[];
             operationId: string;
-            'x-action': string;
+            'x-action': "app_data:write";
             'x-rate-limit': Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
             'x-body-limit': number;
         };
@@ -1006,7 +1006,7 @@ export declare function atlasExplorationRoutes(app: ReturnType<typeof createApp>
             bearerAuth: never[];
         }[];
         operationId: string;
-        'x-action': string;
+        'x-action': "app_data:write";
         'x-rate-limit': Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
         'x-body-limit': number;
     };

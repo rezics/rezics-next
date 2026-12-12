@@ -20,49 +20,7 @@ import {
 
 type Query = { cursor?: string; limit?: number };
 type PageOptions = Query & { signal?: AbortSignal };
-type RecordBody = { expectedRevision: number; generation: number; value: ApplicationDataRecord['value'] };
 type GameSaveBody = { expectedRevision: number; generation: number; value: GameSaveValue | null };
-type GameSaveParams = { accountId: string; gameKey: string };
-type Request<Body, Response, Params = { accountId: string }, Search = unknown> = {
-  body: Body;
-  params: Params;
-  query: Search;
-  headers: Body extends undefined ? unknown : { 'idempotency-key': string };
-  response: { 200: Response } & Record<400 | 401 | 403 | 409 | 410 | 413 | 422 | 429 | 503, unknown>;
-  error: never;
-};
-type PageRequest = Request<undefined, ApplicationDataPage, { accountId: string }, Query>;
-type RecordParams = { accountId: string } & ApplicationDataKey;
-type LauncherRoutes = {
-  get: PageRequest;
-  export: { get: PageRequest };
-  clear: { post: Request<{ cursor: string }, { generation: number }> };
-  ':kind': {
-    ':id': {
-      get: Request<undefined, ApplicationDataRecord & { writable: boolean }, RecordParams>;
-      put: Request<RecordBody, ApplicationDataRecord, RecordParams>;
-    };
-  };
-};
-
-type GameSaveRoutes = {
-  ':gameKey': {
-    get: Request<undefined, GameSaveRecord, GameSaveParams>;
-    put: Request<GameSaveBody, GameSaveReceipt, GameSaveParams>;
-  };
-};
-
-/** Prefer the generated Eden binding for each installed product. */
-type LauncherAccounts<Mounted> = Mounted extends {
-  ':accountId': { 'application-data': { launcher: unknown } };
-}
-  ? Mounted
-  : Mounted & { ':accountId': { 'application-data': { launcher: LauncherRoutes } } };
-export type ApplicationDataRoutes<Mounted> = Mounted extends {
-  ':accountId': { 'application-data': { 'game-saves': unknown } };
-}
-  ? LauncherAccounts<Mounted>
-  : LauncherAccounts<Mounted> & { ':accountId': { 'application-data': { 'game-saves': GameSaveRoutes } } };
 
 export class ApplicationDataError extends Error {
   constructor(readonly status: number) {
