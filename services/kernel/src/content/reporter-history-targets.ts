@@ -5,7 +5,7 @@ import { readRealm } from '../community/realm.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
 import { discloseThreads, readNoticePostContexts, snapshot } from './reads.ts';
 import { readPublicAccountReportSource } from './access-port.ts';
-import type { ReportDependencies, ReportTarget } from './reports.ts';
+import { observeReportedManuscript, type ReportDependencies, type ReportTarget, type ReportView } from './reports.ts';
 import postLocations from './reporter-history-posts.sql';
 
 export type ReporterTargetSummary =
@@ -22,29 +22,59 @@ type CommunityTarget = Extract<ReportTarget, { kind: 'realm' }>;
 type CommunityCheck = Awaited<ReturnType<typeof communityReportReadCheck>>;
 type CommunitySource = Readonly<{ epoch: number; allowed: boolean; fingerprint: string | null }>;
 
-/** Native producers own Access, container checks and display facts. A report or
- * its original revision is never used as current target disclosure evidence. */
+type ManuscriptObservation = Awaited<ReturnType<typeof observeReportedManuscript>>;
+
+function manuscriptSummary(source: ManuscriptObservation): ReporterTargetSummary {
+  if (!source) return unavailable;
+  const { catalogueId, publicationId, occurrenceId, language } = source;
+  const book = `/v1/hostedCatalogues/${catalogueId}`;
+  if (!publicationId || !occurrenceId) return { state: 'available', label: null, href: `${book}?kind=publication` };
+  const query = new URLSearchParams({ kind: 'publication', revisionId: publicationId });
+  if (language !== undefined) query.set('language', language);
+  return { state: 'available', label: null, href: `${book}/occurrences/${occurrenceId}/body?${query}` };
+}
+
+/** A manuscript report selects a particular public release, occurrence and language.
+ * Only targets with a shared current destination can be grouped by target ID. */
 export async function readReporterHistoryTargets(
   dependencies: ReportDependencies,
-  targets: readonly ReportTarget[],
+  reports: readonly Pick<ReportView, 'id' | 'target' | 'revisionId'>[],
   context: Context,
 ): Promise<TargetRead> {
-  if (targets.length > 21) throw new RangeError('At most 21 report targets');
+  if (reports.length > 21) throw new RangeError('At most 21 report targets');
+  const targets = reports.map((report) => report.target).filter((target) => target.kind !== 'manuscript');
   const unique = [...new Map(targets.map((target) => [key(target), target])).values()];
-  const communityTargets = unique.filter(
-    (target): target is CommunityTarget => target.kind === 'realm',
-  );
+  const communityTargets = unique.filter((target): target is CommunityTarget => target.kind === 'realm');
   const communityChecks = new Map<string, CommunityCheck>();
   for (const target of communityTargets)
     communityChecks.set(key(target), await communityReportReadCheck(dependencies, target, context));
   const initial = await observeTargets(dependencies, unique, communityTargets, communityChecks, context);
+  const summaries = new Map<string, ReporterTargetSummary>();
+  const manuscriptChecks: Array<() => Promise<boolean>> = [];
+  for (const report of reports) {
+    if (report.target.kind === 'manuscript') {
+      const source = await observeReportedManuscript(dependencies, report, context);
+      summaries.set(report.id, manuscriptSummary(source));
+      manuscriptChecks.push(async () => {
+        if (source) return (await snapshot(dependencies, source.catalogueId, context, source.verify)).value;
+        // A previously hidden selection may become public while the page is being filled.
+        return (await observeReportedManuscript(dependencies, report, context)) === null;
+      });
+    } else {
+      summaries.set(report.id, initial.summaries.get(key(report.target)) ?? unavailable);
+    }
+  }
   return {
-    summaries: initial.summaries,
+    summaries,
     async verify() {
       const current = await observeTargets(dependencies, unique, communityTargets, communityChecks, context);
-      return (
-        sameMap(initial.summaries, current.summaries) && sameMap(initial.communitySources, current.communitySources)
-      );
+      if (
+        !sameMap(initial.summaries, current.summaries) ||
+        !sameMap(initial.communitySources, current.communitySources)
+      )
+        return false;
+      for (const check of manuscriptChecks) if (!(await check())) return false;
+      return true;
     },
   };
 }

@@ -138,8 +138,7 @@ async function readReporterHistory(
   // One explicit exact selection is independent of the ordinary raw frontier.
   const ids = [...new Set([...selectedRaw.map((row) => row.report_id), ...(query.reportId ? [query.reportId] : [])])];
   const retained = await readReporterHistoryCases(dependencies, ids, context);
-  const currentTargets = [...retained.values()].map((record) => record.target);
-  const targetObservation = await readReporterHistoryTargets(dependencies, currentTargets, context);
+  const targetObservation = await readReporterHistoryTargets(dependencies, [...retained.values()], context);
   const current = await readReporterHistoryCases(dependencies, ids, context);
   for (const [id, record] of retained) {
     const final = current.get(id);
@@ -157,9 +156,7 @@ async function readReporterHistory(
   for (const id of order) {
     const record = current.get(id);
     if (!record) continue;
-    const summary = targetObservation.summaries.get(`${record.target.kind}:${record.target.id}`) ?? {
-      state: 'unavailable' as const,
-    };
+    const summary = targetObservation.summaries.get(id) ?? { state: 'unavailable' as const };
     const open = { method: 'GET' as const, href: `/v1/reports/${id}` };
     entries.push(project(record, summary, open));
   }
