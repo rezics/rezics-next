@@ -193,6 +193,8 @@ async function mountForm() {
   };
   const changeNote = async (value: string) => {
     await act(async () => {
+      const details = note().closest('details')!;
+      if (!details.open) details.querySelector('summary')!.click();
       Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')!.set!.call(note(), value);
       note().dispatchEvent(new window.Event('input', { bubbles: true }));
     });
@@ -408,6 +410,66 @@ test('Retired add and reload continuations cannot paint, close or unlock B while
       });
 });
 
+test('changing Collection or leaving the form retires the pending occurrence even for the same viewer', async () => {
+  for (const change of ['collection', 'unmount', 'sign-out'] as const) {
+    await withForm(async (page) => {
+      await page.render();
+      await page.choose();
+      await page.changeNote('Original private note');
+      await page.submit();
+      if (change === 'unmount') await page.render({ visible: false });
+      if (change === 'sign-out') {
+        await page.render({ session: { state: 'signed-out', csrfToken: null } });
+        expect(page.form().hidden).toBe(true);
+      }
+      const next = callbacks();
+      const collectionId = change === 'collection' ? 'collection-two' : collection;
+      await page.render({ collectionId, session: viewer(), handlers: next });
+      expect(page.picker().value).toBe('');
+      expect(page.note()).toBeNull();
+      await page.choose(1);
+      await page.changeNote('Replacement note');
+      await page.submit();
+      expect(page.calls[1]!.data).toMatchObject({ collectionId, subjectId: subjects[1]!.id });
+      expect(page.calls[1]!.data.idempotencyKey).not.toBe(page.calls[0]!.data.idempotencyKey);
+      await page.settle(0, success);
+      expect(page.events.reloads).toHaveLength(0);
+      expect(page.events.closes + next.closes).toBe(0);
+      expect(page.note().value).toBe('Replacement note');
+      expect(page.action().getAttribute('aria-busy')).toBe('true');
+      await page.submit();
+      expect(page.calls).toHaveLength(2);
+      await page.settle(1, success);
+      await page.reload(next);
+      expect(next.closes).toBe(1);
+    });
+  }
+});
+
+test('an accepted add during an admission gap waits for an explicit reload and never repeats the write', async () => {
+  await withForm(async (page) => {
+    await page.render();
+    await page.choose();
+    await page.changeNote('Keep this exact note');
+    await page.submit();
+    await page.render({ admitted: false });
+    expect(page.form().hidden).toBe(true);
+    await page.settle(0, success);
+    expect(page.events.reloads).toHaveLength(0);
+    expect(page.events.closes).toBe(0);
+    await page.render({ session: viewer('viewer-one', 'rotated-csrf'), admitted: true });
+    expect(page.form().hidden).toBe(false);
+    expect(page.picker().disabled).toBe(true);
+    expect(page.note().value).toBe('Keep this exact note');
+    expect(page.action().textContent).toBe(page.m.library_collection_reload());
+    await page.submit(true);
+    expect(page.calls).toHaveLength(1);
+    expect(page.events.reloads).toHaveLength(1);
+    await page.reload();
+    expect(page.events.closes).toBe(1);
+  });
+});
+
 test('Unavailable and thrown adds freeze exact occurrence input and key through attempted edits and same-viewer token rotation', async () => {
   for (const outcome of [{ ok: false, reason: 'unavailable' } as const, new Error('Response lost')])
     await withForm(async (page) => {
@@ -469,6 +531,7 @@ test('Accepted recovery reloads only; a healthy repeated subject and deliberate 
     await page.settle(0, success);
     await page.reload(page.events, new Error('Reload unavailable'));
     expect(page.action().textContent).toBe(page.m.library_collection_reload());
+    expect(page.host.querySelector('[role="alert"]')!.textContent).toBe(page.m.error_message());
     const accepted = page.retained();
     await act(async () => {
       accepted.select();
@@ -510,6 +573,7 @@ test('Accepted recovery reloads only; a healthy repeated subject and deliberate 
     expect(page.host.querySelector('[role="alert"]')!.textContent).toBe(page.m.library_collection_conflict());
     await page.changeNote('Correct again');
     await page.submit();
+    expect(page.calls[4]!.data).toMatchObject({ subjectId: subjects[1]!.id, note: 'Correct again' });
     expect(page.calls[4]!.data.idempotencyKey).not.toBe(page.calls[3]!.data.idempotencyKey);
     await page.settle(4, success);
     await page.reload(page.events, undefined, 3);
