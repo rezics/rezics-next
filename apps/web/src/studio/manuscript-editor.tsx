@@ -112,9 +112,9 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
   const unresolved = () => ['sending', 'uncertain'].includes(visit.snapshot().phase);
   const busy = phase !== 'editing';
   const stale = error?.kind === 'stale';
-  // The inventory may still describe the draft from before publication. Only the live opening read admits this link.
-  const readerOpening =
-    selection.kind === 'opening' &&
+  // After a save or visibility change the live document can be newer than the inventory row.
+  const currentDocument =
+    selection.kind !== 'create' &&
     phase === 'editing' &&
     !error &&
     !history &&
@@ -124,12 +124,13 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
     owner?.item.threadId === null &&
     owner.item.catalogueId === selection.catalogueId &&
     sameHostedViewer(owner.viewer, binding.viewer) &&
-    saved?.visibility === 'published' &&
+    saved !== null &&
     saved.catalogueId === selection.catalogueId &&
-    saved.documentId === selection.catalogueId &&
+    (saved.documentId === selection.catalogueId) === opening &&
     saved.revisionId === saved.headRevisionId &&
     saved.authorId === binding.viewer.accountId &&
     visit.isCurrent();
+  const readerOpening = currentDocument && opening && published;
   const back = useRef<HTMLButtonElement>(null);
   const reviewPanel = useRef<HTMLElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
@@ -461,6 +462,20 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
               </Button>
             </div>
           ) : null}
+          {currentDocument && owner && !placement && snapshot === 'ready' ? (
+            <a
+              className="inline-flex min-h-11 w-fit items-center text-sm text-destructive underline underline-offset-4"
+              href={localizeHref(
+                `${hostedOwnerBookHref(owner.item, owner.viewer)}&eraseDocument=${saved.documentId}&eraseRevision=${saved.revisionId}`,
+                options,
+              )}
+              onClick={(event) => {
+                if (!visit.isCurrent() || visit.snapshot() !== state) event.preventDefault();
+              }}
+            >
+              {opening ? m.arc_erase_book_review({}, options) : m.arc_erase_chapter_review({}, options)}
+            </a>
+          ) : null}
         </>
       ) : null}
       {review ? (
@@ -476,7 +491,12 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
                   : m.studio_point_update_selected({ title: review.title }, options)}
               </p>
               {placement ? (
-                <p>{m.studio_book_pinned_version({ revision: placement.target.revisionId }, options)}</p>
+                <dl className="grid min-w-0 gap-1 wrap-anywhere text-sm">
+                  <dt>{m.studio_draft_point_occurrence({}, options)}</dt>
+                  <dd>{review.occurrenceId}</dd>
+                  <dt>{m.studio_book_history_pinned({}, options)}</dt>
+                  <dd>{placement.target.revisionId}</dd>
+                </dl>
               ) : null}
               <p className="studio-help">{copy.pinHelp}</p>
             </>

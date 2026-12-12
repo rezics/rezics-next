@@ -51,6 +51,24 @@ while retaining the draft and releases. Each confirmed visibility decision advan
 Publishing the opening again can restore access to previously eligible releases. Reopen the Book after
 changing visibility to continue with Studio’s separate chapter release review.
 
+## Permanent erasure
+
+Withdrawal lets you publish again. Erasure permanently removes access to the source and starts
+background cleanup. For a single placement, remove the entry from the outline instead.
+
+- Open **Book opening** to review erasure of the whole Book. This includes unplaced chapters,
+  private drafts and version histories. Readers lose access to all releases. Reused Posts stay with
+  their authors.
+- Open a document from **Chapter drafts** to review erasure of that chapter. Every placement,
+  translation and release using any of its versions loses access to that text. Other chapters keep
+  their own identities.
+
+Finish edits and uploads first. Choose the erasure review link, check the Book, document and current
+version, then acknowledge the consequences and confirm. Opening a review link or refreshing it
+cannot erase anything. A changed document requires a fresh review. If the result is unknown,
+stay on the review page and retry the same request to recover its receipt. A missing document
+does not confirm erasure. [Erasure and recovery](../../../../services/kernel/src/content/manuscript-protection.md#erasure-and-recovery)
+
 ## Recovery and private access
 
 The shared rich editor blocks saving a pending or invalid snapshot and waits for outstanding image uploads.

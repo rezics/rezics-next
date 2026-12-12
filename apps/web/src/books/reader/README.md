@@ -188,6 +188,12 @@ stays on the chapter and allows retry. Ordinary chapter loads and chapter naviga
 The discussion request belongs to the active chapter and viewer. Browser Back restores the exact chapter URL,
 including its language, selected body and chooser coordinates.
 
+A chapter that explicitly reuses a Post from a current release also offers **Open this post in the thread**. This works
+without a Subject. On activation, the reader rechecks the exact placement and asks the source Thread
+for access to the Post. Consent for inclusion in a Book alone cannot open a private conversation.
+The destination resolves the Post's position under the reader's session. An original chapter has no
+such source conversation.
+
 ### Reporting an original chapter or opening
 
 A reader can choose **Report this chapter** from More actions after the online reader verifies the published
