@@ -419,7 +419,10 @@ test('owner preview retains loaded occurrences and authentic cover choices, inde
     expect(host.querySelectorAll('[data-preview-occurrence]')).toHaveLength(members.length);
     source = [];
     await show();
-    expect(host.querySelector<HTMLSelectElement>('select[id$="-cover"]')!.value).toBe(media);
+    expect(host.querySelector('[role="combobox"][id$="-cover"]')!.textContent).toContain(
+      m.collection_choice_selected_cover_unavailable(),
+    );
+    expect(chosen).toBe(media);
     expect(host.textContent).toContain(m.collection_choice_draft_cover_outside_page());
     expect(draft.querySelector('[data-cover-credit]')).toBeNull();
     expect(saved.textContent).toContain(outsideCover.credit!.rightsHolder);

@@ -61,7 +61,9 @@ operands and retained options without becoming labels. A current cover absent fr
 selected with an unavailable local preview. Only the original selector's eligible embedded covers are offered.
 Native saved cover rendering is independent from draft cover selection, including automatic pending reading.
 
-Type frame examples describe actual released configuration. Loaded rows retain occurrence IDs, duplicate Subject
+Creation offers the Type selector and create review. Only an existing Collection has saved values to compare
+and a Save control to return to. The editor shows changes in its selectors and puts the full comparison in
+Review presentation. Type frame examples are available on demand. Loaded rows retain occurrence IDs, duplicate Subject
 associations, source order, unavailable members and each member's own configuration. Counts refer only to the
 captured page. This local review reads no extra members, facts, media or profiles and is not native list-preview.
 The saved and draft comparisons each show the credit for their own disclosed image. A withheld or unavailable

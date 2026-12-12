@@ -449,16 +449,23 @@ export const Presentation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await openEditor(canvasElement);
     await openPresentation(canvasElement);
-    const kind = canvas.getByRole('combobox', { name: m.library_collection_kind() });
-    await expect(kind).toHaveValue('schema:Book');
-    await userEvent.selectOptions(kind, '');
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: m.subject_cover() }), '');
+    await userEvent.click(canvas.getByRole('button', { name: m.collection_choice_reset_type() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.collection_choice_reset_cover() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.collection_choice_review() }));
+    await expect(canvasElement.querySelector('[data-cover-reading="saved"] [data-cover-credit]')).toBeVisible();
+    await expect(canvasElement.querySelector('[data-cover-reading="draft"] [data-cover-credit]')).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.collection_choice_return_save() }));
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_save() }));
     await waitFor(() => expect(canvas.queryByRole('textbox', { name: m.library_collection_title() })).toBeNull());
     await openEditor(canvasElement);
     await openPresentation(canvasElement);
-    await expect(canvas.getByRole('combobox', { name: m.library_collection_kind() })).toHaveValue('');
-    await expect(canvas.getByRole('combobox', { name: m.subject_cover() })).toHaveValue('');
+    await expect(canvas.getByRole('combobox', { name: m.library_collection_kind() })).toHaveTextContent(
+      m.library_collection_mixed_label(),
+    );
+    await expect(canvas.getByRole('combobox', { name: m.subject_cover() })).toHaveTextContent(
+      m.library_collection_auto(),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.collection_choice_review() }));
     await expect(canvas.getByText(m.library_collection_kind_pending())).toBeVisible();
   },
 };

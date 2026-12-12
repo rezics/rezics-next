@@ -549,6 +549,7 @@ describe('Curated Collection creation preserves exact uncertain intent and isola
     await withForm(async (page) => {
       await page.render();
       expect(page.serverHtml).toContain(page.m.library_collection_new());
+      expect(page.serverHtml).not.toContain('data-presentation-review-trigger');
       expect(page.serverHtml).not.toContain('<form');
       expect(page.hydrationErrors).toEqual([]);
       expect(page.title().required).toBe(true);

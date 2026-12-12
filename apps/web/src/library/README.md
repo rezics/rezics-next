@@ -57,7 +57,7 @@ have their own status and recovery. An owned collection window filled with saved
 through the owner directory.
 
 On a multi-item reading page with a first or next page link, **Page links** moves focus to the members navigation.
-It repeats the Collection title and explains which page the item positions refer to. Tab reaches the existing links
+Its accessible description gives the title and position scope. Tab reaches the existing links
 first, then **Back to list controls** returns to the first enabled reading control. Neither jump changes the address,
 selection, item return, sort or filter. Empty pages keep their existing recovery links without a skip control.
 
@@ -349,8 +349,7 @@ cover the exact handoff, update and return, failure recovery, and viewer retirem
 The private shelf selects only the currently supplied rows, in visible order, up to 100. The Select page button
 stays in place for keyboard focus. The shared SelectionBar announces the count, keeps Review and Clear reachable
 and places secondary actions in its phone menu. The review lists each selected title and exact subject identity,
-explains unavailable status access
-and offers only status choices shared by the current selected profiles. Opening or returning from review retains the
+explains unavailable status access and offers only status choices shared by the selected profiles. Review retains the
 still-current selection and returns focus to its live launcher; a changed row identity, state, selection, session or
 route invalidates the review and suppresses focus restoration into a retired visit.
 

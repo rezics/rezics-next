@@ -355,8 +355,9 @@ export const PageOrderAndReturn: Story = {
     await userEvent.keyboard('{Enter}');
     const navigation = canvas.getByRole('navigation', { name: m.library_collection_members() });
     await expect(navigation).toHaveFocus();
-    await expect(navigation).toHaveTextContent(variants.ReaderPublicMany.title);
-    await expect(navigation).toHaveTextContent(m.library_collection_position_first());
+    await expect(navigation).toHaveAccessibleDescription(
+      `${variants.ReaderPublicMany.title} · ${m.library_collection_position_first()}`,
+    );
     await userEvent.tab();
     await expect(next()).toHaveFocus();
     await expect(next()).toHaveAttribute('href', continuation);
