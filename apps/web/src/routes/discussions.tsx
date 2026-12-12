@@ -20,6 +20,7 @@ import { ReadingUpdateContext } from '../shell/reading-continuity';
 import { fullDateTime, timeText } from '../threads/byline-time';
 import { discussionFilters, type DiscussionFiltersValue } from '../threads/discussion-filter-values';
 import { DiscussionFilters } from '../threads/discussion-filters';
+import { DiscussionQuestionEntry } from '../threads/discussion-question-entry';
 import { DiscussionRows } from '../threads/discussion-rows';
 import {
   discussionSearch,
@@ -177,7 +178,12 @@ function GlobalDiscussions() {
           </p>
           <PageHeading id="global-discussions-title">{m.board_directory_discussion()}</PageHeading>
         </div>
-        {state === 'closed' ? null : <StartDiscussion returnTo={returnHref} />}
+        {state !== 'closed' ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {state === 'ready' ? <DiscussionQuestionEntry placeId={PAGE_GLOBAL_CONTEXT} /> : null}
+            <StartDiscussion returnTo={returnHref} />
+          </div>
+        ) : null}
       </header>
       {state !== 'closed' ? (
         <DiscussionFilters

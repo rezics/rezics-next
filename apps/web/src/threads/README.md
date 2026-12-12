@@ -64,6 +64,12 @@ readable public matches. An empty sample cannot rule out duplicates. Opening a r
 draft in place. The author can also open this place's full discussion search with no draft terms, even if
 the sample failed. Continue writing returns focus to the title. Changing the comparison inputs retires the result.
 
+A reader entering from Global or a Realm can also choose a Subject from the discussion list. The picker
+appears on demand. Selecting a Subject leads to its [Questions page](../../../../docs/subject-pages.md#subject-discussion-and-questions)
+with the current publication place selected for writing. The list still covers the Subject. Its native
+authoring advice determines whether the reader can ask. Answer status filters remain specific to places
+that supply those statuses.
+
 ## Browser reader integration
 
 Decision: Threads and moderation reporter history/status use the session-owned

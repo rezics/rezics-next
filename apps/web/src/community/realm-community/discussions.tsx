@@ -14,6 +14,7 @@ import { PageHeading } from '../../shell/page-heading';
 import { Byline } from '../../threads/byline';
 import { discussionFilters } from '../../threads/discussion-filter-values';
 import { DiscussionFilters } from '../../threads/discussion-filters';
+import { DiscussionQuestionEntry } from '../../threads/discussion-question-entry';
 import { QuestionStatus } from '../../threads/question-status';
 import { threadLocation } from '../../threads/thread-href';
 import { realmDiscussionsHref, realmPlace, type RealmDiscussionSearch } from './discussion-address';
@@ -159,9 +160,12 @@ export function RealmDiscussions({ realmId, search }: { realmId: string; search:
           </nav>
         ) : null}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <PageHeading tabIndex={-1} data-history-return-heading data-discovery-heading="discussions">
-            {heading}
-          </PageHeading>
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <PageHeading tabIndex={-1} data-history-return-heading data-discovery-heading="discussions">
+              {heading}
+            </PageHeading>
+            {page.state === 'ready' ? <DiscussionQuestionEntry placeId={realmId} /> : null}
+          </div>
           {page.state === 'ready' || page.state === 'expired' ? (
             <nav aria-label={m.board_sort_label()} className="flex flex-wrap gap-1">
               {(['new', 'active', 'hot', 'oldest'] as const).map((option) => (
