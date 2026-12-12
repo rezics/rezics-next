@@ -14,7 +14,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Browse fictional manga by genre, chapter count or publication status. The signed-out reader can return from a work to the same list or catalogue window. The Volumes guide explains how chapters are collected.',
+          'Browse fictional manga by genre, chapter count or publication status. Readers can return from a work to the same list or catalogue window. The Volumes guide explains how chapters are collected.',
       },
     },
   },
@@ -27,8 +27,8 @@ function zonePath(id: string, route = '') {
   return `/zones/${id}${route ? `/${route}` : ''}`;
 }
 
-function MangaPreview({ route }: { route?: string }) {
-  return <PageStory visitor="Signed Out" path={zonePath(mangaCandidateIds.preview, route)} previewNewTabs />;
+function MangaPreview({ route, visitor = 'Signed In' }: { route?: string; visitor?: 'Signed In' | 'Signed Out' }) {
+  return <PageStory visitor={visitor} path={zonePath(mangaCandidateIds.preview, route)} previewNewTabs />;
 }
 
 export const AdmittedPreview = {
@@ -41,6 +41,8 @@ export const AdmittedPreview = {
     for (const name of ['Short reads', 'Fantasy', 'Ongoing series']) await view.findByRole('heading', { name });
   },
 } satisfies Story;
+
+export const Guest: Story = { render: () => <MangaPreview visitor="Signed Out" /> };
 
 export const Catalogue = {
   render: () => <MangaPreview route={mangaCatalogueRoutes.all} />,

@@ -1,38 +1,238 @@
+import { pickZoneName } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { directoryZoneFixtureIdentity, directoryZoneFixtureIds } from '../../../kernel/fake/directory-zone-identity';
 import { littlePrinceRealm } from '../../../kernel/fake/little-prince-readers';
 import {
+  interfaceRealmHome,
   interfaceCursors,
   interfaceInventory,
-  interfaceRealmHome,
   interfaceRealmAddress,
 } from '../../../kernel/fake/realm-home-interface';
+import { websiteSignInHref, websiteSignUpHref } from '../../../session/return-target';
+import { realmsPreview } from '../../../zones/previews/directories';
+import { EditorialZoneSettings } from '../owner-workspace/editorial-settings';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { websiteSignInHref, websiteSignUpHref } from '../../../session/return-target';
 import { PageStory, pageReady, type PageStoryContext } from '../../page';
+import { prepareDirectoryZoneBindings } from '../directory/directory-bindings';
+import { discoveryHomePlay, ZonePreview } from '../preview';
+
+const path = `/zones/${directoryZoneFixtureIds.realms}`;
+const popularCursor = 'zone-realm-directory-next';
+const { realm, presentation } = interfaceRealmHome(false);
+const entries = [realm, littlePrinceRealm].map(({ realmId, address, title, summary }) => ({
+  realmId,
+  address,
+  name: title,
+  description: summary,
+  avatar: null,
+}));
+let current: PageStoryContext | undefined;
+
+function capture(context: PageStoryContext) {
+  current = context;
+  return () => {
+    if (current === context) current = undefined;
+  };
+}
+
+function prepareDirectory() {
+  const releaseBindings = prepareDirectoryZoneBindings();
+  const previous = globalThis.fetch;
+  const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    if (url.origin !== storyKernelOrigin || url.pathname !== '/v1/realms/discovery') return previous(input, init);
+    if (request.method !== 'GET' || request.headers.has('authorization') || url.searchParams.get('limit') !== '20')
+      return Response.json({ code: 'invalid_request' }, { status: 400 });
+    const sort = url.searchParams.get('sort');
+    if (sort === 'popular') {
+      const cursor = url.searchParams.get('cursor');
+      if (cursor === null) return Response.json({ realms: [], next: popularCursor });
+      if (cursor === popularCursor) return Response.json({ realms: entries, next: null });
+      return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+    }
+    const realms = sort === 'trending' ? [] : entries;
+    return Response.json({ realms, next: null });
+  }) as typeof fetch;
+  globalThis.fetch = fetcher;
+  return () => {
+    if (globalThis.fetch === fetcher) globalThis.fetch = previous;
+    releaseBindings();
+  };
+}
 
 const meta = {
-  title: 'Realms/Directory/Direct Route',
-  id: 'community-realms-realm-directory',
+  title: 'Zones/Discovery/Realms',
+  id: 'zones-realm-directory',
   parameters: {
     layout: 'fullscreen',
+    reportPreview: true,
     docs: {
       description: {
         component:
-          'The direct Realm directory when a configured site is absent, with fixture communities and ranking pages.',
+          'Discover communities by interest, then compare public activity and open a Realm from the live catalogue layout.',
       },
     },
   },
+  render: () => <PageStory visitor="Signed In" path={path} prepareFixture={prepareDirectory} onReady={capture} />,
 } satisfies Meta;
+
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const path = '/realms/directory';
+async function directory({ canvasElement }: { canvasElement: HTMLElement }) {
+  await pageReady({ canvasElement });
+  const canvas = within(canvasElement);
+  const title = pickZoneName(directoryZoneFixtureIdentity('realms'), getLocale()).text;
+  await expect(await canvas.findByRole('heading', { level: 1, name: title })).toBeVisible();
+  await expect(canvasElement.querySelector('[data-zone-shell]')).toBeVisible();
+  return { canvas, title };
+}
+
+export const Home: Story = {
+  render: () => <ZonePreview kind="realms" />,
+};
+
+export const Guest: Story = {
+  render: () => <ZonePreview kind="realms" visitor="Signed Out" />,
+};
+
+export const Catalogue: Story = {
+  render: () => <ZonePreview kind="realms" path="directory" />,
+};
+
+export const EditorialBrowse: Story = {
+  ...Home,
+  tags: ['!dev', 'interaction'],
+  play: discoveryHomePlay('Realms', 'Meet the makers', 'Find your people'),
+};
+
+export const AllRealms: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path="/realms/directory?view=all"
+      prepareFixture={prepareDirectory}
+      onReady={capture}
+    />
+  ),
+  play: async (context) => {
+    const { canvas } = await directory(context);
+    const main = within(canvas.getByRole('main'));
+    await expect(await main.findByRole('link', { name: m.rw_shell_discover() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}${path}`,
+    );
+    await expect(current?.router.state.location.publicHref).toBe(`/${getLocale()}${path}?view=all`);
+    expect(context.canvasElement.querySelector('[data-slot="discovery-spotlight"]')).toBeNull();
+  },
+};
+
+export const PublicHome: Story = {
+  play: async (context) => {
+    const { canvas } = await directory(context);
+    const main = within(canvas.getByRole('main'));
+    await expect(await main.findByRole('link', { name: m.realm_directory_all() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}${path}?view=all`,
+    );
+    for (const entry of entries) {
+      const link = await canvas.findByRole('link', { name: entry.name });
+      await expect(link).toHaveAttribute('href', `/${getLocale()}/realms/${entry.realmId}`);
+      const row = link.closest('li')!;
+      await expect(row).toHaveAttribute('data-discovery-card', 'row');
+      await expect(within(row).getByRole('button', { name: m.report_more() })).toBeVisible();
+    }
+  },
+};
+
+function trendingDirectory() {
+  return (
+    <PageStory
+      visitor="Signed Out"
+      path="/realms/directory?sort=trending#directory"
+      prepareFixture={prepareDirectory}
+      onReady={capture}
+    />
+  );
+}
+
+async function trending(context: { canvasElement: HTMLElement }) {
+  const { canvas, title } = await directory(context);
+  const sort = within(canvas.getByRole('group', { name: title }));
+  await expect(sort.getByRole('button', { name: m.realm_discovery_trending() })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(await canvas.findByText(m.realm_discovery_empty())).toBeVisible();
+  await waitFor(() =>
+    expect(current?.router.state.location.publicHref).toBe(`/${getLocale()}${path}?sort=trending#directory`),
+  );
+  return { canvas, sort };
+}
+
+export const TrendingEmpty: Story = {
+  name: 'Trending · empty',
+  render: trendingDirectory,
+  play: async (context) => {
+    await trending(context);
+  },
+};
+
+export const SortAndEnter: Story = {
+  tags: ['!dev', 'interaction'],
+  render: trendingDirectory,
+  play: async (context) => {
+    const { canvas, sort } = await trending(context);
+    await userEvent.click(sort.getByRole('button', { name: m.realm_directory_all() }));
+    await expect(await canvas.findByRole('link', { name: littlePrinceRealm.title })).toBeVisible();
+    await waitFor(() => expect(current?.router.state.location.publicHref).toBe(`/${getLocale()}${path}?view=all`));
+    const popular = { name: m.realm_discovery_popular() };
+    await userEvent.click(canvas.getByRole('button', popular));
+    await expect(await canvas.findByText(m.realm_discovery_page_empty())).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_discovery_continue() }));
+    const link = await canvas.findByRole('link', { name: littlePrinceRealm.title });
+    const href = `/${getLocale()}/realms/${littlePrinceRealm.realmId}`;
+    await expect(link).toHaveAttribute('href', href);
+    if (!current) throw new Error('The configured Realm directory router did not mount.');
+    const { router } = current;
+    const origin = `/${getLocale()}${path}?sort=popular`;
+    await expect(router.state.location.publicHref).toBe(origin);
+    for (let step = 0; step < 48 && link.ownerDocument.activeElement !== link; step++) await userEvent.tab();
+    await expect(link).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('heading', { level: 1, name: littlePrinceRealm.title })).toBeVisible();
+    await expect(router.state.location.publicHref).toBe(
+      `/${getLocale()}/realms/by-address/${littlePrinceRealm.address}`,
+    );
+
+    router.history.back();
+    await waitFor(() => expect(router.state.location.publicHref).toBe(origin));
+    const restored = await canvas.findByRole('link', { name: littlePrinceRealm.title });
+    await waitFor(() => expect(restored).toHaveFocus());
+    await expect(restored).toHaveAttribute('href', href);
+    await expect(canvas.getByRole('button', popular)).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvas.getByRole('link', { name: realm.title })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
+    const main = within(canvas.getByRole('main'));
+    await userEvent.click(main.getByRole('link', { name: m.rw_shell_discover() }));
+    await userEvent.click(await main.findByRole('link', { name: m.realm_directory_all() }));
+    await waitFor(() => expect(router.state.location.publicHref).toBe(`/${getLocale()}${path}?view=all`));
+    await expect(await main.findByRole('link', { name: realm.title })).toBeVisible();
+  },
+};
+
+export const EditorialSettings: Story = {
+  name: 'Editorial Settings',
+  render: () => <EditorialZoneSettings zone={realmsPreview} />,
+};
+
+const directPath = '/realms/directory';
 const cursor = 'realm-directory-story-next';
 const directoryPageSize = 20;
-const { realm, presentation } = interfaceRealmHome(false);
 const icon = {
   ...presentation.avatar.value!,
   credit: {
@@ -67,7 +267,7 @@ const activeRealm = {
 };
 
 /** Preview-only responses. The destination uses the existing Realm home fixture. */
-function prepareDirectory(
+function prepareDirectDirectory(
   respond: (query: URLSearchParams) => Response,
   readDestination?: (pathname: string, request: Request) => Response | undefined,
 ) {
@@ -117,7 +317,7 @@ const longDirectory = Array.from({ length: directoryPageSize + 1 }, (_, index) =
   };
 });
 const lastPage = 'realm-directory-archive/+page=2';
-const prepareLarge = prepareDirectory(
+const prepareLarge = prepareDirectDirectory(
   (query) => {
     const cursor = query.get('cursor');
     if (cursor && cursor !== lastPage) return Response.json({ code: 'invalid_cursor' }, { status: 400 });
@@ -158,10 +358,10 @@ function browseResponse(query: URLSearchParams) {
   return Response.json({ code: 'invalid_cursor' }, { status: 400 });
 }
 
-const prepareBrowse = prepareDirectory(browseResponse);
+const prepareBrowse = prepareDirectDirectory(browseResponse);
 
 function prepareQuietRealm() {
-  return prepareDirectory(browseResponse, (pathname) => {
+  return prepareDirectDirectory(browseResponse, (pathname) => {
     if (pathname !== `/v1/realms/${quietRealm.realmId}/home`) return;
     const home = interfaceRealmHome(false);
     return Response.json({
@@ -187,7 +387,7 @@ function prepareQuietRealm() {
 
 const prepareQuietRealmHome = prepareQuietRealm();
 const browseRead = fn(browseResponse);
-const prepareBrowseReturn = prepareDirectory(browseRead);
+const prepareBrowseReturn = prepareDirectDirectory(browseRead);
 let browsePage: PageStoryContext | undefined;
 
 function captureBrowsePage(context: PageStoryContext) {
@@ -197,13 +397,18 @@ function captureBrowsePage(context: PageStoryContext) {
   };
 }
 
-export const Home: Story = {
-  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareBrowse} />,
+export const DirectHome: Story = {
+  parameters: { __id: 'community-realms-realm-directory--home' },
+  name: 'Direct home',
+  render: () => <PageStory visitor="Signed In" path={directPath} prepareFixture={prepareBrowse} />,
 };
 
 export const GuestCreation: Story = {
+  parameters: { __id: 'community-realms-realm-directory--guest-creation' },
   name: 'Create a Realm · sign in and return to setup',
-  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareBrowse} prepareSessionOnEntry />,
+  render: () => (
+    <PageStory visitor="Signed Out" path={directPath} prepareFixture={prepareBrowse} prepareSessionOnEntry />
+  ),
   play: async (context) => {
     await pageReady(context);
     const main = within(context.canvasElement).getByRole('main');
@@ -232,8 +437,11 @@ export const GuestCreation: Story = {
 };
 
 export const SignedInDirectory: Story = {
+  parameters: { __id: 'community-realms-realm-directory--signed-in-directory' },
   name: 'Choose a membership or create a Realm',
-  render: () => <PageStory visitor="Signed In" credentialMode="session" path={path} prepareFixture={prepareBrowse} />,
+  render: () => (
+    <PageStory visitor="Signed In" credentialMode="session" path={directPath} prepareFixture={prepareBrowse} />
+  ),
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
@@ -252,20 +460,21 @@ export const SignedInDirectory: Story = {
 };
 
 // This visit pairs the first membership window with the same native Realm as its public directory row.
-const prepareMemberDirectory = prepareDirectory(browseResponse, (pathname, request) => {
+const prepareMemberDirectory = prepareDirectDirectory(browseResponse, (pathname, request) => {
   if (pathname !== '/v1/me/realms' || request.method !== 'GET' || new URL(request.url).searchParams.has('cursor'))
     return;
   return Response.json(interfaceInventory(interfaceCursors.member));
 });
 
 export const DirectoryMembership: Story = {
+  parameters: { __id: 'community-realms-realm-directory--directory-membership' },
   name: 'Your Realms · first membership and return',
   globals: { locale: 'zh-Hant' },
   render: () => (
     <PageStory
       visitor="Signed In"
       credentialMode="session"
-      path={path}
+      path={directPath}
       prepareFixture={prepareMemberDirectory}
       onReady={captureBrowsePage}
     />
@@ -314,8 +523,9 @@ async function enterQuietRealm(context: { canvasElement: HTMLElement }) {
 }
 
 export const QuietRealmAbout: Story = {
+  parameters: { __id: 'community-realms-realm-directory--quiet-realm-about' },
   name: 'Quiet Realm · find the image sources',
-  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareQuietRealmHome} />,
+  render: () => <PageStory visitor="Signed Out" path={directPath} prepareFixture={prepareQuietRealmHome} />,
   play: async (context) => {
     const { canvas } = await enterQuietRealm(context);
     await expect(context.canvasElement).not.toHaveTextContent(icon.credit.rightsHolder);
@@ -332,8 +542,9 @@ export const QuietRealmAbout: Story = {
 };
 
 export const QuietRealmCategories: Story = {
+  parameters: { __id: 'community-realms-realm-directory--quiet-realm-categories' },
   name: 'Quiet Realm · browse categories',
-  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareQuietRealmHome} />,
+  render: () => <PageStory visitor="Signed Out" path={directPath} prepareFixture={prepareQuietRealmHome} />,
   play: async (context) => {
     const { canvas, feed } = await enterQuietRealm(context);
     const link = feed.getByRole('link', { name: m.realm_view_categories() });
@@ -353,8 +564,9 @@ export const QuietRealmCategories: Story = {
 };
 
 export const LargeDirectory: Story = {
+  parameters: { __id: 'community-realms-realm-directory--large-directory' },
   name: 'Full page with a final Realm',
-  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareLarge} />,
+  render: () => <PageStory visitor="Signed Out" path={`${directPath}?view=all`} prepareFixture={prepareLarge} />,
   play: async (context) => {
     await pageReady(context);
     const main = within(context.canvasElement).getByRole('main');
@@ -369,6 +581,7 @@ export const LargeDirectory: Story = {
 };
 
 export const FinishDirectory: Story = {
+  parameters: { __id: 'community-realms-realm-directory--finish-directory' },
   tags: ['!dev', 'interaction'],
   render: LargeDirectory.render!,
   play: async (context) => {
@@ -382,8 +595,9 @@ export const FinishDirectory: Story = {
 };
 
 export const SparseDirectory: Story = {
+  parameters: { __id: 'community-realms-realm-directory--sparse-directory' },
   name: 'Popular · sparse first page',
-  render: () => <PageStory visitor="Signed Out" path={`${path}?sort=popular`} prepareFixture={prepareBrowse} />,
+  render: () => <PageStory visitor="Signed Out" path={`${directPath}?sort=popular`} prepareFixture={prepareBrowse} />,
   play: async (context) => {
     await pageReady(context);
     const view = within(await within(context.canvasElement).findByRole('main'));
@@ -393,9 +607,15 @@ export const SparseDirectory: Story = {
 };
 
 export const BrowseAndEnter: Story = {
+  parameters: { __id: 'community-realms-realm-directory--browse-and-enter' },
   tags: ['!dev', 'interaction'],
   render: () => (
-    <PageStory visitor="Signed Out" path={path} prepareFixture={prepareBrowseReturn} onReady={captureBrowsePage} />
+    <PageStory
+      visitor="Signed Out"
+      path={`${directPath}?view=all`}
+      prepareFixture={prepareBrowseReturn}
+      onReady={captureBrowsePage}
+    />
   ),
   play: async (context) => {
     await pageReady(context);
@@ -427,7 +647,7 @@ export const BrowseAndEnter: Story = {
 
     if (!browsePage) throw new Error('The Realm directory router did not mount.');
     const { router } = browsePage;
-    const origin = `/${getLocale()}${path}?sort=popular`;
+    const origin = `/${getLocale()}${directPath}?sort=popular`;
     await expect(router.state.location.publicHref).toBe(origin);
     for (let step = 0; step < 48 && rankedLink.ownerDocument.activeElement !== rankedLink; step++)
       await userEvent.tab();
@@ -455,25 +675,27 @@ export const BrowseAndEnter: Story = {
   },
 };
 
-const prepareClosed = prepareDirectory((query) =>
+const prepareClosed = prepareDirectDirectory((query) =>
   query.has('cursor')
     ? Response.json({ code: 'platform_closed' }, { status: 403 })
     : Response.json({ realms: [quietRealm], next: cursor }),
 );
 
 export const Closed: Story = {
+  parameters: { __id: 'community-realms-realm-directory--closed' },
   render: () => (
     <PageStory
       visitor="Signed Out"
-      path={path}
-      prepareFixture={prepareDirectory(() => Response.json({ code: 'platform_closed' }, { status: 403 }))}
+      path={directPath}
+      prepareFixture={prepareDirectDirectory(() => Response.json({ code: 'platform_closed' }, { status: 403 }))}
     />
   ),
 };
 
 export const ContinuationCloses: Story = {
+  parameters: { __id: 'community-realms-realm-directory--continuation-closes' },
   tags: ['!dev', 'interaction'],
-  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareClosed} />,
+  render: () => <PageStory visitor="Signed Out" path={directPath} prepareFixture={prepareClosed} />,
   play: async (context) => {
     await pageReady(context);
     const view = within(await within(context.canvasElement).findByRole('main'));

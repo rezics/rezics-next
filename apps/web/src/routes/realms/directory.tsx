@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import type { RealmDiscoverySort } from '../../community/realm-discovery';
+import { realmBrowseSearch } from '../../zones/directory/role';
 import { RealmDirectory } from '../../community/realm-discovery/directory';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -8,39 +8,43 @@ import { pageHeadContext } from '../../shell/head-context';
 import { loadRealmDirectoryZoneId } from '../../zones/directory/server';
 
 export const Route = createFileRoute('/realms/directory')({
-  validateSearch: (search: Record<string, unknown>): { sort?: Exclude<RealmDiscoverySort, 'all'> } =>
-    search.sort === 'popular' || search.sort === 'trending' ? { sort: search.sort } : {},
-  loaderDeps: ({ search: { sort } }) => ({ sort }),
+  validateSearch: realmBrowseSearch,
+  loaderDeps: ({ search }) => search,
   codeSplitGroupings: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']],
   preload: false,
   shouldReload: true,
   loader: {
     staleReloadMode: 'blocking',
-    handler: async ({ deps: { sort }, location }) => {
+    handler: async ({ deps, location }) => {
       const id = await loadRealmDirectoryZoneId();
       if (id)
         throw redirect({
           to: '/zones/$id',
           params: { id },
-          search: sort ? { sort } : {},
+          search: deps,
           hash: location.hash,
           headers: { 'cache-control': 'private, no-store' },
           replace: true,
         });
     },
   },
-  head: ({ match }) => pageHead({ title: m.realm_directory_heading() }, pageHeadContext(match.pathname)),
+  head: ({ match }) =>
+    pageHead(
+      { title: match.search.view || match.search.sort ? m.realm_directory_heading() : m.following_kind_realm() },
+      pageHeadContext(match.pathname),
+    ),
   component: RealmDirectoryRoute,
 });
 
 function RealmDirectoryRoute() {
-  const { sort = 'all' } = Route.useSearch();
+  const { view, sort = 'all' } = Route.useSearch();
   const navigate = Route.useNavigate();
   return (
     <RealmDirectory
       locale={getLocale()}
       sort={sort}
-      onSortChange={(next) => void navigate({ search: next === 'all' ? {} : { sort: next } })}
+      catalogue={view === 'all'}
+      onSortChange={(next) => void navigate({ search: next === 'all' ? { view: 'all' } : { sort: next } })}
     />
   );
 }

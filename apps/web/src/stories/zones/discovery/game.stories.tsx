@@ -28,6 +28,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Home: Story = zonePreviewState('', 'Games');
+export const Guest: Story = { args: { visitor: 'Signed Out' } };
+
 export const Categories: Story = {
   args: { path: 'topics', search: 'collection=co-op' },
   play: async ({ canvas }) => {

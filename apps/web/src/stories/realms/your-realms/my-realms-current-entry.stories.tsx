@@ -255,7 +255,7 @@ export const RoutedMemberEntry: Story = {
     await expect(view.getByText(m.rw_directory_joined_on({ date }))).toHaveAttribute('datetime', source.since);
     await expect(view.getByRole('link', { name: m.realm_directory_heading() })).toHaveAttribute(
       'href',
-      `/${getLocale()}/realms/directory`,
+      `/${getLocale()}/realms/directory?view=all`,
     );
     await expect(view.getByRole('link', { name: m.realm_setup_heading() })).toHaveAttribute(
       'href',

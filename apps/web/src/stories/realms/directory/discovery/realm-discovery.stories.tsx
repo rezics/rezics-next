@@ -11,7 +11,7 @@ import { getLocale } from '../../../../paraglide/runtime.js';
 import { DiscoveryFixture, discoveryRealm } from './fixtures';
 
 const meta = {
-  title: 'Realms/Directory/Discovery Results',
+  title: 'Discover/Search/Realm Discovery Results',
   id: 'patterns-community-realm-discovery',
   component: RealmDiscoverySection,
   parameters: { layout: 'fullscreen' },

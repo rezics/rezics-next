@@ -34,7 +34,7 @@ const meta = {
     },
   },
   args: {
-    visitor: 'Signed Out',
+    visitor: 'Signed In',
     path: discoveryPath(),
     prepareFixture: () => {
       selectAnimeShowcase('rich');
@@ -50,6 +50,8 @@ type Story = StoryObj<typeof meta>;
 export const AdmittedPreviewDeferred: Story = {
   name: 'Home',
 };
+
+export const Guest: Story = { args: { visitor: 'Signed Out' } };
 
 export const Index: Story = {
   name: 'Catalogue',
