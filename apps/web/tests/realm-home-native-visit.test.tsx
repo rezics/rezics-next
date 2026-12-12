@@ -3,7 +3,6 @@ import { dirname } from 'node:path';
 import { act, createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import type { NativeRealmHomeOperations, NativeRealmHomePage } from '../src/community/realm-home-native';
-import type { FollowControlProps } from '../src/library/follow-control';
 import type { RealmJoinAdvice } from '../src/community/native-operations';
 import type { RealmPageData } from '../src/community/realm-page-model';
 import { createKernelClient } from '@rezics/client';

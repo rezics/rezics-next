@@ -70,7 +70,7 @@ function prepareSetup(withCatalogue = true, orphaned = false) {
   let lookups = 0;
   const previous = globalThis.fetch;
   async function fetcher(input: RequestInfo | URL, init?: RequestInit) {
-    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    const url = new URL(typeof input === 'object' && 'url' in input ? input.url : String(input), window.location.href);
     if (url.origin !== storyKernelOrigin) return previous(input, init);
     const request = new Request(input, init);
     if (request.headers.get('authorization') !== 'Bearer recorded-story-token') return previous(request);
