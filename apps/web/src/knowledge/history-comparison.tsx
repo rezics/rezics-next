@@ -2,7 +2,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { knowledgeAuthoringImageSelection } from './media';
 import { useKnowledgeImageRenderer } from './media-view';
 import { KnowledgeDetails, knowledgeControl } from './workspace';
-import { useId, useMemo, useState, type MouseEvent } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { DocumentSnapshot } from '@rezics/document';
 import { DocumentBody } from '../document-body';
@@ -12,6 +12,67 @@ import { m } from '../paraglide/messages.js';
 import type { KnowledgeHistoryComparison, KnowledgeHistoryRevision } from './history';
 
 type DocumentBlock = NonNullable<DocumentSnapshot['doc']['content']>[number];
+type BlockChange = 'same' | 'only' | 'changed' | 'reordered';
+
+function indexBlocks(body: DocumentSnapshot) {
+  return new Map(
+    body.doc.content!.map((block, index) => [block.attrs!.id as string, { block, position: index + 1 }] as const),
+  );
+}
+
+function compareBlocks(leftBody: DocumentSnapshot, rightBody: DocumentSnapshot) {
+  const leftById = indexBlocks(leftBody);
+  const rightById = indexBlocks(rightBody);
+  const ids = [...leftById.keys(), ...[...rightById.keys()].filter((id) => !leftById.has(id))];
+  const pairs = ids.map((id) => {
+    const left = leftById.get(id);
+    const right = rightById.get(id);
+    const change: BlockChange =
+      !left || !right
+        ? 'only'
+        : JSON.stringify(left.block) === JSON.stringify(right.block)
+          ? 'same'
+          : 'changed';
+    return { id, left, right, change, reordered: false, difference: 0 };
+  });
+
+  // Only a reversed pair of shared IDs proves an order change. Insertions alone shift positions.
+  // In left order, mark both ends of each inversion with a suffix minimum and a prefix maximum.
+  let earliest = Infinity;
+  for (let i = pairs.length - 1; i >= 0; i--) {
+    const pair = pairs[i]!;
+    if (!pair.left || !pair.right) continue;
+    pair.reordered = pair.right.position > earliest;
+    earliest = Math.min(earliest, pair.right.position);
+  }
+  let latest = 0;
+  let total = 0;
+  for (const pair of pairs) {
+    if (pair.left && pair.right) {
+      pair.reordered ||= pair.right.position < latest;
+      latest = Math.max(latest, pair.right.position);
+    }
+    if (pair.change !== 'same' || pair.reordered) pair.difference = ++total;
+  }
+  return { pairs, total };
+}
+
+/** Synchronous, visit-local navigation. No private anchor enters the URL or browser history. */
+function jump(event: MouseEvent<HTMLButtonElement>, id: string, reveal?: (target: HTMLElement) => void) {
+  const source = event.currentTarget;
+  const document = source.ownerDocument;
+  const target = document.getElementById(id);
+  if (
+    !source.isConnected ||
+    !target ||
+    !source.closest('[data-history-comparison]')?.contains(target) ||
+    target.closest('[hidden], [inert], [aria-hidden="true"]')
+  )
+    return;
+  if (event.detail === 0 && document.activeElement === source) target.focus({ preventScroll: true });
+  if (reveal) reveal(target);
+  else target.scrollIntoView?.({ block: 'center', inline: 'nearest' });
+}
 
 function Value({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -44,7 +105,7 @@ function RevisionMetadata({
       <h3 className="break-words text-lg font-semibold leading-snug [overflow-wrap:anywhere]">
         {side === 'left' ? m.knowledge_history_left({}, options) : m.knowledge_history_right({}, options)}
         {' · '}
-        {revision.title}
+        <bdi lang={revision.language ?? undefined}>{revision.title}</bdi>
       </h3>
       {onRestore ? (
         <Button
@@ -102,31 +163,29 @@ function RevisionMetadata({
 
 function RevisionBlock({
   revision,
-  block,
+  entry,
   side,
-  change,
+  difference,
   locale,
   renderImage,
 }: {
   renderImage: ReturnType<typeof useKnowledgeImageRenderer>;
   revision: KnowledgeHistoryRevision;
-  block: DocumentBlock;
+  entry: { block: DocumentBlock; position: number };
   side: 'left' | 'right';
-  change: 'same' | 'changed' | 'only';
+  difference: BlockChange;
   locale: string;
 }) {
   const options = { locale: locale as never };
+  const { block, position } = entry;
   const id = block.attrs!.id as string;
   return (
-    <section className="min-w-0 space-y-2" data-revision-difference={change}>
-      <h4 className="text-sm font-medium">
+    <section className="min-w-0 space-y-2" data-revision-difference={difference}>
+      <h4 className="text-sm font-medium text-muted-foreground">
         {side === 'left' ? m.knowledge_history_left({}, options) : m.knowledge_history_right({}, options)}
         {' · '}
-        {change === 'same'
-          ? m.knowledge_history_unchanged({}, options)
-          : change === 'changed'
-            ? m.knowledge_history_changed({}, options)
-            : m.knowledge_history_only_here({}, options)}
+        {m.rwkbblocks_position({ position }, options)}
+        {difference === 'same' ? ` · ${m.knowledge_history_unchanged({}, options)}` : null}
       </h4>
       <DocumentBody
         document={{ ...revision.body, doc: { type: 'doc', content: [block] } }}
@@ -155,6 +214,13 @@ export function KnowledgeHistoryComparisonView({
   const options = { locale: locale as never };
   const viewId = useId();
   const [view, setView] = useState<'both' | 'left' | 'right'>('both');
+  const revealTarget = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    // Showing the second side can change the height of every preceding row on a phone.
+    const target = revealTarget.current;
+    revealTarget.current = null;
+    if (view === 'both' && target?.isConnected) target.scrollIntoView?.({ block: 'center', inline: 'nearest' });
+  }, [view]);
   const leftImage = useKnowledgeImageRenderer(
     comparison.left.body,
     knowledgeAuthoringImageSelection(comparison.left),
@@ -165,31 +231,14 @@ export function KnowledgeHistoryComparisonView({
     knowledgeAuthoringImageSelection(comparison.right),
     locale,
   );
-  // Stable document block identity supplies correspondence. No text alignment guesses or quadratic diff.
-  const blockPairs = useMemo(() => {
-    const leftBlocks = comparison.left.body.doc.content!;
-    const rightBlocks = comparison.right.body.doc.content!;
-    const leftById = new Map(leftBlocks.map((block) => [block.attrs!.id as string, block] as const));
-    const rightById = new Map(rightBlocks.map((block) => [block.attrs!.id as string, block] as const));
-    const ids = [...leftById.keys(), ...[...rightById.keys()].filter((id) => !leftById.has(id))];
-    return ids.map((id) => {
-      const left = leftById.get(id);
-      const right = rightById.get(id);
-      return {
-        id,
-        left,
-        right,
-        change:
-          left === undefined || right === undefined
-            ? 'only'
-            : JSON.stringify(left) === JSON.stringify(right)
-              ? 'same'
-              : 'changed',
-      } as const;
-    });
-  }, [comparison.left.body, comparison.right.body]);
+  const { pairs, total } = useMemo(
+    () => compareBlocks(comparison.left.body, comparison.right.body),
+    [comparison.left.body, comparison.right.body],
+  );
+  const controlsId = `${viewId}-controls`;
+  const differenceId = (index: number) => `${viewId}-difference-${index}`;
   return (
-    <div className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-5 [overflow-wrap:anywhere]" data-history-comparison>
       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
         {m.knowledge_history_difference_help({}, options)}
       </p>
@@ -207,8 +256,10 @@ export function KnowledgeHistoryComparisonView({
           onRestore={comparison.right.revisionId === workingRevisionId ? undefined : onRestore}
         />
       </div>
-      <FieldSet className="sticky top-0 z-10 min-w-0 border-y border-border bg-background/95 py-2">
-        <FieldLegend variant="label">{m.knowledge_history_comparison({}, options)}</FieldLegend>
+      <FieldSet className="top-0 z-10 min-w-0 border-y border-border bg-background/95 py-1 [@media(min-height:36rem)]:sticky">
+        <FieldLegend variant="label" className="sr-only">
+          {m.knowledge_history_comparison({}, options)}
+        </FieldLegend>
         <RadioGroup
           aria-label={m.knowledge_history_comparison({}, options)}
           value={view}
@@ -221,14 +272,14 @@ export function KnowledgeHistoryComparisonView({
             const inputId = `${viewId}-${choice}`;
             const label =
               choice === 'both'
-                ? `${m.knowledge_history_left({}, options)} · ${m.knowledge_history_right({}, options)}`
+                ? m.rwkbblocks_both({}, options)
                 : choice === 'left'
                   ? m.knowledge_history_left({}, options)
                   : m.knowledge_history_right({}, options);
             return (
               <Field key={choice} orientation="horizontal" className="min-w-0 items-center gap-2">
                 <RadioGroupItem id={inputId} value={choice} />
-                <FieldLabel htmlFor={inputId} className="min-w-0 break-words">
+                <FieldLabel htmlFor={inputId} className="min-h-11 min-w-0 break-words leading-snug">
                   {label}
                 </FieldLabel>
               </Field>
@@ -236,45 +287,111 @@ export function KnowledgeHistoryComparisonView({
           })}
         </RadioGroup>
       </FieldSet>
-      <ol className="min-w-0 space-y-5">
-        {blockPairs.map((pair) => {
-          const hiddenOnlySide =
-            view === 'left' && !pair.left && pair.right
-              ? 'right'
-              : view === 'right' && !pair.right && pair.left
-                ? 'left'
-                : null;
+      {total ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+          <Button
+            id={controlsId}
+            type="button"
+            variant="outline"
+            className={knowledgeControl}
+            onClick={(event) => jump(event, differenceId(1))}
+          >
+            {m.rwkbblocks_first({}, options)}
+          </Button>
+          <p className="min-w-0 flex-[1_1_18rem] text-sm text-muted-foreground">{m.rwkbblocks_scope({}, options)}</p>
+        </div>
+      ) : (
+        <p className="text-sm text-muted-foreground">{m.rwkbblocks_match({}, options)}</p>
+      )}
+      <ol className="min-w-0 divide-y divide-border">
+        {pairs.map((pair) => {
+          const hiddenOnlySide = (view === 'left' && !pair.left) || (view === 'right' && !pair.right);
+          const difference = pair.reordered && pair.change === 'same' ? 'reordered' : pair.change;
+          const labelId = differenceId(pair.difference);
           return (
-            <li key={pair.id} data-revision-block-id={pair.id} className="min-w-0 border-t border-border pt-4">
-              {hiddenOnlySide ? (
-                <p className="mb-3 text-sm font-medium">
-                  {hiddenOnlySide === 'left'
-                    ? m.knowledge_history_left({}, options)
-                    : m.knowledge_history_right({}, options)}
-                  {' · '}
-                  {m.knowledge_history_only_here({}, options)}
-                </p>
+            <li key={pair.id} data-revision-block-id={pair.id} className="min-w-0 space-y-3 py-4">
+              {pair.difference ? (
+                <div
+                  role="group"
+                  aria-labelledby={labelId}
+                  className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1"
+                >
+                  <h4
+                    id={labelId}
+                    tabIndex={-1}
+                    className="min-w-0 border-s-2 border-primary ps-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                  >
+                    {m.rwkbblocks_difference({ current: pair.difference, total }, options)}
+                    {' · '}
+                    {pair.change === 'only'
+                      ? pair.left
+                        ? m.rwkbblocks_left_only({}, options)
+                        : m.rwkbblocks_right_only({}, options)
+                      : pair.change === 'changed'
+                        ? m.knowledge_history_changed({}, options)
+                        : null}
+                    {pair.reordered && pair.change === 'changed' ? ' · ' : null}
+                    {pair.reordered ? m.rwkbblocks_order({}, options) : null}
+                  </h4>
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-4">
+                    {hiddenOnlySide && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className={knowledgeControl}
+                        onClick={(event) =>
+                          jump(event, labelId, (target) => {
+                            revealTarget.current = target;
+                            setView('both');
+                          })
+                        }
+                      >
+                        {m.rwkbblocks_both({}, options)}
+                      </Button>
+                    )}
+                    {pair.difference < total && (
+                      <Button
+                        type="button"
+                        variant="link"
+                        className={`${knowledgeControl} px-0`}
+                        onClick={(event) => jump(event, differenceId(pair.difference + 1))}
+                      >
+                        {m.rwkbblocks_next({}, options)}
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="link"
+                      className={`${knowledgeControl} px-0 text-muted-foreground`}
+                      onClick={(event) => jump(event, controlsId)}
+                    >
+                      {m.rwkbblocks_controls({}, options)}
+                    </Button>
+                  </div>
+                </div>
               ) : null}
-              <div className="grid min-w-0 gap-6 lg:grid-cols-2">
+              <div className={view === 'both' ? 'grid min-w-0 gap-5 lg:grid-cols-2' : 'min-w-0'}>
                 {pair.left && view !== 'right' ? (
                   <RevisionBlock
                     revision={comparison.left}
-                    block={pair.left}
+                    entry={pair.left}
                     side="left"
                     renderImage={leftImage}
-                    change={pair.change}
+                    difference={difference}
                     locale={locale}
                   />
                 ) : null}
                 {pair.right && view !== 'left' ? (
-                  <RevisionBlock
-                    revision={comparison.right}
-                    block={pair.right}
-                    side="right"
-                    renderImage={rightImage}
-                    change={pair.change}
-                    locale={locale}
-                  />
+                  <div className={view === 'both' ? 'min-w-0 lg:col-start-2' : 'min-w-0'}>
+                    <RevisionBlock
+                      revision={comparison.right}
+                      entry={pair.right}
+                      side="right"
+                      renderImage={rightImage}
+                      difference={difference}
+                      locale={locale}
+                    />
+                  </div>
                 ) : null}
               </div>
             </li>
