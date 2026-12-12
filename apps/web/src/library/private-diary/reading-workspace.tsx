@@ -13,21 +13,23 @@ export function ReadingWorkspace({
   windowNavigation: ReactNode;
 }) {
   return (
-    <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.75fr)] lg:items-start">
+    <div className="grid min-w-0 gap-x-8 gap-y-5 @min-[50rem]/diary:grid-cols-[minmax(0,0.95fr)_minmax(0,1.75fr)] @min-[50rem]/diary:items-start">
       <div
         data-reading-workspace-slot="period-context"
-        className="order-1 min-w-0 space-y-4 lg:col-start-1 lg:row-start-1"
+        className="min-w-0 space-y-1 @min-[50rem]/diary:border-e @min-[50rem]/diary:pe-6"
       >
         {periodContext}
       </div>
-      <div data-reading-workspace-slot="timeline" className="order-2 min-w-0 lg:col-start-2 lg:row-start-1">
-        {timeline}
-      </div>
-      <div data-reading-workspace-slot="recovery" className="order-3 min-w-0 lg:col-start-2 lg:row-start-2">
-        {recovery}
-      </div>
-      <div data-reading-workspace-slot="window-navigation" className="order-4 min-w-0 lg:col-start-2 lg:row-start-3">
-        {windowNavigation}
+      <div className="min-w-0 space-y-5">
+        <div data-reading-workspace-slot="timeline" className="min-w-0 empty:hidden">
+          {timeline}
+        </div>
+        <div data-reading-workspace-slot="recovery" className="min-w-0 empty:hidden">
+          {recovery}
+        </div>
+        <div data-reading-workspace-slot="window-navigation" className="min-w-0 empty:hidden">
+          {windowNavigation}
+        </div>
       </div>
     </div>
   );

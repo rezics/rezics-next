@@ -24,6 +24,28 @@ No comparable selection flow is mounted on a separate acquisition route. The off
 staff workspace. Its correction handoff uses the mounted Subject editor and returns to the exact queue candidate.
 On-demand provider acquisition through the CLI and the catalogue Source reader are adjacent workflows.
 
+## Choosing and confirming a private import
+
+The [Goodreads and BookWyrm study](../../../../../docs/research/library-abstraction.md) of 2026-10-28 distinguishes
+reading status from personal shelves. The [2026-11-21 comparison](../../../../../docs/research/community-platform-comparison-codex.md)
+records BookWyrm per-item retry and OpenRefine candidate judgments. Keep source evidence beside each decision.
+A shelf name alone never chooses an Edition or a reading state. Show an unresolved match, a preserved entry and
+a saved change as different outcomes.
+
+At file selection, offer other admitted destinations with their formats in one disclosure. Omit the current
+provider and hide the disclosure when no alternatives remain. Opening it loads no provider data. Keep it outside
+review, confirmation and results. The step indicator shows position, with only the current label visible at phone
+width. Review shows the number of choices eligible for confirmation. AniList and Bangumi retain choices across
+pages. Goodreads and MyAnimeList confirm the displayed page. Return goes to Library except for VNDB's existing
+current Library landmark. Retained addresses and independent score, note and label consent stay with
+each provider.
+
+Check the original file size before reading bytes. Missing, oversized or unreadable files stay at intake with an
+error on the field. Goodreads sends the UTF-8 CSV to native preview. A sealed confirmation settles only when
+every reviewed ordinal has one outcome for its exact Edition and state. An incomplete or unrelated reply leaves
+the same confirmation available for retry. An expired confirmation requires fresh review. A failed return to
+review keeps the previous results and retries the same coordinate. A denied visit clears private evidence.
+
 ## Shared components
 
 - `ImportFileField` composes the UI Library's `FileDropzone` with its visible source-specific guidance, input label

@@ -103,6 +103,16 @@ test('mounted comparison keeps advice failure separate, shows release roles and 
     await ui.render(fixture, transport);
     expect(ui.host.textContent).toContain(m.game_reader_advice_unavailable());
     expect(ui.host.textContent).toContain(m.game_reader_compare_title());
+    const attributes = ui.host.querySelector('[data-slot="game-release-attributes"]')!;
+    expect(attributes.textContent).toContain('Windows');
+    expect(attributes.textContent).toContain('ja');
+    expect(attributes.textContent).not.toContain('Harbour Digital');
+    expect(
+      attributes
+        .closest('[data-slot="game-release-membership"]')
+        ?.querySelector('[data-slot="work-release-comparison"]')
+        ?.hasAttribute('open'),
+    ).toBe(false);
     expect(ui.host.textContent).toContain('Windows');
     expect(ui.host.textContent).toContain('ja');
     expect(ui.host.textContent).toContain('+2024-05');

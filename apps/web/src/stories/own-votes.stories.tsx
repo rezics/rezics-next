@@ -305,6 +305,29 @@ export const NativeZero: StoryType = {
     await expect(row.querySelector('[data-slot="own-vote-editor"]')).not.toBeNull();
   },
 };
+export const KeyboardCorrection: StoryType = {
+  name: 'Correct one of two answers on the same work',
+  render: () => <Story mode="rich" />,
+  play: async ({ canvasElement }) => {
+    const canvas = await inspectFirst(canvasElement);
+    const edit = canvas.getByRole('button', { name: m.library_my_ratings_edit() });
+    edit.focus();
+    await userEvent.keyboard('{Enter}');
+    const field = canvas.getByRole('spinbutton');
+    await expect(field).toHaveFocus();
+    await expect(field).toHaveAttribute('step', '2');
+    await userEvent.clear(field);
+    await userEvent.keyboard('3{Enter}');
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    await expect(canvas.getByRole('button', { name: m.library_my_ratings_save() })).toBeDisabled();
+    await userEvent.clear(field);
+    await userEvent.keyboard('2{Enter}');
+    await expect(await canvas.findByText(m.library_my_ratings_saved())).toBeVisible();
+    const rows = canvasElement.querySelectorAll('[data-own-vote-pair]');
+    await expect(rows[0]).toHaveTextContent('2 / 20');
+    await expect(rows[1]).toHaveTextContent('4 / 4');
+  },
+};
 export const PreviousPage: StoryType = {
   render: () => <Story mode="previous" />,
   play: async ({ canvasElement }) => {

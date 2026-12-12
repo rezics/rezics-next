@@ -1,3 +1,4 @@
+import { RelationSignIn } from '../relation-visit';
 import { candidateSession } from '../../../subject/candidate-lifetime';
 import { editorRequest } from '../editor-request';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
@@ -53,7 +54,11 @@ function CharacterRelationshipsSessionLive({
   );
   if (realm || (context && context !== candidateContext)) return <p>{m.relation_context()}</p>;
   if (state !== 'signed-in')
-    return <p>{state === 'signed-out' ? m.character_relationships_signed_out() : m.candidate_loading()}</p>;
+    return state === 'signed-out' ? (
+      <RelationSignIn title={m.character_relationships_title()} message={m.character_relationships_signed_out()} />
+    ) : (
+      <p role="status">{m.candidate_loading()}</p>
+    );
   return (
     <CharacterRelationshipsView
       id={id}

@@ -472,3 +472,17 @@ test('Recovery presentation retains the original uncertain create through refres
     }
   });
 });
+
+test('signed-out Labels preserves the admitted query and page without exposing forms or rows', async () => {
+  await withDocument(async () => {
+    const { LabelsPageView } = await import('../src/library/labels-page');
+    const host = document.createElement('div');
+    const page = emptyPage({ signedIn: false, operations: [], query });
+    host.innerHTML = renderToString(<LabelsPageView page={page} cursor={cursor} locale="fr" />);
+    const signIn = new URL(link(host, m.library_sign_in()).href);
+    expect(signIn.pathname).toBe('/auth/sign-in');
+    expect(signIn.searchParams.get('return_to')).toBe(laterPage);
+    expect(link(host, m.nav_library()).getAttribute('href')).toBe('/fr/library');
+    expect(host.querySelector('form, ul')).toBeNull();
+  });
+});

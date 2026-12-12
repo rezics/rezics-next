@@ -4,7 +4,17 @@ The page uses the generated client through the session BFF and native Access com
 exercise the page and transport; they are not native recordings or proof of authority. Realm management now binds the delivered native ownership guard. The transfer examples use the exact local
 transport and existing recovery flow, without claiming native or leave outcome readiness.
 
-Review with phone390/desktop1280 and the locale/theme toolbar globals:
+Use the locale and theme controls at phone390 and desktop1280. The routed
+`pages-account-resource-access--community-review-and-return` example starts at the Realm Community section,
+substitutes the signed-in grant response and follows a draft-protected return. Inspect the exposed actions and
+read-only group, delayed refresh, owner warning and Cancel focus before leaving.
+
+The [organization stories](../organizations/organization-management.stories.tsx) use the real organization
+route. `Owner` supplies a membership operation and a matching Auth page to check the exact target link,
+page filter and original directory coordinates. `Member` withholds the roster, `LongNames` lacks the operation
+and `WrongTarget` supplies an actor to check that no organization action appears.
+
+Additional grant examples
 
 - `pages-account-resource-access--current-access`
 - `pages-account-resource-access--lost-response`

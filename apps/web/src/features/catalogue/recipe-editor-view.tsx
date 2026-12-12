@@ -1,3 +1,4 @@
+import { CreateSubjectActions } from './create-subject-layout';
 import { candidateContext } from '../pages/visit-host-port';
 import {
   recipeCurrentReturnHref,
@@ -6,6 +7,10 @@ import {
   type RecipeReturnFocus,
   type RecipeVisit,
 } from './recipe-current-visit';
+import { locales } from '../../paraglide/runtime.js';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { WorkSections, workSectionTarget } from './work-sections';
+import { StatementReferenceGroups } from './statement-reference-groups';
 import { RecipeVisitNotice } from './recipe-current-visit-view';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { hasDocumentContent } from '@rezics/document';
@@ -81,6 +86,55 @@ import {
 } from './recipe-validation-presentation';
 
 type Ready = Extract<RecipeRead, { ok: true }>;
+type ReleasedRecipe = NonNullable<Ready['public']>;
+
+function RecipeOccurrenceValue({
+  source,
+  related,
+  release,
+  locale,
+}: {
+  source: ReleasedRecipe['subject']['statements'][string][number];
+  related: ReleasedRecipe['related'];
+  release: Ready['release'];
+  locale: string;
+}) {
+  const o = { locale: locales.find((value) => value === locale) ?? 'en' };
+  return (
+    <>
+      {' '}
+      <CandidateValue snak={source} related={related} locale={locale} />
+      {source.qualifiers.length > 0 && (
+        <dl className="mt-2 min-w-0 space-y-1 text-sm">
+          {source.qualifiers.map((part, index) => {
+            const label = pickText(release.properties[part.property.id]?.labels ?? {}, locale);
+            return (
+              <div key={index} className="flex min-w-0 flex-wrap gap-x-3">
+                <dt lang={label.lang ?? undefined} className="text-muted-foreground">
+                  {label.text || part.property.id}
+                </dt>
+                <dd className="min-w-0">
+                  <CandidateValue snak={part} related={related} locale={locale} />
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
+      )}
+      {source.references.length > 0 && (
+        <NativeDisclosure label={m.correction_references({}, o)}>
+          <StatementReferenceGroups
+            references={source.references}
+            locale={locale}
+            label={(property) => pickText(release.properties[property]?.labels ?? {}, locale)}
+            value={(part) => <CandidateValue snak={part} related={related} locale={locale} />}
+          />
+        </NativeDisclosure>
+      )}
+    </>
+  );
+}
+
 const recipeActionClassName =
   'relative z-10 h-auto min-h-7 max-w-full whitespace-normal break-words focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const recipeInputClassName = 'relative z-10 min-w-0 max-w-full';
@@ -536,16 +590,18 @@ function RecipeEditorLive({
     document.addEventListener('pointerdown', cancel, true);
     document.defaultView?.addEventListener('blur', cancel);
   }
-  const currentFields = read?.public
-    ? [
-        ...new Set([
-          ...read.fields,
-          ...Object.entries(read.public.subject.statements)
-            .filter(([, statements]) => statements.length > 0)
-            .map(([field]) => field),
-        ]),
-      ]
-    : (read?.fields ?? []);
+  const releasedRecipe = read?.public;
+  const currentFields =
+    releasedRecipe && read
+      ? [
+          ...new Set([
+            ...read.fields,
+            ...Object.entries(releasedRecipe.subject.statements)
+              .filter(([, statements]) => statements.length > 0)
+              .map(([field]) => field),
+          ]),
+        ]
+      : (read?.fields ?? []);
   async function refreshCurrentDefinitions(expectedEpoch = readEpoch): Promise<boolean> {
     if (!lifetime.active() || expectedEpoch !== readEpochRef.current) return false;
     const nextEpoch = readEpochRef.current + 1;
@@ -784,8 +840,21 @@ function RecipeEditorLive({
       <header className="min-w-0 space-y-4 border-b border-border pb-5">
         <div className="max-w-prose space-y-2">
           <PageHeading ref={readingHeading} tabIndex={-1}>
-            {id ? m.recipe_edit({}, o) : m.recipe_title({}, o)}
-            {read?.public && <> · {pickText(read.public.subject.labels, locale).text}</>}
+            {id ? (
+              <>
+                <span className="block text-lg font-semibold tracking-normal">{m.recipe_edit({}, o)}</span>
+                {read?.public && (
+                  <span
+                    className="mt-1 block font-serif leading-tight"
+                    lang={pickText(read.public.subject.labels, locale).lang ?? undefined}
+                  >
+                    {pickText(read.public.subject.labels, locale).text || m.subject_value_unlabelled({}, o)}
+                  </span>
+                )}
+              </>
+            ) : (
+              m.recipe_title({}, o)
+            )}
           </PageHeading>
           {id && (
             <p>
@@ -1056,106 +1125,145 @@ function RecipeEditorLive({
                 </Button>
               </fieldset>
             )}
-            {id && read?.public && currentFields.length > 0 && (
-              <section className="min-w-0 space-y-4" aria-label={m.recipe_review_current({}, o)}>
-                <ContentItemHeading level={2} className="text-lg font-semibold">
+            {id && read && releasedRecipe && currentFields.length > 0 && (
+              <section className="min-w-0 space-y-3" aria-label={m.recipe_review_current({}, o)}>
+                <WorkSections
+                  title={m.recipe_edit({}, o)}
+                  locale={locale}
+                  sections={[
+                    { id: termsId + '-current', label: m.recipe_review_current({}, o) },
+                    { id: termsId + '-proposed', label: m.recipe_review_statement({}, o) },
+                  ]}
+                />
+                <ContentItemHeading
+                  id={termsId + '-current'}
+                  tabIndex={-1}
+                  level={2}
+                  className={`${workSectionTarget} text-xl font-semibold`}
+                >
                   {m.recipe_review_current({}, o)}
                 </ContentItemHeading>
-                {currentFields.map((field) => (
-                  <section key={field} className="min-w-0">
-                    <ContentItemFrame as="div" className={recipePanelClassName}>
-                      <ContentItemHeading
-                        id={`${termsId}-current-${field}`}
-                        level={3}
-                        className="max-w-prose font-semibold"
+                <div className="min-w-0 divide-y divide-border">
+                  {currentFields.map((field) => (
+                    <section key={field} className="min-w-0">
+                      <ContentItemFrame
+                        as="div"
+                        className="grid min-w-0 items-baseline gap-2 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] sm:gap-5"
                       >
-                        {name(field)}
-                      </ContentItemHeading>
-                      {(read!.public!.subject.statements[field] ?? []).map((source) => {
-                        const gated = spoilerLevel(source) > defaultReader.spoilerLevel;
-                        const content = (
-                          <div
-                            className={`${recipePanelControlsClassName} flex min-w-0 flex-col items-start gap-3 sm:flex-row`}
-                          >
-                            <div
-                              data-content-item-slot="preview"
-                              className="min-w-0 [overflow-wrap:anywhere] sm:flex-1"
-                            >
-                              <CandidateValue snak={source} related={read!.public!.related} locale={locale} />
-                            </div>
-                            {read!.fields.includes(field) && (
-                              <Button
-                                data-content-item-slot="actions"
-                                type="button"
-                                variant="outline"
-                                className={recipeActionClassName}
-                                disabled={rows.some((row) => row.source?.id === source.id)}
-                                onClick={(event) => {
-                                  const current = fieldAdmission.current;
-                                  if (
-                                    !lifetime.active() ||
-                                    !isReadEpochCurrent(readEpoch) ||
-                                    !current.read ||
-                                    current.read !== read ||
-                                    !current.read.fields.includes(field) ||
-                                    current.rows.some((row) => row.source?.id === source.id)
-                                  )
-                                    return;
-                                  const admittedSource = (current.read.public?.subject.statements[field] ?? []).find(
-                                    (statement) => statement.id === source.id,
-                                  );
-                                  const definition = current.read.release.properties[field];
-                                  if (!admittedSource || !definition) return;
-                                  const row = {
-                                    id: crypto.randomUUID(),
-                                    source: admittedSource,
-                                    sourceFocus: event.detail === 0 ? ('keyboard' as const) : ('pointer' as const),
-                                    definition: structuredClone(definition),
-                                    statement: statementInput(admittedSource),
-                                  };
-                                  current.rows = [...current.rows, row];
-                                  setLatestCorrectionRow(row.id);
-                                  orientSourceCorrection(
-                                    row.id,
-                                    admittedSource.id,
-                                    readEpoch,
-                                    event.currentTarget,
-                                    event.detail === 0,
-                                  );
-                                  setRows(current.rows);
-                                }}
+                        <ContentItemHeading
+                          id={`${termsId}-current-${field}`}
+                          level={3}
+                          lang={pickText(read.release.properties[field]?.labels ?? {}, locale).lang ?? undefined}
+                          className="min-w-0 text-sm font-semibold text-muted-foreground wrap-anywhere"
+                        >
+                          {name(field)}
+                        </ContentItemHeading>
+                        <div className="min-w-0 space-y-4">
+                          {!releasedRecipe.subject.statements[field]?.length && (
+                            <p className="text-sm text-muted-foreground">{m.facts_no_value({}, o)}</p>
+                          )}
+                          {(releasedRecipe.subject.statements[field] ?? []).map((source) => {
+                            const gated = spoilerLevel(source) > defaultReader.spoilerLevel;
+                            const content = (
+                              <div
+                                className={`${recipePanelControlsClassName} flex min-w-0 flex-col items-start gap-3 sm:flex-row`}
                               >
-                                {m.recipe_correct({}, o)}
-                              </Button>
-                            )}
-                          </div>
-                        );
-                        return (
-                          <div
-                            key={source.id}
-                            {...(!gated ? { tabIndex: -1, 'data-recipe-current-statement': source.id } : {})}
-                          >
-                            {gated ? (
-                              <SpoilerGate
-                                label={m.subject_spoiler_show({}, o)}
-                                hideLabel={m.subject_spoiler_hide({}, o)}
+                                <div
+                                  data-content-item-slot="preview"
+                                  className="min-w-0 [overflow-wrap:anywhere] sm:flex-1"
+                                >
+                                  <RecipeOccurrenceValue
+                                    source={source}
+                                    related={releasedRecipe.related}
+                                    release={read.release}
+                                    locale={locale}
+                                  />
+                                </div>
+                                {read.fields.includes(field) && (
+                                  <Button
+                                    data-content-item-slot="actions"
+                                    type="button"
+                                    variant="outline"
+                                    className={recipeActionClassName}
+                                    disabled={rows.some((row) => row.source?.id === source.id)}
+                                    onClick={(event) => {
+                                      const current = fieldAdmission.current;
+                                      if (
+                                        !lifetime.active() ||
+                                        !isReadEpochCurrent(readEpoch) ||
+                                        !current.read ||
+                                        current.read !== read ||
+                                        !current.read.fields.includes(field) ||
+                                        current.rows.some((row) => row.source?.id === source.id)
+                                      )
+                                        return;
+                                      const admittedSource = (
+                                        current.read.public?.subject.statements[field] ?? []
+                                      ).find((statement) => statement.id === source.id);
+                                      const definition = current.read.release.properties[field];
+                                      if (!admittedSource || !definition) return;
+                                      const row = {
+                                        id: crypto.randomUUID(),
+                                        source: admittedSource,
+                                        sourceFocus: event.detail === 0 ? ('keyboard' as const) : ('pointer' as const),
+                                        definition: structuredClone(definition),
+                                        statement: statementInput(admittedSource),
+                                      };
+                                      current.rows = [...current.rows, row];
+                                      setLatestCorrectionRow(row.id);
+                                      orientSourceCorrection(
+                                        row.id,
+                                        admittedSource.id,
+                                        readEpoch,
+                                        event.currentTarget,
+                                        event.detail === 0,
+                                      );
+                                      setRows(current.rows);
+                                    }}
+                                  >
+                                    {m.recipe_correct({}, o)}
+                                  </Button>
+                                )}
+                              </div>
+                            );
+                            return (
+                              <div
+                                key={source.id}
+                                className={workSectionTarget}
+                                {...(!gated ? { tabIndex: -1, 'data-recipe-current-statement': source.id } : {})}
                               >
-                                {content}
-                              </SpoilerGate>
-                            ) : (
-                              content
-                            )}
-                          </div>
-                        );
-                      })}
-                    </ContentItemFrame>
-                  </section>
-                ))}
+                                {gated ? (
+                                  <SpoilerGate
+                                    label={m.subject_spoiler_show({}, o)}
+                                    hideLabel={m.subject_spoiler_hide({}, o)}
+                                  >
+                                    {content}
+                                  </SpoilerGate>
+                                ) : (
+                                  content
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </ContentItemFrame>
+                    </section>
+                  ))}
+                </div>
               </section>
             )}
             <section className="min-w-0 space-y-4" aria-label={m.recipe_review_statement({}, o)}>
               <div className="min-w-0 space-y-2">
-                <ContentItemHeading level={2} className="text-lg font-semibold">
+                <ContentItemHeading
+                  id={id ? termsId + '-proposed' : undefined}
+                  tabIndex={id ? -1 : undefined}
+                  level={2}
+                  className={
+                    id
+                      ? `${workSectionTarget} border-t border-border pt-5 text-xl font-semibold`
+                      : 'text-lg font-semibold'
+                  }
+                >
                   {m.recipe_review_statement({}, o)}
                 </ContentItemHeading>
                 <p className="max-w-prose text-sm text-muted-foreground">{m.recipe_ingredients_help({}, o)}</p>
@@ -1396,7 +1504,7 @@ function RecipeEditorLive({
                     }}
                   />
                 )}
-                <footer className="flex min-w-0 flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:flex-wrap sm:items-center">
+                <CreateSubjectActions name={createReviewCurrent ? undefined : terms[0]?.label}>
                   {!pending.current && (
                     <Button
                       type="button"
@@ -1416,6 +1524,7 @@ function RecipeEditorLive({
                   )}
                   <Button
                     type="submit"
+                    size="lg"
                     className={`${recipeActionClassName} self-start`}
                     disabled={
                       busy ||
@@ -1432,7 +1541,7 @@ function RecipeEditorLive({
                         ? m.correction_retry({}, o)
                         : m.recipe_title({}, o)}
                   </Button>
-                </footer>
+                </CreateSubjectActions>
               </section>
             )}
           </Workspace>

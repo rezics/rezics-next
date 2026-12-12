@@ -88,11 +88,8 @@ export const MediumGroupingUnavailable: Story = {
 export const QualifiedRecordingCredit: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const gate = (await canvas.findAllByText(m.album_tracks_inspect()))[0]!;
-    await userEvent.click(gate);
-    const details = gate.closest('details');
-    if (!details) throw new Error('Missing disclosed occurrence gate');
-    await userEvent.click(within(details).getByRole('button', { name: new RegExp(m.music_release_inspect()) }));
+    const occurrences = await canvas.findAllByRole('button', { name: new RegExp(m.music_release_inspect()) });
+    await userEvent.click(occurrences[0]!);
     await canvas.findByText('Mina Kato');
     await canvas.findByText('lead vocals');
   },
@@ -102,9 +99,10 @@ export const TbaDate: Story = { args: { scenario: 'tba' } };
 export const ConcealedAssociation: Story = {
   args: { scenario: 'concealed' },
   play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText(m.music_release_withheld());
     const row = canvasElement.querySelectorAll<HTMLElement>('[data-slot="music-release-row"]')[0]!;
     await expect(row.textContent).toContain(m.music_release_withheld());
-    await expect(row.querySelector('a')).toBeNull();
+    await expect(row.querySelector('a, button, details')).toBeNull();
     await expect(row.hasAttribute('data-holder')).toBe(false);
   },
 };
@@ -112,11 +110,8 @@ export const SourceUnavailable: Story = { args: { scenario: 'source-unavailable'
 export const ExactContextReturn: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const gate = (await canvas.findAllByText(m.album_tracks_inspect()))[0]!;
-    await userEvent.click(gate);
-    const details = gate.closest('details');
-    if (!details) throw new Error('Missing disclosed occurrence gate');
-    await userEvent.click(within(details).getByRole('button', { name: new RegExp(m.music_release_inspect()) }));
+    const occurrences = await canvas.findAllByRole('button', { name: new RegExp(m.music_release_inspect()) });
+    await userEvent.click(occurrences[0]!);
     const target = await canvas.findByRole('link', { name: m.album_tracks_open() });
     const url = new URL(target.getAttribute('href')!, window.location.origin);
     await expect(url.searchParams.get('context')).toBe(musicAddress.context);
@@ -139,15 +134,17 @@ export const IndependentStreamRetryAndPrevious: Story = {
   args: { scenario: 'stream-unavailable' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await canvas.findAllByRole('button', { name: new RegExp(m.music_release_inspect()) });
     const inverse = canvasElement.querySelector<HTMLButtonElement>('[data-stream-key="inverse:wdt:P361"]');
-    if (!inverse) return;
+    if (!inverse) throw new Error('Missing inverse recording stream');
     await userEvent.click(inverse);
-    await canvas.findByText(m.music_release_next_unavailable());
+    await canvas.findByText(m.music_release_window_unavailable());
     await expect(canvasElement.querySelectorAll('[data-slot="music-release-row"]').length).toBe(2);
     await userEvent.click(canvas.getByRole('button', { name: m.album_tracks_retry() }));
-    await canvas.getByRole('button', { name: m.album_tracks_previous() });
-    await userEvent.click(canvas.getByRole('button', { name: m.album_tracks_previous() }));
-    await expect(canvasElement.querySelectorAll('[data-slot="music-release-row"]').length).toBe(2);
+    await canvas.findByText(m.album_tracks_complete());
+    await expect(canvas.getByRole('button', { name: m.album_tracks_previous() })).toBeDisabled();
+    await expect(canvasElement.querySelectorAll('[data-slot="music-release-row"]')).toHaveLength(1);
+    await expect(inverse).toHaveAttribute('aria-pressed', 'true');
   },
 };
 

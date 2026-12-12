@@ -548,6 +548,14 @@ function safePath(directory: string, pathname: string): string | undefined {
   return target;
 }
 
+export function screenshotTargets({ origin, widths }: Pick<Options, 'origin' | 'widths'>) {
+  const viewports = origin ? Object.values(webStoryViewports) : [];
+  return widths.map((width) => {
+    const viewport = viewports.find((candidate) => candidate.width === width);
+    return { width, widthSuffix: widths.length > 1, ...(viewport ? { viewport } : {}) };
+  });
+}
+
 export function screenshotFilename(job: Job): string {
   const width = job.widthSuffix && job.width !== undefined ? `.${job.width}px` : '';
   return `${job.id}.${job.locale}.${job.theme}${width}.png`;
@@ -1279,20 +1287,10 @@ export async function runCaptureLifecycle(options: Options, runtime: ScreenshotR
         (value) => value.close(),
       );
       if (lifetime.signal.signal.aborted) throw abortedError(lifetime.signal.signal);
+      const targets = screenshotTargets(options);
       const jobs = stories.flatMap((id) =>
         options.locales.flatMap((locale) =>
-          options.themes.flatMap((theme) =>
-            options.widths.map((width) => ({
-              id,
-              locale,
-              theme,
-              width,
-              widthSuffix: options.widths.length > 1,
-              viewport: options.origin
-                ? Object.values(webStoryViewports).find((viewport) => viewport.width === width)
-                : undefined,
-            })),
-          ),
+          options.themes.flatMap((theme) => targets.map((target) => ({ id, locale, theme, ...target }))),
         ),
       );
       captured = await capture(

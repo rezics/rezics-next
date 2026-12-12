@@ -44616,6 +44616,44 @@
                       "required": [],
                       "type": "object"
                     },
+                    "launcher": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "favoriteExtensions": {
+                          "items": {
+                            "maxLength": 97,
+                            "pattern": "^[a-z][a-z0-9-]{0,47}\\.[a-z][a-z0-9-]{0,47}$",
+                            "type": "string"
+                          },
+                          "maxItems": 100,
+                          "type": "array",
+                          "uniqueItems": true
+                        },
+                        "overlay": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "enabled": {
+                              "type": "boolean"
+                            },
+                            "shortcut": {
+                              "enum": [
+                                "ctrl-shift-space",
+                                "ctrl-shift-f9",
+                                "ctrl-shift-f10"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "enabled",
+                            "shortcut"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [],
+                      "type": "object"
+                    },
                     "notifications": {
                       "additionalProperties": false,
                       "properties": {
@@ -45453,6 +45491,7 @@
                     "suitability",
                     "shelf",
                     "editor",
+                    "launcher",
                     "notifications",
                     "version",
                     "page",
@@ -46944,6 +46983,47 @@
                     "minimum": 0,
                     "type": "integer"
                   },
+                  "launcher": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "favoriteExtensions": {
+                        "items": {
+                          "maxLength": 97,
+                          "pattern": "^[a-z][a-z0-9-]{0,47}\\.[a-z][a-z0-9-]{0,47}$",
+                          "type": "string"
+                        },
+                        "maxItems": 100,
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "overlay": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "enabled": {
+                            "type": "boolean"
+                          },
+                          "shortcut": {
+                            "enum": [
+                              "ctrl-shift-space",
+                              "ctrl-shift-f9",
+                              "ctrl-shift-f10"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "enabled",
+                          "shortcut"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [],
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
                   "notifications": {
                     "additionalProperties": false,
                     "properties": {
@@ -47993,6 +48073,44 @@
                       "required": [],
                       "type": "object"
                     },
+                    "launcher": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "favoriteExtensions": {
+                          "items": {
+                            "maxLength": 97,
+                            "pattern": "^[a-z][a-z0-9-]{0,47}\\.[a-z][a-z0-9-]{0,47}$",
+                            "type": "string"
+                          },
+                          "maxItems": 100,
+                          "type": "array",
+                          "uniqueItems": true
+                        },
+                        "overlay": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "enabled": {
+                              "type": "boolean"
+                            },
+                            "shortcut": {
+                              "enum": [
+                                "ctrl-shift-space",
+                                "ctrl-shift-f9",
+                                "ctrl-shift-f10"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "enabled",
+                            "shortcut"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [],
+                      "type": "object"
+                    },
                     "notifications": {
                       "additionalProperties": false,
                       "properties": {
@@ -48830,6 +48948,7 @@
                     "suitability",
                     "shelf",
                     "editor",
+                    "launcher",
                     "notifications",
                     "version",
                     "page",

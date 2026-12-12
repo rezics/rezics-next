@@ -13,10 +13,18 @@ import {
 export function RealmHomeHeader({
   realm,
   participation,
+  renderName,
+  current = false,
+  about,
+  management,
   showDetails = true,
 }: {
   realm: RealmHome;
   participation?: ReactNode;
+  current?: boolean;
+  renderName?: ((name: string) => ReactNode) | undefined;
+  about?: ReactNode;
+  management?: ReactNode;
   showDetails?: boolean;
 }) {
   const presentationId = useId();
@@ -29,37 +37,52 @@ export function RealmHomeHeader({
   const description = community ? community.description : realm.summary;
   return (
     <section
-      className="min-w-0 space-y-5 text-start text-card-foreground [overflow-wrap:anywhere]"
+      className="min-w-0 space-y-4 text-start text-foreground [overflow-wrap:anywhere]"
       aria-labelledby={headingId}
       data-slot="realm-home-presentation"
     >
-      <div className="min-w-0 overflow-hidden rounded-2xl bg-card">
-        <CommunityBanner banner={banner} realmId={realm.id} />
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 pt-2 pb-4 sm:px-6 sm:pb-5">
-          <div className="flex min-w-0 items-start gap-4">
+      {showDetails && banner ? (
+        <div className="overflow-hidden rounded-xl">
+          <CommunityBanner banner={banner} realmId={realm.id} />
+        </div>
+      ) : null}
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-border pb-3 sm:pb-4">
+        <div className="flex min-w-0 flex-[1_1_22rem] items-start gap-3 sm:gap-4">
+          <div className="shrink-0 [&_[data-slot=avatar]]:mt-0 [&_[data-slot=avatar]]:size-14 [&_[data-slot=avatar]]:border-0 sm:[&_[data-slot=avatar]]:size-16">
             <CommunityAvatar avatar={avatar} name={name} realmId={realm.id} />
-            <div className="min-w-0 space-y-3 pt-1">
-              <h1 id={headingId} className="text-3xl leading-tight font-semibold sm:text-4xl">
-                {name}
-              </h1>
-              {showDetails && description ? (
-                <p className="max-w-prose leading-relaxed whitespace-pre-wrap text-muted-foreground">{description}</p>
-              ) : null}
-              {showDetails ? <CommunityMemberCount members={community?.members} /> : null}
-              {showDetails && !community ? (
-                <p role="status" className="text-sm text-muted-foreground">
-                  {m.board_community_source_unavailable()}
-                </p>
-              ) : null}
+          </div>
+          <div className="min-w-0">
+            <h1
+              id={headingId}
+              aria-current={current ? 'page' : undefined}
+              className="text-xl leading-tight font-semibold tracking-tight sm:text-3xl"
+            >
+              {renderName ? renderName(name) : name}
+            </h1>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4">
+              <CommunityMemberCount members={community?.members} />
+              {about}
+              {management}
             </div>
           </div>
-          {participation ? (
-            <div data-slot="realm-home-participation" className="min-w-0 max-w-full">
-              {participation}
-            </div>
-          ) : null}
         </div>
+        {participation ? (
+          <div
+            data-slot="realm-home-participation"
+            className="min-w-0 max-w-full [&_button]:max-w-full [&_button]:whitespace-normal [&_a]:max-w-full [&_a]:whitespace-normal"
+          >
+            {participation}
+          </div>
+        ) : null}
       </div>
+      {showDetails && description ? (
+        <p className="max-w-prose leading-relaxed whitespace-pre-wrap text-muted-foreground">{description}</p>
+      ) : null}
+      {showDetails && !community ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.board_community_source_unavailable()}
+        </p>
+      ) : null}
       {showDetails ? <RealmHomeDetails realm={realm} headingLevel="h2" /> : null}
     </section>
   );
@@ -68,10 +91,12 @@ export function RealmHomeHeader({
 export function RealmHomeDetails({
   realm,
   summary = false,
+  showBanner = false,
   headingLevel: RulesHeading = 'h3',
 }: {
   realm: RealmHome;
   summary?: boolean;
+  showBanner?: boolean;
   headingLevel?: 'h2' | 'h3';
 }) {
   const rulesHeadingId = useId();
@@ -87,12 +112,16 @@ export function RealmHomeDetails({
       banner?.credit);
   return (
     <div className="grid min-w-0 gap-5">
-      {summary ? (
+      {showBanner && banner ? (
+        <div className="overflow-hidden rounded-xl">
+          <CommunityBanner banner={banner} realmId={realm.id} />
+        </div>
+      ) : null}
+      {summary && (description || !community) ? (
         <div className="grid min-w-0 gap-2">
           {description ? (
             <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{description}</p>
           ) : null}
-          <CommunityMemberCount members={community?.members} />
           {!community ? (
             <p role="status" className="text-sm text-muted-foreground">
               {m.board_community_source_unavailable()}

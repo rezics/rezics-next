@@ -177,3 +177,27 @@ test('native read failures never become empty metadata or fall back from a pin; 
   expect(link).toContain('target="_blank"');
   expect(link).toContain(m.guide_field_help({}, { locale: 'en' }));
 });
+
+test('publication field help keeps the exact work and ISBN through comparison and rejects ambiguous returns', () => {
+  const back = '/en/catalogue/publication?work=00000000-0000-4000-8000-000000000001&isbn=9780140328721';
+  const url = new URL(
+    definitionGuideHref('en', {
+      type: 'bf:Instance',
+      property: 'schema:isbn',
+      release: historicalGuideDigest,
+      returnTo: back,
+      compare: 'current',
+    }),
+    'https://site.test',
+  );
+  expect(url.searchParams.get('returnTo')).toBe(back);
+  expect(url.searchParams.get('compare')).toBe('current');
+  for (const unsafe of [
+    back + '&work=00000000-0000-4000-8000-000000000002',
+    back + '&next=admin',
+    back.replace('8721', '8722'),
+    back.replace('/en/', '/ja/'),
+    '/en/catalogue/publication?isbn=9780140328721',
+  ])
+    expect(guideReturnTo(unsafe, 'en')).toBeUndefined();
+});

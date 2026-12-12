@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { chooseSelectValue, expectSelectValue } from '../../select-option';
+import type { ConceptWorksRouteState } from '../../../features/catalogue/concept-works/contract';
+import { PatternStory } from '../../page';
 import { expect, userEvent, within } from 'storybook/test';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -34,6 +37,7 @@ type State =
   | 'recovery'
   | 'denied'
   | 'returning'
+  | 'discovery'
   | 'membership'
   | 'membership-unavailable'
   | 'graph-node'
@@ -60,11 +64,14 @@ function fixture(state: State, locale: string) {
       id,
       type: state === 'not-concept' ? 'schema:Book' : 'skos:Concept',
       revision: 1,
-      release: originalRelease,
+      release: state === 'discovery' ? activeRelease : originalRelease,
       context: disclosed,
-      labels: { en: 'Original source concept', ja: '原本の分類概念', ar: 'مفهوم المصدر الأصلي' },
-      descriptions: { ja: '原本の定義を保持する。العربية — Définition originale — '.repeat(24) },
-      aliases: { en: ['Original role', 'Supplied classification'], ja: ['元の分類', '出典の役割'] },
+      labels: { en: 'Time travel', ja: 'タイムトラベル', ar: 'السفر عبر الزمن' },
+      descriptions: {
+        en: 'Stories in which people or objects move between different points in time.',
+        ja: '原本の定義を保持する。العربية — Définition originale — '.repeat(24),
+      },
+      aliases: { en: ['Travel through time', 'Time slip'], ja: ['時間旅行', 'タイムスリップ'] },
       statements: {
         'skos:inScheme': [part('skos:inScheme', disclosed), part('skos:inScheme', withheld)],
         'skos:broader': [part('skos:broader', plainSubject), part('skos:broader', withheld)],
@@ -159,7 +166,7 @@ function fixture(state: State, locale: string) {
                                 types: ['schema:VideoGame'],
                                 creativeWork: true,
                                 cover: null,
-                                label: { value: 'Selected current work', language: 'en' },
+                                label: { value: 'Clockwork Harbour', language: 'en' },
                               },
                             },
                           ],
@@ -227,6 +234,7 @@ function fixture(state: State, locale: string) {
 function Example({ state }: { state: State }) {
   const locale = getLocale();
   const transport = useMemo(() => fixture(state, locale), [state, locale]);
+  const [works, setWorks] = useState<ConceptWorksRouteState>({});
   const graph = catalogueEntries.graph({ id: plainSubject, label: 'Classification', locale }).href;
   const origin =
     state === 'graph-node' || state === 'graph-edge'
@@ -266,19 +274,30 @@ function Example({ state }: { state: State }) {
         }
       : undefined;
   return (
-    <main className="mx-auto min-w-0 max-w-screen-xl px-4 py-6 sm:px-8">
-      <SourceConceptView
-        key={state}
-        id={id}
-        locale={locale}
-        role={originalRole}
-        returnTo={origin}
-        {...(hierarchyAddress ? { hierarchyAddress } : {})}
-        {...(conceptVisit ? { conceptVisit } : {})}
-        pinUnsupported={state === 'current'}
-        transport={transport}
-      />
-    </main>
+    <PatternStory path={`/subjects/${id}/time-travel/concepts`}>
+      <main className="mx-auto min-w-0 max-w-screen-xl px-4 py-6 sm:px-8">
+        <SourceConceptView
+          key={state}
+          id={id}
+          locale={locale}
+          role={originalRole}
+          worksRoute={works}
+          onWorksChange={(patch) => {
+            const { condition, ...changes } = patch;
+            setWorks((previous) => ({
+              ...previous,
+              ...changes,
+              ...('condition' in patch ? { conditionText: condition ? JSON.stringify(condition) : undefined } : {}),
+            }));
+          }}
+          returnTo={origin}
+          {...(hierarchyAddress ? { hierarchyAddress } : {})}
+          {...(conceptVisit ? { conceptVisit } : {})}
+          pinUnsupported={state === 'current'}
+          transport={transport}
+        />
+      </main>
+    </PatternStory>
   );
 }
 
@@ -297,7 +316,45 @@ export const CurrentHierarchy: Story = {};
 export const GraphSelectedNode: Story = { args: { state: 'graph-node' } };
 export const GraphExactEdge: Story = { args: { state: 'graph-edge' } };
 
-export const CurrentMembership: Story = { args: { state: 'membership' } };
+export const ChooseWorkScope: Story = {
+  args: { state: 'discovery' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const jump = await canvas.findByRole('button', { name: m.rw_works_search() });
+    jump.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('group', { name: m.rw_works_search() })).toHaveFocus();
+    const property = canvas.getByRole('combobox', { name: m.concept_tagged_works_property() });
+    const type = canvas.getByRole('combobox', { name: m.concept_tagged_works_type() });
+    await expect(type).toBeDisabled();
+    await chooseSelectValue(property, 'schema:genre');
+    await expectSelectValue(canvas.getByRole('combobox', { name: m.concept_tagged_works_property() }), 'schema:genre');
+    await expect(canvas.getByRole('combobox', { name: m.concept_tagged_works_type() })).toBeEnabled();
+    await expect(canvas.getByText(m.rw_works_choose())).toBeVisible();
+    await expect(canvasElement.querySelector('[data-slot=concept-tagged-works-results]')).toBeNull();
+  },
+};
+export const CurrentMembership: Story = {
+  args: { state: 'membership' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const jump = await canvas.findByRole('button', { name: m.concept_tagged_works_title() });
+    jump.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('heading', { level: 2, name: m.concept_tagged_works_title() })).toHaveFocus();
+    for (const name of [m.rw_works_genre(), m.rw_works_keywords()]) {
+      const stream = within(canvas.getByRole('region', { name }));
+      await expect(stream.getByRole('link', { name: 'Clockwork Harbour' })).toHaveAttribute(
+        'href',
+        expect.stringContaining('00000000-0000-4000-8000-00000000c010'),
+      );
+      await expect(stream.getByRole('link', { name: 'https://vndb.org/v17' })).toHaveAttribute(
+        'href',
+        'https://vndb.org/v17',
+      );
+    }
+  },
+};
 
 export const UnavailableMembership: Story = { args: { state: 'membership-unavailable' } };
 export const SpoilerAssociation: Story = { args: { state: 'spoiler' } };

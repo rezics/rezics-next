@@ -97,12 +97,20 @@ test('native rows open one exact membership inspection and accepted navigation c
     const rowButtons = Array.from(
       mounted.host.querySelectorAll<HTMLButtonElement>('[data-slot="album-track-inspect"]'),
     );
-    expect(rowButtons.map((button) => button.getAttribute('aria-label'))).toEqual(
-      initial.rows.map(
-        (row) =>
-          `${m.album_tracks_inspect()}: ${row.summary?.label?.value || m.work_parts_unresolved()}; ${row.holder}; ${row.statementId}`,
+    expect(rowButtons).toHaveLength(3);
+    expect(
+      Array.from(mounted.host.querySelectorAll('[data-slot="music-listing-position"]'), (node) =>
+        node.textContent?.trim().slice(-1),
       ),
-    );
+    ).toEqual(['2', '1', '1']);
+    for (const [index, button] of rowButtons.entries()) {
+      const row = initial.rows[index]!;
+      expect(button.getAttribute('aria-label')).toBe(`${m.album_tracks_inspect()}: ${row.summary?.label?.value}`);
+      expect(button.closest('li')?.textContent).not.toContain(row.statementId);
+      expect(document.getElementById(button.getAttribute('aria-describedby')!)?.textContent).toContain(
+        row.summary!.label!.value,
+      );
+    }
     const repeated = initial.rows.filter((row) => row.summary?.id === exampleRecording);
     expect(repeated.length).toBe(2);
     const firstIndex = initial.rows.indexOf(repeated[0]!);
@@ -115,6 +123,7 @@ test('native rows open one exact membership inspection and accepted navigation c
     };
     const firstOpener = await inspect(firstIndex);
     let inspection = mounted.host.querySelector<HTMLElement>('[data-slot="album-track-inspection"]')!;
+    expect(inspection.closest('li')).toBe(firstOpener.closest('li'));
     expect(inspection.textContent).toContain(repeated[0]!.holder);
     expect(inspection.textContent).toContain(repeated[0]!.statementId);
     expect(inspection.textContent).toContain('source:unknownPosition');
@@ -203,5 +212,29 @@ test('unsupported, empty and withheld album windows remain different states', as
     } finally {
       await mounted.close();
     }
+  }
+});
+
+test('a withheld album member has no inferred position, inspection, correction or destination', async () => {
+  const mounted = await ui();
+  try {
+    const fixture = albumTrackExample();
+    const withheld = fixture.first.links[0]!;
+    withheld.summary = null;
+    await mounted.render({
+      ...exampleAddress,
+      locale: 'en',
+      source: {},
+      reader: null,
+      initial: await fixture.read(),
+      transport: fixture.read,
+    });
+    const row = mounted.host.querySelector('[data-slot="album-track-row"]')!;
+    expect(row.textContent).toContain(m.work_parts_unresolved());
+    expect(row.querySelector('button, a, [data-slot="music-listing-position"]')).toBeNull();
+    expect(row.outerHTML).not.toContain(withheld.statement);
+    expect(row.outerHTML).not.toContain(withheld.subject);
+  } finally {
+    await mounted.close();
   }
 });

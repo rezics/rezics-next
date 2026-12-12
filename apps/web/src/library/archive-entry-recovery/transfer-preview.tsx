@@ -51,42 +51,57 @@ function TransferHistory({ title, evidence }: { title: string; evidence: History
   );
 }
 
-export function TransferPreview({ preview }: { preview: NativeArchivePreflight }) {
+export function TransferPreview({
+  preview,
+  reviewOrdinals,
+}: {
+  preview: NativeArchivePreflight;
+  reviewOrdinals: ReadonlySet<number>;
+}) {
   return (
-    <ImportBatchList aria-label={m.library_archive_preflight_run()}>
-      {preview.records.map(({ ordinal, section, classification, reasons, history }) => (
-        <ImportBatchItem
-          key={ordinal}
-          title={
-            <>
-              {sectionLabel(section)} · <code>{ordinal}</code>
-            </>
-          }
-          data-archive-preflight-ordinal={ordinal}
-          data-archive-preflight-classification={classification}
-        >
-          <p className="text-sm">
-            {classificationLabel(classification)} · <code>{section}</code>
-          </p>
-          {reasons.length > 0 ? (
-            <ul className="list-disc space-y-1 pl-5 text-sm">
-              {reasons.map((reason) => (
-                <li key={reason}>
-                  <code>{reason}</code>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {history ? (
-            <ImportComparison>
-              <TransferHistory title={m.library_archive_progress_source()} evidence={history.source} />
-              {history.current ? (
-                <TransferHistory title={m.library_archive_entry_current()} evidence={history.current} />
-              ) : null}
-            </ImportComparison>
-          ) : null}
-        </ImportBatchItem>
-      ))}
-    </ImportBatchList>
+    <div className="space-y-3">
+      <p role="status" className="font-medium tabular-nums">
+        {m.rw_portability_eligible_count({ count: reviewOrdinals.size, total: preview.records.length })}
+      </p>
+      <ImportBatchList aria-label={m.library_archive_preflight_run()}>
+        {preview.records.map(({ ordinal, section, classification, reasons, history }) => (
+          <ImportBatchItem
+            key={ordinal}
+            title={
+              <>
+                {sectionLabel(section)} · <code>{ordinal}</code>
+              </>
+            }
+            data-archive-preflight-ordinal={ordinal}
+            data-archive-preflight-classification={classification}
+          >
+            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+              <span className="font-medium">{classificationLabel(classification)}</span>
+              <span className="text-muted-foreground">
+                {reviewOrdinals.has(ordinal) ? m.rw_portability_in_review() : m.rw_portability_preview_only()}
+              </span>
+              <code className="text-xs">{section}</code>
+            </p>
+            {reasons.length > 0 ? (
+              <ul className="list-disc space-y-1 pl-5 text-sm">
+                {reasons.map((reason) => (
+                  <li key={reason}>
+                    <code>{reason}</code>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {history ? (
+              <ImportComparison>
+                <TransferHistory title={m.library_archive_progress_source()} evidence={history.source} />
+                {history.current ? (
+                  <TransferHistory title={m.library_archive_entry_current()} evidence={history.current} />
+                ) : null}
+              </ImportComparison>
+            ) : null}
+          </ImportBatchItem>
+        ))}
+      </ImportBatchList>
+    </div>
   );
 }

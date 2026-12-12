@@ -812,7 +812,8 @@ test('unavailable, refused and empty Realm advice never hide public reading or i
 
   joinAdvice = { state: 'current', allowed: false };
   await paint(await readNativeRealmHome(operations, input));
-  expect(host.textContent).toContain(m.realm_native_access_denied());
+  expect(host.textContent).toContain(m.rw_realm_public_join_denied());
+  expect(host.textContent).not.toContain(m.realm_native_access_denied());
   expect(controls()).not.toContain(m.realm_join());
   expect(host.textContent).toContain(m.realm_published_empty());
 });

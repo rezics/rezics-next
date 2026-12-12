@@ -43,6 +43,15 @@ export const Review: Story = {
     await expect(canvas.getByDisplayValue('schema:Book')).toBeVisible();
     await expect(canvas.getByRole('textbox', { name: m.library_collection_title() })).toHaveValue('');
     await expect(canvas.getByText(m.library_rule_private())).toBeVisible();
+    const title = canvas.getByRole('textbox', { name: m.library_collection_title() });
+    await userEvent.type(title, 'After the last train · 夜の読書');
+    const review = canvas.getByRole('link', { name: m.library_rule_review_heading() });
+    await expect(review).toHaveAttribute('href', '#rule-draft-review');
+    await userEvent.click(review);
+    await expect(main.querySelector('#rule-draft-review')).toHaveFocus();
+    await expect(title).toHaveValue('After the last train · 夜の読書');
+    await expect(canvas.queryByText(m.library_saved_query_reloaded())).toBeNull();
+    await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
   },
 };
 

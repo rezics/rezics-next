@@ -75,6 +75,7 @@ test('generic fact departure preserves drafts and exact retries, retires Leave a
     };
   };
   let update!: () => void;
+  let identifiers = false;
   const page = () => {
     const [, refresh] = useState(0);
     update = () => refresh((value) => value + 1);
@@ -84,7 +85,23 @@ test('generic fact departure preserves drafts and exact retries, retires Leave a
         address="facts"
       >
         <CatalogueCurrentReading visible={visible} ready={visible} revision={String(revision)}>
-          <SubjectFacts initial={initial} locale="en" transport={transport} review={review} />
+          <SubjectFacts
+            initial={initial}
+            locale="en"
+            transport={transport}
+            review={review}
+            profile={
+              identifiers
+                ? {
+                    path: 'identifiers',
+                    properties: () => ['schema:isbn'],
+                    title: m.identifiers_title(),
+                    intro: m.identifiers_intro(),
+                    empty: m.identifiers_empty(),
+                  }
+                : undefined
+            }
+          />
         </CatalogueCurrentReading>
       </CandidateReaderBoundary>
     );
@@ -240,6 +257,25 @@ test('generic fact departure preserves drafts and exact retries, retires Leave a
     expect(host.textContent).not.toContain(m.correction_proposed());
     await navigate();
     expect(router.state.location.pathname).toBe('/away');
+
+    identifiers = true;
+    await act(async () => router.navigate({ to: '/edit' }));
+    expect(host.querySelector('h1')?.textContent).toBe(m.identifiers_title());
+    await click(button(m.facts_edit_field(), host));
+    const literal = host.querySelector<HTMLInputElement>('form input:not([type="hidden"])')!;
+    await enter(literal, '9780000000002');
+    await click(button(m.facts_review(), host));
+    expect(document.activeElement).toBe(host.querySelector('[data-fact-review]'));
+    await click(host.querySelector<HTMLElement>('[role="checkbox"]')!);
+    expect(blocked()).toBe(true);
+    await navigate(true);
+    await stay();
+    expect(literal.value).toBe('9780000000002');
+    expect(literal.isConnected).toBe(true);
+    await navigate();
+    await leave();
+    expect(router.state.location.pathname).toBe('/away');
+    expect(blocked()).toBe(false);
   } finally {
     await act(async () => root.unmount());
     host.remove();

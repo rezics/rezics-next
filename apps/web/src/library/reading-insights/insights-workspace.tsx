@@ -3,7 +3,6 @@ import { m } from '../../paraglide/messages.js';
 
 export function InsightsWorkspace({
   intro,
-  year,
   actions,
   status,
   allTime,
@@ -13,7 +12,6 @@ export function InsightsWorkspace({
   assessments,
 }: {
   intro: ReactNode;
-  year: number | undefined;
   actions: ReactNode;
   status: ReactNode;
   allTime: ReactNode;
@@ -23,35 +21,29 @@ export function InsightsWorkspace({
   assessments: ReactNode;
 }) {
   return (
-    <article className="mx-auto min-w-0 max-w-7xl space-y-8 px-4 py-8 text-foreground [overflow-wrap:anywhere]">
-      <header className="space-y-5">
-        {intro}
-        <section aria-label={m.library_insights_year()} className="border-b border-border pb-5">
-          <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(9rem,0.8fr)_minmax(0,2fr)] lg:items-center">
-            <div className="min-w-0">
-              <p className="text-sm text-muted-foreground">{m.library_insights_year()}</p>
-              <p className="break-words text-2xl font-semibold tabular-nums">
-                {year === undefined ? m.library_insights_invalid_year() : year}
-              </p>
-            </div>
-            <div className="min-w-0 space-y-3">
-              {actions}
-              {status}
+    <article className="@container/insights mx-auto min-w-0 max-w-6xl space-y-6 px-4 py-6 text-foreground [overflow-wrap:anywhere]">
+      <header className="space-y-3 border-b pb-5">
+        <div className="flex min-w-0 flex-wrap items-end justify-between gap-4">
+          {intro}
+          <section aria-label={m.library_insights_year()}>{actions}</section>
+        </div>
+        {status}
+      </header>
+      {reportedYear ? (
+        <>
+          <div className="grid min-w-0 items-start gap-7 @min-[58rem]/insights:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            {reportedYear}
+            <div className="min-w-0 space-y-6 divide-y @min-[58rem]/insights:border-s @min-[58rem]/insights:ps-6">
+              {allTime}
+              {profiles}
             </div>
           </div>
-        </section>
-      </header>
-      <div className="min-w-0 space-y-8">
-        {allTime}
-        {reportedYear}
-      </div>
-      <div className="min-w-0 space-y-8">
-        {currentProgress}
-        <div className="grid min-w-0 gap-6 lg:grid-cols-2">
-          {profiles}
-          {assessments}
-        </div>
-      </div>
+          <div className="min-w-0 divide-y border-t">
+            {currentProgress}
+            {assessments}
+          </div>
+        </>
+      ) : null}
     </article>
   );
 }

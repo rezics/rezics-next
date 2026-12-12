@@ -1,12 +1,13 @@
 import { ImportFileField } from '../../features/import-review/file-field';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { VNDB_XML_BYTES } from './contract';
 import { m } from '../../paraglide/messages.js';
 import { ImportAction } from '../../features/import-review/controls';
 import { ImportUploadPanel } from './presentation';
 
 export function VndbUploadForm({
   busy,
-  disabled,
+  disabled = false,
   onUpload,
   onEdit,
   onReadFailure,
@@ -19,6 +20,7 @@ export function VndbUploadForm({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const revision = useRef(0);
+  const [error, setError] = useState<string | null>(null);
   useEffect(
     () => () => {
       revision.current += 1;
@@ -26,15 +28,25 @@ export function VndbUploadForm({
     [],
   );
   function edit() {
+    setError(null);
     revision.current += 1;
     onEdit?.();
   }
 
   async function submit() {
+    if (busy || disabled) return;
     const token = ++revision.current;
     onEdit?.();
     const file = input.current?.files?.[0];
-    if (!file) return;
+    if (!file || file.size > VNDB_XML_BYTES) {
+      setError(
+        file
+          ? m.rw_portability_file_limit({ limit: VNDB_XML_BYTES / 1024 / 1024 })
+          : m.library_import_file_choose_or_drop(),
+      );
+      return;
+    }
+    setError(null);
     try {
       const xml = await file.text();
       if (token === revision.current) onUpload(xml);
@@ -67,6 +79,8 @@ export function VndbUploadForm({
         <ImportFileField
           label={m.library_vndb_file_label()}
           guidance={m.library_vndb_bounds()}
+          aria-required
+          {...(error ? { error } : {})}
           ref={input}
           onChange={edit}
           accept="application/xml,text/xml,.xml"

@@ -69,7 +69,14 @@ const profile: PresentationProfile = {
   routes: [{ route: '/', document: pageDocument('home', 1) }],
 };
 const reader = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10';
-const initial = { ok: true as const, reader, profile, digest: profileDigest(profile), head: 7 };
+const initial = {
+  ok: true as const,
+  reader,
+  profile,
+  digest: profileDigest(profile),
+  head: 7,
+  advice: { viewer: 'account', publish: 'allowed', activate: 'allowed' } as const,
+};
 const transport: CurationEditorTransport = {
   read: async () => initial,
   publish: async () => ({ ok: false, reason: 'unavailable' }),
@@ -121,11 +128,19 @@ const render: NonNullable<Story['render']> = (args) => (
   </PatternStory>
 );
 export const Authoring: Story = {
+  tags: ['interaction'],
   args: { initial, locale: 'en', transport },
   render,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: `generic: ${m.curation_generic()}` }));
+    const open = await canvas.findByRole('button', { name: m.rw_editions_edit_view() });
+    open.focus();
+    await userEvent.keyboard('{Enter}');
+    const editor = await canvas.findByRole('region', { name: m.curation_editor() });
+    await waitFor(() => expect(editor).toHaveFocus());
+    await userEvent.click(within(editor).getByRole('button', { name: m.curation_close() }));
+    await expect(canvas.getByRole('button', { name: m.rw_editions_edit_view() })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByRole('region', { name: m.curation_editor() })).toBeVisible();
   },
 };
@@ -371,7 +386,7 @@ export const IndependentEditors: Story = {
     await selectSharedOption(templateControls(first).view, viewLabel('details'));
     await expect(templateControls(second).template).toHaveTextContent(templateLabel('generic', null));
     await expect(templateControls(second).view).toHaveTextContent(viewLabel('overview'));
-    await userEvent.click(within(second).getByRole('button', { name: `generic: ${m.curation_generic()}` }));
+    await userEvent.click(within(second).getByRole('button', { name: m.rw_editions_edit_view() }));
     await expect(within(first).getByRole('region', { name: m.curation_editor() })).toBeVisible();
     await expect(within(second).getByRole('region', { name: m.curation_editor() })).toBeVisible();
     await selectSharedOption(within(second).getByRole('combobox', { name: m.curation_scope() }), m.curation_route());
@@ -402,7 +417,7 @@ export const LongKeysFocus: Story = {
     await expect(selected).toHaveTextContent(`${m.curation_route()}: ${longRoute}`);
     await expect(selected).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.curation_close() }));
-    const open = canvas.getByRole('button', { name: `route: ${longRoute}` });
+    const open = canvas.getByRole('button', { name: m.rw_editions_edit_view() });
     open.focus();
     await userEvent.keyboard('{Enter}');
     await expect(canvas.getByRole('region', { name: m.curation_editor() })).toBeVisible();

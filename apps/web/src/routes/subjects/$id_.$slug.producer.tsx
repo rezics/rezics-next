@@ -1,4 +1,5 @@
-import { createFileRoute, notFound } from '@tanstack/react-router';
+import { keepSearch } from '../../subject/subject-href';
+import { useLocation, createFileRoute, notFound } from '@tanstack/react-router';
 import { ProducerHistorySession } from '../../features/catalogue/producer-history/session';
 import { validatePageRealm } from '../../features/pages/view-cursor';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -28,6 +29,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug/producer')({
   component: ProducerHistoryRoute,
 });
 function ProducerHistoryRoute() {
+  const location = useLocation();
   const { id } = Route.useParams();
   const { context, realm, via: requestedVia } = Route.useSearch();
   const locale = getLocale();
@@ -37,6 +39,7 @@ function ProducerHistoryRoute() {
     <ProducerHistorySession
       key={`${id}:${locale}:${context ?? ''}:${realm ?? ''}:${via ?? ''}`}
       id={id}
+      returnAfterSignIn={keepSearch(location.pathname, location.searchStr, location.hash)}
       locale={locale}
       context={context}
       realm={realm}
