@@ -95,7 +95,7 @@ test('a recipient who cannot read the post at send time, who turned replies off,
   await deliver(control.id);
   expect(await f.notices(control.id)).toHaveLength(1);
   for (const denial of [
-    'board',
+    'realm',
     'thread',
     'ancestor',
     'post',
@@ -110,16 +110,20 @@ test('a recipient who cannot read the post at send time, who turned replies off,
     const post = await f.post(thread.id, f.accounts.actor, parent.id);
     const recipient = f.accounts.recipient;
     const target =
-      denial === 'board' ? f.boardId : denial === 'thread' ? thread.id : denial === 'ancestor' ? parent.id : post.id;
-    const action = denial === 'board' ? 'board:read' : denial === 'thread' ? 'thread:read' : 'post:read';
+      denial === 'realm' ? f.placeId : denial === 'thread' ? thread.id : denial === 'ancestor' ? parent.id : post.id;
+    const action = denial === 'realm' ? 'realm:read' : denial === 'thread' ? 'thread:read' : 'post:read';
     // Prove the recipient could read before the send-time change.
     expect((await f.call(recipient, 'GET', `/v1/posts/${post.id}`)).status).toBe(200);
-    if (['board', 'thread', 'ancestor', 'post'].includes(denial)) {
+    if (['realm', 'thread', 'ancestor', 'post'].includes(denial)) {
       await f.db.admin.query(
         `INSERT INTO access.resource_denial (route,resource_id,subject_id,action,reason,valid,transaction_id)
          VALUES ($1,$2,$3,$4,'resource','(,)',$3)`,
         [routeOf(target), target, recipient, action],
       );
+      expect(
+        (await f.call(recipient, 'GET', `/v1/posts/${post.id}`)).status,
+        `${denial} denial must hide the post`,
+      ).toBe(404);
     } else if (denial === 'preference') {
       const result = await f.call(recipient, 'PATCH', `/v1/accounts/${recipient}/preferences`, {
         expectedVersion: 0,
@@ -140,7 +144,7 @@ test('a recipient who cannot read the post at send time, who turned replies off,
       ]);
     }
     await deliver(post.id);
-    expect(await f.notices(post.id)).toEqual([]);
+    expect(await f.notices(post.id), `${denial} at send time`).toEqual([]);
     // Restore the fixture, then replay: a completed negative outcome stays negative.
     await f.db.admin.query('DELETE FROM access.resource_denial WHERE resource_id=$1 AND subject_id=$2', [
       target,
@@ -158,8 +162,15 @@ test('a recipient who cannot read the post at send time, who turned replies off,
       routeOf(thread.id),
       thread.id,
     ]);
+    if (['realm', 'thread', 'ancestor', 'post'].includes(denial)) {
+      expect((await f.call(recipient, 'GET', `/v1/posts/${post.id}`)).status, `restored after ${denial} denial`).toBe(
+        200,
+      );
+    }
     await deliver(post.id);
-    expect(await f.notices(post.id)).toEqual([]);
+    expect(await f.notices(post.id), `${denial} after replay`).toEqual([]);
+    if (process.env.REZICS_DISCUSSION_TIMING === '1')
+      console.info('reply-refusal', JSON.stringify({ denial, replay: true }));
   }
 }, 120_000);
 
