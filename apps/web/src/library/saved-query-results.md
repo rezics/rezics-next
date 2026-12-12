@@ -130,7 +130,11 @@ remain unchanged. Isolated editor fixtures supply the production presentation ad
 command, uncertain retry, release, session-replacement and return assertions still apply. Runtime acceptance runs
 after integration; workspace typing does not establish native or browser acceptance.
 
-On the new rule route, in-page links lead to conditions and draft review within the same editor. Invalid
+Closed rule selectors show the same localized labels as the available options. Review retains exact identifiers
+and distinguishes the saved release from the current release. On the new rule route, in-page links move focus
+to conditions and draft review within the same editor without triggering document departure. Invalid
 metadata returns focus to the first affected field. Neither movement replaces the draft or submits a rule.
+Submitting the editor invokes its existing save handler, even on a dirty draft. Only navigation away from
+the editor enters departure review. A rejected revision retains the selected labels and their original IDs.
 Saved-filter review accepts a parsed filter, catalogue geography or both. Distance order requires a radius.
 A geographic rule without a filter discloses its criteria without requiring field or value lookups.

@@ -27,6 +27,7 @@ for (const [key, value] of Object.entries(globals))
 const { createRoot } = await import('react-dom/client');
 const { within, userEvent, fireEvent } = await import('storybook/test');
 const { ResourceAccessPage } = await import('../src/accounts/resource-access/page');
+const { findGrantAction } = await import('../src/stories/account/account-access/grant-action');
 const { m } = await import('../src/paraglide/messages.js');
 afterAll(async () => {
   await window.happyDOM.close();
@@ -101,9 +102,7 @@ for (const boundary of ['handle', 'kind', 'cancel', 'resource', 'actor'] as cons
         subject: { kind: boundary === 'kind' ? 'organization' : 'account', id: current.id },
       });
       await click(m.access_grant_actions());
-      const command = await within(document.body).findByText(m.access_edit_grant(), {
-        selector: '[role="menuitem"], button',
-      });
+      const command = await findGrantAction(m.access_edit_grant());
       await act(async () => user.click(command));
       await click(m.access_review_title());
       expect(save).toHaveBeenCalledTimes(1);

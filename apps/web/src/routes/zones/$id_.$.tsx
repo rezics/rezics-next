@@ -80,7 +80,7 @@ function ConfiguredZoneRoute() {
             locale,
             zoneId: id,
             target: { kind: 'route', route },
-            ...zoneVisitSearch(search),
+            ...zoneVisitSearch(search, outcome.cursorRestarted),
           }}
           {...(nonce !== undefined ? { nonce } : {})}
         />

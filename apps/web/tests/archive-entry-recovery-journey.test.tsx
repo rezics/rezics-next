@@ -72,6 +72,7 @@ function fixture(now = Date.now, deadline = Date.now() + 60_000) {
   }[] = [];
   let revision = 0;
   let unknown = true;
+  let loseUploadReceipt = false;
   let stale = false;
   let refuseReplay = false;
   let current: typeof binding | null = binding;
@@ -164,7 +165,13 @@ function fixture(now = Date.now, deadline = Date.now() + 60_000) {
           ...(url.search ? { query: url.search } : {}),
           ...(url.searchParams.has('after') ? { after: Number(url.searchParams.get('after')) } : {}),
         });
-        if (path === '/v1/libraryArchiveMerges') return Response.json(status);
+        if (path === '/v1/libraryArchiveMerges') {
+          if (loseUploadReceipt) {
+            loseUploadReceipt = false;
+            return Response.json({ code: 'temporarily_unavailable' }, { status: 503 });
+          }
+          return Response.json(status);
+        }
         if (path.endsWith('/preview')) {
           const after = Number(url.searchParams.get('after'));
           if (previewFailures.get(after)) {
@@ -357,6 +364,9 @@ function fixture(now = Date.now, deadline = Date.now() + 60_000) {
     journey,
     calls,
     applied: () => applied,
+    loseNextUploadReceipt: () => {
+      loseUploadReceipt = true;
+    },
     acknowledge: () => {
       unknown = false;
     },
@@ -385,6 +395,36 @@ function fixture(now = Date.now, deadline = Date.now() + 60_000) {
 }
 
 // Transport fixtures exercise the mounted receiving composition; native artifact acceptance has its own fixture.
+test('Archive intake keeps one upload through competing reads, uncertain delivery and exact retry', async () => {
+  const f = fixture();
+  try {
+    f.loseNextUploadReceipt();
+    const original = new File(['{"records":[]}'], 'library.json');
+    const replacement = new File(['other bytes'], 'replacement.json');
+    expect(f.journey.snapshot().canUpload).toBe(true);
+    const first = f.journey.upload(original);
+    expect(f.journey.snapshot().canUpload).toBe(false);
+    await Promise.all([first, f.journey.upload(replacement), f.journey.retryUpload()]);
+    expect(f.calls).toHaveLength(1);
+    expect(f.journey.snapshot()).toMatchObject({ uploadUncertain: true, canUpload: false, busy: false });
+    f.journey.restart();
+    await f.journey.upload(replacement);
+    await f.journey.adoptOriginal();
+    expect(f.calls).toHaveLength(1);
+    await Promise.all([f.journey.retryUpload(), f.journey.retryUpload()]);
+    expect(f.calls.filter((call) => call.path === '/v1/libraryArchiveMerges')).toEqual([f.calls[0], f.calls[0]]);
+    expect(f.journey.snapshot()).toMatchObject({ uploadUncertain: false, canUpload: true, busy: false });
+    const count = f.calls.length;
+    await f.journey.retryUpload();
+    f.retire();
+    expect(f.journey.snapshot().canUpload).toBe(false);
+    await f.journey.upload(replacement);
+    expect(f.calls).toHaveLength(count);
+  } finally {
+    f.journey.retire();
+  }
+});
+
 test('Preflight compares original ordinals and keeps unbound and unsupported rows out of review and apply', async () => {
   const f = fixture();
   const row = (
@@ -946,8 +986,12 @@ test('Working areas retain drafts and native confirmation, original retry, resul
   const navigate = async (name: string) =>
     act(async () => host.querySelector<HTMLButtonElement>(`button[aria-controls="archive-${name}"]`)!.click());
   try {
-    await f.journey.upload(new File(['original archive bytes'], 'completed.json'));
+    const file = () => host.querySelector<HTMLInputElement>('#archive-file')!;
+    await act(async () => root.render(<ArchiveEntryRecoveryView journey={null} />));
+    expect(file().disabled).toBe(true);
     await act(async () => root.render(<ArchiveEntryRecoveryView journey={f.journey} />));
+    expect(file().disabled).toBe(false);
+    await act(async () => f.journey.upload(new File(['original archive bytes'], 'completed.json')));
     expect(area('rows').hidden).toBe(false);
     expect(area('inventory').closest('details')!.open).toBe(false);
     const drafts = [...area('rows').querySelectorAll<HTMLInputElement>('input:not([aria-hidden="true"])')].filter(

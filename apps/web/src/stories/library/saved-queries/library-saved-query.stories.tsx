@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { releasedTypeLabel, ruleType } from './rule-type';
 import { parseFilter } from '@rezics/filter';
 import { resetSavedQueryStory, savedRuleConflictId, savedRuleReadyId } from '../../../kernel/fake/collection-rules';
 import { storyViewerId } from '../../../kernel/fake/identities';
@@ -40,15 +41,30 @@ export const Review: Story = {
     const main = within(canvasElement).getByRole('main');
     const canvas = within(main);
     await expect(await canvas.findByRole('heading', { level: 1, name: m.library_rule_new() })).toBeVisible();
-    await expect(canvas.getByDisplayValue('schema:Book')).toBeVisible();
+    const type = await ruleType(canvas, 'schema:Book');
+    await expect(type).toBeEnabled();
+    type.focus();
+    await userEvent.keyboard('{Enter}');
+    const choices = within(canvasElement.ownerDocument.body);
+    const selected = await choices.findByRole('option', { name: releasedTypeLabel('schema:Book'), selected: true });
+    await expect(selected).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(type).toHaveFocus());
     await expect(canvas.getByRole('textbox', { name: m.library_collection_title() })).toHaveValue('');
     await expect(canvas.getByText(m.library_rule_private())).toBeVisible();
     const title = canvas.getByRole('textbox', { name: m.library_collection_title() });
     await userEvent.type(title, 'After the last train · 夜の読書');
     const review = canvas.getByRole('link', { name: m.library_rule_review_heading() });
     await expect(review).toHaveAttribute('href', '#rule-draft-review');
-    await userEvent.click(review);
-    await expect(main.querySelector('#rule-draft-review')).toHaveFocus();
+    review.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(main.querySelector('#rule-draft-review')).toHaveFocus());
+    await expect(canvas.getByText(m.library_rule_review_draft())).toBeVisible();
+    await expect(canvas.getByText('schema:Book', { selector: '#rule-draft-review code' })).toBeVisible();
+    await expect(canvasElement.ownerDocument.querySelector('[role="alertdialog"]')).toBeNull();
+    await userEvent.click(canvas.getByRole('link', { name: m.library_rule_conditions() }));
+    await expect(main.querySelector('#rule-conditions')).toHaveFocus();
+    await ruleType(canvas, 'schema:Book');
     await expect(title).toHaveValue('After the last train · 夜の読書');
     await expect(canvas.queryByText(m.library_saved_query_reloaded())).toBeNull();
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
@@ -94,16 +110,16 @@ export const ConflictOrUnknown: Story = {
     await pageReady({ canvasElement });
     const main = within(canvasElement).getByRole('main');
     const canvas = within(main);
-    await expect(await canvas.findByDisplayValue('schema:Book')).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.library_collection_save() }));
+    await expect(await ruleType(canvas, 'schema:Book')).toBeEnabled();
+    await userEvent.click(canvas.getByRole('button', { name: m.library_rule_save_and_view_results() }));
     await expect(await canvas.findByText(m.library_rule_uncertain())).toBeVisible();
-    await expect(canvas.getByDisplayValue('schema:Book')).toBeVisible();
+    await expect(await ruleType(canvas, 'schema:Book')).toBeDisabled();
     await expect(canvas.getByText(m.library_rule_review_submitted())).toBeVisible();
     const retry = canvas.getByRole('button', { name: m.library_rule_retry_save_original() });
     retry.focus();
     await expect(retry).toHaveFocus();
     await userEvent.click(retry);
-    await expect(canvas.getByText(m.library_rule_uncertain())).toBeVisible();
+    await expect(await canvas.findByText(m.library_rule_uncertain())).toBeVisible();
   },
 };
 
@@ -115,8 +131,9 @@ export const ExistingRule: Story = {
     const canvas = within(within(context.canvasElement).getByRole('main'));
     await expect(await canvas.findByRole('heading', { name: 'Private saved definition' })).toBeVisible();
     await expect(canvas.getByText(m.library_rule_review_saved())).toBeVisible();
+    await userEvent.click(canvas.getByText(m.library_rule_details(), { selector: 'summary' }));
     await expect(canvas.getByText(m.library_rule_edit_release_help())).toBeVisible();
-    await expect(canvas.getByDisplayValue('schema:Book')).toBeEnabled();
+    await expect(await ruleType(canvas, 'schema:Book')).toBeEnabled();
     await expect(canvas.queryByRole('textbox', { name: m.library_collection_title() })).toBeNull();
     await expect(canvas.getByRole('link', { name: m.library_rule_members() })).toBeVisible();
   },
@@ -129,18 +146,22 @@ export const ConflictWithRetainedDraft: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(within(context.canvasElement).getByRole('main'));
-    const type = await canvas.findByDisplayValue('schema:Book');
-    await userEvent.clear(type);
-    await userEvent.type(type, 'schema:Movie');
-    await userEvent.click(canvas.getByRole('button', { name: m.library_collection_save() }));
+    const type = await ruleType(canvas, 'schema:Book');
+    await userEvent.click(type);
+    const choices = within(context.canvasElement.ownerDocument.body);
+    await userEvent.click(await choices.findByRole('option', { name: releasedTypeLabel('schema:Movie') }));
+    await ruleType(canvas, 'schema:Movie');
+    await userEvent.click(canvas.getByRole('button', { name: m.library_rule_save_and_view_results() }));
     await expect(await canvas.findByText(m.library_rule_conflict())).toBeVisible();
-    await expect(canvas.getByDisplayValue('schema:Movie')).toBeEnabled();
-    await expect(canvas.getByRole('button', { name: m.library_collection_save() })).toBeDisabled();
+    await expect(await ruleType(canvas, 'schema:Movie')).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: m.library_rule_save_and_view_results() })).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: m.library_rule_review_current_read() }));
     await expect(await canvas.findByText(m.library_rule_reloaded())).toBeVisible();
-    await expect(canvas.getByDisplayValue('schema:Movie')).toBeVisible();
+    await expect(await ruleType(canvas, 'schema:Movie')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.library_rule_review_current_button() }));
     await expect(canvas.getByText(m.library_rule_review_current())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.library_collection_save() })).toBeEnabled();
+    await expect(canvas.getByText('schema:Book', { selector: 'code' })).toBeVisible();
+    await expect(canvas.getByText('schema:Movie', { selector: 'code' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.library_rule_save_and_view_results() })).toBeEnabled();
   },
 };
