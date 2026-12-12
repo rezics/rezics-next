@@ -256,7 +256,8 @@ export function WorkbenchView({
     (queueScope?.kind === 'board' || queueScope?.kind === 'container') &&
     (search.queue === 'reports' || search.queue === 'resolved');
   const windowControls = isWindowQueue && !!onWindowMove;
-  const usesQueueRefresh = search.queue === 'appeals' || scope.kind === 'catalogue';
+  const usesCursorPaging = search.queue === 'appeals' || scope.kind === 'catalogue';
+  const showFirst = usesCursorPaging && Boolean(search.cursor);
   const related = isWindowQueue && page.state === 'ready' ? relatedReportAnchors(page.cases) : undefined;
   const leaveFor = (
     event: MouseEvent<HTMLButtonElement>,
@@ -489,7 +490,7 @@ export function WorkbenchView({
               ) : null}
             </div>
           ) : null}
-          {!search.history && !search.case && usesQueueRefresh && onRefresh ? (
+          {!search.history && !search.case && usesCursorPaging && onRefresh ? (
             <Button
               type="button"
               className={control}
@@ -587,15 +588,28 @@ export function WorkbenchView({
               </p>
             </>
           ) : null}
-          {!search.history && !search.case && next && !windowControls ? (
-            <div className="border-t pt-4">
-              <Button
-                type="button"
-                className={control}
-                onClick={() => changeSearch(workbenchSearch({ ...search, cursor: next }))}
-              >
-                {m.threads_next_page()}
-              </Button>
+          {!search.history && !search.case && !windowControls && (showFirst || next) ? (
+            <div className="flex flex-wrap gap-2 border-t pt-4">
+              {showFirst ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={control}
+                  disabled={refreshBlocked}
+                  onClick={() => changeSearch(workbenchWithoutContinuation(search))}
+                >
+                  {m.moderation_workbench_first()}
+                </Button>
+              ) : null}
+              {next ? (
+                <Button
+                  type="button"
+                  className={control}
+                  onClick={() => changeSearch(workbenchSearch({ ...search, cursor: next }))}
+                >
+                  {m.threads_next_page()}
+                </Button>
+              ) : null}
             </div>
           ) : null}
         </section>

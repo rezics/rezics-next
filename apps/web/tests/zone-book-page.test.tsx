@@ -4,11 +4,13 @@ import { act } from 'react';
 import { createPortal } from 'react-dom';
 import { Window } from 'happy-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { previewSources } from '../src/features/zones/editor/preview-sources';
 import { receiveZonePage } from '../src/zones/receive';
 import { disclosedZoneListReturn, parseZoneVisit, zoneVisitHref, type ZoneVisit } from '../src/zones/visit';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { ZoneComposedPage } = await import('../src/zones/page');
+const { default: SavedPreview } = await import('../src/features/zones/editor/preview');
 const { BookPage, bookPageContext, restoreBookFocus } = await import('../src/zones/book-page');
 const { bookIndexEntries } = await import('../src/zones/book-index');
 
@@ -296,6 +298,134 @@ test('only approved editorial targets and notes survive a page reread', () => {
     expect(hidden.body.textContent).not.toContain('安靜的結局');
     expect(hidden.querySelector('[data-book-row]')).toBeNull();
   }
+});
+
+test('saved preview identifies active feed and editorial blocks without copying their response bodies', () => {
+  const feed = {
+    type: 'BookFeed',
+    props: { id: 'latest', title: 'Latest', order: 'latestChapters', source: 'works', limit: 3 },
+  };
+  const sources = previewSources(
+    {
+      root: { props: {} },
+      content: [
+        list('works', 'Works'),
+        {
+          type: 'BookTabs',
+          props: { id: 'tabs', title: 'Chapters', active: 'latest', children: [list('hidden', 'Other'), feed] },
+        },
+        {
+          type: 'BookEditorial',
+          props: {
+            id: 'picks',
+            section: 'featured',
+            entries: [{ id: 'pick', workId: work, note: { en: 'Private note' } }],
+          },
+        },
+      ],
+    },
+    { r0: { status: 200 }, r1: { status: 404 }, r2: { status: 200, body: { entries: ['Private body'] } } },
+  );
+  expect(sources.map(({ id, available }) => [id, available])).toEqual([
+    ['works', true],
+    ['latest', false],
+    ['picks', true],
+  ]);
+  expect(sources[1]?.feed).toEqual({ order: 'latestChapters', source: 'works' });
+  expect(sources[2]?.section).toBe('featured');
+  expect(JSON.stringify(sources)).not.toContain('Private');
+});
+
+test('the saved Books preview uses the reader’s approved picks and scoped links', () => {
+  const entry = { id: 'first', workId: work, note: { en: 'The long way home' } };
+  const document = {
+    root: { props: {} },
+    content: [{ type: 'BookEditorial', props: { id: 'featured', section: 'featured', entries: [entry] } }],
+  };
+  const summary = {
+    id: work,
+    type: 'schema:Book',
+    types: ['schema:Book'],
+    creativeWork: true,
+    cover: null,
+    label: { value: 'Home', language: 'en' },
+  };
+  const preview = (entries: unknown[]) => {
+    const received = receiveZonePage({
+      ...page,
+      classifications: undefined,
+      document,
+      reads: { r0: { status: 200, body: { entries } } },
+    })!;
+    const window = new Window({ url: 'https://example.org' });
+    window.document.body.innerHTML = renderToStaticMarkup(
+      <SavedPreview page={received} route="" locale="en" scope={[]} collections={[]} onEdit={undefined} />,
+    );
+    return window.document;
+  };
+  const shown = preview([{ ...entry, summary }]);
+  const section = shown.querySelector('[data-book-section="featured"]')!;
+  expect(section.textContent).toContain('The long way home');
+  expect(section.querySelector('a')?.getAttribute('href')).toContain('/en/zones/' + zoneId + '/subjects/' + work);
+  const missing = preview([]);
+  expect(missing.querySelector('[data-book-section="featured"]')).toBeNull();
+  expect(missing.body.textContent).not.toContain('The long way home');
+});
+
+test('the featured carousel positions only admitted rows and restores the exact Work or Collection', () => {
+  const first = { id: 'first', workId: work, note: { en: 'First pick' } };
+  const second = { id: 'second', workId: concept, collectionId: scheme, note: { en: 'Second pick' } };
+  const summary = (id: string) => ({
+    id,
+    type: 'schema:Book',
+    types: ['schema:Book'],
+    label: { value: 'Home', language: 'en' },
+    creativeWork: true,
+    cover: null,
+  });
+  const document = {
+    root: { props: {} },
+    content: [{ type: 'BookEditorial', props: { id: 'editors', section: 'featured', entries: [first, second] } }],
+  };
+  const featured = (collection: unknown) =>
+    render({
+      ...page,
+      document,
+      reads: {
+        r0: {
+          status: 200,
+          body: {
+            entries: [
+              { ...first, summary: summary(work) },
+              { ...second, summary: summary(concept), collection },
+            ],
+          },
+        },
+      },
+    });
+  const both = featured({ id: scheme, title: 'Shelf' });
+  const slides = [...both.querySelectorAll('[data-slot="carousel-item"]')];
+  expect(slides.map((slide) => slide.querySelector('[data-book-row]')?.getAttribute('data-book-row'))).toEqual([
+    'first',
+    'second',
+  ]);
+  expect(slides[1]!.getAttribute('aria-label')).toBe('第 2 本，共 2 本');
+  const link = slides[1]!.querySelector('a[data-slot="cover-card-title"]')!;
+  const target = new URL(link.getAttribute('href')!, 'https://example.org');
+  const back = parseZoneVisit(target.searchParams.get('via')!)!;
+  const root = both.body as unknown as HTMLElement;
+  expect(restoreBookFocus(root, back)).toBe(false);
+  expect(both.activeElement).toBe(link);
+  const collection = slides[1]!.querySelector('a[data-book-target]')!;
+  const origin = { section: 'editors', row: 'second', target: '/zh-Hant/collections/' + scheme };
+  expect(restoreBookFocus(root, visit, origin)).toBe(false);
+  expect(both.activeElement).toBe(collection);
+
+  const remaining = featured(null);
+  expect(remaining.querySelector('[data-slot="carousel"]')).toBeNull();
+  expect(remaining.body.textContent).not.toContain('Second pick');
+  expect(restoreBookFocus(remaining.body as unknown as HTMLElement, back)).toBe(true);
+  expect(remaining.activeElement).toBe(remaining.querySelector('[data-book-section="editors"]'));
 });
 
 test('the guide binds a manuscript chapter to its declared catalogue and preserves the scoped Work return', () => {

@@ -453,7 +453,13 @@ function bookTabs(locale: string): EditorComponent {
   );
   const list = (sort: 'name' | 'collections') => ({
     type: 'TypeList',
-    props: { id: crypto.randomUUID(), title: { [language]: '' }, types: [{ value: 'schema:Book' }], sort, limit: 6 },
+    props: {
+      id: crypto.randomUUID(),
+      title: Object.fromEntries(UI_LOCALES.map((key) => [key, listOrderLabels(key)[sort]])),
+      types: [{ value: 'schema:Book' }],
+      sort,
+      limit: 6,
+    },
   });
   return {
     label: m.bd_canvas_tabs({}, options),

@@ -1,6 +1,12 @@
 import { expect, test } from 'bun:test';
 import { platformRegistry, UI_LOCALES, validateComposition } from '@rezics/composition';
-import { editorConfig, fromComposition, publishErrors, toComposition } from '../src/features/pages/editor-config.ts';
+import {
+  editorConfig,
+  fromComposition,
+  listOrderLabels,
+  publishErrors,
+  toComposition,
+} from '../src/features/pages/editor-config.ts';
 
 const works = {
   type: 'TypeList',
@@ -97,10 +103,23 @@ test('inserting Books groups gives each group its own active list and preserves 
   const page = toComposition(data);
   expect(validateComposition(platformRegistry, page)).toEqual([]);
   const group = page.content[1]!.props;
-  const lists = group.children as { props: { id: string } }[];
-  expect(group.active).toBe(lists[0]!.props.id);
+  const lists = group.children as { props: { id: string; sort: string; title: Record<string, string> } }[];
+  const first = lists[0]!.props;
+  const second = lists[1]!.props;
+  expect(lists.map(({ props }) => props.sort)).toEqual(['name', 'collections']);
+  for (const locale of UI_LOCALES) {
+    const labels = listOrderLabels(locale);
+    expect(first.title[locale]).toBe(labels.name);
+    expect(second.title[locale]).toBe(labels.collections);
+    expect(labels.name.trim()).not.toBe('');
+    expect(labels.collections.trim()).not.toBe('');
+    expect(labels.name).not.toBe(labels.collections);
+  }
+  expect(group.active).toBe(first.id);
   expect(group.active).not.toBe(page.content[2]!.props.active);
-  group.active = lists[1]!.props.id;
+  first.title.en = 'My shelf';
+  first.sort = 'collections';
+  group.active = second.id;
   expect(toComposition(fromComposition(page))).toEqual(page);
   group.active = 'works';
   expect(validateComposition(platformRegistry, page)).toContainEqual({

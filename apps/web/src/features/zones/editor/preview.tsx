@@ -2,10 +2,15 @@ import type { CompositionDocument } from '@rezics/composition';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
+import { isLocale } from '../../../paraglide/runtime.js';
+import { bookEditorialNames } from '../../../zones/book-editorial-names';
+import { bookOrderLabels } from '../../pages/editor-config';
 import { pageText } from '../../pages/shared';
 import { RoutePage, type RoutePageData } from '../../pages/route';
 import { subjectPageMessages } from '../../pages/route-support';
-import { ZonePageSurface, ZoneShell, zonePageTitle } from '../../../zones/zone-shell';
+import { bookPageContext } from '../../../zones/book-page';
+import { receiveZonePage } from '../../../zones/receive';
+import { ZoneComposedPage, ZonePageSurface, ZoneShell, zonePageTitle } from '../../../zones/zone-shell';
 import type { ZonePageResponse } from './model';
 import { previewSources } from './preview-sources';
 
@@ -25,8 +30,13 @@ export default function SavedPreview({
   collections: readonly { id: string; title: string }[];
   onEdit: ((id: string) => void) | undefined;
 }) {
+  const received = receiveZonePage(page);
+  const books =
+    received && bookPageContext(received, { zoneId: page.zone.id, locale, target: { kind: 'route', route } });
   const saved = page.document as CompositionDocument;
   const sources = previewSources(saved, page.reads);
+  const language = isLocale(locale) ? locale : 'en';
+  const orders = bookOrderLabels(language);
   return (
     <>
       {sources.length > 0 && (
@@ -37,8 +47,8 @@ export default function SavedPreview({
             </p>
           )}
           <ul className="divide-y divide-border">
-            {sources.map(({ id, title, key, available, source, types, filter }) => {
-              const label = pageText(title, locale);
+            {sources.map(({ id, title, key, available, source, types, filter, feed, section }) => {
+              const label = pageText(section ? bookEditorialNames[language][section] : title, locale);
               const name = label.text || id;
               return (
                 <li key={id} className="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-1 py-3">
@@ -48,6 +58,12 @@ export default function SavedPreview({
                       {label.text && <code className="ms-2 text-xs text-muted-foreground">{id}</code>}
                       {!available && <> · {m.zone_editor_option_unavailable()}</>}
                     </p>
+                    {feed && (
+                      <p>
+                        {m.bd_canvas_feed({}, { locale: language })} · {orders[feed.order]} ·{' '}
+                        {m.bd_order_source({}, { locale: language })} · <code>{feed.source}</code>
+                      </p>
+                    )}
                     {types.length > 0 && (
                       <p>
                         {m.curation_type()} · {types.join(', ')}
@@ -55,7 +71,8 @@ export default function SavedPreview({
                     )}
                     {source?.kind === 'collection' && (
                       <p>
-                        {m.zone_editor_mounts()} · {collections.find((item) => item.id === source.id)?.title ?? source.id}
+                        {m.zone_editor_mounts()} ·{' '}
+                        {collections.find((item) => item.id === source.id)?.title ?? source.id}
                       </p>
                     )}
                     {source?.kind === 'everything' && <p>{m.rwzonehandoff_all()}</p>}
@@ -89,19 +106,23 @@ export default function SavedPreview({
         </NativeDisclosure>
       )}
       <div className="min-w-0 overflow-hidden rounded-lg bg-muted/40">
-        <ZoneShell zone={page.zone} route={route} locale={locale}>
-          <ZonePageSurface zone={page.zone} document={saved}>
-            {(document) => (
-              <RoutePage
-                page={{ ...page, route, document } as unknown as RoutePageData}
-                locale={locale}
-                heading={zonePageTitle(page.zone, route, locale)}
-                messages={subjectPageMessages(locale)}
-                renderJsonLd={false}
-              />
-            )}
-          </ZonePageSurface>
-        </ZoneShell>
+        {books ? (
+          <ZoneComposedPage page={books.page} visit={books.visit} />
+        ) : (
+          <ZoneShell zone={page.zone} route={route} locale={locale}>
+            <ZonePageSurface zone={page.zone} document={saved}>
+              {(document) => (
+                <RoutePage
+                  page={{ ...page, route, document } as unknown as RoutePageData}
+                  locale={locale}
+                  heading={zonePageTitle(page.zone, route, locale)}
+                  messages={subjectPageMessages(locale)}
+                  renderJsonLd={false}
+                />
+              )}
+            </ZonePageSurface>
+          </ZoneShell>
+        )}
       </div>
     </>
   );

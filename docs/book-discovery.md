@@ -245,6 +245,13 @@ feed source. Renaming the list keeps the existing binding. Public collection cou
 by inclusion in public Collections and does not measure readership. The canvas makes no
 reader requests.
 
+New tab groups label the starter lists by name and public Collection count. A curator can
+rename either list without changing its binding. The [saved preview](../apps/web/src/features/zones/editor/preview.tsx)
+uses the Books reader for the returned Zone revision. It shows eligible rows from that response
+and never substitutes a draft pick for a withheld one. Its source list identifies each planned
+block, including a feed’s active order and source list. Edit returns to that block even when
+another block shares the same read. Inactive tabs have no read to diagnose.
+
 With a standalone Work list in the draft, **Add chapter tabs** appends Latest Chapters, Updated
 and New Serials as one editable group. The editor requires an explicit source, opens Latest
 Chapters first and limits each preview to six rows. A matching group opens for editing instead
@@ -273,7 +280,7 @@ with the [responsible owner](development/tasks/books.md).
 
 | Region | Source and configured surface | Check boundary | What still needs proof or a decision |
 | --- | --- | --- | --- |
-| 1. Featured works | [Editorial reads](../services/kernel/src/zones/book-editorial.ts) retain author order, localized notes and optional Collection links. [Web](../apps/web/src/zones/book-page.tsx) links each eligible work. | [Editorial entries](../services/kernel/test/zones/book-editorial.test.ts) | Reorder five entries, withdraw a work and revoke a cover. Compare the saved revision with a fresh visitor read, including the separate Collection destination. |
+| 1. Featured works | [Editorial reads](../services/kernel/src/zones/book-editorial.ts) retain author order, localized notes and optional Collection links. [Featured works](../apps/web/src/zones/book-featured.tsx) shows a single eligible pick directly or a manual carousel with one position per admitted row. Work and Collection links return to their own row. | [Editorial entries](../services/kernel/test/zones/book-editorial.test.ts) | Reorder five entries, withdraw a work and revoke a cover. Compare the saved revision with a fresh visitor read, including the separate Collection destination. |
 | 2. Daily pick and catalogue | The server selects a dated entry in UTC. The catalogue remains a separate route. | [Schedule validation](../packages/composition/test/book-editorial.test.ts) and [configuration](../services/kernel/test/zones/book-editorial-configuration.test.ts) | Compare two devices across midnight. Reject a conflicting day, withhold future choices and keep the catalogue shortcut on an empty day. |
 | 3. New and Updated | [First listing](../services/kernel/src/semantic/book-lifecycle.md) and [chapter releases](../services/kernel/src/content/hosted-chapter-releases.ts) supply distinct [orders](../services/kernel/src/search/book-orders.ts). Updated collapses releases by Work. | [Order tests](../services/kernel/test/search/book-orders.test.ts) | List an old classic, edit an existing book and reindex. Release two chapters of one work, withdraw the latest and verify the previous eligible update on the page. |
 | 3. Trending and Popular | The preview uses generated numbers. [Readership](../services/kernel/src/content/book-readership.ts) has a synthetic calculation only. | [Window arithmetic](../services/kernel/test/content/book-readership.test.ts) | Resolve participation, erasure and disclosure before any live collection or public ordering. Exercise repeated readers, ties, opt-out and zero baseline over two complete windows. |
