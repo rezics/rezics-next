@@ -25,6 +25,7 @@ import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
 import { accountAgentId } from '../../src/semantic/agents.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
+import { closeDatabaseResources, dropTestDatabase } from '../support/drop-test-database.ts';
 import { createPersonas } from '../support/personas.ts';
 import { registerTestClient, testKernel, testRouteKey } from '../support/test-kernel.ts';
 import { runAccountIdentityVerification } from '../support/account-identity-publication.ts';
@@ -59,25 +60,13 @@ export async function createAgentProfileDriver(): Promise<AgentProfileDriver> {
   let publication: Awaited<ReturnType<typeof startAccountIdentityPublication>> | undefined;
   let closing: Promise<void> | undefined;
   const close = () =>
-    (closing ??= (async () => {
-      try {
-        await publication?.stop();
-      } finally {
-        try {
-          await auth?.close();
-        } finally {
-          try {
-            await pool?.end();
-          } finally {
-            try {
-              if (created) await admin.query(`DROP DATABASE "${name}" WITH (FORCE)`);
-            } finally {
-              await admin.end();
-            }
-          }
-        }
-      }
-    })());
+    (closing ??= closeDatabaseResources(
+      () => publication?.stop(),
+      () => auth?.close(),
+      () => pool?.end(),
+      () => (created ? dropTestDatabase(admin, name) : undefined),
+      () => admin.end(),
+    ));
   try {
     await admin.query(`CREATE DATABASE "${name}" TEMPLATE "${template}"`);
     created = true;

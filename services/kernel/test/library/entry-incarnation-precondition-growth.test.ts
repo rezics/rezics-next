@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
-import pg from 'pg';
 import { GrantDeniedError } from '../../src/access/contract/errors.ts';
 import { principalCommandIdentity } from '../../src/command/command.ts';
 import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
@@ -12,6 +11,7 @@ import { LibraryConflictError } from '../../src/library/entries.ts';
 import { deadlineFor, withRequestDeadline } from '../../src/request/deadline.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { accountToken, authenticateAccount } from '../support/admitted-access.ts';
+import { closeDatabaseResources, dropTestDatabase } from '../support/drop-test-database.ts';
 import {
   assertGrowthAccessPaths,
   capture,
@@ -602,16 +602,11 @@ test('fresh guard work remains bounded across 64 512 and 4096 unrelated live ret
     ).toHaveLength(1);
     expect(libraryWrites.every((sql) => !/INSERT\s+INTO\s+library\.entry(?:_deleted)?\b/i.test(sql))).toBe(true);
   } finally {
-    await native?.close();
-    await growth?.close();
-    await template.close();
-    if (cloneCreated) {
-      const cleanup = new pg.Pool({ connectionString: template.url, max: 1 });
-      try {
-        await cleanup.query(`DROP DATABASE IF EXISTS "${cloneName}" WITH (FORCE)`);
-      } finally {
-        await cleanup.end();
-      }
-    }
+    await closeDatabaseResources(
+      () => native?.close(),
+      () => growth?.close(),
+      () => (cloneCreated ? dropTestDatabase(template.admin, cloneName) : undefined),
+      () => template.close(),
+    );
   }
 }, 3600000);
