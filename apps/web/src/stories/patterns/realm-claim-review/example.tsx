@@ -30,12 +30,7 @@ export const pendingReview: RealmClaimReviewRead = {
   page: {
     claimRequests: [reviewRequest],
     next: null,
-    selectedRequest: {
-      ...(({ realmId: _realm, ...row }) => row)(reviewRequest),
-      claimant: reviewRequest.claimant!,
-      approvalAdvice: reviewRequest.approvalAdvice!,
-      currentEpisode: true,
-    },
+    selectedRequest: null,
     realmPresentation: { state: 'unavailable' },
   },
 };
@@ -46,16 +41,25 @@ export function reviewExample(scenario: ReviewScenario): {
 } {
   let applied = false;
   let attemptedKey: string | null = null;
+  const empty = {
+    claimRequests: [],
+    next: null,
+    realmPresentation: { state: 'unavailable' },
+    selectedRequest: null,
+  } satisfies Extract<RealmClaimReviewRead, { kind: 'ready' }>['page'];
   const initial: RealmClaimReviewRead =
     scenario === 'denied'
       ? { kind: 'denied' }
       : scenario === 'empty' || scenario === 'sparse'
-        ? { kind: 'ready', page: { claimRequests: [], next: scenario === 'sparse' ? 'opaque-native-next' : null } }
+        ? { kind: 'ready', page: { ...empty, next: scenario === 'sparse' ? 'opaque-native-next' : null } }
         : pendingReview;
   return {
     initial,
     adapter: {
       read: async (input) => {
+        if (scenario === 'denied' || input.realmId !== reviewRequest.realmId) return { kind: 'denied' };
+        if (input.inspectRequestId && (input.cursor || input.inspectRequestId !== reviewRequest.requestId))
+          return { kind: 'unavailable' };
         const { realmId: _realmId, ...selected } = reviewRequest;
         if (input.inspectRequestId)
           return {
@@ -82,13 +86,18 @@ export function reviewExample(scenario: ReviewScenario): {
             },
           };
         return applied
-          ? { kind: 'ready', page: { claimRequests: [], next: null } }
+          ? { kind: 'ready', page: empty }
           : scenario === 'sparse' && input.cursor
             ? pendingReview
             : initial;
       },
       approve: async (input) => {
-        if (scenario === 'denied') return { kind: 'denied' };
+        if (
+          scenario === 'denied' ||
+          input.realmId !== reviewRequest.realmId ||
+          input.requestId !== reviewRequest.requestId
+        )
+          return { kind: 'denied' };
         if (scenario === 'conflict') return { kind: 'conflict' };
         if (attemptedKey && attemptedKey !== input.idempotencyKey) throw new Error('Approval retry changed its key');
         if (scenario === 'uncertain' && !attemptedKey) {

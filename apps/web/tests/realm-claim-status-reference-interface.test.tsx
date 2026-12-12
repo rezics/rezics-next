@@ -156,6 +156,7 @@ test('Own Realm claim status keeps human outcome and episode dates primary with 
     expect(heading.textContent).toBe(m.realm_claim_pending());
     expect(heading.getAttribute('data-content-item-slot')).toBe('title');
     expect(heading.closest('article')?.getAttribute('aria-labelledby')).toBe(heading.id);
+    expect(heading.closest('article')?.classList.contains('before:inset-0')).toBe(true);
     expect(host.textContent).toContain(m.realm_claim_review_help());
     expect(host.textContent).toContain(m.realm_claim_status_authority());
     expect(host.textContent).not.toContain(m.realm_claim_status_old_episode());

@@ -1,5 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { RealmClaimStatusExample, RealmClaimStatusRefreshExample } from './realm-claim-status.stories';
+import {
+  checkPendingReceipt,
+  RealmClaimStatusExample,
+  RealmClaimStatusRefreshExample,
+} from './realm-claim-status.stories';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
 
@@ -11,7 +15,10 @@ const meta = {
 } satisfies Meta<typeof RealmClaimStatusExample>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Pending: Story = { args: { scenario: 'pending' } };
+export const Pending: Story = {
+  args: { scenario: 'pending' },
+  play: ({ canvasElement }) => checkPendingReceipt(canvasElement),
+};
 export const Approved: Story = { args: { scenario: 'approved' } };
 export const Unrelated: Story = { args: { scenario: 'unrelated' } };
 export const Unavailable: Story = { args: { scenario: 'unavailable' } };
