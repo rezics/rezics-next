@@ -49,6 +49,7 @@ test('retries a lost upstream update receipt with the original operands and adop
       fireEvent.change(evidence, { target: { value: input.evidenceUrl } });
       fireEvent.change(modifiedOn, { target: { value: input.sourceModifiedOn } });
     });
+    evidence.focus();
     await act(async () => fireEvent.submit(evidence.form!));
 
     expect(operations).toHaveLength(1);
@@ -59,12 +60,81 @@ test('retries a lost upstream update receipt with the original operands and adop
     expect(host.textContent).not.toContain('Upstream update recorded.');
     expect(host.textContent).not.toContain(input.evidenceUrl);
 
-    await act(async () => getByRole(host, 'button', { name: 'Retry submission' }).click());
+    const retry = getByRole(host, 'button', { name: 'Retry submission' });
+    expect(document.activeElement).toBe(retry);
+    expect(evidence.readOnly).toBe(true);
+    expect(modifiedOn.readOnly).toBe(true);
+    await act(async () => fireEvent.submit(evidence.form!));
+    expect(operations).toHaveLength(1);
+    await act(async () => retry.click());
 
     expect(operations).toEqual([...firstAttempt, ...firstAttempt]);
     expect(host.textContent).toContain('Upstream update recorded.');
     expect(host.textContent).toContain(input.evidenceUrl);
     expect(queryByRole(host, 'button', { name: 'Retry submission' })).toBeNull();
+    expect(host.querySelector('details')?.open).toBe(false);
+    const view = getByRole(host, 'button', { name: 'View recorded report' });
+    expect(document.activeElement).toBe(view);
+    await act(async () => view.click());
+    expect(document.activeElement).toBe(getByRole(host, 'link', { name: input.evidenceUrl }));
+    await act(async () => getByRole(host, 'button', { name: 'Back to report form' }).click());
+    expect(document.activeElement).toBe(evidence);
+    expect(evidence.value).toBe('');
+    expect(modifiedOn.value).toBe('');
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+test('invalid evidence keeps the draft and a recorded receipt survives a list failure without another write', async () => {
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  let reads = 0;
+  const read = async (): Promise<SourceUpdatesReadResult> => {
+    reads++;
+    if (reads === 1) return { kind: 'unavailable' };
+    if (reads === 2) return { kind: 'ready', reports: [], reportAvailability: 'allowed' };
+    return withRecord('denied');
+  };
+  const writes: SourceUpdateInput[] = [];
+  const write = async (submitted: SourceUpdateInput): Promise<SourceUpdateWriteResult> => {
+    writes.push(submitted);
+    return { kind: 'recorded', receipt, reading: { kind: 'unavailable' } };
+  };
+  try {
+    await act(async () => root.render(<SourceUpdateReports locale="en" read={read} write={write} />));
+    const retry = getByRole(host, 'button', { name: 'Try again' });
+    retry.focus();
+    await act(async () => retry.click());
+    const open = getByText(host, 'Report an upstream update');
+    expect(document.activeElement).toBe(open);
+    await act(async () => open.click());
+    const evidence = getByLabelText(host, 'Evidence URL') as HTMLInputElement;
+    const date = getByLabelText(host, 'Date shown at the source') as HTMLInputElement;
+    await act(async () => {
+      fireEvent.change(evidence, { target: { value: 'https://someone@archive.example.test/' } });
+      fireEvent.change(date, { target: { value: input.sourceModifiedOn } });
+    });
+    await act(async () => fireEvent.submit(evidence.form!));
+    expect(document.activeElement).toBe(evidence);
+    expect(evidence.getAttribute('aria-describedby')).toBe(getByRole(host, 'alert').id);
+    expect(writes).toHaveLength(0);
+    await act(async () => open.click());
+    await act(async () => open.click());
+    expect(date.value).toBe(input.sourceModifiedOn);
+    await act(async () => fireEvent.change(evidence, { target: { value: input.evidenceUrl } }));
+    await act(async () => fireEvent.submit(evidence.form!));
+    expect(writes).toEqual([input]);
+    expect(host.textContent).toContain('Upstream update recorded.');
+    expect(queryByRole(host, 'button', { name: 'View recorded report' })).toBeNull();
+    expect(queryByRole(host, 'button', { name: 'Retry submission' })).toBeNull();
+    await act(async () => getByRole(host, 'button', { name: 'Try again' }).click());
+    expect(getByRole(host, 'link', { name: input.evidenceUrl })).toBeDefined();
+    expect(getByRole(host, 'button', { name: 'View recorded report' })).toBeDefined();
+    expect(queryByText(host, 'Report an upstream update')).toBeNull();
+    expect(writes).toEqual([input]);
+    expect(reads).toBe(3);
   } finally {
     await act(async () => root.unmount());
     host.remove();
