@@ -79,7 +79,7 @@ afterAll(async () => {
   await f?.close();
 });
 
-test('native foreign exact selection works before recovery; incomplete empty inventory stays partial', async () => {
+test('native foreign exact selection works before recovery and local coverage stays available', async () => {
   const foreign = books.find((entry) => routeOf(entry.id) !== routeOf(f.author.actor.accountId))!;
   expect(foreign).toBeDefined();
   expect(await pending(foreign.id)).toBe(true);
@@ -90,7 +90,12 @@ test('native foreign exact selection works before recovery; incomplete empty inv
     route: routeOf(f.author.actor.accountId),
     crossHome: 'partial',
   });
-  expect(before.value.items).toEqual([]);
+  expect(before.value.items.map((item: { catalogueId: string }) => item.catalogueId).sort()).toEqual(
+    books
+      .filter((book) => routeOf(book.id) === routeOf(f.author.actor.accountId))
+      .map((book) => book.id)
+      .sort(),
+  );
   const exact = await f.call('GET', `${home()}/${foreign.id}`);
   expect(exact.status).toBe(200);
   expect(exact.value.item).toMatchObject({

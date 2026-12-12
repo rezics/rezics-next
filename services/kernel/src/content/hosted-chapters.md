@@ -680,52 +680,55 @@ to the one-time maintenance input, not a parallel runtime writer or reader.
 `own_hosted_catalogues.list` (`GET /v1/accounts/{accountId}/hostedCatalogues`) accepts `scope=same-home`
 (the default) or `scope=all-homes`, optional `limit` (1–20), and an opaque `cursor`.
 `own_hosted_catalogues.get` (`GET /v1/accounts/{accountId}/hostedCatalogues/{id}`) resolves an exact owned
-catalogue in its native Post home without a caller-supplied thread. Both require the acting account to match
-`accountId`, including organization actors, with current account admission, delegation and consent.
+catalogue in its native home without a caller-supplied thread. Both require the acting account to match
+`accountId`, including organization actors. Check current account admission, delegation, consent, active status,
+authentication epoch and erasure fences before selection and again before closing the retained source checks.
 
-Decision: preserve same-home behavior and cursor identity; all-homes uses one hosted-membership fact in the existing
-author-item locator, bounded source recovery in the own-drafts maintenance workflow, and native per-home disclosure.
-The inventory never enumerates Posts or account homes on a request. The locator is only a candidate directory:
-each entry repeats current Post, Board, Realm and ancestor disclosure, original author, `post:revise`, and the exact
-catalogue head/release state in that entry's own home. A hidden, erased, changed or no-longer-editable candidate is
-omitted, including all identifiers and unpublished heads. Dependency errors propagate instead of becoming empty pages.
+Decision: a manuscript opening belongs to its author's route. Both scopes read these openings and same-route Post
+catalogues directly. Only all-homes adds the author's projected Post keys from other routes. The streams are
+disjoint even while a same-route projection is pending or already acknowledged. Neither a chapter document nor
+a placement, editor or public reader qualifies as an owner. No manuscript requires a Post or author-item projection.
 
-Responses contain `scope`, `viewer`, `items` and `nextCursor`; exact selection returns `item` instead of the page fields.
-Entries contain catalogue/thread IDs, original Post creation time, current Post revision/visibility, structure head and
-nullable publication ID, plus an optional `title`. They contain no manuscript bodies or placement selections.
-Same-home responses keep
-`scope={kind:'same-home',route:accountRoute,crossHome:'unavailable'}`. All-homes responses use `kind='all-homes'` and
-`crossHome='complete'` only when both initial and final coverage observations prove the native census complete and no
-pending source projection for that author; otherwise `crossHome='partial'`. Exact foreign selection also uses all-homes
-scope and reports current coverage, even when its exact record is already available before recovery finishes.
+Responses contain `scope`, `viewer`, `items` and `nextCursor`. Exact selection returns `item` instead of the page fields.
+Each entry carries the catalogue ID, original source creation time, structure head and nullable publication ID.
+The opening determines the remaining fields.
 
-Decision: owner list and exact get share native `readPostMetadata` and its retained original Access/ancestry
-observation, selecting zero revision body bytes. After account and coverage work, that observation closes with current
-`post:revise` and catalogue thread, creation time, structure head and publication pointer checks in the same source
-transaction. The originally observed Post revision, author and partition/epoch remain the disclosure fences; taken-down
-Posts remain omitted. A fresh head read cannot replace the original proof. Scope, coverage, raw-key continuation and
-native session anchors retain the same contract.
+- An original has `threadId: null`, `documentRevisionId`, `visibility` and the current opening `title`. The author
+  must retain read and revise access even for a published opening. The document revision is independent of the
+  structure head. A chapter's working title and body never enter the inventory.
+- A Post supplies `threadId`, `postRevisionId` and `postVisibility`. Only an opening Post supplies the optional
+  `title` from its Thread, capped at 512 characters. Reply and null labels stay absent. Current Post, Board,
+  Realm and ancestor disclosure and `post:revise` all apply.
 
-Owner list/get include optional `title` only from final retained Post/Thread metadata: an opening Post's observed
-Thread title, `slice(0,512)`; reply/null labels omit it with no ID fallback. Title participates in the original
-fingerprint; a change withholds the item until a fresh request. No extra lookup/body read or public discovery,
-Thread DTO or revision-header change follows.
+List and exact selection retain the original owner observation from `prepareManuscriptOpening` or
+`readPostMetadata` without selecting revision body bytes. After account and coverage work, close that observation
+and recheck catalogue identity, creation time, structure head and publication pointer in the source transaction.
+The native author, revision, title, visibility and source partition epoch must still match. A hidden, erased,
+changed or no-longer-editable candidate is omitted with all identifiers and unpublished heads. Exact selection
+returns 404 for that candidate. Dependency errors propagate.
 
-All-homes pages seek at most `limit+1` hosted author-item keys ordered by original creation time descending, then ID
-ascending, preserving microseconds and ties. At most `limit` sources are hydrated; denied slots are never refilled.
-The encrypted continuation uses the last consumed raw key even for an empty sparse page. It binds the original scope,
-limit, account, client, delegation, authentication epoch, scope ceiling and author partition epoch. A same-home cursor
-cannot continue all-homes, and vice versa. Source anchors use each actual Post partition/epoch, independently of the
-author locator partition. Ordinary private/no-store caching and native session anchors apply.
+Same-home responses keep `scope={kind:'same-home',route:accountRoute,crossHome:'unavailable'}`. All-homes responses
+use `kind='all-homes'` and `crossHome='complete'` only when both initial and final coverage observations prove the
+Post census complete and no pending source projection for that author. Otherwise `crossHome='partial'`. A foreign
+Post awaiting projection remains selectable by exact ID in its own home. Exact foreign selection reports current
+coverage. Restart listing after recovery to include newly projected keys ahead of a previous page boundary.
 
-Native catalogue creation leaves an indexed pending obligation in its Post transaction. Post restoration leaves a new
-obligation because asynchronous erasure may have removed the locator. Each existing own-drafts maintenance step repairs
-at most 20 pending source keys plus 20 catalogue census keys, releasing source checkouts before author commands. It
-projects membership under the existing account-erasure fence and late cleanup protocol, carrying current draft metadata
-when advancing the locator watermark. Only a committed projection may acknowledge the unchanged source head/security
-revision in the same partition epoch. Failure leaves pending work or the census frontier available for retry. The
-initial census is over catalogue primary keys, not all Posts, and completes only after all selected keys are projected.
-New insertions behind its frontier are covered by their native pending obligations. No new watcher or schedule is added.
+Each page uses one encrypted boundary of creation time descending (UTC microseconds) and catalogue ID ascending.
+Seek timestamp ties and older rows separately on the opening and Post indexes. Merge the two native prefixes
+in the author route, then merge up to `limit+1` native candidates with at most `limit+1` foreign locators from the
+same author snapshot. Hydrate at most `limit` sources. Denied slots consume their position, so even an empty sparse
+page can continue at the last raw key. Cursors bind scope, limit, account, client, delegation, authentication epoch,
+scope ceiling and author partition epoch. A same-home cursor cannot continue all-homes or vice versa. Each source
+retains its own native partition and epoch. Private no-store caching and native session anchors apply.
+
+Only a Post catalogue leaves an indexed pending obligation in its creation transaction. A Post without a catalogue
+has no obligation. Both pending and acknowledged anchors stay indexed for same-home reads. Post restoration leaves
+a fresh obligation because asynchronous erasure may have removed the locator. Each existing own-drafts maintenance
+step repairs at most 20 pending source keys plus 20 Post catalogue census keys, releasing source checkouts before
+author commands. It projects membership under the account erasure fence and late cleanup protocol, carrying current
+draft metadata when advancing the locator watermark. Only a committed projection may acknowledge an unchanged source
+head and security revision in the same partition epoch. Failure leaves pending work or the census frontier for retry.
+New insertions behind the frontier have their own pending obligations. No additional watcher or schedule is needed.
 
 ## Chapter release discovery
 
