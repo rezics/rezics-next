@@ -39,7 +39,7 @@ mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
-const session = { state: 'signed-in', subject: id(1), csrfToken: 'session-token' };
+const session = { state: 'signed-in' as const, subject: id(1), csrfToken: 'session-token' };
 const reader = { kind: 'session' as const, subject: session.subject };
 const realm = {
   id: id(2),

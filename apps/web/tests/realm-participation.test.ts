@@ -14,6 +14,7 @@ const authorization = 'Bearer current-member';
 const auth = { headers: { authorization } };
 const request = () => new Request('https://site.example.test/action', { method: 'POST', ...auth });
 const pause = async () => {};
+
 test('accepted membership commands reconcile through bounded reads without writing a follow', async () => {
   let state: 'none' | 'member' = 'none';
   let participation = 204;
@@ -49,7 +50,7 @@ test('accepted membership commands reconcile through bounded reads without writi
   state = 'member';
   const joined = await refreshRealmMembership(read, 'member', { pause });
   expect(joined.kind).toBe('settled');
-  if (joined.kind === 'settled') expect(joined.viewer.state).toBe('member');
+  expect(joined).toMatchObject({ viewer: { state: 'member' } });
   expect(commands).toBe(1); // Manual refresh never resends the accepted command.
   expect((await change('leave')).outcome).toBe('accepted');
   let observations = 0;
@@ -62,7 +63,7 @@ test('accepted membership commands reconcile through bounded reads without writi
     { pause },
   );
   expect(left.kind).toBe('settled');
-  if (left.kind === 'settled') expect(left.viewer.state).toBe('none');
+  expect(left).toMatchObject({ viewer: { state: 'none' } });
   state = 'member';
   participation = 403;
   const denied = await refreshRealmMembership(read, 'member', { pause });
