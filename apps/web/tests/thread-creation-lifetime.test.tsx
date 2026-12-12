@@ -1,6 +1,7 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
+import { Window } from 'happy-dom';
+import { installComposerWindow } from './helpers/composer-window';
 import { act, StrictMode, useState } from 'react';
 import * as start from '../.storybook/react-start';
 import type { startThread } from '../src/threads/actions';
@@ -10,6 +11,7 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 afterAll(() => mock.restore());
+installComposerWindow();
 
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const owner = { state: 'signed-in' as const, subject: id(40), csrfToken: 'initial-csrf' };
@@ -40,15 +42,13 @@ function publicationPath(placeId: string, subjectId: string, kind = 'discussion'
 }
 
 async function mountPage(initial: PageConfig) {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
   const kind = initial.purpose === 'reviews' ? 'review' : 'discussion';
   const address = new URL(publicationPath(initial.placeId, initial.presetSubject, kind), 'https://site.test');
   if (initial.returnTo) address.searchParams.set('returnTo', initial.returnTo);
   const window = new Window({ url: address.href, width: 1280, height: 900 });
   const globals = {
     window,
+    location: window.location,
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
@@ -77,9 +77,15 @@ async function mountPage(initial: PageConfig) {
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =
+  const { createBrowserHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =
     await import('@tanstack/react-router');
-  const { setLocale } = await import('../src/paraglide/runtime.js');
+  const paraglide = await import('../src/paraglide/runtime.js');
+  const originalLocale = paraglide.getLocale;
+  let activeLocale: ReturnType<typeof originalLocale> = 'en';
+  paraglide.overwriteGetLocale(() => activeLocale);
+  const setLocale = (locale: ReturnType<typeof originalLocale>) => {
+    activeLocale = locale;
+  };
   const { sessionQuery } = await import('../src/session/query');
   const { observeThreadCreationReader } = await import('../src/threads/thread-creation-lifetime');
   const { NewThreadComposition } = await import('../src/threads/new-thread-composition');
@@ -90,7 +96,6 @@ async function mountPage(initial: PageConfig) {
   const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
   const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
   const user = userEvent.setup({ document: window.document });
-  setLocale('en', { reload: false });
 
   const writes: {
     data: Parameters<typeof actions.startThread>[0]['data'];
@@ -169,7 +174,7 @@ async function mountPage(initial: PageConfig) {
   });
   const router = createRouter({
     routeTree: rootRoute.addChildren([composeRoute, discussionsRoute]),
-    history: createMemoryHistory({ initialEntries: [address.pathname + address.search] }),
+    history: createBrowserHistory({ window: window as unknown as globalThis.Window }),
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, owner);
@@ -241,11 +246,13 @@ async function mountPage(initial: PageConfig) {
   };
   const dispose = async () => {
     await act(async () => root.unmount());
+    paraglide.overwriteGetLocale(originalLocale);
     write.mockRestore();
     readVote.mockRestore();
     navigate.mockRestore();
     client.clear();
     host.remove();
+    router.history.destroy();
     await window.happyDOM.close();
     for (const [key, descriptor] of previous) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
@@ -571,15 +578,24 @@ test('locale changes retire metadata monotonically while benign rerenders keep t
     await page.poke();
     expect(page.host.textContent).toContain('Locale-bound reference');
     await page.fill('A draft title', 'A draft body');
-    await act(async () => page.setLocale('fr', { reload: false }));
+    await act(async () => page.setLocale('fr'));
     await page.poke();
-    await page.settle(() => page.host.textContent?.includes(page.m.thread_authoring_session_changed()) === true);
+    await page.settle(() => page.host.textContent?.includes(page.m.rw_drafts_read_only()) === true);
+    expect(page.host.textContent).not.toContain(page.m.thread_authoring_session_changed());
     expect(page.host.textContent).not.toContain('Locale-bound reference');
     expect(page.title()?.value).toBe('A draft title');
-    await act(async () => page.setLocale('en', { reload: false }));
+    expect(page.editor()?.textContent).toContain('A draft body');
+    expect(page.title()?.closest('[inert]')).not.toBeNull();
+    await act(async () => page.setLocale('en'));
     await page.poke();
     expect(page.host.textContent).not.toContain('Locale-bound reference');
+    expect(page.title()?.value).toBe('A draft title');
+    await page.submit();
     expect(page.writes).toHaveLength(0);
+    await act(async () => page.client.setQueryData(page.sessionKey, { ...owner, csrfToken: 'another-session' }));
+    expect(page.title()).toBeNull();
+    expect(page.editor()).toBeNull();
+    expect(page.host.textContent).not.toContain('A draft body');
   } finally {
     await page.dispose();
   }

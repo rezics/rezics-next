@@ -229,7 +229,7 @@ function useComposerLifetime() {
   const client = useContext(QueryClientContext);
   const latestClient = useRef(client);
   latestClient.current = client;
-  const [, renderRetired] = useState(false);
+  const [, renderRetired] = useState<'locale' | 'private'>();
   const [lifetime] = useState(() => {
     const identity = () => {
       const session = client?.getQueryData<BrowserSession>(sessionQueryKey);
@@ -237,24 +237,30 @@ function useComposerLifetime() {
         session?.state ?? 'unknown',
         session?.subject ?? null,
         session?.csrfToken ?? null,
-        getLocale(),
       ]);
     };
     const owner = identity();
+    const locale = getLocale();
     const state: {
       controller: AbortController;
       retired: boolean;
-      retire: () => void;
+      retiredForLocale: boolean;
+      retire: (forLocale?: boolean) => void;
       current: (signal?: AbortSignal) => boolean;
     } = {
       controller: new AbortController(),
       retired: false,
-      retire() {
+      retiredForLocale: false,
+      retire(forLocale = false) {
+        state.retiredForLocale = forLocale;
         state.retired = true;
-        state.controller.abort();
+        // Locale retirement can be detected during render. Revoke immediately and notify inspection subscribers after render.
+        if (forLocale) queueMicrotask(() => state.controller.abort());
+        else state.controller.abort();
       },
       current(signal = state.controller.signal) {
         if (latestClient.current !== client || identity() !== owner) state.retire();
+        else if (!state.retired && locale !== getLocale()) state.retire(true);
         return !state.retired && !signal.aborted && signal === state.controller.signal;
       },
     };
@@ -264,7 +270,7 @@ function useComposerLifetime() {
     // Strict Effects may reconnect the mounted editor; old operation signals remain aborted.
     if (!lifetime.retired && lifetime.controller.signal.aborted) lifetime.controller = new AbortController();
     const observe = () => {
-      if (!lifetime.current()) renderRetired(true);
+      if (!lifetime.current()) renderRetired(lifetime.retiredForLocale ? 'locale' : 'private');
     };
     const unsubscribe = client?.getQueryCache().subscribe(observe);
     const signingOut = (event: SubmitEvent) => {
@@ -273,7 +279,7 @@ function useComposerLifetime() {
       const action = new URL(form.action, window.location.href);
       if (action.origin === window.location.origin && action.pathname === '/auth/sign-out') {
         lifetime.retire();
-        renderRetired(true);
+        renderRetired('private');
       }
     };
     document.addEventListener('submit', signingOut);
@@ -285,7 +291,7 @@ function useComposerLifetime() {
     };
   }, [client, lifetime]);
   useLayoutEffect(() => {
-    if (!lifetime.current()) renderRetired(true);
+    if (!lifetime.current()) renderRetired(lifetime.retiredForLocale ? 'locale' : 'private');
   });
   return lifetime;
 }
@@ -722,6 +728,7 @@ type PostComposerProps<T, Context> = {
     recovery: WritingScope | null;
     hasPollDraft: boolean;
     accountDraft?: boolean;
+    retainedDraft?: boolean;
     admitted: boolean;
   };
   slowModeScopeKey?: string;
@@ -1449,7 +1456,8 @@ function PostComposerContent<T, Context = undefined>({
     }
   }
 
-  if (!lifetime.current())
+  // The parent keeps this draft inert. Locale retirement never revives an action or a session.
+  if (!lifetime.current() && !(opening?.retainedDraft && lifetime.retiredForLocale))
     return (
       <p className="min-w-0 [overflow-wrap:anywhere]" role="alert">
         {m.thread_authoring_session_changed()}
