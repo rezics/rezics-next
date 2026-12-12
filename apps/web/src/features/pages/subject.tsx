@@ -1647,7 +1647,7 @@ export function SubjectPage({
               afterHeader={header ? afterHeader : null}
             >
               <PageData
-                artworkSource={page}
+                pageSource={page}
                 propertyLabels={
                   page.catalogue?.state === 'released' ? page.catalogue.definitions?.properties : undefined
                 }

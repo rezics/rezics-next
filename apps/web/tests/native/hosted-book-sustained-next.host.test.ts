@@ -57,22 +57,34 @@ function target({ post }: Chapter) {
   return { threadId: post.threadId, postId: post.postId, revisionId: post.revisionId, sha256: post.sha256 };
 }
 
+let stage = 'initial';
+let began = 0;
+function phase(name: string, index?: number) {
+  stage = name;
+  report('phase', { stage, index, elapsedMs: performance.now() - began });
+}
+
 async function fixture() {
+  phase('place');
   const { placeId } = await createPublishAttachmentWorkPlace(stack);
+  phase('credentials');
   const owner = await stack.authPersona('alice', 'renew');
   const member = await stack.authPersona('bob', 'renew');
   requireProof(member.accountId !== owner.accountId);
   const author = nativeKernelClient(stack, 'alice', owner.authorization);
   const guest = nativeKernelClient(stack, 'anonymous');
+  phase('subject');
   const subject = data(await author.subjects.post(
     { type: 'schema:Book', labels: { en: 'The Ferry Log' } },
     { headers: headers() },
   ), 201).subject;
   requireProof(subject.type === 'schema:Book' && subject.id);
+  phase('opening');
   const opening = await createJourneyPost(author, placeId, subject.id, 'The Ferry Log', 'A spring voyage.', 'published');
   const catalogueId = opening.postId;
   const catalogue = author.hostedCatalogues({ id: catalogueId });
   const id = () => hostedOccurrenceId(catalogueId, randomUUID());
+  phase('ancestry');
   const parts: { occurrenceId: string; kind: 'part'; title: string; parentId: string | null; position: number }[] = [];
   let parentId: string | null = null;
   for (let i = 1; i <= depth; i++) {
@@ -86,12 +98,14 @@ async function fixture() {
         ? '. Le bac remonta le courant. Une lampe indiquait le chenal entre les collines.'
         : '. The ferry turned into the tide. A single lamp showed the channel between the dark hills.'),
     );
+    phase('chapter', chapters.length);
     const post = await createJourneyPost(author, placeId, subject.id, title, paragraphs.join('\n'));
+    phase('draft', chapters.length);
     const own = data(await author.posts({ id: post.postId }).get()).post;
     requireProof(own.availability === 'available' && own.authorId === owner.accountId &&
       own.revisionId === post.revisionId && own.sha256 === post.sha256 && own.visibility === 'draft');
     requireProof((await guest.posts({ id: post.postId }).get()).status === 404);
-    return { title, occurrenceId, post, ...(language && { language }) };
+    return { title, occurrenceId, post, paragraphs, ...(language && { language }) };
   }
   const chapters: Chapter[] = [];
   for (let i = 0; i < width; i++)
@@ -103,12 +117,14 @@ async function fixture() {
     occurrenceId: chapter.occurrenceId, title: chapter.title, kind: 'chapter' as const,
     position, parentId, target: target(chapter),
   }))];
+  phase('structure');
   const structure = data(await author.hostedCatalogues.post({
     postId: catalogueId, threadId: opening.threadId, placements,
   }, { headers: headers() }), 201) as { catalogueId: string; revisionId: string };
   requireProof(structure.catalogueId === catalogueId);
   let head = structure.revisionId;
   for (const choice of [second, alternate]) {
+    phase('language', Number(choice !== second));
     const bound = data(await catalogue.occurrences({ occurrenceId: second.occurrenceId }).$bindLanguage.post({
       expectedRevisionId: head, title: choice.title, language: choice.language!,
       target: target(choice), ...(choice === second ? { makeDefault: true } : {}),
@@ -117,6 +133,7 @@ async function fixture() {
   }
   let consent: string | undefined;
   for (const chapter of [...chapters, alternate]) {
+    phase('grant', chapters.indexOf(chapter));
     const permission = data(await author.posts({ id: chapter.post.postId }).$issueRevisionDisclosure.post(
       { catalogueId, target: target(chapter) }, { headers: headers() },
     ));
@@ -127,7 +144,9 @@ async function fixture() {
   const coordinator = async (persona: 'bob' | 'alice') => {
     const credential = await stack.authPersona(persona, 'renew');
     requireProof(credential.accountId === (persona === 'bob' ? member.accountId : owner.accountId));
-    return nativeKernelClient(stack, persona, credential.authorization);
+    // The scoped Eden proxy synthesizes a route for 'then'. Keep it inside a plain record
+    // so that async resolution cannot invoke a request instead of returning the client.
+    return { client: nativeKernelClient(stack, persona, credential.authorization) };
   };
   const publish = async (client: KernelClient, previous: string | null) => {
     const published = data(await client.hostedCatalogues({ id: catalogueId }).$publish.post({
@@ -138,6 +157,7 @@ async function fixture() {
     requireProof(published.catalogueId === catalogueId && published.revisionId && published.revisionId !== previous);
     return published.revisionId;
   };
+  phase('publish');
   const release = await publish(author, null);
   const href = (chapter: Chapter, version = release) => hostedBookHref(catalogueId, 'en', {
     view: 'chapter', release: version, occurrence: chapter.occurrenceId, subject: subject.id,
@@ -180,11 +200,14 @@ async function fixture() {
       Buffer.from(read.document.canonicalBytes, 'base64').toString('utf8') === serializeDocument(chapter.post.body));
   };
   for (const chapter of [...chapters, alternate]) {
+    phase('guest', chapters.indexOf(chapter));
     await verify(guest, chapter);
     requireProof((await guest.posts({ id: chapter.post.postId }).get()).status === 404);
   }
-  const visitor = await coordinator('bob');
+  phase('reader');
+  const { client: visitor } = await coordinator('bob');
   requireProof((await visitor.posts({ id: second.post.postId }).get()).status === 404);
+  phase('metadata');
   const checkpoint = data(await visitor.libraryHostedReading.metadata.get({ query: { subjectId: subject.id } }));
   requireProof(checkpoint.state === 'none' && checkpoint.subjectId === subject.id);
   return {
@@ -534,7 +557,7 @@ async function saveAndVerify(page: Page, f: Fixture) {
   }));
   await stack.syncKernelRequests();
   const before = stack.kernelRequests().length;
-  const member = await f.coordinator('bob');
+  const { client: member } = await f.coordinator('bob');
   const started = performance.now();
   await button.click();
   await page.getByText('Reading position saved.', { exact: true }).waitFor();
@@ -548,7 +571,7 @@ async function saveAndVerify(page: Page, f: Fixture) {
     pin.targetRevisionId === f.second.post.revisionId && pin.targetSha256 === f.second.post.sha256 &&
     pin.bodyLanguage === 'en' && pin.documentPosition?.blockId === block && pin.documentPosition.offset === 0);
   requireProof(!page.url().includes(block));
-  const other = data(await (await f.coordinator('alice')).libraryHostedReading.metadata.get({ query: { subjectId: f.subjectId } }));
+  const other = data(await (await f.coordinator('alice')).client.libraryHostedReading.metadata.get({ query: { subjectId: f.subjectId } }));
   requireProof(other.state === 'none');
   await stack.syncKernelRequests();
   const writes = stack.kernelRequests().slice(before).filter((r) =>
@@ -561,13 +584,16 @@ async function saveAndVerify(page: Page, f: Fixture) {
 
 async function run() {
   const f = await fixture();
+  phase('context');
   const context = await auth.newContext('bob', {
     viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
   });
   try {
     await f.coordinator('bob');
+    phase('signin');
     const signedIn = await auth.signIn('bob', { context, sessionOnly: true });
     await signedIn.continueOnPage().close();
+    phase('page');
     const page = await context.newPage();
     page.setDefaultTimeout(20_000);
     const cdp = await context.newCDPSession(page);
@@ -598,13 +624,16 @@ async function run() {
       await stack.syncKernelRequests();
       report('open', { replaced: version !== f.release, throughControlsMs: performance.now() - now });
     };
+    phase('navigate');
     await direct(f.release);
+    phase('memory');
     await memory(0);
     const windowStart = stack.kernelRequests().length;
     let presentationFailures = 0;
     const step = async (action: Action, chapter: Chapter, version?: string) => {
       if (!(await turn(page, f, counts, action, chapter, version))) presentationFailures++;
     };
+    phase('navigation');
     for (let cycle = 1; cycle <= runs; cycle++) {
       for (let i = 1; i < width; i++) {
         await article(page).getByText(f.chapters[i - 1]!.paragraphs.at(-1)!, { exact: true }).scrollIntoViewIfNeeded();
@@ -618,11 +647,13 @@ async function run() {
     await step('forward', f.second);
     await step('language', f.alternate);
     await step('language', f.second);
+    phase('save');
     const saved = await saveAndVerify(page, f);
     await step('saved-previous', f.first);
 
     // The saved release remains exact even after that chapter leaves the current publication.
-    const fresh = await f.coordinator('alice');
+    phase('supersede');
+    const { client: fresh } = await f.coordinator('alice');
     const changed = await f.publish(fresh, f.release);
     const omitted = await f.guest.hostedCatalogues({ id: f.catalogueId })
       .occurrences({ occurrenceId: f.second.occurrenceId }).metadata.get({ query: { kind: 'publication', revisionId: changed } });
@@ -630,13 +661,14 @@ async function run() {
     await f.verify(f.guest, f.second);
     await step('old-next', f.second);
     await step('old-previous', f.first);
+    phase('withdraw');
     const revoked = data(await fresh.posts({ id: f.second.post.postId }).$revokeRevisionDisclosure.post({
       disclosureId: f.consent, catalogueId: f.catalogueId, target: target(f.second),
     }, { headers: headers() }));
     requireProof(revoked.state === 'revoked');
     // Activate the previously rendered exact link. Neither an alternate language nor a later neighbour may replace it.
     await step('denied', f.second);
-    const reader = await f.coordinator('bob');
+    const { client: reader } = await f.coordinator('bob');
     await f.verify(reader, f.second, f.release, true);
     await f.verify(f.guest, f.second, f.release, true);
     const current = data(await reader.libraryHostedReading.get({ query: { subjectId: f.subjectId } }));
@@ -649,6 +681,7 @@ async function run() {
       current.address.targetSha256 === f.second.post.sha256 && current.address.publicationRevisionId === f.release &&
       current.resume.availability === 'unavailable' && !('document' in current.resume));
     requireProof((await f.guest.posts({ id: f.second.post.postId }).get()).status === 404);
+    phase('current');
     await direct(changed);
     await step('current-next', f.chapters[2]!, changed);
     await stack.syncKernelRequests();
@@ -670,12 +703,13 @@ nativeTest(
   async () => {
     report('plan', { next: runs * (width - 1), previous: runs * (width - 1), keyboard: 1, back: 1,
       forward: 1, languages: 2, saved: 1, afterSave: 1, oldRelease: 2, denied: 1, changed: 1, depth, width });
+    began = performance.now();
     try {
       await run();
       report('complete', { valid: true });
     } catch {
       // Never render an exception, URL, identity, key, title, address, body or DOM fragment in the receipt.
-      report('complete', { valid: false });
+      report('complete', { valid: false, stage, elapsedMs: performance.now() - began });
       throw new Error('The sustained reader proof did not finish');
     }
   },
