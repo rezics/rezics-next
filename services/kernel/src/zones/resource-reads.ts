@@ -1,11 +1,19 @@
+import { platformRegistry, walkStructuralContent, type CompositionDocument } from '@rezics/composition';
 import type { Pool } from 'pg';
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { authoritativeTimeValue, mintReadTime } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
-import type { ZoneConfigurationResponse, ZoneMetadataResponse, ZoneOwned, ZonePublic } from './contract.ts';
+import type {
+  ZoneConfigurationResponse,
+  ZoneMetadataResponse,
+  ZoneOwned,
+  ZonePageRequest,
+  ZonePublic,
+} from './contract.ts';
 import { zoneReadEligibility } from './eligibility.ts';
 import { publicDocument, zonePublic, zoneReadable, zoneWithheld } from './resource-projection.ts';
 import { hasWithholding } from './takedown.ts';
@@ -39,6 +47,66 @@ export function zoneOwned(row: ZoneHead): ZoneOwned {
     deletedAt: row.deletedAt === null ? null : new Date(row.deletedAt).toISOString(),
     restoreUntil: row.restoreUntil === null ? null : new Date(row.restoreUntil).toISOString(),
   };
+}
+
+// Compare the disclosed, saved lists before any request refinements. Only the link identity leaves this read.
+function bookContinuation(row: ZoneHead, zone: ZonePublic, document: CompositionDocument, route: string) {
+  const nodes = [...walkStructuralContent(platformRegistry, document.content)];
+  const [preview, duplicate] = nodes.filter(({ props }) => props.id === 'works');
+  if (
+    duplicate ||
+    preview?.type !== 'TypeList' ||
+    preview.props.paged === true ||
+    preview.props.geo !== undefined ||
+    !isDeepStrictEqual(preview.props.types, ['schema:Book'])
+  )
+    return;
+  const section = nodes.find(
+    ({ type, props }) =>
+      type === 'Section' && Array.isArray(props.children) && props.children.length === 1 && props.children[0] === preview,
+  );
+  const moreRoute = section?.props.moreRoute;
+  if (
+    !section?.props.id ||
+    typeof moreRoute !== 'string' ||
+    !moreRoute ||
+    moreRoute === route ||
+    moreRoute.split('/')[0] === 'subjects' ||
+    !zone.navigation.some((item) => item.route === moreRoute)
+  )
+    return;
+
+  const index = row.configuration!.pages.findIndex((page) => page.route === moreRoute);
+  if (index < 0 || zoneWithheld(row, `/pages/${index}/document`)) return;
+  let target: CompositionDocument;
+  try {
+    target = publicDocument(row, index);
+  } catch (error) {
+    // A withheld subtree can conceal a destination even when its route is in navigation.
+    if (error instanceof ProblemError && error.code === 'not_found') return;
+    throw error;
+  }
+  const destination = [...walkStructuralContent(platformRegistry, target.content)];
+  const paged = destination.filter(({ type, props }) => type === 'TypeList' && props.paged === true);
+  const [list] = paged;
+  if (
+    paged.length !== 1 ||
+    !list ||
+    list.props.id !== preview.props.id ||
+    list.props.geo !== undefined ||
+    !isDeepStrictEqual(list.props.types, preview.props.types) ||
+    !isDeepStrictEqual(list.props.filter, preview.props.filter) ||
+    list.props.sort !== preview.props.sort ||
+    destination.some(
+      ({ type, props }) =>
+        type === 'BookTabs' &&
+        Array.isArray(props.children) &&
+        props.children.includes(list) &&
+        props.active !== list.props.id,
+    )
+  )
+    return;
+  return { section: section.props.id, node: preview.props.id, route: moreRoute };
 }
 
 export type ZoneCollectionBasis = {
@@ -258,7 +326,14 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
       ports,
     );
   }
-  async function page(actor: ZoneActor, id: string, route: string | null, deadline: number, expectedRevision?: string) {
+  async function page(
+    actor: ZoneActor,
+    id: string,
+    route: string | null,
+    deadline: number,
+    expectedRevision?: string,
+    selection?: ZonePageRequest['selection'],
+  ) {
     const identity = zoneIdentity(id);
     const check = await ports.checkAction(
       access,
@@ -301,6 +376,10 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
         return {
           zone,
           document,
+          bookContinuation:
+            document && route !== null && selection?.filters?.some(({ node }) => node === 'works')
+              ? bookContinuation(row, zone, document, route)
+              : undefined,
           // INTERNAL descriptors from the same authorized native head. Never put these in the shell.
           sources: {
             scopes: row.configuration.scope.filter((_, index) => !zoneWithheld(row, `/scope/${index}`)),

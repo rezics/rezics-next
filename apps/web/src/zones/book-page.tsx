@@ -7,6 +7,7 @@ import { cn } from '@rezics/ui/utils';
 import { coverSrc } from '../media/cover-src';
 import { coverOf, coverSubject } from '../media/summary';
 import { nativeSummary, nativeTypeListPage } from '../features/pages/type-list-page-admission';
+import { layoutComponents, PageSectionLinkContext } from '../features/pages/layout';
 import { PageReadState } from '../features/pages/page-read-state';
 import { isRecord, pageText } from '../features/pages/shared';
 import { TypeList, TypeListContext } from '../features/pages/type-list';
@@ -225,6 +226,44 @@ function BookFilters({ context, node }: { context: BookContext; node: string }) 
         </a>
       )}
     </div>
+  );
+}
+
+/** A filtered preview can only promise more of the same list. The destination reads its own first page. */
+function BookSection(props: Record<string, unknown>) {
+  const context = useContext(Books);
+  const overview = useContext(OverviewContext);
+  const resolve = useContext(PageSectionLinkContext);
+  const content = <layoutComponents.Section {...props} />;
+  const route = props.moreRoute;
+  if (!context || !resolve || typeof route !== 'string' || !route) return content;
+  const section = String(props.id);
+  const children = context.nodes.get(section)?.props.children;
+  if (!Array.isArray(children) || children.length !== 1) return content;
+  const [child] = children;
+  if (!isRecord(child) || child.type !== 'TypeList' || !isRecord(child.props) || child.props.paged === true)
+    return content;
+  const node = child.props.id;
+  if (typeof node !== 'string') return content;
+  const { visit } = context;
+  const filters = visit.selection?.filters?.filter((term) => term.node === node);
+  if (!filters?.length) return content;
+  const slot = overview?.sections.get(node);
+  const hint = slot?.ok && nativeTypeListPage(slot.read, slot.body, child.props) ? slot.body.bookContinuation : null;
+  const href =
+    resolve(route) && isRecord(hint) && hint.section === section && hint.node === node && hint.route === route
+      ? zoneVisitHref({
+          locale: visit.locale,
+          zoneId: visit.zoneId,
+          target: { kind: 'route', route },
+          selection: { filters },
+          focus: node,
+        })
+      : undefined;
+  return (
+    <PageSectionLinkContext.Provider value={(target) => (target === route ? href : resolve(target))}>
+      {content}
+    </PageSectionLinkContext.Provider>
   );
 }
 
@@ -652,4 +691,4 @@ function BookFeed(props: Record<string, unknown>) {
   );
 }
 
-export const bookPageComponents = { BookTabs, BookEditorial, BookFeed, TypeList: BookList };
+export const bookPageComponents = { Section: BookSection, BookTabs, BookEditorial, BookFeed, TypeList: BookList };

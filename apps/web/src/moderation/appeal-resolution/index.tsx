@@ -32,6 +32,7 @@ type AppealResolutionProps = {
   onResolve?: ResolveAppeal;
   isCurrent?: () => boolean;
   onUnresolvedChange?: (unresolved: boolean) => void;
+  onReceiptChange?: (confirmed: boolean) => void;
   onDraftChange?: (dirty: boolean) => void;
 };
 
@@ -52,6 +53,7 @@ function ResolutionForm({
   isCurrent,
   onUnresolvedChange,
   onDraftChange,
+  onReceiptChange,
 }: AppealResolutionProps) {
   const [intent] = useState(() => createAppealResolutionIntent(appealId, nativeSession));
   const [, redraw] = useReducer((version: number) => version + 1, 0);
@@ -138,6 +140,11 @@ function ResolutionForm({
   const terminal = intent.phase === 'settled';
   const response = intent.result;
   const result = appealResolutionObservation(intent.phase, response, resolution);
+  const confirmed = response?.state === 'resolved';
+  // Keep the review badge in sync through settlement and retirement without sharing private receipt text.
+  useLayoutEffect(() => {
+    onReceiptChange?.(confirmed);
+  }, [confirmed, onReceiptChange]);
   const count = Array.from(statement.trim()).length;
   function discardDraft() {
     if (current() && intent.edit('')) {

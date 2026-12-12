@@ -108,6 +108,12 @@ Zone can curate “Mystery”, resolve a category's actual label, or offer a tru
 week” section without changing the component. The list predicates must account for the chosen title
 and respect the existing source gate on all paths.
 
+For a filtered Books preview, the Zone reader compares the declared section and list with
+the paged destination on the same current head. Only a matching preview can offer “More”
+for those filters. Copy that list's terms into the destination and start at its first page.
+The preview cursor, sibling choices and earlier row focus belong to the source page.
+Without a matching destination, keep the selected preview and omit the misleading shortcut.
+
 ## Public palette and private extensions
 
 Public users compose a released palette, not executable files: layout (Section, Stack, Columns),
