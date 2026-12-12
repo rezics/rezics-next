@@ -171,6 +171,26 @@ Host and placement matter. The earlier B run `mxjka322-9495e7d5` at 4,096 produc
 late and one unissued out of 720. B `mxjm3xm1-72d2f2cc` had 692 timely, 24 late and four unissued.
 These runs establish no isolated wall-time speedup or public capacity.
 
+### Measuring the reach of a single selection
+
+The [correction sweep](../../../services/kernel/test/community/character-correction-reach-http.test.ts)
+uses the same original Character throughout. With `REZICS_CHARACTER_REACH=1`, grow from 1 to
+8 to 64 actual public Realms. Each creates its own Context. Pin the original citation at
+ordinal 2 in each complete group of four. For each width, accept one new proposal, visit
+every view, then adopt it in Global. Acceptance alone must leave every current selection
+unchanged. After adoption, 2 / 7 / 49 selections should change including Global, with
+0 / 2 / 16 unchanged local choices. Require one new Character revision and event from the
+last command, unchanged Work revisions, Realm publications and local heads, and an accessible
+prior citation. All editor and community commands use the mounted driver.
+
+Probe every Context through both an anonymous Traditional Chinese page and a signed English
+Subject read at both stages. This offers 4(2 + 9 + 65) = 304 serial visits. Report the first
+completed visit at each address relative to the final acknowledgement. Its delay includes
+visits placed ahead of it. It upper-bounds observed availability and cannot estimate when
+each selection first became available. Check user work after the sweep and count outstanding
+maintenance separately. These widths are cumulative. A later width also has a longer history.
+The [fixed-width observations](#what-changes-when-a-community-forms) control unrelated growth.
+
 ## What belongs to the links receiver?
 
 Each changed credit in the [projection check](../../../services/kernel/test/semantic/growth-inverse-projection.test.ts)
