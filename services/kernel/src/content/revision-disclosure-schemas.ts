@@ -1,12 +1,12 @@
 import { t } from 'elysia';
 import { memoizedValue } from '../memoized.ts';
-import { HostedChapterTargetSchema, HostedIdSchema } from './hosted-chapters-schemas.ts';
+import { HostedPostTargetSchema, HostedIdSchema } from './hosted-chapters-schemas.ts';
 
 const closed = { additionalProperties: false } as const;
 
 /** Exact selected opening. The path Post UUID must equal `target.postId`. */
 export function RevisionDisclosureTargetSchema() {
-  return memoizedValue(RevisionDisclosureTargetSchema, () => HostedChapterTargetSchema);
+  return memoizedValue(RevisionDisclosureTargetSchema, () => HostedPostTargetSchema);
 }
 
 /** Intended Book catalogue Post. Catalogue ownership never admits the source command. */

@@ -1,5 +1,6 @@
 import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
+import { validateHostedTarget } from './hosted-target.ts';
 import {
   HOSTED_PAGE_LIMIT,
   InvalidHostedStructureError,
@@ -9,7 +10,7 @@ import {
 export type HostedCatalogueRow = {
   route: number;
   catalogue_id: string;
-  thread_id: string;
+  thread_id: string | null;
   head_revision_id: string;
   publication_id: string | null;
 };
@@ -102,24 +103,29 @@ export async function ensureHostedOccurrenceIdentities(
   if (!placements.length) return;
   const route = routeOf(id);
   const input = JSON.stringify(
-    placements.map((placement) => ({
-      occurrence_id: placement.occurrenceId,
-      kind: placement.kind,
-      thread_id: placement.target?.threadId ?? null,
-      post_id: placement.target?.postId ?? null,
-    })),
+    placements.map(({ occurrenceId, kind, target }) => {
+      if (target) validateHostedTarget(target, id);
+      return {
+        occurrence_id: occurrenceId,
+        kind,
+        thread_id: target && 'threadId' in target ? target.threadId : null,
+        post_id: target && 'postId' in target ? target.postId : null,
+        document_id: target && 'documentId' in target ? target.documentId : null,
+      };
+    }),
   );
   await client.query(
-    `INSERT INTO content.hosted_occurrence(route,catalogue_id,occurrence_id,kind,thread_id,post_id)
-     SELECT $1,$2,x.occurrence_id,x.kind,x.thread_id,x.post_id
-     FROM jsonb_to_recordset($3::jsonb) AS x(occurrence_id uuid,kind text,thread_id uuid,post_id uuid)
+    `INSERT INTO content.hosted_occurrence(route,catalogue_id,occurrence_id,kind,thread_id,post_id,document_id)
+     SELECT $1,$2,x.occurrence_id,x.kind,x.thread_id,x.post_id,x.document_id
+     FROM jsonb_to_recordset($3::jsonb) AS x(occurrence_id uuid,kind text,thread_id uuid,post_id uuid,document_id uuid)
      ON CONFLICT (route,catalogue_id,occurrence_id) DO NOTHING`,
     [route, id, input],
   );
   const conflict = await client.query(
-    `SELECT 1 FROM jsonb_to_recordset($3::jsonb) AS x(occurrence_id uuid,kind text,thread_id uuid,post_id uuid)
+    `SELECT 1 FROM jsonb_to_recordset($3::jsonb) AS x(occurrence_id uuid,kind text,thread_id uuid,post_id uuid,document_id uuid)
      JOIN content.hosted_occurrence o ON o.route=$1 AND o.catalogue_id=$2 AND o.occurrence_id=x.occurrence_id
-     WHERE ROW(o.kind,o.thread_id,o.post_id) IS DISTINCT FROM ROW(x.kind,x.thread_id,x.post_id) LIMIT 1`,
+     WHERE ROW(o.kind,o.thread_id,o.post_id,o.document_id)
+       IS DISTINCT FROM ROW(x.kind,x.thread_id,x.post_id,x.document_id) LIMIT 1`,
     [route, id, input],
   );
   if (conflict.rows.length) throw new InvalidHostedStructureError('Occurrence identity cannot be reused');
