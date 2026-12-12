@@ -197,30 +197,41 @@ test('mixed reading keeps occurrence positions and notes independent and returns
     ],
   };
   const search = { cursor: 'cursor-exact-page', filters: { 'f.schema:genre': ['novel'] } };
+  const address = (layout: 'list' | 'grid', cursor = search.cursor) =>
+    collectionPageAddress('en', exactCollectionId, cursor, search.filters, layout);
   for (const layout of ['list', 'grid'] as const) {
     const html = await render(layout, search, exactPage);
-    expect(html).toContain('Filtered continued page · positions apply to this page only.');
-    expect(html).toContain(`data-collection-layout="${layout}"`);
-    expect(html).toContain('Book');
-    expect(html).toContain('Film');
-    expect(html).toContain('Unclassified work');
-    expect(html).toContain('Position 5 on this page');
-    expect(html).toContain(`id="collection-member-${unavailableOccurrenceId}"`);
-    expect(html).not.toContain('A note for an unavailable occurrence.');
-    expect(html).not.toMatch(/global rank/i);
-
-    const subjectLinks = [...html.matchAll(/href="([^"]*\/subjects\/[^\"]+)"/g)].map(
-      (match) => new URL(match[1]!.replaceAll('&amp;', '&'), 'https://rezics.test'),
+    const region = renderedDocument(html).querySelector('[data-slot="collection-reading-region"]')!;
+    expect(region.querySelector('[data-slot="collection-reading-position-scope"]')?.textContent).toBe(
+      m.library_collection_position_filtered_continued(),
     );
-    const repeatedLinks = subjectLinks.filter((link) => link.pathname.includes(repeatedSubject.id));
-    expect(repeatedLinks).toHaveLength(2);
-    expect(repeatedLinks.map((link) => link.searchParams.get('via'))).toEqual([
-      `${collectionPageAddress('en', exactCollectionId, search.cursor, search.filters, layout)}#collection-member-${firstOccurrenceId}`,
-      `${collectionPageAddress('en', exactCollectionId, search.cursor, search.filters, layout)}#collection-member-${secondOccurrenceId}`,
-    ]);
-    expect(html).toContain('Curator note for the first occurrence.');
-    expect(html).toContain('Curator note for the second occurrence.');
-    expect(subjectLinks).toHaveLength(4);
+    const members = region.querySelector('[data-collection-members]')!;
+    expect(members.getAttribute('data-collection-layout')).toBe(layout);
+    const rows = members.querySelectorAll('[data-collection-occurrence-availability]');
+    expect(rows).toHaveLength(exactPage.members.length);
+    for (const [index, { id, subject, note }] of exactPage.members.entries()) {
+      const row = rows[index]!;
+      expect(row.id).toBe(`collection-member-${id}`);
+      expect(row.querySelector('[data-slot="collection-member-position"]')?.textContent).toBe(
+        m.library_collection_position_on_page({ position: index + 1 }),
+      );
+      const links = row.querySelectorAll('a[href^="/en/subjects/"]');
+      if (!subject) {
+        expect(links).toHaveLength(0);
+        expect(html).not.toContain(note!);
+        continue;
+      }
+      expect(links).toHaveLength(1);
+      const link = new URL(links[0]!.getAttribute('href')!, 'https://rezics.test');
+      expect(link.pathname.split('/')[3]).toBe(subject.id);
+      expect(link.searchParams.get('via')).toBe(`${address(layout)}#collection-member-${id}`);
+      if (typeof subject.label === 'string') expect(row.textContent).toContain(subject.label);
+      if (note) expect(row.querySelector('[data-collection-note-available]')?.textContent).toContain(note);
+      expect(row.querySelector('[data-collection-type-state="available"]')?.textContent).toBe(
+        subject.typeLabel ?? undefined,
+      );
+    }
+    expect(html).not.toMatch(/global rank/i);
   }
   expect(
     collectionComparisonReturnState(
@@ -245,26 +256,11 @@ test('mixed reading keeps occurrence positions and notes independent and returns
     'filtered-continued',
   );
   expect(collectionPageIsFiltered(exactPage, search.filters)).toBe(true);
-  const listKey = collectionReadingPageKey(
-    collectionPageAddress('en', exactCollectionId, search.cursor, search.filters, 'list'),
-    collectionPageAddress('en', exactCollectionId, search.cursor, search.filters, 'list'),
-    exactPage.revision,
-    exactPage.members,
-  );
-  const gridKey = collectionReadingPageKey(
-    collectionPageAddress('en', exactCollectionId, search.cursor, search.filters, 'grid'),
-    collectionPageAddress('en', exactCollectionId, search.cursor, search.filters, 'list'),
-    exactPage.revision,
-    exactPage.members,
-  );
-  const laterKey = collectionReadingPageKey(
-    collectionPageAddress('en', exactCollectionId, 'another-cursor', search.filters, 'grid'),
-    collectionPageAddress('en', exactCollectionId, 'another-cursor', search.filters, 'list'),
-    exactPage.revision,
-    exactPage.members,
-  );
-  expect(gridKey).toBe(listKey);
-  expect(laterKey).not.toBe(listKey);
+  const readingKey = (layout: 'list' | 'grid', cursor = search.cursor) =>
+    collectionReadingPageKey(address(layout, cursor), address('list', cursor), exactPage.revision, exactPage.members);
+  const listKey = readingKey('list');
+  expect(readingKey('grid')).toBe(listKey);
+  expect(readingKey('grid', 'another-cursor')).not.toBe(listKey);
 });
 
 test('collection header presents the linked curator identity and readable count and update metadata', async () => {

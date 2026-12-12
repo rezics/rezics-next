@@ -6,6 +6,7 @@ import * as start from '../.storybook/react-start';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import recording from '../src/kernel/recorded/library-collection.json';
 import recorded from '../src/kernel/recorded/library-collection-members.json';
+import { installWindowGlobals } from './support/dom-globals';
 import { mountDiscovery } from './support/discovery-dom';
 
 const { id, curatorAccountId: owner } = recording.collection;
@@ -25,13 +26,7 @@ const globals = [
   'MouseEvent',
   'PointerEvent',
 ];
-const previous = new Map(
-  [...globals, 'Request', '__rezicsStoryContext'].map(
-    (name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const,
-  ),
-);
-for (const key of globals)
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value: window[key] });
+const restoreGlobals = installWindowGlobals(window, globals, { restoreAlso: ['Request', '__rezicsStoryContext'] });
 document.head.innerHTML = '<link rel="canonical" href="' + window.location.href + '">';
 const release = start.prepareStoryServerRequests();
 mock.module('cloudflare:workers', () => ({ env }));
@@ -63,10 +58,10 @@ afterAll(async () => {
   else process.env.REZICS_STORYBOOK_KERNEL_ORIGIN = previousOrigin;
   release();
   mock.restore();
-  await close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
+  try {
+    await close();
+  } finally {
+    restoreGlobals();
   }
 });
 

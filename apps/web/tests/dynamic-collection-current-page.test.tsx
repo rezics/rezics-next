@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { SavedQueryConditionInput } from '../src/search/saved-query-condition-input';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, StrictMode, useLayoutEffect } from 'react';
 import type { DynamicCollectionPage as Page } from '../src/library/dynamic-collection';
 import type { RulePage } from '../src/library/collection-rule-read';
@@ -12,11 +11,7 @@ import type { FilterDocument } from '@rezics/filter';
 import subjectRecording from '../src/kernel/recorded/subject.json';
 import { m } from '../src/paraglide/messages.js';
 
-// UNRUN: mounted default-page regressions for integration, using Puck's installed DOM.
-// Native preparation, disclosure and browser/visual acceptance remain controller obligations.
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/collections/original' });
 const restoreDomGlobals = installReactGlobals(window, {
   location: window.location,
@@ -53,8 +48,11 @@ const { setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });
 afterAll(async () => {
   mock.restore();
-  await window.happyDOM.close();
-  restoreDomGlobals();
+  try {
+    await window.happyDOM.close();
+  } finally {
+    restoreDomGlobals();
+  }
 });
 
 function deferred<T>() {
@@ -107,8 +105,8 @@ function CommitSnapshot({ observe }: { observe: () => void }) {
 }
 
 async function mount() {
-  const host = window.document.createElement('div') as unknown as HTMLElement;
-  window.document.body.append(host);
+  const host = document.createElement('div');
+  document.body.append(host);
   const root = createRoot(host);
   const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
   const client = new QueryClient({
@@ -471,9 +469,9 @@ test('Independent focus cancels a pending saved-result keyboard handoff', async 
   const client = new QueryClient();
   const base = savedQueryResultsWindowBase({ id: 'saved', locale: 'en', admission: 1 });
   const scope = 'session/owner/source';
-  const source = window.document.createElement('button');
-  const other = window.document.createElement('button');
-  window.document.body.append(source, other);
+  const source = document.createElement('button');
+  const other = document.createElement('button');
+  document.body.append(source, other);
   source.focus();
   try {
     admitSavedQueryResultsWindow(client, base, 'session', scope, undefined, false);
@@ -841,7 +839,9 @@ test('An uncertain saved-rule update keeps its original command and confirms the
     );
   const submit = () =>
     settle(() => {
-      host.querySelector('form')!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+      host
+        .querySelector('form')!
+        .dispatchEvent(new document.defaultView!.Event('submit', { bubbles: true, cancelable: true }));
     });
   try {
     await render('original-credential');

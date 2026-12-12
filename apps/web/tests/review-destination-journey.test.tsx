@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act, createElement as h, StrictMode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
@@ -129,9 +128,7 @@ mock.module('../src/kernel/client', () => ({
   requestLocale: () => 'en',
 }));
 
-const { Window } = await import(
-  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-);
+const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://review.test/en/subjects/review' });
 const restoreDomGlobals = installReactGlobals(window, {
   location: window.location,
@@ -241,9 +238,12 @@ function reset() {
 }
 
 afterAll(async () => {
-  await window.happyDOM.close();
-  mock.restore();
-  restoreDomGlobals();
+  try {
+    await window.happyDOM.close();
+  } finally {
+    mock.restore();
+    restoreDomGlobals();
+  }
 });
 
 test('sign-in and unavailable states do not read private Realm or Board data', async () => {

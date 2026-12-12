@@ -212,7 +212,6 @@ selections share the indirect Vitest launcher in `packages/ui/scripts/check-stor
 #### `inspect`
 
 - `apps/web/tests/auth-binding.host.test.ts`
-- `apps/web/tests/check-fresh.host.test.ts`
 - `apps/web/tests/cover-viewer.test.ts`
 - `apps/web/tests/dev-server.test.ts`
 - `apps/web/tests/dev-vars.test.ts`
