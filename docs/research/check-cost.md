@@ -282,8 +282,8 @@ tests should exercise the failure and invalidation cases above, not just cache h
 
 ## Browser sharding: latency, not a host-hour reduction
 
-The tracked `apps/web/check-timings.json`, recorded 2026-10-28 20:12:42.482 UTC,
-has 133 merged file entries. Applying the current runner's source classifier yields
+At revision `ed440916f35c2`, the tracked `apps/web/check-timings.json` recorded
+on 2026-10-28 20:12:42.482 UTC had 133 merged file entries. The classifier at the time identified
 62 browser files with 9,821.580 seconds summed wall time; longest is 334.364 seconds.
 Seed SHA-256: `1add0e300e1c5b0e0c9295d2c7346880cf08bf4441eae6b0a174b2350df4443d`.
 These mixed historical timings include failures, not a clean replay of one gate.
@@ -293,8 +293,8 @@ Longest-first greedy scheduling models one lane at 163.693 minutes and two at
 startup/install overhead. Three lanes model 55.017 minutes; four model 41.497.
 This is a model using measured durations, not an achieved speedup. Total file work
 is unchanged; extra service stacks can increase check-hours and memory pressure.
-The current tree has 180 eligible test files and 92 classified browser files;
-the incident's 174-file count is a different snapshot.
+The study counted 180 eligible test files and 92 classified browser files.
+The incident report counted 174 files at a different point in time.
 
 The runner defaults to six browser lanes but an inherited `REZICS_STACK_SLOT`
 forces one. Investigate placement and lease propagation before buying more hosts.

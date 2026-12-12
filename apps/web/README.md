@@ -389,7 +389,7 @@ Host and server-independent files keep their own placement. Pure unit tests run 
 without the isolated wrapper or a slot, in a wider ten-lane pool configurable with `WEB_UNIT_CHECK_CONCURRENCY`. Both
 pools start longer files first. Each measured wall time in the ignored `.cache/check-timings.json` overrides
 the corresponding [seed](check-timings.json). A worker reports its own measurements. The parent combines those
-results once, preserving unselected local measurements. Each isolated test also gets private temporary Cloudflare
+results once, preserving unselected measurements already present in its own workspace. Each isolated test also gets private temporary Cloudflare
 Durable Object state, so parallel servers do not share SQLite data.
 Test Vite processes allocate that state separately under the operating system's temporary directory. `WEB_TEST_STATE_DIR`
 marks an inherited test root; it is not passed to Cloudflare as the instance's database path. A caller that needs one

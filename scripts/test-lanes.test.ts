@@ -939,7 +939,8 @@ test('the web check reruns load-induced browser failures alone', async () => {
     writeTestFiles(module, {
       'scripts/isolated.ts': [
         "import { spawnSync } from 'node:child_process';",
-        "const result = spawnSync(process.argv[2]!, process.argv.slice(3), { stdio: 'inherit' });",
+        "if (process.argv[2] !== '--check-file') throw new Error('expected a single Gate file');",
+        "const result = spawnSync(process.argv[3]!, process.argv.slice(4), { stdio: 'inherit' });",
         'process.exit(result.status ?? 1);',
         '',
       ].join('\n'),
