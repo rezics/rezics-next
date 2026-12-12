@@ -391,10 +391,16 @@ function NativeMembership({
     setBusy(null);
   }
 
-  async function checkAdmission() {
-    if (!onCheckMembership || !admissionAccountId || !current() || !caller.isCurrent()) return;
-    if (caller.store.nativeCommand(realmId, admissionAccountId)) return;
-    await onCheckMembership();
+  function admissionCurrent() {
+    return (
+      !!admissionAccountId &&
+      joinCandidate &&
+      !attempt &&
+      source.actions.participate === 'admitted' &&
+      current() &&
+      caller.isCurrent() &&
+      !caller.store.nativeCommand(realmId, admissionAccountId)
+    );
   }
 
   const adviceRetry =
@@ -450,16 +456,12 @@ function NativeMembership({
             {admissionMessage}
           </p>
         ) : null}
-        {admissionAccountId &&
-        joinCandidate &&
-        !attempt &&
-        source.actions.participate === 'admitted' &&
-        caller.isCurrent() &&
-        current() ? (
+        {admissionAccountId && admissionCurrent() ? (
           <RealmAdmissionAccount
-            key={`${lifetime?.admission.readId}:${caller.revision}:${admissionAccountId}`}
+            key={`${lifetime?.admission.readId}:${observationVersion}:${caller.revision}:${admissionAccountId}`}
             accountId={admissionAccountId}
-            onCheck={onCheckMembership ? checkAdmission : undefined}
+            isCurrent={admissionCurrent}
+            onCheck={onCheckMembership}
           />
         ) : null}
         {operationMessage ? (
@@ -909,6 +911,19 @@ function PersonalMembership({
     }
   }
 
+  function admissionCurrent() {
+    if (!caller.isCurrent() || (lifetime && !lifetime.current()) || isLocked()) return false;
+    const standing = client.getQueryState(realmMembershipQuery(realm.id, subject, caller).queryKey);
+    return (
+      standing?.status === 'success' &&
+      standing.fetchStatus !== 'fetching' &&
+      standing.dataUpdatedAt === query.dataUpdatedAt &&
+      standing.data === viewer &&
+      viewer?.state === 'none' &&
+      hasCurrentRealmMembership(client, realm.id, subject, caller)
+    );
+  }
+
   return (
     <div className="contents" onClickCapture={captureActivation} onClick={() => (activation.current = null)}>
       <RealmParticipationView
@@ -916,10 +931,14 @@ function PersonalMembership({
         compact={compact}
         memberLabel={memberLabel}
         admittedAction={admittedAction}
-        admissionAccountId={
-          caller.isCurrent() && (!lifetime || lifetime.current()) && !query.isError && !query.isFetching
-            ? admissionAccountId
-            : null
+        admissionAccount={
+          admissionAccountId && !query.isError && !query.isFetching && admissionCurrent() ? (
+            <RealmAdmissionAccount
+              key={`${lifetime?.admission.readId}:${caller.revision}:${query.dataUpdatedAt}:${admissionAccountId}`}
+              accountId={admissionAccountId}
+              isCurrent={admissionCurrent}
+            />
+          ) : null
         }
         leaveRecovery={!!currentRecovery}
         state={
