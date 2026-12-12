@@ -1563,9 +1563,12 @@ Phones put the picker first. Deletion and restoration stay separate from Subject
 link back to Editorial Contexts. Catalogue entries with a validated Subject and slug also offer a return to
 that Subject. Neither path transfers permission.
 
-Names, policy selection and review share one creation draft across widths. Filtering policies keeps the selected
-option available even outside the matching page. Enter in that filter never creates a Context. If the chosen
-policy disappears, withhold its preview and require a new selection or an explicit return to built-in defaults.
+Names, policy selection and review share one creation draft across widths. The form shows pending or denied
+creation access before the name fields. A confirmed response uses the returned name when available and
+offers an explicit link to the Context before the captured policy. Opening it checks current access again.
+Filtering policies keeps the selected option available even outside the matching page. Enter in that filter
+never creates a Context. If the chosen policy disappears, withhold its preview and require a new selection or
+an explicit return to built-in defaults.
 
 `/{locale}/my/contexts/{id}` reads the native Context and read-only settings/defaults. A disclosed subject picker
 links to the existing subject Context review with the selected Context; reading grants no acceptance or adoption.
@@ -1598,7 +1601,8 @@ removed on actor retirement, logout and denial, and hidden during current reread
 the same phone390/desktop1280 behavior stories. Ordinary Web visual review receives these exact story IDs, each
 reviewed at both widths through viewport globals:
 
-- `context-workspace--directory`, `context-workspace--empty`, `context-workspace--search-empty`
+- `context-workspace--directory`, `context-workspace--directory-return`, `context-workspace--multilingual-directory`
+- `context-workspace--deleted-directory`, `context-workspace--empty`, `context-workspace--search-empty`
 - `context-workspace--loading`, `context-workspace--unavailable`, `context-workspace--stale-cursor`
 - `context-workspace--create`, `context-workspace--create-denied`, `context-workspace--active`
 - `context-workspace--global`, `context-workspace--read-only`, `context-workspace--permission-unavailable`
