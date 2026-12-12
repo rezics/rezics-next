@@ -2282,18 +2282,14 @@ Full subject views page through their owner list read with the first page's para
 - **Bound:** ≤2 K (`pages:read`) and ≤1 D for a view page, plus 1 K more for the reader session when signed in; the
   kernel behind each read is one subject read plus the document's planned reads (at most 16, cost 128); 0 R/A. A full
   view reads one page at the component's `limit` (at most 24), so rendering stays O(limit × sections) plus O(s)
-- **Growth check:** `tests/subject-views.test.ts`: `the host renders a tab bar of the views that have data in the documented order, with counts, scrolling on phones without wrapping`; the preview bounds of
-  `tests/subject-data-components.test.ts`
+The Book overview leads with the reading. Its More menu keeps secondary views and their disclosed counts.
+Each named page links back to the work before its own heading. Its compact identity, admitted destinations and
+edition links reuse the supplied overview data. A withheld count cannot establish an empty view.
 
-### Subject view frame (every `/<locale>/subjects/<id>/<view>` and `/relations`)
-
-- **Touches:** Nothing beyond the reads above: the compact header (xs cover, title, original title, type, date) and
-  the view tabs are built from the overview page read the view already makes. The Relations view takes its subject
-  from that overview page read (`POST /v1/pages:read`) instead of `GET /v1/subjects/<id>`, so its request count is
-  unchanged; type frame and relation labels come from the cached definitions
-- **Bound:** A constant number of fields of one subject, however large it is; the same ≤2 K for a view page and 2 K
-  for Relations; 0 R/A
-- **Growth check:** `tests/subject-view-frame.test.ts`: `the compact header and tabs render without JavaScript and add no kernel read beyond what the view already makes`
+`tests/subject-views.test.ts` covers the Book, Screen and general navigation choices.
+`tests/subject-view-frame.test.ts` covers the compact return and the named Realm view.
+`tests/subject-reading-composition.test.tsx` covers public rating recovery and the editions cursor.
+`tests/subject-data-components.test.ts` covers preview bounds.
 
 ### Agent page (`/<locale>/@<handle>` and `/<locale>/@<handle>/<view>`)
 
@@ -2714,7 +2710,7 @@ The [owner browse-route interaction](https://storybook.rezics.com/?path=/story/p
 opens through the Collection route and AppShell. The [Collection Editor stories](src/stories/library/collections/collection-editor.stories.tsx)
 include the workbench and add-occurrence outcomes under one catalogue entry.
 
-`Pages/Library/Collections` and Collection page stories remain actual component compositions. Menu Edit, keyboard
+`Lists/Collections/Collection Page` uses the live Collection components. Menu Edit, keyboard
 reorder, selection, note, Save, Cancel and shared filter opening use real play interactions. Dynamic Rule demonstrates
 the current immutable built-in and its actual view filter; saved rule editing awaits its producer.
 `tests/collection-browse-editor.test.ts` is the focused stack-free presenter/fake regression, including native-total

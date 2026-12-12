@@ -249,7 +249,7 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/new-thread-media-cost.test.ts`               | 85                                                      | inspect                            |
 | `apps/web/tests/new-thread-media.test.ts`                    | 170, 401, 454                                           | vite-dev-preview                   |
 | `apps/web/tests/page-heading.test.ts`                        | 89, 126, 146, 180                                       | vite-dev-preview                   |
-| `apps/web/tests/page-stories.test.ts`                        | 74, 118, 133, 176                                       | storybook-direct, vitest-indirect          |
+| `apps/web/tests/page-stories.test.ts`                        | 47, 102, 117, 161                                       | storybook-direct, vitest-indirect          |
 | `apps/web/tests/platform-closed.test.ts`                     | 117, 322, 338, 403                                      | vite-dev-preview                   |
 | `apps/web/tests/post-history-recovery.test.ts`               | 114                                                     | inspect                            |
 | `apps/web/tests/progress-pages-layout.test.ts`               | 382, 695                                                | inspect                            |
@@ -283,11 +283,10 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/sitemap-serve.test.ts`                       | 338, 348, 369                                           | vite-dev-preview                   |
 | `apps/web/tests/space-story.test.ts`                         | 20, 32, 64                                              | storybook-direct                   |
 | `apps/web/tests/stabilize-bootstrap.test.ts`                 | 101, 106, 326                                           | inspect                            |
-| `apps/web/tests/storybook-catalogue.test.ts`                 | 79, 81, 88, 89                                          | inspect                            |
+| `apps/web/tests/storybook-catalogue.test.ts`                 | 33, 34, 53, 66                                          | inspect                            |
 | `apps/web/tests/storybook-deploy.test.ts`                    | 99, 110, 243, 245, 253, 254, 785                        | inspect                            |
 | `apps/web/tests/storybook-local-manifest.test.ts`            | 43, 84                                                  | storybook-direct                   |
 | `apps/web/tests/subject-labels.test.ts`                      | 41                                                      | inspect                            |
-| `apps/web/tests/subject-overview-order.test.ts`              | 75, 240, 257, 333                                       | vite-dev-preview                   |
 | `apps/web/tests/subject-polish.test.ts`                      | 20, 41, 65                                              | vite-dev-preview                   |
 | `apps/web/tests/subject-reactions-phone.test.ts`             | 36                                                      | inspect                            |
 | `apps/web/tests/subject-relation-continuation.test.tsx`      | 20, 28, 44                                              | storybook-direct                   |

@@ -116,10 +116,10 @@ receiving pass. Source typing and illustrative fixtures are separate from native
   the continuation address after sorting, a jump to the original number, filter removal with other criteria
   intact, and draft position changes with duplicate titles. Verify the phone workspace closes on selection,
   review and Save remain reachable, and return restores focus to the reader.
-- Use the original `pages-library-collection-comparison--desktop1280` and
-  `pages-library-collection-comparison--phone390` IDs at desktop1280 and phone390, in light/dark and all launch
-  locales. Recover the bounded page, switch list/grid, open each identical-title occurrence, read its full note
-  and metadata, and open/copy both same-label references. Check distinct IDs, exact destinations and return fragments.
+- Open `pages-library-collection-comparison--recovered-comparison` at both `desktop1280` and `phone390`
+  using the toolbar. Review light and dark themes in each supported locale. Recover the bounded page and switch between
+  list and grid. Open each identical-title occurrence, read its full note and metadata, and open and copy both
+  same-label references. Check distinct IDs, exact destinations and return fragments.
 - In the existing `pages-library-collection--signed-in`, `--grid-layout` and `--long-notes-sparse-continuation`
   PageStory/provider compositions, retain filters, cursor and return URL while switching layout. Disable scripts
   and follow both layout links, checking that the same address operands survive. Return from a reference to the

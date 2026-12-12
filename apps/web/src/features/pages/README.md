@@ -603,10 +603,18 @@ display the primary subject's cover append its sources once if the template omit
 reference to another subject never supplies this footer. Keep action-specific warnings with their owning
 component.
 
-The [composition regression](../../../tests/subject-reading-composition.test.tsx) pins DOM reading order, one
-personal control, independent rating-source recovery and wrapping action rows; the [personal rating
-journey](../../../tests/subject-personal-reader-rating.test.tsx) pins private draft preservation and native retirement.
-Existing regressions retain nested projection, missing shelf labels and distinct domain capabilities.
+The synopsis picker names the language when the reader can switch languages. It numbers only competing
+versions in the same language. All displayed versions have already passed the same rank selection. Keep the
+selected citations and the exact source link bound to that document. A reader can still inspect the work's
+other sources separately. The [Anime example](../../stories/subjects/screen-works/anime-showcase.stories.tsx)
+switches between English and Japanese and follows the evidence address.
+
+The [composition checks](../../../tests/subject-reading-composition.test.tsx) cover reading order, one personal
+control and independent rating recovery. The Book header shows an admitted public mean. Reviews owns the retry
+for a failed score or distribution. On Overview the personal form owns question recovery. A missing figure stays
+absent. The [personal rating journey](../../../tests/subject-personal-reader-rating.test.tsx) covers private
+draft preservation and retirement.
+
 Complete-page rich, sparse and section-failure stories are synthetic contract examples;
 retained literary mounted suites and browser/visual review run in the dev verifier. Canonical literary story ids
 remain unchanged. The Book showcase owns its comprehensive fixture family independently.
