@@ -36,8 +36,10 @@ reader and browser network profile for each comparison. These two suites own sep
   verifying selection, viewport and keyboard focus. A second Realm then adopts the same Character
   with an independent Context. Visitors and members open both selections, re-open the first after
   withdrawal, verify the labelled Global fallback and check the remaining Realm and Global URL.
-  `NATIVE_WEB_CONTENT_MATRIX=1` crosses desktop and
-  phone with guest and member, adds repeat visits and compares equal windows with zero or 60 intervening posts between parent and reply.
+  `NATIVE_WEB_CONTENT_MATRIX=1` crosses desktop and phone with guest and member, adds repeat visits and
+  compares equal windows with zero or 60 intervening posts between parent and reply. For a focused check
+  of the Character branch across all four readers, set `NATIVE_WEB_CHARACTER_MATRIX=1` alone. A full
+  content matrix always includes the discussion windows, votes and Following.
 
 Count each planned step, including failed visits and the steps they prevented. A typed draft, submitted
 query, current result and return are distinct outcomes. Keep local vote feedback, HTTP completion and

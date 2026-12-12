@@ -1,6 +1,10 @@
 import type { Plugin } from 'vite';
 
 const roots = [
+  ['overview', '/routes/subjects/-overview.tsx'],
+  ['subject', '/features/pages/subject.tsx'],
+  ['thread', '/threads/thread-reading.tsx'],
+  ['knowledge', '/knowledge/private-page.tsx'],
   ['home', '/features/pages/home-route-view.tsx'],
   ['books', '/books/catalogue/route.tsx'],
   ['results', '/search/search.tsx'],
@@ -8,6 +12,10 @@ const roots = [
 ] as const;
 
 const groups = {
+  privateDocument: /\/knowledge\/private-page\.tsx$/,
+  discoverySlot: /\/knowledge\/discovery-panel\.tsx$/,
+  preferredEditor: /\/editor\/preferred-rich-text-editor\.tsx$/,
+  tiptap: /\/@tiptap\//,
   editor: /\/(@tiptap|prosemirror-[^/]+|packages\/editor)\//,
   typebox: /\/typebox\//,
   document: /\/packages\/document\/src\//,
