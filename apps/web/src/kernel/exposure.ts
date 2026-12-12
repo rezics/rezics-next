@@ -105,6 +105,8 @@ export const operationGroups = {
   'subject_offers.list': 'purchases',
   'entitlement.list': 'purchases',
   'launcher.create_handoff': 'launcher_release_handoff',
+  'game_save.read': 'game_save.read',
+  'game_save.write': 'game_save.write',
   'offer.list': 'selling',
   'commerce_sale.list': 'commerce_sale.list',
   'payout_statement.list': 'selling',

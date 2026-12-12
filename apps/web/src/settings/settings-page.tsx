@@ -55,6 +55,7 @@ import { usePreferenceRetry } from './preferences';
 import { VerificationSection } from './verification';
 import { observeVerificationRead, verificationQueryKey } from './verification-recovery';
 import { AccountSafetyCard, AccountSafetySection } from './account-safety';
+import { GameSaveSettings } from './game-save-settings';
 import { PaymentMethodsLink } from '../checkout/payment-methods/settings-link';
 import { ContributionProgressSettings } from '../features/engagement/progression-settings';
 import {
@@ -392,6 +393,7 @@ function SettingsSections({
   const collectionsAdmission = useSettingsOperationAdmission('account.collections');
   const collectionsAdmitted = collectionsAdmission === 'available';
   const verificationAdmitted = useSettingsOperation('agent_verification.request');
+  const gameSavesAdmitted = useSettingsOperation('game_save.read');
   const { subject: verificationAccountId } = useSettingsSession();
   const queryClient = useQueryClient();
   // The shared operation hook observes the enrolled viewer exposure used by these sections.
@@ -602,6 +604,7 @@ function SettingsSections({
               <>
                 <PaymentMethodsLink />
                 <ContributionProgressSettings accountId={page.accountId} csrfToken={csrfToken} />
+                {gameSavesAdmitted && owner.isCurrent() && <GameSaveSettings owner={owner} />}
               </>
             )}
             {selected === 'account' && owner.isCurrent() && (
@@ -648,6 +651,7 @@ function SettingsSections({
         admission={collectionsAdmission}
         personal={managedTarget === undefined && !managedSelectionUnavailable}
         shelf={'preferences' in page}
+        gameSaves={gameSavesAdmitted && owner.isCurrent()}
       />
     </>
   );
