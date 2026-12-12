@@ -86,7 +86,7 @@ function CharacterProfileLive({
   const lifetime = useEditorLifetime();
   const sectionId = useId();
   const o = { locale: locale as never };
-  const createActionClass = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+  const createActionClass = 'ui-control';
   const identityActionsClass =
     'flex min-w-0 max-w-full flex-wrap items-start gap-2 [&>a]:h-auto [&>a]:min-h-7 [&>a]:max-w-full [&>a]:whitespace-normal [&>a]:[overflow-wrap:anywhere]';
   const [id, setId] = useState(initialId);
@@ -231,7 +231,7 @@ function CharacterProfileLive({
         actions={
           currentRead &&
           publicHref && (
-            <a href={publicHref} className={buttonVariants({ variant: 'outline' })}>
+            <a href={publicHref} className={buttonVariants({ className: 'ui-control', variant: 'outline' })}>
               {m.candidate_view_public({}, o)}
             </a>
           )
@@ -249,7 +249,7 @@ function CharacterProfileLive({
           <p>{m.character_visit_unsupported({}, o)}</p>
           {globalHref && (
             <div className={identityActionsClass}>
-              <a className={buttonVariants({ variant: 'outline' })} href={globalHref}>
+              <a className={buttonVariants({ className: 'ui-control', variant: 'outline' })} href={globalHref}>
                 {m.character_visit_global({}, o)}
               </a>
             </div>
@@ -261,7 +261,7 @@ function CharacterProfileLive({
           <p>{m.character_visit_unsupported({}, o)}</p>
           {globalHref && (
             <div className={identityActionsClass}>
-              <a className={buttonVariants({ variant: 'outline' })} href={globalHref}>
+              <a className={buttonVariants({ className: 'ui-control', variant: 'outline' })} href={globalHref}>
                 {m.character_visit_global({}, o)}
               </a>
             </div>

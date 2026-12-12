@@ -20,7 +20,7 @@ export const HomeFilterDialogContext = createContext<RefObject<HTMLDivElement | 
 const focusable =
   'button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), summary, a[href], [tabindex="0"]';
 const streamButton =
-  'relative h-auto min-h-11 max-w-full px-2 text-base whitespace-normal text-muted-foreground aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:after:absolute aria-pressed:after:inset-x-2 aria-pressed:after:bottom-0 aria-pressed:after:h-0.5 aria-pressed:after:bg-primary sm:px-3';
+  'relative ui-control px-2 text-base text-muted-foreground aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:after:absolute aria-pressed:after:inset-x-2 aria-pressed:after:bottom-0 aria-pressed:after:h-0.5 aria-pressed:after:bg-primary sm:px-3';
 function targets(panel: HTMLElement) {
   return [...panel.querySelectorAll<HTMLElement>(focusable)].filter((node) => !node.closest('[hidden], [inert]'));
 }
@@ -217,7 +217,7 @@ export function HomeFeedControls({
             ref={trigger}
             type="button"
             variant="ghost"
-            className="h-auto min-h-10 max-w-full px-2 whitespace-normal sm:px-3"
+            className="ui-control px-2 sm:px-3"
             aria-expanded={open}
             aria-controls={id}
             aria-haspopup="dialog"
@@ -291,7 +291,7 @@ export function HomeFeedControls({
               ref={close}
               type="button"
               variant="ghost"
-              className="whitespace-normal"
+              className="ui-control"
               onClick={() => changeOpen(false, 'restore')}
             >
               {m.search_close_filters({}, options)}
@@ -303,7 +303,7 @@ export function HomeFeedControls({
         </div>
         <div
           ref={panelRef}
-          className="min-h-0 divide-y divide-border/60 overflow-y-auto overscroll-contain px-4 [&>section]:py-4 [&_button]:h-auto [&_button]:min-h-7 [&_button]:max-w-full [&_button]:whitespace-normal"
+          className="min-h-0 divide-y divide-border/60 overflow-y-auto overscroll-contain px-4 [&>section]:py-4"
         >
           <HomeFilterDialogContext.Provider value={popup}>{children}</HomeFilterDialogContext.Provider>
         </div>

@@ -62,9 +62,9 @@ type Props = {
   relationSelection?: RelationHistorySelection;
 };
 const actionClassName =
-  'relative z-10 h-auto min-h-11 min-w-11 max-w-full whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'ui-control relative z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const currentLinkClassName =
-  'relative z-10 inline-flex min-h-11 min-w-11 max-w-full items-center whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'relative z-10 inline-flex ui-touch-target min-h-9 max-w-full items-center whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 function Failure({ failure, locale }: { failure: ChangesFailure; locale: string }) {
   const o = { locale: locale as never };

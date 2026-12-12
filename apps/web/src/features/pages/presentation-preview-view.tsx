@@ -124,7 +124,7 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
     'max-w-full cursor-pointer whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
   const referenceClassName =
     'min-w-0 rounded-sm break-all select-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
-  const previewControlClass = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+  const previewControlClass = 'ui-control';
   const previewSelectClass = 'w-full min-w-0 max-w-full';
   const [kind, setKind] = useState<'subject' | 'route'>(initial?.ok && 'route' in initial.target ? 'route' : 'subject');
   const [address, setAddress] = useState(

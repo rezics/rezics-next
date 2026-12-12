@@ -60,7 +60,7 @@ import { AuthoringDepartureBoundary } from '../../threads/authoring-departure';
 import { GameDraftDeparture } from './game-classification-departure';
 
 const gameActionClass =
-  'min-h-7 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(max-width:639px)_and_(pointer:coarse)]:h-auto';
+  'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(max-width:639px)_and_(pointer:coarse)]:h-auto';
 const gameReturnClass =
   'inline-flex min-w-0 max-w-full items-center whitespace-normal break-words [overflow-wrap:anywhere] underline';
 const gameSummaryActionsClass =

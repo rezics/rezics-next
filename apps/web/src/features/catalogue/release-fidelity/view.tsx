@@ -79,12 +79,11 @@ export type ReleaseFidelityTransport = {
   review: (property: string, session?: string) => CandidateTransport;
 };
 
-const actionClass =
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
-const actionSm = 'h-auto min-h-6 max-w-full justify-start whitespace-normal text-start [overflow-wrap:anywhere]';
+const actionClass = 'ui-control justify-start text-start';
+const actionSm = 'ui-control-sm justify-start text-start';
 const linkClass = cn(
   buttonVariants({ variant: 'link' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+  'ui-control justify-start text-start',
   'underline',
 );
 const summaryClass = 'cursor-pointer font-medium [overflow-wrap:anywhere]';
@@ -900,7 +899,7 @@ function ReleaseFidelityLive({
                 </section>
               </div>
               <section
-                className="min-w-0 space-y-3 [&_[data-slot=select-trigger]]:max-w-full [&_[data-slot=select-value]]:min-w-0"
+                className="min-w-0 space-y-3 [&_[data-slot=select-value]]:min-w-0"
                 data-slot="release-related"
               >
                 <h2 ref={listHeading} tabIndex={-1} className="text-xl font-semibold">

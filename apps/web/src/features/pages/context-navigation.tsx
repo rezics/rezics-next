@@ -5,7 +5,7 @@ import { m } from '../../paraglide/messages.js';
 
 const recoveryLinkClass = cn(
   buttonVariants({ variant: 'outline' }),
-  'hitbox-y-[5px] h-auto min-h-9 min-w-0 max-w-full whitespace-normal text-start wrap-anywhere',
+  'ui-control min-w-0 text-start',
 );
 
 /** Keep subject navigation in its population and reset continuation when changing selection. */

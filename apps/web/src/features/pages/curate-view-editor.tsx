@@ -101,14 +101,14 @@ import type { DraftPreviewRead } from './draft-preview';
 
 const PageEditor = lazy(() => import('./editor').then((module) => ({ default: module.PageEditor })));
 
-const editorControlClass = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const editorControlClass = 'ui-control';
 const editorSelectClass =
   'w-full min-w-0 max-w-full text-start whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-11 *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:wrap-anywhere';
 const editorDisclosureClass =
   'min-h-11 cursor-pointer content-center text-muted-foreground [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
 // Scope consumer styling to editor-owned recovery, leaving the supplied preview and Puck untouched.
 const editorRecoveryClass =
-  'contents [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:[overflow-wrap:anywhere] [&_summary]:cursor-pointer [&_summary]:[overflow-wrap:anywhere] [&_summary]:focus-visible:outline-none [&_summary]:focus-visible:ring-2 [&_summary]:focus-visible:ring-ring [&_summary]:focus-visible:ring-offset-2 [&_pre]:focus-visible:ring-2 [&_pre]:focus-visible:ring-ring';
+  'contents [&_button]:[overflow-wrap:anywhere] [&_summary]:cursor-pointer [&_summary]:[overflow-wrap:anywhere] [&_summary]:focus-visible:outline-none [&_summary]:focus-visible:ring-2 [&_summary]:focus-visible:ring-ring [&_summary]:focus-visible:ring-offset-2 [&_pre]:focus-visible:ring-2 [&_pre]:focus-visible:ring-ring';
 
 /** The existing whole-profile publication helper owns transport; no retry protocol lives in the editor. */
 export type CurationEditorTransport = PublicationTransport & {
@@ -1227,7 +1227,7 @@ function AdmittedPresentationViewEditor({
                 key={label}
                 type="button"
                 variant="ghost"
-                className="h-auto min-h-11 min-w-0 justify-start px-2 text-start whitespace-normal wrap-anywhere"
+                className="ui-control min-w-0 justify-start px-2 text-start"
                 onClick={() => {
                   if (!isCurrent() || !target.current) return;
                   selectSection(true, () => {

@@ -104,10 +104,10 @@ function RouterDepartureGuard({ active, locale }: { active: boolean; locale: str
             <AlertDialogDescription>{m.statement_consent_leave_warning({}, options)}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel ref={stayButton} onClick={() => resolve(false)}>
+            <AlertDialogCancel className="ui-control" ref={stayButton} onClick={() => resolve(false)}>
               {m.thread_authoring_stay({}, options)}
             </AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => resolve(true)}>
+            <AlertDialogAction className="ui-control" variant="destructive" onClick={() => resolve(true)}>
               {m.thread_authoring_leave({}, options)}
             </AlertDialogAction>
           </AlertDialogFooter>

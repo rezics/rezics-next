@@ -246,7 +246,7 @@ export function SubjectLibraryLeaf({
           type="button"
           variant="link"
           size="sm"
-          className="h-auto min-h-6 whitespace-normal"
+          className="ui-control-sm"
           disabled={isFetching}
           onClick={() => {
             if (isCurrent()) void refetch();

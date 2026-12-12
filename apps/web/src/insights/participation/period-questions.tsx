@@ -90,7 +90,7 @@ export function usePeriodQuestions(
           id={id}
           aria-controls={rowsId}
           aria-describedby={hasReplyFilter ? scopeId : undefined}
-          className="w-full max-w-full sm:w-fit pointer-coarse:[&_select]:min-h-11"
+          className="w-full max-w-full sm:w-fit"
           value={status ?? ''}
           disabled={busy}
           onChange={(event) => {

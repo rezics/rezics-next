@@ -9,7 +9,7 @@ import { PageHeading } from '../../shell/page-heading';
 import { ProposalRecoveryDirectory } from './proposal-recovery-view';
 
 const link =
-  'inline-flex min-h-11 min-w-0 max-w-full items-center gap-2 rounded-md text-sm font-medium wrap-anywhere text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring';
+  'inline-flex ui-touch-target min-h-9 min-w-0 max-w-full items-center gap-2 rounded-md text-sm font-medium wrap-anywhere text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring';
 
 export function MyWithdrawnProposals() {
   const session = useSession();
@@ -41,7 +41,7 @@ export function MyWithdrawnProposals() {
       ) : (
         <div role="alert" className="grid justify-items-start gap-3">
           <p>{author && author !== active ? m.knowledge_private_retired() : m.proposal_recovery_denied()}</p>
-          <Button type="button" variant="outline" className="min-h-11" onClick={() => window.location.reload()}>
+          <Button type="button" variant="outline" className="ui-control" onClick={() => window.location.reload()}>
             {m.settings_reload()}
           </Button>
         </div>

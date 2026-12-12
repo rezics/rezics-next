@@ -29,7 +29,7 @@ import { ReferenceReusePanel } from './reference-reuse-view';
 import { screenCreateFactsRead, type ScreenReuseState } from './screen-create-review';
 import { screenFactId, screenGroups, screenName, screenTarget, type ScreenGroup } from './screen-profile';
 
-const screenActionClassName = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const screenActionClassName = 'ui-control';
 const screenSelectClassName = 'w-full min-w-0 max-w-full';
 const screenLabelClassName = 'min-w-0 max-w-full flex-wrap whitespace-normal [overflow-wrap:anywhere]';
 
@@ -479,7 +479,7 @@ export function ScreenInitialFields({
   return (
     <fieldset
       disabled={disabled}
-      className="min-w-0 space-y-5 md:pointer-fine:[&_[data-slot=button]]:min-h-8 max-md:[&_:is([data-slot=button],[data-slot=select-trigger],[data-slot=input])]:min-h-11"
+      className="min-w-0 space-y-5"
     >
       <legend className="min-w-0 max-w-full text-lg font-semibold [overflow-wrap:anywhere]">
         {m.screen_initial_facts({}, o)}

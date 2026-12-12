@@ -40,7 +40,7 @@ import {
 } from './character-classification-review';
 
 const wrap =
-  'h-auto min-h-9 max-w-full whitespace-normal max-md:min-h-11 pointer-coarse:min-h-11 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 /** The same display name can identify two different properties in one correction. */
 export function classificationFieldLabels(read: FactsCurrent, fields: string[], locale: string) {

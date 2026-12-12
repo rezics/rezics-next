@@ -56,7 +56,7 @@ const destinations = {
   },
   list: {
     item: 'min-w-0',
-    link: 'flex min-h-11 items-center justify-between gap-3 rounded-md px-3 py-1 text-sm wrap-anywhere text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-active:bg-muted data-active:font-semibold data-active:text-foreground',
+    link: 'ui-menu-row flex items-center justify-between gap-3 text-muted-foreground data-active:bg-muted data-active:font-semibold data-active:text-foreground',
   },
 };
 
@@ -179,12 +179,12 @@ export function ViewTabs({
                 className="size-3.5 shrink-0 transition-transform group-open/more:rotate-180"
               />
             </NativeDisclosureSummary>
-            <ul className="absolute end-0 top-full z-10 mt-1 max-h-[65dvh] w-[min(18rem,100cqi)] overflow-y-auto rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-lg">
+            <ul className="absolute end-0 top-full z-10 mt-1 max-h-[65dvh] w-[min(18rem,100cqi)] ui-menu-list overflow-y-auto border border-border bg-popover text-popover-foreground shadow-lg">
               {secondary.map((tab) => destination(navigation, active, tab, 'list'))}
               {workLanguage && (
                 <li className={secondary.length ? 'mt-1 border-t border-border pt-1' : undefined}>
                   <details className="group/languages" data-slot="book-language">
-                    <NativeDisclosureSummary className="no-underline flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-3 text-sm font-medium marker:content-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+                    <NativeDisclosureSummary className="ui-menu-row no-underline flex cursor-pointer list-none items-center gap-2 font-medium marker:content-none">
                       <Languages aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
                       {m.subject_book_language({}, { locale: locale as never })}
                       <ChevronDown
@@ -198,7 +198,7 @@ export function ViewTabs({
                           <button
                             type="button"
                             aria-pressed={language === workLanguage.current}
-                            className="flex min-h-9 w-full items-center justify-between gap-2 rounded px-2 text-start text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                            className="ui-menu-row flex w-full items-center justify-between gap-2 text-start"
                             onClick={(event) => {
                               workLanguage.choose(language);
                               const submenu = event.currentTarget.closest<HTMLDetailsElement>('details');

@@ -14,7 +14,7 @@ import {
   type PublicationTerm,
 } from './publication-editor-guidance';
 
-const actionClassName = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere] text-center';
+const actionClassName = 'ui-control text-center';
 
 export function PublicationReview({
   id,

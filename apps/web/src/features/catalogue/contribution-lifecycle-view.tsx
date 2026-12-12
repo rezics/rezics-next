@@ -3,7 +3,6 @@ import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { useContributionResultFocus } from './contribution-result-focus';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { miraDefaultPointerTarget } from './catalogue-control-target';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import {
   AlertDialog,
@@ -320,7 +319,7 @@ function ContributionLifecycleLive({
             {operation && state !== 'expired' && failure !== 'denied' && (
               <Button
                 type="button"
-                className={`h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${miraDefaultPointerTarget}`}
+                className="ui-control text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 variant={operation === 'delete' ? 'destructive' : 'default'}
                 data-contribution-action={pending.current ? 'retry' : operation}
                 disabled={busy}
@@ -346,7 +345,7 @@ function ContributionLifecycleLive({
               <Button
                 type="button"
                 variant="outline"
-                className={`h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${miraDefaultPointerTarget}`}
+                className="ui-control text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 disabled={busy}
                 onClick={() => void refresh()}
               >
@@ -355,6 +354,7 @@ function ContributionLifecycleLive({
             )}
             {onClose && (
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={busy || pending.current !== null || confirmation !== null}
@@ -383,7 +383,7 @@ function ContributionLifecycleLive({
                 <a
                   href={`/${locale}/my/withdrawn-proposals`}
                   aria-describedby={recoveryHintId}
-                  className="inline-flex min-h-11 max-w-full items-center py-2 font-medium wrap-anywhere underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-9"
+                  className="inline-flex ui-touch-target min-h-9 max-w-full items-center py-2 font-medium wrap-anywhere underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-9"
                   onClick={(event) => {
                     if (
                       !lifetime.active() ||
@@ -420,12 +420,12 @@ function ContributionLifecycleLive({
             </AlertDialogHeader>
             <AlertDialogFooter className="min-w-0 max-md:gap-y-5 pointer-coarse:gap-y-5 sm:flex-wrap">
               <AlertDialogCancel
-                className={`h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${miraDefaultPointerTarget}`}
+                className="ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {m.candidate_cancel({}, o)}
               </AlertDialogCancel>
               <AlertDialogAction
-                className={`h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${miraDefaultPointerTarget}`}
+                className="ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 variant={confirmation?.operation === 'delete' ? 'destructive' : 'default'}
                 disabled={busy}
                 onClick={(event) => confirmation && void change(event, { kind: 'confirm', confirmation })}

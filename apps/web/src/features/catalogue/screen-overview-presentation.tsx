@@ -54,7 +54,7 @@ export function ScreenDetailDestination({
   return (
     <Link
       href={href}
-      className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-sm px-2 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="inline-flex ui-touch-target min-h-9 shrink-0 items-center justify-center gap-1 rounded-sm px-2 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <span>{m.subject_view_all({ label }, { locale: locale as never })}</span>
       <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />

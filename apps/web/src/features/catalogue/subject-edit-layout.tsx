@@ -23,7 +23,7 @@ export function SubjectEditHeading({
         <p className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm">
           <a
             href={identity.href}
-            className="inline-flex min-h-11 min-w-0 max-w-full items-center gap-2 font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex ui-touch-target min-h-9 min-w-0 max-w-full items-center gap-2 font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
             <span lang={identity.lang} className="min-w-0 wrap-anywhere">
@@ -66,7 +66,7 @@ export function SubjectFieldIndex({
             key={field.id}
             href={`#${field.id}`}
             lang={field.lang}
-            className="inline-flex min-h-11 min-w-0 items-center py-1 wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            className="inline-flex ui-touch-target min-h-9 min-w-0 items-center py-1 wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
           >
             {field.label}
           </a>

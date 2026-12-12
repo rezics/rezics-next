@@ -70,7 +70,7 @@ export function IdentifierOriginChoice({
   );
 }
 
-const visitControl = 'h-auto min-h-11 max-w-full justify-start whitespace-normal text-start [overflow-wrap:anywhere]';
+const visitControl = 'ui-control justify-start text-start';
 const visitLinkClass = buttonVariants({ variant: 'link', className: visitControl });
 let nextSource = 0;
 

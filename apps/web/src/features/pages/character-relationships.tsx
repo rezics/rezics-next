@@ -22,7 +22,7 @@ import {
   type UnavailableConfiguration,
 } from '../catalogue/character-relationships/reading';
 
-const characterRelationshipsActionClass = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const characterRelationshipsActionClass = 'ui-control';
 const characterRelationshipsSummaryClass =
   'cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const characterRelationshipsLinkClass = 'block w-fit max-w-full font-sans font-semibold underline';
@@ -226,7 +226,7 @@ export function CharacterRelationshipsGroups({
       data-slot="character-relationships"
       className={
         onSelectStream
-          ? 'min-w-0 space-y-3 [&_button]:min-h-11 [&_summary]:min-h-11 [&_summary]:py-3 [&_a]:min-h-11 [&_a]:inline-flex [&_a]:items-center [&_a]:underline-offset-4'
+          ? 'min-w-0 space-y-3 [&_summary]:min-h-11 [&_summary]:py-3 [&_a]:min-h-11 [&_a]:inline-flex [&_a]:items-center [&_a]:underline-offset-4'
           : 'space-y-6'
       }
     >

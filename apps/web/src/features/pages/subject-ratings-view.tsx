@@ -38,9 +38,9 @@ import type { SubjectRatingFormHint } from './rating-actions';
 import { OverviewSection } from './overview-section';
 
 const summaryClass =
-  'hitbox-y-[8px] min-h-7 max-w-full cursor-pointer text-start text-sm font-medium whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'ui-touch-target min-h-8 max-w-full cursor-pointer text-start text-sm font-medium whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const linkClass =
-  'hitbox-[8px] inline-flex min-h-7 min-w-7 max-w-full items-center text-start text-sm font-medium whitespace-normal wrap-anywhere text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'ui-touch-target inline-flex min-h-8 max-w-full items-center text-start text-sm font-medium whitespace-normal wrap-anywhere text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 export const RatingsContext = createContext<Ratings | RatingSources | null | undefined>(undefined);
 /** Story fixtures can show each display state without adding another request to the subject page. */
@@ -129,7 +129,7 @@ export function RatingSourceStatus({
               type="button"
               variant="outline"
               aria-disabled={waiting || undefined}
-              className="hitbox-[9px] h-auto min-h-7 min-w-7 max-w-full whitespace-normal wrap-anywhere text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="ui-control min-w-7 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               onClick={(event) => {
                 focus.noteActivation(event.currentTarget);
                 if (waiting || !admitRatingRetry(retryAt)) return;
@@ -673,7 +673,7 @@ function RatingComparisons({ data, id, locale }: { data: Ratings; id: string; lo
             variant="link"
             aria-expanded={expanded}
             aria-controls={`${id}-more-comparisons`}
-            className="hitbox-[9px] mt-3 h-auto min-h-7 min-w-7 max-w-full justify-start whitespace-normal wrap-anywhere text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="ui-control mt-3 min-w-7 justify-start text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             onClick={() => setExpanded(!expanded)}
           >
             {expanded

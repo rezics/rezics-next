@@ -86,7 +86,7 @@ export function ContextComparisonView({
             {m.context_global({}, options)}
           </span>
           <a
-            className="inline-flex min-h-11 min-w-11 max-w-full items-center whitespace-normal break-words font-medium underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex ui-touch-target min-h-9 max-w-full items-center whitespace-normal break-words font-medium underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             aria-describedby={`${prefix}-public`}
             href={global.href}
           >

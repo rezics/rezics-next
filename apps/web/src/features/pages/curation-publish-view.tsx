@@ -73,7 +73,7 @@ export function CurationFailureNotice({
               <p>{correction?.describe(pointer) ?? m.curation_correction_unknown({}, options)}</p>
               {correction && (
                 <Button
-                  className="max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                  className="ui-control"
                   disabled={busy}
                   onClick={() => correction.correct(pointer)}
                 >
@@ -458,7 +458,7 @@ export function CurationPublicationRecovery({
   const revisedValid = invalid && draftValid;
   const laterChanges = !!intent && (!draftValid || draftDigest !== originalDigest);
   const retryAllowed = publishedDigest ? advice.activate : advice.publish;
-  const controlClass = 'max-w-full whitespace-normal [overflow-wrap:anywhere]';
+  const controlClass = 'ui-control';
   return (
     <section
       ref={focus.regionRef}

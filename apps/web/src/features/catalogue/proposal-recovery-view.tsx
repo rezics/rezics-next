@@ -29,7 +29,7 @@ type LiveProposal = {
   restored: boolean;
   inspection: NativeOperationAvailability | 'pending' | 'concealed';
 };
-const actionClass = 'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere max-md:min-h-11 pointer-coarse:min-h-11';
+const actionClass = 'ui-control';
 
 type DirectoryVisit = OwnAccount & {
   owner: ReturnType<typeof useSettingsSessionOwner>;

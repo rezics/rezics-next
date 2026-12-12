@@ -88,7 +88,7 @@ function RealmPublicationNotice({
             : m.subject_question_realm_unavailable({}, options)}
       </p>
       {failure.state === 'unavailable' && onRetry && (
-        <Button type="button" variant="outline" size="sm" disabled={retrying} onClick={retry}>
+        <Button className="ui-control-sm" type="button" variant="outline" size="sm" disabled={retrying} onClick={retry}>
           {retrying ? m.status_retrying({}, options) : m.subject_section_retry({}, options)}
         </Button>
       )}
@@ -415,7 +415,7 @@ export function SubjectDiscussionView({
               <>
                 {publishHref && authoring && (
                   <a
-                    className={cn(buttonVariants(), 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere')}
+                    className={cn(buttonVariants(), 'ui-control')}
                     href={publishHref}
                   >
                     {authoring.kind === 'realm'
@@ -579,7 +579,7 @@ export function SubjectDiscussionView({
               onRetry={onRetry}
             />
             {settings && (
-              <div className="min-w-0 wrap-anywhere [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal [&_fieldset]:min-w-0">
+              <div className="min-w-0 wrap-anywhere [&_fieldset]:min-w-0">
                 {settings}
               </div>
             )}

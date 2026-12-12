@@ -29,7 +29,7 @@ export function ProducerHistoryEntry(address: {
       <a
         className={cn(
           buttonVariants({ variant: 'outline', size: 'sm' }),
-          'h-auto min-h-6 max-w-full justify-start whitespace-normal text-start [overflow-wrap:anywhere]',
+          'ui-control-sm justify-start text-start',
         )}
         href={visit.href}
       >

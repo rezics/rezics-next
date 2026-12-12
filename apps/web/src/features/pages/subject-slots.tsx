@@ -83,7 +83,7 @@ function CompanionLink({ href, label, describedBy }: { href: string; label: stri
     <a
       className={cn(
         buttonVariants({ variant: 'outline', size: 'sm' }),
-        'hitbox-y-[7px] h-auto min-h-8 min-w-0 max-w-full whitespace-normal wrap-anywhere',
+        'ui-control-sm min-w-0',
       )}
       href={href}
       {...(describedBy ? { 'aria-describedby': describedBy } : {})}
@@ -265,7 +265,7 @@ export function OrganizationHistorySlot({
   return (
     <section data-slot="organization-history" className="min-w-0 space-y-2">
       <p className="text-sm font-medium">{m.producer_history_title({}, o)}</p>
-      <a className={buttonVariants({ variant: 'outline', size: 'sm' })} href={entry.href}>
+      <a className={buttonVariants({ className: 'ui-control-sm', variant: 'outline', size: 'sm' })} href={entry.href}>
         {entry.label}
       </a>
     </section>
@@ -299,7 +299,7 @@ export function ReleaseFidelitySlot({
   if (!entry) return null;
   return (
     <section data-slot="release-fidelity-entry" className="min-w-0 space-y-2">
-      <a className={buttonVariants({ variant: 'outline', size: 'sm' })} href={entry.href}>
+      <a className={buttonVariants({ className: 'ui-control-sm', variant: 'outline', size: 'sm' })} href={entry.href}>
         {entry.label}
       </a>
     </section>
@@ -322,7 +322,7 @@ export function CatalogueFileSlot({
   if (!entry) return null;
   return (
     <section data-slot="catalogue-file-entry" className="min-w-0 space-y-2">
-      <a className={buttonVariants({ variant: 'outline', size: 'sm' })} href={entry.href}>
+      <a className={buttonVariants({ className: 'ui-control-sm', variant: 'outline', size: 'sm' })} href={entry.href}>
         {entry.label}
       </a>
     </section>

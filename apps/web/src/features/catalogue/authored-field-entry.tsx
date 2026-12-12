@@ -21,7 +21,7 @@ export function AuthoredFieldEntry({
       href={entry.href}
       className={cn(
         buttonVariants({ variant: 'outline', size: 'sm' }),
-        'h-auto min-h-6 max-w-full shrink whitespace-normal text-center [overflow-wrap:anywhere]',
+        'ui-control-sm shrink text-center',
       )}
     >
       {entry.label}

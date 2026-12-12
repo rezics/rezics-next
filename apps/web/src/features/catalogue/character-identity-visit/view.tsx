@@ -117,7 +117,7 @@ export function CharacterIdentityVisit({
           <Button
             type="button"
             variant="link"
-            className="h-auto min-h-10 max-w-full justify-start whitespace-normal px-0 text-start [overflow-wrap:anywhere]"
+            className="ui-control justify-start px-0 text-start"
             aria-controls={listId}
             aria-expanded={showSpoilers}
             onClick={() => setShowSpoilers((shown) => !shown)}

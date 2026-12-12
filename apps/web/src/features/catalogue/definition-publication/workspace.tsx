@@ -34,8 +34,7 @@ import {
 } from './model';
 import { publicationCommand } from './native';
 
-const actionClassName =
-  'h-auto min-h-11 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
+const actionClassName = 'ui-control justify-start text-start';
 const recoveryClassName = 'rounded-sm focus:outline-2 focus:outline-offset-4 focus:outline-ring';
 
 export type DefinitionPublicationWorkspaceProps = {
@@ -377,7 +376,7 @@ function PublicationVisit({
               id={fileId}
               type="file"
               accept="application/json,.json,.yaml,.yml"
-              className="h-auto min-h-11 w-full min-w-0 py-2"
+              className="w-full min-w-0 py-2"
               disabled={locked}
               onChange={onFile}
             />
@@ -420,7 +419,7 @@ function PublicationVisit({
           </a>
         )}
         {!admitted && error === 'unavailable' && (
-          <Button disabled={!!busy} onClick={reload}>
+          <Button className="ui-control" disabled={!!busy} onClick={reload}>
             {m.guide_retry({}, o)}
           </Button>
         )}
@@ -525,7 +524,7 @@ function PublicationVisit({
                         onValueChange={(value) => setSelectedType(value ?? '')}
                       >
                         <SelectTrigger
-                          className="min-h-11 w-full min-w-0 whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:min-w-0"
+                          className="w-full min-w-0 whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:min-w-0"
                           id={fileId + '-type'}
                         >
                           <SelectValue placeholder={m.rw_authoring_choose_type({}, o)} />

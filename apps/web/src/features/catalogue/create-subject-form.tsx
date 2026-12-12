@@ -886,12 +886,12 @@ function CreateSubjectFormLive({
             {m.people_profile_created_id({}, options)} <code className="select-all">{created.id}</code>
           </p>
           {!createdReader ? (
-            <Button type="button" disabled aria-busy="true">
+            <Button className="ui-control" type="button" disabled aria-busy="true">
               <LoaderCircle aria-hidden className="motion-safe:animate-spin" />
               {m.catalogue_create_open({}, options)}
             </Button>
           ) : createdReader.state === 'ready' ? (
-            <a href={createdReader.href} className={buttonVariants()}>
+            <a href={createdReader.href} className={buttonVariants({ className: 'ui-control' })}>
               {m.catalogue_create_open({}, options)}
             </a>
           ) : (
@@ -906,6 +906,7 @@ function CreateSubjectFormLive({
                       : m.catalogue_create_reader_unavailable({}, options)}
               </p>
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={busy}
@@ -942,6 +943,7 @@ function CreateSubjectFormLive({
                 <p>{m.catalogue_create_unavailable({}, options)}</p>
               )}
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={(usesDefinitions && definitions.isFetching) || profile?.metadata?.pending}
@@ -1097,7 +1099,7 @@ function CreateSubjectFormLive({
                       onValueChange={(nextSelectValue) => changeType(nextSelectValue ?? '')}
                     >
                       <SelectTrigger
-                        className="min-h-11 w-full min-w-0 whitespace-normal wrap-anywhere data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none"
+                        className="w-full min-w-0 whitespace-normal wrap-anywhere data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none"
                         id="create-type"
                         aria-invalid={invalid('create-type')}
                         aria-describedby={`create-grain create-type-help${invalid('create-type') ? ' create-type-error' : ''}`}
@@ -1208,7 +1210,7 @@ function CreateSubjectFormLive({
                               ) : (
                                 <Input
                                   id={id}
-                                  className="min-h-10 text-base sm:text-sm"
+                                  className="text-base sm:text-sm"
                                   value={row[field]}
                                   maxLength={field === 'language' ? 64 : 250}
                                   required={field === 'language' || field === 'label'}
@@ -1252,7 +1254,7 @@ function CreateSubjectFormLive({
                         <Button
                           type="button"
                           variant="ghost"
-                          className="h-auto min-h-11 max-w-full whitespace-normal"
+                          className="ui-control"
                           onClick={() => {
                             writeRows(rowsRef.current.filter((_, at) => at !== index));
                             setFailure(undefined);
@@ -1268,7 +1270,7 @@ function CreateSubjectFormLive({
                     type="button"
                     variant="outline"
                     disabled={draftDisabled}
-                    className="h-auto min-h-11 max-w-full whitespace-normal"
+                    className="ui-control"
                     onClick={(event) => {
                       const index = rowsRef.current.length;
                       writeRows([...rowsRef.current, { language: '', label: '', description: '', aliases: '' }]);
@@ -1440,6 +1442,7 @@ function CreateSubjectFormLive({
                   {failure.refreshDefinitions && <p>{m.catalogue_create_refresh({}, options)}</p>}
                   {failure.reason === 'conflict' && !unresolvedDelivery.current && (
                     <Button
+                      className="ui-control"
                       type="button"
                       variant="outline"
                       onClick={() => {
@@ -1467,6 +1470,7 @@ function CreateSubjectFormLive({
                   }
                 >
                   <Button
+                    className="ui-control-lg"
                     id="create-subject-submit"
                     size="lg"
                     type="submit"

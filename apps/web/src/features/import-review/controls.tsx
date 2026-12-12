@@ -3,7 +3,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import type { ComponentProps, ReactNode } from 'react';
 
-export const importActionClass = 'h-auto min-h-7 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]';
+export const importActionClass = 'ui-control shrink';
 
 export function ImportAction(props: ComponentProps<typeof Button>) {
   return <Button className={importActionClass} {...props} />;
