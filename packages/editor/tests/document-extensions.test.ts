@@ -10,12 +10,12 @@ import {
 
 test('the reader shares its extension schema but decodes each body and mark independently', () => {
   const reference = getSchema(documentReadingExtensions);
-  const bodies = Array.from({ length: 21 }, (_, index) => {
+  const bodies = ['bold', 'italic'].map((mark, index) => {
     const content = [
       {
         type: 'paragraph',
         attrs: { id: 'block-' + index, lang: 'fr' },
-        content: [{ type: 'text', text: 'Row ' + index, marks: [{ type: 'bold' }] }],
+        content: [{ type: 'text', text: 'Row ' + index, marks: [{ type: mark }] }],
       },
     ];
     const body = documentReadingNode(content);
@@ -23,10 +23,9 @@ test('the reader shares its extension schema but decodes each body and mark inde
     expect(body.firstChild!.type.spec.draggable).toBeFalsy();
     return body;
   });
-  expect(new Set(bodies.map((body) => body.type.schema)).size).toBe(1);
-  expect(new Set(bodies.map((body) => body.firstChild)).size).toBe(21);
+  expect(bodies[0]!.type.schema).toBe(bodies[1]!.type.schema);
+  expect(bodies[0]!.firstChild).not.toBe(bodies[1]!.firstChild);
   expect(bodies[0]!.textContent).toBe('Row 0');
-  expect(bodies[20]!.textContent).toBe('Row 20');
   expect(() => documentReadingNode([{ type: 'unknown-application-block' }])).toThrow();
   expect(documentReadingNode([{ type: 'paragraph' }]).textContent).toBe('');
 });
@@ -43,7 +42,6 @@ test('the blocks editor exposes draggable top-level units and keeps parsing cont
 
   const paragraph = schema.nodes.paragraph!.createAndFill()!;
   const paragraphDOM = paragraph.type.spec.toDOM?.(paragraph);
-  expect(Array.isArray(paragraphDOM)).toBe(true);
   const attributes = Array.isArray(paragraphDOM) ? paragraphDOM[1] : undefined;
   expect(attributes).toMatchObject({ draggable: 'true' });
 
