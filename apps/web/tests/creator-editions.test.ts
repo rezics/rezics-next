@@ -59,6 +59,13 @@ const load = (source: CreatorEditionsApi, cursor?: string) =>
 test('Creator editions return journey with real native draft and publication destinations', async () => {
   const page = await load(api({ editions: [draft, published, withdrawn], next: null }));
   const html = renderToStaticMarkup(createElement(CreatorEditionsView, { page }));
+  // Creation, draft resume, publication, offer creation and refresh all remain native destinations.
+  const links = html.match(/<a\b[^>]*>/g) ?? [];
+  expect(links).toHaveLength(5);
+  for (const link of links) {
+    expect(link).toContain('href=');
+    expect(link).not.toMatch(/\srole=|\stabindex=/);
+  }
   for (const edition of [draft, published, withdrawn]) {
     expect(html).toContain(edition.editionId);
     expect(html).toContain(edition.revisionId);
