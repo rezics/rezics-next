@@ -119,7 +119,12 @@ async function mutate(
   const route = routeOf(authorId);
   if (route === null) throw new ContentNotFoundError();
   // Keep the caller's mutable object out of every asynchronous attempt, including retries.
-  const change = structuredClone(operation);
+  let change: Operation;
+  try {
+    change = structuredClone(operation);
+  } catch {
+    throw new InvalidDocumentError();
+  }
   const kind = `content.manuscript.${change.kind}`;
   const key = context.idempotencyKey;
   // Both the owner grant and the original exact revision must be addressable
@@ -141,6 +146,13 @@ async function mutate(
   if (change.kind === 'set_visibility' && change.visibility !== 'draft' && change.visibility !== 'published')
     throw new InvalidDocumentError();
   const revisionId = derivedId(documentId, `revision/${seed}`, route);
+  let digest: Uint8Array;
+  try {
+    digest = requestDigest(kind, actor, { change, revisionId });
+  } catch {
+    // Canonical JSON rejects lone surrogates before the document validator runs.
+    throw new InvalidDocumentError();
+  }
   const write: ManuscriptWrite = {
     route,
     authorId,
@@ -169,7 +181,7 @@ async function mutate(
       partition: partitionOf(route),
       deadline: context.deadline,
       clock: deps.clock,
-      receipt: { kind, key, digest: requestDigest(kind, actor, { change, revisionId }) },
+      receipt: { kind, key, digest },
       authorization,
     },
     async (tx, { transactionId, time }) => {
