@@ -22,20 +22,23 @@ export type InboxReturnReceipt = Readonly<{
   kind?: InboxKindFilter;
   cursor: string | undefined;
   noticeId: string;
+  /** A viewport coordinate on this tab only, without retaining the departed row. */
+  rowTop?: number;
   source?: 'preferences' | 'detail';
   phase: 'armed' | 'departed' | 'arrived';
-  focusVersion: number;
+  intentVersion: number;
   owner: InboxReturnOwner;
 }>;
 
 type ReturnSlot = {
   receipt: InboxReturnReceipt | null;
-  focusVersion: number;
+  intentVersion: number;
   stop: (() => void) | null;
-  onFocus: (() => void) | null;
+  onIntent: (() => void) | null;
   listeners: Set<(receipt: InboxReturnReceipt | null) => void>;
 };
 
+const intentEvents = ['focusin', 'pointerdown', 'keydown', 'wheel'] as const;
 const slots = new WeakMap<object, ReturnSlot>();
 let sequence = 0;
 const localePrefix = /^\/(?:en|zh-Hant|zh-Hans|ja|ko|de|fr|es)(?=\/|$)/;
@@ -43,7 +46,7 @@ const localePrefix = /^\/(?:en|zh-Hant|zh-Hans|ja|ko|de|fr|es)(?=\/|$)/;
 function slotFor(router: object): ReturnSlot {
   let slot = slots.get(router);
   if (!slot) {
-    slot = { receipt: null, focusVersion: 0, stop: null, onFocus: null, listeners: new Set() };
+    slot = { receipt: null, intentVersion: 0, stop: null, onIntent: null, listeners: new Set() };
     slots.set(router, slot);
   }
   return slot;
@@ -70,13 +73,15 @@ function clear(slot: ReturnSlot, id?: string) {
   if (id !== undefined && slot.receipt?.id !== id) return;
   slot.stop?.();
   slot.stop = null;
-  if (slot.onFocus && typeof document !== 'undefined') document.removeEventListener('focusin', slot.onFocus, true);
-  slot.onFocus = null;
+  if (slot.onIntent && typeof document !== 'undefined') {
+    for (const event of intentEvents) document.removeEventListener(event, slot.onIntent, true);
+  }
+  slot.onIntent = null;
   if (slot.receipt) publish(slot, null);
 }
 
 /** Keep one private, same-tab return receipt; it never enters a URL or persistent browser store. */
-export function armInboxReturn(routerObject: object, input: Omit<InboxReturnReceipt, 'id' | 'phase' | 'focusVersion'>) {
+export function armInboxReturn(routerObject: object, input: Omit<InboxReturnReceipt, 'id' | 'phase' | 'intentVersion'>) {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   const router = routerObject as ReturnRouter;
   const slot = slotFor(routerObject);
@@ -85,13 +90,13 @@ export function armInboxReturn(routerObject: object, input: Omit<InboxReturnRece
     ...input,
     id: `inbox-return-${++sequence}`,
     phase: 'armed',
-    focusVersion: slot.focusVersion,
+    intentVersion: slot.intentVersion,
   });
   publish(slot, receipt);
-  slot.onFocus = () => {
-    slot.focusVersion += 1;
+  slot.onIntent = () => {
+    slot.intentVersion += 1;
   };
-  document.addEventListener('focusin', slot.onFocus, true);
+  for (const event of intentEvents) document.addEventListener(event, slot.onIntent, { capture: true, passive: true });
   slot.stop = router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
     const current = slot.receipt;
     if (!current) return;
@@ -115,7 +120,7 @@ export function armInboxReturn(routerObject: object, input: Omit<InboxReturnRece
         historyKey(toLocation) === current.historyKey &&
         current.owner.isCurrent()
       ) {
-        publish(slot, Object.freeze({ ...current, phase: 'arrived', focusVersion: slot.focusVersion }));
+        publish(slot, Object.freeze({ ...current, phase: 'arrived', intentVersion: slot.intentVersion }));
       } else {
         clear(slot, current.id);
       }
@@ -163,11 +168,30 @@ export function completeInboxReturn(router: object, id: string) {
   const slot = slotFor(router);
   const receipt = slot.receipt;
   if (receipt?.id !== id || receipt.phase !== 'arrived' || !receipt.owner.isCurrent()) return null;
-  const restoreFocus = slot.focusVersion === receipt.focusVersion;
+  const restoreFocus = slot.intentVersion === receipt.intentVersion;
   clear(slot, id);
   return { receipt, restoreFocus };
 }
 
 export function retireInboxReturn(router: object, id?: string) {
   clear(slotFor(router), id);
+}
+
+/** Keep the row at its departure position even when its action is below the link. */
+export function restoreInboxRow(row: HTMLElement, action: HTMLElement, rowTop: number | undefined) {
+  const view = row.ownerDocument.defaultView;
+  if (!view || rowTop === undefined || !Number.isFinite(rowTop)) {
+    action.focus();
+    return;
+  }
+  action.focus({ preventScroll: true });
+  if (row.ownerDocument.activeElement !== action) return;
+  const delta = row.getBoundingClientRect().top - rowTop;
+  const target = action.getBoundingClientRect();
+  // A resized or regrouped window can leave the new control outside the old viewport.
+  if (target.top - delta < 0 || target.bottom - delta > view.innerHeight) {
+    action.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  } else if (Math.abs(delta) > 0.5) {
+    view.scrollBy({ top: delta, behavior: 'instant' });
+  }
 }
