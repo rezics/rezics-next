@@ -83,9 +83,10 @@ export function valueRequest(value: unknown): ValueRequest {
   };
 }
 
-export function valueExplanationHref(address: ValueAddress & { title: string }, locale: string): string {
+export function valueExplanationHref(address: ValueAddress & { title: string }, locale: string, realm?: string): string {
   const query = new URLSearchParams({ property: address.property, statement: address.statement });
   if (address.context) query.set('context', address.context);
+  if (realm && uuid.test(realm)) query.set('realm', realm);
   return `${subjectHref({ id: address.id, label: address.title }, locale).href}/value?${query}`;
 }
 
