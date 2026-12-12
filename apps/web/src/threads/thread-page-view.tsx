@@ -72,6 +72,7 @@ import { ClosedErrorPage } from '../shell/closed';
 import { isThreadPageCursorError } from './thread-page-errors';
 import { ThreadPageError } from './thread-page-error';
 import { admittedPollDirectoryReturn } from '../community/realm-community/polls-address';
+import { PostQuoteCopy } from './post-quote-copy';
 import { PostAuthorFollow } from './post-author-follow';
 import { isMentionHandle } from '../kernel/mention-handles';
 import { ThreadMuteEntry } from './thread-mute-entry';
@@ -1559,6 +1560,15 @@ export function ThreadReadingPost({
             readerIdentity={lifetime}
             isReaderCurrent={() => current()}
           />
+          {post.revisionId && !titleReadbackCurrent ? (
+            <PostQuoteCopy
+              key={lifetime.id}
+              postId={post.id}
+              revisionId={post.revisionId}
+              frame={itemElement}
+              isCurrent={() => current()}
+            />
+          ) : null}
         </>
       )}
     </PostReadingFrame>

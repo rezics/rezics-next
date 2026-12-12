@@ -12,7 +12,6 @@ import { PageHeading } from '../shell/page-heading';
 import { subjectHref } from '../subject/subject-href';
 import {
   copyKnowledgeCitation,
-  knowledgeCitationHref,
   knowledgeExactHref,
   knowledgeLiveHref,
   type KnowledgeCitationClipboard,
@@ -242,9 +241,11 @@ export function KnowledgeDocumentPage({
   const subject = document ? subjectHref({ id: document.subjectId, label: '' }, locale) : null;
   const liveHref = knowledgeLiveHref(locale, request.documentId);
   const exactHref = document
-    ? request.citation
-      ? knowledgeExactHref(locale, document.documentId, document.revisionId, request.citation)
-      : knowledgeCitationHref(locale, document)
+    ? knowledgeExactHref(locale, document.documentId, document.revisionId, {
+        sha256: document.sourceSha256,
+        publicationId: document.publicationId,
+        ...(blockId !== undefined ? { blockId } : {}),
+      })
     : request.revisionId
       ? knowledgeExactHref(locale, request.documentId, request.revisionId)
       : liveHref;

@@ -30,7 +30,8 @@ import type { PageAuthors } from '../identity/read';
 import type { SessionState } from '../session/state';
 import { readReplyParent } from './reads';
 import { parseHistoryReturnIntent } from './revision-return/history-return';
-import { rememberThreadSlug, threadPostsHeadingId, threadSearch } from './thread-href';
+import { CopyDiscussionLink } from './copy-discussion-link';
+import { rememberThreadSlug, threadLocation, threadPostsHeadingId, threadSearch } from './thread-href';
 import type { ThreadSubject } from './subjects';
 import type { LoadedThreadPage, ThreadPost } from './thread-page';
 import type { readThreadPersonal } from './reads';
@@ -525,6 +526,7 @@ export function ThreadReading({
   const selection = page.acceptedAnswerSelection;
   // An accepted revision may be off-page or superseded. Only its exact current row can be marked or jumped to.
   const answer = pageCurrent ? page.acceptedAnswer : undefined;
+  const opening = answer && thread.question && observationMatches ? replyParents.get(thread.firstPost.id) : undefined;
   const answerRow = answer ? branches.byId.get(answer.postId) : undefined;
   const answerPost = answerRow?.readable ? posts.posts[answerRow.index] : undefined;
   const acceptedPostId =
@@ -539,6 +541,16 @@ export function ThreadReading({
   const currentWriteVisit = useRef(writeVisit);
   currentWriteVisit.current = writeVisit;
   const [replyFollowUp, setReplyFollowUp] = useState<object>();
+  const [receipt, setReceipt] = useState<{ visit: object; viewer: string; postId: string }>();
+  const createdId =
+    pageCurrent && observationMatches && receipt?.visit === writeVisit && receipt.viewer === currentPersonal?.viewerId
+      ? receipt.postId
+      : undefined;
+  const createdRow = createdId ? replyParents.get(createdId) : undefined;
+  const replyLink =
+    createdId && (!createdRow || createdRow.availability === 'available')
+      ? threadLocation(getLocale(), { id: thread.id, title: displayTitle }, undefined, createdId)
+      : undefined;
   // A reply can finish before the same visit's replacement caller connects.
   useEffect(() => {
     if (replyFollowUp === undefined) return;
@@ -682,6 +694,12 @@ export function ThreadReading({
                       answer={answer}
                       locale={getLocale()}
                       action={clearAnswer}
+                      opening={
+                        opening?.availability === 'available' && opening.revisionId
+                          ? { postId: opening.id, revisionId: opening.revisionId }
+                          : undefined
+                      }
+                      isCurrent={() => isPageCallbackCurrent() && observation.snapshot() === sessionRevision}
                       onPage={acceptedPostId !== undefined}
                     />
                   ) : (
@@ -851,6 +869,34 @@ export function ThreadReading({
               hidden={!currentPersonal || !pageCurrent}
               inert={!currentPersonal || !pageCurrent}
             >
+              {replyLink && createdId ? (
+                <div
+                  role="status"
+                  data-slot="thread-reply-receipt"
+                  className="flex flex-wrap items-center gap-2 text-sm"
+                >
+                  <a
+                    href={replyLink}
+                    className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
+                    onClick={(event) => {
+                      if (!isPageCallbackCurrent() || observation.snapshot() !== sessionRevision) {
+                        event.preventDefault();
+                        return;
+                      }
+                      if (!onNextPage || event.defaultPrevented || event.button !== 0 ||
+                        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+                      event.preventDefault();
+                      onNextPage(threadLocation(
+                        getLocale(), { id: thread.id, title: displayTitle }, undefined, createdId,
+                        undefined, placeReturn, pollReturn, subjectReturn,
+                      ));
+                    }}
+                  >
+                    {m.thread_reply_view_sent()}
+                  </a>
+                  <CopyDiscussionLink href={replyLink} copyOnly />
+                </div>
+              ) : null}
               <SlowModePortProvider port={publicationSlowMode}>
                 <ThreadReplyComposer
                   key={`${thread.id}:${composer.current.viewerId}`}
@@ -891,20 +937,23 @@ export function ThreadReading({
                     return result.ok ? { ok: true as const, value: result.post } : result;
                   }}
                   onSuccess={(post) => {
+                    if (currentWriteVisit.current !== writeVisit || post.threadId !== thread.id) return;
+                    if (currentPersonal && post.availability === 'available' && post.authorId === currentPersonal.viewerId)
+                      setReceipt({ visit: writeVisit, viewer: currentPersonal.viewerId, postId: post.id });
                     if (!isPageCallbackCurrent()) {
                       // A previous reply's refresh can replace the reader while this reply is in flight.
                       // Use a fresh read from the same visit instead of displaying a retired response body.
-                      if (currentWriteVisit.current !== writeVisit) return;
                       setReplyTarget((current) => (current === replyTarget ? { ...current, parentId: null } : current));
                       setReplyFollowUp(writeVisit);
                       return;
                     }
-                    setPosts((current) => ({
-                      ...current,
-                      posts: current.posts.some((item) => item.id === post.id)
-                        ? current.posts.map((item) => (item.id === post.id ? post : item))
-                        : [...current.posts, post],
-                    }));
+                    // Only a final, unfilled window can plausibly contain the newly appended reply.
+                    setPosts((current) => {
+                      if (current.posts.some((item) => item.id === post.id)) return current;
+                      if (current.next || (page.composed && current.posts.length > page.composed.query.limit))
+                        return current;
+                      return { ...current, posts: [...current.posts, post] };
+                    });
                     setReplyTarget((current) => ({ ...current, parentId: null }));
                     if (isPageCallbackCurrent()) void refreshPage().catch(() => {});
                   }}
