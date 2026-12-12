@@ -28,6 +28,7 @@ import {
   advanceOrderingReview,
   canIncludeOrderingDraft,
   concealOrderingCommands,
+  currentPosition,
   discardUnsentOrdering,
   includedOrderingChanges,
   markOrderingPresence,
@@ -57,11 +58,10 @@ type Correction = {
 };
 type OpeningFocus = { instance: number; active: () => boolean; cancel: () => void };
 
-type OpenDraft = Correction & {
-  instance: number;
-  returnFocus: HTMLElement;
-  confirmClose: boolean;
-};
+type OpenDraft = Correction & { instance: number } & (
+  | { confirmClose: true; returnFocus: HTMLElement }
+  | { confirmClose: false; sourceStream: string }
+);
 
 const actionClassName = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 const summaryClassName =
@@ -108,7 +108,7 @@ function WorkPartsPageLive({
   const nextDraftInstance = useRef(0);
   const focusAfterOpen = useRef<OpeningFocus | undefined>(undefined);
   useLayoutEffect(() => () => focusAfterOpen.current?.cancel(), []);
-  const focusAfterClose = useRef<HTMLElement | undefined>(undefined);
+  const focusAfterClose = useRef<OpenDraft | undefined>(undefined);
   const readFocus = useConsentFocus();
   const readSequence = useRef(0);
   const sliceStatus = useRef<HTMLParagraphElement>(null);
@@ -120,12 +120,6 @@ function WorkPartsPageLive({
   const running = useRef(false);
   const session = useRef<string | undefined>(undefined);
   const cursor = useRef<string | undefined>(undefined);
-  useLayoutEffect(() => {
-    const target = focusAfterClose.current;
-    if (!target) return;
-    focusAfterClose.current = undefined;
-    if (target.isConnected) target.focus();
-  }, [drafts]);
   const read = page ?? (query.data?.ok ? query.data : undefined);
   const error = failure ?? (!page && query.data && !query.data.ok ? query.data : undefined);
   const concealed = !!error || (!page && query.isError);
@@ -134,6 +128,24 @@ function WorkPartsPageLive({
   const sliceRevision = useRef(0);
   // Slice controls retire separately from independently opened corrections.
   const slice = useCatalogueLifetime(JSON.stringify([stream?.key, cursor.current, sliceRevision.current]), lifetime);
+  // Page changes can remount the source button. Only the same admitted assertion can replace it.
+  function correctionId(streamKey: string, key: string) {
+    return `${streamId}-correct-${streamKey}-${key}`;
+  }
+  function returnToSource(draft: OpenDraft) {
+    if (!lifetime.active() || concealed) return;
+    const status = sliceStatus.current;
+    const target = draft.confirmClose
+      ? draft.returnFocus
+      : status?.ownerDocument.getElementById(correctionId(draft.sourceStream, draft.key));
+    if (target?.isConnected && !target.closest('[hidden], [inert]')) target.focus();
+    else status?.focus();
+  }
+  useLayoutEffect(() => {
+    const closing = focusAfterClose.current;
+    focusAfterClose.current = undefined;
+    if (closing) returnToSource(closing);
+  }, [drafts]);
   const title = pickText(read?.public.subject.labels ?? {}, locale);
   async function load(key = stream?.key, next?: string, event?: MouseEvent<HTMLButtonElement>) {
     if (!slice.active()) return;
@@ -227,13 +239,16 @@ function WorkPartsPageLive({
     if (!slice.active()) return;
     const correction = partCorrection(row, selected);
     if (!correction) return;
-    const key = `${row.holder}:${row.statementId}`;
+    const key = orderingKey(row);
     const instance = drafts.find((draft) => draft.key === key)?.instance ?? ++nextDraftInstance.current;
     orientOpening(instance, returnFocus, keyboard);
     setDrafts((previous) =>
       previous.some((draft) => draft.key === key)
         ? [...previous]
-        : [...previous, { ...correction, key, session: read?.session, instance, returnFocus, confirmClose: false }],
+        : [
+            ...previous,
+            { ...correction, key, session: read?.session, instance, sourceStream: selected.key, confirmClose: false },
+          ],
     );
   }
   function add(returnFocus: HTMLElement, keyboard: boolean) {
@@ -271,7 +286,7 @@ function WorkPartsPageLive({
     setDrafts((previous) => {
       const closing = previous.find((draft) => draft.instance === instance);
       if (!closing) return previous;
-      focusAfterClose.current = closing.returnFocus;
+      focusAfterClose.current = closing;
       return previous.filter((draft) => draft.instance !== instance);
     });
   }
@@ -332,6 +347,51 @@ function WorkPartsPageLive({
       running.current = false;
       setBusy(false);
     }
+  }
+  function draftSource(draft: OpenDraft) {
+    if (draft.confirmClose || concealed) return null;
+    const row =
+      stream?.key === draft.sourceStream ? read?.rows.find((item) => orderingKey(item) === draft.key) : undefined;
+    if (!row || !stream) return <p className="text-sm text-muted-foreground">{m.work_parts_order_absent({}, o)}</p>;
+    const source = partCorrection(row, stream);
+    if (!source)
+      return (
+        <p className="text-sm text-muted-foreground">
+          {row.statement ? m.work_parts_order_disabled_holder({}, o) : m.work_parts_assertion_unavailable({}, o)}
+        </p>
+      );
+    const position = currentPosition(source.statement);
+    const missing = !source.statement.qualifiers.some((part) => part.property.id === 'schema:position');
+    return (
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <div className="min-w-0 flex-auto basis-56 wrap-anywhere">
+          <p className="font-medium" lang={row.summary?.label?.language}>
+            {row.summary
+              ? row.summary.label?.value || m.subject_value_unlabelled({}, o)
+              : m.work_parts_unresolved({}, o)}
+          </p>
+          {position ? (
+            <p className="text-sm text-muted-foreground">
+              {m.work_parts_order_current({}, o)}: <bdi>{position}</bdi>
+            </p>
+          ) : missing && stream.positionEditable ? (
+            <p className="text-sm text-muted-foreground">{m.work_parts_order_missing({}, o)}</p>
+          ) : null}
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          className={`${actionClassName} md:pointer-fine:min-h-8`}
+          aria-controls={correctionId(draft.sourceStream, draft.key)}
+          disabled={busy}
+          onClick={(event) => {
+            if (slice.active() && event.currentTarget.isConnected) returnToSource(draft);
+          }}
+        >
+          {m.rwworkpart_return({}, o)}
+        </Button>
+      </div>
+    );
   }
   const createdChild = child ? locateCreatedChild(read?.rows ?? [], child) : undefined;
   const locatedChild = screenSeriesId(child);
@@ -476,13 +536,18 @@ function WorkPartsPageLive({
                 {!read.rows.length && <p>{m.work_parts_empty({}, o)}</p>}
                 <ul className="divide-y divide-border">
                   {read.rows.map((row, index) => {
+                    const correction = partCorrection(row, stream);
+                    const key = orderingKey(row);
+                    const opened = drafts.find(
+                      (draft) => !draft.confirmClose && draft.sourceStream === stream.key && draft.key === key,
+                    );
                     const highlighted =
                       !!createdChild &&
                       createdChild.holder === row.holder &&
                       createdChild.statementId === row.statementId;
                     return (
                       <li
-                        key={`${row.holder}:${row.statementId}`}
+                        key={key}
                         data-slot="list-row"
                         data-created-child={highlighted ? '' : undefined}
                         aria-current={highlighted ? 'true' : undefined}
@@ -525,6 +590,11 @@ function WorkPartsPageLive({
                                   </p>
                                   <CandidateValue snak={row.statement} related={row.related} locale={locale} />
                                 </div>
+                                {correction &&
+                                  stream.positionEditable &&
+                                  !row.statement.qualifiers.some((part) => part.property.id === 'schema:position') && (
+                                    <p className="text-muted-foreground">{m.work_parts_order_missing({}, o)}</p>
+                                  )}
                                 {row.statement.qualifiers.map((snak, index) => (
                                   <div key={index}>
                                     <p
@@ -566,16 +636,26 @@ function WorkPartsPageLive({
                                     <p>{m.sources_no_citations({}, o)}</p>
                                   )}
                                 </section>
-                                {partCorrection(row, stream) && (
-                                  <Button
-                                    className={actionClassName}
-                                    variant="outline"
-                                    onClick={(event) => open(row, stream, event.currentTarget, event.detail === 0)}
-                                  >
-                                    {m.work_parts_correct({}, o)}
-                                  </Button>
+                                {correction && (
+                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                    <Button
+                                      id={correctionId(stream.key, key)}
+                                      aria-describedby={`${streamId}-part-${index}`}
+                                      aria-controls={opened ? `${streamId}-draft-${opened.instance}` : undefined}
+                                      className={`${actionClassName} scroll-mt-24`}
+                                      variant="outline"
+                                      onClick={(event) => open(row, stream, event.currentTarget, event.detail === 0)}
+                                    >
+                                      {m.work_parts_correct({}, o)}
+                                    </Button>
+                                    {opened && (
+                                      <span className="text-sm text-muted-foreground">
+                                        {m.rw_relations_draft({ number: String(opened.instance) }, o)}
+                                      </span>
+                                    )}
+                                  </div>
                                 )}
-                                {stream.positionEditable && partCorrection(row, stream) && (
+                                {stream.positionEditable && correction && (
                                   <WorkPartsOrderingSelect
                                     selected={selectedOrdering.has(orderingKey(row))}
                                     busy={busy}
@@ -732,6 +812,7 @@ function WorkPartsPageLive({
             className="scroll-mt-24 space-y-3 border-t border-border pt-6 focus-visible:outline-2 focus-visible:outline-ring"
           >
             <p className="text-sm font-semibold">{m.rw_relations_draft({ number: String(draft.instance) }, o)}</p>
+            {draftSource(draft)}
             <details className="text-sm">
               <NativeDisclosureSummary className={summaryClassName}>
                 {m.catalogue_technical_details({}, o)}

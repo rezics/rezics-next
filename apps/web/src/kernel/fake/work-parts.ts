@@ -32,6 +32,7 @@ export type WorkPartsScenario =
   | 'missing-assertion'
   | 'uncertain'
   | 'pending'
+  | 'repeated'
   | 'positions';
 export const workPartsId = '00000000-0000-4000-8000-000000000801';
 export const workPartId = '00000000-0000-4000-8000-000000000802';
@@ -96,6 +97,9 @@ export function workPartsFixture(initialScenario: WorkPartsScenario = 'current',
     ],
     rezics: { release: anchor.subject.release, revision: 1 },
   };
+  if (initialScenario === 'repeated') {
+    holder.subject.statements[property]!.push({ ...structuredClone(secondOriginal), qualifiers: [] });
+  }
   const secondHolder: SubjectRead = {
     ...structuredClone(anchor),
     subject: {
@@ -131,6 +135,15 @@ export function workPartsFixture(initialScenario: WorkPartsScenario = 'current',
   });
   function rows(second = false): PartRow[] {
     if (scenario === 'empty') return [];
+    if (scenario === 'repeated') {
+      return holder.subject.statements[property]!.map((statement) => ({
+        holder: workPartId,
+        statementId: statement.id,
+        statement,
+        summary: summary(workPartId, 'Volume Two'),
+        related: holder.related,
+      }));
+    }
     if (scenario === 'positions' && !second)
       return [
         {
