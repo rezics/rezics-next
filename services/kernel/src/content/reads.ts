@@ -57,7 +57,7 @@ import { prepareReadDecisions } from './access-port.ts';
 import { contentPostBenefitForPost, type ContentPostBenefit } from '../access/authenticated-benefit.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { withReadTransaction } from '../semantic/read.ts';
-import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
+import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { isErasedPlaceholder } from './model.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
@@ -3185,14 +3185,31 @@ export async function prepareDiscussionAnswerChange(
   };
 }
 
-/** The post locator and reply page sign the same viewer-scoped cursor. */
-export function threadPostsCursorBinding(threadId: string, actor: Actor): CursorBinding {
+// The timed profile expires anonymous cursors too. Raw boundaries may identify concealed posts.
+const threadPostsProfile = { profile: 'search' } as const;
+
+export function encodeThreadPostsCursor(
+  dependencies: Pick<ContentReadDependencies, 'tokens' | 'clock'>,
+  binding: ListCursorBinding,
+  epoch: number,
+  key: Key,
+) {
+  return encodeListCursor(
+    dependencies.tokens,
+    binding,
+    { epoch, after: [key.at, key.id] },
+    dependencies.clock(),
+    threadPostsProfile,
+  );
+}
+
+export function threadPostsCursorBinding(threadId: string, actor: Actor): ListCursorBinding {
   return {
-    operation: 'content.posts',
-    parameters: {
+    route: 'content.posts',
+    viewer: actor.kind === 'account' ? actor.accountId : null,
+    query: {
       threadId,
       postId: null,
-      viewer: actor.kind === 'account' ? actor.accountId : null,
       client: actor.kind === 'account' ? actor.clientId : null,
       authnEpoch: actor.kind === 'account' ? actor.authnEpoch : null,
     },
@@ -3489,7 +3506,7 @@ async function list(
   const binding = threadPostsCursorBinding(threadId, context.actor);
   let after: Key | null = null;
   if (cursor !== undefined) {
-    const decoded = decodeCursor(dependencies.tokens, binding, cursor, clock().getTime());
+    const decoded = await decodeListCursor(dependencies.tokens, binding, cursor, clock(), threadPostsProfile);
     if (
       !decoded.ok ||
       decoded.epoch !== root.anchor.epoch ||
@@ -3601,15 +3618,7 @@ async function list(
   const page: Page<PostEntry> = {
     entries: currentEntries,
     anchor,
-    nextCursor:
-      more && after
-        ? encodeCursor(
-            dependencies.tokens,
-            binding,
-            { epoch: anchor.epoch, after: [after.at, after.id] },
-            clock().getTime(),
-          )
-        : null,
+    nextCursor: more && after ? await encodeThreadPostsCursor(dependencies, binding, anchor.epoch, after) : null,
   };
   threadPostSelectionWitnesses.set(
     page,

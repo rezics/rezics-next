@@ -1,8 +1,8 @@
 import { routeOf } from '../route/route.ts';
-import { encodeCursor } from '../tokens/cursor.ts';
 import type { ReadContext } from './model.ts';
 import {
   ContentNotFoundError,
+  encodeThreadPostsCursor,
   readPost,
   snapshot,
   threadPostsCursorBinding,
@@ -42,12 +42,10 @@ export async function locateThreadPost(
     throw new ContentNotFoundError();
   const key = selected.value;
   const cursor = key
-    ? encodeCursor(
-        dependencies.tokens,
-        threadPostsCursorBinding(threadId, context.actor),
-        { epoch: final.anchor.epoch, after: [key.at!, key.id] },
-        dependencies.clock().getTime(),
-      )
+    ? await encodeThreadPostsCursor(dependencies, threadPostsCursorBinding(threadId, context.actor), final.anchor.epoch, {
+        at: key.at!,
+        id: key.id,
+      })
     : null;
   return { value: { cursor }, anchor: final.anchor };
 }
