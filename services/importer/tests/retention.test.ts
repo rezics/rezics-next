@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, statSync, symlinkSync, writeFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { BatchCommand } from '@rezics/definitions/bulk';
 import { runImportCli } from '../src/cli.ts';
 import { ImportSession } from '../src/runtime/import-session.ts';
 import { parseRetentionArgs } from '../src/ops/retention/retention-cli.ts';
@@ -11,6 +10,7 @@ import {
   type RetentionDeletePhase,
 } from '../src/ops/retention/retention.ts';
 import { RunStore, type SourceProjection } from '../src/runtime/run-store.ts';
+import { command, completeIgnored, finish, staged } from './support/run-captures.ts';
 
 const temporaryRoot = resolve(import.meta.dir, '../../../.temp');
 const source = 'wikidata';
@@ -19,63 +19,6 @@ const other = 'bangumi';
 function directory() {
   mkdirSync(temporaryRoot, { recursive: true });
   return mkdtempSync(join(temporaryRoot, 'retention-'));
-}
-
-function staged(recordSource: string, key: string, digest = 'a'.repeat(64)) {
-  return {
-    row: {
-      source: recordSource,
-      recordKey: key,
-      recordRevision: 'revision-1',
-      digest,
-      converter_revision: 'test@1',
-      state: 'present' as const,
-    },
-    projection: {
-      sourceKind: 'wikidata' as const,
-      normalizedRecord: { id: key, type: 'item', labels: {}, descriptions: {}, aliases: {}, claims: {} },
-    } satisfies SourceProjection,
-  };
-}
-
-function command(recordSource: string, recordKey: string, digest = 'a'.repeat(64)): BatchCommand {
-  return {
-    op: 'create',
-    key: `cmd-${recordKey}`,
-    source: {
-      source: recordSource,
-      external_id: recordKey,
-      record_revision: 'revision-1',
-      digest,
-      converter_revision: 'test@1',
-      field_group: 'facts',
-    },
-    subject: { type: 'item', labels: { en: 'Private request body sentinel' } },
-  };
-}
-
-function finish(store: RunStore<SourceProjection>, run: Exclude<ReturnType<RunStore['begin']>, 'busy'>) {
-  let result = store.finalize(run, 100);
-  while (result === 'more') result = store.finalize(run, 100);
-  return result;
-}
-
-function completeIgnored(
-  store: RunStore<SourceProjection>,
-  recordSource: string,
-  keys: readonly string[],
-  digest = 'a'.repeat(64),
-) {
-  const run = store.begin(recordSource);
-  if (run === 'busy') throw new Error('busy');
-  for (const key of keys) store.stage(run, staged(recordSource, key, digest));
-  expect(store.seal(run, { complete: true }).status).toBe('ready');
-  for (const key of keys) {
-    store.classify(run, key, { commands: [] });
-    store.acknowledgeNoEffects(run, key, { reason: 'no-owned-candidates' });
-  }
-  expect(finish(store, run)).toBe('complete');
-  return run;
 }
 
 function completePrepared(store: RunStore<SourceProjection>, recordSource: string, key: string) {
