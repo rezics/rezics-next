@@ -34,7 +34,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Browse a populated Books Zone, page through its catalogue and open the shared Book overview for a selected work.',
+          'Explore four classics and a fictional collection of interlinked serials. Rankings, chapter excerpts and reader reviews use synthetic data.',
       },
     },
   },
@@ -157,7 +157,7 @@ export const CataloguePageReturn: Story = {
   args: { path: 'works' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText('508 results');
+    await canvas.findByText('27 results');
     const pageLinks = () => within(canvas.getByRole('navigation', { name: 'Result pages' }));
     const results = () => within(canvas.getByRole('list', { name: 'Book results' }));
     const titles = () =>
@@ -168,23 +168,26 @@ export const CataloguePageReturn: Story = {
     const first = titles();
     await expect(first).toHaveLength(12);
     await expect(first).toContain('The Atlas of Quiet Harbours');
-    await expect(first).toContain('A Map Still Unfolding');
+    const sparse = results().getByRole('link', { name: 'A Map Still Unfolding' }).closest('li')!;
+    await expect(sparse.querySelector('[data-slot="cover"]')).toHaveAttribute('data-state', 'placeholder');
 
     await userEvent.click(pageLinks().getByRole('button', { name: 'Next page' }));
     await waitFor(() =>
       expect(pageLinks().getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page'),
     );
-    await expect(titles()).toHaveLength(12);
-    await expect(titles().filter((title) => first.includes(title))).toHaveLength(0);
+    const second = titles();
+    await expect(second).toHaveLength(12);
 
-    await userEvent.click(pageLinks().getByRole('button', { name: 'Page 43' }));
+    await userEvent.click(pageLinks().getByRole('button', { name: 'Page 3' }));
     await waitFor(() =>
-      expect(pageLinks().getByRole('button', { name: 'Page 43' })).toHaveAttribute('aria-current', 'page'),
+      expect(pageLinks().getByRole('button', { name: 'Page 3' })).toHaveAttribute('aria-current', 'page'),
     );
     await expect(pageLinks().queryByRole('button', { name: 'Next page' })).not.toBeInTheDocument();
     const last = titles();
-    await expect(last).toHaveLength(4);
-    const title = last[0]!;
+    await expect(last).toHaveLength(3);
+    await expect(new Set([...first, ...second, ...last]).size).toBe(27);
+    const title = 'The Salt Road: Guests of the House';
+    await expect(last.at(-1)).toBe(title);
     await userEvent.click(results().getByRole('link', { name: title }));
     await canvas.findByRole('heading', { name: title, level: 1 });
     await userEvent.click(canvas.getByRole('link', { name: 'Back to Books catalogue' }));
@@ -202,17 +205,24 @@ export const HomeTabCarousel: Story = {
     const canvas = within(canvasElement);
     const discovery = within(await canvas.findByRole('tablist', { name: 'Discover' }));
     const completed = within(canvas.getByRole('tablist', { name: 'Completed books' }));
-    const discoveryLabels = ['Trending', 'Popular', 'New', 'Updated'];
-    const completedLabels = ['Recently Completed', 'Top-Rated Completed', 'Popular Completed'];
-    expect(discovery.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(discoveryLabels);
-    expect(completed.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(completedLabels);
-
-    for (const [tabs, labels] of [
-      [discovery, discoveryLabels],
-      [completed, completedLabels],
+    const ferry = 'The Night Ferry of the Amber Coast';
+    const discoveryLeaders = {
+      Trending: 'The Atlas of Quiet Harbours',
+      Popular: ferry,
+      New: 'A Map Still Unfolding',
+      Updated: ferry,
+    };
+    const completedLeaders = {
+      'Recently Completed': 'The Broken Signal of the Amber Coast',
+      'Top-Rated Completed': 'A Garden for the Rain',
+      'Popular Completed': 'Night Trains to the Inland Sea',
+    };
+    for (const [tabs, leaders] of [
+      [discovery, discoveryLeaders],
+      [completed, completedLeaders],
     ] as const) {
-      const firstBooks = new Set<string>();
-      for (const label of labels) {
+      expect(tabs.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(Object.keys(leaders));
+      for (const [label, leader] of Object.entries(leaders)) {
         await userEvent.click(tabs.getByRole('tab', { name: label }));
         const panel = within(await canvas.findByRole('tabpanel', { name: label }));
         const grid = panel.getByRole('region', { name: label });
@@ -223,24 +233,31 @@ export const HomeTabCarousel: Story = {
         expect(grid.scrollHeight).toBeLessThanOrEqual(grid.clientHeight + 1);
         expect(grid.scrollWidth).toBeLessThanOrEqual(grid.clientWidth + 1);
         expect(panel.queryByRole('button', { name: 'Next books' })).not.toBeInTheDocument();
-        firstBooks.add(within(books[0]!).getByRole('link').textContent!);
+        expect(within(books[0]!).getByRole('link')).toHaveAccessibleName(leader);
+        if (tabs === completed) expect(within(grid).queryByRole('link', { name: ferry })).not.toBeInTheDocument();
       }
-      expect(firstBooks.size).toBeGreaterThan(1);
     }
     expect(discovery.getByRole('tab', { name: 'Updated' })).toHaveAttribute('aria-selected', 'true');
     const updates = within(canvas.getByRole('region', { name: 'Updated' }));
-    const title = updates.getAllByRole('link')[0]!.textContent!;
-    await userEvent.click(updates.getByRole('link', { name: title }));
-    await canvas.findByRole('heading', { name: title, level: 1 });
+    const bonus = updates.getByRole('link', { name: 'Night Trains to the Inland Sea' }).closest('li')!;
+    expect(bonus).toHaveTextContent('Ch. 8 · Dec 9');
+    await userEvent.click(updates.getByRole('link', { name: ferry }));
+    await canvas.findByRole('heading', { name: ferry, level: 1 });
     await userEvent.click(canvas.getByRole('link', { name: 'Back to Books home' }));
 
     const activity = within(await canvas.findByRole('tablist', { name: 'Serial fiction' }));
+    const serials = within(canvas.getByRole('tabpanel', { name: 'New Serials' }));
+    const serialPath = serials.getByRole<HTMLAnchorElement>('link', { name: ferry }).pathname;
+    expect(serials.getAllByRole('listitem')).toHaveLength(6);
     await userEvent.click(activity.getByRole('tab', { name: 'Latest Chapters' }));
     const chapters = within(await canvas.findByRole('tabpanel', { name: 'Latest Chapters' }));
-    await userEvent.click(chapters.getAllByRole('button', { name: /^Ch\./ })[0]!);
+    expect(chapters.getAllByRole('link', { name: ferry })).toHaveLength(2);
+    await userEvent.click(chapters.getByRole('button', { name: 'Ch. 3 · The last crossing' }));
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
-    expect(dialog.getByRole('heading')).toBeVisible();
-    expect(dialog.getByRole('link', { name: 'Book details' })).toBeVisible();
+    expect(dialog.getByRole('heading', { name: 'The last crossing' })).toBeVisible();
+    expect(dialog.getByText(`${ferry} · Chapter 3`)).toBeVisible();
+    expect(dialog.getByText(/^The ferryman left the chain slack/)).toBeVisible();
+    expect(dialog.getByRole<HTMLAnchorElement>('link', { name: 'Book details' }).pathname).toBe(serialPath);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(canvasElement.ownerDocument.querySelector('[role="dialog"]')).not.toBeInTheDocument());
     expect(canvas.getByRole('region', { name: 'Reader reviews' })).toBeVisible();
