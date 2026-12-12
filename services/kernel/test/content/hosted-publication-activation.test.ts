@@ -8,17 +8,12 @@ import {
   type HostedPublicationActivationDependencies,
 } from '../../src/content/hosted-publication-activation.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
-import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
+import { hostedChaptersFixture, hostedCommandContext as context } from './support/hosted-chapters-fixture.ts';
 
 setDefaultTimeout(360_000);
 const activationProgressEvent = 'com.rezics.content.hosted-catalogue.activation.changed.v1';
 const activationEvent = 'com.rezics.content.hosted-catalogue.publication.activated.v1';
 const activationEventTypes = [activationProgressEvent, activationEvent];
-const context = () => ({
-  idempotencyKey: crypto.randomUUID(),
-  deadline: Date.now() + 120_000,
-  requestId: crypto.randomUUID(),
-});
 
 async function activationEventCounts(f: Awaited<ReturnType<typeof hostedChaptersFixture>>, catalogueId: string) {
   const result = await f.native.pool.query<{ type: string; count: number }>(
@@ -82,13 +77,7 @@ test('expired sealed Books refuse fresh activation work, retain the old edition 
     );
     const expiry = new Date(Date.now() + 360_000);
     let at = new Date(expiry.getTime() - 1);
-    const deps: HostedPublicationActivationDependencies = {
-      pool: f.native.pool,
-      access: f.native.system.access,
-      tokens: f.native.system.tokenKeys,
-      routeKey: f.native.system.routeKey,
-      clock: () => at,
-    };
+    const deps: HostedPublicationActivationDependencies = { ...f.commandDependencies(), clock: () => at };
     async function prepare(expiresAt = expiry.toISOString()) {
       const stageId = f.newOccurrenceId();
       const stagePath = `${path}/publicationPreparations/${stageId}`;

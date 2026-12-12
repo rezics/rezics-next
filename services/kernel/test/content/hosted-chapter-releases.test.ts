@@ -1,10 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import {
-  InvalidHostedCursorError,
-  InvalidHostedStructureError,
-  type HostedDependencies,
-} from '../../src/content/hosted-chapters-model.ts';
+import { InvalidHostedCursorError, InvalidHostedStructureError } from '../../src/content/hosted-chapters-model.ts';
 import {
   listHostedChapterReleases,
   readHostedBookSerialStarts,
@@ -24,19 +20,10 @@ afterAll(async () => {
   await f?.close();
 });
 
-function dependencies(): HostedDependencies {
-  return {
-    pool: f.native.pool,
-    access: f.native.system.access,
-    tokens: f.native.system.tokenKeys,
-    clock: () => new Date(),
-  };
-}
-
 async function page(works: readonly HostedChapterStream[], options: Partial<HostedChapterReleaseQuery> = {}) {
   return (
     await listHostedChapterReleases(
-      dependencies(),
+      f.readDependencies(),
       {
         source: 'books',
         works,
@@ -49,7 +36,7 @@ async function page(works: readonly HostedChapterStream[], options: Partial<Host
 }
 
 async function start(work: HostedChapterStream) {
-  const results = await readHostedBookSerialStarts(dependencies(), [work], {
+  const results = await readHostedBookSerialStarts(f.readDependencies(), [work], {
     actor: { kind: 'anonymous' },
     deadline: Date.now() + 60_000,
   });

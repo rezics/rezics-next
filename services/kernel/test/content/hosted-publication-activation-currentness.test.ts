@@ -25,7 +25,7 @@ import type { HostedPostTarget, HostedPlacement } from '../../src/content/hosted
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import { seedGovernanceAuthority } from './support/disclosure-fixtures.ts';
-import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
+import { hostedChaptersFixture, hostedCommandContext as commandContext } from './support/hosted-chapters-fixture.ts';
 import { observeSql } from './support/sql-observer.ts';
 import type { ContentCredential } from './support/system.ts';
 
@@ -80,12 +80,6 @@ afterAll(async () => {
       }),
     );
   if (failures.length) throw new AggregateError(failures, 'Hosted currentness teardown failed');
-});
-
-const commandContext = (idempotencyKey = crypto.randomUUID()) => ({
-  idempotencyKey,
-  deadline: Date.now() + 120_000,
-  requestId: crypto.randomUUID(),
 });
 
 async function nativeRequest<T, Context extends { deadline: number }>(
@@ -179,11 +173,8 @@ async function activationEventCounts(catalogueId: string) {
 
 function dependencies(pool: Pool, disclosureBarrier?: HostedPublicationActivationDependencies['disclosureBarrier']) {
   return {
+    ...f.commandDependencies(),
     pool,
-    access: f.native.system.access,
-    tokens: f.native.system.tokenKeys,
-    routeKey: f.native.system.routeKey,
-    clock: () => new Date(),
     ...(disclosureBarrier ? { disclosureBarrier } : {}),
   } satisfies HostedPublicationActivationDependencies;
 }

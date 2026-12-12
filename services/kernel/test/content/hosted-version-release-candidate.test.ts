@@ -1,6 +1,4 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
-import type { PoolClient } from 'pg';
-import type { HostedDependencies } from '../../src/content/hosted-chapters-model.ts';
 import {
   advanceHostedPublicationStaging,
   appendHostedPublicationSelectionBatch,
@@ -34,30 +32,6 @@ afterAll(async () => {
   await f?.close();
 });
 
-async function transaction<T>(action: (client: PoolClient) => Promise<T>): Promise<T> {
-  const client = await f.native.pool.connect();
-  try {
-    await client.query('BEGIN');
-    const result = await action(client);
-    await client.query('COMMIT');
-    return result;
-  } catch (error) {
-    await client.query('ROLLBACK').catch(() => undefined);
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
-function dependencies(): HostedDependencies {
-  return {
-    pool: f.native.pool,
-    access: f.native.system.access,
-    tokens: f.native.system.tokenKeys,
-    clock: () => new Date(),
-  };
-}
-
 async function selectedReleaseId(): Promise<string | null> {
   const route = routeOf(f.catalogueId);
   const row = (
@@ -84,7 +58,7 @@ test('sparse sealed selection builds a private ordered candidate, replays interr
     200,
   );
   const locator = { catalogueId: f.catalogueId, stageId: f.newOccurrenceId() };
-  await transaction((client) =>
+  await f.transaction((client) =>
     beginHostedPublicationStaging(client, f.native.author.actor, {
       ...locator,
       expectedHeadRevisionId: secondAppend.revisionId,
@@ -94,26 +68,26 @@ test('sparse sealed selection builds a private ordered candidate, replays interr
     }),
   );
   const selection = [...placements.map((placement) => placement.occurrenceId), selectedId];
-  await transaction((client) =>
+  await f.transaction((client) =>
     appendHostedPublicationSelectionBatch(client, f.native.author.actor, {
       ...locator,
       batchId: f.newOccurrenceId(),
       occurrenceIds: selection.slice(0, 512),
     }),
   );
-  await transaction((client) =>
+  await f.transaction((client) =>
     appendHostedPublicationSelectionBatch(client, f.native.author.actor, {
       ...locator,
       batchId: f.newOccurrenceId(),
       occurrenceIds: selection.slice(512),
     }),
   );
-  let stage = await transaction((client) => freezeHostedPublicationSelection(client, f.native.author.actor, locator));
+  let stage = await f.transaction((client) => freezeHostedPublicationSelection(client, f.native.author.actor, locator));
   while (stage.state !== 'ready') {
     stage = (
-      await transaction((client) =>
+      await f.transaction((client) =>
         advanceHostedPublicationStaging(
-          dependencies(),
+          f.readDependencies(),
           client,
           f.native.author.actor,
           locator,
@@ -125,9 +99,9 @@ test('sparse sealed selection builds a private ordered candidate, replays interr
   }
   expect(stage).toMatchObject({ candidateCount: '513', settledInputCount: '513', closureMissingCount: '0' });
   const sourceSeal = (
-    await transaction((client) => sealHostedPublicationStaging(client, f.native.author.actor, locator))
+    await f.transaction((client) => sealHostedPublicationStaging(client, f.native.author.actor, locator))
   ).seal;
-  const begun = await transaction((client) =>
+  const begun = await f.transaction((client) =>
     beginHostedVersionReleaseCandidate(client, f.native.author.actor, sourceSeal),
   );
   expect(begun).toMatchObject({
@@ -137,15 +111,15 @@ test('sparse sealed selection builds a private ordered candidate, replays interr
   });
 
   await expect(
-    transaction(async (client) => {
+    f.transaction(async (client) => {
       await applyHostedVersionReleaseCandidatePage(client, f.native.author.actor, sourceSeal, null);
       throw new Error('simulated worker crash before commit');
     }),
   ).rejects.toThrow('simulated worker crash');
-  const firstPage = await transaction((client) =>
+  const firstPage = await f.transaction((client) =>
     applyHostedVersionReleaseCandidatePage(client, f.native.author.actor, sourceSeal, null),
   );
-  const replay = await transaction((client) =>
+  const replay = await f.transaction((client) =>
     applyHostedVersionReleaseCandidatePage(client, f.native.author.actor, sourceSeal, null),
   );
   expect(firstPage).toMatchObject({ replayed: false, processed: 20, checkpoint: { placementCount: '20' } });
@@ -154,7 +128,7 @@ test('sparse sealed selection builds a private ordered candidate, replays interr
 
   let progress = firstPage;
   while (!progress.checkpoint.coverageComplete) {
-    progress = await transaction((client) =>
+    progress = await f.transaction((client) =>
       applyHostedVersionReleaseCandidatePage(
         client,
         f.native.author.actor,
@@ -173,7 +147,7 @@ test('sparse sealed selection builds a private ordered candidate, replays interr
   });
   expect(progress.snapshot).toMatchObject({ placementCount: 513n, chapterCount: 497n });
 
-  const lastSelectedRoot = await transaction(async (client) => {
+  const lastSelectedRoot = await f.transaction(async (client) => {
     const root = await readHostedVersionSiblingRoot(client, progress.snapshot, null);
     const write = createHostedVersionWrite<HostedVersionReleaseCandidateValue>(client, progress.snapshot);
     return root?.rootNodeId === null || root === null
@@ -181,7 +155,7 @@ test('sparse sealed selection builds a private ordered candidate, replays interr
       : selectVersionedOutlineSequenceNode(hostedVersionSequence(write, 'sibling'), root.rootNodeId, 497n);
   });
   expect(lastSelectedRoot?.id).toBe(selectedId);
-  const selectedOccurrence = await transaction((client) =>
+  const selectedOccurrence = await f.transaction((client) =>
     readHostedVersionOccurrence<HostedVersionReleaseCandidateValue>(client, progress.snapshot, selectedId),
   );
   expect(selectedOccurrence).toMatchObject({
@@ -190,7 +164,7 @@ test('sparse sealed selection builds a private ordered candidate, replays interr
     value: { kind: 'chapter', title: 'Selected source row', target },
   });
 
-  const candidate = await transaction((client) =>
+  const candidate = await f.transaction((client) =>
     sealHostedVersionReleaseCandidate(client, f.native.author.actor, sourceSeal),
   );
   expect(candidate).toMatchObject({
@@ -220,7 +194,7 @@ test('sparse sealed selection builds a private ordered candidate, replays interr
     200,
   );
   await expect(
-    transaction((client) => applyHostedVersionReleaseCandidatePage(client, f.native.author.actor, sourceSeal, null)),
+    f.transaction((client) => applyHostedVersionReleaseCandidatePage(client, f.native.author.actor, sourceSeal, null)),
   ).rejects.toMatchObject({ code: 'stale-source' });
   expect(await selectedReleaseId()).toBe(published.revisionId);
 });

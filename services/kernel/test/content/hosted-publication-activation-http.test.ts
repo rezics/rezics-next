@@ -363,12 +363,7 @@ test('direct and point publication require a published original opening and pres
   const releases = async () =>
     (
       await listHostedChapterReleases(
-        {
-          pool: f.native.pool,
-          access: f.native.system.access,
-          tokens: f.native.system.tokenKeys,
-          clock: () => new Date(),
-        },
+        f.readDependencies(),
         {
           source: 'books',
           order: 'latestChapters',
@@ -446,12 +441,7 @@ test('original evidence rejects a missing revision, wrong Book, stale licence an
   const opening = await book.visibility('published');
   const other = await original();
   const foreign = await other.create('Other Book');
-  const deps = {
-    pool: f.native.pool,
-    access: f.native.system.access,
-    tokens: f.native.system.tokenKeys,
-    clock: () => new Date(),
-  };
+  const deps = f.readDependencies();
   const observe = (target: HostedDocumentTarget, expectedLicence = 'MIT') =>
     observeHostedPublicationActivationTarget(
       deps,

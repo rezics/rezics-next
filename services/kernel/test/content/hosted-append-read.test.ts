@@ -24,13 +24,7 @@ test('pinned mixed drafts retain raw slots, exact links, authority and bounded s
   const observer = observeSql(f.native.pool);
   try {
     let now = Date.now();
-    const deps: HostedCommandDependencies = {
-      pool: f.native.pool,
-      access: f.native.system.access,
-      tokens: f.native.system.tokenKeys,
-      routeKey: f.native.system.routeKey,
-      clock: () => new Date(now),
-    };
+    const deps: HostedCommandDependencies = { ...f.commandDependencies(), clock: () => new Date(now) };
     const context = { actor: f.native.author.actor, deadline: Date.now() + 120_000 };
     const source = await f.native.thread(),
       concealed = await f.native.thread();
