@@ -17,7 +17,6 @@ import { CollectionReadActions, CollectionReadMembers, CollectionReadingTools } 
 import { CollectionMembersStatus } from './collection-members-status';
 import { copyCollectionMemberReference } from './collection-member-details';
 import { collectionViewerProjection } from './collection-viewer/model';
-import { CollectionPresentationSummary } from './showcase-collection/presentation';
 import { CollectionHeader } from './collection-header';
 import {
   isOrdinarySavedQuery,
@@ -345,6 +344,7 @@ function DynamicCollectionPageLifetime({
         <CollectionHeader
           collection={current}
           description={current.description}
+          kindLabel={m.collection_presentation_dynamic()}
           {...(current.curator ? { curator: current.curator } : {})}
           headingRef={resultsHeading}
           actions={
@@ -375,6 +375,7 @@ function DynamicCollectionPageLifetime({
             revision={current.revision}
             title={current.title}
             description={current.description}
+          kindLabel={m.collection_presentation_dynamic()}
             visibility={current.visibility}
             readCurrent={readCurrent}
             onRead={(next) => {
@@ -386,7 +387,6 @@ function DynamicCollectionPageLifetime({
           />
         ) : null}
         {copyFailure ? <p role="alert">{m.error_message()}</p> : null}
-        {saved ? null : <p className="text-sm text-muted-foreground">{m.library_collection_builtin_rule()}</p>}
         <p ref={resultNotice} tabIndex={-1} role="status" aria-live="polite" className="outline-offset-4 empty:sr-only">
           {retrying
             ? m.library_dynamic_retry_pending()
@@ -577,14 +577,9 @@ function DynamicCollectionPageLifetime({
             ) : null
           }
           details={
-            <div className="space-y-3">
-              {' '}
-              <CollectionPresentationSummary
-                dynamic
-                kind={current.presentationKindSource === 'owner' ? current.presentationKind : null}
-              />
-              <p className="text-sm text-muted-foreground">{m.library_collection_social_unavailable()}</p>
-            </div>
+            <p className="text-sm text-muted-foreground">
+              {saved ? m.collection_presentation_dynamic_help() : m.library_collection_builtin_rule()}
+            </p>
           }
         />
       </article>

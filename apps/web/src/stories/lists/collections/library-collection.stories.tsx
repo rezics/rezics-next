@@ -136,7 +136,6 @@ async function compactCollectionReady(context: { canvasElement: HTMLElement }) {
   await bookRowFactsReady(context);
   await expect(canvas.queryByRole('button', { name: m.reaction_like() })).toBeNull();
   await expect(canvas.queryByRole('button', { name: m.library_subject_save() })).toBeNull();
-  await expect(canvas.queryByText(m.library_collection_social_unavailable())).toBeNull();
   await expect(canvas.queryByText(m.library_collection_kind_pending())).toBeNull();
   await expect(canvas.queryByRole('button', { name: new RegExp(m.library_nav_selector()) })).toBeNull();
   const hero = context.canvasElement.querySelector<HTMLElement>('[data-slot="collection-hero"]');

@@ -10,13 +10,10 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { CollectionListPresentations } from './collection-presentation';
 import type { CollectionMember } from './reads';
-import { displayRating } from '../features/pages/subject-ratings';
-import { pageText } from '../features/pages/shared';
-import { libraryTitleValue } from './title';
+import { displayRating } from '../ratings/question-contract';
+import { PersonalRating, readerStateText } from '../shell/reader-facts';
 import {
   collectionViewerFactForMember,
-  collectionViewerActionsState,
-  collectionViewerHasPersonalAction,
   collectionViewerVoteCurrent,
   type CollectionViewerMember,
   type CollectionViewerProjection,
@@ -58,29 +55,22 @@ export function CollectionMemberDetails({
   if (!member.subject) return null;
   const locale = getLocale();
   const facts = collectionComparisonFacts(member, listPresentations, comparisonDefinitions, locale);
-  const state =
-    member.facts === undefined
-      ? 'unknown'
-      : facts.length
-        ? 'supplied'
-        : Object.values(member.facts).some((values) => values.length)
-          ? 'unavailable'
-          : 'empty';
+  if (!member.subject.typeLabel && !facts.length) return null;
   return (
     <>
       {member.subject.typeLabel ? (
         <p className="min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]">{member.subject.typeLabel}</p>
       ) : null}
-      <div
-        data-slot="member-list-row-facts"
-        data-context-state={state}
-        className="min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]"
-      >
-        {facts.length ? (
+      {facts.length ? (
+        <div
+          data-slot="member-list-row-facts"
+          data-context-state="supplied"
+          className="min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]"
+        >
           <dl className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 [overflow-wrap:anywhere]">
             {facts.map((fact, index) => (
               <div key={`${fact.property}:${index}`} data-property={fact.property} className="min-w-0 max-w-full">
-                <dt lang={fact.label.lang ?? undefined} className="text-xs">
+                <dt lang={fact.label.lang ?? undefined} className={fact.label.text ? 'text-xs' : 'sr-only'}>
                   {fact.label.text || m.search_constraint_identity_property_unavailable()}
                 </dt>
                 <dd lang={fact.lang} className="flex min-w-0 max-w-full flex-wrap items-start gap-x-2">
@@ -105,111 +95,47 @@ export function CollectionMemberDetails({
               </div>
             ))}
           </dl>
-        ) : (
-          <p>
-            {state === 'unknown'
-              ? m.catalogue_context_unknown()
-              : state === 'unavailable'
-                ? m.catalogue_context_unavailable()
-                : m.catalogue_context_absent()}
-          </p>
-        )}
-        {facts.length && comparisonDefinitions === undefined ? <p>{m.catalogue_context_unavailable()}</p> : null}
-      </div>
+        </div>
+      ) : null}
     </>
   );
 }
 
-function stateText(state: string, locale: string): string {
-  switch (state) {
-    case 'planned':
-      return m.library_state_planned({}, { locale: locale as never });
-    case 'in_progress':
-      return m.library_state_in_progress({}, { locale: locale as never });
-    case 'completed':
-      return m.library_state_completed({}, { locale: locale as never });
-    case 'paused':
-      return m.library_state_paused({}, { locale: locale as never });
-    case 'dropped':
-      return m.library_state_dropped({}, { locale: locale as never });
-    default:
-      return m.library_other({}, { locale: locale as never });
-  }
-}
-
-/** Personal Entry and score facts stay visually distinct from the curator note and public subject facts. */
+/** Stored personal facts apply only to this reader and occurrence. They do not grant writes. */
 export function CollectionMemberViewerDetails({
   member,
   projection,
-  actionHref,
+  liked = false,
 }: {
   member: CollectionViewerMember;
   projection: CollectionViewerProjection;
-  actionHref?: string;
+  liked?: boolean;
 }) {
-  if (!member.subject || (projection.state === 'withheld' && !actionHref)) return null;
-  const locale = getLocale();
+  if (projection.state !== 'current') return null;
   const row = collectionViewerFactForMember(projection, member);
-  const title = pageText(libraryTitleValue(member.subject.label), locale).text;
-  const question = projection.state === 'current' ? projection.question : null;
-  const currentVote = row && question && collectionViewerVoteCurrent(row, question);
-  const hasCurrentRow = projection.state === 'current' && row !== undefined;
+  if (!row) return null;
+  const locale = getLocale();
+  const state = row.entry.state === 'present' ? readerStateText(row.entry.entryState ?? '', locale) : null;
+  const { question } = projection;
+  const score =
+    row.vote.state === 'present' && question && collectionViewerVoteCurrent(row, question)
+      ? displayRating(row.vote.units, question.scale)
+      : null;
+  if (!state && score === null) return null;
   return (
     <section
       aria-label={m.collection_viewer_heading()}
       data-slot="collection-viewer-facts"
-      data-viewer-state={hasCurrentRow ? 'current' : 'unavailable'}
-      className="min-w-0 space-y-1 border-t pt-2 text-sm [overflow-wrap:anywhere]"
+      data-viewer-state="current"
+      className="min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]"
     >
-      <p className="font-medium">{m.collection_viewer_heading()}</p>
-      {projection.state === 'unavailable' ? (
-        <p className="text-muted-foreground">{m.collection_viewer_unavailable()}</p>
-      ) : projection.state === 'current' ? (
-        <>
-          {!row || row.entry.state === 'unavailable' ? (
-            <p className="text-muted-foreground">{m.collection_viewer_entry_unavailable()}</p>
-          ) : row.entry.state === 'absent' ? (
-            <p className="text-muted-foreground">{m.discovery_not_in_library()}</p>
-          ) : (
-            <p className="text-muted-foreground">
-              {m.library_entry_state_label({
-                title,
-                state: stateText(row.entry.entryState ?? '', locale),
-              })}
-            </p>
-          )}
-          {!currentVote ? (
-            <p className="text-muted-foreground">{m.collection_viewer_score_unavailable()}</p>
-          ) : row!.vote.state === 'present' ? (
-            <p className="text-muted-foreground" title={question!.meaning}>
-              <span className="sr-only">{question!.meaning}: </span>
-              {m.subject_ratings_yours({
-                score: new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
-                  displayRating(row!.vote.units, question!.scale),
-                ),
-              })}
-            </p>
-          ) : (
-            <p className="text-muted-foreground" title={question!.meaning}>
-              <span className="sr-only">{question!.meaning}: </span>
-              {m.subject_rating_control_unrated()}
-            </p>
-          )}
-        </>
-      ) : null}
-      {projection.state === 'current' ? (
-        <p className="text-muted-foreground" data-viewer-actions={collectionViewerActionsState(row)}>
-          {collectionViewerActionsState(row) === 'unavailable'
-            ? m.collection_viewer_actions_unavailable()
-            : !collectionViewerHasPersonalAction(row, question)
-              ? m.collection_viewer_no_actions()
-              : null}
-        </p>
-      ) : null}
-      {actionHref && projection.state === 'current' && collectionViewerHasPersonalAction(row, question) ? (
-        <a href={actionHref} className={`shrink-0 ${wrappingLink}`}>
-          {m.collection_viewer_action()}
-        </a>
+      {state}
+      {state && score !== null ? ' · ' : null}
+      {score !== null && question ? (
+        <span data-liked-own-score={liked ? '' : undefined} title={question.meaning}>
+          <span className="sr-only">{question.meaning}: </span>
+          <PersonalRating score={score} locale={locale} />
+        </span>
       ) : null}
     </section>
   );

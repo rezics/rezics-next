@@ -3,7 +3,6 @@ import { CollectionApplicationFilter, SubjectApplicationsEditor } from './collec
 import { cn } from '@rezics/ui/utils';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { CollectionReadingToolbar } from './collection-reading-toolbar';
-import { CollectionPresentationSummary } from './showcase-collection/presentation';
 import { CollectionEditReview } from './showcase-collection/edit-review';
 import { CollectionFilteredActions } from './collection-filtered-actions';
 import { collectionTextIssue } from './collection-text-input';
@@ -95,13 +94,7 @@ import { CollectionFilterFeedback, CollectionFilters } from './collection-filter
 import { collectionPageAddress, reorderCollectionMembers } from './collection-presentation';
 import { FollowTargetControl } from './follow-target-control';
 import { CollectionExport } from './collection-export';
-import {
-  collectionMemberReturnAddress,
-  collectionViewerActionHref,
-  collectionViewerFactForMember,
-  collectionViewerHasPersonalAction,
-  collectionViewerProjection,
-} from './collection-viewer/model';
+import { collectionViewerProjection } from './collection-viewer/model';
 import {
   BulkOccurrenceRemoveJourney,
   bulkOccurrenceRemoveRestoreAvailable,
@@ -1636,6 +1629,11 @@ function CollectionPageLifetime({
                 page.curator?.handle ? `/${getLocale()}/@${encodeURIComponent(page.curator.handle)}` : undefined
               }
               memberCount={page.memberCount}
+              kindLabel={
+                page.presentationKindSource === 'owner'
+                  ? page.presentationTypes?.find((type) => type.id === page.presentationKind)?.label
+                  : undefined
+              }
               visibility={visibleVisibility}
               updatedAt={page.updatedAt}
               attribution={
@@ -2245,19 +2243,6 @@ function CollectionPageLifetime({
                   admitInitialReturn={admitInitialComparisonReturn}
                   onReferenceNavigate={() => setSelectedIds(new Set())}
                   viewerProjection={viewerProjection}
-                  viewerActionHref={(member: CollectionReadMember) => {
-                    const row = collectionViewerFactForMember(viewerProjection, member);
-                    if (
-                      viewerProjection.state !== 'current' ||
-                      !member.subject ||
-                      !member.subjectId ||
-                      !collectionViewerHasPersonalAction(row, viewerProjection.question)
-                    )
-                      return undefined;
-                    const title = pageText(libraryTitleValue(member.subject.label), getLocale()).text;
-                    const subject = subjectHref({ id: member.subjectId, label: title }, getLocale()).href;
-                    return collectionViewerActionHref(subject, collectionMemberReturnAddress(currentHref, member.id));
-                  }}
                   presentationKind={page.presentationKind}
                   typeRatios={page.typeRatios}
                   listPresentations={page.listPresentations}
@@ -2636,13 +2621,6 @@ function CollectionPageLifetime({
                   isRemovalCurrent={() => isCurrent()}
                 />
               </>
-            }
-            details={
-              <CollectionPresentationSummary
-                layout={layout}
-                kind={page.presentationKindSource === 'owner' ? page.presentationKind : null}
-                types={page.presentationTypes}
-              />
             }
           />
         ) : null}
