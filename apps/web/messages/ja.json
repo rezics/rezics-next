@@ -12105,6 +12105,7 @@
   "rwclaimvisit_denied": "現在、この Realm の所有権を申請できません。Realm の状態を更新して、アクセス権を再確認してください。",
   "rwclaimvisit_lookup": "現在の申請状況を確認できませんでした。Realm の状態を更新して、もう一度確認してください。",
   "rwclaimvisit_reference_help": "お問い合わせの際は、申請の参照番号と申請日をお知らせください。受付票のリンクは共有しないでください。",
+  "rwcreditorigin_return": "このクレジットに戻る",
   "rwcriteria_active_questions": "有効な質問",
   "rwcriteria_back_to_definition": "定義に戻る",
   "rwdraftfind_clear": "下書きの検索をクリア",

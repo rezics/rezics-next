@@ -12105,6 +12105,7 @@
   "rwclaimvisit_denied": "Du kannst derzeit keinen Antrag auf Übernahme dieses Realms stellen. Aktualisiere den Realm-Status, um deinen Zugriff erneut zu prüfen.",
   "rwclaimvisit_lookup": "Der aktuelle Antragsstatus konnte nicht bestätigt werden. Aktualisiere den Realm-Status, um ihn erneut zu prüfen.",
   "rwclaimvisit_reference_help": "Wenn du Hilfe brauchst, gib die Anfragereferenz und das Einreichungsdatum an. Behalte den Link zur Bestätigung für dich.",
+  "rwcreditorigin_return": "Zurück zu dieser Mitwirkung",
   "rwcriteria_active_questions": "Aktive Fragen",
   "rwcriteria_back_to_definition": "Zurück zur Definition",
   "rwdraftfind_clear": "Entwurfssuche löschen",

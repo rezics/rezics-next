@@ -12105,6 +12105,7 @@
   "rwclaimvisit_denied": "Vous ne pouvez pas demander la propriété de ce Realm pour le moment. Actualisez l’état du Realm pour vérifier de nouveau vos droits.",
   "rwclaimvisit_lookup": "Impossible de confirmer l’état actuel de la demande. Actualisez l’état du Realm pour réessayer.",
   "rwclaimvisit_reference_help": "Si vous avez besoin d’aide, indiquez la référence de la demande et sa date d’envoi. Gardez le lien du reçu privé.",
+  "rwcreditorigin_return": "Revenir à ce crédit",
   "rwcriteria_active_questions": "Questions actives",
   "rwcriteria_back_to_definition": "Revenir à la définition",
   "rwdraftfind_clear": "Effacer la recherche de brouillons",

@@ -25,7 +25,7 @@ export function CreditInspectionAction({
     <>
       <Button
         variant="outline"
-        className="mt-2 h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]"
+        className="mt-2 h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere] max-md:min-h-11"
         data-credit-statement={statement}
         onClick={(event) => onOpen(event.currentTarget)}
       >
@@ -65,20 +65,32 @@ export function CreditVisitReturn({
     if (consumed.current || !root.current) return;
     const url = new URL(window.location.href);
     const locator = creditReturn(url.hash);
-    if (!locator || url.pathname.split('/')[3] !== visit.person || url.searchParams.get('node') !== visit.node) return;
+    const path = url.pathname.split('/');
+    if (
+      !locator ||
+      path.length !== 6 ||
+      path[1] !== locale ||
+      path[2] !== 'subjects' ||
+      path[3] !== visit.person ||
+      path[5] !== 'works' ||
+      url.searchParams.get('node') !== visit.node
+    )
+      return;
     consumed.current = true;
     const selectedCursor = visit.stream.kind === 'links' ? visit.stream.cursor : undefined;
-    const item = items.find((item) => item.credit && creditReturnMatches(locator, visit, item.credit));
+    const matches = items.filter((item) => item.credit && creditReturnMatches(locator, visit, item.credit));
+    const item = matches.length === 1 ? matches[0] : undefined;
     const exact =
       item &&
       !item.gated &&
       (url.searchParams.get('cursor') ?? undefined) === selectedCursor &&
       (url.searchParams.get('realm') ?? undefined) === visit.realm;
-    const trigger = exact
-      ? [...root.current.querySelectorAll<HTMLButtonElement>('button[data-credit-statement]')].find(
+    const triggers = exact
+      ? [...root.current.querySelectorAll<HTMLButtonElement>('button[data-credit-statement]')].filter(
           (button) => button.dataset.creditStatement === item.statement,
         )
-      : undefined;
+      : [];
+    const trigger = triggers.length === 1 ? triggers[0] : undefined;
     const active = document.activeElement;
     const mayFocus = !active || active === document.body || root.current.contains(active);
     if (trigger && item) {
@@ -88,7 +100,7 @@ export function CreditVisitReturn({
       setUnavailable(true);
       if (mayFocus) root.current.focus();
     }
-  }, [visit, items, root, open]);
+  }, [visit, items, root, open, locale]);
   useEffect(() => {
     if (!retired || !root.current) return;
     const active = document.activeElement;

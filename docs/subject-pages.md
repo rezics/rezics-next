@@ -2209,6 +2209,12 @@ Missing field labels have an unavailable label; identifiers live only in explici
 values, an empty disclosed citation list, refused correction and unavailable correction remain distinct.
 Return metadata preserves the native caller's link decision for an unlabelled work; it never substitutes a new anchor.
 
+The disclosed Person link in the original assertion lands at the biography. **Return to this credit** appears
+beside **Credits across works** only for an admitted Works address for this Person, locale, Context and Realm with
+a named window and a complete assertion locator. It preserves the address, including its cursor and any admitted
+public return. The general credits link remains local. A fresh window must identify one disclosed assertion and
+one surviving inspection control. Equal names, list order and work titles never select a credit.
+
 Person credit return carries one bounded assertion locator and reopens only an exact current holder, property, assertion, revision, release, slot and Definition pin. Return rereads the public window. Whole-association concealment gates inspection, links, labels and evidence together. Public reading and return intent grant no mutation; current native advice and the existing exact editor own correction. Current selection, replacement, disclosure and keyboard entry stay pinned by `person-credit-visit`; no extra stories.
 
 ### Person credit visit Cost
@@ -2226,7 +2232,8 @@ Each destination retains one address, no body, label, source snapshot, draft or 
 existing 8192-character envelope, the local locator is at most 4096 characters, and the existing validated complete
 return address is capped at 32768 ASCII URL characters/UTF-8 bytes.
 Encoding that address once in a destination’s `via` costs at most 98304 ASCII bytes plus the destination path/query;
-the existing parser permits only one nested hop. Only one assertion locator is retained, with zero history addresses. Explicit return repeats the ordinary current-page
+the existing parser permits only one nested hop. The credit handoff keeps its assertion locator and at most one
+admitted public origin. An oversized or deeper chain drops the extra origin before the locator. Explicit return repeats the ordinary current-page
 reader once; opening revision metadata adds one exact revision request, and correction uses one existing exact slot-page
 read. Sources and destination pages retain their own current reader costs. No engine query, native index, polling or
 new growth-sensitive producer is introduced.

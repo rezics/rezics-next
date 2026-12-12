@@ -12105,6 +12105,7 @@
   "rwclaimvisit_denied": "你目前無法申請此 Realm 的所有權。請重新整理 Realm 狀態，再次確認存取權限。",
   "rwclaimvisit_lookup": "無法確認目前的申請狀態。請重新整理 Realm 狀態後再查看。",
   "rwclaimvisit_reference_help": "如需協助，請提供申請編號和提交日期。請勿分享回執連結。",
+  "rwcreditorigin_return": "返回這筆署名",
   "rwcriteria_active_questions": "使用中的問題",
   "rwcriteria_back_to_definition": "返回問題定義",
   "rwdraftfind_clear": "清除草稿搜尋",
