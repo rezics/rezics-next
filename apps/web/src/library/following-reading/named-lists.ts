@@ -70,4 +70,5 @@ export type NamedOperation = v.InferOutput<typeof listRequest>['operation'];
 export type NamedInventory = v.InferOutput<typeof inventory>;
 export type NamedResult =
   | { kind: 'ready'; value: NamedInventory }
-  | { kind: 'confirmed' | 'denied' | 'unavailable' | 'conflict' | 'uncertain' };
+  | { kind: 'unavailable'; withdrawn?: number[] }
+  | { kind: 'confirmed' | 'denied' | 'conflict' | 'uncertain' };

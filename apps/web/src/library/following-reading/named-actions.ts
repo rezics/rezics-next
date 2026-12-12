@@ -20,8 +20,9 @@ export const accessNamedLists = createServerFn({ method: 'POST' })
       return { kind: 'denied' };
     const credential = viewerCredential(request);
     if (!credential || sessionSubject(request) !== reader) return { kind: 'denied' };
-    const { readAdmitted } = await import('../../kernel/exposure');
-    const allowed = await readAdmitted(credential);
+    const { readAdmittedResult } = await import('../../kernel/exposure');
+    const { state, admitted: allowed } = await readAdmittedResult(credential);
+    if (state === 'unavailable') return { kind: 'unavailable' };
     if (!operationIsAdmitted('follow.list', allowed) || !operationIsAdmitted('follow.get', allowed))
       return { kind: 'denied' };
     const client = kernelClient(locale, credential);
@@ -35,8 +36,10 @@ export const accessNamedLists = createServerFn({ method: 'POST' })
         const { key, ...body } = operation.intent;
         // A removed or unfollowed source must never prevent deletion of a private list.
         if (body.list) {
-          const current = await Promise.all(body.list.realmIds.map(followed));
-          if (current.some((source) => !source)) return { kind: 'unavailable' };
+          const current = await Promise.all(body.list.realmIds.map((id) => followed(id).catch(() => null)));
+          // Return only positions within the reader's own submitted selection, never a withheld identity.
+          const withdrawn = current.flatMap((source, index) => (source ? [] : [index]));
+          if (withdrawn.length) return { kind: 'unavailable', withdrawn };
         } else if (!body.expectedVersion) return { kind: 'unavailable' };
         request.signal.throwIfAborted();
         submitted = true;
@@ -47,12 +50,14 @@ export const accessNamedLists = createServerFn({ method: 'POST' })
         if (result.status === 204 && !result.error) return { kind: 'confirmed' };
         if (result.status === 409) return { kind: 'conflict' };
         if ([401, 403].includes(result.status)) return { kind: 'denied' };
+        if (result.status === 404 && body.list)
+          return { kind: 'unavailable', withdrawn: body.list.realmIds.map((_, index) => index) };
         return { kind: result.status >= 400 && result.status < 500 ? 'unavailable' : 'uncertain' };
       }
 
       const query = operation.kind === 'open' ? { slot: String(operation.slot) } : {};
       const result = await endpoint.get({ query, fetch });
-      if ([401, 403].includes(result.status)) return { kind: 'denied' };
+      if ([401, 403, 404].includes(result.status)) return { kind: 'denied' };
       const page = v.safeParse(inventory, result.data);
       if (result.status !== 200 || result.error || !page.success) return { kind: 'unavailable' };
       const { items, selected } = page.output;

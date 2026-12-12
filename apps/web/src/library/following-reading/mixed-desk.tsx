@@ -15,6 +15,8 @@ type Reader = { locale: string; reader: string; credential: () => string | null 
 export type MixedRealmSelection = Reader & {
   selected: readonly string[];
   setSelected: (ids: readonly string[], resolved?: readonly NamedRealm[]) => boolean;
+  sourceRevision: number;
+  withdraw: (ids: readonly string[] | null) => void;
   available: readonly NamedRealm[];
   busy: boolean;
 };
@@ -24,6 +26,8 @@ type Selection = {
   names: Map<string, string | null>;
   pages: Map<string, MixedSource>;
   loading: string[];
+  sourceRevision: number;
+  readerRevision: number;
 };
 const control = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9';
 
@@ -69,16 +73,18 @@ function Picker({ choices, reader, locale, credential, lists: Lists }: PanelProp
     names: new Map(choices),
     pages: new Map(),
     loading: [],
+    sourceRevision: 0,
+    readerRevision: 0,
   }));
   const latest = useRef(selection);
   const loadButton = useRef<HTMLButtonElement>(null);
   const mounted = useRef(false);
-  const pending = useRef<AbortController | null>(null);
+  const pending = useRef<{ controller: AbortController; withdrawn: Set<string> } | null>(null);
   useLayoutEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      pending.current?.abort();
+      pending.current?.controller.abort();
       pending.current = null;
     };
   }, []);
@@ -103,8 +109,33 @@ function Picker({ choices, reader, locale, credential, lists: Lists }: PanelProp
       labels.set(id, title);
     }
     if (next.some((id) => !realmPlace(id) || (!labels.get(id) && !ids.includes(id)))) return false;
-    commit({ names: labels, ids: [...next], pages: new Map(), loading: [] });
+    commit({ ...selection, names: labels, ids: [...next], pages: new Map(), loading: [] });
     return true;
+  }
+
+  // A named-list read can independently lose a follow. An older concurrent board read cannot restore it.
+  function withdraw(affected: readonly string[] | null) {
+    if (!mounted.current || !credential()) return;
+    const snapshot = latest.current;
+    const names = new Map(snapshot.names);
+    const pages = new Map(snapshot.pages);
+    if (affected === null) {
+      pending.current?.controller.abort();
+      pending.current = null;
+    }
+    for (const id of affected ?? names.keys()) {
+      if (!names.has(id)) continue;
+      pending.current?.withdrawn.add(id);
+      names.set(id, null);
+      if (snapshot.ids.includes(id)) pages.set(id, { id, state: 'unavailable' });
+    }
+    commit({
+      ...snapshot,
+      names,
+      pages,
+      loading: affected === null ? [] : snapshot.loading,
+      readerRevision: snapshot.readerRevision + (affected === null ? 1 : 0),
+    });
   }
 
   async function read(requested: string[]) {
@@ -112,7 +143,8 @@ function Picker({ choices, reader, locale, credential, lists: Lists }: PanelProp
     if (!csrf || !current() || pending.current || !requested.length || requested.some((id) => !ids.includes(id)))
       return;
     const controller = new AbortController();
-    pending.current = controller;
+    const withdrawn = new Set<string>();
+    pending.current = { controller, withdrawn };
     const retained = new Map(pages);
     for (const id of requested) retained.delete(id);
     const active = { ...selection, pages: retained, loading: requested };
@@ -122,26 +154,42 @@ function Picker({ choices, reader, locale, credential, lists: Lists }: PanelProp
         data: { ids: requested, reader, locale },
         headers: { 'X-CSRF-Token': csrf },
         signal: controller.signal,
-      }).catch(() => null);
-      if (!mounted.current || latest.current !== active || pending.current !== controller || credential() !== csrf)
-        return;
+      }).catch(() => undefined);
+      if (!mounted.current || pending.current?.controller !== controller || credential() !== csrf) return;
       const admitted =
+        result !== undefined &&
         result !== null &&
         result.reader === reader &&
         result.locale === locale &&
+        Array.isArray(result.sources) &&
         result.sources.length === requested.length &&
-        result.sources.every((source, index) => source.id === requested[index]);
-      const refreshed = new Map(retained);
-      const labels = new Map(names);
-      // A reader-wide refusal retires even the sources that weren't part of a single-source retry.
-      const received: MixedSource[] = admitted ? result.sources : ids.map((id) => ({ id, state: 'unavailable' }));
+        result.sources.every((source, index) => source?.id === requested[index]);
+      if (result !== undefined && !admitted) {
+        withdraw(null);
+        return;
+      }
+      const snapshot = latest.current;
+      const refreshed = new Map(snapshot.pages);
+      const labels = new Map(snapshot.names);
+      // A transport failure affects just the requested sources. A reader-wide refusal was handled above.
+      const received: MixedSource[] = admitted ? result.sources : requested.map((id) => ({ id, state: 'unavailable' }));
+      let changed = false;
       for (const source of received) {
+        if (withdrawn.has(source.id)) continue;
+        if (source.state !== 'ready' || labels.get(source.id) !== source.title) changed = true;
         refreshed.set(source.id, source);
         labels.set(source.id, source.state === 'ready' ? source.title : null);
       }
-      commit({ ids, names: labels, pages: refreshed, loading: [] });
+      commit({
+        ids,
+        names: labels,
+        pages: refreshed,
+        loading: [],
+        sourceRevision: snapshot.sourceRevision + (changed ? 1 : 0),
+        readerRevision: snapshot.readerRevision,
+      });
     } finally {
-      if (pending.current === controller) pending.current = null;
+      if (pending.current?.controller === controller) pending.current = null;
     }
   }
 
@@ -172,8 +220,11 @@ function Picker({ choices, reader, locale, credential, lists: Lists }: PanelProp
       </fieldset>
       {Lists && (
         <Lists
+          key={selection.readerRevision}
           selected={ids}
           setSelected={setSelected}
+          sourceRevision={selection.sourceRevision}
+          withdraw={withdraw}
           available={available}
           busy={busy}
           reader={reader}

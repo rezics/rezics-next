@@ -18,11 +18,23 @@ const slots = [1, 2, 3, 4, 5, 6, 7, 8];
 
 type Review = { intent: NamedIntent; names: string[]; prior: string | undefined };
 type Notice = 'conflict' | 'uncertain' | 'unavailable' | 'saved' | 'deleted' | 'applied';
-type View = { page: NamedInventory | null; title: string; review?: Review; notice?: Notice };
+type View = { page: NamedInventory | null; title: string; review?: Review; retry?: NamedIntent; notice?: Notice };
+
+function withoutSources(view: View | null): View | null {
+  if (!view?.page || (!view.page.selected && !view.review)) return view;
+  return { page: { items: view.page.items, selected: null }, title: view.title, notice: 'unavailable' };
+}
+
+// An uncertain command needs the exact key and payload, never the preview's old Realm names.
+function uncertain(retry: NamedIntent): View {
+  return { page: null, title: '', retry, notice: 'uncertain' };
+}
 
 export function NamedRealmLists({
   selected,
   setSelected,
+  sourceRevision,
+  withdraw,
   available,
   busy,
   reader,
@@ -34,6 +46,13 @@ export function NamedRealmLists({
   const [working, setWorking] = useState(false);
   const pending = useRef<AbortController | null>(null);
   const alive = useRef(false);
+  const latestRevision = useRef(sourceRevision);
+  useLayoutEffect(() => {
+    if (sourceRevision !== latestRevision.current) {
+      latestRevision.current = sourceRevision;
+      setView(withoutSources);
+    }
+  }, [sourceRevision]);
   useLayoutEffect(() => {
     alive.current = true;
     return () => {
@@ -56,14 +75,16 @@ export function NamedRealmLists({
   const title = view?.title.trim() ?? '';
   const canSave = validListTitle(title) && names.length === selected.length && !!names.length;
 
-  async function send(review?: Review, open?: NamedInventory['items'][number]) {
+  async function send(write?: NamedIntent, open?: NamedInventory['items'][number]) {
     const csrf = credential();
     if (!csrf || !alive.current || pending.current || busy) return;
+    const retry = view?.retry;
+    if (retry && write && retry !== write) return;
     const controller = new AbortController();
     pending.current = controller;
     const live = () => alive.current && pending.current === controller && credential() === csrf;
     setWorking(true);
-    if (!review) setView({ page: null, title: '' });
+    setView(retry ? uncertain(retry) : { page: null, title: '' });
     const request = async (operation: NamedOperation): Promise<NamedResult> => {
       try {
         return await accessNamedLists({
@@ -76,11 +97,19 @@ export function NamedRealmLists({
       }
     };
     try {
-      if (review) {
-        const result = await request({ kind: 'write', intent: review.intent });
+      if (write) {
+        const result = await request({ kind: 'write', intent: write });
         if (!live()) return;
-        if (result.kind === 'uncertain') {
-          setView({ page: null, title: '', review, notice: 'uncertain' });
+        if (result.kind === 'denied') {
+          withdraw(null);
+          return;
+        }
+        if (result.kind === 'unavailable' && result.withdrawn && write.list) {
+          const positions = result.withdrawn;
+          withdraw(write.list.realmIds.filter((_, index) => positions.includes(index)));
+        }
+        if (result.kind === 'uncertain' || (retry && result.kind === 'unavailable')) {
+          setView(uncertain(write));
           return;
         }
         if (result.kind !== 'confirmed') {
@@ -90,12 +119,37 @@ export function NamedRealmLists({
       }
       const result = await request(open ? { kind: 'open', slot: open.slot, version: open.version } : { kind: 'all' });
       if (!live()) return;
-      const saved = review ? (review.intent.list ? 'saved' : 'deleted') : undefined;
+      if (result.kind === 'denied') {
+        withdraw(null);
+        return;
+      }
+      const saved = write ? (write.list ? 'saved' : 'deleted') : undefined;
       if (result.kind !== 'ready') {
+        if (retry && !write) {
+          setView(uncertain(retry));
+          return;
+        }
         setView({ page: null, title: '', notice: saved ?? (result.kind === 'conflict' ? 'conflict' : 'unavailable') });
         return;
       }
-      setView({ page: result.value, title: open?.title ?? '', ...(saved ? { notice: saved } : {}) });
+      const next: View = { page: result.value, title: open?.title ?? '', ...(saved ? { notice: saved } : {}) };
+      // An older open can finish after a board refresh revoked one of the sources.
+      if (open && sourceRevision !== latestRevision.current) {
+        setView(withoutSources(next));
+        return;
+      }
+      const fresh = result.value.selected;
+      if (picked && fresh && picked.slot === fresh.slot && picked.version === fresh.version) {
+        const retired = picked.sources.flatMap((source, index) => {
+          if (source.state !== 'available') return [];
+          const current = fresh.sources[index];
+          return current?.state === 'available' && current.id === source.id && current.title === source.title
+            ? []
+            : [source.id];
+        });
+        if (retired.length) withdraw(retired);
+      }
+      setView(next);
     } finally {
       if (pending.current === controller) {
         pending.current = null;
@@ -164,7 +218,11 @@ export function NamedRealmLists({
             </>
           )}
         </p>
-        {staged ? (
+        {view?.retry ? (
+          <Button type="button" className={control} disabled={disabled} onClick={() => void send(view.retry)}>
+            {m.library_collections_retry()}
+          </Button>
+        ) : staged ? (
           <div className="space-y-2">
             <p>
               {!staged.intent.list
@@ -188,13 +246,9 @@ export function NamedRealmLists({
                 className={control}
                 disabled={disabled}
                 variant={staged.intent.list ? 'default' : 'destructive'}
-                onClick={() => void send(staged)}
+                onClick={() => void send(staged.intent)}
               >
-                {notice === 'uncertain'
-                  ? m.library_collections_retry()
-                  : staged.intent.list
-                    ? m.library_copy_save()
-                    : m.library_collection_delete()}
+                {staged.intent.list ? m.library_copy_save() : m.library_collection_delete()}
               </Button>
               {page && (
                 <Button
