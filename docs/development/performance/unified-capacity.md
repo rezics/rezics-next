@@ -722,6 +722,31 @@ lost redirect, wrong body or a gain confined to a counter with slower real visit
 Time the original, profile and combined arms on the same restored data. A stable
 100 ms result also requires less work outside both intervals.
 
+### Repeated Account identity during mixed discovery
+
+In the [shared offer](shared-subject-journeys.md#exact-native-reader-comparison-on-a), the 238
+successful pagination legs with eight reciprocal link reads each used 16 home mapping statements.
+Each mapping needed a timeout change and restoration on its checked-out connection. Four binding
+observations are required across two separate hydrations. Each can still compare two complete
+mapping observations when the original and control homes share one physical pool. Two homes
+per binding then cost eight page queries and sixteen timeout operations per leg. Preserve the
+separate canonicalization read and charge all eight link reads.
+
+The [recorded prices](models/reader_identity.csv) include 6.876 s of single-home mapping plus
+3.551 s of timeout calls. Price each replacement at that leg's own page query time and half the
+old timeout total. Holding all other work fixed predicts 59,501 → 53,789 submissions on this
+cohort, with listener p50 / p95 / p99 of 230 / 490 / 1,556 → 216 / 463 / 1,514 ms. Even making
+the whole interval free leaves 195 / 420 / 1,368 ms. Timers can overlap. The two failed first
+legs and 238 successful continuations earn no saving in this sensitivity. There is no inferred
+gain for text or Kind. Measure complete journeys on the restored data and reject any lost owner
+check, pending or mismatched link disclosure, altered cursor, or worse visitor latency.
+
+Use `python3 -B account_identity.py ARM` to reproduce the grouped ledger from the models
+directory. It matches the SQL of the [native home](../../../services/kernel/src/semantic/identity-epoch-home-mappings.sql),
+[physical page](../../../services/kernel/src/semantic/identity-epoch-page-mappings.sql), link
+and timeout statements by recorded text hash. It does not assign costs by the order in which
+the listener first encountered a statement.
+
 ### Independent publication, storage and visibility limits
 
 At 105 durable creates/s each active search family must settle at least 105 Books/s. Use a provisional

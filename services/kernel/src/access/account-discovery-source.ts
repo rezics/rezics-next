@@ -496,7 +496,12 @@ async function optionalSummaries<T>(deadline: number, read: () => Promise<Map<st
 export async function readAccountDiscoverySummaries(
   deps: SummaryReaderDependencies,
   ids: readonly string[],
-  options: { languages?: readonly string[]; context?: boolean | 'verified-agent' } = {},
+  options: {
+    languages?: readonly string[];
+    context?: boolean | 'verified-agent';
+    /** The native Search caller owns a pool covering every source and control home. */
+    coLocatedHomes?: true;
+  } = {},
 ) {
   const requested = keys(ids);
   if (!(deps.routeKey instanceof Uint8Array) || deps.routeKey.byteLength < 32)
@@ -524,7 +529,12 @@ export async function readAccountDiscoverySummaries(
     : [];
   const readBindings = () =>
     bindingInputs.length
-      ? optionalSummaries(deps.deadline, () => readAccountContextBindings(deps, bindingInputs))
+      ? optionalSummaries(deps.deadline, () =>
+          readAccountContextBindings(
+            { pool: deps.pool, deadline: deps.deadline, ...(options.coLocatedHomes && { coLocatedHomes: true as const }) },
+            bindingInputs,
+          ),
+        )
       : Promise.resolve(new Map<string, { id: string; source: string }>());
   const contextBindings = await readBindings();
   const subjectIds = [

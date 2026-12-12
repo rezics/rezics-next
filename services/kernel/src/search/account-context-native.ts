@@ -6,7 +6,7 @@ import { routeOf } from '../route/route.ts';
 import type { SearchIdentityMapping } from './semantic-source-port.ts';
 import { readIdentityMappings, withReadTransaction } from './native-bindings.ts';
 
-type AccountContextDependencies = Readonly<{ pool: Pool; deadline: number }>;
+type AccountContextDependencies = Readonly<{ pool: Pool; deadline: number; coLocatedHomes?: true }>;
 
 type Account = {
   id: string;
@@ -39,17 +39,9 @@ export async function readAccountContextBindings(deps: AccountContextDependencie
       : [];
     return { links, pages };
   });
-  const originals = [
-    ...new Set(accounts.flatMap((account, index) => [accountAgentId(account.id), candidates[index]!])),
-  ];
-  const mappings = new Map<string, SearchIdentityMapping>();
-  for (let offset = 0; offset < originals.length; offset += 100) {
-    requireAccessDeadline(deps.deadline);
-    const group = originals.slice(offset, offset + 100);
-    (await readIdentityMappings(deps.pool, group)).forEach((mapping, index) => mappings.set(group[index]!, mapping));
-  }
-  const result = new Map<string, { id: string; source: string }>();
-  accounts.forEach((account, index) => {
+  // A missing reciprocal link already withholds the field. Never turn a derived key
+  // into eligibility or let a different candidate's positive mapping repair the link.
+  const eligible = accounts.flatMap((account, index) => {
     const candidate = candidates[index]!;
     const link = native.links.get(candidate);
     const original = accountAgentId(account.id);
@@ -70,7 +62,25 @@ export async function readAccountContextBindings(deps: AccountContextDependencie
           )
         : link.receipt_id !== null)
     )
-      return;
+      return [];
+    return [{ account, candidate, original, receipt: link.receipt_id }];
+  });
+  const originals = [...new Set(eligible.flatMap(({ original, candidate }) => [original, candidate]))];
+  const mappings = new Map<string, SearchIdentityMapping>();
+  for (let offset = 0; offset < originals.length; offset += 100) {
+    requireAccessDeadline(deps.deadline);
+    const group = originals.slice(offset, offset + 100);
+    // Only native composition on one physical pool may observe the homes together.
+    // The reader still compares both complete observations before returning a mapping.
+    const observed = await readIdentityMappings(
+      deps.pool,
+      group,
+      deps.coLocatedHomes ? { coLocatedHomes: true } : undefined,
+    );
+    observed.forEach((mapping, index) => mappings.set(group[index]!, mapping));
+  }
+  const result = new Map<string, { id: string; source: string }>();
+  eligible.forEach(({ account, candidate, original, receipt }) => {
     const mapping = mappings.get(original),
       target = mappings.get(candidate);
     if (
@@ -91,7 +101,7 @@ export async function readAccountContextBindings(deps: AccountContextDependencie
             account.revision,
             account.handle,
             candidate,
-            link.receipt_id,
+            receipt,
             mapping.epoch.toString(),
           ]),
         )

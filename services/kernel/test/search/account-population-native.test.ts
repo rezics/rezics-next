@@ -15,6 +15,7 @@ import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
 import { readIdentityMappings } from '../../src/semantic/identity-adapters/read.ts';
 import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
 import { readAccountDiscoverySummaries } from '../../src/access/account-discovery-source.ts';
+import { readAccountContextBindings } from '../../src/search/account-context-native.ts';
 import { accessCommandAuthorization } from '../../src/request/access.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { actionCatalogue, IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
@@ -286,11 +287,20 @@ test('native account context reads the exact published agent graph and withholds
         { pool, deadline: Date.now() + 30_000 },
         { accountId, clientId, scopes },
       );
-      const read = (context: boolean, verifyAgent = false) =>
+      const read = (context: boolean, verifyAgent = false, coLocated = false) =>
         readAccountDiscoverySummaries({ pool, routeKey, access, actor, deadline: Date.now() + 30_000 }, [accountId], {
           context: verifyAgent ? 'verified-agent' : context,
+          ...(coLocated && { coLocatedHomes: true as const }),
         });
       const available = (await read(true)).get(accountId);
+      expect((await read(true, false, true)).get(accountId)).toEqual(available);
+      const bound = { id: accountId, revision: '1', handle: null, agent: subject, agentReceipt: workflow.receiptId };
+      // A second account naming a genuine published target cannot borrow its reciprocal link.
+      const bindingDeps = { pool, deadline: Date.now() + 30_000, coLocatedHomes: true as const };
+      const paired = await readAccountContextBindings(bindingDeps, [bound, { ...bound, id: staffId }]);
+      expect([...paired.keys()]).toEqual([accountId]);
+      expect(paired.get(accountId)?.id).toBe(subject);
+      expect((await readAccountContextBindings(bindingDeps, [{ ...bound, agentReceipt: crypto.randomUUID() }])).size).toBe(0);
       expect(available?.verifiedAgent).toEqual({
         id: subject,
         label: 'Published account context person',
@@ -315,6 +325,7 @@ test('native account context reads the exact published agent graph and withholds
       try {
         const unavailable = (await read(true)).get(accountId);
         expect(unavailable?.context?.followTarget).toEqual({ state: 'unavailable' });
+        expect((await read(true, false, true)).get(accountId)).toEqual(unavailable);
         expect((await read(false, true)).get(accountId)?.verifiedAgent).toEqual(unavailable?.verifiedAgent);
       } finally {
         await fixture.admin.query(
@@ -362,6 +373,7 @@ test('native account context reads the exact published agent graph and withholds
       );
       expect(await store.readMapping(pool, original)).toMatchObject({ state: 'pending' });
       expect((await read(true)).get(accountId)?.context?.followTarget).toEqual({ state: 'unavailable' });
+      expect((await read(true, false, true)).get(accountId)?.context?.followTarget).toEqual({ state: 'unavailable' });
     } finally {
       await fixture.close();
     }

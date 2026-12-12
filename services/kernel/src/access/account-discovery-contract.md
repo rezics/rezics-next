@@ -16,6 +16,11 @@ Search policy. Native Account production does not grant query admission or certi
   revalidated after foreign hydration; an intervening change withholds the whole candidate. Classified
   unavailability of an optional owner omits that owner's avatar/verification fields. Unexpected errors and
   the overall request deadline still fail the read, and native Account revalidation must succeed.
+  Each context observation first checks the reciprocal agent link and any required verification receipt.
+  Only matching candidates enter identity resolution. Native Search can declare `coLocatedHomes` when
+  one physical pool serves all source and control homes. That declaration allows the identity owner to
+  collect up to 100 originals per observation across homes. The second collection, hydration, closing
+  observation and final Account read retain their separate checks. Other callers retain home-local reads.
 - `readAccountDiscoveryWitness(pool, partitions)` returns native `{epoch, revision, claimRevision}` heads for up to
   100 partitions, including empty/excluded populations. This remains a current writer witness; it does not bind
   a registered immutable whole-query capture. Its nonempty reads use the native reduction reader below.
