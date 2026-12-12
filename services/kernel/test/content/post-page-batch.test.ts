@@ -161,9 +161,12 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       expect(result.response.status, result.text).toBe(200);
       expect(result.value?.replies.items).toMatchObject([top]);
       const buyers = listing.records.filter(({ statement }) => statement.includes("content_post->'benefit'"));
-      expect(buyers).toHaveLength(8);
+      expect(buyers).toHaveLength(4);
       for (const id of [openingId, top.id])
-        expect(buyers.filter(({ parameters }) => parameters.includes(id))).toHaveLength(4);
+        expect(buyers.filter(({ parameters }) => parameters.includes(id))).toHaveLength(2);
+      const totals = listing.records.findIndex(({ statement }) => statement === counts.sql);
+      expect(totals).toBeGreaterThan(listing.records.indexOf(buyers[1]!));
+      expect(totals).toBeLessThan(listing.records.indexOf(buyers[2]!));
       for (const buyer of buyers) {
         expect(buyer.preparedName).toBe('commerce_post_buyer_listing_v1');
         const transaction = listing.records.filter(
@@ -186,7 +189,7 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
 
       // A warmed connection cannot substitute a previous result for the final observation.
       listing.armFault({
-        match: { statement: buyers[0]!.statement, occurrence: 7 },
+        match: { statement: buyers[0]!.statement, occurrence: 3 },
         boundary: 'before',
         error: new AccessUnavailableError('overloaded'),
       });
@@ -196,6 +199,37 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       expect(failed.text).not.toContain('Root reply');
     } finally {
       await listing.close();
+    }
+    // The entire ordinary window is eligible on entry. Removing a reply
+    // after its aggregation cannot leave either its text or controls visible.
+    for (const signed of [true, false]) {
+      const separate = await world.createThread(world.mainBoardId, 'Withdraw while reading');
+      const { post } = await world.command<{ post: { id: string } }>(
+        'POST',
+        `/v1/threads/${separate.threadId}/posts`,
+        { body: fromPlainText('Temporary reply'), subjectIds: [], licence: 'CC0-1.0' },
+      );
+      const observation = observeSql(pool);
+      const paused = observation.hold({ statement: counts.sql }, 'after');
+      const pending = world.call('GET', `/v1/threads/${separate.threadId}/reading-page`, signed ? member : {});
+      try {
+        await Promise.race([
+          paused.entered,
+          pending.then(() => {
+            throw new Error('The page completed before the count read');
+          }),
+        ]);
+        await world.command('DELETE', `/v1/posts/${post.id}`, undefined);
+      } finally {
+        paused.release();
+        await observation.close();
+      }
+      const withdrawn = await pending;
+      expect(withdrawn.response.status, withdrawn.text).toBe(503);
+      expect(withdrawn.value?.code).toBe('dependency_unavailable');
+      expect(withdrawn.value).not.toHaveProperty('replies');
+      expect(withdrawn.text).not.toContain('Temporary reply');
+      expect(withdrawn.text).not.toContain(post.id);
     }
     const parent = await create('Intermediate parent', top.id);
     const firstChild = await create('First nested reply', parent.id);

@@ -564,6 +564,68 @@ the companion cost file beside the slot ledger. Next price an entire page transi
 including the membership, publication and title work, all returned Posts and the
 next signed action.
 
+### What can be late on a forum?
+
+Separate eligibility, ordering and display. [X's published design](https://github.com/xai-org/x-algorithm)
+separates post ranking from visibility. [Mastodon's experimental refresh protocol](https://docs.joinmastodon.org/methods/async_refreshes/)
+can report timeline work in progress, without promising that a particular reader will
+see an item. [Reddit](https://support.reddithelp.com/hc/en-us/articles/204511579-Why-can-t-I-see-how-many-upvotes-a-post-or-comment-has-sometimes)
+can withhold new scores by design. That last example is a presentation policy. None of
+these sources specifies a numerical consistency threshold for REZICS.
+
+* A Post or change needs a durable, replayable acknowledgement. Read back the exact
+  accepted revision for its author under current permissions. Time its first eligible
+  appearance in a board, index, recommendation and notification separately.
+* The ranking of candidates and public vote projection can trail a write. Keep the
+  native position and page contract, including the original sort order within a
+  selected interval. A position is not proof that a viewer may see any of its rows.
+  Do not wait for every unrelated projection to drain before serving a discussion.
+* Each visible body still needs its current Thread, Board, Realm, parent chain and
+  personal permission. Never serve a withdrawn reply, private vote or lost grant
+  from a stale candidate. Recheck actions on execution. Preserve the distinct
+  [Following retry](../../feeds.md) and discussion degradation policies. A missing
+  counter is unknown. An explicit zero needs positive coverage.
+
+For a workload screen only, vary public total refresh windows W independently of page
+and command rates. With Poisson demand at r reads/s on a hot key and a renewal on
+the first read after expiry, each cycle consists of W seconds plus a mean wait 1/r.
+Expected reads reaching the total owner per second are r/(1+rW), before retries and
+across one cache instance. Invalidation, independent caches, page batches, kind changes,
+readback and worker traffic must all be charged separately. At r = 10 and W = 1 the
+idealized owner sees about 0.91/s on this one key. An additional visible delay of up to
+W stacks on top of projection lag. Neither a cache nor a new freshness guarantee is
+introduced here.
+
+### Two independent page disclosures
+
+In the combined member trace above, removing **all** vote reading would free just
+2.611 ms including the following scheduling gaps. The public total alone occupied
+1.101 ms. The [frozen screen](models/forum_disclosure.py) prices the whole route,
+including overlapping work once. It conservatively keeps every original personal
+probe. Run with the original F2 cost ledger to reproduce the
+[sensitivities](models/forum_disclosure.csv).
+
+The raw list admits the selected candidates and rechecks survivors after enrichment.
+On the composed page the outer reader itself selects, discloses, hydrates, reselects
+and discloses again. For one completely visible published interval, nothing is
+enriched inside either individual selection. The [reader](../../../services/kernel/src/content/reads.ts)
+uses the two outside observations as the disclosure pair. Each retains current
+Commerce, Access, ancestry, publication and an independent Thread close. The
+[composer](../../../services/kernel/src/content/reading-page.ts) still compares
+source, candidate, frontier, cursor and policy. There is no additional grace
+period on a permission. A denial observed in either selection cannot be undone by
+a later grant on the same page. Sparse intervals, citations, caller enrichment,
+page barriers, delegation and standalone lists retain the previous checks.
+
+On 21 visible targets this predicts 1,085 → 773 submissions and 84 → 42 buyer
+probes. The removed groups occupied 96.162 ms in a 538.995 ms trace. Scaling that
+fraction to the independently timed 477.773 ms median gives 392.534 ms even if
+both groups were free. Avoiding the two redundant Thread reads before personal
+watch points could bring the model to 673 submissions and 347.283 ms. This is a
+sensitivity, not a measured gain. Reject a changed cursor, any missed withdrawal,
+a visible private field or a repeatable loss for other readers. Repeat the same
+signed and guest pages with idle, concentrated and distributed voting.
+
 ### Confirmed reactions across the same visits
 
 The paired [vote and worker counts](models/combined_votes.csv) include 168 correct

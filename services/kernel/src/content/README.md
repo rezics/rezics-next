@@ -5214,6 +5214,16 @@ after hydration. Each round owns one initial Thread observation, bound to its ac
 It retains the matching final Thread check until all selected Posts have been revalidated. The initial and
 post-hydration rounds have independent erasure admission, policy checks and root observations.
 
+On the mounted reading page, a single completely visible published interval needs one
+disclosure in each of those rounds. All keys must match in order, with no refill, citation
+or intervening enrichment inside the interval. The second round starts after hydration,
+selects the raw interval again and repeats the disclosure with fresh evidence. A lost
+reply or a different raw frontier invalidates the entire response. Both Thread closes
+remain. This path is limited to direct members and guests on an unmetered page.
+Delegation, a pending page barrier, any sparse or extended interval, and standalone
+Post lists retain the separate check of the initial survivors. No permission or
+personal choice is cached between the observations.
+
 The [native reply-page check](../../test/content/post-page-batch.test.ts) exercises two children sharing off-page
 ancestors, an independent sibling and a Commerce failure. It changes client, account and authentication epoch,
 withdraws an ancestor during guest and member reads, and inserts an invisible draft during hydration.
@@ -5228,7 +5238,7 @@ run separately.
   invokes four native thread disclosures before nested watch, erasure, slow-mode and action work. A published
   interval reads at most 100 distinct Post metadata keys across at most 33 ancestry batches per observation,
   plus one thread probe and one head batch. Charge the initial metadata check, the disclosure snapshot and
-  retained recheck independently. Each successful disclosure phase adds a body batch, fresh selected Post and
+  retained recheck independently when present. Each successful disclosure phase adds a body batch, fresh selected Post and
   ancestor authorization, the actor's Commerce facts and current Realm confirmation. Ineligible intervals pay
   for the reached metadata and exact reader work. The four root disclosures load four opening bodies;
   the two account-only outer erasure-admission confirmations add two more. Count additional native source reads

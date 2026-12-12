@@ -1,0 +1,6 @@
+sensitivity,original,omitted,remaining,buyer_probes_left,elapsed_ms,bracket_ms,solo_median_ms,scaled_median_if_free_ms
+total_only,1085,1,1084,84,538.995,1.101,477.773,476.797
+all_votes,1085,2,1083,84,538.995,2.611,477.773,475.459
+two_disclosures,1085,312,773,42,538.995,96.162,477.773,392.534
+watch_authority,1085,100,985,84,538.995,51.049,477.773,432.522
+two_disclosures_and_watch,1085,412,673,42,538.995,147.211,477.773,347.283

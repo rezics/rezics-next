@@ -123,7 +123,7 @@ const realmDisclosure = new AsyncLocalStorage<RealmDisclosureScope>();
 const threadReadAdmission = new AsyncLocalStorage<() => Promise<void>>();
 const readingPagePlans = new AsyncLocalStorage<boolean>();
 
-/** Reuse only the wire statement on each physical connection. Do not retain clients or results. */
+/** Scope the mounted, unmetered reader. Only the wire plan can survive a checkout. */
 export function withReadingPagePlans<T>(pool: Pool, run: () => Promise<T>): Promise<T> {
   return readingPagePlans.run(!hasQueryAccounting(pool), run);
 }
@@ -3592,6 +3592,19 @@ export async function prepareThreadPostPage(
   cursor: string | undefined,
   limit: number,
 ) {
+  // Only the reading-page composer opens a second independent selection
+  // after hydration and checks both raw and disclosed witnesses.
+  return preparePostSelection(dependencies, threadId, context, cursor, limit, 'reading-page');
+}
+
+async function preparePostSelection(
+  dependencies: ContentReadDependencies,
+  threadId: string,
+  context: ReadContext,
+  cursor: string | undefined,
+  limit: number,
+  owner: 'reading-page' | 'list',
+) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Page limit must be 1 to 100');
   let finishRoot!: Parameters<RetainContentRead<ThreadView>>[0];
   const openingEntry: OpeningEntry = {};
@@ -3610,7 +3623,7 @@ export async function prepareThreadPostPage(
     ...root,
     posts: (beforeFinal?: PostPageEnrichment) =>
       withPostListing(dependencies.pool, () =>
-        list(dependencies, threadId, context, cursor, limit, root, finishRoot, beforeFinal, openingEntry.read),
+        list(dependencies, threadId, context, cursor, limit, root, finishRoot, owner, beforeFinal, openingEntry.read),
       ),
   };
 }
@@ -3623,6 +3636,7 @@ async function list(
   limit: number,
   root: Anchored<ThreadView>,
   finishRoot: Parameters<RetainContentRead<ThreadView>>[0],
+  owner: 'reading-page' | 'list',
   beforeFinal?: PostPageEnrichment,
   readOpening?: OpeningEntry['read'],
 ): Promise<Page<PostEntry>> {
@@ -3643,6 +3657,7 @@ async function list(
   }
   const entries: PostEntry[] = [];
   const finishEntries: (() => Promise<readonly PostEntry[]>)[] = [];
+  let completeWindow: readonly PostEntry[] | undefined;
   let closeOpening: OpeningEntry['read'];
   const selectedKeys: Key[] = [];
   let scanned = 0;
@@ -3684,6 +3699,28 @@ async function list(
       after = keys.at(-1)!;
       scanned += keys.length;
       entries.push(...batch.entries);
+      // One complete published interval has no later candidates, enrichment
+      // or externally resolved citations inside this observation. Keep the
+      // Thread close below. The composer independently selects and discloses
+      // every target again after its personal, media and activity reads.
+      if (
+        owner === 'reading-page' &&
+        readingPagePlans.getStore() &&
+        !context.work &&
+        !beforeFinal &&
+        !dependencies.pageDisclosureBarrier &&
+        (context.actor.kind === 'anonymous' || context.actor.requestedBy === null) &&
+        scanned === keys.length &&
+        (!more || scanned === limit) &&
+        batch.entries.length === keys.length &&
+        batch.entries.every(
+          (entry, i) =>
+            entry.id === keys[i]!.id && entry.availability === 'available' && readCitationDisclosure(entry) === 'absent',
+        )
+      ) {
+        completeWindow = batch.entries;
+        break;
+      }
       finishEntries.push(batch.finish);
       if (!more) break;
       continue;
@@ -3726,7 +3763,7 @@ async function list(
   // read grant committed in that window is still observed by the last check. Concealed and missing roots share absence.
   await beforeFinal?.(entries);
   await dependencies.pageDisclosureBarrier?.({ boardId: root.value.boardId, threadId });
-  const currentEntries: PostEntry[] = [];
+  const currentEntries: PostEntry[] = completeWindow ? [...completeWindow] : [];
   for (const finish of finishEntries) currentEntries.push(...(await finish()));
   let anchor: AnchoredPosition;
   if (closeOpening) {
@@ -3760,7 +3797,7 @@ export async function listThreadPosts(
   limit = 100,
   beforeFinal?: (entries: readonly PostEntry[]) => Promise<void>,
 ): Promise<Page<PostEntry>> {
-  const selected = await prepareThreadPostPage(dependencies, threadId, context, cursor, limit);
+  const selected = await preparePostSelection(dependencies, threadId, context, cursor, limit, 'list');
   return selected.posts(beforeFinal);
 }
 export async function listPostRevisions(
