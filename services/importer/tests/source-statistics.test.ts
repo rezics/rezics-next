@@ -3,8 +3,8 @@ import { expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { SourceRecord } from '@rezics/conversion';
-import type { BatchWriteRequest, BatchWriteResult } from '@rezics/definitions/bulk';
+import { sourceBatchWriter, vnRecord } from './support/source-import.ts';
+import type { BatchWriteRequest } from '@rezics/definitions/bulk';
 import { Importer } from '../src/runtime/importer.ts';
 import type { Run } from '../src/runtime/run-store.ts';
 import type { ImportTransport } from '../src/api/import-contract.ts';
@@ -14,50 +14,16 @@ import { formatSeedError, seedImportRunFailure, seedTransportError } from '../sr
 
 const subjectId = '00000000-0000-4000-8000-000000000101';
 
-function vnRecord(average: number, votes: number, revision: number): SourceRecord {
-  return {
-    source: 'vndb',
-    key: 'v123',
-    revision: String(revision),
-    payload: {
-      vn: { id: 'v123', olang: 'en', c_average: average, c_votecount: votes, c_rating: 900 },
-      entry_meta: { id: 'v123', revision },
-      vn_titles: [{ id: 'v123', lang: 'en', official: true, title: 'Test visual novel', latin: null }],
-      vn_extlinks: [],
-      extlinks: [],
-    },
-  };
-}
-
-function resultFor(request: BatchWriteRequest, sequence: { value: number }): BatchWriteResult {
-  return {
-    results: request.commands.map((command) => {
-      sequence.value++;
-      if (command.op === 'create') return { key: command.key, status: 201, value: { id: subjectId, revision: 1 } };
-      if (command.op === 'propose')
-        return {
-          key: command.key,
-          status: 201,
-          value: {
-            candidate: `00000000-0000-4000-8000-${sequence.value.toString().padStart(12, '0')}`,
-            revision: 1,
-          },
-        };
-      return { key: command.key, status: 200, value: { revision: 1 } };
-    }),
-  };
-}
-
 test('VNDB imports and refreshes its licensed source statistic through the API without writing votes', async () => {
   const requests: { method: string; path: string; body?: unknown; key?: string }[] = [];
   const stored = new Map<string, unknown>();
-  const sequence = { value: 0 };
+  const writeBatch = sourceBatchWriter(subjectId);
   const observations = sourceObservationFixture();
   const transport = {
     setSourceRecordMetadata: sourceRecordMetadataFixture().setSourceRecordMetadata,
     async batchWrite(request: BatchWriteRequest) {
       requests.push({ method: 'POST', path: '/v1/subjects:batchWrite', body: request });
-      return resultFor(request, sequence);
+      return writeBatch(request);
     },
     async readFence() {
       return { fenced: false, securityRevision: null };
@@ -252,7 +218,7 @@ test('Bangumi score fields remain omitted because its licence does not cover rat
 async function statisticRefreshFixture() {
   const directory = await mkdtemp(join(tmpdir(), 'statistic-refresh-'));
   const path = join(directory, 'journal.sqlite');
-  const sequence = { value: 0 };
+  const writeBatch = sourceBatchWriter(subjectId);
   const batches: BatchWriteRequest[] = [];
   const statisticRuns: Run[] = [];
   const writes: { body: string; key: string | null }[] = [];
@@ -275,7 +241,7 @@ async function statisticRefreshFixture() {
       if (request.method === 'POST' && url.pathname === '/v1/subjects:batchWrite') {
         const body = (await request.json()) as BatchWriteRequest;
         batches.push(body);
-        return Response.json(resultFor(body, sequence));
+        return Response.json(await writeBatch(body));
       }
       if (request.method !== 'PUT' || url.pathname !== `/v1/subjects/${subjectId}/source-statistics/vndb`)
         throw new Error('Unexpected local protocol request');
