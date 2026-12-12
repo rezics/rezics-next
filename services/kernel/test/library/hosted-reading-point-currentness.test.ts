@@ -161,42 +161,35 @@ test('point resume and metadata bind saved and empty results to the current owne
 
   const chapter = await f.native.thread('published', fromPlainText('Exact saved point chapter'));
   const target = f.target(chapter);
-  const occurrenceId = f.newOccurrenceId();
+  const opening = await f.native.thread('draft');
+  const catalogueId = opening.firstPost.id;
+  const occurrenceId = f.newOccurrenceIdFor(catalogueId);
   const structure = await f.native.call(
     'POST',
     '/v1/hostedCatalogues',
     {
-      postId: f.catalogueId,
-      threadId: f.threadId,
+      postId: catalogueId,
+      threadId: opening.id,
       placements: [{ occurrenceId, parentId: null, position: 0, title: 'Saved chapter', kind: 'chapter', target }],
     },
     { key: crypto.randomUUID() },
   );
   expect(structure.status).toBe(201);
+  await f.publishOpening(opening.firstPost, [subjectId]);
   const publication = await f.native.call(
     'POST',
-    `/v1/hostedCatalogues/${f.catalogueId}:publish`,
+    `/v1/hostedCatalogues/${catalogueId}:publish`,
     { expectedRevisionId: structure.value.revisionId, expectedPublicationId: null, occurrenceIds: [occurrenceId] },
     { key: crypto.randomUUID() },
   );
   expect(publication.status).toBe(200);
-  const catalogueState = await f.native.state(f.catalogueId);
-  const association = await f.native.revise(
-    {
-      id: f.catalogueId,
-      revisionId: String(catalogueState.head_revision_id),
-      visibility: 'published',
-    },
-    { subjectIds: [subjectId] },
-  );
-  expect(association.status).toBe(200);
-  await f.projectSubjectThread(f.threadId);
+  await f.projectSubjectThread(opening.id);
   const saved = await f.native.call(
     'PUT',
     '/v1/libraryHostedReading',
     {
       subjectId,
-      catalogueId: f.catalogueId,
+      catalogueId,
       publicationRevisionId: publication.value.revisionId,
       occurrenceId,
       targetPostId: target.postId,
@@ -300,8 +293,7 @@ test('point resume and metadata bind saved and empty results to the current owne
     }
     expect(controlled.calls).toHaveLength(2);
 
-    const protectedTarget = await f.native.revise(chapter.firstPost, { visibility: 'protected' });
-    expect(protectedTarget.status).toBe(200);
+    await f.native.command(`/v1/posts/${target.postId}:erase`, { reason: 'Withdraw saved chapter source' }, 200);
     const hiddenResumePending = ownerRead(getPath);
     await controlled.waitForCalls(3);
     bodyReads.reset();
