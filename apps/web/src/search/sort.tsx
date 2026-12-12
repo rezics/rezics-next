@@ -25,6 +25,28 @@ export function searchSortHref(
   return discoverySearchHref(locale, { ...state, ...next, ratingPopulation: next.ratingPopulation });
 }
 
+export function RatingOrderHelp({
+  id,
+  locale,
+  ratingPopulation,
+}: {
+  id: string;
+  locale: string;
+  ratingPopulation?: string | undefined;
+}) {
+  const options = { locale: locale as never };
+  return (
+    <>
+      <p id={id} className="mt-2 max-w-prose px-2">
+        {m.search_population_help({}, options)}
+      </p>
+      <p className="mt-1 max-w-prose px-2 text-muted-foreground">
+        {ratingPopulation ? m.search_population_order_help({}, options) : m.rating_public_ordering({}, options)}
+      </p>
+    </>
+  );
+}
+
 /** Native GET owns application and recovery, including when JavaScript is available.
  * The form holds a pending pair until deliberate submission; no field change navigates.
  * Replacing the executed observation remounts its controls, permanently retiring old edits.
@@ -39,6 +61,7 @@ export function SearchSort({
   ratingPopulations,
   ratingPopulation,
   ratingReadiness,
+  coverageHelpId,
   disabled = false,
   formAction,
   hrefForState,
@@ -56,6 +79,7 @@ export function SearchSort({
   ratingPopulation?: string | undefined;
   /** The authentic native Search outcome for the committed Realm rating basis. */
   ratingReadiness?: RealmRatingReadiness | undefined;
+  coverageHelpId?: string | undefined;
   disabled?: boolean;
   formAction?: string | undefined;
   hrefForState?: ((state: SearchLoaderDeps) => string) | undefined;
@@ -135,7 +159,7 @@ export function SearchSort({
       {!state?.geo && (
         <RatingPopulationControl
           locale={locale}
-          helpId={populationHelpId}
+          helpId={coverageHelpId ?? populationHelpId}
           populations={ratingPopulations}
           selectedPopulationId={ratingPopulation}
           readiness={ratingReadiness}
@@ -174,19 +198,12 @@ export function SearchSort({
       >
         {m.search_sort_submit_button({}, messageLocale)}
       </Button>
-      {!state?.geo && (
+      {!state?.geo && !coverageHelpId && (
         <details className="min-w-0 self-center text-sm text-muted-foreground open:col-span-2 sm:col-span-3">
           <NativeDisclosureSummary className="cursor-pointer content-center rounded-sm px-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
             {m.search_reader_rating_help_title({}, messageLocale)}
           </NativeDisclosureSummary>
-          <p id={populationHelpId} className="mt-2 max-w-prose px-2">
-            {m.search_population_help({}, messageLocale)}
-          </p>
-          <p className="mt-1 max-w-prose px-2 text-muted-foreground">
-            {ratingPopulation
-              ? m.search_population_order_help({}, messageLocale)
-              : m.rating_public_ordering({}, messageLocale)}
-          </p>
+          <RatingOrderHelp id={populationHelpId} locale={locale} ratingPopulation={ratingPopulation} />
         </details>
       )}
     </form>

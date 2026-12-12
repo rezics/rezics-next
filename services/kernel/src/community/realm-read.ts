@@ -45,24 +45,13 @@ export async function readRealm(
   const route = routeOf(realmId);
   const now = deps.deadlineNow ?? systemCommunityAmbient.deadlineNow;
   if (route === null || !Number.isFinite(context.deadline) || now() >= context.deadline) return null;
-  let current: RealmRow | null = null;
-  const resource = { route, id: realmId };
-  const eligibility = readEligibility(resource, (row) => {
-    current = row;
-  });
   try {
-    const check = await accessCheck(
-      deps.access,
-      actor,
-      'realm:read',
-      { ...resource, eligibility },
-      { pool: deps.pool, deadline: context.deadline },
-    );
+    const readHead = await prepareRealmHeadRead(deps, actor, { route, id: realmId }, context.deadline);
     return await withBoundedReadConnection(
       deps.pool,
       context.deadline,
       async (client) => {
-        if (!(await allowRealmRead(check, client))) return null;
+        const current = await readHead(client);
         return current ? record(current) : null;
       },
       { isUncertainSettledQueryError: () => true },
@@ -112,7 +101,7 @@ function containerChain(binding: NonNullable<BindingRow>) {
   };
 }
 
-function readEligibility(identity: Resource, observe?: (row: RealmRow | null) => void): ResourceEligibility {
+function readEligibility(identity: Resource, observe?: (row: RealmRow) => void): ResourceEligibility {
   const resource = Object.freeze({ route: identity.route, id: identity.id });
   const native = realmEligibilityAccessWork<{ binding: BindingRow }>(resource);
   return createResourcePublicEligibility({
@@ -164,6 +153,35 @@ function readEligibility(identity: Resource, observe?: (row: RealmRow | null) =>
 
 export function realmReadEligibility(identity: Resource): ResourceEligibility {
   return readEligibility(identity);
+}
+
+/** One prepared handle for sequential checks of one exact Realm. Never release the
+ * eligibility row before Access has also checked the viewer and any required grant.
+ */
+export async function prepareRealmHeadRead(
+  deps: Pick<RealmDependencies, 'pool' | 'access'>,
+  actor: Actor,
+  resource: { route: number; id: string },
+  deadline: number,
+) {
+  let current: RealmRow | null = null;
+  const eligibility = readEligibility(resource, (row) => {
+    current = row;
+  });
+  const check = await accessCheck(
+    deps.access,
+    actor,
+    'realm:read',
+    { ...resource, eligibility },
+    {
+      pool: deps.pool,
+      deadline,
+    },
+  );
+  return async (client: AccessClient, at?: AuthoritativeTime): Promise<RealmRow | null> => {
+    current = null;
+    return (await allowRealmRead(check, client, at)) ? current : null;
+  };
 }
 
 type RealmViewerResource = import('../access/viewer-actions.ts').ViewerActionResource;

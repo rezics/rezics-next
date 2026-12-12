@@ -144,7 +144,8 @@ test('published private selections appear in pages under their own consent and r
     duplicate!.occurrenceId,
     first!.occurrenceId,
   ]);
-  // Moving a private Post into a previously consented slot confers no consent on its source.
+  // Moving the occurrence grants no consent for its title, target, digest
+  // or attribution. Match the complete wire slot so no other field leaks.
   expect(moved.value.items[0]).toEqual({
     occurrenceId: unavailable!.occurrenceId,
     parentId: null,
@@ -152,8 +153,16 @@ test('published private selections appear in pages under their own consent and r
     kind: 'chapter',
     availability: 'unavailable',
   });
-  expect(moved.value.items[1]).toMatchObject({ title: 'Moved duplicate title', target: f.targetA });
-  expect(moved.value.items[2]).toMatchObject({ title: 'Moved private title', target: f.targetA });
+  expect(moved.value.items[1]).toMatchObject({
+    title: 'Moved duplicate title',
+    target: f.targetA,
+    availability: 'available',
+  });
+  expect(moved.value.items[2]).toMatchObject({
+    title: 'Moved private title',
+    target: f.targetA,
+    availability: 'available',
+  });
   const movedMetadata = await get(occurrencePath(unavailable!.occurrenceId, movedPublicationId, true));
   expect(movedMetadata.status).toBe(200);
   expect(movedMetadata.value.occurrence).toEqual(moved.value.items[0]);

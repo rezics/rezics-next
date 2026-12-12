@@ -1,0 +1,266 @@
+# Shared Subjects and independent user journeys
+
+A contributor can cite a Character, link a work and share the direct URL before a community exists.
+A Realm may adopt the existing Subject and start a discussion. A second Realm can use a different
+Context. Neither adoption creates a new Character or transfers authority over Global statements.
+Count a new translation as a language selection where appropriate. Distinct works, adaptations,
+editions and characters keep their own identities. The same checks apply across books, games, film and music.
+
+This record links the [acceptance cases](../../goals/performance.capabilities.md),
+[release gates](../../goals/performance.md#acceptance) and
+[compared alternatives](neon-proposals.md). Preserve the excluded alternatives and their reasons.
+Engineering trials below use synthetic readers. The mix is provisional. No live delivery deadline is
+assumed for forum posts.
+
+Use the [measured work and replacement budgets](unified-capacity.md) to screen designs before
+increasing load. The [Character and adoption observations](character-journeys.md),
+[production Web visits](web-visits.md) and [posts and reactions](posts-and-reactions.md) cover separate workloads.
+
+## What to measure
+
+| Case | Observable result | Owner and failure to reject |
+| --- | --- | --- |
+| W1, W2 | Direct entry, links, sources and history before a Realm exists, two independent adoptions, one approved correction and separate withdrawals | Semantic, Community and Content. Reject copied Subjects, moving the original URL, a proposal displayed as fact, stale citations, lost local selections or a hidden source in a public result. |
+| F1, F2 | First eligible feed, next page, selected reply in context, Back, new post, reply and edit | Content and Library. Separate the receipt from another visitor's first eligible read. Reject missing or duplicated posts, reordered pages, disclosure changes or broken retry. |
+| R1 | Local vote feedback, acknowledged change, private readback, cleared choice, public count and drain | Content and Web. Preserve enabled kinds, lost response replay, per-viewer state and the existing Following failure contract. Time a stalled projection separately. |
+| J1, J2 | Early input, Traditional Chinese composition, known title with and without filters, correct edition and return | Web, Search and Semantic. Check the final target, focus and scroll. Reject a missing winner, leaked cursor, concealed result or lost input. |
+| J3, J4 | Selected chapter bytes, navigation, saved paragraph and reopened position | Content, Library, Access and Web. Separate acknowledgement, owner read, fresh session and rendered paragraph. Reject stale permission, changed revision, crossed accounts and lost saves. |
+| J5, J6 | Draft, preview, publication, later private edit, discovery and compensation | Content, Semantic, Command and Search. Charge writes, retries, indexing, refresh, repair and backlog. Require exact replay and immediate withdrawal. |
+| J7, J8 | Return after authentication, private activity, notifications and selective public citations | Accounts, Content and Web. Keep the existing integrated walk and exposure gates. Preserve private siblings, language and user state. |
+| M1 | Independent, concentrated and unrelated arrivals during publication, editing and replies | Performance and the participating owners. Reject a gain bought by a failure elsewhere. Count background work and all original arrivals. |
+| C1, C2, C3 | Public latency, Book capacity, publication stability, growth, placement and outstanding cost evidence | Keep the independent [workloads](../../goals/performance.md#workloads-and-scoring) and [cost audit](../../research/performance-cost-audit.md). A small working set cannot qualify the deployment. |
+
+Use X and Reddit for post browsing and discussion tasks, Wikipedia and Fandom for source verification
+and connected entries, and Open Library, Libby and Kobo for choosing an edition and returning to the text.
+These comparisons specify tasks. There is no competitor latency measurement in this record.
+
+## One Character, two adoptions
+
+On C, the initial visitor in `mxjicmxw-02221dbd` opened the cited alias "Baoyu" on
+`/zh-Hant/subjects/01a26716-d671-74ba-836f-567963286da6/賈寶玉`. Statement
+`70eae785-425a-8df9-9418-5679776f30b8` cites the
+[Wikisource catalogue](https://zh.wikisource.org/zh-hant/%E7%B4%85%E6%A8%93%E5%A4%A2%EF%BC%88%E7%A8%8B%E7%94%B2%E6%9C%AC%EF%BC%89/%E7%B4%85%E6%A8%93%E5%A4%A2%E7%9B%AE%E9%8C%84)
+and Work `01a26716-d6ab-770b-8eb3-7c15cce71645` links back through `schema:character`.
+These are disposable test identities. The mounted Kernel assertion checks the Subject and links. The URL
+is the expected Web route and needs a separate browser visit.
+
+[The reuse case](../../../services/kernel/test/community/character-reuse-http.test.ts) repeats on a
+new database in C `mxjk0klz-e439b398`, revision `fcfc98c952538`. It holds the Character fixed across
+both adoptions inside each run. The directory now returns the title from the final allowed Realm head,
+after checking both the head and the adoption again. This avoids an extra Realm visit. The directory
+grows by one visible result at each step. Each row covers 12 successful samples per run and operation.
+With 12 samples the nearest-rank p95 and p99 are both the maximum.
+
+| Adoptions | Direct SQL, both | Direct p50 / max ms, before → after | Directory median SQL | Directory p50 / max ms, before → after |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 18 | 8.17 / 9.43 → 8.95 / 18.99 | 17 → 17 | 3.59 / 8.91 → 3.77 / 7.95 |
+| 1 | 18 | 8.13 / 9.71 → 7.80 / 10.02 | 62 → 37 | 15.96 / 20.33 → 10.08 / 22.80 |
+| 2 | 18 | 8.22 / 20.99 → 7.19 / 9.89 | 107 → 57 | 16.30 / 19.59 → 9.22 / 10.25 |
+
+In one correction a proposal took 38.21 ms and 53 SQL calls. The contributor's attempt to approve it
+was refused. Review, list and adoption by the Global authority took 150.08 ms and 270 SQL calls. The first
+three visits after approval completed in 21.21 ms (Global), 27.58 ms (inherited) and 31.76 ms (local).
+Only the first two selected the correction. The prior citation and local choice survived. The Character
+advanced from revision 3 to 6, the Work stayed at 1, both publication heads remained and five events
+were added. Worker settlement took another 2.29 s. Three verified views do not establish the total
+number of dependent pages in a larger graph. The [withdrawal case](../../../services/kernel/test/community/character-reuse-source-http.test.ts)
+also checks the source while the worker is paused. The remaining Realm and original Subject survive
+withdrawal of the other adoption.
+
+## Reading and withdrawal
+
+The [private reader](../../../services/kernel/src/library/README.md#private-hosted-reading-and-checkpoint-pagination)
+must keep the account lock and active home on each visit while releasing the connection during the Content
+read. Reading only the authority fields removes three redundant account statements from a point resume.
+On B at `e211d3fb9cd0c`, native run `mxjjxtsg-b43da6ef`, the
+[growth test](../../../services/kernel/test/library/growth-hosted-reading.test.ts) found four examined
+rows, six statements and 16 blocks at each of 256, 1,024 and 4,096 neighbouring accounts. Adding the
+first, deep, tied and exhausted checkpoint selectors to that point read gave 49 rows and ten statements
+throughout, with 38, 38 and 45 blocks as checkpoint count grew independently.
+
+A text output alias changed the sort order of numeric checkpoint sequences. With 106 mutations the old
+page started at 99 and placed 9 ahead of 89. The repaired reader starts at 106. The comparison below
+uses equal digit widths so every control and candidate page contains the same 21 full addresses.
+Native C run `mxjjbeqp-b38f4ef2` on `4973fb8b5d0c3` compared the selector from
+`32c29d0557f3a` and the new indexed ranges in one migrated database. At each scale, 100 alternating
+pairs per cursor used the same connection and checked every row. All 1,600 queries returned the expected
+page. Blocks include the index and heap touched by the statement plan.
+
+| Checkpoints | First page p50 / p95 / p99 ms, original | First page p50 / p95 / p99 ms, indexed | First page blocks | Deep p95 ms, original → indexed |
+| ---: | ---: | ---: | ---: | ---: |
+| 256 | 0.818 / 1.048 / 1.257 | 0.736 / 0.970 / 1.371 | 10 → 3 | 0.597 → 0.769 |
+| 4,096 | 7.548 / 10.908 / 11.972 | 0.751 / 1.086 / 1.357 | 111 → 4 | 0.563 → 0.717 |
+| 65,536 | 119.906 / 121.747 / 121.999 | 0.932 / 1.243 / 1.347 | 1,772 → 4 | 0.586 → 0.767 |
+| 131,072 | 243.020 / 255.711 / 258.873 | 0.901 / 1.261 / 1.446 | 3,543 → 4 | 0.591 → 0.748 |
+
+Only the first-page selector at 131,072 checkpoints exceeded a 100-fold p95 reduction in this trial.
+The deep case had only 99 older rows and paid extra planning cost. This isolates the selector. Owner
+admission, metadata, opening the body and scrolling to the saved paragraph have separate costs.
+
+The same alias issue could simulate a missing withdrawal between positions 9 and 10 or 99 and 100.
+The [privacy log](../../../services/kernel/test/semantic/growth-privacy-reduction-page.test.ts) checks
+those boundaries, the last four positions, exhaustion and a real missing entry. C measured 20 examined
+rows, 11 statements and 30, 33 and 33 blocks at 256, 1,024 and 4,096 reductions respectively. A real
+gap still withholds the projection.
+
+## Capacity controls
+
+Single-A pre-change run `mxjia7lw-e65d76f2` at `32c29d0557f3a` used PostgreSQL 19.0,
+four vCPUs, 2 GiB of memory, 256 MiB of shared buffers, one million accounts, 24 clients and four
+threads. Each 30-second cell used fsync, synchronous commit and full page writes. No operation
+failed, retried or skipped. These controls reached both database floors.
+
+| Operation | Successes / offered | Successful/s | p50 / p95 / p99 ms |
+| --- | ---: | ---: | ---: |
+| Indexed read | 65,844 / 65,844 | 2,195.42 | 0.226 / 0.323 / 0.402 |
+| Indexed read, higher rate | 479,423 / 479,423 | 15,983.54 | 0.136 / 0.229 / 0.290 |
+| Durable update | 16,519 / 16,519 | 551.02 | 0.791 / 1.420 / 2.129 |
+| Durable update, higher rate | 165,003 / 165,003 | 5,500.16 | 0.483 / 0.961 / 1.882 |
+
+Single-A `mxjioohb-d6bbea69` at the same revision used a separate PostgreSQL instance with 32 MiB of
+shared buffers. The 20-second diagnostic had one CLI listener, 40 data connections, 32 normal permits,
+400 virtual users, 100 authenticated writers, 24 Books, one ranked filter, both publishing workers and
+the ordinary durability settings. Search requires both ordered pages and the exact linked Detail.
+The [mixed workload](../../../scripts/performance/README.md#mixed-api) issued all 20,000 originals.
+The table includes all correct completions in its service percentiles. Every all-offered p50, p95 and
+p99 was unavailable because fewer than half succeeded. An HTTP retry cannot replace a missing original.
+
+| Action | Offered | Failed | Late correct | Timely correct | Timely/s | Required/s | Successful p50 / p95 / p99 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Detail | 15,000 | 12,669 | 47 | 2,284 | 114.20 | 750 | 400 / 658.5 / 814.1 |
+| Search | 3,000 | 2,834 | 23 | 143 | 7.15 | 150 | 2,246.5 / 3,023 / 3,244.9 |
+| Create | 2,000 | 1,967 | 4 | 29 | 1.45 | 100 | 1,106 / 1,825 / 1,934.1 |
+
+Search yielded 484 exact first pages, 211 exact continuations and 166 exact linked Details. The first
+page alone lost 2,508 starts to overload. All 33 acknowledged creations were present in both physical
+indexes after drain. One acknowledged command replayed exactly. Each publisher had two pending positions
+at client drain and zero at the next observation. The sampled peaks were seven and eleven pending positions.
+This short window leaves sustained stability, individual exact-ID visibility and the public read gate open.
+
+During the offer, normal permits averaged 31.96 out of 32 occupied. Detail including linked visits held
+14.94, Search 11.46 and Create 5.56. The HTTP pool averaged 3.79 active backends and 14.91 idle in
+transaction. Listener CPU averaged 1.27 cores and observed RSS peaked at 814 MiB. There were 849 primary
+Detail batches for 1,325 admitted leaders but still 1,325 separate summary reads. Even freeing every Detail
+permit would leave the observed Search and Create costs far above their target budgets. Compare independent
+pressure on each lane before changing admission. Keep the [placement calculation](../../../scripts/performance/README.md#mixed-record-placement)
+independent of this traffic mix.
+
+### What displaces ordinary Detail reads
+
+Single-A `mxjnjfj8-d75cfc2e` repeated the schedule at `32c29d0557f3a`. Disabling a lane
+leaves its arrival slots idle, without redistributing its rate or renumbering the other requests.
+Each restored catalogue uses the same 20-second schedule, authenticated writers, two publishers
+and exact checks. The whole 20,000-slot schedule ran in each cell with zero k6 drops. The single
+unaccounted Detail completion in the second cell receives no credit. Percentiles cover successful
+operations, including late ones. The all-offered p50 is 165 ms for Detail alone. Every other
+all-offered median and every all-offered p95 and p99 is unavailable.
+
+| Enabled lanes | Operation | Offered | Missing | Failed | Late | Timely | Timely/s | Successful p50 / p95 / p99 ms |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Detail | Detail | 15,000 | 0 | 3,253 | 98 | 11,649 | 582.45 | 143 / 285 / 480.54 |
+| Detail and Search | Detail | 15,000 | 1 | 12,635 | 61 | 2,303 | 115.15 | 476 / 783.7 / 907.74 |
+| Detail and Search | Search | 3,000 | 0 | 2,832 | 40 | 128 | 6.40 | 2,776.5 / 3,723.2 / 3,822.59 |
+| Detail and Create | Detail | 15,000 | 0 | 10,128 | 63 | 4,809 | 240.45 | 234.5 / 379 / 502 |
+| Detail and Create | Create | 2,000 | 0 | 1,909 | 18 | 73 | 3.65 | 1,195 / 1,922 / 1,999.2 |
+| All | Detail | 15,000 | 0 | 12,847 | 51 | 2,102 | 105.10 | 455 / 707 / 828.48 |
+| All | Search | 3,000 | 0 | 2,840 | 24 | 136 | 6.80 | 2,440.5 / 3,005.6 / 3,332.65 |
+| All | Create | 2,000 | 0 | 1,969 | 3 | 28 | 1.40 | 1,030 / 1,939 / 1,993.5 |
+
+The listener averaged 1.11, 1.18, 1.15 and 1.24 cores with RSS peaks of 808, 783, 741 and
+784 MiB respectively. Under all three lanes, a successful leader held a permit for a mean
+257.2 ms on Detail, 723.9 ms on Search and 854.9 ms on Create. Mean statement counts were
+13.7, 39.1 and 56.8 respectively. Search causes the largest observed reduction in useful
+Detail throughput. The first page, continuity proof, next page and linked Detail all matter.
+The index size sampler requested an unsupported metric and supplied no physical index sizes.
+
+Single-A `mxjlwgls-932d7d82` compared independent and grouped public Book summaries in one
+binary using the same restored inputs. Timely Detail, Search and Create per second were
+98.75 / 6.85 / 0.85, 90.60 / 5.00 / 1.00, 96.70 / 5.70 / 1.10 and 101.65 / 6.10 / 1.10
+in control, grouped, grouped, control order. All 80,000 originals were issued. Both grouped
+arms lost Detail and Search throughput. Reject this change and retain independent reads.
+
+### Process count at fixed total resources
+
+A `mxjq4ihl-5956bc83` used the same instrumented `32c29d0557f3a`, fresh independent databases,
+identical seed and actor digests, two active publication families and the same 400-VU, 20 s
+schedule. Split 40 data connections, four health connections, 32 normal permits, 32 waiters,
+four bearer permits and two reserved returns across one, two or four processes. The four-way
+return split was 1 / 1 / 0 / 0. Each process handled its own simultaneous visits to the same
+Subject. Reuse the listening port. Preserve total ingress budgets and synchronous durability.
+The issuer accounted for **120,000** originals with 10,458 timely, 494 late, 109,048 failed
+and zero missing or dropped. Every all-offered p50, p95 and p99 is unavailable with this loss.
+
+| Arm in run order | Timely D / S / C per second | Late | Failed | Normal slots occupied | Listener cores | Sum of listener peak RSS, MiB | Paid leaders per successful Detail HTTP |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| p1 | 88.70 / 0.30 / 0.50 | 94 | 18,116 | 31.94 | 0.89 | 700 | 48.2% |
+| p2 | 78.05 / 3.20 / 0.55 | 80 | 18,284 | 31.94 | 1.49 | 1,362 | 69.7% |
+| p4 | 76.65 / 4.80 / 0.70 | 66 | 18,291 | 31.84 | 2.65 | 2,601 | 85.4% |
+| p4r | 65.35 / 1.95 / 0.25 | 68 | 18,581 | 31.84 | 2.29 | 2,463 | 83.5% |
+| p2r | 90.70 / 7.15 / 0.95 | 88 | 17,936 | 31.94 | 2.19 | 1,413 | 70.3% |
+| p1r | 96.80 / 5.45 / 0.85 | 98 | 17,840 | 31.93 | 1.24 | 765 | 50.9% |
+
+A pair of arms gives only two observations per setting. Listener CPU excludes the database,
+search engine and workers. The sum of separate RSS peaks need not be simultaneous. Per-arm
+successful p50 / p95 / p99 below include late replies. Detail, Search and Create have 15,000,
+3,000 and 2,000 original arrivals per arm. The [reduced counters](models/process_demand.csv)
+give each route's exact outcome counts. One sampled durable Create per arm replayed exactly.
+Both index counts and checkpoints covered the same set after drain. Final observed backlog
+was zero for each family. This does not establish stability at the requested 100 creations/s.
+
+| Arm | Detail ms | Search ms | Create ms | Durable Creates | Peak sampled pending positions, Discovery / Subject | Oldest sampled pending ms, Discovery / Subject |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| p1 | 718 / 1278.75 / 1529.1 | 2921 / 3775.75 / 4009 | 1594 / 1964.85 / 2023.37 | 12 | 8 / 8 | 1229.18 / 1347.08 |
+| p2 | 562 / 1324.8 / 1654.44 | 2626 / 3394.8 / 3676.6 | 1414.5 / 1877.35 / 1957.87 | 12 | 5 / 10 | 1546.41 / 1959.77 |
+| p4 | 429 / 1103 / 1693.9 | 2211 / 3276.9 / 3476.82 | 1023 / 1872.6 / 1974.52 | 15 | 5 / 12 | 994.76 / 1352.2 |
+| p4r | 659.5 / 1421.7 / 2875.41 | 2943.5 / 4046.35 / 4382.26 | 1391 / 1752.5 / 1804.1 | 7 | 6 / 10 | 1305.04 / 2258.66 |
+| p2r | 444 / 727.25 / 856.8 | 2332.5 / 2981 / 3229.35 | 1287.5 / 1904.55 / 1937.6 | 22 | 6 / 10 | 847.37 / 1249.91 |
+| p1r | 546 / 787.45 / 962.09 | 2848 / 3286.2 / 3366.04 | 1269 / 1944.4 / 1997.68 | 19 | 7 / 9 | 583.08 / 1078.63 |
+
+Two processes improved mean timely Search from 2.875 to 5.175/s while Detail fell from
+92.75 to 84.375/s. The total fell from 96.30 to 90.30/s and then to 74.85/s with four.
+More requests paid for separate work with split in-flight sharing. Failure cost also varied
+by arm. No tested split met the mix or preserved every lane. Keep one process as the next
+comparison baseline. See the [failed hold-time prediction](unified-capacity.md#repricing-on-different-processes).
+
+### Public visits on the same catalogue
+
+The two public trials surrounding the summary comparison each ran 720 visits over 60 seconds,
+12/s with 32 VUs. No arrivals were dropped. Both failed the default threshold and correctness.
+The second used grouped summaries. A wrong response remains a failure even when HTTP returned 200.
+Each row has 120 originals per trial. Times are p50 / p95 / p99 in ms for correct visits.
+A two-page visit has twice the single-request budget.
+
+| Journey | Correct, first / second | First | Second |
+| --- | ---: | ---: | ---: |
+| Home | 100 / 98 | 160 / 627 / 1,813 | 171 / 1,315 / 1,940 |
+| Detail | 120 / 120 | 13 / 60 / 558 | 14 / 204 / 676 |
+| Composed page | 120 / 116 | 198 / 654 / 1,997 | 193 / 727 / 1,779 |
+| Kind | 99 / 96 | 198 / 866 / 2,125 | 194 / 863 / 1,566 |
+| Text | 102 / 100 | 234 / 782 / 1,632 | 235 / 1,162 / 1,732 |
+| Pagination | 98 / 98 | 377 / 1,162 / 2,590 | 399 / 2,275 / 3,502 |
+
+Both trials lost Search availability near the 50-second mark. A separate instrumented run
+`mxjoqu9s-a162b5dc` had no valid Home or Kind from the start. Detail, composed page,
+text and pagination completed 120, 117, 115 and 105 correct visits respectively out of 120
+each. Count all 121 Home and 120 Kind attempts. All 221 observed point-in-time opens and
+107 closes succeeded in this different state. Treat initial readiness and sustained pressure
+as distinct failure modes.
+
+### Placement rejection
+
+The [mixed placement inventory](../../../scripts/performance/README.md#mixed-record-placement)
+in `mxjnjfj8-d75cfc2e` measures a fixed-column lower bound. Each 100 logical objects include
+six Books, four cited Subjects, two adoptions, four threads with opening posts, 20 replies,
+ten retained revisions, 40 active votes, two chapter releases and 12 private checkpoints.
+The two search projections each need ten documents per 100 objects. The lower bound excludes
+both indexes, variable payloads, physical overhead, extra history and maintenance headroom.
+
+| Records | Documents per projection | Fixed GB | Fixed GB excluding Book inventory |
+| ---: | ---: | ---: | ---: |
+| 1 billion | 100 million | 208.04 | 141.44 |
+| 3 billion | 300 million | 624.12 | 424.32 |
+| 10 billion | 1 billion | 2,080.40 | 1,414.40 |
+
+Even the smaller bound exceeds the nominal 1 TiB at ten billion. Reject this placement for A.
+The one and three billion scenarios still require actual working-set, skew, merge, restart,
+catch-up and free-space measurements. This inventory supplies no capacity qualification.

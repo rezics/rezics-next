@@ -1526,6 +1526,11 @@ or shared-history erasure or their acknowledgements; physical custody and final 
 
 `createMembershipWorkPorts` accepts an installed `RealmMembershipCommands` port from the owning Realm module. When the principal kind is `realm`, the enqueue check and the later publication step both call that port's `authorize`, and reserve, publication and terminalization call the port's commands. Organization creation and organization membership keep the supplied authorizer, or the native approval resolver when none was supplied. A Realm principal stays on the Realm port. With no Realm port installed, Realm membership work throws `RealmMembershipUnavailableError` before any inverse, coordination or publication write.
 
+When a ban requires removal of an implied follow, inverse release checks both the Realm ID and the publication
+transaction against the reservation's terminal proof. Only a matching release calls Library under the account
+lock. A proof from another Realm or another publication leaves the inverse and follow unchanged. The receipt
+binds both IDs so a repeated release cannot remove a later follow.
+
 An injected organization authorizer must return an identity authenticated by the same installed Access passed in
 `options.access`, using the publication pool. A hand-built actor or the low-level permission evaluator cannot supply
 command admission. Native concurrency fixtures use this same boundary so a refusal proves the membership guard,

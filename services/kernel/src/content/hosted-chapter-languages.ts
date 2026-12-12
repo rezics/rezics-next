@@ -132,7 +132,12 @@ export async function selectHostedChapterBody(
       return null;
     return selected;
   }
-  for (const language of new Set([...(query.language === undefined ? [] : [query.language]), ...preferred])) {
+  const choices = [...new Set([...(query.language === undefined ? [] : [query.language]), ...preferred])];
+  for (const [index, language] of choices.entries()) {
+    // When the final preference is also the fallback, disclosure cannot
+    // change the selected target. The caller still checks it before returning
+    // any metadata or bytes. Earlier preferences can have a different fallback.
+    if (index === choices.length - 1 && language === canonical.selectedLanguage) return canonical;
     const selected = await lookup(language);
     if (selected && (await (await bodyMetadata(deps, view, selected, context))?.final())) return selected;
   }

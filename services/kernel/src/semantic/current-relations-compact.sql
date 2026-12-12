@@ -19,19 +19,8 @@ WITH input AS MATERIALIZED (
     WHERE route = input.route AND subject_id = input.subject_id
     LIMIT 1
   ) AS subject ON true
-), slot_state AS MATERIALIZED (
-  SELECT source.*,
-         slot_head.operation AS slot_operation
-  FROM source
-  LEFT JOIN LATERAL (
-    SELECT operation
-    FROM semantic.fact
-    WHERE route = source.route AND subject_id = source.subject_id AND slot_id = source.slot_id
-    ORDER BY log_seq DESC
-    LIMIT 1
-  ) AS slot_head ON true
 ), candidate_fact AS MATERIALIZED (
-  SELECT slot_state.*,
+  SELECT source.*, slot_head.operation AS slot_operation,
          fact_release.kind AS fact_kind,
          fact_release.language AS fact_language,
          fact_release.property AS fact_property,
@@ -41,22 +30,40 @@ WITH input AS MATERIALIZED (
          fact_release.body AS fact_body,
          fact_release.release AS fact_release,
          fact_release.revision AS fact_revision
-  FROM slot_state
+  FROM source
+  LEFT JOIN LATERAL (
+    SELECT kind, language, property, statement_id, operation, relation, body, recorded_transaction_id
+    FROM semantic.fact
+    WHERE route = source.route AND subject_id = source.subject_id AND slot_id = source.slot_id
+    ORDER BY log_seq DESC
+    LIMIT 1
+  ) AS slot_head ON true
   LEFT JOIN LATERAL (
     SELECT f.kind, f.language, f.property, f.statement_id, f.operation, f.relation, f.body,
            revision.release, revision.revision
-    FROM semantic.fact AS f
+    FROM (
+      -- The head proves the latest operation only for its own statement.
+      -- Other current statements in the same slot still need their own key.
+      SELECT slot_head.kind, slot_head.language, slot_head.property, slot_head.statement_id,
+             slot_head.operation, slot_head.relation, slot_head.body, slot_head.recorded_transaction_id
+      WHERE slot_head.statement_id = source.candidate_id AND slot_head.kind = 'statement'
+      UNION ALL
+      (
+        SELECT kind, language, property, statement_id, operation, relation, body, recorded_transaction_id
+        FROM semantic.fact
+        WHERE slot_head.statement_id IS DISTINCT FROM source.candidate_id
+          AND slot_head.operation <> 'expand'
+          AND route = source.route AND subject_id = source.subject_id AND slot_id = source.slot_id
+          AND statement_id = source.candidate_id AND statement_id IS NOT NULL AND kind = 'statement'
+        ORDER BY log_seq DESC LIMIT 1
+      )
+    ) AS f
     JOIN LATERAL (
       SELECT r.release, r.revision FROM semantic.revision AS r
       WHERE r.recorded_transaction_id = f.recorded_transaction_id
-        AND r.route = f.route AND r.subject_id = f.subject_id
+        AND r.route = source.route AND r.subject_id = source.subject_id
       LIMIT 1
     ) AS revision ON true
-    WHERE f.route = slot_state.route AND f.subject_id = slot_state.subject_id
-      AND f.slot_id = slot_state.slot_id AND f.statement_id = slot_state.candidate_id
-      AND f.statement_id IS NOT NULL AND f.kind = 'statement'
-    ORDER BY f.log_seq DESC
-    LIMIT 1
   ) AS fact_release ON true
 )
 SELECT subject_id::text AS subject_id,

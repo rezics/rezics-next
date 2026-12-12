@@ -1,5 +1,19 @@
 # Catalogue creation
 
+## Encyclopedia
+
+Discover opens [the encyclopedia](../../routes/catalogue/index.tsx) on desktop and phone. The directory
+reuses the public list definitions on Home. It does not query the mixed feed or construct a second list
+of categories. Follow a list to browse further. Search stays on the directory when the overlay closes.
+
+Choose an entry by name to open it, follow its discussion, inspect sources or read its history. A signed-in
+reader can open proposals. The selection belongs to this visit and disappears on a reader change. Its title
+helps form a readable address. Each destination reads the Subject again and checks the current permissions.
+
+The import queue reads one provider, status and resolved Context. It covers suggestions from that source.
+History records past events. An editor who wants to decide an outstanding proposal opens the current proposal
+reader for that entry. A decision and a change to the public selection are separate actions.
+
 Decision: Screen profile and episode continuation construct through the Semantic-owned reading application (`screen-reading-application.tsx`). Navigation descriptors in `screen-episode-reader/navigation.ts` are dependency-free values. Search installs the page-value, spoiler, href and visit-return port at `OverviewRoot` and `ScreenReadingBoundary`.
 
 Decision: episode ordering uses only an admitted `schema:isPartOf` `schema:position` qualifier; source episode number, work kind and completion stay separate, and the historical recording remains unchanged with position unadmitted.

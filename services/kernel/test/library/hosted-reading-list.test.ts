@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { hostedReadingFixture, withChapterBodyReads, type ChapterBodyReads } from './support/hosted-reading-fixture.ts';
@@ -29,7 +28,11 @@ async function mountedHostedReadingList(signal?: AbortSignal) {
       ...(signal === undefined ? {} : { signal }),
     }),
   );
-  return { status: response.status, value: (await response.json()) as Record<string, any> };
+  return {
+    status: response.status,
+    value: (await response.json()) as Record<string, any>,
+    cacheControl: response.headers.get('cache-control'),
+  };
 }
 
 function watchHostedReadingPort() {
@@ -76,6 +79,7 @@ function controlHostedReadingPort() {
     finish(beforeResolve?: () => Promise<void>): Promise<void>;
     fail(error: unknown): void;
   }> = [];
+  const started: Promise<unknown>[] = [];
   const waiters: Array<{ count: number; resolve(): void }> = [];
   let active = 0;
   let maximumActive = 0;
@@ -91,14 +95,22 @@ function controlHostedReadingPort() {
       active += 1;
       maximumActive = Math.max(maximumActive, active);
       let settled = false;
-      const inRead = AsyncLocalStorage.snapshot();
+      // Exercise the real bounded fanout. Delay delivery in the chosen order, leaving
+      // the independent database reads concurrent and inside their own request scope.
+      const pending = originalMetadata(...args).then(
+        (value) => ({ value }),
+        (error: unknown) => ({ error }),
+      );
+      started.push(pending);
       calls.push({
         address: args[1],
         async finish(beforeResolve?: () => Promise<void>) {
           if (settled) return;
           settled = true;
           try {
-            const metadata = await inRead(() => originalMetadata(...args));
+            const result = await pending;
+            if ('error' in result) throw result.error;
+            const metadata = result.value;
             await beforeResolve?.();
             resolve(metadata);
           } catch (error) {
@@ -148,9 +160,10 @@ function controlHostedReadingPort() {
         if (index >= 0) waiters.splice(index, 1);
       }
     },
-    restore() {
+    async restore() {
       mutablePort.readMetadata = originalMetadata;
       for (const call of calls) call.fail(new Error('Hosted Reading fixture released its hold'));
+      await Promise.all(started);
     },
   };
 }
@@ -371,7 +384,7 @@ async function checkpointPages(bodyReads: ChapterBodyReads) {
     expect(orderedReads.active()).toBe(0);
     expect(bodyReads.count()).toBe(0);
   } finally {
-    orderedReads.restore();
+    await orderedReads.restore();
   }
 
   const dependencyReads = controlHostedReadingPort();
@@ -386,7 +399,7 @@ async function checkpointPages(bodyReads: ChapterBodyReads) {
     expect(dependencyReads.calls).toHaveLength(4);
     expect(dependencyReads.active()).toBe(0);
   } finally {
-    dependencyReads.restore();
+    await dependencyReads.restore();
   }
 
   const cancellationReads = controlHostedReadingPort();
@@ -398,11 +411,13 @@ async function checkpointPages(bodyReads: ChapterBodyReads) {
     await Promise.all([2, 0, 3, 1].map((index) => cancellationReads.calls[index]!.finish()));
     const cancelled = await response;
     expect(cancelled.status).toBe(503);
+    expect(cancelled.value.code).toBe('deadline_exceeded');
+    expect(cancelled.cacheControl).toBe('private, no-store');
     expect(cancelled.value).not.toHaveProperty('items');
     expect(cancellationReads.calls).toHaveLength(4);
     expect(cancellationReads.active()).toBe(0);
   } finally {
-    cancellationReads.restore();
+    await cancellationReads.restore();
   }
 
   const revocationReads = controlHostedReadingPort();
@@ -429,7 +444,7 @@ async function checkpointPages(bodyReads: ChapterBodyReads) {
       ownerRoute,
       ownerId,
     ]);
-    revocationReads.restore();
+    await revocationReads.restore();
   }
   const clearedFive = await f.native.call(
     'POST',
@@ -552,16 +567,13 @@ async function checkpointPages(bodyReads: ChapterBodyReads) {
     );
     expect(fourthPage.status).toBe(200);
     expect(fourthPage.value.items.map((item: { subjectId: string }) => item.subjectId)).toEqual([subjectOne]);
-    const pages = [firstPage, secondPage, thirdPage, fourthPage];
-    expect(pages.flatMap((page) => page.value.items.map((item: { subjectId: string }) => item.subjectId))).toEqual([
-      subjectFour,
-      subjectThree,
-      subjectTwo,
-      subjectOne,
-    ]);
-    expect(
-      new Set(pages.flatMap((page) => page.value.items.map((item: { subjectId: string }) => item.subjectId))).size,
-    ).toBe(subjects.length - 1);
+    const listed = [firstPage, secondPage, thirdPage, fourthPage].flatMap((page) =>
+      page.value.items.map((item: { subjectId: string }) => item.subjectId),
+    );
+    const retained = subjects.filter((subject) => subject !== subjectFive);
+    expect(listed).toEqual(retained.toReversed());
+    expect(new Set(listed).size).toBe(retained.length);
+    expect(listed).not.toContain(subjectFive);
     expect(fourthPage.value.nextCursor).toBeNull();
     const laterPageSubjectId = fourthPage.value.items[0].subjectId;
     const laterPageAddress = fourthPage.value.items[0].address;
@@ -627,6 +639,41 @@ async function checkpointPages(bodyReads: ChapterBodyReads) {
   expect(frozen.status, JSON.stringify(frozen.value)).toBe(412);
   expect((await f.native.state(catalogueId)).head_revision_id).toBe(publishedOpening.revisionId);
 
+  // A published opening cannot be rebound. Withdraw its public release through the owner's command.
+  const retired = await f.native.call(
+    'POST',
+    `${cataloguePath}:publish`,
+    {
+      expectedRevisionId: structure.value.revisionId,
+      expectedPublicationId: publication.value.revisionId,
+      occurrenceIds: [],
+    },
+    { key: crypto.randomUUID() },
+  );
+  expect(retired.status, JSON.stringify(retired.value)).toBe(200);
+  const beforeRejectedSave = await f.native.pool.query(
+    `SELECT revision::text,activity_sequence::text,changed_at::text,publication_revision_id,occurrence_id
+     FROM library.hosted_reading WHERE route=$1 AND account_id=$2 AND subject_id=$3`,
+    [ownerRoute, ownerId, subjectTwo],
+  );
+  const retiredSave = await f.native.call(
+    'PUT',
+    '/v1/libraryHostedReading',
+    {
+      ...saveTwo,
+      documentPosition: { blockId: 'withdrawn-publication', offset: 4 },
+      expectedRevision: savedTwo.value.revision,
+    },
+    { other: true, key: crypto.randomUUID() },
+  );
+  expect(retiredSave.status).toBe(404);
+  const afterRejectedSave = await f.native.pool.query(
+    `SELECT revision::text,activity_sequence::text,changed_at::text,publication_revision_id,occurrence_id
+     FROM library.hosted_reading WHERE route=$1 AND account_id=$2 AND subject_id=$3`,
+    [ownerRoute, ownerId, subjectTwo],
+  );
+  expect(afterRejectedSave.rows).toEqual(beforeRejectedSave.rows);
+
   const moved = await f.native.call(
     'POST',
     `${cataloguePath}:revise`,
@@ -659,7 +706,7 @@ async function checkpointPages(bodyReads: ChapterBodyReads) {
     `${cataloguePath}:publish`,
     {
       expectedRevisionId: moved.value.revisionId,
-      expectedPublicationId: publication.value.revisionId,
+      expectedPublicationId: retired.value.revisionId,
       occurrenceIds: [secondOccurrence, firstOccurrence],
     },
     { key: crypto.randomUUID() },

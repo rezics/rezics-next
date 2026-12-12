@@ -19,6 +19,16 @@ type Record = { id: string; media: string; source: Source };
 type ObjectValue = { [key: string]: unknown };
 type Surface = 'shared' | 'subject' | 'related' | 'graph' | 'links';
 
+/** Only an explicitly unspent setup write can wait for the native minute budget. */
+export async function coverSetupRetrySeconds(response: Response): Promise<number | undefined> {
+  if (response.status !== 429) return;
+  const retryAfter = response.headers.get('retry-after');
+  if (!retryAfter || !/^(?:[1-9]|[1-5]\d|60)$/.test(retryAfter)) return;
+  const problem = (await response.clone().json().catch(() => undefined)) as ObjectValue | undefined;
+  if (problem?.code === 'rate_limited' && problem.retryable === true && problem.effect_status === 'not_applied')
+    return Number(retryAfter);
+}
+
 /** Setup uses ordinary native producers; observations return the production objects unchanged. */
 export async function createSharedSummaryCoverFixture() {
   const runtime = await openApiRuntime({
@@ -69,7 +79,21 @@ export async function createSharedSummaryCoverFixture() {
       };
     }
     async function required(path: string, body?: unknown, bearer = editor.bearer, status = 200) {
-      const response = await runtime.request(path, body, bearer);
+      const key = body && (path.endsWith(':accept') || path.endsWith(':adopt')) ? randomUUID() : undefined;
+      let response = await runtime.request(path, body, bearer, key);
+      if (key && response.status === 429) {
+        const seconds = await coverSetupRetrySeconds(response);
+        if (seconds !== undefined) {
+          console.info(
+            'shared-cover-rate-wait',
+            JSON.stringify({ path, attempt: 1, status: response.status, effect: 'not_applied', seconds }),
+          );
+          await response.body?.cancel();
+          await Bun.sleep(seconds * 1000);
+          response = await runtime.request(path, body, bearer, key);
+          console.info('shared-cover-retry', JSON.stringify({ path, attempt: 2, status: response.status }));
+        }
+      }
       if (response.status !== status)
         throw new Error(`Native cover fixture ${path}: HTTP ${response.status}: ${await response.text()}`);
       return response.json();

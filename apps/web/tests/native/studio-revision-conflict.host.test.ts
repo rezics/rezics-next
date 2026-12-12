@@ -74,9 +74,10 @@ nativeTest(
     const studio = `/en/studio?postId=${encodeURIComponent(postId)}`;
     const signedIn = await auth.signIn('alice', { returnTo: studio, context: await auth.newContext('alice') });
     const visitA = signedIn.continueOnPage();
-    const visitB = await signedIn.context.newPage();
+    // Independent devices must not share the browser's pending draft or save coordinator.
+    const other = await auth.signIn('alice', { returnTo: studio, context: await auth.newContext('alice') });
+    const visitB = other.continueOnPage();
     for (const page of [visitA, visitB]) page.setDefaultTimeout(30_000);
-    await visitB.goto(new URL(studio, stack.web).href, { waitUntil: 'domcontentloaded' });
     await Promise.all(
       [visitA, visitB].map((page) => page.locator('html[data-hydrated]').waitFor({ state: 'attached' })),
     );
@@ -99,12 +100,20 @@ nativeTest(
     const arrived = Promise.withResolvers<true>();
     const release = Promise.withResolvers<void>();
     let held = false;
+    const continued = Promise.withResolvers<void>();
+    let step = 'edit A';
     const holdVisitA = async (route: Route) => {
       if (!held && isSave(route.request(), workingSuffix)) {
         // Studio dispatches this write only after its separate revision pre-read.
         held = true;
         arrived.resolve(true);
         await release.promise;
+        try {
+          await route.continue();
+        } finally {
+          continued.resolve();
+        }
+        return;
       }
       await route.continue();
     };
@@ -113,18 +122,29 @@ nativeTest(
       await visitA.getByRole('button', { name: 'Save draft', exact: true }).click();
       if (!(await settledWithin(arrived.promise, 30_000)))
         throw new Error('Visit A did not dispatch its original revise');
-      const acknowledgement = visitB.waitForResponse((response) => Boolean(isSave(response.request(), savedSuffix)));
+      step = 'save B';
+      let received: number | undefined;
+      visitB.on('response', (response) => {
+        if (isSave(response.request(), savedSuffix)) received = performance.now();
+      });
+      const start = performance.now();
       await visitB.getByRole('button', { name: 'Save draft', exact: true }).click();
-      await acknowledgement;
+      step = 'confirm B';
       await visitB.getByText(/^Saved privately ·/u).waitFor({ state: 'visible' });
+      const visible = performance.now();
+      if (received === undefined) throw new Error('Saved draft confirmation lacks the matching response');
+      step = 'read back B';
       const saved = await readNativePost(writer, postId);
       expect(saved.revisionId).not.toBe(original.revisionId);
       expect(documentText(saved.body)).toBe(originalText + savedSuffix);
 
+      const released = performance.now();
       release.resolve();
+      step = 'receive A conflict';
       await visitA
         .getByText('The saved draft changed. Your unsaved changes are still in the editor.', { exact: true })
         .waitFor({ state: 'visible' });
+      const conflict = performance.now();
       const writes = async () =>
         (await stack.sampleKernelRequests()).filter(
           ({ method, url, fixtureRequest }) =>
@@ -141,6 +161,8 @@ nativeTest(
       const problem = JSON.parse(conflicts[1]?.failure?.body ?? 'null') as { code?: unknown } | null;
       expect(problem?.code).toBe('precondition_failed');
 
+      step = 'compare and undo';
+      const reviewStarted = performance.now();
       await visitA.getByRole('button', { name: 'Review revision conflict', exact: true }).click();
       const review = visitA.getByRole('region', { name: 'Review revision conflict', exact: true });
       const savedParagraph = review
@@ -154,6 +176,7 @@ nativeTest(
       expect(await unsavedParagraph.innerText()).toBe(originalText + workingSuffix);
       expect(await savedParagraph.getAttribute('data-block-id')).toBe(block);
       expect(await unsavedParagraph.getAttribute('data-block-id')).toBe(block);
+      const compared = performance.now();
       await signedIn.context.grantPermissions(['clipboard-read', 'clipboard-write'], {
         origin: new URL(stack.web).origin,
       });
@@ -173,10 +196,21 @@ nativeTest(
       expect(current.sha256).toBe(saved.sha256);
       expect((await writes()).map(({ responseStatus }) => responseStatus)).toEqual([200, 412]);
       console.info(
+        'studio-conflict',
+        JSON.stringify({
+          saveResponseMs: received - start,
+          confirmationMs: visible - received,
+          readbackMs: released - visible,
+          staleWriteToWarningMs: conflict - released,
+          reviewBothVersionsMs: compared - reviewStarted,
+        }),
+      );
+      console.info(
         'Studio 07A confirmed native 200 and 412, shared If-Match, stable paragraph and unchanged saved head',
       );
     } finally {
       release.resolve();
+      step = 'receive A conflict';
       await visitA.unroute(serverFunction, holdVisitA);
       await signedIn.context.close();
     }

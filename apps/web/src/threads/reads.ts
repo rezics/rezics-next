@@ -202,10 +202,17 @@ export const readThreadPersonal = createServerFn({ method: 'GET' })
       input.postIds.some((id) => typeof id !== 'string' || id.length > 128) ||
       !('readReactions' in input) ||
       typeof input.readReactions !== 'boolean' ||
+      !('readReviewVotes' in input) ||
+      typeof input.readReviewVotes !== 'boolean' ||
       (!input.readReactions && input.postIds.length !== 0)
     )
       throw notFound();
-    return { id: input.id, postIds: input.postIds as string[], readReactions: input.readReactions };
+    return {
+      id: input.id,
+      postIds: input.postIds as string[],
+      readReactions: input.readReactions,
+      readReviewVotes: input.readReviewVotes,
+    };
   })
   .handler(async ({ data }) => {
     setResponseHeader('cache-control', 'private, no-store');
@@ -222,10 +229,19 @@ export const readThreadPersonal = createServerFn({ method: 'GET' })
     }
     const client = kernelClient();
     const reviewVotesRead = (async (): Promise<RevisionVotes> => {
+      // This flag can suppress an irrelevant read. Only a current Kernel response can disclose author votes.
+      if (!data.readReviewVotes) return {};
       try {
         const result = await client.threads({ id: data.id }).get({ headers: { authorization }, fetch: { signal } });
         const thread = result.error ? undefined : result.data?.thread;
-        if (!thread || thread.kind !== 'review' || thread.authorId !== viewerId) return {};
+        if (
+          !thread ||
+          thread.id !== data.id ||
+          thread.kind !== 'review' ||
+          thread.authorId !== viewerId ||
+          thread.firstPost.availability !== 'available'
+        )
+          return {};
         return readAuthorRevisionVotes(client, [thread.firstPost], { id: viewerId, authorization }, signal);
       } catch (error) {
         if (signal.aborted) throw error;

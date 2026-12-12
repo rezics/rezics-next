@@ -1,5 +1,5 @@
-import { bundledRelease } from '@rezics/definitions/bundled';
-import { libraryStateLabel } from '../../../library/profiles';
+import { bundledLibraryStateLabels } from '@rezics/definitions/bundled-display';
+import { localizedLibraryLabel } from '../../../library/profiles';
 import { AccountActionDialog } from '../../../session/account-action-dialog';
 import { createContext, useContext, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { pillClass } from '../action-bar';
@@ -157,7 +157,7 @@ export function HomeWorkLibraryAction({
   const options = { locale: locale as Locale };
   const state =
     row?.entry.state === 'present' && subjectType
-      ? libraryStateLabel(bundledRelease, subjectType, row.entry.value.state, locale)
+      ? localizedLibraryLabel(bundledLibraryStateLabels(subjectType, row.entry.value.state), locale)
       : undefined;
   const entry =
     row?.entry.state === 'present' ? (

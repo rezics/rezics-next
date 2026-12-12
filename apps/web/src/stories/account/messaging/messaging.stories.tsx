@@ -34,7 +34,7 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-type Scenario = 'populated' | 'empty' | 'unavailable' | 'closed';
+type Scenario = 'populated' | 'paged' | 'empty' | 'unavailable' | 'closed';
 
 const amber = { accountId: '01930000-0000-7001-8000-000000000001', name: 'Amber', handle: 'amber' };
 const muna = { accountId: '01930000-0000-7001-8000-000000000002', name: 'Muna', handle: 'muna' };
@@ -52,12 +52,13 @@ const at = '2026-12-01T11:00:00Z';
 const requestBody = 'Can we talk about the reading notes?';
 const groupMessage = 'Let’s start with chapter three.';
 const retryBody = 'I have a few more notes.';
+const invitationTitle = 'Tuesday readers — translators and librarians · 冬の読書会';
 
 function fixture(scenario: Scenario): MessagingPort {
   let unavailable = scenario === 'unavailable';
   let failedSend: string | undefined;
   const threads: Conversation[] =
-    scenario === 'populated'
+    scenario === 'populated' || scenario === 'paged'
       ? [
           {
             id: incomingId,
@@ -144,6 +145,21 @@ function fixture(scenario: Scenario): MessagingPort {
           },
         ]
       : [];
+  if (scenario === 'paged') {
+    threads.push({
+      id: '01930000-0000-7002-8000-000000000007',
+      membershipId: '01930000-0000-7003-8000-000000000007',
+      title: invitationTitle,
+      kind: 'group',
+      membership: 'invited',
+      ownerAccountId: sonja.accountId,
+      updatedAt: '2026-11-20T09:30:00Z',
+      unreadCount: 0,
+      readThroughMessageId: null,
+      canSend: false,
+      canReadHistory: false,
+    });
+  }
   const history = new Map<string, Message[]>([
     [
       directId,
@@ -189,11 +205,17 @@ function fixture(scenario: Scenario): MessagingPort {
   ]);
   const read = (id: string) => threads.find((thread) => thread.id === id);
   return {
-    async list() {
+    async list(cursor) {
       if (scenario === 'closed') return { kind: 'closed' };
       if (unavailable) {
         unavailable = false;
         return { kind: 'unavailable' };
+      }
+      if (scenario === 'paged') {
+        if (cursor !== null && cursor !== 'older-chats') return { kind: 'invalid' };
+        const rows = cursor ? threads.slice(3) : threads.slice(0, 3);
+        const items = rows.map(({ members: _members, requestBody: _body, ...row }) => row);
+        return { kind: 'ready', data: { items, next: cursor ? null : 'older-chats', viewerAccountId: amber.accountId } };
       }
       return { kind: 'ready', data: { items: structuredClone(threads), next: null, viewerAccountId: amber.accountId } };
     },
@@ -341,6 +363,77 @@ export const Empty: Story = {
   render: () => <MessagingExample path="/messages" scenario="empty" />,
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByRole('heading', { name: m.messaging_directory_empty() });
+  },
+};
+
+export const FindInLoadedConversations: Story = {
+  tags: ['interaction'],
+  render: () => <MessagingExample path="/messages" scenario="paged" />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const search = await page.findByRole('searchbox', { name: m.rwmessagefind_search() });
+    await userEvent.click(page.getByRole('button', { name: m.rw_messages_unread() }));
+    await expect(page.getByRole('link', { name: /^Tuesday readers/ })).toBeVisible();
+    await expect(page.queryByRole('link', { name: /^Muna/ })).toBeNull();
+    await userEvent.type(search, '  SONJA');
+    await expect(page.getByText(m.rwmessagefind_empty())).toBeVisible();
+    await expect(page.queryByRole('link', { name: /^Sonja/ })).toBeNull();
+    await userEvent.click(page.getByRole('button', { name: m.messaging_directory_load_more() }));
+    const match = await page.findByRole('link', { name: /^Sonja/ });
+    await expect(match).toHaveAccessibleName(expect.stringContaining(m.messaging_directory_unread({ count: '1' })));
+    await expect(search).toHaveValue('  SONJA');
+    await expect(page.queryByRole('button', { name: m.messaging_directory_load_more() })).toBeNull();
+    await expect(page.queryByRole('region', { name: m.messaging_chat_history_label() })).toBeNull();
+    await userEvent.click(page.getByRole('button', { name: m.rwmessagefind_clear() }));
+    await expect(search).toHaveFocus();
+    await userEvent.click(page.getByRole('button', { name: m.rwmessagefind_incoming() }));
+    await expect(page.getByRole('link', { name: /^Muna/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Tuesday readers — translators/ })).toBeVisible();
+    await expect(page.queryByRole('link', { name: /^Sol/ })).toBeNull();
+    await expect(page.queryByRole('link', { name: /^Sonja/ })).toBeNull();
+    await expect(canvasElement.textContent).not.toContain(requestBody);
+    await userEvent.type(search, 'reading notes');
+    await expect(page.getByText(m.rwmessagefind_empty())).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(search).toHaveValue('');
+    await userEvent.type(search, '冬の読書会');
+    await expect(page.getByRole('link', { name: /^Tuesday readers — translators/ })).toBeVisible();
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
+  },
+};
+
+export const PhoneRequestReturn: Story = {
+  tags: ['interaction'],
+  render: () => (
+    <div className="mx-auto max-w-[390px]">
+      <MessagingExample path="/messages" scenario="paged" />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const search = await page.findByRole('searchbox', { name: m.rwmessagefind_search() });
+    const incoming = page.getByRole('button', { name: m.rwmessagefind_incoming() });
+    await userEvent.click(incoming);
+    await userEvent.type(search, 'muna');
+    const origin = page.getByRole('link', { name: /^Muna/ });
+    origin.focus();
+    await userEvent.keyboard('{Enter}');
+    await page.findByText(requestBody);
+    await userEvent.click(page.getByRole('link', { name: m.messaging_page_back() }));
+    await waitFor(() => expect(origin).toHaveFocus());
+    await expect(search).toHaveValue('muna');
+    await expect(incoming).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvasElement.textContent).not.toContain(requestBody);
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(await page.findByRole('button', { name: m.messaging_request_accept() }));
+    await page.findByRole('textbox', { name: m.messaging_chat_compose_label() });
+    await userEvent.click(page.getByRole('link', { name: m.messaging_page_back() }));
+    await waitFor(() => expect(incoming).toHaveFocus());
+    await expect(page.getByText(m.rwmessagefind_empty())).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: m.refinement_clear() }));
+    await expect(search).toHaveFocus();
+    await expect(search).toHaveValue('');
+    await expect(page.getByRole('link', { name: /^Muna/ })).toBeVisible();
   },
 };
 

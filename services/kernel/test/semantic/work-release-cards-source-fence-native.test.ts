@@ -14,7 +14,11 @@ import {
 
 const fixturePromise = createReleasedDiscoveryFixture({ version: 1 });
 let fixture: ReleasedDiscoveryFixture;
-const dateValue = { time: '+2024-03-17T00:00:00Z', precision: 11 };
+const dateValue = {
+  time: '+2024-03-17T00:00:00Z',
+  precision: 11,
+  calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
+};
 
 function body(response: HttpResponse, status = 200) {
   expect(response.status, JSON.stringify(response.body)).toBe(status);
@@ -60,6 +64,7 @@ async function importAndAdopt(
       statement: importedStatement(property, content, citation),
     })),
   });
+  let languageHead: number | undefined;
   for (const [index, [property]] of facts.entries()) {
     const entry = result.results[index]!;
     if (entry.status !== 201 || !('value' in entry) || !('candidate' in entry.value))
@@ -75,7 +80,7 @@ async function importAndAdopt(
       { context: GLOBAL_CONTEXT, expected_head: row.head },
       randomUUID(),
     );
-    await importer.adoptReviewedCandidates(
+    const adopted = await importer.adoptReviewedCandidates(
       edition.id,
       {
         context: GLOBAL_CONTEXT,
@@ -86,8 +91,10 @@ async function importAndAdopt(
       },
       randomUUID(),
     );
+    if (property === 'schema:inLanguage') languageHead = adopted.adoption.head;
   }
-  return { dateCitation: facts[0][2], languageCitation: facts[1][2] };
+  if (languageHead === undefined) throw new Error('Missing native language adoption receipt');
+  return { dateCitation: facts[0][2], languageCitation: facts[1][2], languageHead };
 }
 
 function expectFenced(card: Record<string, any>, citations: { dateCitation: string; languageCitation: string }) {
@@ -125,7 +132,7 @@ test('native release cards withhold a taken imported scalar tuple and retain oth
   const importer = await fixture.reviewedCatalogueOperator('alice');
   await fixture.grantAccount('alice', ['source_fence:takedown']);
   const subjectHomes = new Set([partitionOf(routeOf(work.id)!), partitionOf(routeOf(edition.id)!)]);
-  let selected: { dateCitation: string; languageCitation: string } | undefined;
+  let selected: Awaited<ReturnType<typeof importAndAdopt>> | undefined;
 
   for (let attempt = 0; attempt < 16 && !selected; attempt++) {
     const source: Source = {
@@ -161,12 +168,23 @@ test('native release cards withhold a taken imported scalar tuple and retain oth
   expectFenced(after, selected!);
   expectFenced(await card(work, edition), selected!);
 
-  const independent = await fixture.adopt(edition, discoveryStatement('schema:inLanguage', 'en'));
+  // A takedown hides the evidence while keeping the selection's concurrency check.
+  const independent = await fixture.adopt(
+    edition,
+    discoveryStatement('schema:inLanguage', 'en'),
+    selected!.languageHead,
+  );
   await fixture.catchUp([work, edition]);
   const permitted = await card(work, edition);
   expect(permitted.membership.id).toBe(membership.candidate);
   expect(permitted.fields['schema:datePublished'].state).toBe('withheld');
   expect(permitted.fields['schema:inLanguage'].state).toBe('available');
   expect(permitted.fields['schema:inLanguage'].statements.map(({ id }: any) => id)).toEqual([independent.candidate]);
-  expect(permitted.fields['schema:inLanguage'].statements[0].rezics.revision).toBe(independent.revision);
+  // The selected statement cites its proposal. The later adoption advanced
+  // the Subject and has its own revision and history entry.
+  const proposal = permitted.fields['schema:inLanguage'].statements[0].rezics.revision;
+  expect(proposal).toBeLessThan(independent.revision);
+  expect(body(await fixture.read(edition, 'anonymous')).subject.revision).toBe(independent.revision);
+  const history = body(await fixture.request('anonymous', 'GET', `/v1/subjects/${edition.id}/revisions/${proposal}`));
+  expect(history.change).toMatchObject({ candidate: independent.candidate, reading: { selected: true } });
 });

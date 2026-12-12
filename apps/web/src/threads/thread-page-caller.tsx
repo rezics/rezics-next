@@ -1161,12 +1161,13 @@ export class ThreadPageCaller {
   beginPersonalRead(queryKey: QueryKey, target: string) {
     this.check();
     const identity = this.currentAdmission.identity;
-    const targetKey = JSON.stringify([identity.id, identity.cursor ?? null, ...queryKey.slice(4)]);
+    const targetKey = JSON.stringify([identity.id, identity.cursor ?? null, ...queryKey.slice(5)]);
     if (
       queryKey[0] !== 'thread-personal' ||
       queryKey[1] !== identity.id ||
       (queryKey[2] ?? null) !== (identity.cursor ?? null) ||
       typeof queryKey[3] !== 'boolean' ||
+      typeof queryKey[4] !== 'boolean' ||
       targetKey !== target
     )
       throw new ThreadPageCallerRetired();

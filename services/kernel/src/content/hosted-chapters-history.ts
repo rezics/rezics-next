@@ -1,3 +1,4 @@
+import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { AuthenticationError } from '../access/contract/authentication.ts';
 import { routeOf } from '../route/route.ts';
 import { accessCheck } from './access-port.ts';
@@ -89,13 +90,18 @@ export async function listHostedCatalogueHistory(
   const cursor = readHostedHistoryCursor(deps, binding, catalogueId, authority.epoch, input.cursor);
   const issuedAt = cursor?.issuedAt ?? deps.clock().getTime();
   const selected = await snapshot(deps, catalogueId, context, async (client) =>
-    pageSql.run(client, {
-      route: authority.route,
-      catalogue_id: catalogueId,
-      before_created_at: cursor?.after.createdAt ?? 'infinity',
-      before_revision_id: cursor?.after.revisionId ?? 'ffffffff-ffff-ffff-ffff-ffffffffffff',
-      limit: limit + 1,
-    }),
+    nativeSourceQuery(
+      client,
+      pageSql,
+      {
+        route: authority.route,
+        catalogue_id: catalogueId,
+        before_created_at: cursor?.after.createdAt ?? 'infinity',
+        before_revision_id: cursor?.after.revisionId ?? 'ffffffff-ffff-ffff-ffff-ffffffffffff',
+        limit: limit + 1,
+      },
+      { name: 'content_hosted_history_page_v1' },
+    ),
   );
   if (selected.anchor.epoch !== authority.epoch) {
     if (cursor) throw new InvalidHostedCursorError();

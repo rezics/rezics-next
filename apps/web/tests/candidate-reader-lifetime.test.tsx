@@ -8,7 +8,7 @@ import type { CandidateCommand, CandidateRead, CandidateResult } from '../src/su
 import * as start from '../.storybook/react-start';
 import recorded from '../src/kernel/recorded/definitions-release.json';
 
-// Authored UNRUN: one mounted, connected Subject / Context / catalogue regression.
+// One mounted, connected Subject / Context / catalogue regression.
 // The BFF uses real prepareSession and its per-Request subject/credential maps. Only the
 // session store and native HTTP boundary are request mocks; they establish no native proof.
 const original = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10';
@@ -123,7 +123,7 @@ const { contextFixture } = await import('../src/kernel/fake/context-curation');
 const { identifiersProfileFixture, identifiersCandidate } =
   await import('../src/kernel/fake/catalogue-identifiers-profile');
 const { candidateSession } = await import('../src/subject/candidate-lifetime');
-const { SubjectCandidateCuration } = await import('../src/features/pages/curate-view');
+const { SubjectCandidateCuration } = await import('../src/features/pages/subject-candidate-curation');
 const { ContextCurationSession } = await import('../src/features/catalogue/context-curation-session');
 const { IdentifiersProfileSession } = await import('../src/features/catalogue/identifiers-profile-session');
 const { readSubjectCandidates, confirmSubjectCandidate } = await import('../src/features/pages/curate-actions');
@@ -178,6 +178,7 @@ async function mounted() {
     window,
     document: window.document,
     navigator: window.navigator,
+    scrollTo: window.scrollTo.bind(window),
     HTMLElement: window.HTMLElement,
     Element: window.Element,
     Node: window.Node,

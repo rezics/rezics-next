@@ -189,10 +189,14 @@ export function clientDeclarations(
   const sourceRoot = resolve(outputDirectory, relative(repositoryRoot, kernelDirectory), 'src');
   publishSqlDeclarations(sourceRoot);
   const pending = ['http/kernel.d.ts', 'http/request.d.ts'];
-  const clientIndex = resolve(repositoryRoot, 'packages/client/src/index.ts');
-  if (existsSync(clientIndex)) {
-    // Public type exports can be independent of the mounted route closure.
-    for (const specifier of declarationSpecifiers(readFileSync(clientIndex, 'utf8'))) {
+  // Each public entry can depend on declarations outside the mounted routes.
+  const clientManifest = resolve(repositoryRoot, 'packages/client/package.json');
+  const entries: Record<string, string> = existsSync(clientManifest)
+    ? JSON.parse(readFileSync(clientManifest, 'utf8')).exports
+    : {};
+  for (const entry of Object.values(entries)) {
+    const source = readFileSync(resolve(dirname(clientManifest), entry), 'utf8');
+    for (const specifier of declarationSpecifiers(source)) {
       if (specifier.startsWith('./kernel/')) {
         const path = declarationPath(resolve(sourceRoot, 'index.d.ts'), specifier.slice('./kernel/'.length));
         if (!existsSync(path))

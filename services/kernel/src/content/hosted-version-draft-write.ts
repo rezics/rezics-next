@@ -207,7 +207,7 @@ async function ancestorPath(
   return path;
 }
 
-async function snapshotForDescriptor(
+export async function snapshotForDescriptor(
   client: AccessClient,
   catalogueId: string,
   generationId: string,

@@ -62,8 +62,13 @@ The tools menu opens separate [area subscriptions](../../geo-subscriptions/READM
 review entry. Each destination repeats its own admission. Its Geography link opens a fresh map. Browser Back
 returns to the original address and rechecks the visit. No task requires loading another task's inventory.
 
-For review, compare names, address, source and current version beside the choices on desktop and above them on
-a phone. Show the offered longitude and latitude in that order, including zero or unknown accuracy. Confirmation
+For review, replace lookup with the exact Subject and candidate IDs only after the receipt matches both.
+Label the name as proposed place data. Show its cited revision, supplied address and observed version beside
+the choices on desktop and above them on a phone. Offer the Subject reading route by ID without preloading it
+or using the proposed name as a slug. **Review another candidate** keeps only the Subject in the lookup.
+
+Show the offered longitude and latitude in that order, including zero or unknown accuracy. Confirmation
 identifies the exact Subject, candidate, observed version when present, geometry choice, parent pairs and any
 source transfer. Cancel preserves the form. An uncertain result only retries the frozen selection and key.
-Denial removes the proposal, operands and commands together.
+Focus the recorded version or failure before the next action. A previous observation cannot represent the
+current version after a decision. Denial removes the proposal, operands and commands together.

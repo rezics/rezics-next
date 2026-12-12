@@ -1,3 +1,4 @@
+import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createElement as h } from 'react';
@@ -28,6 +29,7 @@ mock.module('../src/features/catalogue/value-explanation-actions', () => ({
     return read(data);
   },
 }));
+const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
 const { PersonReader, PersonOverview } = await import('../src/features/catalogue/person-reader/reader');
 const { CharacterReader, CharacterOverview } = await import('../src/features/pages/showcase-people/character');
 const { m } = await import('../src/paraglide/messages.js');
@@ -41,6 +43,11 @@ async function mounted(character = false, overview = false) {
     'document',
     'navigator',
     'HTMLElement',
+    'HTMLInputElement',
+    'HTMLButtonElement',
+    'Document',
+    'ShadowRoot',
+    'ResizeObserver',
     'Element',
     'Node',
     'MutationObserver',
@@ -73,7 +80,7 @@ async function mounted(character = false, overview = false) {
       const body = overview
         ? h(character ? CharacterOverview : PersonOverview, { ...reading, source, viewer: null })
         : h(character ? CharacterReader : PersonReader, reading);
-      root.render(h(QueryClientProvider, { client }, body));
+      root.render(h(QueryClientProvider, { client }, h(PageVisitBinding, { children: body })));
     });
   const click = (element: Element) =>
     act(async () => {

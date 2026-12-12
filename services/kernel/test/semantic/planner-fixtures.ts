@@ -5,12 +5,17 @@ import { resolve } from 'node:path';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { itemFacts } from '../../src/semantic/item.ts';
 import { labelOrderKey } from '../../src/semantic/link-keys.ts';
+import readTimeout from '../../src/semantic/read-statement-timeout.sql';
+import restoreTimeout from '../../src/semantic/restore-statement-timeout.sql';
 import { newId } from '../../src/route/route.ts';
 import {
   capture,
   costOf,
   seed,
+  statementAttributions,
   type Capture,
+  type Cost,
+  type CostFoldedCapture,
   type GrowthDatabase,
   type GrowthReport,
   type SeedRange,
@@ -256,10 +261,38 @@ function sequentialScans(raw: Capture): readonly Record<string, unknown>[] {
   return scans;
 }
 
+/** Only the exact single-statement executor's deadline controls qualify.
+ * They remain in the captured SQL, row, block, byte and timing totals. */
+export function semanticPlannerControls(statements: readonly string[]) {
+  const plannerSettings: string[] = [];
+  const deadlineControls = { bound: 0, restored: 0 };
+  for (const statement of statements) {
+    if (/\benable_[a-z_]+\b/i.test(statement)) plannerSettings.push(statement);
+    else if (statement === readTimeout.sql) deadlineControls.bound++;
+    else if (statement === restoreTimeout.sql) deadlineControls.restored++;
+    else if (/\bset_config\s*\(/i.test(statement)) plannerSettings.push(statement);
+  }
+  return { plannerSettings, deadlineControls };
+}
+
+/** Include the source of excess work without logging generated statement parameters. */
+export function largestSemanticReads(capture: Capture | CostFoldedCapture, cost: Cost) {
+  const relations = Object.entries(cost.relations)
+    .sort((a, b) => b[1].rows - a[1].rows)
+    .slice(0, 5)
+    .map(([name, { rows, blocks, sequentialScans }]) => ({ name, rows, blocks, sequentialScans }));
+  const reads = statementAttributions(capture)
+    .sort((a, b) => b.rows - a.rows)
+    .slice(0, 3)
+    .map(({ count, rows, blocks, node }) => ({ count, rows, blocks, node }));
+  return { relations, reads };
+}
+
 export function assertUnforcedIndexes(name: string, scale: number, raw: Capture, required: IndexRequirement): void {
-  const plannerSettings = [...raw.statements, ...(raw.backgroundStatements ?? [])].filter((statement) =>
-    /\benable_[a-z_]+\b|\bset_config\s*\(/i.test(statement),
-  );
+  const { plannerSettings, deadlineControls } = semanticPlannerControls([
+    ...raw.statements,
+    ...(raw.backgroundStatements ?? []),
+  ]);
   const indexes = indexNames(raw);
   const scans = sequentialScans(raw);
   const missing = Object.entries(required).flatMap(([relation, wanted]) => {
@@ -271,7 +304,7 @@ export function assertUnforcedIndexes(name: string, scale: number, raw: Capture,
   });
   const cost = costOf(raw);
   console.info(
-    `Unforced semantic plans ${JSON.stringify({ name, scale, plannerSettings, indexes, scans, rows: cost.rows, blocks: cost.blocks, statements: cost.statements, controlStatements: cost.controlStatements })}`,
+    `Unforced semantic plans ${JSON.stringify({ name, scale, plannerSettings, deadlineControls, indexes, scans, rows: cost.rows, blocks: cost.blocks, statements: cost.statements, controlStatements: cost.controlStatements, largest: largestSemanticReads(raw, cost) })}`,
   );
   // Keep complete covering and re-emission page plans even when remote runs do not forward dump flags.
   // Aggregate operation costs cannot identify a sort that consumes an entire ordered range before LIMIT.

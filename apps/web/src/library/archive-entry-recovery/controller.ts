@@ -109,6 +109,11 @@ export class ArchiveEntryRecoveryJourney {
         !this.#pendingUpload &&
         !['applying', 'uncertain', 'recoverable', 'cancelling'].includes(state.phase),
       uploadUncertain: !!state && this.#pendingUpload !== null,
+      // The retained bytes can outlive a failed replacement. Identify only a pending or admitted upload.
+      archiveName:
+        state && (this.#pendingUpload || state.upload) && this.#originalBytes
+          ? this.#originalName.split(/[\\/]/).pop() || null
+          : null,
       hasOriginalArchive: this.#originalBytes !== null,
       retryOriginal:
         !!state &&

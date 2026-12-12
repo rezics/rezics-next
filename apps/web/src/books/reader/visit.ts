@@ -11,7 +11,7 @@ import { sameBookBody, type BookAddress, type BookContentsAddress, type BookSele
 
 export type HostedBookVisit =
   | HostedFailure
-  | Readonly<{ state: 'catalogues'; page: HostedDiscoveryPage }>
+  | Readonly<{ state: 'catalogues'; page: HostedDiscoveryPage; sessionReader?: string }>
   | Readonly<{
       state: 'ready';
       subjectId?: string;

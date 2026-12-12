@@ -96,6 +96,15 @@ const edition = (title: string, workId: string, statements: Record<string, unkno
     labels: { en: title },
     statements: { 'schema:exampleOfWork': [statement('schema:exampleOfWork', workId)], ...statements },
   });
+const summaryOf = (source: Record<string, any>) => ({
+  id: source.id,
+  type: source.type,
+  types: [source.type, ...bundledRelease.types[source.type]!.bases],
+  label: { value: source.labels.en, language: 'en' },
+  creativeWork:
+    bundledRelease.types[source.type]!.bases.includes('schema:CreativeWork') || source.type === 'schema:CreativeWork',
+  cover: null,
+});
 const linkOf = (source: Record<string, any>, property: string, includeLabels = true) => ({
   subject: source.id as string,
   property,
@@ -104,16 +113,7 @@ const linkOf = (source: Record<string, any>, property: string, includeLabels = t
     ? {
         type: source.type as string,
         label: source.labels.en as string,
-        summary: {
-          id: source.id,
-          type: source.type,
-          types: [source.type, ...bundledRelease.types[source.type]!.bases],
-          label: { value: source.labels.en, language: 'en' },
-          creativeWork:
-            bundledRelease.types[source.type]!.bases.includes('schema:CreativeWork') ||
-            source.type === 'schema:CreativeWork',
-          cover: null,
-        },
+        summary: summaryOf(source),
       }
     : {}),
 });
@@ -278,20 +278,32 @@ test('links are filtered by property and paged in declared order', async () => {
     freshness: fresh(true),
     next: null,
   });
+  const credit = (source: Record<string, any>, property: string) => ({
+    ...linkOf(source, property),
+    assertion: source.statements[property][0],
+    related: { [soseki.id]: summaryOf(soseki) },
+    creditSlot: { property, target: soseki.id },
+  });
+  const authorCredits = authored.map(({ subject }) =>
+    credit(
+      books.find(({ id }) => id === subject)!,
+      'schema:author',
+    ),
+  );
   const first = await links(soseki.id, 'editor', '?property=schema%3Aauthor&limit=2');
   expect(first).toEqual({
-    links: authored.slice(0, 2),
+    links: authorCredits.slice(0, 2),
     freshness: fresh(true),
     next: expect.any(String),
   });
   const cursor = encodeURIComponent(first.next);
   expect(await links(soseki.id, 'editor', `?property=schema%3Aauthor&limit=2&cursor=${cursor}`)).toEqual({
-    links: authored.slice(2),
+    links: authorCredits.slice(2),
     freshness: fresh(true),
     next: null,
   });
   expect(await links(soseki.id, 'editor', '?property=schema%3Atranslator')).toEqual({
-    links: [translation],
+    links: [credit(translated, 'schema:translator')],
     freshness: fresh(true),
     next: null,
   });

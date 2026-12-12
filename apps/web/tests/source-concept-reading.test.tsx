@@ -177,7 +177,9 @@ async function mounted(
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { createRoot } = await import('react-dom/client');
-  const { setLocale } = await import('../src/paraglide/runtime.js');
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
+  const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
+  const previousLocale = getLocale();
   setLocale('en', { reload: false });
   const host = window.document.createElement('main') as HTMLElement;
   window.document.body.append(host);
@@ -185,7 +187,7 @@ async function mounted(
   try {
     await run({
       host,
-      render: (node) => act(async () => root.render(node)),
+      render: (node) => act(async () => root.render(h(PageVisitBinding, { children: node }))),
       click: (name) =>
         act(async () => {
           const button = [...host.querySelectorAll('button')].find((node) => node.textContent === name)!;
@@ -197,6 +199,7 @@ async function mounted(
     });
   } finally {
     await act(async () => root.unmount());
+    setLocale(previousLocale, { reload: false });
     await window.happyDOM.abort();
     for (const [key, descriptor] of saved) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
@@ -232,35 +235,37 @@ test('mounted native hierarchy retains a failed page, retries its original input
   await mounted(async ({ host, render, click }) => {
     const pending = pendingReads();
     await render(h(SourceConceptView, { id, locale: 'en', role, returnTo: origin, transport: pending }));
-    expect(host.textContent).toContain('Reading the concept');
+    expect(host.textContent).toContain(en.concept_explore_loading);
     expect(host.querySelector('a')).toBeTruthy(); // Origin is independently available while loading.
     await pending.complete(0);
     expect(links(hierarchy(host))).toEqual(['First rows']);
     expect(host.textContent).toContain(role);
-    const correct = [...host.querySelectorAll('a')].find((node) => node.textContent === 'Correct this fact')!;
+    const correct = [...host.querySelectorAll('a')].find((node) => node.textContent === en.concept_explore_correct)!;
     const correction = new URL(correct.href);
     expect(correction.pathname).toEndWith('/edit');
     expect(correction.searchParams.get('returnTo')).toBe(origin);
-    await click('More hierarchy');
+    await click(en.concept_explore_more);
     expect(pending.calls[1]!.input).toEqual({ cursor: 'next:原文', session: 'receipt-A' });
     await pending.complete(1, { state: 'unavailable', advice: false });
     expect(links(hierarchy(host))).toEqual(['First rows']);
-    expect(hierarchy(host).textContent).toContain('Showing retained hierarchy page 1');
-    expect(links(host)).not.toContain('Correct this fact'); // Fresh advice is independent of retained rows.
+    expect(hierarchy(host).querySelector('[data-slot="retained-hierarchy"]')?.textContent).toBe(
+      en.concept_explore_retained_page.replace('{page}', '1'),
+    );
+    expect(links(host)).not.toContain(en.concept_explore_correct); // Fresh advice is independent of retained rows.
     expect(document.activeElement?.getAttribute('role')).toBe('status');
-    await click('Retry this page');
+    await click(en.concept_explore_retry);
     expect(pending.calls[2]!.input).toEqual(pending.calls[1]!.input);
     await pending.complete(2);
     expect(links(hierarchy(host))).toEqual(['Rows next:原文']);
-    expect(hierarchy(host).textContent).toContain('Retained page 2 of 2');
-    await click('Previous page');
+    expect(hierarchy(host).textContent).toContain(
+      en.concept_explore_page_position.replace('{current}', '2').replace('{retained}', '2'),
+    );
+    await click(en.concept_explore_previous);
     expect(pending.calls[3]!.input.cursor).toBeUndefined();
     await pending.complete(3);
     expect(links(hierarchy(host))).toEqual(['First rows']);
-    await click('More hierarchy');
-    const originLink = [...host.querySelectorAll('a')].find(
-      (node) => node.textContent === 'Return to the selected fact',
-    )!;
+    await click(en.concept_explore_more);
+    const originLink = [...host.querySelectorAll('a')].find((node) => node.textContent === en.concept_explore_return)!;
     await act(async () => originLink.focus());
     await pending.complete(4);
     expect(document.activeElement).toBe(originLink); // Later reader movement owns focus.
@@ -307,7 +312,7 @@ test('Concept companions retain exact graph node and edge returns across replace
     const show = (returnTo: string, key = 'visit') =>
       render(h(SourceConceptView, { key, id, locale: 'en', role, returnTo, transport: pending }));
     const returnLink = () =>
-      [...host.querySelectorAll('a')].find((node) => node.textContent === 'Return to the selected fact')!;
+      [...host.querySelectorAll('a')].find((node) => node.textContent === en.concept_explore_return)!;
     await show(returns[0]!);
     expect(returnLink().getAttribute('href')).toBe(returns[0]);
     await show(returns[1]!); // The same companion receives a replacement graph selection.
@@ -318,7 +323,7 @@ test('Concept companions retain exact graph node and edge returns across replace
     expect(links(hierarchy(host))).toEqual(['Current edge']);
     expect(returnLink().getAttribute('href')).toBe(returns[1]);
     expect(document.activeElement).toBe(focused);
-    expect(links(host)).not.toContain('Correct this fact');
+    expect(links(host)).not.toContain(en.concept_explore_correct);
     await show(returns[1]!, 'reload');
     await pending.complete(2, { label: 'Fresh reload', advice: false });
     expect(links(hierarchy(host))).toEqual(['Fresh reload']);
@@ -377,7 +382,7 @@ test('role, subject and reader ABA replacements fence reversed successful and fa
       );
     await show();
     await pending.complete(0);
-    await click('More hierarchy'); // Old role A completion waits.
+    await click(en.concept_explore_more); // Old role A completion waits.
     await show('role-B');
     expect(host.textContent).not.toContain('First rows');
     await show(); // Equal role must start afresh.
@@ -385,7 +390,7 @@ test('role, subject and reader ABA replacements fence reversed successful and fa
     await pending.complete(2, { role: 'role-B', state: 'preparing', label: 'Retired B' });
     await pending.complete(1, { label: 'Retired A' });
     expect(links(hierarchy(host))).toEqual(['Fresh role A']);
-    await click('More hierarchy');
+    await click(en.concept_explore_more);
     await show(role, 'reader-B');
     await show(role, 'reader-A');
     await pending.complete(6, { label: 'Fresh reader A' });
@@ -411,18 +416,18 @@ test('every failure path validates identity, withdraws advice, and retries witho
       const pending = pendingReads();
       await render(h(SourceConceptView, { id, locale: 'en', role, transport: pending }));
       await pending.complete(0);
-      await click('More hierarchy');
+      await click(en.concept_explore_more);
       await pending.complete(1, { id: target, state });
       expect(host.querySelector('#concept-narrower-heading')).toBeNull();
-      expect(links(host)).not.toContain('Correct this fact');
-      await click('Retry this page');
+      expect(links(host)).not.toContain(en.concept_explore_correct);
+      await click(en.concept_explore_retry);
       expect(pending.calls[2]!.input).toEqual(pending.calls[1]!.input);
       await pending.complete(2);
       expect(links(hierarchy(host))).toEqual(['Rows next:原文']);
-      await click('Refresh source and actions');
+      await click(en.concept_explore_refresh_actions);
       await act(async () => pending.calls[3]!.reject());
       expect(host.querySelector('#concept-narrower-heading')).toBeNull();
-      expect(links(host)).not.toContain('Correct this fact');
+      expect(links(host)).not.toContain(en.concept_explore_correct);
     });
 });
 
@@ -432,23 +437,24 @@ test('partial refresh retains only the same native revision and receipt, while d
     const pending = pendingReads();
     await render(h(SourceConceptView, { id, locale: 'en', role, transport: pending }));
     await pending.complete(0);
-    await click('Refresh source and actions');
+    await click(en.concept_explore_refresh_actions);
     await pending.complete(1, { state: 'preparing' });
     expect(links(hierarchy(host))).toEqual(['First rows']);
-    await click('Retry this page');
+    await click(en.concept_explore_retry);
     await pending.complete(2, { state: 'unavailable', release: replacementRelease });
     expect(links(hierarchy(host))).toEqual([]);
-    expect(host.textContent).not.toContain('Showing retained');
-    await click('Retry this page');
+    expect(hierarchy(host).querySelector('[data-slot="retained-hierarchy"]')).toBeNull();
+    expect(host.textContent).not.toContain(en.concept_explore_retained_page.replace('{page}', '1'));
+    await click(en.concept_explore_retry);
     await pending.complete(3);
-    await click('More hierarchy');
+    await click(en.concept_explore_more);
     await pending.complete(4, { state: 'unavailable', receipt: 'new-receipt' });
     expect(links(hierarchy(host))).toEqual([]);
-    await click('Retry this page');
+    await click(en.concept_explore_retry);
     await act(async () => pending.calls[5]!.resolve({ ok: false, reason: 'denied' }));
-    expect(host.textContent).toContain('not available for the current session');
+    expect(host.textContent).toContain(en.concept_explore_denied);
     expect(links(host)).toEqual([]);
-    await click('Retry this page');
+    await click(en.concept_explore_retry);
     await pending.complete(6);
     expect(links(hierarchy(host))).toEqual(['Rows next:原文']);
   });
@@ -473,31 +479,35 @@ test('native paging history and UTF-8 continuations are bounded; unknown graph i
       h(SourceConceptView, { id, locale: 'en', role, returnTo: origin + '?selected=secret', transport: pending }),
     );
     await pending.complete(0, { state: 'preparing' });
-    expect(host.textContent).not.toContain('page is ready');
-    expect(links(host)).not.toContain('Return to the selected fact');
-    await click('Retry this page');
+    expect(host.textContent).not.toContain(en.concept_explore_page_ready);
+    expect(links(host)).not.toContain(en.concept_explore_return);
+    await click(en.concept_explore_retry);
     await pending.complete(1, { next: 'page-1', state: 'lagging' });
-    expect(hierarchy(host).textContent).toContain('may be behind');
+    expect(hierarchy(host).textContent).toContain(en.concept_explore_hierarchy_lagging);
     for (let index = 1; index <= 9; index++) {
-      await click('More hierarchy');
+      await click(en.concept_explore_more);
       await pending.complete(index + 1, { next: `page-${index + 1}` });
     }
-    expect(hierarchy(host).textContent).toContain('Only the last 8 page addresses');
-    expect(hierarchy(host).textContent).toContain('Retained page 8 of 8');
+    expect(hierarchy(host).textContent).toContain(en.concept_explore_history_truncated.replace('{limit}', '8'));
+    expect(hierarchy(host).textContent).toContain(
+      en.concept_explore_page_position.replace('{current}', '8').replace('{retained}', '8'),
+    );
     for (let index = 0; index < 7; index++) {
-      await click('Previous page');
+      await click(en.concept_explore_previous);
       await pending.complete(11 + index, { next: 'later' });
     }
     expect(pending.calls[17]!.input.cursor).toBe('page-2');
-    expect([...host.querySelectorAll('button')].find((node) => node.textContent === 'Previous page')!.disabled).toBe(
-      true,
-    );
-    await click('More hierarchy');
+    expect(
+      [...hierarchy(host).querySelectorAll('button')].find((node) => node.textContent === en.concept_explore_previous)!
+        .disabled,
+    ).toBe(true);
+    await click(en.concept_explore_more);
     await pending.complete(18, { next: '界'.repeat(1366) });
-    expect(hierarchy(host).textContent).toContain('exceeds the reader limit');
-    expect([...host.querySelectorAll('button')].find((node) => node.textContent === 'More hierarchy')!.disabled).toBe(
-      true,
-    );
+    expect(hierarchy(host).textContent).toContain(en.concept_explore_cursor_too_large);
+    expect(
+      [...hierarchy(host).querySelectorAll('button')].find((node) => node.textContent === en.concept_explore_more)!
+        .disabled,
+    ).toBe(true);
   });
 });
 
@@ -505,10 +515,10 @@ test('unadmitted, unsupported, hidden and exact-empty pages keep their native me
   const { SourceConceptView } = await import('../src/features/pages/source-concept-view');
   await mounted(async ({ host, render }) => {
     for (const [key, options, message] of [
-      ['not-concept', { admitted: false }, 'not an admitted concept'],
-      ['unsupported', { unsupported: true }, 'does not provide a narrower inverse'],
-      ['hidden', { hidden: true }, 'No readable entries were returned'],
-      ['exact', { empty: true, next: null }, 'native read confirms no narrower concepts'],
+      ['not-concept', { admitted: false }, en.concept_explore_unsupported],
+      ['unsupported', { unsupported: true }, en.concept_explore_inverse_unsupported],
+      ['hidden', { hidden: true }, en.concept_explore_page_empty],
+      ['exact', { empty: true, next: null }, en.concept_explore_no_narrower],
     ] as const) {
       const initial = await response({}, options);
       let reads = 0;
@@ -539,7 +549,7 @@ test('unadmitted, unsupported, hidden and exact-empty pages keep their native me
         expect(links(hierarchy(host))).toEqual([]);
         expect(hierarchy(host).textContent).not.toContain(target);
       }
-      if (key !== 'exact') expect(host.textContent).not.toContain('native read confirms no narrower concepts');
+      if (key !== 'exact') expect(host.textContent).not.toContain(en.concept_explore_no_narrower);
     }
   });
 });

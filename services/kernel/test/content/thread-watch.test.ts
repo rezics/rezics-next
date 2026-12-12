@@ -30,12 +30,13 @@ test('readers can privately watch a visible thread and clear their watch after a
      VALUES ($1,$2,$3,'thread:read','resource','(,)',$4)`,
     [routeOf(thread.id), thread.id, reader, newId(routeOf(thread.id)!)],
   );
+  expect((await f.call(reader, 'GET', path)).status).toBe(404);
   expect(await f.call(reader, 'DELETE', path)).toMatchObject({ status: 204 });
   expect(
     (
       await f.db.admin.query(
         'SELECT 1 FROM content.thread_watch WHERE route=$1 AND thread_id=$2 AND watcher_account_id=$3',
-        [routeOf(thread.id), thread.id, reader],
+        [routeOf(reader), thread.id, reader],
       )
     ).rows,
   ).toHaveLength(0);
@@ -54,7 +55,7 @@ test('later replies reach current watchers once, and unwatch or a durable prefer
   const pathFor = (threadId: string) => `/v1/threads/${threadId}/watch`;
 
   const watched = await f.thread();
-  await f.call(reader, 'PUT', pathFor(watched.id));
+  expect((await f.call(reader, 'PUT', pathFor(watched.id))).status).toBe(204);
   const reply = await f.post(watched.id);
   const event = await publishedEvent(reply.id);
   expect(
@@ -65,7 +66,23 @@ test('later replies reach current watchers once, and unwatch or a durable prefer
       )
     ).rows,
   ).toEqual([{ before_publish: true }]);
+  const started = performance.now();
   await effect.run(event);
+  const settled = performance.now();
+  const first = (await f.notices(reply.id)).filter((notice) => notice.kind === 'thread_watch');
+  if (process.env.REZICS_DISCUSSION_TIMING === '1')
+    console.info(
+      'discussion-notice',
+      JSON.stringify({
+        recipient: 'watcher',
+        path: 'direct-effect',
+        settleMs: settled - started,
+        confirmedMs: performance.now() - started,
+        count: first.length,
+      }),
+    );
+  expect(first).toHaveLength(1);
+  expect(first).toMatchObject([{ recipient_id: reader, kind: 'thread_watch', post_id: reply.id }]);
   await effect.run(event);
   expect(
     (
@@ -75,20 +92,18 @@ test('later replies reach current watchers once, and unwatch or a durable prefer
       )
     ).rows,
   ).toEqual([{ sent: true }]);
-  expect((await f.notices(reply.id)).filter((notice) => notice.kind === 'thread_watch')).toMatchObject([
-    { recipient_id: reader, kind: 'thread_watch', post_id: reply.id },
-  ]);
+  expect((await f.notices(reply.id)).filter((notice) => notice.kind === 'thread_watch')).toEqual(first);
 
   const unwatched = await f.thread();
-  await f.call(reader, 'PUT', pathFor(unwatched.id));
+  expect((await f.call(reader, 'PUT', pathFor(unwatched.id))).status).toBe(204);
   const unwatchedReply = await f.post(unwatched.id);
   const unwatchedEvent = await publishedEvent(unwatchedReply.id);
-  await f.call(reader, 'DELETE', pathFor(unwatched.id));
+  expect((await f.call(reader, 'DELETE', pathFor(unwatched.id))).status).toBe(204);
   await effect.run(unwatchedEvent);
   expect((await f.notices(unwatchedReply.id)).filter((notice) => notice.kind === 'thread_watch')).toHaveLength(0);
 
   const optedOut = await f.thread();
-  await f.call(reader, 'PUT', pathFor(optedOut.id));
+  expect((await f.call(reader, 'PUT', pathFor(optedOut.id))).status).toBe(204);
   expect(
     await f.call(reader, 'PATCH', `/v1/accounts/${reader}/preferences`, {
       expectedVersion: 0,

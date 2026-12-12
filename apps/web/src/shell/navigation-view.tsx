@@ -1,5 +1,6 @@
 import { createContext, Fragment, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import {
+  BookOpen,
   Compass,
   FilePenLine,
   FileText,
@@ -31,6 +32,15 @@ import {
 export const defaultNavigation = createNavigation([
   knowledgeNavigation,
   ...threadsNavigation,
+  {
+    id: 'semantic.catalogue',
+    kind: 'navigation',
+    group: 'primary',
+    order: 25,
+    href: '/catalogue',
+    label: ({ locale }) => m.wikidesk_title({}, { locale }),
+    icon: BookOpen,
+  },
   {
     id: 'shell.realms',
     kind: 'navigation',

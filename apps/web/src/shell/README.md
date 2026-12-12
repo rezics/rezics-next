@@ -21,7 +21,7 @@ remains available. Review current shell navigation in [App Shell](https://storyb
 
 The desktop rail, script-free fallback and phone drawer start with Home and a signed-in reader's Library.
 Library indicates when its operation is unavailable. A separate Discover group opens global Discussions,
-the Realm directory and the Zone directory. These public entrances stay useful before a visitor joins
+the [encyclopedia](../features/catalogue/README.md#encyclopedia), the Realm directory and the Zone directory. These public entrances stay useful before a visitor joins
 or follows anything. Render the native discussion contribution once. Keep configured Zones and actual
 subscriptions in their own short groups below the public links. Directories still resolve their assigned
 Zone at the destination. The top bar owns search and Create. Inbox stays in the top bar and phone navigation.

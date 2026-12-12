@@ -8,7 +8,7 @@ import { quantityPresentation } from '../../subject/quantity-presentation';
 import { timePresentation } from '../../subject/reader';
 import { subjectHref } from '../../subject/subject-href';
 import { statementDocument } from './documents';
-import { DocumentValue } from './values';
+import { DocumentValue } from './document-value';
 import { ExternalValue, isRecord, linkClass, linkColor, pageText, PlainLink, type PageLink, type Snak } from './shared';
 
 export type ScalarValueOptions = {

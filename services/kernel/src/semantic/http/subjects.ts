@@ -1,4 +1,4 @@
-import { requireLiveJob } from '../../http/admission.ts';
+import { requireLiveJob, type Admission, type AdmissionYield, type JobContext } from '../../http/admission.ts';
 import { BOOK_DETAIL_ADMISSION_HEADER, claimBookDetailAdmission } from '../../http/book-detail-admission.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { parseSelectedSynopsis } from '../selected-synopsis.ts';
@@ -22,7 +22,7 @@ import {
 import type { SubjectReadingApplication, SubjectSummaryBatchAuthorizer } from '../subject-reading-application.ts';
 import { isInstalledSubjectReadingApplication, nativeSubjectReadingApplication } from '../adapters/subject-reading.ts';
 import { PendingSubjectDetails } from './pending-subject-details.ts';
-import { summaryAuthorization } from '../summaries.ts';
+import { canBatchSummaryDecisions, prepareSummaryDecisions, summaryAuthorization } from '../summaries.ts';
 import { languageRanges } from '../language.ts';
 import { CoverSummarySchema, RelatedSubjectSummarySchema, SubjectSummarySchema } from './summaries.ts';
 import { SourceSchema, BatchReferenceSchema } from '@rezics/definitions/bulk';
@@ -55,7 +55,7 @@ import { StaleEditorialHeadError } from '../contract/definition-values.ts';
 import { effectiveRelease } from '../definition-release-read.ts';
 import { termContext } from '@rezics/definitions/extension';
 import { partitionOf, routeOf } from '../../route/route.ts';
-import type { Access, AccessCheck, AccountActor, Resource } from '../../request/access.ts';
+import type { Access, AccessCheck, AccountActor, Actor, Resource } from '../../request/access.ts';
 import { accessCheck, AuthenticationError, prepareReadDecisions } from '../../request/access.ts';
 import { anonymousSubjectRead } from '../../access/anonymous-subject-read.ts';
 import {
@@ -760,6 +760,32 @@ function subjectRoutes(
 ) {
   const subjectReading = reading ?? nativeSubjectReadingApplication();
   const pendingDetails = isInstalledSubjectReadingApplication(subjectReading) ? new PendingSubjectDetails() : undefined;
+
+  // Prepare the same Subject read policy once for the visible candidate set.
+  // Each native summary snapshot still verifies its own IDs and current grants.
+  function relatedAuthorization(
+    actor: Actor,
+    authorize: (resource: Resource, permit?: AdmissionYield) => Promise<AccessCheck>,
+    admission: Admission,
+    job: JobContext,
+    permit: AdmissionYield,
+  ) {
+    const installed = access();
+    return summaryAuthorization(
+      async (id, batch) => {
+        const route = routeOf(id)!;
+        return authorize({ route, id, eligibility: relatedReadEligibility({ route, id }, batch) }, permit);
+      },
+      canBatchSummaryDecisions({ access: installed })
+        ? () =>
+            admission.prepare(
+              job,
+              () => prepareSummaryDecisions({ pool, access: installed, actor, deadline: job.deadline }),
+              permit,
+            )
+        : undefined,
+    );
+  }
 
   function contributionAuthorization(
     actor: AccountActor,
@@ -2775,10 +2801,8 @@ function subjectRoutes(
                 limit: query.limit ?? 12,
                 languages: languageRanges(request.headers.get('accept-language')),
                 release: active.release,
-                authorizeSummary: summaryAuthorization(async (id, batch) => {
-                  const route = routeOf(id)!;
-                  return authorize({ route, id, eligibility: relatedReadEligibility({ route, id }, batch) }, permit);
-                }),
+                releasePin: active.digest,
+                authorizeSummary: relatedAuthorization(actor, authorize, admission, job, permit),
                 authorize: check,
               }),
             ),
@@ -2941,7 +2965,9 @@ function subjectRoutes(
         const caughtUp = await admission.run('normal', job, () =>
           waitForRelatedSubjectLinks(pool, seen, params.id, job.deadline),
         );
-        const check = await authorize({ ...resource, eligibility: subjectReadEligibility(resource) });
+        const prepare = (permit?: AdmissionYield) =>
+          authorize({ ...resource, eligibility: subjectReadEligibility(resource) }, permit);
+        const check = await prepare();
         try {
           const { component, ...result } = await admission.run('normal', job, (permit) =>
             readStatementAs(pool, access(), actor, job.deadline, () =>
@@ -2959,12 +2985,12 @@ function subjectRoutes(
                 releasePin: active.digest,
                 deadline: job.deadline,
                 includeLabels: true,
-                authorizeSummary: summaryAuthorization(async (id, batch) => {
-                  const route = routeOf(id)!;
-                  return authorize({ route, id, eligibility: relatedReadEligibility({ route, id }, batch) }, permit);
-                }),
+                authorizeSummary: relatedAuthorization(actor, authorize, admission, job, permit),
                 ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
                 authorize: check,
+                // A pending holder can outlive the first evidence. The retry
+                // runs under this admission and must use the original deadline.
+                prepareAuthorization: () => prepare(permit),
                 seen,
                 caughtUp,
               }),
@@ -3081,10 +3107,7 @@ function subjectRoutes(
                 release: active.release,
                 releasePin: active.digest,
                 deadline: job.deadline,
-                authorizeSummary: summaryAuthorization(async (id, batch) => {
-                  const route = routeOf(id)!;
-                  return authorize({ route, id, eligibility: relatedReadEligibility({ route, id }, batch) }, permit);
-                }),
+                authorizeSummary: relatedAuthorization(actor, authorize, admission, job, permit),
                 authorize: check,
                 seen,
                 caughtUp,

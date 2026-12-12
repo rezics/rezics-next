@@ -1,3 +1,4 @@
+import { homeKindDescriptions } from '../src/features/pages/home-kind-descriptions';
 import './support/ensure-document.ts';
 import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
@@ -108,10 +109,11 @@ async function surface(locale: Locale, phone = false, size = 1, fallbackDescript
       metadata++;
       return {
         status: 'ready' as const,
-        kinds: {
+        kinds: homeKindDescriptions({
           values: Array.from({ length: size }, (_, i) => ({ ...kind, id: i === 0 ? kind.id : `schema:Prepared${i}` })),
           next: null,
-        },
+        }),
+        asOf: '2026-11-01T00:00:00Z',
       };
     },
     readRealm: async () => {
@@ -296,9 +298,9 @@ test('restoring a frozen Following document rereads the active selection without
   }
 });
 
-test('phone and desktop retain immediate meaning, keyboard focus and independent removal in eight locales', async () => {
-  for (const locale of locales)
-    for (const phone of [false, true]) {
+for (const locale of locales) {
+  for (const phone of [false, true]) {
+    test(`Home filters retain meaning, focus and independent removal on ${phone ? 'phone' : 'desktop'} in ${locale}`, async () => {
       const view = await surface(locale, phone, 1, locale === 'fr');
       const o = view.options;
       try {
@@ -361,8 +363,9 @@ test('phone and desktop retain immediate meaning, keyboard focus and independent
       } finally {
         await view.close();
       }
-    }
-});
+    });
+  }
+}
 
 test('Home filter dropdowns keep pointer and Escape handling inside their dialog on desktop and phone', async () => {
   for (const phone of [false, true]) {

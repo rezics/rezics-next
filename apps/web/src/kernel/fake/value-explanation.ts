@@ -36,16 +36,14 @@ export function valueExplanationFixture(scenario: ValueScenario = 'selected', lo
     },
   ];
   if (scenario === 'somevalue' || scenario === 'novalue') selected.value = { type: scenario };
+  const reference = {
+    document: '00000000-0000-8000-8000-000000000026',
+    digest: 'a'.repeat(64),
+    language: 'en',
+  };
   if (scenario === 'document') {
     selected.property.data_type = 'document';
-    selected.value = {
-      type: 'value',
-      content: {
-        document: '00000000-0000-8000-8000-000000000026',
-        digest: 'sha256:unavailable',
-        language: 'en',
-      },
-    };
+    selected.value = { type: 'value', content: reference };
   }
   const alternative = structuredClone(selected);
   alternative.id = '00000000-0000-8000-8000-000000000027';
@@ -149,13 +147,20 @@ export function valueExplanationFixture(scenario: ValueScenario = 'selected', lo
     calls,
     transport,
     inlineDocument: () => {
-      selected.value = {
-        type: 'value',
-        content: {
-          document: fromPlainText('Authorized original words'),
-          language: 'en',
+      Object.assign(read, {
+        documents: {
+          [selected.id]: {
+            id: reference.document,
+            subjectId: id,
+            candidateId: selected.id,
+            revision: selected.rezics.revision,
+            digest: reference.digest,
+            language: reference.language,
+            availability: 'available',
+            body: fromPlainText('Authorized original words'),
+          },
         },
-      };
+      });
     },
   };
 }

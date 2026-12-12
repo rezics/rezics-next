@@ -24,13 +24,21 @@ undone, but its late completion cannot advance the retired queue. Leaving does n
 already accepted. A lost response keeps its immutable intent and Idempotency-Key for an explicit retry in this visit.
 Other choices are disabled until recovery reads the current server slot and projected totals. Replay receipts and
 conflicts cannot finalize counts or selection; a failed current read retries only that read. Recovery does not survive
-session/target replacement, unmount or reload. The browser key is forwarded unchanged after the existing reader fence.
+session/target replacement, unmount or reload. The browser supplies a raw UUIDv4.
+After the reader check, Web encodes the same UUID as a Structured Field String in the Kernel request. Every replay
+uses that exact string. A caller that sends an already quoted or malformed key cannot start a native command.
 
 Session observation reads only the existing QueryClient session entry and subscribes to its cache events. It makes
 no session/native request and retains no session history. A cache without a known signed-in account and CSRF token
 cannot admit a write. Standalone prepared fixtures without a QueryClient retain explicit caller admission and the
 existing CSRF-header contract. Hydration and personal readiness still gate controls; anonymous readers keep the
 same sign-in return URL. Thread/post kinds and Subject's restricted kinds keep their existing one-slot semantics.
+
+A current thread reading page can confirm the member’s own slot before every post has a projected public total.
+The member can vote with that slot (including an explicit empty slot), the same current reader and revision, and
+both admitted set and clear operations. While totals are unavailable, the arrows show only the member's own
+choice. The public score stays unknown, including during optimistic changes. Missing private state cannot admit
+a command. This path adds no request per post and does not change count freshness or replay requirements.
 
 Mounted commands capture the current session reader with their CSRF token. The server prepares that command's
 session once and compares the supplied reader with the identity recorded by the same preparation before making a

@@ -2,9 +2,10 @@ import { expect, spyOn, test } from 'bun:test';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool } from 'pg';
 import { withConnection } from '../../src/database/pool.ts';
-import type { Effect } from '../../src/events/effects.ts';
+import type { Effect, NativeEffect } from '../../src/events/effects.ts';
 import type { WorkContext, WorkService } from '../../src/work/registry.ts';
-import { newId } from '../../src/route/route.ts';
+import { handleRoute } from '../../src/access/handle-route.ts';
+import { newId, partitionOf } from '../../src/route/route.ts';
 import {
   ACCOUNT_DISCOVERY_IDLE_MS as IDLE,
   ACCOUNT_DISCOVERY_START_DELAY_MS as START,
@@ -79,11 +80,15 @@ function fixture() {
     },
   };
   let effects: Effect[] = [];
+  let native: NativeEffect[] = [];
   let start!: () => WorkService | Promise<WorkService>;
   registerAccountDiscoveryWork(
     {
       pool,
       clock: () => new Date(now),
+      addNativeEffects(value: NativeEffect[]) {
+        native = value;
+      },
       addEffects(value: Effect[]) {
         effects = value;
       },
@@ -108,6 +113,14 @@ function fixture() {
       beforeQuery = run;
     },
     wake: (home = 37) => effects[0]!.run({ data: { accountId: newId(home * 16) } } as Parameters<Effect['run']>[0]),
+    async registration(kind: string, accountId: string, handle?: string) {
+      const type = 'com.rezics.access.' + kind + '.v1';
+      const effect = native.find((item) => item.types.includes(type));
+      if (!effect) throw new Error('No registration wake for ' + type);
+      await withConnection(pool as unknown as Pool, (client) =>
+        effect.admit(client, { type, data: { accountId, ...(handle && { handle }) } } as Parameters<Effect['run']>[0]),
+      );
+    },
     admitVisibility: (home: number, visibility: 'hidden' | 'visible') =>
       withConnection(pool as unknown as Pool, (client) =>
         effects[0]!.admit!(client, {
@@ -323,5 +336,30 @@ test('stop drains a failing query and cancels its pending recovery', async () =>
   } finally {
     await service.stop();
     log.mockRestore();
+  }
+});
+
+test('registration wakes the account and the independently routed claim during idle recovery', async () => {
+  const f = fixture();
+  const service = await f.start();
+  try {
+    await f.advance(START + STEP);
+    expect(f.homes).toEqual([]);
+    const handle = 'newreader';
+    const claim = partitionOf(handleRoute(handle));
+    const home = (claim + 1) % 4096;
+    const accountId = newId(home * 16);
+    await f.registration('handle-reserved', accountId, handle);
+    await f.registration('actor-pending', accountId);
+    await f.registration('handle-claimed', accountId, handle);
+    await f.registration('actor-activated', accountId);
+    await f.advance(STEP * 3);
+    expect(f.homes).toEqual([claim, home]);
+    await f.registration('registration-handle-released', accountId, handle);
+    await f.advance(STEP);
+    expect(f.homes).toEqual([claim, home, claim]);
+    expect(f.stats().peak).toBe(1);
+  } finally {
+    await service.stop();
   }
 });

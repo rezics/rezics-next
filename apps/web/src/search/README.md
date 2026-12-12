@@ -1,7 +1,11 @@
 # Search interface
 
 AppShell mounts one ShellSearch. On desktop its middle track centres the input independently of the sidebar.
-Below 64rem, a compact trigger opens the same input in a full-screen search surface. Scroll-driven Zone header
+The responsive shell serves its native GET field at both widths. While the client is loading a reader can
+focus it, type and submit. A nonce-bound listener tracks whether composition is in progress without storing
+text. On mount Search adopts the draft and focus on the same field and suppresses suggestions until the
+composition ends. Root hydration removes the listener. After mount below 64rem a compact trigger opens that
+field in a full-screen search surface. Scroll-driven Zone header
 replacement keeps the same search mount, draft and focus. Submitting opens the results in the same header panel
 over the current host page. The query form, the existing filter form and result controls occupy sibling regions.
 
@@ -301,6 +305,11 @@ A focused Retry or terminal More recovers onto a still-present current action wi
 discovery region, only for the current owner and only while the reader has not moved; unactivated loads do not take
 focus.
 
+The selected-kind chips and kind picker read released descriptions through the same
+`@rezics/definitions/bundled-display` projection. A results visit needs the display strings and their
+language tags. Loading the complete definition release and calculating a digest for those chips would
+delay every first result, including queries without kind selections.
+
 General Search owns a `#search` or `#search-filters` fragment on the current host. Its query string uses the
 installed, bounded Search grammar and leaves the host's own query and continuation intact. Legacy
 `/{locale}/search` redirects to the same header panel on localized Home with its query preserved. Specialized
@@ -383,12 +392,16 @@ suffix and First window deliberately starts at the first address. A direct curso
 or absolute window number. An ancestor token cannot become a forward continuation. Return and browser traversal
 re-read one native address with no-store; a restart/refusal never replays the chain or falls back to Global. Opening
 an existing native result route uses normal browser return, which restores the address and re-reads current data.
-Keyboard activation of a Book title on a continued homepage overlay page also remembers its localized Subject
-link in memory. Back uses the original entry, current reader and cursor. After that page is ready, focus returns
-once to the unique matching title link or to Results if the link is gone. The composer keeps keyboard focus in the
-dialog while the page is loading. Subsequent interaction retires the handoff. The overlay retains its ordinary
-scroll restoration. Discover / Search / Book Results provides Overlay Book Return Desktop and Overlay Book Return
-Phone interactions for the mounted journey.
+Opening a primary result link in the same tab by keyboard or pointer remembers its identity in memory. This
+applies to mixed and filtered overlay results from the first window onward. Back requires the original history
+entry, search, reader, locale and cursor. The composer holds focus while results load. On a ready response,
+focus returns once to the unique matching primary link or to Results if the match is missing or ambiguous.
+Another interaction retires the handoff. The overlay retains its own scroll restoration.
+
+The overlay keeps refresh and any catch-up warning in view. On a ready page with rating controls, About these
+results includes the index status and rating explanation. Window navigation appears for a continuation or a
+page with a next cursor.
+
 Query, ordered languages, predicates, scope and rating population remain in every window address. Activated page
 navigation owns one request-keyed focus handoff to surviving navigation/recovery or the named result region; reader,
 locale or request replacement, cancellation, leaving Search and a reader's focus move retire that handoff.

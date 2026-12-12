@@ -183,13 +183,14 @@ test('main navigation limits fixed destinations and groups only the supplied Zon
       );
       expect(discover.match(/href="[^"]+"/g)).toEqual([
         'href="/en/discussions"',
+        'href="/en/catalogue"',
         'href="/en/realms/directory"',
         'href="/en/zones"',
       ]);
       expect(discover).toContain('href="/en/realms/directory" aria-current="page"');
       expect(discover.match(/aria-current/g)).toHaveLength(1);
     }
-    for (const destination of ['/discussions', '/realms/directory', '/zones'])
+    for (const destination of ['/discussions', '/catalogue', '/realms/directory', '/zones'])
       expect(tools).not.toContain(`href="/en${destination}"`);
     const communities = html(
       <SideNav

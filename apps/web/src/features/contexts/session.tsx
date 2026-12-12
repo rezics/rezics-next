@@ -47,6 +47,10 @@ function VisitSession({
     admission,
     contextQueryKey(admission.reader, locale, props.mode, address),
   );
+  const directoryScope = useMemo(
+    () => ({ key: admission.query, version: `${admission.updates}:${admission.updatedAt}` }),
+    [admission],
+  );
   const firstRead = useRef(true);
   const query = useQuery({
     ...personalRead,
@@ -152,6 +156,7 @@ function VisitSession({
       {props.mode === 'directory' ? (
         <ContextDirectoryView
           locale={locale}
+          directoryScope={directoryScope}
           input={props.input}
           data={
             query.isFetching
@@ -180,6 +185,7 @@ function VisitSession({
       ) : (
         <ContextDetailView
           id={props.id}
+          directoryScope={directoryScope}
           locale={locale}
           data={
             query.isFetching

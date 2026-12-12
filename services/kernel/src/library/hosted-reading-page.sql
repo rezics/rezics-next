@@ -4,6 +4,19 @@ WITH input AS NOT MATERIALIZED (
          :after_sequence::nullable(bigint) AS after_sequence,
          :after_subject_id::nullable(uuid) AS after_subject_id,
          :limit::integer AS page_limit
+), scoped AS NOT MATERIALIZED (
+  SELECT r.*
+  FROM library.hosted_reading AS r, input
+  WHERE r.route = input.route AND r.account_id = input.account_id
+), candidates AS (
+  -- An issued sequence is positive. The first page admits the entire bigint range.
+  -- Keep each seek bounded even when the cursor shares its sequence with many Subjects.
+  (SELECT * FROM scoped WHERE activity_sequence = (SELECT after_sequence FROM input)
+     AND subject_id > (SELECT after_subject_id FROM input)
+   ORDER BY activity_sequence DESC, subject_id ASC LIMIT (SELECT page_limit FROM input))
+  UNION ALL
+  (SELECT * FROM scoped WHERE activity_sequence <= COALESCE((SELECT after_sequence FROM input) - 1, 9223372036854775807::bigint)
+   ORDER BY activity_sequence DESC, subject_id ASC LIMIT (SELECT page_limit FROM input))
 )
 SELECT subject_id,
        catalogue_id,
@@ -19,16 +32,7 @@ SELECT subject_id,
        revision::text AS revision,
        activity_sequence::text AS activity_sequence,
        to_char(changed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS activity_at
-FROM library.hosted_reading, input
-WHERE library.hosted_reading.route = input.route
-  AND library.hosted_reading.account_id = input.account_id
-  AND (
-    input.after_sequence IS NULL
-    OR library.hosted_reading.activity_sequence < input.after_sequence
-    OR (
-      library.hosted_reading.activity_sequence = input.after_sequence
-      AND library.hosted_reading.subject_id > input.after_subject_id
-    )
-  )
-ORDER BY activity_sequence DESC, subject_id ASC
+FROM candidates
+-- The cursor is numeric even though its wire representation is text.
+ORDER BY candidates.activity_sequence DESC, subject_id ASC
 LIMIT (SELECT page_limit FROM input);

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Pool } from 'pg';
+import { bindReceiptKeys, receiptKeysFor } from '../../src/command/receipt-key.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
@@ -85,7 +86,7 @@ async function events(partition: number, consumer = `realm_dependency_${crypto.r
 // Fail the actual native acknowledgement transaction after a foreign Realm wake
 // committed, without modifying the shared pool or retaining a checkout.
 function crashBeforeAcknowledgement(pool: Pool): Pool {
-  return new Proxy(pool, {
+  const proxy = new Proxy(pool, {
     get(target, property) {
       if (property === 'connect')
         return async () => {
@@ -108,6 +109,8 @@ function crashBeforeAcknowledgement(pool: Pool): Pool {
       return typeof value === 'function' ? value.bind(target) : value;
     },
   });
+  bindReceiptKeys(proxy, receiptKeysFor(pool));
+  return proxy;
 }
 
 test('a complete empty tuple witness is explicit; imported tuple fences retire its current Realm witness', async () => {

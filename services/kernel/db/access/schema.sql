@@ -62,7 +62,7 @@ END $$;
 CREATE FUNCTION access.account_discovery_before() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
-DECLARE p integer;
+DECLARE p integer; predecessor bigint;
 BEGIN
   IF TG_OP = 'UPDATE' AND (NEW.route, NEW.account_id) IS DISTINCT FROM (OLD.route, OLD.account_id) THEN
     RAISE EXCEPTION 'Account discovery source keys are immutable';
@@ -72,12 +72,25 @@ BEGIN
   PERFORM 1 FROM core.partition WHERE partition_no=p AND write_state='active' FOR SHARE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Account public-filter owner is unavailable'; END IF;
   -- Serialize allocation with the native head; a late commit must advance it too.
-  PERFORM 1 FROM access.account_discovery_population WHERE partition_no = p FOR UPDATE;
+  SELECT revision INTO predecessor FROM access.account_discovery_population WHERE partition_no = p FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Account discovery census is not installed'; END IF;
   -- Same local lock order as retained enrollment: Account head, then Source head.
   PERFORM 1 FROM semantic.public_filter_privacy_head WHERE partition_no=p FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Account public-filter Source head is missing'; END IF;
   IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  -- A different intervening writer breaks the contiguous registration interval.
+  -- Never start one from an update, including a reclaimed handle.
+  NEW.discovery_registration_parent := CASE
+    WHEN TG_OP='INSERT' AND NEW.state='pending' THEN predecessor
+    WHEN TG_OP='UPDATE' AND OLD.discovery_revision=predecessor
+      AND OLD.handle IS NOT DISTINCT FROM NEW.handle AND NOT OLD.authn_fenced AND NOT NEW.authn_fenced
+      AND OLD.state IN ('pending','active') AND NEW.state IN ('pending','active') THEN OLD.discovery_registration_parent
+    ELSE NULL END;
+  -- AFTER triggers can see several writes from one statement. Closing over the
+  -- exact native enqueue delta also excludes any other row in that statement.
+  NEW.discovery_registration_writes := CASE
+    WHEN NEW.discovery_registration_parent IS NULL THEN NULL
+    WHEN TG_OP='INSERT' THEN 1 ELSE OLD.discovery_registration_writes+1 END;
   NEW.discovery_revision := nextval('access.account_discovery_revision');
   RETURN NEW;
 END $$;
@@ -116,7 +129,7 @@ END $$;
 CREATE FUNCTION access.account_discovery_claim_before() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
-DECLARE p integer;
+DECLARE p integer; predecessor bigint;
 BEGIN
   IF TG_OP = 'UPDATE' AND (NEW.route, NEW.normalized_handle) IS DISTINCT FROM (OLD.route, OLD.normalized_handle) THEN
     RAISE EXCEPTION 'Account discovery claim keys are immutable';
@@ -125,12 +138,25 @@ BEGIN
   -- Retain the original native owner while the same-home Source obligation commits.
   PERFORM 1 FROM core.partition WHERE partition_no=p AND write_state='active' FOR SHARE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Account public-filter owner is unavailable'; END IF;
-  PERFORM 1 FROM access.account_discovery_population WHERE partition_no = p FOR UPDATE;
+  SELECT claim_revision INTO predecessor FROM access.account_discovery_population WHERE partition_no = p FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Account discovery census is not installed'; END IF;
   -- Same local lock order as retained enrollment: Account head, then Source head.
   PERFORM 1 FROM semantic.public_filter_privacy_head WHERE partition_no=p FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Account public-filter Source head is missing'; END IF;
   IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  -- A different intervening writer breaks the contiguous registration interval.
+  -- Never start one from an update, including a reclaimed handle.
+  NEW.discovery_registration_parent := CASE
+    WHEN TG_OP='INSERT' AND NEW.state='pending' THEN predecessor
+    WHEN TG_OP='UPDATE' AND OLD.discovery_revision=predecessor
+      AND NEW.account_id IS NOT NULL AND OLD.account_id=NEW.account_id
+      AND OLD.state='pending' AND NEW.state='active' THEN OLD.discovery_registration_parent
+    ELSE NULL END;
+  -- AFTER triggers can see several writes from one statement. Closing over the
+  -- exact native enqueue delta also excludes any other row in that statement.
+  NEW.discovery_registration_writes := CASE
+    WHEN NEW.discovery_registration_parent IS NULL THEN NULL
+    WHEN TG_OP='INSERT' THEN 1 ELSE OLD.discovery_registration_writes+1 END;
   NEW.discovery_revision := nextval('access.account_discovery_revision');
   RETURN NEW;
 END $$;
@@ -2644,6 +2670,8 @@ CREATE TABLE access.account (
     handle_change_times timestamp with time zone[] DEFAULT '{}'::timestamp with time zone[] NOT NULL,
     membership_time timestamp with time zone,
     discovery_revision bigint DEFAULT 0 NOT NULL,
+    discovery_registration_parent bigint,
+    discovery_registration_writes integer,
     CONSTRAINT account_agent_verification_check CHECK ((((pending_agent_subject_id IS NULL) = (pending_agent_receipt_id IS NULL)) AND ((agent_verified AND (agent_subject_id IS NOT NULL) AND (agent_verification_receipt_id IS NOT NULL) AND (pending_agent_subject_id IS NULL)) OR ((NOT agent_verified) AND (agent_subject_id IS NULL) AND (agent_verification_receipt_id IS NULL))))),
     CONSTRAINT account_avatar_route_check CHECK (((avatar IS NULL) OR (route = ((get_byte(uuid_send(avatar), 10) * 256) + get_byte(uuid_send(avatar), 11))))),
     CONSTRAINT account_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
@@ -4160,6 +4188,8 @@ CREATE TABLE access.handle_claim (
     hold_expected_handle text,
     former_until timestamp with time zone,
     discovery_revision bigint DEFAULT 0 NOT NULL,
+    discovery_registration_parent bigint,
+    discovery_registration_writes integer,
     CONSTRAINT handle_claim_check CHECK ((route = ((get_byte(sha256(convert_to(normalized_handle, 'UTF8'::name)), 0) * 256) + get_byte(sha256(convert_to(normalized_handle, 'UTF8'::name)), 1)))),
     CONSTRAINT handle_claim_disposition CHECK ((((state = 'retired'::text) AND (account_id IS NULL) AND (transaction_id IS NULL) AND (expires_at IS NULL) AND (reserved_until IS NULL) AND (reservation_id IS NULL) AND (hold_operation_id IS NULL) AND (hold_expected_handle IS NULL) AND (former_until IS NULL)) OR ((state = ANY (ARRAY['pending'::text, 'active'::text, 'reserved'::text])) AND (account_id IS NOT NULL) AND (transaction_id IS NOT NULL) AND (((state = 'pending'::text) AND (expires_at IS NOT NULL) AND (reserved_until IS NULL)) OR ((state = 'active'::text) AND (expires_at IS NULL) AND (reserved_until IS NULL)) OR ((state = 'reserved'::text) AND (expires_at IS NULL) AND (reserved_until IS NOT NULL)))))),
     CONSTRAINT handle_claim_former_until_check CHECK (((former_until IS NULL) OR (state = ANY (ARRAY['pending'::text, 'reserved'::text])))),
@@ -5949,6 +5979,13 @@ CREATE INDEX account_discovery_population_transaction ON access.account_discover
 
 
 --
+-- Name: account_discovery_registration_head; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX account_discovery_registration_head ON access.account USING btree (((route >> 4)), discovery_revision) WHERE (discovery_registration_parent IS NOT NULL);
+
+
+--
 -- Name: agent_identity_decision_original; Type: INDEX; Schema: access; Owner: -
 --
 
@@ -6646,6 +6683,13 @@ CREATE INDEX erasure_write_rate_chunk_account ON access.write_rate_chunk USING b
 --
 
 CREATE INDEX erasure_write_rate_counter_account ON access.write_rate_counter USING btree (account_id, route, identity_digest, family);
+
+
+--
+-- Name: handle_claim_discovery_registration_head; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX handle_claim_discovery_registration_head ON access.handle_claim USING btree (((route >> 4)), discovery_revision) WHERE (discovery_registration_parent IS NOT NULL);
 
 
 --

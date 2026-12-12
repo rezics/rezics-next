@@ -56,6 +56,7 @@ function response(replyCount: number) {
       authorId,
       kind: 'discussion',
       title: 'Reading page',
+      placeId: id('7'),
       licence: 'MIT',
       subjectIds: [],
       boardId,
@@ -120,11 +121,22 @@ test('reading-page cursor, reply and withheld-entry bounds are closed', () => {
   Reflect.deleteProperty(withheldEntry, 'authorId');
   Reflect.deleteProperty(withheldEntry, 'decisionId');
   expect(page.Check(withheld)).toBe(true);
+  for (const field of [{ reactions: {} }, { viewerReaction: null }]) {
+    expect(page.Check({ ...withheld, replies: { items: [{ ...withheldEntry, ...field }], next: null } })).toBe(false);
+  }
   withheldEntry.route = 65_536;
   expect(page.Check(withheld)).toBe(false);
   const unavailableReactions = response(0);
   unavailableReactions.currentness.reactions = 'unavailable';
   expect(page.Check(unavailableReactions)).toBe(true);
+  expect(
+    page.Check({
+      ...unavailableReactions,
+      viewer: { kind: 'account', id: authorId },
+      thread: { ...unavailableReactions.thread, viewerReaction: null },
+      replies: { items: [{ ...item(id('10'), openingId), viewerReaction: 'upvote' }], next: null },
+    }),
+  ).toBe(true);
 });
 
 test('selected post rechecks accept repeated observations and reject changed source witnesses', () => {

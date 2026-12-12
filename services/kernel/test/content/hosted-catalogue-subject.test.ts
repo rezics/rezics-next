@@ -2,6 +2,7 @@ import { fromPlainText } from '@rezics/document';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import type { Pool } from 'pg';
+import { setNativePartitionEpochForFixture } from '../support/native-partition-epoch.ts';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { listHostedCataloguesForSubject } from '../../src/content/hosted-catalogue-subject.ts';
 import type { HostedDependencies } from '../../src/content/hosted-chapters-model.ts';
@@ -65,7 +66,7 @@ function readDependencies(pool: Pool = fixture.native.pool): HostedDependencies 
   };
 }
 
-function bumpAfterExactPublicationRead(pool: Pool, catalogueId: string, partition: number): Pool {
+function bumpAfterExactPublicationRead(pool: Pool, catalogueId: string, partition: number, currentEpoch: number): Pool {
   let bumped = false;
   return new Proxy(pool, {
     get(target, property) {
@@ -87,7 +88,7 @@ function bumpAfterExactPublicationRead(pool: Pool, catalogueId: string, partitio
           return Promise.resolve(Reflect.apply(query, client, args)).then(async (result) => {
             if (!bumped && sql.includes('content.hosted_structure_revision') && values.includes(catalogueId)) {
               bumped = true;
-              await pool.query('UPDATE core.partition SET epoch=epoch+1 WHERE partition_no=$1', [partition]);
+              await setNativePartitionEpochForFixture({ admin: pool }, partition, currentEpoch + 1);
             }
             return result;
           });
@@ -184,10 +185,7 @@ test('for-subject discovers a public catalogue when Subject and catalogue epochs
   const catalogueEpoch = states.rows.find((row) => row.partition_no === cataloguePartition)!.epoch;
   const subjectEpoch = Math.max(originalSubjectEpoch, catalogueEpoch) + 1;
   try {
-    await fixture.native.pool.query('UPDATE core.partition SET epoch=$2 WHERE partition_no=$1', [
-      subjectPartition,
-      subjectEpoch,
-    ]);
+    await setNativePartitionEpochForFixture({ admin: fixture.native.pool }, subjectPartition, subjectEpoch);
     const page = await fixture.native.call('GET', `/v1/subjects/${subject}/hostedCatalogues`, undefined, {
       anonymous: true,
     });
@@ -200,10 +198,7 @@ test('for-subject discovers a public catalogue when Subject and catalogue epochs
       threadId: catalogue.threadId,
     });
   } finally {
-    await fixture.native.pool.query('UPDATE core.partition SET epoch=$2 WHERE partition_no=$1', [
-      subjectPartition,
-      originalSubjectEpoch,
-    ]);
+    await setNativePartitionEpochForFixture({ admin: fixture.native.pool }, subjectPartition, originalSubjectEpoch);
   }
 });
 
@@ -226,12 +221,16 @@ test('a catalogue epoch change suppresses its row while raw cursor progress reac
   const target = candidates[0]!;
   const targetPartition = partitionOf(routeOf(target.catalogueId)!);
   try {
-    await fixture.native.pool.query('UPDATE core.partition SET epoch=$2 WHERE partition_no=$1', [
-      subjectPartition,
-      selectedSubjectEpoch,
-    ]);
+    await setNativePartitionEpochForFixture({ admin: fixture.native.pool }, subjectPartition, selectedSubjectEpoch);
     const firstPage = await listHostedCataloguesForSubject(
-      readDependencies(bumpAfterExactPublicationRead(fixture.native.pool, target.catalogueId, targetPartition)),
+      readDependencies(
+        bumpAfterExactPublicationRead(
+          fixture.native.pool,
+          target.catalogueId,
+          targetPartition,
+          originalEpochs.get(targetPartition)!,
+        ),
+      ),
       subject,
       { limit: 1 },
       context,
@@ -249,7 +248,7 @@ test('a catalogue epoch change suppresses its row while raw cursor progress reac
     expect(secondPage.value.nextCursor).toBeNull();
   } finally {
     for (const [partition, epoch] of originalEpochs)
-      await fixture.native.pool.query('UPDATE core.partition SET epoch=$2 WHERE partition_no=$1', [partition, epoch]);
+      await setNativePartitionEpochForFixture({ admin: fixture.native.pool }, partition, epoch);
   }
 });
 

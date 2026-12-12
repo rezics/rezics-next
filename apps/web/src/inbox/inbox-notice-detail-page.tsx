@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -10,6 +11,7 @@ import { InboxEntryState } from './inbox-entry-state';
 import { InboxNoticeBackLink, InboxNoticeDetailView } from './inbox-notice-detail';
 import { NoticeAcknowledgement } from './notice-acknowledgement';
 import { markInboxViewerNoticeSeen } from './inbox-query';
+import { canReturnFromNotice } from './inbox-return';
 import {
   inboxSeenFailure,
   readInboxNoticeDetail,
@@ -66,6 +68,7 @@ function ViewerNoticeDetail({
   csrfToken,
 }: Props & { viewer: InboxViewer; csrfToken: string | null }) {
   const instance = useId();
+  const router = useRouter();
   const client = useQueryClient();
   const shell = useInboxShell();
   const { id, now } = useInboxAmbient();
@@ -108,6 +111,22 @@ function ViewerNoticeDetail({
     };
   }, []);
 
+  function backToOrigin(event: MouseEvent<HTMLAnchorElement>) {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      !active.current ||
+      !canReturnFromNotice(router, noticeId, address)
+    )
+      return;
+    event.preventDefault();
+    router.history.back();
+  }
+
   const result = write === 'withdrawn' ? undefined : query.data;
   const notice =
     result?.signedIn &&
@@ -121,7 +140,7 @@ function ViewerNoticeDetail({
   if (!notice) {
     return (
       <section className="mx-auto w-full max-w-2xl">
-        <InboxNoticeBackLink {...address} />
+        <InboxNoticeBackLink {...address} onBack={backToOrigin} />
         <h1 className="mt-6 text-3xl font-semibold">{m.inbox_notice_detail_heading()}</h1>
         <p role="status">{noticeId && query.isFetching ? m.inbox_loading() : m.inbox_notice_target_unavailable()}</p>
         {write !== 'withdrawn' &&
@@ -186,6 +205,7 @@ function ViewerNoticeDetail({
   return (
     <InboxNoticeDetailView
       {...address}
+      onBack={backToOrigin}
       notice={notice}
       content={content}
       continuationRef={continuation}

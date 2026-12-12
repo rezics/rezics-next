@@ -19,10 +19,8 @@ import {
   retryContributionWindow,
 } from './state';
 
-const controlClass = cn(
-  buttonVariants({ variant: 'outline', size: 'sm' }),
-  'h-auto min-h-6 max-w-full whitespace-normal',
-);
+const controlSize = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-8';
+const controlClass = cn(buttonVariants({ variant: 'outline', size: 'sm' }), controlSize);
 
 function rawQueryWithoutCursor(search: string): string[] {
   const raw = search.startsWith('?') ? search.slice(1) : search;
@@ -144,7 +142,7 @@ export function ContributionWindowControls({
           variant="outline"
           size="sm"
           data-slot="retry"
-          className="h-auto min-h-6 max-w-full whitespace-normal"
+          className={controlSize}
           onClick={() => {
             retryContributionWindow({ owner, cursor, href });
             route.retry();

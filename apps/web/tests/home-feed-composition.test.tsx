@@ -254,7 +254,13 @@ test('Home kind choices send directory-only pages and refuse result and count fi
   }) as typeof fetch;
   try {
     const first = await readHomeKinds({ data: { locale: 'en' } });
-    expect(first).toMatchObject({ status: 'ready', kinds: { next: 'illustrative-kind-frontier' } });
+    expect(first).toMatchObject({
+      status: 'ready',
+      kinds: {
+        values: [{ id: 'schema:Book', descriptions: { en: expect.any(String) } }],
+        next: 'illustrative-kind-frontier',
+      },
+    });
     expect(await readHomeKinds({ data: { locale: 'en', cursor: 'illustrative-kind-frontier' } })).toMatchObject({
       status: 'ready',
       kinds: { values: [{ id: 'account' }], next: null },
@@ -450,10 +456,12 @@ test('The default home route renders a bounded mixed discovery Following and Con
 
   const client = new QueryClient();
   const loaded = await client.fetchQuery(homePageQuery('en'));
-  const publicHtml = renderToStaticMarkup(
-    <QueryClientProvider client={client}>
-      <Home />
-    </QueryClientProvider>,
+  const publicHtml = serverCall.run(true, () =>
+    renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <Home />
+      </QueryClientProvider>,
+    ),
   );
   expect(publicHtml).toContain('The Little Prince');
   expect(publicHtml).not.toContain('Letters from B-612');
@@ -468,10 +476,12 @@ test('The default home route renders a bounded mixed discovery Following and Con
   selected = 'unavailable';
   try {
     await fallbackClient.fetchQuery(homePageQuery('en'));
-    const fallback = renderToStaticMarkup(
-      <QueryClientProvider client={fallbackClient}>
-        <Home />
-      </QueryClientProvider>,
+    const fallback = serverCall.run(true, () =>
+      renderToStaticMarkup(
+        <QueryClientProvider client={fallbackClient}>
+          <Home />
+        </QueryClientProvider>,
+      ),
     );
     expect(fallback).toContain('id="home-catalogue"');
     expect(fallback).not.toContain('data-feed-source="continue"');

@@ -1,3 +1,4 @@
+import { needsSessionRead, type SessionReread } from '../shell/session-reread';
 import { CurrentReadingHead, CurrentReadingOutlet } from '../shell/current-reading';
 import { NavigationLoadingFeedback } from '../shell/loading-feedback';
 import { LoadingFeedbackProvider } from '@rezics/ui/loading-feedback';
@@ -9,6 +10,7 @@ import { getRequest, getResponseStatus, setResponseHeader, setResponseStatus } f
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { env } from 'cloudflare:workers';
 import { PreferencesScript } from '../shell/preferences-script';
+import { nativeSearchComposition, retireNativeSearchComposition } from '../search/header-search/native-entry';
 import { getLocale } from '../paraglide/runtime.js';
 import { AppShell } from '../shell/app-shell';
 import { NotFoundPage } from '../shell/shell';
@@ -171,7 +173,8 @@ const clientLoadRecovery = String.raw`(() => {
   window.addEventListener('unhandledrejection', (event) => {
     if (importFailed(event.reason?.message ?? event.reason)) failed();
   });
-})()`;
+})();
+${nativeSearchComposition}`;
 
 /** The site shell and its application providers, also used by the Storybook route canvas. */
 export function ApplicationShell({ children }: { children: ReactNode }) {
@@ -208,7 +211,7 @@ export function Root({ children }: { children: ReactNode }) {
   const locale = getLocale();
   router.options.context.buyerHistory?.observeLocale(locale);
   const options = { locale };
-  const { state: session } = useSession();
+  const { state: session, subject: reader } = useSession();
   const platformClosed = useRouterState({
     select: (state) => state.matches.some((match) => match.status === 'error' && isPlatformClosedError(match.error)),
   });
@@ -221,16 +224,23 @@ export function Root({ children }: { children: ReactNode }) {
           error?: unknown;
           _notFound?: boolean;
           routeId?: string;
-          staticData?: { sessionReread?: boolean };
+          loaderData?: unknown;
+          staticData?: { sessionReread?: SessionReread };
         };
         const route = match.routeId
           ? (
-              router.routesById as unknown as Record<string, { options?: { staticData?: { sessionReread?: boolean } } }>
+              router.routesById as unknown as Record<
+                string,
+                { options?: { staticData?: { sessionReread?: SessionReread } } }
+              >
             )[match.routeId]
           : undefined;
         return (
-          match.staticData?.sessionReread === true ||
-          route?.options?.staticData?.sessionReread === true ||
+          needsSessionRead(
+            match.staticData?.sessionReread ?? route?.options?.staticData?.sessionReread,
+            match.status === 'success' ? match.loaderData : undefined,
+            reader,
+          ) ||
           match._notFound === true ||
           match.status === 'notFound' ||
           isNotFound(match.error) ||
@@ -247,6 +257,7 @@ export function Root({ children }: { children: ReactNode }) {
   }, [router, session, rereadPage]);
   useLayoutEffect(() => {
     document.documentElement.dataset.hydrated = '';
+    retireNativeSearchComposition();
   }, []);
   return (
     <html

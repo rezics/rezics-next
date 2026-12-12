@@ -11,7 +11,7 @@ import tombstoneOperator from './workflow-approvals-tombstone-operator.sql';
 import { AccessUnavailableError, throwAccessUnavailable } from './unavailable.ts';
 import { LifecycleDeniedError, lifecycleExecutor } from './lifecycle-20261025094010-command.ts';
 export { LifecycleDeniedError } from './lifecycle-20261025094010-command.ts';
-import { createHash } from 'node:crypto';
+import { handleRoute } from './handle-route.ts';
 import type { Pool, PoolClient } from 'pg';
 import {
   authoritativeTimeValue,
@@ -133,9 +133,6 @@ export function normalizeLookupHandle(handle: string): string {
 }
 function normalized(handle: string): string {
   return normalizeHandle(handle);
-}
-function handleRoute(handle: string): number {
-  return createHash('sha256').update(handle).digest().readUInt16BE(0);
 }
 function iso(clock: () => Date): string {
   const at = clock();

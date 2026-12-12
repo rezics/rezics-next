@@ -67,9 +67,11 @@ function WorkspaceStory({ scenario = 'directory' }: { scenario?: WorkspaceScenar
       ? '/my/contexts?deleted=true'
       : scenario === 'search-empty'
         ? '/my/contexts?query=No%20matches'
-        : list
-          ? '/my/contexts'
-          : `/my/contexts/${fixture.id}`;
+        : scenario === 'directory-review'
+          ? '/my/contexts?query=Readers&cursor=opaque%2B%2Fpage%3D%3D'
+          : list
+            ? '/my/contexts'
+            : `/my/contexts/${fixture.id}`;
   return (
     <PatternStory path={path} visitor="Signed In">
       <AppShell navigation={contextsNavigation}>
@@ -106,6 +108,7 @@ function WorkspacePage({
   path: string;
 }) {
   const locale = getLocale();
+  const directoryScope = useMemo(() => ({ key: fixture, version: scenario }), [fixture, scenario]);
   const [directory, setDirectory] = useState(() => {
     const supplied = fixture.initialDirectory(input);
     if (scenario === 'directory-multilingual' && supplied.page.kind === 'ready') {
@@ -136,6 +139,7 @@ function WorkspacePage({
   ) : path === '/my/contexts' ? (
     <ContextDirectoryView
       locale={locale}
+      directoryScope={directoryScope}
       input={input}
       data={scenario === 'loading' ? null : directory}
       reload={async () => setDirectory(await fixture.api.list(input))}
@@ -143,6 +147,7 @@ function WorkspacePage({
   ) : (
     <ContextDetailView
       id={fixture.id}
+      directoryScope={directoryScope}
       locale={locale}
       data={detail}
       settings={policies}
@@ -158,7 +163,7 @@ function WorkspacePage({
           id: '018f1234-5678-7000-8000-000000000022',
           title: 'Kokoro',
           types: ['core:book'],
-          typeLabel: 'Book',
+          typeLabel: m.work_franchise_kind_book(),
           cover: null,
         },
       ]}
@@ -200,6 +205,38 @@ export const Directory: Story = {
     const next = canvas.getByRole('link', { name: m.ctxw_next() });
     await expect(next).toHaveFocus();
     await expect(next).toHaveAttribute('href', `/${getLocale()}/my/contexts?cursor=opaque%2B%2Fpage%3D%3D`);
+  },
+};
+export const ReviewFromResults: Story = {
+  args: { scenario: 'directory-review' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const list = await canvas.findByRole('list', { name: m.ctxw_title() });
+    const link = within(list).getByRole('link');
+    const directory = `/${getLocale()}/my/contexts`;
+    await expect(link).toHaveAttribute('href', `${directory}/${fixtureId}`);
+    link.focus();
+    await userEvent.keyboard('{Enter}');
+    const picker = await canvas.findByRole('combobox', { name: m.ctxw_choose_subject() });
+    await expect(canvas.getByRole('button', { name: m.ctxw_delete() })).toBeDisabled();
+    await userEvent.type(picker, 'Kokoro');
+    await within(canvasElement.ownerDocument.body).findByRole('option', { name: /Kokoro/ });
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    const review = await canvas.findByRole('link', { name: m.ctxw_review_subject() });
+    await expect(review).toHaveAccessibleDescription(`Kokoro ${m.work_franchise_kind_book()}`);
+    const destination = new URL(review.getAttribute('href')!, 'https://rezics.local');
+    await expect(destination.pathname).toMatch(
+      new RegExp(`^/${getLocale()}/subjects/018f1234-5678-7000-8000-000000000022/[^/]+/context-review$`),
+    );
+    await expect(destination.search).toBe(`?context=${fixtureId}`);
+    const back = canvas.getByRole('link', { name: m.wikicontextnav_return() });
+    await expect(back).toHaveAttribute('href', `${directory}?query=Readers&cursor=opaque%2B%2Fpage%3D%3D`);
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    const returned = await canvas.findByRole('list', { name: m.ctxw_title() });
+    await expect(within(returned).getByRole('link')).toHaveFocus();
+    await expect(canvas.getByRole('searchbox', { name: m.ctxw_search() })).toHaveValue('Readers');
+    await expect(canvas.getByRole('link', { name: m.ctxw_active() })).toHaveAttribute('aria-current', 'page');
   },
 };
 export const DirectoryReturn: Story = {
@@ -254,6 +291,14 @@ export const DeletedDirectory: Story = {
       'aria-current',
       'page',
     );
+    await userEvent.click(within(list).getByRole('link'));
+    const canvas = within(canvasElement);
+    const back = await canvas.findByRole('link', { name: m.wikicontextnav_return() });
+    await expect(back).toHaveAttribute('href', `/${getLocale()}/my/contexts?deleted=true`);
+    await expect(canvas.queryByRole('combobox', { name: m.ctxw_choose_subject() })).toBeNull();
+    await userEvent.click(back);
+    await canvas.findByRole('list', { name: m.ctxw_title() });
+    await expect(canvas.getByRole('link', { name: m.ctxw_deleted() })).toHaveAttribute('aria-current', 'page');
   },
 };
 export const Empty: Story = {
@@ -330,6 +375,7 @@ export const ReadOnly: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const picker = await canvas.findByRole('combobox', { name: m.ctxw_choose_subject() });
+    await expect(canvas.queryByRole('link', { name: m.wikicontextnav_return() })).toBeNull();
     await expect(canvas.getByRole('button', { name: m.ctxw_delete() })).toBeDisabled();
     await expect(canvas.queryByRole('link', { name: m.ctxw_review_subject() })).toBeNull();
     await userEvent.type(picker, 'Kokoro');

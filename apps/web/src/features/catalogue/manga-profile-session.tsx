@@ -1,6 +1,8 @@
 import { MangaPublicVisitNotice } from './manga-profile-view';
 import { mangaUnsupportedVisit, type MangaPublicVisit } from './manga-public-visit';
 import { useCurrentReadingActive, useCurrentReadingVisible } from './editor-lifetime';
+import { profileAdvice } from './profile-correction';
+import { loadProfileCorrectionActions } from './profile-correction-actions';
 import { editorRequest } from './editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { candidateSession, useCandidateWork } from '../../subject/candidate-lifetime';
@@ -34,7 +36,14 @@ function MangaProfileSessionLive({ id, locale, visit, address }: MangaProfileSes
     (text: string, signal: AbortSignal) => relationTargetSearch(text, signal, locale),
     [locale],
   );
-  const load = useCallback(() => loadMangaProfile({ data: id }), [id]);
+  const load = useCallback(async () => {
+    const read = await loadMangaProfile({ data: id });
+    if (!read.ok || !read.public) return read;
+    const advice = await profileAdvice(editorWork, state, id, read.public.subject, (data) =>
+      loadProfileCorrectionActions({ data, headers: csrfHeaders() }),
+    );
+    return { ...read, ...advice };
+  }, [editorWork, id, state]);
   return (
     <MangaProfileEditor
       id={id}

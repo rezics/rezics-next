@@ -132,6 +132,139 @@ test('mounted occurrence metadata preserves selection and disclosure without bod
       target.sha256,
     );
     expect(bodyProbes(beforeOpen)).toHaveLength(1);
+    const revisions = observer.records
+      .slice(beforeOpen)
+      .filter(
+        ({ statement, parameters }) =>
+          statement === readChain.sql && parameters[readChain.params.indexOf('id')] === target.revisionId,
+      );
+    // Observe the original, prepare the current grant, read one body, then
+    // close that original with fresh byte-free metadata.
+    expect(revisions.map(({ parameters }) => parameters[readChain.params.indexOf('include_body')])).toEqual([
+      false,
+      false,
+      true,
+      false,
+    ]);
+    const descriptors = observer.records
+      .slice(beforeOpen)
+      .filter(
+        ({ statement, parameters }) =>
+          statement.includes('content.hosted_structure_revision') &&
+          statement.includes('content.hosted_version_revision') &&
+          parameters.includes(published.revisionId),
+      );
+    expect(descriptors).toHaveLength(1);
+
+    // Remove the parent after the exact public descriptor is chosen, before any body can escape.
+    const held = observer.hold({ statement: descriptors[0]!.statement }, 'after');
+    const pending = f.native.call(
+      'GET',
+      `${path}/occurrences/${ids[0]}/body?kind=publication&revisionId=${published.revisionId}`,
+      undefined,
+      { anonymous: true },
+    );
+    try {
+      await Promise.race([
+        held.entered,
+        pending.then(() => {
+          throw new Error('The exact publication was never selected');
+        }),
+      ]);
+      const removed = await f.native.system.kernel.handle(
+        new Request(`https://content.test/v1/posts/${f.catalogueId}`, {
+          method: 'DELETE',
+          headers: {
+            authorization: `Bearer ${f.native.author.bearer}`,
+            'idempotency-key': JSON.stringify(crypto.randomUUID()),
+          },
+        }),
+      );
+      expect(removed.status).toBe(204);
+    } finally {
+      held.release();
+    }
+    const hidden = await pending;
+    expect(hidden.status).toBe(404);
+    expect(hidden.value).not.toHaveProperty('document');
+    expect((await get(ids[0]!, `?revisionId=${published.revisionId}`)).status).toBe(404);
+  } finally {
+    await observer.close();
+    await f.close();
+  }
+});
+
+test('a target removed after byte selection cannot escape its final chapter check', async () => {
+  const f = await hostedChaptersFixture();
+  const observer = observeSql(f.native.pool);
+  try {
+    const target = f.target(await f.native.thread());
+    const occurrenceId = f.newOccurrenceId();
+    const path = '/v1/hostedCatalogues/' + f.catalogueId;
+    const structure = await f.native.command('/v1/hostedCatalogues', {
+      postId: f.catalogueId,
+      threadId: f.threadId,
+      placements: [{ occurrenceId, parentId: null, position: 0, title: 'Retained bytes', kind: 'chapter', target }],
+    });
+    const published = await f.native.command(
+      path + ':publish',
+      {
+        expectedRevisionId: structure.revisionId,
+        expectedPublicationId: null,
+        occurrenceIds: [occurrenceId],
+      },
+      200,
+    );
+    const read = () =>
+      f.native.call(
+        'GET',
+        path + '/occurrences/' + occurrenceId + '/body?kind=publication&revisionId=' + published.revisionId,
+        undefined,
+        { anonymous: true },
+      );
+    const from = observer.records.length;
+    const initial = await read();
+    expect(initial.status).toBe(200);
+    expect(initial.value.document.sha256).toBe(target.sha256);
+    const body = (record: (typeof observer.records)[number]) =>
+      record.parameters[readChain.params.indexOf('include_body')] === true &&
+      record.parameters[readChain.params.indexOf('id')] === target.revisionId;
+    const reads = observer.records.slice(from).filter((r) => r.statement === readChain.sql);
+    const occurrence = reads.findIndex(body) + 1;
+    expect(occurrence).toBeGreaterThan(0);
+    const held = observer.hold({ statement: readChain.sql, occurrence }, 'after');
+    const pending = read();
+    try {
+      const selected = await Promise.race([
+        held.entered,
+        pending.then(() => {
+          throw new Error('Opening did not select the target body');
+        }),
+      ]);
+      expect(body(selected)).toBe(true);
+      const removed = await f.native.system.kernel.handle(
+        new Request('https://content.test/v1/posts/' + target.postId, {
+          method: 'DELETE',
+          headers: {
+            authorization: 'Bearer ' + f.native.author.bearer,
+            'idempotency-key': JSON.stringify(crypto.randomUUID()),
+          },
+        }),
+      );
+      expect(removed.status).toBe(204);
+    } finally {
+      held.release();
+    }
+    const hidden = await pending;
+    expect(hidden.status).toBe(200);
+    expect(hidden.value.document).toBeNull();
+    expect(hidden.value.occurrence).toEqual({
+      kind: 'chapter',
+      occurrenceId,
+      parentId: null,
+      position: 0,
+      availability: 'unavailable',
+    });
   } finally {
     await observer.close();
     await f.close();

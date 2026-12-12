@@ -1,5 +1,6 @@
 // UNRUN: actual-view composition witnesses. Native, browser, geometry, full/growth
 // and private SSR acceptance remain with integration; static markup is not SSR authority proof.
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -17,6 +18,9 @@ async function mountedFamily() {
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
     HTMLInputElement: window.HTMLInputElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    Document: window.Document,
+    ShadowRoot: window.ShadowRoot,
     Element: window.Element,
     Node: window.Node,
     Text: window.Text,
@@ -389,7 +393,7 @@ test('Authored full supplied bodies, names, citations and provenance grow only w
     if (!original.ok || !original.selected || !original.body?.ok) throw new Error('Expected supplied current text');
     const title = `Long supplied name ${'UnbrokenTitle'.repeat(80)} 終わり`;
     const body = `Full body starts. ${'A complete paragraph about a traveller and friendship. '.repeat(100)} Full body ends.`;
-    const attribution = `Supplied attribution ${'All of the credited contributors '.repeat(35)}`;
+    const attribution = `Supplied attribution ${'All of the credited contributors '.repeat(35)}`.trimEnd();
     const counts: number[] = [];
     const markupSizes: number[] = [];
     const calls = structuredClone(fixture.calls);
@@ -463,7 +467,9 @@ test('Authored full supplied bodies, names, citations and provenance grow only w
       await act(async () => {
         details.open = true;
       });
-      expect(details.querySelectorAll('li[data-slot="list-row"]')).toHaveLength(count);
+      const groups = details.querySelectorAll('ol > li');
+      expect(groups).toHaveLength(count);
+      expect(Array.from(groups, (group) => group.querySelector('a')?.getAttribute('href'))).toEqual(urls);
       for (const url of urls) {
         const link = within(details).getByRole('link', { name: url });
         expect(link.getAttribute('href')).toBe(url);
@@ -471,7 +477,13 @@ test('Authored full supplied bodies, names, citations and provenance grow only w
       }
       expect(within(host).getByRole('textbox', { name: m.authored_text() }).textContent).toBe('');
       const form = host.querySelector('form')!;
-      expect(form.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"])')).toHaveLength(3);
+      const inputs = form.querySelectorAll(
+        'input:not([aria-hidden="true"]):not([type="hidden"]):not([type="checkbox"])',
+      );
+      const labels = [m.authored_language(), m.authored_licence(), m.authored_citation()];
+      expect(inputs).toHaveLength(labels.length);
+      for (const [index, name] of labels.entries())
+        expect(inputs[index]).toBe(within(form).getByRole('textbox', { name }));
       expect(new Set(Array.from(host.querySelectorAll('[id]'), (element) => element.id)).size).toBe(
         host.querySelectorAll('[id]').length,
       );
@@ -511,7 +523,10 @@ test('only the current discard question resets its original replacement, preserv
     if (!initial.ok) throw new Error('Expected authored fixture');
     // Local two-field metadata seam: native proposal and comparison interfaces remain unchanged.
     const other = 'test:other-authored';
-    initial.release.properties[other] = structuredClone(initial.release.properties[authoredProperty]!);
+    initial.release.properties[other] = {
+      ...structuredClone(initial.release.properties[authoredProperty]!),
+      labels: { ...initial.release.properties[authoredProperty]!.labels, en: 'Other authored field' },
+    };
     initial.release.types[initial.public.subject.type]!.properties.push(other);
     const read = mock(async (property = authoredProperty) => ({ ...initial, property }));
     await render(
@@ -522,8 +537,11 @@ test('only the current discard question resets its original replacement, preserv
         confirm={fixture.confirm}
       />,
     );
-    const field = async (property: string) =>
-      act(async () => user.selectOptions(within(host).getByRole('combobox'), property));
+    const field = (property: string) =>
+      chooseSelect(
+        within(host).getByRole('combobox', { name: m.candidate_field() }),
+        initial.release.properties[property]!.labels.en!,
+      );
     const retainedClick = (name: string) => {
       const node = within(host).getByRole('button', { name });
       const key = Object.keys(node).find((key) => key.startsWith('__reactProps$'))!;
@@ -606,7 +624,6 @@ for (const action of ['reload', 'field'])
       window,
       host,
       render,
-      user,
       within,
       AuthoredField,
       authoredFixture,
@@ -640,12 +657,8 @@ for (const action of ['reload', 'field'])
       const show = (value = initial) =>
         render(<AuthoredField initial={value} locale="en" transport={transport} confirm={fixture.confirm} />);
       await show();
-      const selectProperty = async (label: string) => {
-        await act(async () => user.click(within(host).getByRole('combobox', { name: m.candidate_field() })));
-        await act(async () =>
-          user.click(await within(document.body).findByRole('option', { name: label, exact: true })),
-        );
-      };
+      const selectProperty = (label: string) =>
+        chooseSelect(within(host).getByRole('combobox', { name: m.candidate_field() }), label);
       await selectProperty('Other authored field');
       expect(window.document.activeElement).not.toBe(within(host).getByRole('region', { name: m.authored_selected() }));
       await selectProperty(initial.release.properties[authoredProperty]!.labels.en!);
@@ -657,7 +670,8 @@ for (const action of ['reload', 'field'])
           Object.keys(element).find((key) => key.startsWith('__reactProps$'))!,
         );
       const savedSubmit = props(host.querySelector('form')!).onSubmit;
-      const savedReload = props(within(host).getByRole('button', { name: m.authored_reload_current_text() })).onClick;
+      const reload = within(host).getByRole('button', { name: m.authored_reload_current_text() });
+      const savedReload = props(reload).onClick;
       const editor = host.querySelector('[contenteditable="true"]')!;
       let fiber = Reflect.get(
         editor,
@@ -669,7 +683,7 @@ for (const action of ['reload', 'field'])
           savedChange = fiber.memoizedProps.onChange;
       expect(savedChange).toBeFunction();
       if (action === 'reload') await click(host, m.authored_reload_current_text());
-      else await act(async () => user.selectOptions(within(host).getByRole('combobox'), other));
+      else await selectProperty('Other authored field');
       expect(host.innerHTML).not.toContain('An aviator meets');
       expect(host.innerHTML).not.toContain('Private replacement survives');
       expect(host.querySelector('header a')).toBeNull();
@@ -683,7 +697,7 @@ for (const action of ['reload', 'field'])
       if (action === 'field') await selectProperty(initial.release.properties[authoredProperty]!.labels.en!);
       const reads = read.mock.calls.length;
       await act(async () => {
-        savedReload();
+        savedReload({ currentTarget: reload, detail: 0 });
         savedSubmit({ preventDefault() {} });
         savedChange(fromPlainText('Retired editor emission.'));
       });
