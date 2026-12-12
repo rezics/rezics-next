@@ -114,6 +114,11 @@ async function install(memberRoute = 0x2140, visibility: 'public' | 'protected' 
        VALUES ($1,$2,$3,NULL,'Realm','',$7,$4,$5,$6)`,
       [route, realmId, realmRevision, GLOBAL_CONTEXT, at, managerId, visibility],
     );
+    await connection.query(
+      `INSERT INTO access.resource_initialization (route, resource_id, resource_type, creator_id, initialized_at)
+       VALUES ($1, $2, 'community.realm', $3, $4)`,
+      [route, realmId, managerId, at],
+    );
     await connection.query('COMMIT');
   } catch (error) {
     await connection.query('ROLLBACK');
@@ -562,6 +567,7 @@ test('leave commits a terminal slot so release completes, terminalize closes onl
     `wf:${leaveId}:publish`,
   );
   expect(leaveReplay.replayed).toBe(true);
+  expect(leaveReplay).not.toHaveProperty('banFollowRemoval');
   expect(leaveReplay.transactionId).toBe(interval[0]!.transaction_id);
   const releaseReplay = command(await ports().release({ ...held, key: `wf:${leaveId}:release` }));
   expect(releaseReplay.replayed).toBe(true);

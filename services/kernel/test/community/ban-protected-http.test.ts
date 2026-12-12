@@ -291,6 +291,7 @@ test.serial(
       expect(committed.workflowId).toEqual(expect.any(String));
       // Prove the ban's authorization barrier while the real removal is still queued.
       expect(await membership()).toEqual([{ role: 'member' }]);
+      expect(await following()).toEqual([{ reason: 'membership' }]);
       expect((await ownMembership()).status).toBe(404);
       await hidden(c);
 
