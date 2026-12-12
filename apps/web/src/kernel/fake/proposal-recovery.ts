@@ -1,3 +1,4 @@
+import { candidateContext } from '../../features/catalogue/candidate-context.ts';
 import type { WithdrawnProposal } from '../../features/catalogue/proposal-recovery';
 import type { FakeRoute } from '../fake-modules';
 
@@ -50,6 +51,37 @@ function proposalRequest(request: Request): boolean {
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'POST',
+    path: '/v1/viewerActions',
+    story: async ({ request }) => {
+      const mounted = active;
+      if (!mounted?.fixture.restoreKey || !ownRequest(request)) return;
+      const input: unknown = await request.json();
+      const subject = { type: 'semantic.subject', id: withdrawnProposal.subject };
+      const context = { type: 'semantic.context', id: candidateContext };
+      if (
+        active !== mounted ||
+        !input ||
+        typeof input !== 'object' ||
+        !('resources' in input) ||
+        !Array.isArray(input.resources) ||
+        input.resources.length !== 2 ||
+        input.resources[0]?.type !== subject.type ||
+        input.resources[0]?.id !== subject.id ||
+        input.resources[1]?.type !== context.type ||
+        input.resources[1]?.id !== context.id
+      )
+        return;
+      return {
+        status: 200,
+        resources: [
+          { ...subject, viewerActions: [{ action: 'subject:read', operations: ['subject.list_candidates'] }] },
+          { ...context, viewerActions: [] },
+        ],
+      };
+    },
+  },
   {
     method: 'GET',
     path: directory,

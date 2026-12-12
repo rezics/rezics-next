@@ -1,5 +1,14 @@
 # Catalogue creation
 
+## Returning to a recovered proposal
+
+In Settings → Account, the private withdrawal list identifies a proposal by Subject, field and candidate ID.
+The restore receipt settles the original command even if the follow-up read fails. Only a current, visible
+candidate on that same reader and address can offer a return. One separate Subject and Global Context action
+read checks `subject.list_candidates` for the exact editor link. The editor reads the candidate again.
+Checking availability retires old links before reading again. A missing Subject suppresses both links.
+The recovery window and public selection remain native decisions.
+
 ## Encyclopedia
 
 Discover opens [the encyclopedia](../../routes/catalogue/index.tsx) on desktop and phone. The directory
