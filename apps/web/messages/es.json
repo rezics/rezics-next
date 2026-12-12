@@ -9429,6 +9429,8 @@
   "messaging_start_send_request": "Enviar solicitud",
   "messaging_start_sent_invitation": "Invitación enviada.",
   "messaging_start_working": "Enviando…",
+  "mod_withdraw_pending": "Se confirmó la retirada de tu denuncia. Todavía figura como pendiente.",
+  "mod_withdraw_unavailable": "Se confirmó la retirada de tu denuncia. El estado actual no está disponible temporalmente.",
   "moderation_action_failed": "No se pudo completar la acción de moderación.",
   "moderation_action_review_hint": "Revisa el destino exacto y el motivo antes de enviar.",
   "moderation_action_target": "La acción se aplica a",

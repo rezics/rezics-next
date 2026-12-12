@@ -9429,6 +9429,8 @@
   "messaging_start_send_request": "リクエストを送信",
   "messaging_start_sent_invitation": "招待を送信しました。",
   "messaging_start_working": "送信中…",
+  "mod_withdraw_pending": "報告の取り下げが確認されました。ステータスはまだ審査待ちのままです。",
+  "mod_withdraw_unavailable": "報告の取り下げが確認されました。現在、最新のステータスを取得できません。",
   "moderation_action_failed": "モデレーション操作を完了できませんでした。",
   "moderation_action_review_hint": "送信前に対象と理由を確認してください。",
   "moderation_action_target": "操作の対象",

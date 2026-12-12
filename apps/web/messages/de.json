@@ -9429,6 +9429,8 @@
   "messaging_start_send_request": "Anfrage senden",
   "messaging_start_sent_invitation": "Einladung gesendet.",
   "messaging_start_working": "Wird gesendet…",
+  "mod_withdraw_pending": "Du hast die Meldung zurückgezogen. Sie wird noch als ausstehend angezeigt.",
+  "mod_withdraw_unavailable": "Du hast die Meldung zurückgezogen. Der aktuelle Status ist vorübergehend nicht verfügbar.",
   "moderation_action_failed": "Die Moderationsaktion konnte nicht abgeschlossen werden.",
   "moderation_action_review_hint": "Prüfe das genaue Ziel und die Begründung vor dem Senden.",
   "moderation_action_target": "Aktion betrifft",

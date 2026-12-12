@@ -9429,6 +9429,8 @@
   "messaging_start_send_request": "요청 보내기",
   "messaging_start_sent_invitation": "초대를 보냈습니다.",
   "messaging_start_working": "보내는 중…",
+  "mod_withdraw_pending": "신고 철회가 확인되었습니다. 신고 상태는 아직 검토 대기로 표시됩니다.",
+  "mod_withdraw_unavailable": "신고 철회가 확인되었습니다. 지금은 최신 신고 상태를 불러올 수 없습니다.",
   "moderation_action_failed": "검토 작업을 완료하지 못했습니다.",
   "moderation_action_review_hint": "보내기 전에 정확한 대상과 사유를 확인하세요.",
   "moderation_action_target": "작업 대상",

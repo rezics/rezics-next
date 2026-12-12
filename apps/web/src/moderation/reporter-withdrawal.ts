@@ -8,7 +8,7 @@ import { prepareSession, sessionSubject, viewerCredential } from '../session/req
 import { moderationCommandHeaders, validateModerationKey } from './command-intent';
 import { isReporterStatusId } from './reporter-status-model';
 
-export type ReporterWithdrawalResult = 'revalidate' | 'retry';
+export type ReporterWithdrawalResult = 'withdrawn' | 'revalidate' | 'retry';
 
 function withdrawalInput(input: unknown) {
   if (
@@ -44,7 +44,7 @@ async function sendWithdrawal(
     receipt.reportId === data.id &&
     'outcome' in receipt &&
     receipt.outcome === 'withdrawn'
-    ? 'revalidate'
+    ? 'withdrawn'
     : 'retry';
 }
 

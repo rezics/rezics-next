@@ -9429,6 +9429,8 @@
   "messaging_start_send_request": "发送请求",
   "messaging_start_sent_invitation": "邀请已发送。",
   "messaging_start_working": "正在发送…",
+  "mod_withdraw_pending": "已确认撤回举报。举报状态仍显示为待审核。",
+  "mod_withdraw_unavailable": "已确认撤回举报。暂时无法获取最新的举报状态。",
   "moderation_action_failed": "无法完成审核操作。",
   "moderation_action_review_hint": "发送前请核对具体对象和理由。",
   "moderation_action_target": "操作对象",
