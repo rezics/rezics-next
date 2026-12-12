@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expect, mock, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -80,12 +81,14 @@ function render(plannedId: string, body: SubjectRead): string {
   } as unknown as import('../src/features/pages/overview').OverviewValue;
 
   return renderToStaticMarkup(
-    <OverviewContext.Provider value={value}>
-      <>
-        <Cover id="cover" />
-        <Summary id="about" />
-      </>
-    </OverviewContext.Provider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <OverviewContext.Provider value={value}>
+        <>
+          <Cover id="cover" />
+          <Summary id="about" />
+        </>
+      </OverviewContext.Provider>
+    </QueryClientProvider>,
   );
 }
 
