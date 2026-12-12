@@ -18,8 +18,9 @@ computer. The external browser can be using a different account.
 4. A conflict keeps both copies. Compare again and decide whether to discard the pending change or submit
    a new reviewed edit. Clearing a namespace invalidates old reviews, even for a record whose ID is reused.
 
-The [Host command](../../apps/launcher/README.md#native-preference-sync) accepts an independently authorized
-credential on standard input. The CLI's short Library grant cannot write preferences.
+Use [sync-preferences](../../apps/launcher/README.md#native-preference-sync) with `--device` to approve
+one settings command. A short Library grant cannot write preferences. A disconnected desktop with a
+known device account can still review its pending settings in **Settings**. Signing out closes that view.
 
 ## Wire contract
 
@@ -48,6 +49,18 @@ people who must keep their local data separate should use separate OS profiles.
 | Activity | Selected completed [Footprints](../footprint.md#local-game-capture) and separate Library, progress and rating decisions. | Recording a run does not assert completion, publish a rating or upload notes. |
 | Agent review | A limited offer, a proposed match and selected operations. | The desktop approves each plan. An agent receives neither the device token nor unrestricted access to cloud data. |
 | Data and sync | Settings, pending edits, incremental changes and a reviewed export or clear. | Clearing small records leaves local games, local saves and private file snapshots untouched. |
+
+## Recover a backup after clearing profiles
+
+Open **Cloud saves** and choose **Show all backups**. The list also covers interrupted uploads,
+unfinished deletions and games no longer installed. A player with private file access can finish
+deleting a backup without first recreating its profile. Removing a cloud copy leaves local saves intact.
+
+To keep a backup, copy its profile ID. Select the correct installation and **Game profiles** →
+**Recover a profile from a cloud backup**. Review the name, edition and patch before linking it.
+Check the game type and the save branch again before importing and restoring. Recovery does not bring
+back deleted journals or settings. New uploads require read access to the current profile and a fresh
+review when the profile changes.
 
 ## REZICS service responsibilities
 

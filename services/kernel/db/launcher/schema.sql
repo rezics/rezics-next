@@ -53,10 +53,12 @@ CREATE TABLE launcher.package (
 --
 
 CREATE TABLE launcher.publisher (
+    route integer DEFAULT 0 NOT NULL,
     namespace text NOT NULL,
-    account_id uuid NOT NULL,
+    account_id uuid,
     publisher text NOT NULL,
-    public_key text NOT NULL
+    public_key text NOT NULL,
+    CONSTRAINT publisher_route_check CHECK ((route = 0))
 );
 
 
@@ -100,6 +102,7 @@ END),
 --
 
 CREATE TABLE launcher.report (
+    route integer DEFAULT 0 NOT NULL,
     id uuid NOT NULL,
     package_id text NOT NULL COLLATE pg_catalog."C",
     release_id text NOT NULL COLLATE pg_catalog."C",
@@ -108,7 +111,8 @@ CREATE TABLE launcher.report (
     created_at timestamp with time zone NOT NULL,
     resolved_at timestamp with time zone,
     decision text,
-    CONSTRAINT report_decision_check CHECK ((decision = ANY (ARRAY['dismissed'::text, 'withdrawn'::text, 'revoked'::text])))
+    CONSTRAINT report_decision_check CHECK ((decision = ANY (ARRAY['dismissed'::text, 'withdrawn'::text, 'revoked'::text]))),
+    CONSTRAINT report_route_check CHECK ((route = 0))
 );
 
 
@@ -117,10 +121,12 @@ CREATE TABLE launcher.report (
 --
 
 CREATE TABLE launcher.submission (
+    route integer DEFAULT 0 NOT NULL,
     account_id uuid NOT NULL,
     package_id text NOT NULL,
     digest text NOT NULL,
-    submitted_at timestamp with time zone NOT NULL
+    submitted_at timestamp with time zone NOT NULL,
+    CONSTRAINT submission_route_check CHECK ((route = 0))
 );
 
 
@@ -202,6 +208,13 @@ CREATE INDEX package_title_visible ON launcher.package USING btree (kind, title_
 
 
 --
+-- Name: publisher_by_owner; Type: INDEX; Schema: launcher; Owner: -
+--
+
+CREATE INDEX publisher_by_owner ON launcher.publisher USING btree (account_id, route, namespace);
+
+
+--
 -- Name: release_visible; Type: INDEX; Schema: launcher; Owner: -
 --
 
@@ -209,10 +222,24 @@ CREATE INDEX release_visible ON launcher.release USING btree (package_id, publis
 
 
 --
+-- Name: report_by_owner; Type: INDEX; Schema: launcher; Owner: -
+--
+
+CREATE INDEX report_by_owner ON launcher.report USING btree (reporter, route, id);
+
+
+--
 -- Name: report_queue; Type: INDEX; Schema: launcher; Owner: -
 --
 
 CREATE INDEX report_queue ON launcher.report USING btree (id) WHERE (resolved_at IS NULL);
+
+
+--
+-- Name: submission_expiration; Type: INDEX; Schema: launcher; Owner: -
+--
+
+CREATE INDEX submission_expiration ON launcher.submission USING btree (submitted_at, account_id, package_id);
 
 
 --

@@ -313,7 +313,9 @@ export function createRezicsDevice(options: DeviceOptions, time?: Parameters<typ
     handlers,
     authorize,
     currentAccount() {
-      return (enabled || localOnly) && account ? { accountId: account.grant.accountId, signal: boundary.signal } : undefined;
+      return (enabled || localOnly) && account
+        ? { accountId: account.grant.accountId, signal: boundary.signal }
+        : undefined;
     },
     subscribe(callback: () => void) {
       listeners.add(callback);

@@ -43,7 +43,15 @@ function accountServices(services: Services, accountId: string, signal: AbortSig
     },
   };
   const context = { ...session, sync: createSyncQueue(session) };
-  const groups: Group[] = [accountStorage(context), agent(context), activity(context), library(context), profiles(context), saves(context), sync(context)];
+  const groups: Group[] = [
+    accountStorage(context),
+    agent(context),
+    activity(context),
+    library(context),
+    profiles(context),
+    saves(context),
+    sync(context),
+  ];
   const handlers: Partial<CloudCommands> = Object.assign({}, ...groups.map((group) => group.handlers));
   return {
     signal,
@@ -81,18 +89,27 @@ export function cloudRpc(services: Services) {
     async runCloudCommand(accountId: unknown, name: unknown, args: unknown, ...extra: unknown[]) {
       const current = services.currentAccount();
       if (
-        !current || current.signal.aborted || current.accountId !== accountId ||
-        !isCommand(name) || !Array.isArray(args) || extra.length
-      ) throw new Error('Open this action with the selected REZICS account.');
+        !current ||
+        current.signal.aborted ||
+        current.accountId !== accountId ||
+        !isCommand(name) ||
+        !Array.isArray(args) ||
+        extra.length
+      )
+        throw new Error('Open this action with the selected REZICS account.');
 
       if (!active || active.accountId !== accountId || active.signal.aborted) {
         void release();
         const signal = AbortSignal.any([lifetime.signal, current.signal]);
         active = accountServices(services, current.accountId, signal);
         // Expire review state and any local agent offer even if no other account opens the panel.
-        signal.addEventListener('abort', () => {
-          if (active?.signal === signal) void release();
-        }, { once: true });
+        signal.addEventListener(
+          'abort',
+          () => {
+            if (active?.signal === signal) void release();
+          },
+          { once: true },
+        );
       }
       const request = active.run(name, args);
       pending.add(request);

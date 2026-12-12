@@ -73,7 +73,8 @@ async function device(storage: ReturnType<typeof cloud>, prefix: string) {
   const { handlers } = createCloud({
     core,
     sync,
-    dataDir, catalogUrl,
+    dataDir,
+    catalogUrl,
     currentAccount: () => ({ accountId: account, signal: controller.signal }),
     changed() {},
   } as unknown as CloudContext);

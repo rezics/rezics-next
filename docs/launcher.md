@@ -70,6 +70,8 @@ text or a Subject ID through the shared public Subject client. The agent chooses
 apply separately through `link-vn`.
 For cross-device profiles, saves and reviewed transfers, see [Data and sync](launcher/cloud-sync.md).
 On first use, choose **Sign in to REZICS** or **Offline mode**. Both open the local Library.
+Use [device access](launcher/rezics-shelf.md) to select permissions. [Task Hub](launcher/tasks.md)
+shows work and recovery options on this computer, including interrupted transfers.
 The [startup contract](launcher/workbench.md#startup-and-identity) separates the remembered choice, network
 availability and account authority. The local Subject link joins records on the device. Agents can use authorized
 REZICS CLI or MCP operations for online records and pass selected Subject IDs to the Launcher host for local

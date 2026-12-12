@@ -6,7 +6,9 @@ import { join } from 'node:path';
 export type Binding = { instanceId: string; profileId: string };
 
 function file(dataDir: string, catalogUrl: string, accountId: string) {
-  const owner = createHash('sha256').update(JSON.stringify([new URL(catalogUrl).origin, accountId])).digest('hex');
+  const owner = createHash('sha256')
+    .update(JSON.stringify([new URL(catalogUrl).origin, accountId]))
+    .digest('hex');
   return join(dataDir, 'profile-bindings-' + owner + '.json');
 }
 
@@ -46,7 +48,13 @@ export async function lookupProfile(dataDir: string, catalogUrl: string, account
 }
 
 // Main serializes confirmed decisions. A reader always sees one complete set of links.
-export async function writeBindings(dataDir: string, catalogUrl: string, accountId: string, links: Binding[], signal: AbortSignal) {
+export async function writeBindings(
+  dataDir: string,
+  catalogUrl: string,
+  accountId: string,
+  links: Binding[],
+  signal: AbortSignal,
+) {
   if (!valid(links)) throw new Error('Disconnect the previous installation before linking another.');
   const target = file(dataDir, catalogUrl, accountId);
   const temporary = join(dataDir, '.profiles-' + randomUUID() + '.tmp');

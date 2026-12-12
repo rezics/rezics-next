@@ -164,7 +164,8 @@ function planner(ctx: CloudContext, account: string, signal: AbortSignal) {
     const profile = header.value;
     const proof = [links, header.generation, header.revision, game?.name, game?.kind, game?.subjectId];
     if (selection.kind === 'profile') {
-      const bind = () => writeBindings(ctx.dataDir, ctx.catalogUrl, account, [...links, { instanceId, profileId: id }], signal);
+      const bind = () =>
+        writeBindings(ctx.dataDir, ctx.catalogUrl, account, [...links, { instanceId, profileId: id }], signal);
       const unbind = () =>
         writeBindings(
           ctx.dataDir,
@@ -186,17 +187,24 @@ function planner(ctx: CloudContext, account: string, signal: AbortSignal) {
         const recover = selection.id && !profile && !owner && !current;
         if (recover) {
           const access = await ctx.authorize(['private_file:read']);
-          const client = createKernelClient(new URL(ctx.catalogUrl).origin, { headers: { authorization: 'Bearer ' + access.token } });
+          const client = createKernelClient(new URL(ctx.catalogUrl).origin, {
+            headers: { authorization: 'Bearer ' + access.token },
+          });
           const { snapshots } = await listPrivateFiles(client, account, access.signal);
           const expected = game.kind === 'minecraft' ? 'minecraft-world' : 'vn-save';
-          if (game.kind === 'local' || !snapshots.some((item) =>
-            item.profileId === id && item.kind === expected && item.state !== 'deleting'
-          )) throw new ReviewError('Choose a profile ID from a backup for this game type.');
-          warnings.push('This will recreate the profile for the selected backup ID and link this installation. Check the edition before restoring any saves.');
+          if (
+            game.kind === 'local' ||
+            !snapshots.some((item) => item.profileId === id && item.kind === expected && item.state !== 'deleting')
+          )
+            throw new ReviewError('Choose a profile ID from a backup for this game type.');
+          warnings.push(
+            'This will recreate the profile for the selected backup ID and link this installation. Check the edition before restoring any saves.',
+          );
         }
         if (
           header.writable &&
-          (recover || (!selection.id && !profile && !current && !owner && !header.revision) ||
+          (recover ||
+            (!selection.id && !profile && !current && !owner && !header.revision) ||
             (current?.profileId === id && profile && compatible(profile, game)))
         ) {
           actions.push = async () => {

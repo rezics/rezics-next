@@ -7,7 +7,16 @@ import { cloudCommands as saves, type CloudApi as Saves } from './saves-cloud';
 import { cloudCommands as sync, type CloudApi as Sync } from './sync-cloud';
 
 export type CloudCommands = AccountStorage & Agent & Activity & Library & Profiles & Saves & Sync;
-export const cloudCommands = ['inspectAccountStorage', 'removeAccountSave', ...agent, ...activity, ...library, ...profiles, ...saves, ...sync] as const satisfies readonly (keyof CloudCommands)[];
+export const cloudCommands = [
+  'inspectAccountStorage',
+  'removeAccountSave',
+  ...agent,
+  ...activity,
+  ...library,
+  ...profiles,
+  ...saves,
+  ...sync,
+] as const satisfies readonly (keyof CloudCommands)[];
 export type CloudCommand = (typeof cloudCommands)[number];
 
 export interface CloudBridge {

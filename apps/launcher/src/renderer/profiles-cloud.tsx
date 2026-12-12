@@ -216,7 +216,10 @@ function Choices({
           )}
           {!linked && instance.kind !== 'local' && (
             <NativeDisclosure label="Recover a profile from a cloud backup">
-              <p className="muted">Paste the profile ID from Account storage in Cloud saves. Use an installation of the same edition. This step leaves the save untouched.</p>
+              <p className="muted">
+                Paste the profile ID from Account storage in Cloud saves. Use an installation of the same edition. This
+                step leaves the save untouched.
+              </p>
               <label>
                 Backup profile ID
                 <Input maxLength={36} value={recoverId} onChange={(event) => setRecoverId(event.target.value.trim())} />
@@ -225,9 +228,20 @@ function Choices({
                 Recovered profile name
                 <Input maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
               </label>
-              <Button variant="outline" disabled={!name.trim() || !recoverId} onClick={() => review({
-                kind: 'profile', id: recoverId, instanceId, draft: { label: name, edition, patch },
-              })}>Review recovery</Button>
+              <Button
+                variant="outline"
+                disabled={!name.trim() || !recoverId}
+                onClick={() =>
+                  review({
+                    kind: 'profile',
+                    id: recoverId,
+                    instanceId,
+                    draft: { label: name, edition, patch },
+                  })
+                }
+              >
+                Review recovery
+              </Button>
             </NativeDisclosure>
           )}
           {(!linked || current) && (

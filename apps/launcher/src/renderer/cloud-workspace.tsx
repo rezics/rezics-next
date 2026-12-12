@@ -29,9 +29,7 @@ function InstallationPicker({ games, choose }: { games: Instance[]; choose(id: s
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(24);
   const needle = query.trim().toLowerCase();
-  const matches = needle
-    ? games.filter((game) => (game.name + ' ' + game.id).toLowerCase().includes(needle))
-    : games;
+  const matches = needle ? games.filter((game) => (game.name + ' ' + game.id).toLowerCase().includes(needle)) : games;
   if (!games.length) return <p className="muted">Add a game to your local Library to connect an installation.</p>;
   return (
     <div className="grid min-w-0 gap-2">
@@ -61,14 +59,22 @@ function InstallationPicker({ games, choose }: { games: Instance[]; choose(id: s
         </Button>
       ))}
       {limit < matches.length && (
-        <Button variant="ghost" onClick={() => setLimit(limit + 24)}>Show more installations</Button>
+        <Button variant="ghost" onClick={() => setLimit(limit + 24)}>
+          Show more installations
+        </Button>
       )}
     </div>
   );
 }
 
 export function CloudWorkspace({
-  accountId, api, instances, initialId, openGame, refresh, localOnly = false,
+  accountId,
+  api,
+  instances,
+  initialId,
+  openGame,
+  refresh,
+  localOnly = false,
 }: {
   accountId: string;
   localOnly?: boolean;
@@ -83,7 +89,11 @@ export function CloudWorkspace({
   const instance = instances.find((game) => game.id === id);
   const scoped = useMemo(() => forCloudAccount(api, accountId), [api, accountId]);
   const props: CloudProps = {
-    api: scoped, accountId, instances, instance, refresh,
+    api: scoped,
+    accountId,
+    instances,
+    instance,
+    refresh,
     openGame(target) {
       const game = instances.find((entry) => entry.id === target);
       if (game) openGame(game);
@@ -107,24 +117,25 @@ export function CloudWorkspace({
           </Button>
         ))}
       </div>
-      {perGame && (instance ? (
-        <div className="section-heading">
-          <div className="grid min-w-0 gap-1 wrap-anywhere">
-            <strong>{instance.name}</strong>
-            <span className="muted text-xs">{[...instanceMetadata(instance), instance.id].join(' · ')}</span>
+      {perGame &&
+        (instance ? (
+          <div className="section-heading">
+            <div className="grid min-w-0 gap-1 wrap-anywhere">
+              <strong>{instance.name}</strong>
+              <span className="muted text-xs">{[...instanceMetadata(instance), instance.id].join(' · ')}</span>
+            </div>
+            <div className="actions">
+              <Button size="sm" variant="outline" onClick={() => openGame(instance)}>
+                <ArrowLeft aria-hidden="true" /> Open game
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => choose(undefined)}>
+                <Search aria-hidden="true" /> Change installation
+              </Button>
+            </div>
           </div>
-          <div className="actions">
-            <Button size="sm" variant="outline" onClick={() => openGame(instance)}>
-              <ArrowLeft aria-hidden="true" /> Open game
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => choose(undefined)}>
-              <Search aria-hidden="true" /> Change installation
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <InstallationPicker games={instances} choose={choose} />
-      ))}
+        ) : (
+          <InstallationPicker games={instances} choose={choose} />
+        ))}
       {page === 'saves' && <StorageInventory api={scoped} />}
       <Panel key={perGame ? instance?.id : page} {...props} />
     </section>

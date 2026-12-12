@@ -1,7 +1,7 @@
 # REZICS Launcher
 
 Run `bun install --frozen-lockfile` at the monorepo root. Start with `bun run --cwd apps/launcher dev`.
-Choose **Sign in to REZICS** (mock in development) or **Offline mode**. Both use the local Library.
+Choose **Sign in to REZICS** (mock in development) or **Offline mode**. Both use the local Library. Use **Device access** in the mock session for real authorization.
 Electron fetches its pinned runtime on first use. Closing the window leaves the host in the tray.
 [Native debugging and hot reload](../../docs/launcher/debugging.md) ·
 [Agent and extension commands](../../docs/launcher/commands.md) · [Publish on GitHub](../../docs/launcher/github-releases.md)
@@ -153,7 +153,10 @@ Both commands keep credentials in their own process memory.
 
 ### Native preference sync
 
-`sync-preferences request.json` takes an authorized Launcher credential on stdin. Preview and pull need
+`sync-preferences request.json --device` requests a browser approval for one command. Check that the
+account matches the request. The process keeps credentials in memory and requests revocation when it
+finishes. If sign-out fails or the process is killed, remove **Launcher settings CLI** in Security.
+Omit `--device` to pass a separate authorized Launcher credential on standard input. Preview and pull need
 `app_data:read`. Push and clear also need `app_data:write`. The command only touches the
 [Application Data settings record](../../services/kernel/src/application-data/README.md). Begin with
 `{"accountId":"<UUID>","action":"preview"}`. Add the returned `revision` for `pull-overlay` or

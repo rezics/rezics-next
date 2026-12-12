@@ -14,6 +14,7 @@ const profileId = randomUUID();
 
 function privateStorage() {
   const snapshots: PrivateFileSnapshot[] = [];
+  const profile = { generation: 0, revision: 1 };
   const chunks: { sha256: string; base64: string }[] = [];
   const sent: number[] = [];
   const received: number[] = [];
@@ -23,8 +24,13 @@ function privateStorage() {
       const path = new URL(request.url).pathname;
       expect(request.headers.get('authorization')).toBe('Bearer synthetic');
       if (path.endsWith('/application-data/launcher/profile/' + profileId)) {
-        return Response.json({ kind: 'profile', id: profileId, generation: 0, revision: 1, writable: true,
-          value: { kind: 'visual-novel', subjectId: null, label: 'Story', edition: '', patch: '' } });
+        return Response.json({
+          kind: 'profile',
+          id: profileId,
+          ...profile,
+          writable: true,
+          value: { kind: 'visual-novel', subjectId: null, label: 'Story', edition: '', patch: '' },
+        });
       }
       expect(path).toStartWith('/v1/accounts/' + accountId + '/private-files');
       if (path.endsWith('/private-files')) {
@@ -70,7 +76,7 @@ function privateStorage() {
     },
     { preconnect: fetch.preconnect },
   );
-  return { snapshots, chunks, sent, received, fetcher };
+  return { snapshots, chunks, sent, received, fetcher, profile };
 }
 
 test('an interrupted VN upload and download resume on the bound edition, with separate restore and deletion', async () => {
@@ -100,7 +106,8 @@ test('an interrupted VN upload and download resume on the bound edition, with se
     const source = await core.createSnapshot(id, 'Keep this label local');
     const controller = new AbortController();
     const signal = controller.signal;
-    const link = (key: string) => writeBindings(dataDir, catalogUrl, accountId, [{ instanceId: id, profileId: key }], signal);
+    const link = (key: string) =>
+      writeBindings(dataDir, catalogUrl, accountId, [{ instanceId: id, profileId: key }], signal);
     await link(profileId);
     const storage = privateStorage();
     const desktop = () =>
@@ -116,6 +123,12 @@ test('an interrupted VN upload and download resume on the bound edition, with se
     await expect(api.applyCloudSave(first.ticket, null)).rejects.toThrow('changed');
     expect(storage.sent).toHaveLength(0);
     await link(profileId);
+    // Clearing and recreating the same profile can produce the original revision again.
+    const replaced = await upload();
+    storage.profile.generation++;
+    await expect(api.applyCloudSave(replaced.ticket, null)).rejects.toThrow('changed');
+    expect(storage.sent).toHaveLength(0);
+    expect(storage.snapshots).toHaveLength(0);
     await expect(api.applyCloudSave((await upload()).ticket, null)).rejects.toThrow('interrupted');
     api = desktop();
     const resume = await upload();
