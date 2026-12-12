@@ -74,6 +74,7 @@ export {
 } from './content-favorites.ts';
 export type { RealmThreadTagPage, RealmThreadTagQuery } from './realm-thread-tags.ts';
 export type { ClientKernel as Kernel } from './kernel/http/kernel.ts';
+export { ENABLED_CONTENT_VOTES, isEnabledContentVote } from './kernel/content/contract/bounds.ts';
 export { zoneCollections, zoneReadPage, zoneSubjects } from './zones.ts';
 export type { ZoneDirectoryPage } from './kernel/zones/contract.ts';
 export type ZoneDirectoryEntry = ZoneDirectoryPage['zones'][number];

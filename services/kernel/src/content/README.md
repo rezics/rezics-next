@@ -2868,6 +2868,11 @@ People have one reaction slot per thread, post or subject. The mounted product a
 threads and posts. Other mounted set requests return forbidden. Current reads and authorized clears can still handle
 historical reactions; Subject likes and loves still supply Library Liked. Subject rating is a separate operation.
 
+[Content's enabled choices](contract/bounds.ts) supply both the thread and post set check and the choices
+in current feed advice. The client publishes this dependency-free module for Web. A choice in that list still
+requires the target's own access checks. Arrow layout, Realm scoring weights and the wider stored vocabulary
+have no role in granting a write. Clearing a slot does not require its old kind to be enabled.
+
 The retained Content slot implementation understands upvote, downvote, like, love, laugh, insightful and sad.
 A Subject slot accepts the five non-vote kinds. The internal Subject operation requires an admitted actor with
 `reaction:set` on the Global Context (route 0),
