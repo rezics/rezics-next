@@ -25,6 +25,7 @@ import {
   bookWorkReturn,
   hostedBookAddressHref,
   hostedBookHref,
+  hostedBookLanguageSearch,
   hostedBookSearch,
   hostedBookSubjectHref,
   type HostedBookSearch,
@@ -36,6 +37,7 @@ import { passageBookmarkChapterOf } from './passage-bookmarks';
 import type { DevicePassageAddress } from './device-passage-bookmarks';
 import { DevicePassageBookmarks } from './device-passage-bookmarks-panel';
 import { createPassageReopen } from './passage-reopen';
+import { PassageDestination } from './passage-destination';
 import type { NativeHostedBookAdmissionSource } from './native-source';
 import type { BookPage } from './source';
 import type { ReaderPassagePosition } from './checkpoint-position';
@@ -732,6 +734,24 @@ export function HostedBookVisitView({
           ? {
               renderCheckpoint: (page: BookPage, isCurrent: () => boolean, position: ReaderPassagePosition) => {
                 const chapter = page.kind === 'chapter' ? passageBookmarkChapterOf(page) : null;
+                const reopen = (address: DevicePassageAddress) => {
+                  if (!passageOwner || !isCurrent()) return;
+                  const href = withBookCatalogueReturn(
+                    hostedBookHref(address.catalogueId, locale, {
+                      view: 'chapter',
+                      subject: subjectId,
+                      release: address.publicationRevisionId,
+                      occurrence: address.occurrenceId,
+                      bodyLanguage: address.bodyLanguage,
+                      ...bodySearch(checkpointBody(address)),
+                      ...hostedBookLanguageSearch(page.address, address.catalogueId),
+                      workReturn,
+                    }),
+                    catalogueReturn,
+                  );
+                  coordinates.stagePassage(passageOwner, address, href);
+                  navigate(href);
+                };
                 return (
                   <>
                     {subjectId && (
@@ -748,7 +768,17 @@ export function HostedBookVisitView({
                     )}
                     {chapter && page.kind === 'chapter' && (
                       <>
+                        {passageOwner && (
+                          <PassageDestination
+                            key={JSON.stringify([passageOwner, chapter])}
+                            locale={locale}
+                            position={position}
+                            isCurrent={isCurrent}
+                            take={() => coordinates.passage.take(passageOwner, page)}
+                          />
+                        )}
                         <AccountPassageBookmarks
+                          reopen={reopen}
                           key={viewer.subject}
                           chapter={chapter}
                           viewer={viewer.subject}
@@ -765,26 +795,7 @@ export function HostedBookVisitView({
                             locale={locale}
                             isCurrent={isCurrent}
                             position={position}
-                            takeReopen={() => coordinates.passage.take(passageOwner, page)}
-                            reopen={(address) => {
-                              const { language, preferred } = hostedBookSearch(page.address);
-                              const href = withBookCatalogueReturn(
-                                hostedBookHref(address.catalogueId, locale, {
-                                  view: 'chapter',
-                                  subject: subjectId,
-                                  release: address.publicationRevisionId,
-                                  occurrence: address.occurrenceId,
-                                  bodyLanguage: address.bodyLanguage,
-                                  ...bodySearch(checkpointBody(address)),
-                                  language,
-                                  preferred,
-                                  workReturn,
-                                }),
-                                catalogueReturn,
-                              );
-                              coordinates.stagePassage(passageOwner, address, href);
-                              navigate(href);
-                            }}
+                            reopen={reopen}
                           />
                         )}
                       </>

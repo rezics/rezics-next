@@ -328,6 +328,8 @@
   "arc_language_preferred": "Priorité à {language}",
   "arc_opening_changed": "L’introduction a été modifiée depuis.",
   "arc_opening_latest": "Lire l’introduction actuelle",
+  "arc_passage_elsewhere": "Autres signets de cette édition",
+  "arc_passage_unavailable": "Impossible d’ouvrir ce passage pour le moment. Vous pouvez toujours supprimer le signet.",
   "arc_point_find_chapter": "Retrouver le dernier chapitre modifié dans ce brouillon",
   "arc_point_publish_manuscript": "La confirmation rend publiques cette version précise du chapitre et toutes les versions linguistiques associées.",
   "arc_point_remove_unavailable": "Retirer uniquement ce chapitre indisponible du plan du brouillon. Les éditions publiées restent inchangées.",

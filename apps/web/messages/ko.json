@@ -328,6 +328,8 @@
   "arc_language_preferred": "{language} 우선",
   "arc_opening_changed": "이 머리글은 이미 변경되었습니다.",
   "arc_opening_latest": "현재 공개된 머리글 읽기",
+  "arc_passage_elsewhere": "이 판의 다른 책갈피",
+  "arc_passage_unavailable": "지금은 이 구절을 열 수 없습니다. 책갈피는 삭제할 수 있습니다.",
   "arc_point_find_chapter": "이 초안에서 마지막으로 편집한 장 찾기",
   "arc_point_publish_manuscript": "확인하면 이 장의 해당 버전과 연결된 모든 언어판이 공개됩니다.",
   "arc_point_remove_unavailable": "초안 목차에서 이용할 수 없는 이 장만 삭제합니다. 이미 공개된 판은 변경되지 않습니다.",

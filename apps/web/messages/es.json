@@ -328,6 +328,8 @@
   "arc_language_preferred": "Preferencia por {language}",
   "arc_opening_changed": "La introducción ha cambiado.",
   "arc_opening_latest": "Leer la introducción actual",
+  "arc_passage_elsewhere": "Otros marcadores de esta edición",
+  "arc_passage_unavailable": "No se puede abrir este pasaje ahora. Aún puedes eliminar el marcador.",
   "arc_point_find_chapter": "Localizar el último capítulo editado en este borrador",
   "arc_point_publish_manuscript": "Al confirmar, se publicarán esta versión exacta del capítulo y todas las versiones en otros idiomas asociadas.",
   "arc_point_remove_unavailable": "Quitar solo este capítulo no disponible del índice del borrador. Las ediciones publicadas no cambian.",
