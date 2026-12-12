@@ -58,9 +58,11 @@ async function person(savePreferences = true) {
       suitability: 'show',
       shelf: { layouts: { all: 'table' }, gridSize: 'large', tableColumns: ['title', 'progress'] },
       editor: { typeface: 'serif', customFont: 'Private writing font', keyboardBindings: { bold: 'Mod-Shift-j' } },
+      launcher: { favoriteExtensions: ['community.private'] },
     });
     expect((await stored(accountId)).rows).toHaveLength(1);
     expect((await stored(accountId)).rows[0].editor.customFont).toBe('Private writing font');
+    expect((await stored(accountId)).rows[0].launcher.favoriteExtensions).toEqual(['community.private']);
   }
   return { accountId, context };
 }

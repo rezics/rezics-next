@@ -710,7 +710,9 @@ for optional kinds. Sending a reviewed reset requires current reset advice. Fail
 defaults. Unavailable unread data must be distinct from real zero. Current count measures capped stored
 candidates, not the Access-filtered visible inbox population.
 
-Reading, notification and shelf preferences share one current envelope and version. Reading defaults are
+Reading, notification, shelf, editor and [portable Launcher preferences](launcher/cloud-sync.md) share
+one current envelope and version. Saving or clearing the Launcher section requires the owner's explicit
+choice. Extension favorites convey no permission to install, run or grant access. Reading defaults are
 `spoilerLevel: 0` and `suitability: blur`; supported spoiler levels are 0/1/2 and suitability is blur/show. Summaries
 remain spoiler-safe. Reading Reset is ordinary PATCH of those defaults under the reviewed `expectedVersion`,
 with `account:update`, never another permission. Shelf stores only saved overrides; absent parts inherit consumer
