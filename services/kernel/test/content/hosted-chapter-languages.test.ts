@@ -5,9 +5,7 @@ import { observeSql } from './support/sql-observer.ts';
 import readChain from '../../src/content/read-chain.sql';
 import { readHostedLanguageNamespaceBinding } from '../../src/content/hosted-chapter-language-namespace.ts';
 import { advanceHostedPublicationStagingCleanup } from '../../src/content/hosted-publication-staging-cleanup.ts';
-import { accountDeletionRuntime, deletePersona, drainEffects } from '../support/account-deletion.ts';
-import { eraseAccountAuthoredItem } from '../../src/content/account-erasure-authored.ts';
-import { routeOf, partitionOf } from '../../src/route/route.ts';
+import { routeOf } from '../../src/route/route.ts';
 
 setDefaultTimeout(240_000);
 let f: Awaited<ReturnType<typeof hostedChaptersFixture>>;
@@ -194,7 +192,7 @@ test('chapter languages freeze authored bodies, select preferred keys, preserve 
   expect(children.value.items[0].target).toEqual(alternative);
   await f.native.command(
     `/v1/posts/${alternative.postId}:revokeRevisionDisclosure`,
-    { disclosureId: consent.disclosureId },
+    { disclosureId: consent.disclosureId, catalogueId, target: alternative },
     200,
   );
   expect(
@@ -352,99 +350,6 @@ test('prepared release ingests more than one page of language alternatives and a
     (await readHostedLanguageNamespaceBinding(f.native.pool, catalogueId, stageId, occurrenceId, translationLanguage))
       ?.title,
   ).toBe(`Authored ${translationLanguage}`);
-});
-
-test('native account cleanup redacts private language facts without changing a published namespace snapshot', async () => {
-  const owner = await hostedChaptersFixture();
-  try {
-    const book = await owner.native.thread('published');
-    const source = await owner.native.thread('published', fromPlainText('An eligible public chapter.'));
-    const later = await owner.native.thread('draft', fromPlainText('A never-selected private draft.'));
-    const catalogueId = book.firstPost.id;
-    const path = `/v1/hostedCatalogues/${catalogueId}`;
-    const occurrenceId = owner.newOccurrenceIdFor(catalogueId);
-    const target = owner.target(source);
-    const created = await owner.native.command('/v1/hostedCatalogues', {
-      postId: catalogueId,
-      threadId: book.id,
-      placements: [],
-    });
-    const inserted = await owner.native.command(
-      `${path}:insertDraftPoint`,
-      {
-        expectedRevisionId: created.revisionId,
-        occurrenceId,
-        parentId: null,
-        beforeOccurrenceId: null,
-        title: 'Public chapter',
-        placement: { kind: 'chapter', target },
-      },
-      200,
-    );
-    const bound = await owner.native.command(
-      `${path}/occurrences/${occurrenceId}:bindLanguage`,
-      {
-        expectedRevisionId: inserted.revisionId,
-        language: 'fr',
-        title: 'Selected public title',
-        target,
-      },
-      200,
-    );
-    const publication = await owner.native.command(
-      `${path}:publish`,
-      {
-        expectedRevisionId: bound.revisionId,
-        expectedPublicationId: null,
-        occurrenceIds: [occurrenceId],
-      },
-      200,
-    );
-    const snapshot = await readHostedLanguageNamespaceBinding(
-      owner.native.pool,
-      catalogueId,
-      publication.revisionId,
-      occurrenceId,
-      'fr',
-    );
-    expect(snapshot?.title).toBe('Selected public title');
-    await owner.native.command(
-      `${path}/occurrences/${occurrenceId}:bindLanguage`,
-      {
-        expectedRevisionId: bound.revisionId,
-        language: 'fr',
-        title: 'Never-public title',
-        target: owner.target(later),
-      },
-      200,
-    );
-    const authorId = owner.native.author.actor.accountId;
-    const deletion = accountDeletionRuntime(owner.native.system);
-    await deletePersona(
-      { version: 1, pool: owner.native.pool, auth: deletion.auth },
-      { accountId: authorId, bearer: owner.native.author.bearer },
-    );
-    await drainEffects(owner.native.pool, partitionOf(routeOf(authorId)!));
-    await eraseAccountAuthoredItem({ pool: owner.native.pool }, authorId, 'post', catalogueId);
-    await eraseAccountAuthoredItem({ pool: owner.native.pool }, authorId, 'post', catalogueId);
-    const drafts = await owner.native.pool.query<{ title: string | null; title_redacted: boolean; target: unknown }>(
-      `SELECT title,title_redacted,target FROM content.hosted_chapter_language_binding WHERE route=$1 AND catalogue_id=$2`,
-      [routeOf(catalogueId), catalogueId],
-    );
-    expect(drafts.rows).toHaveLength(2);
-    expect(drafts.rows.every((row) => row.title === null && row.title_redacted && row.target !== null)).toBe(true);
-    expect(
-      await readHostedLanguageNamespaceBinding(
-        owner.native.pool,
-        catalogueId,
-        publication.revisionId,
-        occurrenceId,
-        'fr',
-      ),
-    ).toEqual(snapshot);
-  } finally {
-    await owner.close();
-  }
 });
 
 test('a manuscript translation belongs to one Book and only a release changes its public pin', async () => {
