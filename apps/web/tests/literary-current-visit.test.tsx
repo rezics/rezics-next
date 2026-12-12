@@ -129,6 +129,7 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
   const { Window } = await import(
     createRequire(createRequire(import.meta.url).resolve('@puckeditor/core')).resolve('happy-dom')
   );
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { SubjectPage, subjectPageTitle } = await import('../src/features/pages/subject');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const { m } = await import('../src/paraglide/messages.js');
@@ -278,6 +279,10 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
   for (const key of [
     'navigator',
     'HTMLElement',
+    'HTMLButtonElement',
+    'HTMLInputElement',
+    'Document',
+    'ShadowRoot',
     'Element',
     'Node',
     'DocumentFragment',
@@ -313,8 +318,8 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
       ),
     );
   const inspection = () => host.querySelector<HTMLElement>('[data-literary-assertion-inspection]')!;
-  const select = (statement: string) =>
-    chooseSelect(selectTrigger(inspection()), JSON.stringify(['schema:wordCount', statement]));
+  const wordCountLabel = current.release.properties['schema:wordCount']!.labels.en!;
+  const valueLabel = (number: number) => m.facts_selected_value({ number }, { locale: 'en' });
   const inspectButton = () =>
     [...inspection().querySelectorAll('button')].find(
       (button) => button.textContent?.trim() === m.literary_visit_inspect({}, { locale: 'en' }),
@@ -326,7 +331,17 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
     );
     return button;
   };
-  const until = (check: () => void) => act(async () => void (await waitFor(check)));
+  // Let React commit each query notification before polling the mounted controls.
+  const until = (check: () => void) =>
+    waitFor(
+      async () => {
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+        check();
+      },
+      { container: host },
+    );
   try {
     await draw();
     await until(() =>
@@ -350,7 +365,7 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
     await act(async () => bibliography.click());
     expect(window.document.activeElement?.id).toBe(bibliography.getAttribute('aria-controls'));
     expect(profileRequests).toHaveLength(requests);
-    await select(duplicate.id);
+    await chooseSelect(selectTrigger(inspection()), `${wordCountLabel} · ${valueLabel(statements.length)}`);
     await inspect();
     await until(() => expect(inspection().querySelector('article')).not.toBeNull());
     expect(correctionRequests.at(-1)?.expectedReader).toBe(reader);
@@ -435,7 +450,7 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
       )!;
     };
     const wordCount = field('schema:wordCount');
-    await chooseSelect(selectTrigger(wordCount), first.id);
+    await chooseSelect(selectTrigger(wordCount), valueLabel(1));
     await act(async () => {
       [...wordCount.querySelectorAll<HTMLButtonElement>('button')]
         .find((button) => button.textContent?.trim() === m.facts_edit_field({}, { locale: 'en' as never }))!
@@ -480,12 +495,14 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
     await act(async () =>
       root.render(
         <QueryClientProvider client={client}>
-          <SubjectPage
-            page={publicPage('Fresh public title after return')}
-            locale="en"
-            messages={publicMessages}
-            renderJsonLd={false}
-          />
+          <PageVisitBinding>
+            <SubjectPage
+              page={publicPage('Fresh public title after return')}
+              locale="en"
+              messages={publicMessages}
+              renderJsonLd={false}
+            />
+          </PageVisitBinding>
         </QueryClientProvider>,
       ),
     );

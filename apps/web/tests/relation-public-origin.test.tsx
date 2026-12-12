@@ -1,3 +1,4 @@
+import { selectOptions } from './support/select';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createContext, useContext, type ReactNode } from 'react';
@@ -208,21 +209,18 @@ test('mounted menu and production relation route gate unsupported origins before
   );
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
-  const sessionModule = await import('../src/session/query');
-  mock.module('../src/session/query', () => ({
-    ...sessionModule,
-    useSession: () => ({ state: 'signed-in', subject: 'relation-origin-reader', csrfToken: 'relation-origin-test' }),
-  }));
+  const { sessionQuery } = await import('../src/session/query');
   const previousLocale = getLocale();
   setLocale('en', { reload: false });
   const user = userEvent.setup({ document: window.document });
   const { EditorialEntry } = await import('../src/features/catalogue/editorial-entry');
-  const { sessionQuery } = sessionModule;
+  const reader = '00000000-0000-4000-8000-00000000c099';
   const { Route } = await import('../src/routes/subjects/$id_.$slug_.relation-edit');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  client.setQueryDefaults(sessionQuery.queryKey, { gcTime: Infinity });
   client.setQueryData(sessionQuery.queryKey, {
     state: 'signed-in',
-    subject: '00000000-0000-4000-8000-00000000c099',
+    subject: reader,
     csrfToken: 'relation-origin-test',
   });
   const host = window.document.createElement('main') as HTMLElement;
@@ -283,13 +281,19 @@ test('mounted menu and production relation route gate unsupported origins before
   try {
     expect(getLocale()).toBe('en');
     await renderMenu();
+    const menuHost = within(window.document.body);
     await act(async () => user.click(within(host).getByRole('button', { name: m.contribute_title() })));
-    await act(async () => user.hover(within(window.document.body).getByText(m.contribute_edit())));
-    const menuRelation = await waitFor(() =>
-      within(window.document.body).getByRole('menuitem', { name: m.relation_title() }),
-    );
-    expect(menuRelation.getAttribute('href')).toBe(originHref);
-    await navigate(menuRelation.getAttribute('href')!);
+    const edit = await menuHost.findByRole('menuitem', { name: m.contribute_edit() });
+    await act(async () => {
+      edit.focus();
+      await user.keyboard('{ArrowRight}');
+    });
+    const menuRelation = await menuHost.findByRole('menuitem', { name: m.relation_title() });
+    const menuHref = menuRelation.getAttribute('href');
+    expect(menuHref).toBe(originHref);
+    await act(async () => user.keyboard('{Escape}{Escape}'));
+
+    await navigate(menuHref!);
     await waitFor(() => expect(host.querySelector('[data-slot="relation-subject"]')?.textContent).toContain(label));
     expect(host.querySelector('[data-slot="relation-subject"]')?.getAttribute('href')).toBe(subjectPath);
     expect(within(host).getByRole('heading', { level: 1, name: m.relation_title() })).toBeTruthy();
@@ -299,6 +303,7 @@ test('mounted menu and production relation route gate unsupported origins before
     holdSessionReads = true;
     await openEditor();
     await waitFor(() => expect(sessionReads).toHaveLength(1));
+    expect(sessionReads[0]).toMatchObject({ id: subjectId, expectedReader: reader });
     const outerCounts = [rootReads.length, pageReads.length];
     await navigate(unsupportedHref);
     await waitFor(() => expect(host.textContent).toContain(m.relation_public_unsupported()));
@@ -315,14 +320,21 @@ test('mounted menu and production relation route gate unsupported origins before
     await navigate(originHref);
     await openEditor();
     await waitFor(() => expect(sessionReads).toHaveLength(2));
+    expect(sessionReads[1]).toMatchObject({ id: subjectId, expectedReader: reader });
     const current = structuredClone(relationRead);
     const stale = structuredClone(relationRead);
     current.fields[0]!.label = 'Current relation field';
     stale.fields[0]!.label = 'Stale relation field';
     await act(async () => pending[1]!(current));
-    await waitFor(() => expect(host.textContent).toContain('Current relation field'));
+    const propertyChoices = async () => {
+      const trigger = await within(host).findByLabelText(m.relation_property());
+      return (await selectOptions(trigger)).map((option) => option.textContent?.trim());
+    };
+    expect(await propertyChoices()).toContain('Current relation field');
     await act(async () => pending[0]!(stale));
-    expect(host.textContent).toContain('Current relation field');
+    const retained = await propertyChoices();
+    expect(retained).toContain('Current relation field');
+    expect(retained).not.toContain('Stale relation field');
     expect(host.textContent).not.toContain('Stale relation field');
 
     await navigate(unsupportedHref);
