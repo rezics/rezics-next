@@ -652,7 +652,10 @@ Inspecting a file never changes writing. **Replace unsent body** explicitly repl
 posting choices intact, resets a settled current-visit command key and returns keyboard focus to the editor.
 **Keep current writing**, Cancel and Escape retain the draft. A synchronous editor transaction, title/body change,
 normal recovery restore or upload-source replacement invalidates the pending preview/read. Confirmation compares the
-exact current draft revision again. A newer file selection or cancellation retires older callbacks. In-flight commands
+exact current draft revision again. The chooser captures that revision before opening, and Replace acts only on
+the displayed preview. If the projected body has no editor content, for example after removing an image without
+a description, the writer can keep the draft and choose another file or attach the image directly. An empty
+projection cannot replace the body. A newer file selection or cancellation retires older callbacks. In-flight commands
 and pending uploads suspend replacement. During uncertainty a confirmed replacement changes only the working body,
 retaining the original request and key; a file never changes that request or establishes its outcome.
 
@@ -663,7 +666,11 @@ is a projection and loses formatting. An editable confirmed snapshot remains exp
 this does not establish the command outcome. Pending snapshots cannot be exported as current writing. A failed editor
 snapshot blocks normal export and Send; **Download raw recovery** is visibly separate, carries only editor text and
 node structure without attributes or capabilities, and is explicitly neither portable nor submit-ready. Raw recovery
-is never offered as a valid document import.
+uses compact JSON to leave room for long documents and is never offered as a valid document import.
+
+A complete JSON or plain-text export can exceed the chooser's 1 MiB limit. The export panel warns when this
+happens and directs writers to copy passages from the plain-text export. The full download and manual copy
+remain available within the existing 2 MiB bound.
 
 Each visit retains one current preview and at most one object URL. Repeated export, changed writing, close and
 retirement revoke the prior URL. A download request reports only that the browser was asked, never that a file was
