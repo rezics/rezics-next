@@ -1,3 +1,4 @@
+import { selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
@@ -12,6 +13,13 @@ test('The default recipe correction shows its exact quantity and preserves it wh
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
+    HTMLInputElement: window.HTMLInputElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    DocumentFragment: window.DocumentFragment,
+    MutationObserver: window.MutationObserver,
+    ResizeObserver: window.ResizeObserver,
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+    getComputedStyle: window.getComputedStyle.bind(window),
     Element: window.Element,
     Node: window.Node,
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
@@ -75,6 +83,8 @@ test('The default recipe correction shows its exact quantity and preserves it wh
     await act(async () => button(section(property, locale), m.recipe_correct({}, { locale: locale as never })).click());
     return Array.from(host.querySelectorAll('section')).find((section) => section.querySelector('fieldset'))!;
   };
+  const unitChoice = (element: typeof host, locale: 'en' | 'fr' = 'en') =>
+    element.querySelector(`[role="combobox"][aria-label="${m.correction_unit({}, { locale })}"]`)!;
   const input = (element: typeof host, name: string) => {
     const found = Array.from(element.querySelectorAll('input')).find(
       (input) => input.getAttribute('aria-label') === name,
@@ -94,9 +104,9 @@ test('The default recipe correction shows its exact quantity and preserves it wh
     expect(section('schema:recipeYield').textContent).toContain('+2');
     const editor = await open('schema:cookTime');
     expect(input(editor, m.correction_amount()).value).toBe('+25');
-    const units = editor.querySelector('select[aria-label="' + m.correction_unit() + '"]')!;
-    expect(units.value).toBe(minute);
-    expect(units.selectedOptions[0]!.textContent).toBe('min');
+    const units = unitChoice(editor);
+    expect(selectValue(units)).toBe(minute);
+    expect(units.textContent).toBe('min');
     expect(source).toEqual(original);
     await act(async () => {
       button(editor, m.correction_submit()).click();
@@ -147,9 +157,9 @@ test('The default recipe correction shows its exact quantity and preserves it wh
         expect(input(editor, m.correction_lower()).value).toBe(content.lowerBound);
         expect(input(editor, m.correction_upper()).value).toBe(content.upperBound);
       }
-      const unit = editor.querySelector('select[aria-label="' + m.correction_unit() + '"]')!;
-      expect(unit.value).toBe(content.unit);
-      expect(unit.selectedOptions[0]!.textContent).toBe(
+      const unit = unitChoice(editor);
+      expect(selectValue(unit)).toBe(content.unit);
+      expect(unit.textContent).toBe(
         content.unit === unknown
           ? m.quantity_unit_unavailable()
           : content.unit === '1'
@@ -168,8 +178,9 @@ test('The default recipe correction shows its exact quantity and preserves it wh
     await render('fr');
     expect(section('schema:cookTime', 'fr').textContent).toContain('Unité publiée');
     const labelled = await open('schema:cookTime', 'fr');
-    const selected = labelled.querySelector('select[aria-label="' + m.correction_unit({}, { locale: 'fr' }) + '"]')!;
-    expect(selected.selectedOptions[0]!.textContent).toBe('Unité publiée');
+    const selected = unitChoice(labelled, 'fr');
+    expect(selectValue(selected)).toBe(unknown);
+    expect(selected.textContent).toBe('Unité publiée');
 
     for (const content of [
       { amount: 25, unit: minute },
