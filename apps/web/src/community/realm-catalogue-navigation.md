@@ -70,9 +70,10 @@ The discussion list uses the Realm identity read to decide whether to offer Char
 Realm, the Categories URL (`?view=categories`) opens Characters directly. A Character opens its Subject
 discussion in the Realm. Each link carries the [supplying shelf](realm-page-lifetime.md#selected-shelf-return).
 The category follow control requires the shelf's own target. Show the supplied Subjects in shelf order
-as ordinary rows with one name and one discussion destination. A small image keeps the shared cover's
-disclosure controls. Without a usable image, a character icon occupies the same space. Continuation and
-the return address focus the relevant row. Scrolling belongs to the page.
+as compact rows. Explain the discussion destination once above the list and keep it in each link's
+accessible description. Give the name room to wrap. A supplied image keeps the shared cover's disclosure
+controls. Without a usable image, use a small character icon. Continuation and the return address focus
+the relevant row. Scrolling belongs to the page.
 
 **Latest in this Realm** uses the independent Home preview, with public reply counts only. A narrow layout
 places it after Characters. An empty, expired or unavailable category leaves these discussions usable.
@@ -93,8 +94,8 @@ Choosing another `tag` preserves `tagCursor` and starts its discussions from the
 keeps the selection and `threadCursor`, even when the selected Concept leaves the visible directory.
 Discussion paging preserves the directory window. **Back to tags** clears the selection and its results
 cursor while keeping the current directory page. Selection and paging focus the corresponding heading
-even when the Realm host remounts. The exact history entry, locale and reader must still match. A new
-navigation or a deliberate change of focus cancels the request.
+through a Realm refresh or remount. The exact history entry, locale and reader must still match. A new
+history entry cancels the request even at the same URL, as does a deliberate change of focus.
 
 The producer reports cursor expiry for the combined read. Explicit restart keeps the selected Concept
 and clears both cursors. An absent selection discloses no label or follow target. The Catalogue and

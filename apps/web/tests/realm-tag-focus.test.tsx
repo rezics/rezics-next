@@ -54,7 +54,7 @@ test('a tag activation follows only its own reader and history entry through a R
       const location = useLocation();
       return <Panel key={location.state.__TSR_key} results={location.publicHref === href} />;
     }
-    for (const scenario of ['activate', 'move', 'replace', 'redirect', 'deny']) {
+    for (const scenario of ['activate', 'refresh', 'new-entry', 'move', 'replace', 'redirect', 'deny']) {
       const host = document.createElement('div');
       const other = document.createElement('button');
       document.body.append(host, other);
@@ -78,6 +78,21 @@ test('a tag activation follows only its own reader and history entry through a R
         await act(async () => opener.click());
         expect(router.state.location.publicHref).toBe(href);
         expect(opener.isConnected).toBe(false);
+        const entry = router.state.location.state.__TSR_key;
+        if (scenario === 'refresh') {
+          // The Realm refreshes its supporting page while the new tag read is pending.
+          await act(async () => {
+            await router.invalidate();
+          });
+          expect(router.state.location.state.__TSR_key).toBe(entry);
+        }
+        if (scenario === 'new-entry') {
+          await act(async () => {
+            router.history.push(href);
+          });
+          expect(router.state.location.publicHref).toBe(href);
+          expect(router.state.location.state.__TSR_key).not.toBe(entry);
+        }
         if (scenario === 'move') other.focus();
         if (scenario === 'redirect') {
           await act(async () => {
@@ -108,7 +123,7 @@ test('a tag activation follows only its own reader and history entry through a R
         const heading = host.querySelector('h2');
         expect(heading).not.toBeNull();
         expect(document.activeElement).toBe(
-          scenario === 'activate' ? heading : scenario === 'move' ? other : document.body,
+          scenario === 'activate' || scenario === 'refresh' ? heading : scenario === 'move' ? other : document.body,
         );
       } finally {
         await act(async () => root.unmount());
