@@ -26,6 +26,10 @@ boundaries. API responses alone supply assertions. Timing barriers never impleme
 
 ## threads-and-boards
 
+[World atlases](../atlas.md) have publication, reading and exploration source. The composed journey
+remains **specified red** until the protected Realm, cross-Post, story, website account and packaged
+Launcher scenarios in [Atlas acceptance](../atlas.md#acceptance) have recorded evidence.
+
 Scope row: **Posts, threads and boards**. Stage: **specified red** for the complete capability.
 
 User job: readers, authors and moderators create, read, page and revise threads, posts, replies and immutable

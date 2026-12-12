@@ -6,7 +6,7 @@ import {
   BreadcrumbSeparator,
 } from '@rezics/ui/shadcn/breadcrumb';
 import { ArrowLeft } from 'lucide-react';
-import { atlasListHref } from '../atlas/api';
+import { atlasListHref } from '../atlas/address';
 import { m } from '../paraglide/messages.js';
 import { isLocale } from '../paraglide/runtime.js';
 

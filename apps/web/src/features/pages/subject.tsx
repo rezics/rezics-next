@@ -72,7 +72,7 @@ import {
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { atlasListHref } from '../../atlas/api';
+import { atlasListHref } from '../../atlas/address';
 import { DefaultReaderProvider } from '../../shell/current-reading';
 import { WorkRatings } from './work-ratings';
 import { WorkRatingSourcesProvider } from './work-rating-sources';

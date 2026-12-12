@@ -42,7 +42,9 @@ tiers. A reader can rank the same cast in a reply, compare placements or save a 
 [template](creation-templates.md). A Realm can publish a common starting point for its members.
 Each member edits their own copy. Changes to the original leave existing Posts intact.
 
-**Explore a story.** A book club draws the night train route on an [interactive map](../apps/web/src/threads/subject-boards/maps.md) in a Post. A reader finds Mira at the station, opens her encyclopedia entry and leaves the ending hidden.
+**Explore a story.** A book club draws the night train route on an [interactive map](../apps/web/src/threads/subject-boards/maps.md)
+in a Post. The club links the city to a station plan in a [world atlas](atlas.md). Readers can visit the same
+platform from a discussion, a chapter or a game, keep their own notes and leave the ending hidden.
 
 **Run a community.** The workshop has a **Realm**, a community with its own home, membership, and
 rules. Organizers decide who may join. Moderators review reports and handle appeals. Following the

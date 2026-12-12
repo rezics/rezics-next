@@ -6,7 +6,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import type { FollowActionPresentation } from '../library/follow-control';
 import { m } from '../paraglide/messages.js';
-import { atlasListHref } from '../atlas/api';
+import { atlasListHref } from '../atlas/address';
 import { useTemplateMode } from '../templates/api';
 import { AccountActionDialog } from '../session/account-action-dialog';
 import type { NativeRealmHomeObservation } from './realm-home-native';

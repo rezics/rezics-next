@@ -189,6 +189,13 @@ take at most 64 distinct vertices each and the map admits at most 1024 vertices 
 a Subject UUID, an authored label or both. Stripping the upload leaves a valid text index.
 [Post map behavior](../../apps/web/src/threads/subject-boards/maps.md)
 
+A [`rezics.atlas`](src/atlas-reference.ts) version `1` block carries an Atlas ID, an optional release
+number, optional view fields and an optional public annotation. The publisher can pin an exact release
+or follow the current one. The sheet key scopes the marker and layer keys. Atlas references declare no
+Post uploads. An occurrence cannot recursively load a referenced Atlas as a drawing.
+[`@rezics/document/atlas`](src/atlas.ts) also exports the publication and private playthrough schemas
+for their respective servers and clients. [Ownership and limits](../../docs/atlas.md)
+
 `fromMarkdown` imports CommonMark through `prosemirror-markdown`, with the
 existing Reddit-style `>!spoiler!<` spelling mapped to a `spoiler` mark and
 `[^label]` references paired with `[^label]:` definitions. Definitions are
