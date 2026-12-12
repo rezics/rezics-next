@@ -2,6 +2,7 @@ import { parseDocument, serializeDocument } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
 import { storySubjects } from '../story-subjects';
 import { storyAccountId } from './identities';
+import { isRecord } from './languages';
 
 export const knowledgeCreateAccount = '0192f3a0-6c1e-7b2a-9d4e-000000000181';
 export const knowledgeCreateSubject = storySubjects[2];
@@ -22,16 +23,6 @@ const notebookPath = '/v1/knowledge/notebooks';
 const documentPath = `${notebookPath}/${notebookId}/documents`;
 const exactHeadPath = `/v1/accounts/${knowledgeCreateAccount}/knowledge/notebooks/${notebookId}/documents/${documentId}`;
 
-type DocumentInput = {
-  title?: unknown;
-  language?: unknown;
-  body?: unknown;
-  references?: unknown;
-  licence?: unknown;
-  subjectIds?: unknown;
-  expectedStructureRevisionId?: unknown;
-  parentPlacementId?: unknown;
-};
 type Fixture = {
   admitted: boolean;
   calls: ('create-notebook' | 'create-document' | 'read-exact-head' | 'read-lifecycle')[];
@@ -71,6 +62,11 @@ function currentWriter(request: Request) {
   );
 }
 
+async function requestBody(request: Request) {
+  const value: unknown = await request.json().catch(() => null);
+  return isRecord(value) ? value : null;
+}
+
 function idempotencyKey(request: Request) {
   const value = request.headers.get('idempotency-key');
   return value && /^"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"$/.test(value) ? value : null;
@@ -88,9 +84,15 @@ export const routes: FakeRoute[] = [
       if (!fixture.admitted) return denied;
 
       const key = idempotencyKey(request);
-      const body: { subjectId?: unknown; title?: unknown } | null = await request.json().catch(() => null);
-      if (active !== fixture) return denied;
-      if (!key || body?.subjectId !== knowledgeCreateSubject.id || typeof body.title !== 'string' || !body.title.trim())
+      const body = await requestBody(request);
+      if (active !== fixture || !currentWriter(request)) return denied;
+      if (
+        !key ||
+        !body ||
+        body.subjectId !== knowledgeCreateSubject.id ||
+        typeof body.title !== 'string' ||
+        !body.title.trim()
+      )
         return invalid;
       if (fixture.notebook && (fixture.notebook.key !== key || fixture.notebook.title !== body.title)) return conflict;
       fixture.notebook = { key, title: body.title };
@@ -108,8 +110,8 @@ export const routes: FakeRoute[] = [
       if (!fixture.admitted) return denied;
 
       const key = idempotencyKey(request);
-      const body: DocumentInput | null = await request.json().catch(() => null);
-      if (active !== fixture) return denied;
+      const body = await requestBody(request);
+      if (active !== fixture || !currentWriter(request)) return denied;
       if (!fixture.notebook) return notFound;
       if (
         !key ||
@@ -165,7 +167,7 @@ export const routes: FakeRoute[] = [
       let binary = '';
       for (const byte of bytes) binary += String.fromCharCode(byte);
       const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-      if (active !== fixture) return denied;
+      if (active !== fixture || !currentWriter(request)) return denied;
       return {
         status: 200,
         headers: privateHeaders,

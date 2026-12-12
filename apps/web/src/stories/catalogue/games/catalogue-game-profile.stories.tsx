@@ -1,8 +1,11 @@
+import { game } from '../../../kernel/fixtures/game-showcase';
+import { subjectHref } from '../../../subject/subject-href';
 import { chooseSelectValue } from '../../select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useMemo, useState } from 'react';
 import { pickText } from '@rezics/composition';
+import { SpecialistVisit } from '../../../features/catalogue/specialist-profile';
 import { GameProfile } from '../../../features/catalogue/game-profile-view';
 import {
   gameId,
@@ -15,7 +18,7 @@ import {
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime';
 import { AppShell } from '../../../shell/shell';
-import { PatternStory } from '../../page';
+import { PageStory, PatternStory } from '../../page';
 import definitions from '../../../kernel/recorded/definitions-release.json';
 
 function GameStory({
@@ -62,18 +65,20 @@ function GameStory({
       visitor={signedOut ? 'Signed Out' : 'Signed In'}
     >
       <AppShell>
-        <GameProfile
-          {...(correction ? { id: gameId } : {})}
-          locale={locale}
-          session={signedOut ? 'signed-out' : 'signed-in'}
-          transport={fixture.transport}
-          onNavigate={setHref}
-          search={async () => [
-            { id: gameCreatorId, title: 'Example writer', types: ['schema:Person'], typeLabel: '', cover: null },
-            { id: gamePlatformId, title: 'Example platform', types: ['skos:Concept'], typeLabel: '', cover: null },
-            { id: gameWorkId, title: 'The Lantern Work', types: ['schema:VideoGame'], typeLabel: '', cover: null },
-          ]}
-        />
+        <SpecialistVisit>
+          <GameProfile
+            {...(correction ? { id: gameId } : {})}
+            locale={locale}
+            session={signedOut ? 'signed-out' : 'signed-in'}
+            transport={fixture.transport}
+            onNavigate={setHref}
+            search={async () => [
+              { id: gameCreatorId, title: 'Example writer', types: ['schema:Person'], typeLabel: '', cover: null },
+              { id: gamePlatformId, title: 'Example platform', types: ['skos:Concept'], typeLabel: '', cover: null },
+              { id: gameWorkId, title: 'The Lantern Work', types: ['schema:VideoGame'], typeLabel: '', cover: null },
+            ]}
+          />
+        </SpecialistVisit>
         {href && <a href={href}>{m.candidate_view_public()}</a>}
       </AppShell>
     </PatternStory>
@@ -112,6 +117,20 @@ export const Ready: Story = {};
 export const Loading: Story = { args: { scenario: 'loading' } };
 export const Empty: Story = { args: { scenario: 'empty' } };
 export const SignedOut: Story = { args: { signedOut: true } };
+export const PublicGameRoute: Story = {
+  globals: { locale: 'en' },
+  render: () => <PageStory visitor="Signed Out" path={`${subjectHref(game, getLocale()).href}/game`} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const heading = await canvas.findByRole('heading', { name: game.label, level: 2 });
+    await expect(heading).toBeVisible();
+    const link = await within(heading.closest('article')!).findByRole('link', { name: m.account_sign_in() });
+    await expect(new URL(link.getAttribute('href')!, 'https://example.test').searchParams.get('return_to')).toContain(
+      `${subjectHref(game, getLocale()).href}/game`,
+    );
+    await expect(canvasElement.querySelector('[data-slot="specialist-task"]')).toBeNull();
+  },
+};
 export const Correction: Story = { args: { correction: true } };
 export const VisualNovel: Story = { args: { correction: true, type: 'wd:Q689445' } };
 export const SoftwareRelease: Story = { args: { correction: true, type: 'wd:Q20631656' } };
@@ -210,7 +229,7 @@ export const Proposed: Story = {
     if (!navigation) throw new Error('Game profile navigation is missing.');
     await contained(navigation);
     const publicProfile = within(navigation).getByRole('link', { name: m.candidate_view_public() });
-    const reload = within(navigation).getByRole('button', { name: m.correction_reload() });
+    const reload = within(navigation).getByRole('button', { name: m.game_profile_refresh() });
     await target(publicProfile);
     await target(reload);
     const factsSummary = article.querySelector<HTMLElement>('details > summary');

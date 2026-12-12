@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import { parseGeoSearchCriteria } from '@rezics/geo-contract';
 import { parseFilter } from '@rezics/filter';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -88,8 +89,18 @@ export async function loadSavedFilterReview(
     )
       return { state: 'denied' };
 
-    const rule = ruleResponse.data.rule;
-    const savedRule: SavedRule = { ...rule, filter: parseFilter(rule.filter) };
+    const { filter, geo, ...rule } = ruleResponse.data.rule;
+    const savedRule: SavedRule = {
+      ...rule,
+      ...(filter === undefined ? {} : { filter: parseFilter(filter) }),
+      ...(geo === undefined ? {} : { geo: parseGeoSearchCriteria(geo) }),
+    };
+    if (
+      (!savedRule.filter && !savedRule.geo) ||
+      (savedRule.geo && savedRule.source?.kind !== 'catalogue') ||
+      (savedRule.sort === 'distance' && savedRule.geo?.window.kind !== 'radius')
+    )
+      return { state: 'unavailable' };
     let current: ReviewRelease;
     try {
       const active = await client.definitions.active.get({ headers: { authorization } });

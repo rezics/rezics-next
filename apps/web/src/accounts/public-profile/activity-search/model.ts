@@ -45,14 +45,20 @@ export function profileActivityHref(
   hash: string,
   selection?: ProfileActivitySelection,
 ) {
-  const params = new URLSearchParams(search);
-  for (const name of fields) params.delete(name);
-  // The ordinary contribution cursor belongs to a different population.
-  params.delete('cursor');
+  // Replace only this search and the ordinary window cursor. Other query bytes belong to the caller.
+  const raw = search.replace(/^\?/, '');
+  const retained = raw
+    ? raw.split('&').filter((part) => {
+        const entry = new URLSearchParams(part);
+        return !entry.has('cursor') && !fields.some((field) => entry.has(field));
+      })
+    : [];
+  const params = new URLSearchParams();
   if (selection?.text) params.set('q', selection.text);
   if (selection?.view === 'comments') params.set('activity', 'comments');
   if (selection?.cursor) params.set('searchCursor', selection.cursor);
-  return keepSearch(pathname, params.toString(), hash);
+  if (params.size) retained.push(params.toString());
+  return keepSearch(pathname, retained.join('&'), hash);
 }
 
 export function profileActivityDestination(hit: ProfileContributionSearchHit, locale: string): string {

@@ -1,3 +1,5 @@
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { RelationDraftNavigation } from '../relation-draft-navigation';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { catalogueEditor, useEditorLifetime } from '../editor-lifetime';
 import { cn } from '@rezics/ui/utils';
@@ -31,7 +33,7 @@ import {
 } from './reading';
 
 const actionClass =
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
+  'h-auto min-h-11 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
 
 export type CharacterRelationshipsTransport = {
   read: (stream?: string, cursor?: string, session?: string) => Promise<CharacterRelationshipsRead>;
@@ -151,6 +153,7 @@ function CharacterRelationshipsLive({
   const error = failure ?? (!page && query.data && !query.data.ok ? query.data : undefined);
   const concealed = !!error || (!page && query.isError);
   const stream = read?.stream;
+  useLoadingFeedback(busy);
   const sliceRevision = useRef(0);
   const slice = useCatalogueLifetime(
     associationReadingKey(
@@ -159,11 +162,15 @@ function CharacterRelationshipsLive({
     ),
     lifetime,
   );
-  const currentRead = isCurrentCharacterRelationshipsRead(query.data, query, {
-    id,
-    stream: stream?.key,
-    cursor: cursor.current,
-  });
+  const currentRead = isCurrentCharacterRelationshipsRead(
+    read,
+    { isSuccess: !!page || query.isSuccess, isFetching: busy || query.isFetching },
+    {
+      id,
+      stream: stream?.key,
+      cursor: cursor.current,
+    },
+  );
   useLayoutEffect(() => {
     if (!selectedWork || !read) return;
     if (read.rows.some((row) => row.holder === selectedWork)) return;
@@ -349,15 +356,16 @@ function CharacterRelationshipsLive({
       className="mx-auto w-full min-w-0 max-w-4xl space-y-6 [overflow-wrap:anywhere]"
       aria-busy={busy || query.isPending}
     >
-      <ViewHeading label={m.character_relationships_title({}, o)} headingClassName="font-sans" />
-      <p className="max-w-prose text-muted-foreground">{m.character_relationships_intro({}, o)}</p>
+      <ViewHeading label={m.character_relationships_title({}, o)} />
+
       {query.isPending && <p role="status">{m.candidate_loading({}, o)}</p>}
       {concealed && (
         <p ref={readFailure} role="alert" tabIndex={-1}>
           {failed}
         </p>
       )}
-      <div hidden={concealed} className="space-y-6">
+      <div hidden={concealed} className="min-w-0 space-y-5">
+        <RelationDraftNavigation drafts={drafts} prefix={streamId} locale={locale} />
         {read && (
           <>
             <CharacterRelationshipsGroups
@@ -410,7 +418,14 @@ function CharacterRelationshipsLive({
           </>
         )}
         {drafts.map((draft) => (
-          <section key={draft.instance} className="space-y-3 border-t border-border pt-6">
+          <section
+            key={draft.instance}
+            id={`${streamId}-draft-${draft.instance}`}
+            tabIndex={-1}
+            aria-label={m.rw_relations_draft({ number: String(draft.instance) }, o)}
+            className="scroll-mt-24 space-y-3 border-t border-border pt-6 focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <p className="text-sm font-semibold">{m.rw_relations_draft({ number: String(draft.instance) }, o)}</p>
             <details className="text-sm">
               <NativeDisclosureSummary className="cursor-pointer font-medium [overflow-wrap:anywhere]">
                 {m.catalogue_technical_details({}, o)}

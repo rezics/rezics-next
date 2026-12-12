@@ -1,0 +1,162 @@
+# Online package distribution
+
+REZICS owns curated package identity, releases and compatibility. The Kernel exposes published lists and exact
+release reads. GitHub Releases and other configured HTTPS origins can own artifact bytes. The client selects
+an exact release, checks compatibility and the digest, and updates the selected instance using staging and
+recovery. A withdrawn release disappears from new online installs. Existing local files remain under the
+player's control. The first Launcher add-on format is a declarative Overlay panel. Fabric, Forge and NeoForge
+instances can browse and install exact versions from Modrinth and import local JARs with compatible metadata.
+The curated REZICS Minecraft releases target Fabric. See the
+[Kernel catalogue contract](../../services/kernel/src/launcher/README.md) for publication and withdrawal.
+The [GitHub extension installer](github-releases.md) works independently of this catalogue.
+See the [capability inventory](workbench.md#capabilities-and-gaps) for remaining work.
+
+The Launcher renderer ties each catalogue result and continuation to the requested selection and cursor.
+Changing either starts a fresh read. Retrying the same read can retain the last result for those operands.
+
+## Open-source games
+
+A curator can publish an exact native-game release with a declared source licence, a public GitHub repository,
+a full commit ID, and one to four executable builds. The catalogue retains the source declaration and SHA-256
+for each build with the immutable release. The review links to the exact source commit and displays the publisher,
+version, licence and selected build digest. The catalogue verifies curator authority and the Launcher verifies
+the delivered bytes against that record. Source-to-binary build attestations are a separate qualification.
+[Artifact attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
+The optional visible Subject link uses the current catalogue identity seam. Install rights and any tradable
+items have independent admission in their owning modules.
+
+Library → Open-source games and the Launcher Host list exact versions and their platform and architecture pairs.
+Select an exact release and confirm the build matching the current Linux or Windows x64 or arm64 host. This
+lane accepts a standalone executable shipped ready to run. A game uses its instance game folder as its working
+directory and its `saves` subfolder for Launcher-managed saves. Review performs no artifact download.
+Confirming reads the exact release again and rejects changes to the review. Launcher verifies size and SHA-256
+in staging and publishes the executable, private recovery copy and instance record together. Replaying the same
+install returns the existing instance. Another release is a separate explicit install. The profile retains one
+private verified copy per installed release. Where the filesystem supports copy-on-write, Launcher can share
+storage blocks with the executable. Launch reads one executable to verify the pinned digest.
+
+Play checks the pinned executable before starting a process. A missing or damaged executable leads from Logs
+to Repair game. Repair verifies the local recovery copy before replacing the executable, so it works offline
+and after the release is withdrawn. If the copy is unusable, Launcher can fetch the exact still-published build
+with the same pinned size and SHA-256. The instance ID, save history, current saves and independent files
+remain available. The previous failure remains in Logs. The Host exposes the same review, install, report and
+repair commands.
+
+#### Web release handoff
+
+On the existing exact Web release page, a signed-in account with the explicit Global Context grant
+`gate:launcher_release_handoff` can prepare a Launcher link and then choose **Open in Launcher**. The browser
+passes the exact Subject, package and release IDs to the installed app. A short-lived Kernel ticket binds
+that address to its version and published build identities. The release page keeps its platform-specific
+HTTPS downloads, byte sizes and SHA-256 digests available. Preparing the link requires no purchase.
+
+The Windows installer registers `rezics-install` for system activation. A cold or warm activation opens the
+existing installation Review for the exact compatible build. Launcher checks the ticket and live release
+again at confirmation before transferring bytes. An expired or mismatched link, a withdrawn release awaiting
+installation or an unsupported platform and architecture stops that handoff. After confirmation, Launcher
+opens that installation's existing release receipt. A valid matching link can reopen the same receipt,
+including after withdrawal. The installed game's receipt remains reachable from its local catalogue panel.
+
+## Mods and Overlay panels
+
+Modrinth mod and pack operations share the profile host's request state. After a Modrinth `429`, the host
+uses `Retry-After` or the API reset header and reports when to retry. An interval of ten seconds applies when
+neither header supplies a valid interval. An early retry returns the remaining delay locally. Catalogue and CDN
+requests keep independent intervals. Service outages, missing releases and local verification failures have
+distinct messages. Users retry the operation explicitly, and a failed request leaves the installed state in place.
+[Modrinth rate limits](https://docs.modrinth.com/api/#ratelimits) ·
+[Modrinth App response handling](https://github.com/modrinth/code/blob/0444aa6d1f98d017b8bd608c06796f973093c805/packages/app-lib/src/util/fetch.rs#L265-L289)
+
+The desktop and Host CLI browse the same categories and exact releases. Both review the planned changes
+before applying them. The preview binds dependencies and artifact hashes to the selected instance and
+installed state. Installation resolves the plan again before downloading. The installed list opens the
+available versions for each REZICS package or Modrinth mod, and identifies the current release by its
+provider ID. The review shows when replacing a disabled release will enable the replacement.
+When the catalogue no longer exposes the selected, required or installed REZICS release, the command
+identifies that exact package and release. For a missing requirement, review a release whose required
+versions are published. A catalogue outage is reported separately from an unavailable release.
+The CLI also lists installed
+Overlay panels in order and uses the listed revision to enable, disable or remove the selected release.
+[REZICS package commands](../../apps/launcher/README.md#rezics-packages-and-overlay-extensions-without-a-window)
+
+The Modrinth version picker previews the requested release and required managed changes before it downloads
+any JARs. It shows new installs, version replacements, re-enables and reinstalls. Confirming checks the same
+instance, installed state, exact releases and artifact digests again. A changed plan requires a refreshed
+preview before Launcher stages files.
+When a Modrinth requirement names a project and the plan keeps its already enabled release, Launcher
+checks that JAR and its retained requirements using their recorded fingerprints. Older records without
+a fingerprint get a presence check. The Host checks during review, before downloads and again after
+downloads finish. A missing or damaged dependency directs the player to repair the named mod. A failed
+check keeps the previously installed releases and leaves unrelated mod files outside this check.
+[Modrinth App's installed-project handling](https://github.com/modrinth/code/blob/0444aa6d1f98d017b8bd608c06796f973093c805/packages/modrinth-content-management/src/install/mod.rs#L146-L162)
+
+For reviewed Modrinth and REZICS installations, the desktop shows the current package, its position in the
+review, and received bytes out of the published size. Separate states cover checking release metadata,
+verifying the downloaded file, preparing the change, and publishing it. The desktop can cancel before
+publication. The Host CLI accepts an interrupt at the same boundary. Cancelled work removes its staging
+files and leaves the previous installed release and enablement available. The desktop keeps the review open for
+another confirmation. Once Launcher starts writing the transaction journal, it finishes or recovers that
+transaction. Prism likewise reports transfer progress and retains the old resource until the replacement
+download succeeds.
+[Prism resource download task](https://github.com/PrismLauncher/PrismLauncher/blob/5a52fca7e8e221a678c375775a19d2b311863aa7/launcher/ResourceDownloadTask.cpp#L92-L127)
+For one new Minecraft mod in a reviewed plan, the Host reports available bytes on the target volume
+and the staging floor for the downloaded JAR, the staged successor and the publication copy. The floor
+rounds each copy up to an allocation block. Confirming the same review measures available bytes again
+immediately before transfer. Insufficient space blocks the download, and players can refresh the measurement
+after freeing space. The transaction publishes by same-volume rename. When the filesystem cannot report
+free space, the review shows that state and the usual filesystem checks apply at install time.
+
+The Host CLI can browse those releases, review and apply the same install and state plans, or import,
+repair and remove managed mods. A command that changes mods refreshes the open desktop Mods panel
+for the affected instance. [Minecraft mod commands](../../apps/launcher/README.md#minecraft-mods-without-a-window)
+
+The Mods panel shows missing, damaged and unavailable files managed by Launcher. Before starting a modded
+instance, Launcher checks enabled managed JARs and links a detected problem to Mods in the launch report.
+Enabling a managed mod can enable its installed requirements. Disabling a managed mod can also disable the
+enabled mods that depend on it. When several mods need to change, the Mods panel lists their names and versions
+for confirmation. The Launcher host binds the review to the instance, requested state and installed records.
+If these change, review the new plan. Enabling checks the required installed releases and files, and applying
+the plan puts the related state changes in one package transaction.
+Repair downloads the installed release again or asks the player for the original local JAR. The operation
+checks the expected bytes and mod IDs, keeps the selected release, and preserves dependency rules and
+enabled state. Older records without digests get an existence check until repair or reinstall records one.
+An interrupted mod change rolls back only files that match its staged copies and protects unrelated files.
+
+The Mods folder view inspects top-level JARs for the selected loader. It identifies files using the Launcher
+and Modrinth pack ledgers and shows manual files alongside pack files. It marks disabled files, skips reading
+linked archives, and lists exact file names for repeated mod IDs from active archives. These results help the
+player investigate loader failures. If the loader logs a duplicate-mod error, Logs opens the Mods panel.
+Players can disable a manual JAR directly from the duplicate warning and re-enable it from the file list.
+The Host checks the scanned file revision and uses the `.jar.disabled` name while the game is closed.
+Both names of a Launcher or pack JAR remain under their package owner. The destination must be free or
+refer to the same file after an interrupted change. The operation uses an exclusive hard link and then
+removes the old name, preserving the JAR bytes. A rescan allows retry after interruption. Players can
+open the Mods folder in their file manager, including on filesystems without hard-link support.
+The CLI can scan and change manual files through the same Host.
+
+An Overlay panel artifact is a UTF-8 JSON document of at most 16 KiB. Its title and text appear in the bundled
+panel component. An optional destination is one of `info`, `guide` or `community`. New installations retain
+both the published artifact digest and a digest of the saved panel content. Extensions distinguishes a missing
+or damaged panel from one outside the display limit. Panels installed before the digest was introduced still
+undergo shape validation. Repair fetches the exact installed release, checks its published size and digest,
+and preserves its local enablement and position. A withdrawn release, changed digest, or stale repair request
+leaves the installed record in place.
+Overlay displays the first eight usable enabled panels in Extensions order. Players can move a panel up or
+down. The Host CLI can submit the entire desired order. Both operations check the reviewed membership and
+order before saving, and preserve enabled states and exact releases. Reordering, disabling and repairing
+panels refresh the current session. Moving views within the same container is also supported by VS Code.
+[VS Code view placement source](https://github.com/microsoft/vscode/blob/60385084191c4017b47890036eabef4a92e1b570/src/vs/workbench/browser/parts/views/viewPaneContainer.ts#L1010-L1043)
+Game startup reads the committed extension ledger while downloads run. Each successful edit publishes its
+committed panels to the current session. An edit that completes during the startup read takes precedence in the
+first snapshot. The game and built-in Overlay controls remain available if the extension ledger cannot be read.
+While a snapshot write is pending, Launcher combines subsequent updates and sends the latest state when the
+write completes. A pending update stays scoped to the sidecar and its game session.
+
+```json
+{
+  "schemaVersion": 1,
+  "title": "Guides",
+  "text": "Find guides for the active game.",
+  "destination": "guide"
+}
+```

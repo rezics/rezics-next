@@ -1,6 +1,11 @@
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { ShellPathLink } from '../../shell/path-link';
+import { ArchiveIntake } from '../private-export/archive-intake';
+import { UPLOAD_BYTES } from './native';
 import { ImportFileField } from '../../features/import-review/file-field';
 import { useArchiveRouteLifetime } from '../recovery-lifetime';
-import { useEffect, useReducer, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
@@ -18,7 +23,7 @@ import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 
 export { Pager };
-export const action = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+export const action = 'h-auto min-h-10 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]';
 type Journey = ProgressRecoveryJourney<ProgressChoices>;
 type View = Snapshot<ProgressChoices>;
 
@@ -80,8 +85,17 @@ export function ArchiveProgressRecoveryPage() {
 export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; snap: View; owner: string | null }) {
   if (owner) bindArchiveCustodyOwner(owner);
   const completed = owner ? completedArchiveFor(owner) : null;
+  const planFocus = useRef<HTMLDivElement>(null);
+  const opening = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    const trigger = opening.current;
+    if (!trigger || !snap.selected) return;
+    opening.current = null;
+    if (document.activeElement === trigger || document.activeElement === document.body) planFocus.current?.focus();
+  }, [snap.selected]);
   const [consent, setConsent] = useState('');
   const locked = snap.busy || snap.pending;
+  useLoadingFeedback(snap.busy);
   useEffect(() => {
     if (!snap.upload || snap.notice === 'expired') return;
     const timer = setTimeout(() => journey.expire(), Math.max(0, Date.parse(snap.upload.expiresAt) - Date.now()));
@@ -100,7 +114,7 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
   };
   const retryable = snap.pending || snap.notice === 'uncertain' || snap.notice === 'recoverable';
   const intake = !snap.upload ? (
-    <section className="min-w-0 space-y-4" aria-label={m.library_archive_progress_file()}>
+    <section className="min-w-0 max-w-3xl space-y-4" aria-label={m.library_archive_progress_file()}>
       {snap.refusal ? <EvidenceDetails value={{ status: snap.refusal }} /> : null}
       {retryable ? (
         <Button variant="outline" className={action} disabled={snap.busy} onClick={() => void journey.retry()}>
@@ -108,31 +122,31 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
         </Button>
       ) : null}
       <div className="space-y-3">
-        <ImportFileField
-          label={m.library_archive_progress_file()}
-          accept="application/json,.json"
+        <ArchiveIntake
+          source={snap.hasOriginalArchive ? 'original' : completed ? 'completed' : null}
           disabled={locked}
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = '';
-            if (file) void journey.upload(file);
+          tooLarge={!snap.hasOriginalArchive && !!completed && completed.bytes.byteLength > UPLOAD_BYTES}
+          onReuse={() => {
+            if (snap.hasOriginalArchive) void journey.adoptOriginal();
+            else if (completed && completed.bytes.byteLength <= UPLOAD_BYTES)
+              void journey.upload(archiveFileFromCustody(completed));
           }}
-        />
-        {snap.hasOriginalArchive ? (
-          <Button variant="outline" className={action} disabled={locked} onClick={() => void journey.adoptOriginal()}>
-            {m.library_archive_recovery_restart_original()}
-          </Button>
-        ) : completed ? (
-          <Button
-            variant="outline"
-            className={action}
+        >
+          <ImportFileField
+            label={m.library_archive_progress_file()}
+            guidance={m.rw_portability_file_limit({ limit: UPLOAD_BYTES / 1024 / 1024 })}
+            {...(snap.notice === 'oversize' || snap.notice === 'file-read-failed'
+              ? { error: notices[snap.notice]() }
+              : {})}
+            accept="application/json,.json"
             disabled={locked}
-            onClick={() => void journey.upload(archiveFileFromCustody(completed))}
-          >
-            {m.library_archive_use_completed_export()}
-          </Button>
-        ) : null}
-        {completed || snap.hasOriginalArchive ? <p>{m.library_archive_completed_export_help()}</p> : null}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = '';
+              if (file) void journey.upload(file);
+            }}
+          />
+        </ArchiveIntake>
         {snap.cancelled || snap.notice === 'removed' ? (
           <Button variant="outline" className={action} disabled={locked} onClick={() => journey.restart()}>
             {m.library_archive_progress_restart()}
@@ -143,21 +157,26 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
   ) : null;
   const sourceContext = snap.upload ? (
     <section className="min-w-0 space-y-3" aria-label={m.library_archive_recovery_coverage_title()}>
-      <h2 className="text-xl font-semibold">{m.library_archive_recovery_coverage_title()}</h2>
-      <p>{m.library_archive_progress_expiry({ at: snap.upload.expiresAt })}</p>
-      <p>{m.library_archive_progress_holdings()}</p>
-      {snap.holdings ? (
-        <>
-          <p>{m.library_archive_recovery_manifest_rows({ rows: snap.holdings.manifest.rows })}</p>
-          <EvidenceDetails value={snap.holdings} />
-          <Pager
-            next={snap.holdings.next}
-            disabled={locked}
-            onFirst={() => void journey.page('holdings')}
-            onNext={(after) => void journey.page('holdings', after)}
-          />
-        </>
-      ) : null}
+      <p className="text-sm text-muted-foreground">
+        {m.library_archive_progress_expiry({ at: snap.upload.expiresAt })}
+      </p>
+      <NativeDisclosure label={m.library_archive_recovery_coverage_title()}>
+        <div className="space-y-3">
+          <p>{m.library_archive_progress_holdings()}</p>
+          {snap.holdings ? (
+            <>
+              <p>{m.library_archive_recovery_manifest_rows({ rows: snap.holdings.manifest.rows })}</p>
+              <EvidenceDetails value={snap.holdings} />
+              <Pager
+                next={snap.holdings.next}
+                disabled={locked}
+                onFirst={() => void journey.page('holdings')}
+                onNext={(after) => void journey.page('holdings', after)}
+              />
+            </>
+          ) : null}
+        </div>
+      </NativeDisclosure>
     </section>
   ) : null;
   const occurrenceBrowser = snap.upload ? (
@@ -193,7 +212,8 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
                     className={action}
                     disabled={locked || snap.cancelled}
                     aria-pressed={snap.selected?.session_id === evidence.session_id}
-                    onClick={() => {
+                    onClick={(event) => {
+                      opening.current = event.currentTarget;
                       setConsent('');
                       void journey.select(evidence);
                     }}
@@ -216,14 +236,20 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
   ) : null;
   const plan =
     snap.selected && !snap.cancelled ? (
-      <div className="min-w-0 space-y-4">
+      <div
+        ref={planFocus}
+        tabIndex={-1}
+        role="region"
+        aria-label={m.library_archive_progress_mapping()}
+        className="min-w-0 scroll-mt-24 space-y-4 focus-visible:outline-2 focus-visible:outline-ring"
+      >
         <MappingPanel key={snap.selected.session_id} journey={journey} snap={snap} />
         {snap.review ? <RecoveryReview review={snap.review} operands={snap.operands!} /> : null}
       </div>
     ) : null;
   const applyAction =
     snap.review?.applicable && !snap.application && !snap.cancelled ? (
-      <div className="space-y-3 rounded-lg border p-4">
+      <div className="space-y-3 border-t pt-4">
         <label className="flex items-center gap-3">
           <NativeCheckbox
             checked={consent === snap.review.reviewId}
@@ -233,7 +259,6 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
           {m.library_archive_progress_consent()}
         </label>
         <Button
-          variant="outline"
           className={action}
           disabled={locked || consent !== snap.review.reviewId}
           onClick={() => {
@@ -247,7 +272,7 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
     ) : null;
   const operation =
     snap.upload && (snap.refusal || retryable || applyAction || snap.application || snap.result) ? (
-      <section className="min-w-0 space-y-4" aria-label={m.library_archive_progress_result()}>
+      <div className="min-w-0 space-y-4">
         {snap.refusal ? <EvidenceDetails value={{ status: snap.refusal }} /> : null}
         {retryable ? (
           <Button variant="outline" className={action} disabled={snap.busy} onClick={() => void journey.retry()}>
@@ -261,7 +286,7 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
             {m.library_archive_progress_readback()}
           </Button>
         ) : null}
-      </section>
+      </div>
     ) : null;
   const restoredSession = snap.result?.progressSession?.id ? (
     <section className="min-w-0" aria-label={m.library_archive_progress_open_session()}>
@@ -297,10 +322,11 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
   return (
     <div className="h-auto mx-auto w-full max-w-7xl space-y-6 px-4 py-6 [overflow-wrap:anywhere]">
       <PageHeading>{m.library_archive_progress_title()}</PageHeading>
-      <p>{m.library_archive_progress_intro()}</p>
-      <ArchiveRecoveryDestinations current="progress" />
+      {!snap.upload ? <p className="max-w-prose">{m.library_archive_progress_intro()}</p> : null}
       <p role="status" aria-live="polite">
-        {notices[snap.notice]()}
+        {snap.notice === 'oversize' || snap.notice === 'file-read-failed' || (snap.notice === 'ready' && !snap.upload)
+          ? null
+          : notices[snap.notice]()}
       </p>
       {intake}
       {snap.upload ? (
@@ -313,6 +339,14 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
           archiveActions={archiveActions}
         />
       ) : null}
+      <ArchiveRecoveryDestinations current="progress" />
+      <ShellPathLink
+        path="/library"
+        href={localizeHref('/library')}
+        className={buttonVariants({ variant: 'link', className: action })}
+      >
+        {m.library_archive_return()}
+      </ShellPathLink>
       <ArchiveRecoveryDeparture
         active={!!snap.upload || snap.pending}
         locked={snap.pending}

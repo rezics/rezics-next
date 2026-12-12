@@ -21,7 +21,26 @@ export const Selection: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(fixedText);
+    await expect(canvas.getByRole('link', { name: m.creator_editions_heading() })).toHaveAttribute(
+      'href',
+      localizeHref('/editions'),
+    );
     await selectSharedOption(canvas.getByRole('combobox', { name: m.edition_publication_subject() }), '夜の航路');
+    const change = canvas.getByText(m.rw_editions_change_revision());
+    await userEvent.click(change);
+    const link = canvas.getByRole('textbox', { name: m.edition_publication_source_link() });
+    await userEvent.type(link, 'https://outside.example/revision');
+    await userEvent.click(canvas.getByRole('button', { name: m.edition_publication_load() }));
+    await expect(link).toHaveAttribute('aria-invalid', 'true');
+    await expect(canvas.getByRole('button', { name: m.edition_publication_create() })).toBeDisabled();
+    await expect(canvas.getByText(fixedText)).toBeVisible();
+    await userEvent.clear(link);
+    await userEvent.click(change);
+    const jump = canvas.queryByRole('button', { name: m.rw_editions_go_to_actions() });
+    if (jump) {
+      await userEvent.click(jump);
+      await expect(canvas.getByRole('group', { name: m.edition_publication_heading() })).toHaveFocus();
+    }
     await userEvent.click(canvas.getByRole('button', { name: m.edition_publication_create() }));
     await canvas.findByRole('heading', { name: m.edition_publication_draft_heading() });
     await expect(canvas.queryByRole('link', { name: m.edition_publication_open() })).toBeNull();

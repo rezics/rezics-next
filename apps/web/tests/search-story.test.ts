@@ -2,16 +2,15 @@ import { afterAll, expect, test } from 'bun:test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { basename, join, resolve } from 'node:path';
-import { facetProperties, type FilterRelease } from '@rezics/filter';
-import { bundledRelease } from '@rezics/definitions/bundled';
+import { join, resolve } from 'node:path';
+import generalSearch from '../src/kernel/recorded/search.json';
+import typedSearch from '../src/kernel/recorded/search-typed.json';
 import { chromium, type Browser, type Page } from 'playwright';
 import { cleanupAll, ownNodeProcess, type ProcessCustody } from './support/server-custody.ts';
 
 const app = join(import.meta.dir, '..');
 const root = resolve(app, '../..');
 const ui = join(root, 'packages/ui');
-const recorded = join(app, 'src/kernel/recorded');
 const timeout = 900_000;
 const executable = (name: string) =>
   [app, ui].map((directory) => join(directory, 'node_modules/.bin', name)).find(existsSync)!;
@@ -19,10 +18,6 @@ let child: ChildProcess | undefined;
 let storybookCustody: ProcessCustody | undefined;
 let browser: Browser | undefined;
 let serverPromise: Promise<string> | undefined;
-
-type Labels = Record<string, string>;
-type Release = { types: Record<string, { labels: Labels }>; properties: Record<string, { datatype: string }> };
-const release = bundledRelease as unknown as Release;
 
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -63,66 +58,43 @@ afterAll(async () => {
   ]);
 });
 
-async function openStory(file: string, visitor: string, locale: string): Promise<Page> {
+async function openStory(story: string, width: number): Promise<Page> {
   serverPromise ??= storybook();
   const origin = await serverPromise;
-  const index = (await (await fetch(`${origin}/index.json`)).json()) as {
-    entries: Record<string, { id: string; importPath: string; name: string; type: string }>;
-  };
-  const entry = Object.values(index.entries).find(
-    (candidate) =>
-      candidate.type === 'story' &&
-      basename(candidate.importPath) === `${file}.stories.tsx` &&
-      candidate.name === visitor,
-  );
-  if (!entry) throw new Error(`Missing ${file} story for ${visitor}.`);
   browser ??= await chromium.launch();
-  const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' });
+  const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion: 'reduce' });
   const page = await context.newPage();
-  await page.goto(`${origin}/iframe.html?id=${entry.id}&viewMode=story&globals=locale:${locale}`, {
+  await page.goto(`${origin}/iframe.html?id=pages-discovery-search--${story}&viewMode=story&globals=locale:en`, {
     waitUntil: 'networkidle',
   });
   await page.locator('html[data-hydrated]').waitFor();
-  await page.getByRole('main').waitFor();
+  await page.locator('[data-search-overlay-results] [data-search-results]').waitFor();
   return page;
 }
 
-async function subject() {
-  const recording = (await Bun.file(join(recorded, 'subject.json')).json()) as {
-    subject: {
-      type: string;
-      labels: Labels;
-      descriptions: Labels;
-      statements: Record<string, { value: { type: string; content: unknown } }[]>;
-    };
-    related: Record<string, { labels: Labels }>;
-  };
-  return recording;
-}
-
-/** The result row of the recorded subject: the list item that holds its link. */
+// Home remains mounted behind the dialog and may show books with the same title.
 function resultRow(page: Page, label: string) {
   return page
-    .getByRole('main')
+    .locator('[data-search-overlay-results] [data-search-results]')
     .getByRole('listitem')
     .filter({ has: page.getByRole('link', { name: label, exact: true }) });
 }
 
 test(
-  "the search story shows each result's type name and description",
+  'both visitors see the two recorded Books in order with their own Subject destinations',
   async () => {
-    const { subject: recorded } = await subject();
-    const rawTypeName = release.types[recorded.type]?.labels.en;
-    expect(rawTypeName, 'the recorded release names the recorded subject type').toBeTruthy();
-    const typeName = `${rawTypeName![0]!.toLocaleUpperCase('en')}${rawTypeName!.slice(1)}`;
-    expect(recorded.descriptions.en, 'the recorded subject has an English description').toBeTruthy();
-    for (const visitor of ['Signed In', 'Signed Out']) {
-      const page = await openStory('search', visitor, 'en');
+    for (const story of ['signed-out', 'signed-in']) {
+      const page = await openStory(story, 390);
       try {
-        const row = resultRow(page, recorded.labels.en!);
-        await row.waitFor({ timeout: 30_000 });
-        await row.getByText(recorded.descriptions.en!, { exact: true }).waitFor({ timeout: 15_000 });
-        await row.getByText(typeName!, { exact: true }).waitFor({ timeout: 15_000 });
+        const titles = page.locator('[data-search-overlay-results] [data-search-results] a[data-slot="list-row-link"]');
+        await titles.last().waitFor();
+        expect(await titles.allTextContents()).toEqual(generalSearch.subjects.map((book) => book.labels.en));
+        for (const book of generalSearch.subjects) {
+          const row = resultRow(page, book.labels.en);
+          await row.getByText('Book', { exact: true }).waitFor();
+          const title = row.getByRole('link', { name: book.labels.en, exact: true });
+          expect(await title.getAttribute('href')).toStartWith(`/en/subjects/${book.id}/`);
+        }
       } finally {
         await page.context().close();
       }
@@ -132,29 +104,18 @@ test(
 );
 
 test(
-  "the story of a search filtered to one type shows the result's leading facts",
+  'the typed result retains its description, type and leading genre link for both visitors',
   async () => {
-    const { subject: recorded, related } = await subject();
-    const properties = facetProperties(release as unknown as FilterRelease, [recorded.type])
-      .filter((property) =>
-        ['wikibase-item', 'time', 'quantity', 'string'].includes(release.properties[property]!.datatype),
-      )
-      .slice(0, 2);
-    const facts = properties.flatMap((property) =>
-      (recorded.statements[property] ?? []).flatMap(({ value }) => {
-        if (value.type !== 'value') return [];
-        if (typeof value.content === 'string') return [related[value.content]?.labels.en ?? value.content];
-        const time = (value.content as { time?: string } | null)?.time;
-        return time ? [String(Number(time.slice(0, 5)))] : [];
-      }),
-    );
-    expect(facts.length, 'the recorded subject has a value for a leading facet of its type').toBeGreaterThan(0);
-    for (const visitor of ['Signed In', 'Signed Out']) {
-      const page = await openStory('search-typed', visitor, 'en');
+    const book = typedSearch.subjects[0]!;
+    const genre = book.facts['schema:genre'][0]!;
+    for (const story of ['typed', 'member-book-return']) {
+      const page = await openStory(story, 1280);
       try {
-        const row = resultRow(page, recorded.labels.en!);
-        await row.waitFor({ timeout: 30_000 });
-        await row.getByText(facts[0]!, { exact: true }).waitFor({ timeout: 15_000 });
+        const row = resultRow(page, book.labels.en);
+        await row.getByText(book.descriptions.en, { exact: true }).waitFor();
+        await row.getByText('Book', { exact: true }).waitFor();
+        const fact = row.getByRole('link', { name: genre.labels.en, exact: true });
+        expect(await fact.getAttribute('href')).toStartWith(`/en/subjects/${genre.id}/`);
       } finally {
         await page.context().close();
       }

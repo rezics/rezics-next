@@ -1,13 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { ProgressRow } from '@rezics/ui/progress-row';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { PageHeading } from '../shell/page-heading';
+import { LibraryDisclosureSummary } from './disclosure-summary';
+import { diaryReturnContext } from './private-diary/address';
+import { ReportedMonths, monthLink } from './reported-months';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { ReportedYearSummary } from './private-diary/native';
 import type { NativeYearlyGoal } from './yearly-goal-native';
 
-const control = buttonVariants({ variant: 'outline', className: 'h-auto min-h-7 max-w-full whitespace-normal' });
-const actionClass = 'h-auto min-h-7 max-w-full whitespace-normal';
+const control = buttonVariants({
+  variant: 'link',
+  className: 'h-auto min-h-11 px-0 max-w-full whitespace-normal text-start wrap-anywhere',
+});
+const actionClass = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
 const focusIndicator = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const useFocusEffect = typeof document === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -70,12 +79,6 @@ async function readCurrent(api: YearlyGoalPageApi, year: number): Promise<Yearly
   } catch {
     return { state: 'unavailable' };
   }
-}
-
-function monthName(month: number): string {
-  return new Intl.DateTimeFormat(getLocale(), { month: 'long', timeZone: 'UTC' }).format(
-    new Date(Date.UTC(2000, month - 1, 1)),
-  );
 }
 
 function YearlyGoalScreen({
@@ -215,13 +218,15 @@ function YearlyGoalScreen({
   const snapshot = loaded.state === 'ready' ? loaded.value : undefined;
   const busy = operation === 'sending' || operation === 'refreshing';
 
+  useLoadingFeedback(operation === 'refreshing');
+
   async function refreshCurrent(purpose: 'conflict' | 'manual' | 'readback') {
     if (!api || year === undefined || !live() || inFlight.current || unresolved.current) return;
     requestFocus('result');
     inFlight.current = true;
     const current = generation.current;
     setOperation('refreshing');
-    setLoaded({ state: 'loading' });
+    if (purpose !== 'manual') setLoaded({ state: 'loading' });
     const result = await readCurrent(api, year);
     if (generation.current !== current || !live()) return;
     inFlight.current = false;
@@ -351,52 +356,52 @@ function YearlyGoalScreen({
   };
 
   return (
-    <main className="mx-auto w-full min-w-0 max-w-4xl space-y-6 px-4 py-6">
-      <nav aria-label={m.library_nav_sidebar_label()} className="flex flex-wrap gap-3">
+    <main className="@container/goals mx-auto w-full min-w-0 max-w-6xl space-y-5 px-4 py-6 [overflow-wrap:anywhere]">
+      <nav aria-label={m.library_nav_sidebar_label()} className="flex flex-wrap gap-x-5">
         <a href={`/${locale}/library`} className={control}>
           {m.library_nav_tracked_entries()}
         </a>
         {year !== undefined ? (
-          <a href={`/${locale}/library/history?year=${year}`} className={control}>
-            {m.library_diary_nav()}
-          </a>
+          <>
+            <a href={`/${locale}${diaryReturnContext({ year, returnTo })}`} className={control}>
+              {m.library_diary_nav()}
+            </a>
+            <a href={`/${locale}/library/insights?year=${year}`} className={control}>
+              {m.library_insights_title()}
+            </a>
+          </>
         ) : null}
       </nav>
       <header className="space-y-3">
-        <h1 className="text-2xl font-semibold">{m.library_yearly_goal_title()}</h1>
+        <PageHeading>{m.library_yearly_goal_title()}</PageHeading>
         <p className="text-sm text-muted-foreground">{m.library_yearly_goal_metric()}</p>
       </header>
-      <form action={path} method="get" className="flex flex-wrap items-end gap-3">
-        <div className="grid gap-2">
-          <label htmlFor="yearly-goal-year">{m.library_diary_year_select()}</label>
-          <Input
-            key={year ?? 'invalid'}
-            id="yearly-goal-year"
-            name="year"
-            type="number"
-            inputMode="numeric"
-            min="1"
-            max="9999"
-            step="1"
-            required
-            defaultValue={year}
-            aria-invalid={year === undefined || undefined}
-            aria-describedby={year === undefined ? 'yearly-goal-year-error' : undefined}
-            className="w-32"
-          />
-        </div>
-        <Button variant="outline" type="submit" className={actionClass}>
-          {m.library_diary_year_show()}
-        </Button>
-      </form>
-      {year === undefined ? (
-        <p id="yearly-goal-year-error" role="alert">
-          {m.library_yearly_goal_invalid_year()}
-        </p>
-      ) : (
-        <>
+      <div className="flex flex-wrap items-end justify-between gap-x-6">
+        <form action={path} method="get" className="flex flex-wrap items-end gap-3">
+          <div className="grid gap-2">
+            <label htmlFor="yearly-goal-year">{m.library_diary_year_select()}</label>
+            <Input
+              key={year ?? 'invalid'}
+              id="yearly-goal-year"
+              name="year"
+              type="number"
+              inputMode="numeric"
+              min="1"
+              max="9999"
+              step="1"
+              required
+              defaultValue={year}
+              aria-invalid={year === undefined || undefined}
+              aria-describedby={year === undefined ? 'yearly-goal-year-error' : undefined}
+              className="min-h-11 w-28"
+            />
+          </div>
+          <Button variant="outline" type="submit" className={actionClass}>
+            {m.library_diary_year_show()}
+          </Button>
+        </form>
+        {year !== undefined ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-medium">{m.library_diary_year_heading({ year })}</h2>
             <nav aria-label={m.library_diary_period_navigation()} className="flex flex-wrap gap-3">
               {year > 1 ? (
                 <a href={`${path}?year=${year - 1}`} className={control}>
@@ -410,6 +415,14 @@ function YearlyGoalScreen({
               ) : null}
             </nav>
           </div>
+        ) : null}
+      </div>
+      {year === undefined ? (
+        <p id="yearly-goal-year-error" role="alert">
+          {m.library_yearly_goal_invalid_year()}
+        </p>
+      ) : (
+        <>
           {sessionState === 'signed-out' ? (
             <p role="status">{m.library_yearly_goal_signed_out()}</p>
           ) : sessionState === 'unknown' ? (
@@ -422,98 +435,144 @@ function YearlyGoalScreen({
               {m.account_sign_in()}
             </a>
           ) : null}
-          <section aria-labelledby="yearly-goal-target" className="space-y-4 border-t border-border pt-4">
-            <h2 id="yearly-goal-target" className="text-lg font-semibold">
-              {m.library_yearly_goal_target()}
-            </h2>
-            {sessionState === 'signed-in' && loaded.state === 'loading' ? (
-              <p role="status">{m.library_yearly_goal_loading()}</p>
-            ) : null}
-            {sessionState === 'signed-in' && loaded.state === 'denied' ? (
-              <p ref={resultStatusRef} role="status" tabIndex={-1} className={focusIndicator}>
-                {m.ctxw_denied()}
-              </p>
-            ) : null}
-            {sessionState === 'signed-in' && loaded.state === 'retired' ? (
-              <p ref={resultStatusRef} role="status" tabIndex={-1} className={focusIndicator}>
-                {m.library_yearly_goal_signed_out()}
-              </p>
-            ) : null}
-            {sessionState === 'signed-in' && loaded.state === 'unavailable' ? (
-              <>
+          <div className="grid min-w-0 items-start gap-6 border-t pt-5 @min-[52rem]/goals:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+            <section aria-labelledby="yearly-goal-target" className="min-w-0 space-y-4">
+              <h2 id="yearly-goal-target" className="text-lg font-semibold">
+                {m.library_yearly_goal_target()}
+              </h2>
+              {sessionState === 'signed-in' && loaded.state === 'loading' ? (
+                <p role="status">{m.library_yearly_goal_loading()}</p>
+              ) : null}
+              {sessionState === 'signed-in' && loaded.state === 'denied' ? (
                 <p ref={resultStatusRef} role="status" tabIndex={-1} className={focusIndicator}>
-                  {m.library_yearly_goal_unavailable()}
+                  {m.ctxw_denied()}
                 </p>
-                {api && operation === null ? (
-                  <Button
-                    variant="outline"
-                    type="button"
-                    className={actionClass}
-                    disabled={busy}
-                    onClick={() => void refreshCurrent('manual')}
-                  >
-                    {m.library_selection_retry()}
-                  </Button>
-                ) : null}
-              </>
-            ) : null}
-            {snapshot ? (
-              <>
-                {snapshot.target.state === 'unavailable' ? (
-                  <p role="status">{m.library_yearly_goal_target_unavailable()}</p>
-                ) : snapshot.target.state === 'none' ? (
-                  <div>
-                    <p ref={targetResultRef} tabIndex={-1} className={focusIndicator}>
-                      {m.library_yearly_goal_target_none()}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {snapshot.target.revision === null
-                        ? m.library_yearly_goal_never_set()
-                        : m.library_yearly_goal_target_revision({ revision: snapshot.target.revision })}
-                    </p>
-                  </div>
-                ) : (
-                  <div>
-                    <p ref={targetResultRef} tabIndex={-1} className={`text-2xl font-semibold ${focusIndicator}`}>
-                      {snapshot.target.target}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {m.library_yearly_goal_target_revision({ revision: snapshot.target.revision })}
-                    </p>
-                  </div>
-                )}
-                {(snapshot.viewer.actions.editTarget.allowed || snapshot.viewer.actions.clearTarget.allowed) &&
-                snapshot.target.state !== 'unavailable' ? (
-                  mode === 'edit' && snapshot.viewer.actions.editTarget.allowed ? (
-                    <form className="grid max-w-sm gap-3" onSubmit={submitTarget}>
-                      <label htmlFor="yearly-goal-target-value">{m.library_yearly_goal_target()}</label>
-                      <Input
-                        ref={editInputRef}
-                        id="yearly-goal-target-value"
-                        type="text"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
-                        minLength={1}
-                        maxLength={4}
-                        value={draft}
-                        onChange={(event) => {
-                          setDraft(event.currentTarget.value);
-                          if (invalidTarget) setInvalidTarget(false);
-                        }}
-                        aria-invalid={invalidTarget || undefined}
-                        aria-describedby={invalidTarget ? 'yearly-goal-target-error' : undefined}
-                      />
-                      {invalidTarget ? (
-                        <p id="yearly-goal-target-error" role="alert">
-                          {m.library_yearly_goal_invalid_target()}
-                        </p>
+              ) : null}
+              {sessionState === 'signed-in' && loaded.state === 'retired' ? (
+                <p ref={resultStatusRef} role="status" tabIndex={-1} className={focusIndicator}>
+                  {m.library_yearly_goal_signed_out()}
+                </p>
+              ) : null}
+              {sessionState === 'signed-in' && loaded.state === 'unavailable' ? (
+                <>
+                  <p ref={resultStatusRef} role="status" tabIndex={-1} className={focusIndicator}>
+                    {m.library_yearly_goal_unavailable()}
+                  </p>
+                  {api && operation === null ? (
+                    <Button
+                      variant="outline"
+                      type="button"
+                      className={actionClass}
+                      disabled={busy}
+                      onClick={() => void refreshCurrent('manual')}
+                    >
+                      {m.library_selection_retry()}
+                    </Button>
+                  ) : null}
+                </>
+              ) : null}
+              {snapshot ? (
+                <>
+                  {snapshot.target.state === 'unavailable' ? (
+                    <p role="status">{m.library_yearly_goal_target_unavailable()}</p>
+                  ) : snapshot.target.state === 'none' ? (
+                    <div>
+                      <p ref={targetResultRef} tabIndex={-1} className={focusIndicator}>
+                        {m.library_yearly_goal_target_none()}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {snapshot.target.revision === null
+                          ? m.library_yearly_goal_never_set()
+                          : m.library_yearly_goal_target_revision({ revision: snapshot.target.revision })}
+                      </p>
+                    </div>
+                  ) : (
+                    <div>
+                      <p
+                        ref={targetResultRef}
+                        tabIndex={-1}
+                        className={`text-4xl font-semibold tabular-nums tracking-tight ${focusIndicator}`}
+                      >
+                        {snapshot.target.target}
+                      </p>
+                      {snapshot.progress.state === 'available' ? (
+                        <div className="my-3 text-sm font-medium">
+                          <ProgressRow
+                            value={Math.min(
+                              1,
+                              Number(snapshot.progress.summary.completedOccurrences) / snapshot.target.target,
+                            )}
+                            label={m.rw_progress_goal_tally({
+                              completed: snapshot.progress.summary.completedOccurrences,
+                              target: snapshot.target.target,
+                            })}
+                          />
+                        </div>
                       ) : null}
-                      {operation === 'stale' ? <p role="alert">{m.library_yearly_goal_stale()}</p> : null}
-                      {operation === 'review' ? <p role="status">{m.library_yearly_goal_review()}</p> : null}
-                      <div className="flex flex-wrap gap-3">
-                        <Button variant="outline" type="submit" className={actionClass} disabled={busy}>
-                          {m.library_yearly_goal_save()}
-                        </Button>
+                      <p className="text-sm text-muted-foreground">
+                        {m.library_yearly_goal_target_revision({ revision: snapshot.target.revision })}
+                      </p>
+                    </div>
+                  )}
+                  {(snapshot.viewer.actions.editTarget.allowed || snapshot.viewer.actions.clearTarget.allowed) &&
+                  snapshot.target.state !== 'unavailable' ? (
+                    mode === 'edit' && snapshot.viewer.actions.editTarget.allowed ? (
+                      <form className="grid max-w-sm gap-3" onSubmit={submitTarget}>
+                        <label htmlFor="yearly-goal-target-value">{m.library_yearly_goal_target()}</label>
+                        <Input
+                          ref={editInputRef}
+                          id="yearly-goal-target-value"
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          minLength={1}
+                          maxLength={4}
+                          value={draft}
+                          onChange={(event) => {
+                            setDraft(event.currentTarget.value);
+                            if (invalidTarget) setInvalidTarget(false);
+                          }}
+                          aria-invalid={invalidTarget || undefined}
+                          aria-describedby={invalidTarget ? 'yearly-goal-target-error' : undefined}
+                        />
+                        {invalidTarget ? (
+                          <p id="yearly-goal-target-error" role="alert">
+                            {m.library_yearly_goal_invalid_target()}
+                          </p>
+                        ) : null}
+                        {operation === 'stale' ? <p role="alert">{m.library_yearly_goal_stale()}</p> : null}
+                        {operation === 'review' ? <p role="status">{m.library_yearly_goal_review()}</p> : null}
+                        <div className="flex flex-wrap gap-3">
+                          <Button type="submit" className={actionClass} disabled={busy}>
+                            {m.library_yearly_goal_save()}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            type="button"
+                            className={actionClass}
+                            disabled={busy}
+                            onClick={cancel}
+                          >
+                            {m.library_yearly_goal_cancel()}
+                          </Button>
+                        </div>
+                      </form>
+                    ) : mode === 'clear' ? (
+                      <div className="flex flex-wrap items-center gap-3">
+                        {snapshot.target.state === 'set' && snapshot.viewer.actions.clearTarget.allowed ? (
+                          <Button
+                            variant="outline"
+                            ref={clearConfirmRef}
+                            type="button"
+                            className={actionClass}
+                            disabled={busy}
+                            onClick={() => commandFor(null)}
+                          >
+                            {m.library_yearly_goal_clear()}
+                          </Button>
+                        ) : (
+                          <p role="status">{m.library_yearly_goal_target_none()}</p>
+                        )}
                         <Button
                           variant="outline"
                           type="button"
@@ -523,70 +582,60 @@ function YearlyGoalScreen({
                         >
                           {m.library_yearly_goal_cancel()}
                         </Button>
+                        {operation === 'review' ? <p role="status">{m.library_yearly_goal_review()}</p> : null}
                       </div>
-                    </form>
-                  ) : mode === 'clear' ? (
-                    <div className="flex flex-wrap items-center gap-3">
-                      {snapshot.target.state === 'set' && snapshot.viewer.actions.clearTarget.allowed ? (
-                        <Button
-                          variant="outline"
-                          ref={clearConfirmRef}
-                          type="button"
-                          className={actionClass}
-                          disabled={busy}
-                          onClick={() => commandFor(null)}
-                        >
-                          {m.library_yearly_goal_clear()}
-                        </Button>
-                      ) : (
-                        <p role="status">{m.library_yearly_goal_target_none()}</p>
-                      )}
-                      <Button variant="outline" type="button" className={actionClass} disabled={busy} onClick={cancel}>
-                        {m.library_yearly_goal_cancel()}
-                      </Button>
-                      {operation === 'review' ? <p role="status">{m.library_yearly_goal_review()}</p> : null}
-                    </div>
-                  ) : (
-                    <div className="flex flex-wrap gap-3">
-                      {snapshot.viewer.actions.editTarget.allowed ? (
-                        <Button
-                          variant="outline"
-                          ref={editActionRef}
-                          type="button"
-                          className={actionClass}
-                          disabled={busy}
-                          onClick={beginEdit}
-                        >
-                          {m.library_yearly_goal_edit()}
-                        </Button>
-                      ) : null}
-                      {snapshot.target.state === 'set' && snapshot.viewer.actions.clearTarget.allowed ? (
-                        <Button
-                          variant="outline"
-                          ref={clearActionRef}
-                          type="button"
-                          className={actionClass}
-                          disabled={busy}
-                          onClick={beginClear}
-                        >
-                          {m.library_yearly_goal_clear()}
-                        </Button>
-                      ) : null}
-                    </div>
-                  )
-                ) : null}
-              </>
-            ) : null}
-            {operation === 'sending' || operation === 'refreshing' ? (
-              <p role="status">{m.library_yearly_goal_loading()}</p>
-            ) : null}
-            {acknowledged ? <p role="status">{m.library_yearly_goal_saved()}</p> : null}
-            {operation === 'key-conflict' ? <p role="alert">{m.library_yearly_goal_key_conflict()}</p> : null}
-            {operation === 'erased' ? <p role="status">{m.library_yearly_goal_receipt_erased()}</p> : null}
-            {operation === 'invalid' ? <p role="alert">{m.library_yearly_goal_invalid_target()}</p> : null}
-            {operation === 'stale' ? (
-              <div className="space-y-3" role="alert">
-                <p>{m.library_yearly_goal_stale()}</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-3">
+                        {snapshot.viewer.actions.editTarget.allowed ? (
+                          <Button
+                            ref={editActionRef}
+                            type="button"
+                            className={actionClass}
+                            disabled={busy}
+                            onClick={beginEdit}
+                          >
+                            {m.library_yearly_goal_edit()}
+                          </Button>
+                        ) : null}
+                        {snapshot.target.state === 'set' && snapshot.viewer.actions.clearTarget.allowed ? (
+                          <Button
+                            variant="outline"
+                            ref={clearActionRef}
+                            type="button"
+                            className={actionClass}
+                            disabled={busy}
+                            onClick={beginClear}
+                          >
+                            {m.library_yearly_goal_clear()}
+                          </Button>
+                        ) : null}
+                      </div>
+                    )
+                  ) : null}
+                </>
+              ) : null}
+              {operation === 'sending' || operation === 'refreshing' ? (
+                <p role="status">{m.library_yearly_goal_loading()}</p>
+              ) : null}
+              {acknowledged ? <p role="status">{m.library_yearly_goal_saved()}</p> : null}
+              {operation === 'key-conflict' ? <p role="alert">{m.library_yearly_goal_key_conflict()}</p> : null}
+              {operation === 'erased' ? <p role="status">{m.library_yearly_goal_receipt_erased()}</p> : null}
+              {operation === 'invalid' ? <p role="alert">{m.library_yearly_goal_invalid_target()}</p> : null}
+              {operation === 'stale' ? (
+                <div className="space-y-3" role="alert">
+                  <p>{m.library_yearly_goal_stale()}</p>
+                  <Button
+                    variant="outline"
+                    ref={refreshActionRef}
+                    type="button"
+                    className={actionClass}
+                    onClick={() => void refreshCurrent('conflict')}
+                  >
+                    {m.library_yearly_goal_refresh()}
+                  </Button>
+                </div>
+              ) : null}
+              {operation === 'review' ? (
                 <Button
                   variant="outline"
                   ref={refreshActionRef}
@@ -596,116 +645,74 @@ function YearlyGoalScreen({
                 >
                   {m.library_yearly_goal_refresh()}
                 </Button>
-              </div>
-            ) : null}
-            {operation === 'review' ? (
-              <Button
-                variant="outline"
-                ref={refreshActionRef}
-                type="button"
-                className={actionClass}
-                onClick={() => void refreshCurrent('conflict')}
-              >
-                {m.library_yearly_goal_refresh()}
-              </Button>
-            ) : null}
-            {operation === 'uncertain' ? (
-              <div className="space-y-3" role="alert">
-                <p>{m.library_yearly_goal_uncertain()}</p>
+              ) : null}
+              {operation === 'uncertain' ? (
+                <div className="space-y-3" role="alert">
+                  <p>{m.library_yearly_goal_uncertain()}</p>
+                  <Button
+                    variant="outline"
+                    ref={retryExactRef}
+                    type="button"
+                    className={actionClass}
+                    onClick={retryExact}
+                  >
+                    {m.library_yearly_goal_retry_exact()}
+                  </Button>
+                </div>
+              ) : null}
+              {operation === 'denied' ? <p role="alert">{m.ctxw_denied()}</p> : null}
+              {['unavailable', 'key-conflict', 'erased', 'invalid'].includes(operation ?? '') ? (
                 <Button
                   variant="outline"
-                  ref={retryExactRef}
+                  ref={readbackRetryRef}
                   type="button"
                   className={actionClass}
-                  onClick={retryExact}
+                  onClick={() => void refreshCurrent('readback')}
                 >
-                  {m.library_yearly_goal_retry_exact()}
+                  {m.library_selection_retry()}
                 </Button>
-              </div>
-            ) : null}
-            {operation === 'denied' ? <p role="alert">{m.ctxw_denied()}</p> : null}
-            {['unavailable', 'key-conflict', 'erased', 'invalid'].includes(operation ?? '') ? (
-              <Button
-                variant="outline"
-                ref={readbackRetryRef}
-                type="button"
-                className={actionClass}
-                onClick={() => void refreshCurrent('readback')}
-              >
-                {m.library_selection_retry()}
-              </Button>
-            ) : null}
-          </section>
-          <section aria-labelledby="yearly-goal-progress" className="space-y-4 border-t border-border pt-4">
-            <h2 id="yearly-goal-progress" className="text-lg font-semibold">
-              {m.library_yearly_goal_progress()}
-            </h2>
-            {snapshot?.progress.state === 'available' ? (
-              <SummaryView year={year} summary={snapshot.progress.summary} />
-            ) : snapshot?.progress.state === 'unavailable' ? (
-              <p role="status">{m.library_diary_year_unavailable()}</p>
-            ) : loaded.state === 'loading' ? (
-              <p role="status">{m.library_yearly_goal_loading()}</p>
-            ) : (
-              <p role="status">{m.library_yearly_goal_unavailable()}</p>
-            )}
-            <p className="text-sm text-muted-foreground">{m.library_yearly_goal_coverage()}</p>
-            {snapshot && !pending ? (
-              <Button
-                variant="outline"
-                type="button"
-                className={actionClass}
-                disabled={busy}
-                onClick={() => void refreshCurrent('manual')}
-              >
-                {m.library_yearly_goal_refresh()}
-              </Button>
-            ) : null}
-          </section>
+              ) : null}
+            </section>
+            <section
+              aria-labelledby="yearly-goal-progress"
+              className="min-w-0 space-y-4 border-t pt-5 @min-[52rem]/goals:border-s @min-[52rem]/goals:border-t-0 @min-[52rem]/goals:ps-6 @min-[52rem]/goals:pt-0"
+            >
+              <h2 id="yearly-goal-progress" className="text-lg font-semibold">
+                {m.library_diary_year_heading({ year })}
+              </h2>
+              {snapshot?.progress.state === 'available' ? (
+                <SummaryView year={year} returnTo={returnTo} summary={snapshot.progress.summary} />
+              ) : snapshot?.progress.state === 'unavailable' ? (
+                <p role="status">{m.library_diary_year_unavailable()}</p>
+              ) : loaded.state === 'loading' ? (
+                <p role="status">{m.library_yearly_goal_loading()}</p>
+              ) : (
+                <p role="status">{m.library_yearly_goal_unavailable()}</p>
+              )}
+              <p className="text-sm text-muted-foreground">{m.library_yearly_goal_coverage()}</p>
+              {snapshot && !pending ? (
+                <Button
+                  variant="outline"
+                  type="button"
+                  className={actionClass}
+                  disabled={busy}
+                  onClick={() => void refreshCurrent('manual')}
+                >
+                  {m.library_yearly_goal_refresh()}
+                </Button>
+              ) : null}
+            </section>
+          </div>
         </>
       )}
     </main>
   );
 }
 
-function SummaryView({ year, summary }: { year: number; summary: ReportedYearSummary }) {
-  const bucketView = (counts: ReportedYearSummary['monthUnallocated'], month?: number | 'unallocated') => (
-    <li key={month ?? 'year'} className="min-w-0 border-t border-border pt-3">
-      {month === undefined ? null : (
-        <a
-          href={`/${getLocale()}/library/history?year=${year}&month=${month}`}
-          className="text-start font-medium underline underline-offset-4"
-        >
-          {month === 'unallocated' ? m.library_diary_year_unallocated() : monthName(month)}
-        </a>
-      )}
-      <dl className="mt-2 grid gap-3 sm:grid-cols-3">
-        <div>
-          <dt className="text-sm">{m.library_diary_completed()}</dt>
-          <dd className="break-all text-xl font-semibold tabular-nums">{counts.completedOccurrences}</dd>
-        </div>
-        <div>
-          <dt className="text-sm">{m.library_diary_distinct_subjects()}</dt>
-          <dd className="break-all text-xl font-semibold tabular-nums">{counts.distinctCompletedSubjects}</dd>
-        </div>
-        <div>
-          <dt className="text-sm">{m.library_diary_repeats()}</dt>
-          <dd className="break-all text-xl font-semibold tabular-nums">{counts.repeatOccurrences}</dd>
-        </div>
-      </dl>
-      <p className="mt-3 text-sm">
-        {m.library_diary_year_precision_counts({
-          year: counts.finishPrecision.year,
-          month: counts.finishPrecision.month,
-          day: counts.finishPrecision.day,
-        })}
-      </p>
-    </li>
-  );
-
+function SummaryView({ year, returnTo, summary }: { year: number; returnTo: string; summary: ReportedYearSummary }) {
   return (
     <div className="space-y-4">
-      <dl className="grid gap-3 sm:grid-cols-3">
+      <dl className="grid grid-cols-3 items-end gap-3 [&_dt]:text-muted-foreground">
         <div>
           <dt className="text-sm">{m.library_diary_completed()}</dt>
           <dd className="break-all text-2xl font-semibold tabular-nums">{summary.completedOccurrences}</dd>
@@ -719,30 +726,40 @@ function SummaryView({ year, summary }: { year: number; summary: ReportedYearSum
           <dd className="break-all text-xl font-semibold tabular-nums">{summary.repeatOccurrences}</dd>
         </div>
       </dl>
-      <p className="text-sm">
-        {m.library_diary_coverage({
-          native: summary.coverage.nativeSessions,
-          other: summary.coverage.otherHistory,
-          meaning: summary.coverage.unitMeaning,
-          unknown: summary.completedOccurrencesWithUnknownProfile,
-        })}
-      </p>
-      <p className="text-sm">
-        {m.library_diary_year_coverage({
-          initialized: summary.coverage.initializedSessions,
-          retained: summary.coverage.retainedSessions,
-          missing: summary.coverage.completedOccurrencesWithMissingFinish,
-          unsupported: summary.coverage.completedOccurrencesWithUnsupportedFinish,
-        })}
-      </p>
-      <p className="text-sm text-muted-foreground">
-        {m.library_diary_currentness({ state: summary.currentness.state })} · {summary.currentness.revision}
-      </p>
-      <h3 className="font-medium">{m.library_diary_year_precision()}</h3>
-      <ul className="grid gap-3 sm:grid-cols-2">
-        {summary.months.map((bucket) => bucketView(bucket, bucket.month))}
-        {bucketView(summary.monthUnallocated, 'unallocated')}
-      </ul>
+      <ReportedMonths
+        summary={summary}
+        unallocated={m.library_diary_year_unallocated()}
+        link={(month, label) => (
+          <a className={monthLink} href={`/${getLocale()}${diaryReturnContext({ year, month, returnTo })}`}>
+            {label}
+          </a>
+        )}
+      />
+      <details className="space-y-2">
+        <LibraryDisclosureSummary className="text-sm font-medium">
+          {m.rw_progress_about_counts()}
+        </LibraryDisclosureSummary>
+        <p className="text-sm">{m.library_diary_year_precision_counts(summary.finishPrecision)}</p>
+        <p className="text-sm">
+          {m.library_diary_coverage({
+            native: summary.coverage.nativeSessions,
+            other: summary.coverage.otherHistory,
+            meaning: summary.coverage.unitMeaning,
+            unknown: summary.completedOccurrencesWithUnknownProfile,
+          })}
+        </p>
+        <p className="text-sm">
+          {m.library_diary_year_coverage({
+            initialized: summary.coverage.initializedSessions,
+            retained: summary.coverage.retainedSessions,
+            missing: summary.coverage.completedOccurrencesWithMissingFinish,
+            unsupported: summary.coverage.completedOccurrencesWithUnsupportedFinish,
+          })}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {m.library_diary_currentness({ state: summary.currentness.state })} · {summary.currentness.revision}
+        </p>
+      </details>
     </div>
   );
 }

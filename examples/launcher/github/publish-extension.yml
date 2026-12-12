@@ -1,0 +1,48 @@
+name: Publish Launcher extension
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+jobs:
+  release:
+    if: github.event.deleted == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the tagged manifest as one release asset
+        shell: node {0}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          const { execFileSync } = require('node:child_process')
+          const { createHash } = require('node:crypto')
+          const { writeFileSync } = require('node:fs')
+          const { GITHUB_REPOSITORY: repo, GITHUB_REF_NAME: tag, GITHUB_SHA: commit } = process.env
+          if (!/^v(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}$/.test(tag)) {
+            throw new Error('Use a stable vX.Y.Z tag.')
+          }
+          const path = 'repos/' + repo
+          const tagged = execFileSync('gh', ['api', path + '/commits/tags/' + tag, '--jq', '.sha'])
+          if (tagged.toString().trim() !== commit) throw new Error('The tag moved. Check the release commit.')
+          const input = execFileSync('gh', [
+            'api', path + '/contents/manifest.json?ref=' + commit, '-H', 'Accept: application/vnd.github.raw+json'
+          ])
+          if (input.length > 262144) throw new Error('The manifest exceeds 256 KiB.')
+          const manifest = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(input))
+          if (manifest.schemaVersion !== 1 || tag.slice(1) !== manifest.version ||
+              typeof manifest.id !== 'string' || !/^[a-z][a-z0-9-]{0,47}\.[a-z][a-z0-9-]{0,47}$/.test(manifest.id) ||
+              !manifest.name || !manifest.contributes || !Object.keys(manifest.contributes).length) {
+            throw new Error('Check the manifest and tag. Run validate-extension before publishing.')
+          }
+          const bytes = Buffer.from(JSON.stringify(manifest))
+          if (bytes.length > 262144) throw new Error('The package exceeds 256 KiB.')
+          const asset = manifest.id + '.rezext'
+          const digest = createHash('sha256').update(bytes).digest('hex')
+          writeFileSync(asset, bytes, { flag: 'wx' })
+          const url = 'https://github.com/' + repo + '/releases/download/' + tag + '/' + asset
+          const notes = ['Install in REZICS Launcher', url, 'SHA-256 `' + digest + '`'].join('\n\n')
+          execFileSync('gh', [
+            'release', 'create', tag, asset, '--repo', repo, '--verify-tag', '--title', tag, '--notes', notes
+          ], { stdio: 'inherit' })

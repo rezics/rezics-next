@@ -12,6 +12,13 @@ and links to the full sample route. Software uses a paged grid with two columns 
 wide containers, and at most three rows. Its ranked and collection tabs keep their selection and page in
 independent URL parameters.
 
+The Zone name returns to the localized preview home. A local shelf visit carries the supported home
+selections and its return anchor through filtering, clearing and paging. Back to home focuses that
+shelf. Catalogue keywords, sort and paging stay in the catalogue. Cross-Zone links use only the
+destination's parameters. The most specific matching menu link marks the current page. Only
+in-place switches use tabs. Ordinary links reach the same selections before hydration. The application
+preview route stays development-only and excluded from indexing.
+
 Books uses the shared carousel with a standalone portrait cover beside the title, author and synopsis at phone
 and desktop widths. Its catalogue shortcut leads to All Books. Both discovery and completed tabs show
 one two-row preview without paging controls. The document owns vertical scrolling. Titles show up to
@@ -30,7 +37,9 @@ interest groups. Their home shelves use [Discovery Card](../../discovery/discove
 summary and focus treatment. Realm previews still supply the shared Avatar as their decorative visual. [Flathub home](https://flathub.org/en)
 
 Each sample sets light and dark palettes for the whole shell content pane, including the space outside
-the centred grid. Cards have their own surface fill and use focus outlines for keyboard navigation.
+the centred grid. Narrow layouts put the catalogue shortcut before the daily pick. Wide layouts
+place both beside the featured work. Keyboards can reach each item in reading order with visible
+focus. Rules separate adjacent works without adding another background to each row.
 The shell header and left rail use the existing site palette. [Reddit community](https://www.reddit.com/r/SoraNoOtoshimono/)
 
 The [Books preview](books.tsx) combines four sourced classics, 240 fictional subjects from the

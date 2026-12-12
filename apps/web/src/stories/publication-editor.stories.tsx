@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useMemo, useState } from 'react';
 import { defaultParseSearch } from '@tanstack/react-router';
+import { allowedCreateAuthority, type CreateAuthority } from '../features/catalogue/identity-intake';
 import { PublicationEditor } from '../features/catalogue/publication-editor-form';
 import { publicationEditorHref, publicationEditorSearch } from '../features/catalogue/publication-editor-address';
 import { PublicationIsbnWorkPicker } from '../features/catalogue/publication-isbn-work-picker';
@@ -16,10 +17,12 @@ function PublicationStory({
   scenario = 'ready',
   workType = 'schema:Book',
   signedOut = false,
+  authority = allowedCreateAuthority,
 }: {
   scenario?: PublicationScenario;
   workType?: string;
   signedOut?: boolean;
+  authority?: CreateAuthority;
 }) {
   const locale = getLocale();
   const fixture = useMemo(() => publicationFixture(scenario, locale, workType), [scenario, locale, workType]);
@@ -34,7 +37,7 @@ function PublicationStory({
           work={fixture.work.subject.id}
           locale={locale}
           session={signedOut ? 'signed-out' : 'signed-in'}
-          transport={fixture.transport}
+          transport={{ ...fixture.transport, eligibility: async () => authority }}
           search={async () => [
             {
               id: '00000000-0000-4000-8000-00000000e003',
@@ -67,7 +70,7 @@ function IsbnHandoffStory() {
             initialIsbn={handoffIsbn}
             locale={locale}
             session="signed-in"
-            transport={fixture.transport}
+            transport={{ ...fixture.transport, eligibility: async () => allowedCreateAuthority }}
             search={async () => []}
             onNavigate={() => {}}
           />
@@ -137,7 +140,7 @@ async function fill(canvasElement: HTMLElement) {
 async function submit(canvasElement: HTMLElement) {
   const canvas = await fill(canvasElement);
   await userEvent.click(canvas.getByRole('button', { name: m.publication_review() }));
-  await canvas.findByRole('heading', { name: m.publication_review() });
+  await expect(await canvas.findByRole('heading', { name: m.publication_review() })).toHaveFocus();
   await userEvent.click(canvas.getByRole('button', { name: m.publication_submit() }));
   return canvas;
 }
@@ -408,7 +411,7 @@ function PublicationFamilyStory({ longNames = false, rtl = false }: { longNames?
               work={fixture.work.subject.id}
               locale={locale}
               session="signed-in"
-              transport={fixture.transport}
+              transport={{ ...fixture.transport, eligibility: async () => allowedCreateAuthority }}
               search={async () => []}
               onNavigate={() => {
                 /* Review only the reader returned by this instance's actual fixture transport. */
@@ -507,4 +510,36 @@ export const LongSuppliedNamesRtl: Story = {
   render: () => <PublicationFamilyStory longNames rtl />,
   parameters: familyEvidence,
   play: async ({ canvasElement }) => independentFamily(canvasElement, true),
+};
+
+export const Refused: Story = {
+  args: { authority: { state: 'refused', reason: 'permission' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.identity_intake_authority_refused_permission());
+    await expect(await canvas.findByRole('link', { name: m.publication_back() })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.publication_review() })).toBeDisabled();
+  },
+};
+export const EligibilityUnavailable: Story = {
+  args: { authority: { state: 'unknown', reason: 'dependency' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.identity_intake_authority_dependency());
+    await userEvent.click(canvas.getByRole('button', { name: m.identity_intake_authority_retry() }));
+    await expect(await canvas.findByRole('button', { name: m.publication_review() })).toBeDisabled();
+  },
+};
+export const CorrectReviewedLink: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await fill(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.publication_review() }));
+    await expect(await canvas.findByRole('heading', { name: m.publication_review() })).toHaveFocus();
+    const [work] = canvas.getAllByRole('button', { name: m.publication_edit() });
+    if (!work) throw new Error('Missing work correction');
+    work.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvasElement.querySelector('[id$="-work-link"]')).toHaveFocus();
+    await expect(canvas.getByRole('textbox', { name: m.correction_value() })).toHaveValue('978-0-140-44430-8');
+  },
 };

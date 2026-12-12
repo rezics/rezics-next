@@ -27,7 +27,7 @@ import {
   organizationHistoryDestinationHref,
   replaceOrganizationHistoryAddress,
 } from './reading/visit';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { OrganizationValue, organizationControl as control } from './reading/value';
 import { OverviewSection } from '../../pages/overview-section';
@@ -72,7 +72,7 @@ function Evidence({ fact, presentation }: { fact: OrganizationFact; presentation
   const o = { locale: locale as never };
   const label = (id: string) => pickText(read.release.properties[id]?.labels ?? {}, locale);
   return (
-    <div className="min-w-0 space-y-4 rounded-lg bg-muted/20 p-3 sm:p-4">
+    <div className="min-w-0 space-y-4 border-s-2 border-border ps-4 text-sm leading-6 sm:ps-5">
       <p className="font-medium">
         {m.candidate_rank({}, o)}:{' '}
         {fact.rank === 'preferred'
@@ -277,16 +277,17 @@ export function OrganizationReader({
       headingProps={{ ref: heading, tabIndex: -1 }}
       headingClassName="focus-visible:outline-2 focus-visible:outline-ring"
       title={m.organization_reader_title({}, o)}
-      className="space-y-6 [overflow-wrap:anywhere] [&_a]:inline-flex [&_a]:[&_a]:items-center"
+      className="space-y-6 [overflow-wrap:anywhere] [&_a]:inline-flex [&_a]:items-center"
     >
       {available ? (
         <ReadingDisclosureScope.Provider value={`organization:${episode.key}`}>
           {changed && (
-            <div className="space-y-3 rounded-lg bg-muted/20 p-4" role="status">
+            <div className="space-y-3 border-s-2 border-border ps-4" role="status">
               <p className="leading-relaxed">{m.organization_reader_changed({}, o)}</p>
-              <button
+              <Button
                 type="button"
-                className={outlineControl}
+                variant="outline"
+                className="h-auto min-h-11 whitespace-normal"
                 onClick={() => {
                   if (!episode.current()) return;
                   setChanged(false);
@@ -294,7 +295,7 @@ export function OrganizationReader({
                 }}
               >
                 {m.organization_reader_return({}, o)}
-              </button>
+              </Button>
             </div>
           )}
           <OrganizationFacts
@@ -361,8 +362,9 @@ function OrganizationFactDisclosure({
   const o = { locale: locale as never };
   return (
     <div className="min-w-0 space-y-2">
-      <button
+      <Button
         type="button"
+        variant="link"
         className={control}
         aria-expanded={revealed}
         onClick={() => {
@@ -372,7 +374,7 @@ function OrganizationFactDisclosure({
         }}
       >
         {revealed ? m.subject_spoiler_hide({}, o) : m.subject_spoiler_show({}, o)}
-      </button>
+      </Button>
       {revealed && children}
     </div>
   );
@@ -405,18 +407,24 @@ function Inspection({
       tabIndex={-1}
       role="region"
       aria-label={m.organization_reader_inspect({}, o)}
-      className="min-w-0 space-y-4 border-t border-border pt-4 focus-visible:outline-2 focus-visible:outline-ring"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !event.defaultPrevented) {
+          event.preventDefault();
+          close();
+        }
+      }}
+      className="min-w-0 scroll-mt-24 space-y-4 pt-3 focus-visible:outline-2 focus-visible:outline-ring"
     >
       <Evidence fact={fact} presentation={presentation} />
       <div className="space-y-3 border-t pt-3">
         <p className="text-sm leading-relaxed text-muted-foreground">{m.organization_reader_navigation({}, o)}</p>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <Link href={correction} className={outlineControl}>
+          <Button type="button" variant="outline" className="h-auto min-h-11 whitespace-normal" onClick={close}>
+            {m.organization_reader_return({}, o)}
+          </Button>
+          <Link href={correction} className={control}>
             {m.facts_title({}, o)}
           </Link>
-          <button type="button" className={outlineControl} onClick={close}>
-            {m.organization_reader_return({}, o)}
-          </button>
         </div>
       </div>
     </div>
@@ -592,7 +600,7 @@ function OrganizationFacts({
   );
   const secondary = model.fields.filter((field) => !primary.includes(field));
   const renderField = (field: (typeof model.fields)[number]) => (
-    <section key={field.id} className="min-w-0 space-y-3 border-t border-border pt-4">
+    <section key={field.id} className="min-w-0 space-y-2 border-t border-border py-4">
       <h3
         ref={(node) => {
           if (node) fieldHeadings.current.set(field.id, node);
@@ -601,15 +609,10 @@ function OrganizationFacts({
         data-organization-field={field.id}
         tabIndex={-1}
         lang={field.label.lang ?? undefined}
-        className="text-base font-semibold leading-snug focus-visible:outline-2 focus-visible:outline-ring sm:text-lg"
+        className="scroll-mt-24 text-base font-semibold leading-snug focus-visible:outline-2 focus-visible:outline-ring"
       >
         {field.label.text || m.candidate_value_unavailable({}, o)}
       </h3>
-      {field.kind === 'relations' && (
-        <p className="border-l-2 border-border pl-3 text-sm leading-relaxed text-muted-foreground">
-          {m.organization_reader_direction({}, o)}
-        </p>
-      )}
       {!field.facts.length && (
         <p className="text-sm leading-relaxed text-muted-foreground">
           {field.unavailable
@@ -618,7 +621,9 @@ function OrganizationFacts({
               ? m.people_facts_suppressed({}, o)
               : subject.resolution[field.id] === 'unresolved'
                 ? m.people_facts_unresolved({}, o)
-                : m.people_biography_absent({}, o)}
+                : read.release.properties[field.id]?.datatype === 'document'
+                  ? m.people_biography_absent({}, o)
+                  : m.facts_no_value({}, o)}
         </p>
       )}
       <ul className="min-w-0 divide-y divide-border">
@@ -626,24 +631,21 @@ function OrganizationFacts({
           const inspecting =
             selected?.episode === episode.key && selected.id === fact.id && selected.property === field.id;
           const content = (
-            <div className="min-w-0 space-y-3">
-              <div className="min-w-0 text-base leading-relaxed">
+            <div className="min-w-0">
+              <div className="min-w-0 max-w-prose text-base leading-7">
                 <OrganizationValue part={fact} {...presentation} />
               </div>
-              <button
+              <Button
                 type="button"
-                className={cn(
-                  buttonVariants({ variant: 'ghost' }),
-                  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
-                  'w-full',
-                )}
-                onClick={(event) => open(fact, event)}
+                variant="link"
+                className="h-auto min-h-11 max-w-full justify-start whitespace-normal px-0 text-start underline decoration-border underline-offset-4 [overflow-wrap:anywhere]"
+                onClick={(event) => (inspecting ? close() : open(fact, event))}
                 aria-expanded={inspecting}
                 data-organization-property={field.id}
                 data-organization-candidate={fact.id}
               >
                 {m.organization_reader_inspect({}, o)}
-              </button>
+              </Button>
               {inspecting && (
                 <Inspection
                   fact={fact}
@@ -671,7 +673,7 @@ function OrganizationFacts({
             </div>
           );
           return (
-            <li key={fact.id} className="min-w-0 py-3 [overflow-wrap:anywhere]">
+            <li key={fact.id} className="min-w-0 py-2 first:pt-0 last:pb-0 [overflow-wrap:anywhere]">
               {spoilerLevel(fact) > preferences.spoilerLevel ? (
                 <OrganizationFactDisclosure
                   key={`${preferences.spoilerLevel}:${preferences.suitability}`}
@@ -699,7 +701,28 @@ function OrganizationFacts({
   const descriptions = Object.entries(subject.descriptions);
   return (
     <>
-      {!!primary.length && <div className="min-w-0 space-y-5">{primary.map(renderField)}</div>}
+      <nav className="flex min-w-0 flex-wrap items-baseline gap-x-6" aria-label={m.subject_connections_title({}, o)}>
+        <CurrentLink href={`${currentHref.split(/[?#]/)[0]}/works`} className={control}>
+          {m.subject_works({}, o)}
+        </CurrentLink>
+        <CurrentLink href={`${currentHref.split(/[?#]/)[0]}/relations`} className={control}>
+          {m.subject_relations({}, o)}
+        </CurrentLink>
+      </nav>
+      {primary.filter((field) => field.kind !== 'dates' && field.kind !== 'relations').map(renderField)}
+      {primary.some((field) => field.kind === 'dates') && (
+        <div className="grid min-w-0 gap-x-8 sm:grid-cols-2">
+          {primary.filter((field) => field.kind === 'dates').map(renderField)}
+        </div>
+      )}
+      {primary.some((field) => field.kind === 'relations') && (
+        <div className="min-w-0">
+          <p className="mb-3 text-sm leading-6 text-muted-foreground">{m.organization_reader_direction({}, o)}</p>
+          <div className="grid min-w-0 gap-x-8 sm:grid-cols-2">
+            {primary.filter((field) => field.kind === 'relations').map(renderField)}
+          </div>
+        </div>
+      )}
       {!model.fields.length && (
         <p className="text-sm leading-relaxed text-muted-foreground">{m.organization_reader_no_fields({}, o)}</p>
       )}
@@ -708,23 +731,6 @@ function OrganizationFacts({
           {m.organization_reader_bounded({}, o)}
         </p>
       )}
-      <section className="min-w-0 space-y-3 border-t border-border pt-4">
-        <p className="text-sm leading-relaxed text-muted-foreground">{m.organization_reader_navigation({}, o)}</p>
-        <nav className="flex flex-col gap-2 sm:flex-row sm:flex-wrap" aria-label={m.facts_title({}, o)}>
-          <CurrentLink
-            href={`${currentHref.split('?')[0]}/relations${realm ? `?${new URLSearchParams({ realm })}` : ''}`}
-            className={cn(outlineControl, 'w-full sm:w-auto')}
-          >
-            {m.subject_relations({}, o)}
-          </CurrentLink>
-          <CurrentLink
-            href={`${currentHref.split('?')[0]}/works${realm ? `?${new URLSearchParams({ realm })}` : ''}`}
-            className={cn(outlineControl, 'w-full sm:w-auto')}
-          >
-            {m.subject_works({}, o)}
-          </CurrentLink>
-        </nav>
-      </section>
       <ProfileDetails
         locale={locale}
         reveal={

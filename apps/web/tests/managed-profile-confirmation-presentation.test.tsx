@@ -225,3 +225,68 @@ test('the delegated Profile page consumes the route runtime without ambient sess
   expect(html).toContain(m.account_profile_signed_out());
   expect(html).not.toContain(profile.displayName!);
 });
+
+test('each review shows only its own command, including removals and disabled public lists', async () => {
+  const { ChangeReview } = await import('../src/accounts/profile-editor/change-review');
+  const { scopedChanges } = await import('../src/accounts/profile-editor/editor');
+  const draft = {
+    ...profile,
+    displayName: null,
+    biography: 'Independent reading group',
+    links: [{ label: 'Schedule', url: 'https://atlas.example.org/calendar' }],
+    publicViews: { ...profile.publicViews, posts: true, reviews: false },
+    speakersListed: true,
+  };
+  const identity = scopedChanges(profile, draft, 'profile');
+  const activity = scopedChanges(profile, draft, 'views');
+  expect(identity).toEqual({ displayName: null, biography: draft.biography, links: draft.links });
+  expect(activity).toEqual({ publicViews: { posts: true, reviews: false }, speakersListed: true });
+  const text = renderToStaticMarkup(<ChangeReview patch={identity} />);
+  expect(text).toContain(m.rw_identity_remove());
+  expect(text).toContain(draft.biography);
+  expect(text).toContain(draft.links[0]!.url);
+  expect(text).not.toContain('href=');
+  expect(text).not.toContain(m.settings_public_speakers());
+  const lists = renderToStaticMarkup(<ChangeReview patch={activity} />);
+  expect(lists).toContain(m.rw_identity_show());
+  expect(lists).toContain(m.rw_identity_hide());
+  expect(lists).toContain(m.settings_public_speakers());
+  expect(lists).not.toContain(m.settings_public_realms());
+  expect(lists).not.toContain(draft.biography);
+});
+
+test('an expired read cannot leave a stale address, preview or original change visible', async () => {
+  mock.module('cloudflare:workers', () => ({ env: {} }));
+  const { AccountProfileView } = await import('../src/accounts/profile-editor/page');
+  const editor = new AccountProfileEditor(
+    {
+      ambient: settingsAmbient,
+      read: async () => profile,
+      save: async () => ({ ok: false, status: 503, message: '' }),
+    },
+    profile,
+  );
+  editor.edit({ biography: 'Original private draft' });
+  await editor.submit('profile');
+  await editor.confirm();
+  editor.edit({ biography: 'Later private draft' });
+  editor.unavailable(new EditableProfileReadError(503));
+  const html = renderToStaticMarkup(
+    performanceAmbientTree(
+      <AccountProfileView
+        accountId={profile.accountId}
+        presentation={profilePresentation}
+        editor={editor}
+        page={{ state: 'ready', viewerId: profile.accountId, profile, publishedHandle: 'atlas-editors' }}
+      />,
+    ),
+  );
+  expect(html).toContain(m.account_profile_unavailable());
+  expect(html).toContain(m.settings_profile_retry_save());
+  expect(html).not.toContain('private draft');
+  expect(html).not.toContain(profile.displayName!);
+  expect(html).not.toContain('atlas-editors');
+  expect(html).not.toContain(m.settings_profile_visitor_preview());
+  expect(html).not.toContain(m.rw_identity_original());
+  expect(editor.snapshot().attempt?.patch.biography).toBe('Original private draft');
+});

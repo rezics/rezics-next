@@ -72,7 +72,7 @@ function GraphRoute() {
   if (visit?.kind === 'invalid' || graphPublicVisitUnsupported(visit))
     return <GraphPublicVisitNotice locale={locale} path={graphPath} visit={visit ?? { kind: 'invalid' }} />;
   function updateGraphState(state: GraphBrowserRouteState) {
-    return navigate({ search: (previous) => ({ ...previous, ...state }) });
+    return navigate({ resetScroll: false, search: (previous) => ({ ...previous, ...state }) });
   }
   return (
     <GraphBrowserSession

@@ -1,3 +1,4 @@
+import { SpecialistVisit } from '../../features/catalogue/specialist-profile';
 import { createFileRoute, notFound, redirect, useLocation } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
@@ -74,25 +75,29 @@ function ScreenRoute() {
     return <ScreenCurrentVisitRecovery locale={locale} globalHref={globalHref} />;
   if (visitSearch.kind === 'current')
     return (
+      <SpecialistVisit>
+        <ScreenReadingBoundary>
+          <ScreenProfileSession
+            id={id}
+            locale={locale}
+            context={visitSearch.visit.context}
+            {...(visitSearch.visit.realm ? { realm: visitSearch.visit.realm } : {})}
+            visit={visitSearch.visit}
+            entryHref={entry}
+            {...(classificationHandoff ? { classificationHandoffToken: classificationHandoff } : {})}
+          />
+        </ScreenReadingBoundary>
+      </SpecialistVisit>
+    );
+  return (
+    <SpecialistVisit>
       <ScreenReadingBoundary>
         <ScreenProfileSession
           id={id}
           locale={locale}
-          context={visitSearch.visit.context}
-          {...(visitSearch.visit.realm ? { realm: visitSearch.visit.realm } : {})}
-          visit={visitSearch.visit}
-          entryHref={entry}
           {...(classificationHandoff ? { classificationHandoffToken: classificationHandoff } : {})}
         />
       </ScreenReadingBoundary>
-    );
-  return (
-    <ScreenReadingBoundary>
-      <ScreenProfileSession
-        id={id}
-        locale={locale}
-        {...(classificationHandoff ? { classificationHandoffToken: classificationHandoff } : {})}
-      />
-    </ScreenReadingBoundary>
+    </SpecialistVisit>
   );
 }
