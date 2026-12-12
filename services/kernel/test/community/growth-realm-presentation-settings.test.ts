@@ -158,13 +158,13 @@ for (const axis of axes)
           expect(revision.rows).toEqual([{ predecessor: command.predecessor, presentation: body.presentation }]);
         }
         if (['adopt', 'replay', 'stale', 'hidden', 'revoked-replay'].includes(branch)) {
-          const board = await f.call('GET', `/v1/audiences/${s.boardId}`);
-          expect(board.response.status, board.text).toBe(200);
+          const home = await f.call('GET', `/v1/realms/${s.realmId}/presentation`);
+          expect(home.response.status, home.text).toBe(200);
           if (branch === 'hidden') {
-            expect(board.value.board.community.rules).toEqual({ state: 'none', value: null });
-            expect(board.text).not.toContain(s.pin.revisionId);
+            expect(home.value.community.rules).toEqual({ state: 'none', value: null });
+            expect(home.text).not.toContain(s.pin.revisionId);
           } else {
-            const rules = board.value.board.community.rules;
+            const rules = home.value.community.rules;
             expect(rules.state).toBe('available');
             expect(rules.value).toMatchObject({ ...s.pin, licence: s.post.licence, sha256: s.post.sha256 });
             expect(serializeDocument(rules.value.body)).toBe(serializeDocument(s.post.body));

@@ -53,6 +53,7 @@ import { testReceiptKeys as dedicatedKeys } from '../support/receipt-keys.ts';
 import { statementOccurrences } from '../support/growth-report.ts';
 import { assertGrowthAccessPaths } from '../support/growth-access-path.ts';
 import { createProductionAccess } from '../community/membership-fixture.ts';
+import { globalPolicyId } from '../content/support/global-publication-policy.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
 import { nativeFixture } from '../access/native-account-bindings-fixture.ts';
 import barrierSQL from '../../src/access/auth-barriers-receipt-read.sql';
@@ -635,17 +636,17 @@ test('content initiation, enqueue and committed page completion all consume orig
   const route = 0xefd0;
   const threadId = newId(route),
     postId = newId(route),
-    revisionId = newId(route),
-    boardId = newId(route);
+    revisionId = newId(route);
+  const policyId = await globalPolicyId(db.pool);
   const body = Buffer.from(serializeDocument(fromPlainText('Private historical text')));
   await withConnection(db.pool, async (tx) => {
     await tx.query('BEGIN');
     try {
       await tx.query(
-        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-    VALUES($1,$2,$3,$4,'Receipt cutover','published',1,$2,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-        [route, threadId, actor.accountId, boardId],
+        `INSERT INTO content.thread
+           (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,publication_place_id)
+         VALUES($1,$2,$3,$4,'Receipt cutover','published',1,$2,$5)`,
+        [route, threadId, actor.accountId, policyId, GLOBAL_CONTEXT],
       );
       await tx.query(
         `INSERT INTO content.post(route,thread_id,post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id,created_at)
@@ -655,7 +656,7 @@ test('content initiation, enqueue and committed page completion all consume orig
       await tx.query(
         `INSERT INTO content.revision(route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id)
     VALUES($1,$2,$3,$4,$5,sha256($5),'Private historical text','MIT','{}',$6,'available',$3)`,
-        [route, threadId, postId, revisionId, body, boardId],
+        [route, threadId, postId, revisionId, body, policyId],
       );
       await tx.query('COMMIT');
     } catch (error) {

@@ -414,13 +414,13 @@ test.serial(
       'access.resource_initialization',
       'community.realm_member',
       'library.follow',
-      'content.board',
+      'content.publication_policy',
       'content.thread',
       'content.post',
     ]);
-    expect((await snapshot()).filter((row) => unchanged.has(row.name))).toEqual(
-      before!.filter((row) => unchanged.has(row.name)),
-    );
+    const original = before!.filter((row) => unchanged.has(row.name));
+    expect(original).toHaveLength(unchanged.size);
+    expect((await snapshot()).filter((row) => unchanged.has(row.name))).toEqual(original);
   },
   120_000,
 );
