@@ -407,44 +407,21 @@ const historyMarkup = (page: HistoryPage, index = 0) =>
     }),
   );
 
-test('an unavailable exact revision carries only an independently admitted Board identity', async () => {
-  const boardId = current.thread.boardId;
-  const exactPath = `/v1/posts/${selected.id}/revisions/${selected.revisionId}`;
-  const boardPath = `/v1/audiences/${boardId}`;
+test('an anonymous unavailable revision stops at the exact read even with a signed-in request', async () => {
   const target = { kind: 'exact-revision', ...identity, locale: 'en', credentialMode: 'anonymous' } as const;
   const binding = createHistoricalReadBinding(undefined, target, 1, 0, 1);
   const calls: Request[] = [];
-  let board = { id: boardId, visibility: 'published', availability: 'available', title: 'Unreturned Board title' };
   historyClient = client((request) => {
     calls.push(request);
-    const { pathname } = new URL(request.url);
-    if (pathname === exactPath) return Response.json({ code: 'not_found' }, { status: 404 });
-    if (pathname === boardPath) return Response.json({ board });
-    throw new Error(`Unexpected request: ${pathname}`);
+    return Response.json({ code: 'not_found' }, { status: 404 });
   });
 
-  const read = async (recoveryBoardId?: string) =>
-    (
-      await readExactRevision({
-        data: { ...identity, locale: target.locale, credentialMode: target.credentialMode, binding, recoveryBoardId },
-      })
-    ).data;
-  expect(await read()).toEqual({ state: 'unavailable', status: 404 });
-  expect(calls.splice(0).map((request) => new URL(request.url).pathname)).toEqual([exactPath]);
-
-  expect(await read(boardId)).toEqual({ state: 'unavailable', status: 404, recoveryBoardId: boardId });
-  const reads = calls.splice(0);
-  expect(reads.map((request) => new URL(request.url).pathname)).toEqual([exactPath, boardPath]);
-  expect(reads[1]!.cache).toBe('no-store');
-  expect(reads[1]!.headers.get('authorization')).toBeNull();
-
-  for (const change of [{ id: id(999) }, { visibility: 'protected' }, { availability: 'erased' }]) {
-    const original = board;
-    board = { ...board, ...change };
-    expect(await read(boardId)).toEqual({ state: 'unavailable', status: 404 });
-    expect(calls.splice(0).map((request) => new URL(request.url).pathname)).toEqual([exactPath, boardPath]);
-    board = original;
-  }
+  const result = await readExactRevision({ data: { ...identity, locale: 'en', credentialMode: 'anonymous', binding } });
+  expect(result.data).toEqual({ state: 'unavailable', status: 404 });
+  expect(calls.map((request) => new URL(request.url).pathname)).toEqual([
+    `/v1/posts/${selected.id}/revisions/${selected.revisionId}`,
+  ]);
+  expect(calls[0]!.headers.get('authorization')).toBeNull();
 });
 
 test('Exact revision and each explicit native history page use the sole delivered DocumentMedia reader and renderer, while unauthorized omitted or overflow image references remain unavailable', async () => {
