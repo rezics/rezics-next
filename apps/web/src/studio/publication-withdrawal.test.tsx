@@ -229,7 +229,7 @@ test('ordinary empty publication cannot withdraw; never-published, withdrawn and
   ).toBe(false);
   expect(f.commands).toHaveLength(0);
   f.disconnect();
-  const withdrawn = { ...release, placements: [] };
+  const withdrawn = { ...release, revision: { ...release.revision, revisionId: withdrawalId }, placements: [] };
   for (const [visibility, release] of [
     ['published', null],
     ['published', withdrawn],
