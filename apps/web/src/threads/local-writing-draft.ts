@@ -1,3 +1,4 @@
+import { atlasBlock } from '../atlas/embed-model';
 import { subjectExtension, previewUploads, replacePreviewUploads } from '@rezics/document';
 import {
   browserWritingSubjectLimit,
@@ -120,6 +121,7 @@ export function prepareWriting(title: string, body: DocumentSnapshot): WritingPa
   }
   let attachmentRepair = false;
   const visit = (node: DocumentNode): DocumentNode => {
+    if (atlasBlock(node)) return node;
     if (subjectExtension(node)) {
       if (previewUploads(node).length) attachmentRepair = true;
       return replacePreviewUploads(node, () => null);
