@@ -752,6 +752,9 @@ function RealmHome({
             realm={page.realm}
             returnTo={participationReturn}
             onCompleted={onRealmCompleted}
+            admissionReader={
+              !managementRestricted && (nativeObservation ? nativeReader : managementReader) ? viewer : null
+            }
             sourceIdentity={nativeHomeSourceIdentity(page)}
             compact
             {...(nativeObservation ? { nativeObservation } : {})}

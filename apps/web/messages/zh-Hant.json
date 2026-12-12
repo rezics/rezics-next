@@ -11759,6 +11759,8 @@
   "revision_return_to_history": "返回修訂歷史",
   "revision_return_unavailable": "此修訂在此分頁沒有歷史選擇。先前的選擇無法還原。只有在可用時，才會出現目前討論串的連結。",
   "revision_return_unsupported": "無法從這裡在同一分頁返回此修訂。請先從目前討論串重新開始歷史，再在這裡開啟該修訂。",
+  "rm_admit_my_account_id": "我的帳號 ID",
+  "rm_admit_private_share": "若想加入，請複製此 ID，私下傳給領域擁有者。",
   "route_error_description": "無法載入此頁面。你可以重試或前往其他頁面。",
   "route_loading_description": "頁面載入中。你仍可使用導覽。",
   "route_loading_detail": "正在載入詳細內容…",

@@ -11759,6 +11759,8 @@
   "revision_return_to_history": "改訂履歴に戻る",
   "revision_return_unavailable": "このタブには、この改訂の履歴の選択がありません。以前の選択は復元できません。現在のスレッドへのリンクは、利用できるときだけ表示されます。",
   "revision_return_unsupported": "ここから同じタブでこの改訂に戻ることはできません。現在のスレッドから履歴をやり直し、その後でこの改訂をここで開いてください。",
+  "rm_admit_my_account_id": "自分のアカウントID",
+  "rm_admit_private_share": "参加を希望する場合は、このIDをコピーして Realm の所有者に個別に伝えてください。",
   "route_error_description": "このページを読み込めませんでした。再試行するか、別のページに移動できます。",
   "route_loading_description": "ページを読み込んでいます。ナビゲーションは引き続き使えます。",
   "route_loading_detail": "詳細を読み込み中…",

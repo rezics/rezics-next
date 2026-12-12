@@ -1,7 +1,9 @@
-import { useId, type Ref } from 'react';
+import { useId, useState, type Ref } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { ListRowControl } from '@rezics/ui/list-row';
 import { Menu } from '@rezics/ui/menu';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { m } from '../paraglide/messages.js';
@@ -12,6 +14,40 @@ export type MembershipRefreshState = 'checking' | 'pending' | 'unavailable' | nu
 
 const membershipActionClass =
   'h-auto min-h-9 max-w-full py-2 text-start whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
+
+export function RealmAdmissionAccount({ accountId }: { accountId: string }) {
+  const [open, setOpen] = useState(false);
+  const hintId = useId();
+  // Match the exact Account ID accepted by Members' inspection form.
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(accountId)) return null;
+  return (
+    <NativeDisclosure
+      label={m.rm_admit_my_account_id()}
+      className="max-w-prose"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      {open ? (
+        <>
+          <p id={hintId} className="mb-2 text-muted-foreground">
+            {m.rm_admit_private_share()}
+          </p>
+          <Textarea
+            aria-label={m.rm_admit_my_account_id()}
+            aria-describedby={hintId}
+            className="select-all break-all font-mono"
+            dir="ltr"
+            readOnly
+            autoComplete="off"
+            spellCheck={false}
+            value={accountId}
+            onFocus={(event) => event.currentTarget.select()}
+            onClick={(event) => event.currentTarget.select()}
+          />
+        </>
+      ) : null}
+    </NativeDisclosure>
+  );
+}
 
 export function RealmJoinedAction({ disabled, onLeave }: { disabled: boolean; onLeave: () => void }) {
   return (
@@ -39,6 +75,7 @@ export function RealmParticipationView({
   onRetry,
   memberLabel,
   admittedAction,
+  admissionAccountId,
   leaveRecovery = false,
   summaryRef,
   compact = false,
@@ -53,6 +90,7 @@ export function RealmParticipationView({
   onRetry: () => void;
   memberLabel?: string | undefined;
   admittedAction?: 'join' | 'leave' | 'sign-in' | null | undefined;
+  admissionAccountId?: string | null;
   leaveRecovery?: boolean;
   summaryRef?: Ref<HTMLElement>;
   compact?: boolean;
@@ -191,6 +229,15 @@ export function RealmParticipationView({
           >
             {state === 'member' && !problem ? m.realm_protected_note() : m.realm_protected_admission()}
           </p>
+        ) : null}
+        {admissionAccountId &&
+        visibility === 'protected' &&
+        state === 'none' &&
+        !problem &&
+        !leaveRecovery &&
+        !refresh &&
+        !busy ? (
+          <RealmAdmissionAccount key={admissionAccountId} accountId={admissionAccountId} />
         ) : null}
       </ContentItemFrame>
     </section>

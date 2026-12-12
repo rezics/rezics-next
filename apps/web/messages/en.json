@@ -11759,6 +11759,8 @@
   "revision_return_to_history": "Return to revision history",
   "revision_return_unavailable": "This revision has no history selection in this tab. The previous selection can't be restored. A link to the current thread appears only when it is available.",
   "revision_return_unsupported": "You cannot return to this revision in the same tab from here. Restart history from the current thread, then open the revision here.",
+  "rm_admit_my_account_id": "My account ID",
+  "rm_admit_private_share": "To join, copy this ID and share it privately with a Realm owner.",
   "route_error_description": "We could not load this page. You can try again or choose another destination.",
   "route_loading_description": "The page is on its way. You can still use the navigation.",
   "route_loading_detail": "Loading details…",
