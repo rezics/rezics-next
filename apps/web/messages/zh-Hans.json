@@ -12127,6 +12127,8 @@
   "rwfieldwhy_unavailable": "此值已更改，或在此视图中不可用。下方显示当前的来源。",
   "rwgeoentry_another": "审查其他候选项",
   "rwgeoentry_proposal": "提议的地点数据",
+  "rwgraphfact_back": "返回陈述 {number}",
+  "rwgraphfact_review": "查看依据",
   "rwhistref_link": "修订版本 {revision} 的链接",
   "rwimportsteps_apply_unknown": "已收到审核结果。部分更改可能已保存。请留在本页，只重试原操作。",
   "rwimportsteps_checked": "冲突检查已完成。请在第 3 步审核符合条件的记录。",

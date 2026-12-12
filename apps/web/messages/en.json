@@ -12127,6 +12127,8 @@
   "rwfieldwhy_unavailable": "This value has changed or is unavailable in this view. The current sources are shown below.",
   "rwgeoentry_another": "Review another candidate",
   "rwgeoentry_proposal": "Proposed place data",
+  "rwgraphfact_back": "Back to statement {number}",
+  "rwgraphfact_review": "View evidence",
   "rwhistref_link": "Link to revision {revision}",
   "rwimportsteps_apply_unknown": "Review received. Some changes may already be saved. Stay here and retry only the original attempt.",
   "rwimportsteps_checked": "Conflict check complete. Review eligible records in step 3.",

@@ -12127,6 +12127,8 @@
   "rwfieldwhy_unavailable": "Cette valeur a changé ou n’est pas disponible dans cette vue. Les sources actuelles figurent ci-dessous.",
   "rwgeoentry_another": "Examiner une autre proposition",
   "rwgeoentry_proposal": "Données proposées pour ce lieu",
+  "rwgraphfact_back": "Revenir à l’énoncé {number}",
+  "rwgraphfact_review": "Voir les sources",
   "rwhistref_link": "Lien vers la révision {revision}",
   "rwimportsteps_apply_unknown": "Vérification reçue. Certaines modifications sont peut-être déjà enregistrées. Restez ici et relancez uniquement la tentative initiale.",
   "rwimportsteps_checked": "Recherche de conflits terminée. Vérifiez les éléments admissibles à l’étape 3.",
