@@ -80,14 +80,21 @@ test('the native role directory is localized, keyboard reachable and usable with
     createElement(SubjectStreamDirectory, { streams: { entries, selected: 'voice' }, document, locale: 'ja' }),
     '/ja/subjects/work/title/credits?node=voice&cursor=opaque&realm=r',
   );
-  expect(html).toContain('監督');
-  expect(html).toContain('声優');
-  expect(html).toContain('aria-current="page"');
-  expect(html).toContain('node=directors');
-  expect(html).not.toContain('cursor=opaque');
-  expect(html).toContain('realm=r');
-  expect(html).toContain('min-h-11');
-  expect(html).toContain('focus-visible:outline');
+  const links = [...html.matchAll(/<a\b([^>]*)>([^<]+)<\/a>/g)];
+  expect(links.map(([, , label]) => label)).toEqual(['監督', '声優']);
+  expect(links[0]![1]).not.toContain('aria-current');
+  expect(links[1]![1]).toContain('aria-current="page"');
+  for (const [index, [, attributes]] of links.entries()) {
+    const node = entries[index]!.node;
+    const href = attributes!.match(/href="([^"]+)"/)?.[1]?.replaceAll('&amp;', '&');
+    expect(href).toBe(`/ja/subjects/work/title/credits?node=${node}&realm=r#${node}`);
+    expect(attributes).not.toContain('tabindex="-1"');
+    // A 28px Mira control with a 1px border extends its pointer target 9px on each side.
+    expect(attributes).toContain('min-h-7');
+    expect(attributes).toContain('min-w-7');
+    expect(attributes).toContain('hitbox-[9px]');
+    expect(attributes).toContain('focus-visible:outline-2');
+  }
 });
 
 test('a different relation group retires the exact source selection and preserves the opener', () => {
