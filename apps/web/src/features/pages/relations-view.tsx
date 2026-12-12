@@ -11,6 +11,7 @@ import { formatCount } from '../count';
 import { ViewHeading } from './subject-frame';
 import { loadSubjectPage } from './subject-page-load';
 import { subjectViewHref, type SubjectHrefInput } from '../../subject/subject-href';
+import { subjectVisitReturn, withSubjectVisitReturn } from './subject-visit-navigation';
 import { fieldLabel } from './shared';
 
 /** One page of the subject's relations: one property when `property` is given, otherwise every property. */
@@ -60,6 +61,8 @@ export function RelationsView({
   locale,
   subject,
   frame,
+  currentHref,
+  via,
   data,
   relations,
   value,
@@ -68,10 +71,15 @@ export function RelationsView({
   subject: SubjectHrefInput;
   /** The subject's compact header and the view tabs. */
   frame: ReactNode;
+  currentHref?: string | undefined;
+  via?: string | undefined;
   data: RelationsViewData;
   relations: Record<string, RelationDefinition>;
   value: RowValue;
 }) {
+  const windowHref = (property: string | null, cursor?: string) =>
+    withSubjectVisitReturn(viewHref(locale, subject, property, cursor), via ?? '', locale);
+  const returnTo = subjectVisitReturn(currentHref, locale);
   const options = { locale: locale as never };
   const listed = holderItems(data.body, PAGE_LIMIT);
   const next = typeof data.body.next === 'string' && data.body.next ? data.body.next : null;
@@ -93,6 +101,15 @@ export function RelationsView({
   return (
     <section data-slot="relations-view" className="mx-auto w-full max-w-5xl min-w-0 space-y-6">
       {frame}
+      {data.property && (
+        <a
+          href={windowHref(null)}
+          className="inline-flex min-h-11 items-center gap-2 font-medium underline underline-offset-4"
+        >
+          <span aria-hidden="true">←</span>
+          {m.subject_relations({}, options)}
+        </a>
+      )}
       <ViewHeading
         label={fieldHeading}
         count={
@@ -114,7 +131,7 @@ export function RelationsView({
           </Empty>
           <a
             data-slot="restart-page"
-            href={viewHref(locale, subject, data.property)}
+            href={windowHref(data.property)}
             className={cn(buttonVariants({ variant: 'outline' }), actionClass)}
           >
             {m.subject_relation_restart({}, options)}
@@ -134,14 +151,14 @@ export function RelationsView({
             <h2 className={groups.length > 1 ? 'text-lg font-semibold tracking-tight' : 'sr-only'}>
               {GROUP_TITLES[group](options)}
             </h2>
-            <CoverList items={members} value={{ ...value, subject: subject.id }} label={heading} />
+            <CoverList returnTo={returnTo} items={members} value={{ ...value, subject: subject.id }} label={heading} />
           </div>
         ))
       )}
       {next && (
         <a
           data-slot="next-page"
-          href={viewHref(locale, subject, data.property, next)}
+          href={windowHref(data.property, next)}
           className={cn(buttonVariants({ variant: 'outline' }), actionClass)}
         >
           {m.subject_relations_more({}, options)}

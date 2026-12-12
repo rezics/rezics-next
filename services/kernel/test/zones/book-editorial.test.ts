@@ -152,13 +152,34 @@ test('a visitor gets the UTC pick and distinct curated occurrences only while th
     const after = await visit();
     expect(after.entries('pick')).toMatchObject([{ id: 'tomorrow', day: date(midnight), workId }]);
     expect(after.serialized).not.toContain('Before midnight');
+
+    async function expectConcealed() {
+      const revoked = await visit();
+      for (const node of ['pick', 'list', 'featured']) expect(revoked.entries(node)).toEqual([]);
+      for (const value of [
+        first,
+        second,
+        collectionId,
+        workId,
+        'Two readings',
+        'Inside rationale',
+        'Read twice',
+        'Read for the plot',
+      ])
+        expect(revoked.serialized).not.toContain(value);
+    }
+    // The editor still holds collection:read when only the surface gate is withdrawn.
+    await f.access.revoke(global, 'editor', 'gate:collections');
+    await expectConcealed();
+    await f.access.grant(global, 'editor', 'gate:collections');
+    const restored = await visit();
+    expect(restored.entries('list')).toHaveLength(1);
+    expect(restored.entries('pick')).toMatchObject([{ id: 'tomorrow', workId }]);
     f.advance(day);
     expect((await visit()).entries('pick')).toEqual([]);
 
     expect((await f.call('owner', 'POST', '/v1/grants:revoke', grant)).status).toBe(200);
-    const revoked = await visit();
-    for (const value of [first, second, collectionId, workId, 'Inside rationale', 'Read twice', 'Read for the plot'])
-      expect(revoked.serialized).not.toContain(value);
+    await expectConcealed();
   } finally {
     await client?.close();
     restore();

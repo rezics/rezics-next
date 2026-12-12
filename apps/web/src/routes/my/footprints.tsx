@@ -5,13 +5,17 @@ import { m } from '../../paraglide/messages.js';
 import { footprintAddress } from '../../footprint/model';
 import { readFootprints } from '../../footprint/server';
 import { FootprintPage } from '../../footprint/page';
+import { preparePrivatePage } from '../../kernel/client';
 import { requireSignedIn } from '../../session/guard';
 import { useSession } from '../../session/query';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 
 export const Route = createFileRoute('/my/footprints')({
-  beforeLoad: requireSignedIn,
+  beforeLoad: async (context) => {
+    preparePrivatePage();
+    await requireSignedIn(context);
+  },
   validateSearch: footprintAddress,
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => readFootprints({ data: deps }),
@@ -36,6 +40,11 @@ function FootprintRoute() {
         <Button type="button" variant="outline" className="min-h-11" onClick={() => void router.invalidate()}>
           {m.footprint_retry()}
         </Button>
+        {Object.values(address).some(Boolean) && (
+          <Button variant="link" className="min-h-11" onClick={() => void navigate({ search: {}, replace: true })}>
+            {m.rw_personal_clear()}
+          </Button>
+        )}
       </section>
     );
   if (session.state !== 'signed-in' || session.subject !== loaded.viewer || session.csrfToken !== loaded.csrfToken)

@@ -76,3 +76,15 @@ export function validateFavoriteWrite(value: unknown): FavoriteWrite {
     return { ...owner, kind: 'annotate', id: id(input.id), note: string(input.note, favoriteNoteLimit) };
   throw new Error('Invalid favorite write');
 }
+
+export type FavoriteAddress = { sort?: FavoriteSort; cursor?: string };
+
+export function favoriteAddress(input: Record<string, unknown>): FavoriteAddress {
+  const sort = parseFavoriteSort(input.sort);
+  return {
+    ...(sort === 'manual' ? {} : { sort }),
+    ...(typeof input.cursor === 'string' && input.cursor && input.cursor.length <= 4096
+      ? { cursor: input.cursor }
+      : {}),
+  };
+}

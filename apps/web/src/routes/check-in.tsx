@@ -22,5 +22,11 @@ export const Route = createFileRoute('/check-in')({
 });
 
 function CheckInRoute() {
-  return <CheckInCurrent preselectedRealmId={Route.useSearch().realm} />;
+  const navigate = Route.useNavigate();
+  return (
+    <CheckInCurrent
+      preselectedRealmId={Route.useSearch().realm}
+      onSelectRealm={(realm) => void navigate({ search: realm ? { realm } : {}, replace: true, resetScroll: false })}
+    />
+  );
 }

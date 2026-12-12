@@ -28,7 +28,7 @@ export const SessionWithheld: Story = { args: { scenario: 'withheld' } };
 export const ReferenceDetails = {
   args: { scenario: 'pending' },
   play: async ({ canvasElement }) => {
-    const summary = within(canvasElement).getByText(m.realm_status_details_reference());
+    const summary = within(canvasElement).getByText(m.community_management_details_claim_summary());
     await userEvent.click(summary);
     await expect(canvasElement.querySelector('details')).toHaveAttribute('open');
   },

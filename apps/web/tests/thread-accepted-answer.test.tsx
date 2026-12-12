@@ -232,6 +232,15 @@ test('a discussion writer chooses, replaces and clears the observed selection th
       await click(choose, reply.id);
       expect(cardLink()).toEndWith(`/posts/${reply.id}/revisions/${reply.revisionId}`);
       expect(button(replace, reply.id)).toBeUndefined();
+      expect(
+        host
+          .querySelector('[data-slot="accepted-reply"]')
+          ?.closest('[data-conversation-row]')
+          ?.getAttribute('data-conversation-row'),
+      ).toBe('1');
+      expect(host.querySelector('[data-slot="thread-accepted-answer"] a[href^="#"]')?.getAttribute('href')).toBe(
+        `#post-${reply.id}`,
+      );
       expect(confirmation()).toBe('Answer accepted.');
 
       respond('changed', page(otherSelection));
@@ -243,6 +252,7 @@ test('a discussion writer chooses, replaces and clears the observed selection th
       await click(clear);
       expect(cardLink()).toBeUndefined();
       expect(confirmation()).toBe('Accepted answer cleared.');
+      expect(host.querySelector('[data-slot="accepted-reply"]')).toBeNull();
       expect(refreshes()).toBe(3);
       expect(new Set(commands.map(({ data }) => data.idempotencyKey)).size).toBe(3);
       expect(commands.map(({ data: { idempotencyKey: _key, ...data }, csrf }) => ({ ...data, csrf }))).toEqual([
@@ -354,4 +364,14 @@ test('an anonymous reader sees the exact answer card without writer controls', a
     },
     { signedIn: false },
   );
+});
+
+test('the exact answer stays readable without marking a different revision or an off-page reply', async () => {
+  for (const replies of [[{ ...reply, revisionId: id(901) }], [other]]) {
+    await withReader(page(firstSelection, replies, false), async ({ cardLink, host }) => {
+      expect(cardLink()).toEndWith(`/posts/${reply.id}/revisions/${reply.revisionId}`);
+      expect(host.querySelector('[data-slot="thread-accepted-answer"] a[href^="#"]')).toBeNull();
+      expect(host.querySelector('[data-slot="accepted-reply"]')).toBeNull();
+    });
+  }
 });

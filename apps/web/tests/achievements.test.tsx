@@ -60,3 +60,19 @@ test('profile and notice render only their projection fields and leave empty sur
   expect(renderToStaticMarkup(<ProfileAchievements badges={[]} />)).toBe('');
   expect(renderToStaticMarkup(<AchievementUnlockNotices notices={[]} />)).toBe('');
 });
+
+test('member display choices are independent from historical evidence and follow current permissions', () => {
+  const html = renderToStaticMarkup(
+    <AchievementsPage rows={[{ ...earned, canShowProfile: false, inbox: true }]} onSetVisibility={async () => {}} />,
+  );
+  expect(html).toContain('Display settings');
+  expect(html).not.toContain('Show on my profile');
+  expect(html).toContain('Show in my inbox');
+  expect(html.indexOf('Display settings')).toBeLessThan(html.indexOf('Evidence and history'));
+  expect(html).not.toContain('href=');
+  const hidden = renderToStaticMarkup(
+    <AchievementsPage rows={[{ ...earned, hidden: true }]} onSetVisibility={async () => {}} />,
+  );
+  expect(hidden).toContain('owner-evidence-682');
+  expect(hidden).not.toContain('Display settings');
+});

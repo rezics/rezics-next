@@ -1,7 +1,9 @@
-import { websiteSignInHref } from '../../../session/return-target';
+import { bundledRelease } from '@rezics/definitions/bundled';
+import { libraryStateLabel } from '../../../library/profiles';
+import { AccountActionDialog } from '../../../session/account-action-dialog';
 import { createContext, useContext, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { LibraryBigIcon } from 'lucide-react';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { QueryClientContext } from '@tanstack/react-query';
 import { browserObservation } from '../../../session/observation';
@@ -134,6 +136,7 @@ export function HomeWorkLibraryProvider({
 export function HomeWorkLibraryAction({
   rowKey,
   subjectId,
+  subjectType,
   href,
   locale,
   signedIn: signedInProp,
@@ -141,6 +144,7 @@ export function HomeWorkLibraryAction({
   /** Omitted for catalogue navigation: a Subject ID never substitutes for a native occurrence. */
   rowKey?: string;
   subjectId: string;
+  subjectType?: string | undefined;
   href: string;
   locale: string;
   signedIn?: boolean;
@@ -150,13 +154,19 @@ export function HomeWorkLibraryAction({
   const signedIn = signedInProp ?? context.signedIn;
   const row = signedIn ? homeWorkLibraryRow(projection, rowKey, subjectId) : undefined;
   const options = { locale: locale as Locale };
-  const signIn = websiteSignInHref(href);
+  const state =
+    row?.entry.state === 'present' && subjectType
+      ? libraryStateLabel(bundledRelease, subjectType, row.entry.value.state, locale)
+      : undefined;
   const entry =
-    row?.entry.state === 'present'
-      ? `${m.library_subject_entry({}, options)}: ${m.library_other({}, options)}`
-      : row?.entry.state === 'absent'
-        ? m.library_empty_title({}, options)
-        : null;
+    row?.entry.state === 'present' ? (
+      <>
+        {m.library_subject_entry({}, options)} ·{' '}
+        <bdi lang={state?.lang}>{state?.text ?? m.library_other({}, options)}</bdi>
+      </>
+    ) : row?.entry.state === 'absent' ? (
+      m.discovery_not_in_library({}, options)
+    ) : null;
   const score =
     row?.score.state === 'present' && row.score.value.kind === 'ready'
       ? row.score.value.units === null
@@ -195,7 +205,12 @@ export function HomeWorkLibraryAction({
           title={unavailable.map(({ reason }) => reason).join(' ')}
           data-slot="home-work-library-unavailable"
         >
-          <span aria-hidden>{m.library_subject_unavailable({}, options)}</span>
+          <span aria-hidden>
+            {unavailable.length === 1 && unavailable[0]?.slot === 'score'
+              ? `${m.subject_rating_control_label({}, options)} · `
+              : null}
+            {m.library_subject_unavailable({}, options)}
+          </span>
           {unavailable.map(({ slot, reason }) => (
             <span className="sr-only" key={slot} data-slot={`home-work-library-${slot}-unavailable`}>
               {reason}{' '}
@@ -203,14 +218,37 @@ export function HomeWorkLibraryAction({
           ))}
         </span>
       ) : null}
-      <a
-        href={signedIn ? href : signIn}
-        className={cn(buttonVariants({ variant: 'link', size: 'sm' }), 'h-auto min-h-6 max-w-full whitespace-normal')}
-        data-slot="feed-library-action"
-      >
-        <LibraryBigIcon aria-hidden />
-        {m.feed_action_library({}, options)}
-      </a>
+      {signedIn ? (
+        <a
+          href={href}
+          className={cn(
+            buttonVariants({ variant: 'secondary', size: 'sm' }),
+            'h-auto min-h-8 max-w-full whitespace-normal',
+          )}
+          data-slot="feed-library-action"
+        >
+          <LibraryBigIcon aria-hidden />
+          {row?.entry.state === 'present'
+            ? m.collection_viewer_heading({}, options)
+            : m.feed_action_library({}, options)}
+        </a>
+      ) : (
+        <AccountActionDialog
+          returnTo={href}
+          trigger={
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              data-slot="feed-library-action"
+              className="h-auto min-h-8 max-w-full whitespace-normal"
+            >
+              <LibraryBigIcon aria-hidden />
+              {m.feed_action_library({}, options)}
+            </Button>
+          }
+        />
+      )}
     </div>
   );
 }

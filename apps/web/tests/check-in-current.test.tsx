@@ -47,7 +47,10 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Realm
   const historyReads: { scope: CheckInScope; subject: string }[] = [];
   const history: CheckInXpHistory = {
     kind: 'ready',
-    rows: [{ kind: 'correction', day, xpDelta: -25, reason: 'source_withdrawn' }],
+    rows: [
+      { kind: 'correction', day, xpDelta: -25, reason: 'source_withdrawn' },
+      { kind: 'award', day, xpDelta: 25 },
+    ],
   };
   const attended = new Set<string>();
   const attendanceKey = ({ scope, subject }: { scope: CheckInScope; subject: string }) =>
@@ -176,6 +179,8 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Realm
     expect(host.textContent).toContain('XP corrected');
     expect(host.textContent).toContain('-25 XP');
     expect(host.querySelector('li time[datetime]')?.getAttribute('datetime')).toBe(day);
+    expect(host.querySelectorAll('li time[datetime]')).toHaveLength(1);
+    expect(host.textContent).toContain('+25 XP');
     expect(historyReads).toEqual([{ scope: { kind: 'global' }, subject: otherAccount }]);
 
     // A response that arrives after the account changes cannot restore private activity.
@@ -200,6 +205,8 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Realm
         !!host.querySelector('select')?.querySelector(`option[value="${realm}"]`),
     );
     expect(host.querySelector('select')?.value).toBe(lateSpace);
+    expect(host.querySelector('h2')?.textContent).toBe('Realm check-in');
+    expect(panel(lateSpaceName)?.querySelector('a')?.getAttribute('href')).toBe('/en/realms/' + lateSpace);
     expect(spaceReads).toEqual([{ realmId: lateSpace, subject: linkedAccount }]);
     expect(pickerReads.filter(({ subject }) => subject === linkedAccount).map(({ cursor }) => cursor)).toEqual([
       undefined,

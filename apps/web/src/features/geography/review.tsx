@@ -1,4 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { GeoPlaceBoundaryCandidate } from '@rezics/geo-contract';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -8,6 +11,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { externalGeoHref } from './model';
 import {
   geoReviewId,
+  reviewAdoption,
   type GeoReviewAdoption,
   type GeoReviewCandidate,
   type GeoReviewPort,
@@ -36,6 +40,7 @@ export function GeoReview({ search, port, onTarget, onDenied }: Props) {
   const [loadRevision, setLoadRevision] = useState(0);
   const subjectId = search.subject;
   const candidateId = search.candidate;
+  useLoadingFeedback(Boolean(subjectId && candidateId && !read));
 
   useEffect(() => {
     if (!subjectId || !candidateId) return;
@@ -83,44 +88,63 @@ export function GeoReview({ search, port, onTarget, onDenied }: Props) {
   };
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <form onSubmit={open} className="flex flex-wrap items-end gap-3">
-        <label className="grid min-w-0 basis-56 gap-1 text-sm">
-          {m.geography_review_subject()}
-          <Input
-            name="subject"
-            type="text"
-            defaultValue={subjectId}
-            maxLength={36}
-            autoComplete="off"
-            required
-            disabled={busy}
-          />
-        </label>
-        <label className="grid min-w-0 basis-56 gap-1 text-sm">
-          {m.geography_review_candidate()}
-          <Input
-            name="candidate"
-            type="text"
-            defaultValue={candidateId}
-            maxLength={36}
-            autoComplete="off"
-            required
-            disabled={busy}
-          />
-        </label>
-        <Button type="submit" variant="outline" disabled={busy}>
-          {m.geography_review_open()}
-        </Button>
-        {invalidTarget && (
-          <p role="status" className="basis-full text-sm">
-            {m.geography_review_invalid_ids()}
-          </p>
-        )}
-      </form>
+    <div className="@container space-y-6">
+      {read?.state !== 'denied' && (
+        <form
+          onSubmit={open}
+          className="grid min-w-0 items-end gap-3 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+        >
+          {!read && (!subjectId || !candidateId) && (
+            <p className="col-span-full text-sm text-muted-foreground">{m.rw_geography_lookup()}</p>
+          )}
+          <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+            {m.geography_review_subject()}
+            <Input
+              name="subject"
+              type="text"
+              className="h-10 font-mono text-sm"
+              spellCheck={false}
+              defaultValue={subjectId}
+              maxLength={36}
+              autoComplete="off"
+              required
+              disabled={busy}
+            />
+          </label>
+          <label className="grid min-w-0 gap-1.5 text-sm font-medium">
+            {m.geography_review_candidate()}
+            <Input
+              name="candidate"
+              type="text"
+              className="h-10 font-mono text-sm"
+              spellCheck={false}
+              defaultValue={candidateId}
+              maxLength={36}
+              autoComplete="off"
+              required
+              disabled={busy}
+            />
+          </label>
+          <Button type="submit" size="lg" variant={read?.state === 'ready' ? 'outline' : 'default'} disabled={busy}>
+            {m.geography_review_open()}
+          </Button>
+          {invalidTarget && (
+            <p role="status" className="col-span-full text-sm">
+              {m.geography_review_invalid_ids()}
+            </p>
+          )}
+        </form>
+      )}
       {subjectId && candidateId && !read && <p role="status">{m.access_loading()}</p>}
       {read?.state === 'missing' && <p role="status">{m.geography_review_missing()}</p>}
-      {read?.state === 'denied' && <p role="status">{m.geography_access_denied()}</p>}
+      {read?.state === 'denied' && (
+        <div className="space-y-2">
+          <p role="status">{m.geography_access_denied()}</p>
+          <Button type="button" variant="outline" onClick={reload}>
+            {m.geography_check_access()}
+          </Button>
+        </div>
+      )}
       {read?.state === 'unavailable' && (
         <div className="space-y-2">
           <p role="status">{m.geography_review_read_failed()}</p>
@@ -157,7 +181,8 @@ function CandidateReview({
   const confirmation = useRef<HTMLButtonElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
   const edited = useRef(false);
-  const { snapshot, subjectId, candidateId, currentVersionId } = candidate;
+  const { snapshot, subjectId, currentVersionId } = candidate;
+  useLoadingFeedback(command?.state === 'sending' || boundary?.state === 'loading');
   const source = externalGeoHref(snapshot.citation);
   const primaryNames = snapshot.names.filter((name) => name.kind === 'primary');
   const label =
@@ -217,31 +242,8 @@ function CandidateReview({
     event.preventDefault();
     if (command) return;
     const form = new FormData(event.currentTarget);
-    const choice = form.get('geometry');
-    let geometry: GeoReviewAdoption['geometry'];
-    if (choice === 'none') geometry = null;
-    else if (choice === 'boundary' && boundary?.state === 'ready') {
-      geometry = { boundaryCandidateId: boundary.data.boundaryCandidateId };
-    } else if (typeof choice === 'string' && snapshot.points.some((point) => point.claimId === choice)) {
-      geometry = { claimId: choice };
-    } else {
-      setInvalid(true);
-      return;
-    }
-    const previous = form.get('previous-source');
-    const previousSourceSubjectId = geoReviewId(previous);
-    const parents: GeoReviewAdoption['parents'] = [];
-    for (const parent of snapshot.parents) {
-      const written = form.get(parent.claimId);
-      if (written === '') continue;
-      const parentId = geoReviewId(written);
-      if (!parentId || parentId === subjectId || parents.some((item) => item.subjectId === parentId)) {
-        setInvalid(true);
-        return;
-      }
-      parents.push({ subjectId: parentId, claimId: parent.claimId });
-    }
-    if (previous !== '' && (!previousSourceSubjectId || previousSourceSubjectId === subjectId)) {
+    const input = reviewAdoption(candidate, form, boundary?.state === 'ready' ? boundary.data : undefined);
+    if (!input) {
       setInvalid(true);
       return;
     }
@@ -251,14 +253,7 @@ function CandidateReview({
       state: 'confirm',
       selection: {
         idempotencyKey: crypto.randomUUID(),
-        input: {
-          subjectId,
-          candidateId,
-          expectedVersionId: currentVersionId,
-          ...(previousSourceSubjectId ? { previousSourceSubjectId } : {}),
-          parents,
-          geometry,
-        },
+        input,
       },
     });
     onBusy(true);
@@ -289,180 +284,286 @@ function CandidateReview({
 
   const confirm = command?.state === 'confirm' || command?.state === 'uncertain';
   return (
-    <section aria-labelledby="geo-candidate-heading" className="space-y-4 border-t border-border pt-4">
-      <h2 id="geo-candidate-heading" className="text-lg font-semibold" lang={label?.language}>
-        {label?.value ?? m.geography_review_candidate()}
-      </h2>
-      <dl className="space-y-2 text-sm">
-        {snapshot.names.some((name) => name !== label) && (
+    <section
+      aria-labelledby="geo-candidate-heading"
+      className="grid min-w-0 items-start gap-6 border-t pt-5 @4xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.25fr)] @4xl:gap-10"
+    >
+      <div className="min-w-0 space-y-4 wrap-anywhere">
+        <h2 id="geo-candidate-heading" className="text-2xl font-semibold tracking-tight" lang={label?.language}>
+          {label?.value ?? m.geography_review_candidate()}
+        </h2>
+        <dl className="space-y-4 text-sm leading-relaxed [&_dt]:mb-1 [&_dt]:text-muted-foreground">
+          {snapshot.names.some((name) => name !== label) && (
+            <div>
+              <dt className="font-medium">{m.showcase_people_names()}</dt>
+              <dd>
+                <ul>
+                  {snapshot.names.map(
+                    (name, index) =>
+                      name !== label && (
+                        <li key={index} lang={name.language}>
+                          {name.value}
+                        </li>
+                      ),
+                  )}
+                </ul>
+              </dd>
+            </div>
+          )}
+          {snapshot.address && (
+            <div>
+              <dt className="font-medium">{m.geography_review_address()}</dt>
+              <dd>
+                {snapshot.address.lines.map((line, index) => (
+                  <div key={index} lang={line.language}>
+                    {line.value}
+                  </div>
+                ))}
+                {snapshot.address.postalCode}
+              </dd>
+            </div>
+          )}
           <div>
-            <dt className="font-medium">{m.showcase_people_names()}</dt>
+            <dt className="font-medium">{m.geography_sources()}</dt>
             <dd>
-              <ul>
-                {snapshot.names.map(
-                  (name, index) =>
-                    name !== label && (
-                      <li key={index} lang={name.language}>
-                        {name.value}
-                      </li>
-                    ),
+              {source ? (
+                <a href={source} rel="noreferrer" className="underline underline-offset-4">
+                  Wikidata {snapshot.source.external_id} · {snapshot.source.record_revision}
+                </a>
+              ) : (
+                <span>
+                  Wikidata {snapshot.source.external_id} · {snapshot.source.record_revision}
+                </span>
+              )}
+            </dd>
+          </div>
+          {currentVersionId && (
+            <div>
+              <dt className="font-medium">{m.geography_review_current_version()}</dt>
+              <dd>
+                <code className="break-all">{currentVersionId}</code>
+              </dd>
+            </div>
+          )}
+        </dl>
+      </div>
+      <div className="min-w-0 space-y-5 wrap-anywhere">
+        <form onSubmit={(event) => void inspectBoundary(event)} className="flex flex-wrap items-end gap-3">
+          <label className="grid min-w-0 flex-[1_1_14rem] gap-1.5 text-sm font-medium">
+            {m.geography_review_boundary_candidate()}
+            <Input
+              name="boundary"
+              spellCheck={false}
+              maxLength={36}
+              autoComplete="off"
+              required
+              disabled={command !== undefined}
+              onChange={clearBoundary}
+            />
+          </label>
+          <Button
+            type="submit"
+            variant="outline"
+            className="h-auto min-h-10 max-w-full whitespace-normal"
+            disabled={command !== undefined || boundary?.state === 'loading'}
+          >
+            {m.geography_review_boundary_open()}
+          </Button>
+        </form>
+        {boundary?.state === 'loading' && <p role="status">{m.access_loading()}</p>}
+        {boundary?.state === 'invalid' && <p role="status">{m.geography_review_invalid_ids()}</p>}
+        {boundary?.state === 'missing' && <p role="status">{m.geography_review_boundary_missing()}</p>}
+        {boundary?.state === 'unavailable' && <p role="status">{m.geography_review_read_failed()}</p>}
+        {boundary?.state === 'ready' && <BoundaryEvidence candidate={boundary.data} />}
+        <form onSubmit={prepare} className="space-y-3">
+          <fieldset disabled={command !== undefined} className="min-w-0 space-y-5">
+            <fieldset className="min-w-0 space-y-2">
+              <legend id="geo-geometry" className="font-semibold">
+                {m.geography_review_geometry()}
+              </legend>
+              <RadioGroup
+                aria-labelledby="geo-geometry"
+                name="geometry"
+                required
+                disabled={command !== undefined}
+                className="gap-0 divide-y"
+              >
+                {snapshot.points.map((point, index) => (
+                  <Field orientation="horizontal" key={point.claimId} className="min-w-0 py-2">
+                    <RadioGroupItem id={'point-' + index} value={point.claimId} />
+                    <FieldLabel htmlFor={'point-' + index} className="min-w-0 py-1">
+                      <span className="min-w-0 space-y-1">
+                        <PointEvidence point={point} />
+                        <code className="block break-all text-xs font-normal text-muted-foreground">
+                          {point.claimId}
+                        </code>
+                      </span>
+                    </FieldLabel>
+                  </Field>
+                ))}
+                {boundary?.state === 'ready' && (
+                  <Field orientation="horizontal" className="min-h-11">
+                    <RadioGroupItem id="choose-boundary" value="boundary" />
+                    <FieldLabel htmlFor="choose-boundary">{m.geography_review_boundary()}</FieldLabel>
+                  </Field>
                 )}
-              </ul>
-            </dd>
-          </div>
-        )}
-        {snapshot.address && (
-          <div>
-            <dt className="font-medium">{m.geography_review_address()}</dt>
-            <dd>
-              {snapshot.address.lines.map((line, index) => (
-                <div key={index} lang={line.language}>
-                  {line.value}
-                </div>
-              ))}
-              {snapshot.address.postalCode}
-            </dd>
-          </div>
-        )}
-        <div>
-          <dt className="font-medium">{m.geography_sources()}</dt>
-          <dd>
-            {source ? (
-              <a href={source} rel="noreferrer" className="underline underline-offset-4">
-                Wikidata {snapshot.source.external_id} · {snapshot.source.record_revision}
-              </a>
-            ) : (
-              <span>
-                Wikidata {snapshot.source.external_id} · {snapshot.source.record_revision}
-              </span>
+                <Field orientation="horizontal" className="min-h-11">
+                  <RadioGroupItem id="choose-none" value="none" />
+                  <FieldLabel htmlFor="choose-none">{m.geography_review_no_geometry()}</FieldLabel>
+                </Field>
+              </RadioGroup>
+            </fieldset>
+            {snapshot.parents.length > 0 && (
+              <fieldset className="min-w-0 space-y-3 border-t pt-3">
+                <legend className="font-medium">{m.geography_review_parents()}</legend>
+                <p className="text-sm text-muted-foreground">{m.geography_review_parent_help()}</p>
+                {snapshot.parents.map((parent) => (
+                  <label key={parent.claimId} className="grid max-w-md gap-1 text-sm">
+                    {m.geography_review_parent({ externalId: parent.externalId })}
+                    <code className="break-all text-xs text-muted-foreground">{parent.claimId}</code>
+                    <Input name={parent.claimId} maxLength={36} autoComplete="off" />
+                  </label>
+                ))}
+              </fieldset>
             )}
-          </dd>
+            <label className="grid max-w-md gap-1 text-sm">
+              {m.geography_review_previous_source()}
+              <Input name="previous-source" maxLength={36} autoComplete="off" />
+            </label>
+          </fieldset>
+          {invalid && (
+            <p role="status" className="text-sm">
+              {m.geography_review_invalid_ids()}
+            </p>
+          )}
+          {!command && (
+            <Button ref={reviewButton} type="submit">
+              {m.geography_review_continue()}
+            </Button>
+          )}
+          {confirm && (
+            <div className="space-y-3 border-t pt-4">
+              <DecisionSummary candidate={candidate} input={command.selection.input} />
+              <p role="status">
+                {command.state === 'confirm' ? m.geography_review_confirm_help() : m.geography_review_uncertain()}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button ref={confirmation} type="button" onClick={() => void record(command.selection)}>
+                  {command.state === 'confirm' ? m.geography_review_confirm() : m.geography_retry()}
+                </Button>
+                {command.state === 'confirm' && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      edited.current = true;
+                      setCommand(undefined);
+                      onBusy(false);
+                    }}
+                  >
+                    {m.access_cancel()}
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+          {command?.state === 'sending' && <p role="status">{m.geography_review_sending()}</p>}
+          {(command?.state === 'conflict' || command?.state === 'invalid') && (
+            <div className="space-y-2">
+              <p role="status">
+                {command.state === 'conflict' ? m.geography_review_conflict() : m.geography_review_invalid()}
+              </p>
+              <Button type="button" variant="outline" onClick={onReload}>
+                {m.geography_review_open()}
+              </Button>
+            </div>
+          )}
+          {command?.state === 'recorded' && (
+            <p role="status">{m.geography_review_recorded({ version: command.receipt.versionId })}</p>
+          )}
+        </form>
+      </div>
+    </section>
+  );
+}
+
+function PointEvidence({ point }: { point: GeoReviewCandidate['snapshot']['points'][number] }) {
+  return (
+    <>
+      <code dir="ltr" className="block tabular-nums">
+        {point.coordinates.join(', ')}
+      </code>
+      <span className="block text-sm font-normal">
+        {point.accuracyMeters === null
+          ? m.rw_geography_accuracy_unknown()
+          : m.geography_review_accuracy({ meters: String(point.accuracyMeters) })}
+      </span>
+    </>
+  );
+}
+
+function DecisionSummary({ candidate, input }: { candidate: GeoReviewCandidate; input: GeoReviewAdoption }) {
+  const { geometry } = input;
+  const point =
+    geometry && 'claimId' in geometry
+      ? candidate.snapshot.points.find((item) => item.claimId === geometry.claimId)
+      : undefined;
+  return (
+    <section aria-labelledby="geo-decision" className="space-y-3 text-sm wrap-anywhere">
+      <h3 className="text-lg font-semibold" id="geo-decision">
+        {m.rw_geography_decision()}
+      </h3>
+      <dl className="space-y-2 [&_dt]:font-medium [&_dd]:font-mono [&_dd]:text-xs">
+        <div>
+          <dt>{m.geography_review_subject()}</dt>
+          <dd>{input.subjectId}</dd>
         </div>
-        {currentVersionId && (
+        <div>
+          <dt>{m.geography_review_candidate()}</dt>
+          <dd>{input.candidateId}</dd>
+        </div>
+        {input.expectedVersionId && (
           <div>
-            <dt className="font-medium">{m.geography_review_current_version()}</dt>
+            <dt>{m.geography_review_current_version()}</dt>
+            <dd>{input.expectedVersionId}</dd>
+          </div>
+        )}
+        {geometry && 'boundaryCandidateId' in geometry && (
+          <div>
+            <dt>{m.geography_review_boundary()}</dt>
+            <dd>{geometry.boundaryCandidateId}</dd>
+          </div>
+        )}
+        {point && (
+          <div>
+            <dt>{m.geography_review_geometry()}</dt>
             <dd>
-              <code className="break-all">{currentVersionId}</code>
+              <PointEvidence point={point} />
+              {point.claimId}
             </dd>
+          </div>
+        )}
+        {input.parents.map((parent) => (
+          <div key={parent.claimId}>
+            <dt>
+              {m.geography_review_parent({
+                externalId:
+                  candidate.snapshot.parents.find((item) => item.claimId === parent.claimId)?.externalId ??
+                  parent.claimId,
+              })}
+            </dt>
+            <dd>{parent.claimId}</dd>
+            <dd>{parent.subjectId}</dd>
+          </div>
+        ))}
+        {input.previousSourceSubjectId && (
+          <div>
+            <dt>{m.geography_review_previous_source()}</dt>
+            <dd>{input.previousSourceSubjectId}</dd>
           </div>
         )}
       </dl>
-      <form onSubmit={(event) => void inspectBoundary(event)} className="flex flex-wrap items-end gap-3">
-        <label className="grid min-w-0 basis-64 gap-1 text-sm">
-          {m.geography_review_boundary_candidate()}
-          <Input
-            name="boundary"
-            maxLength={36}
-            autoComplete="off"
-            required
-            disabled={command !== undefined}
-            onChange={clearBoundary}
-          />
-        </label>
-        <Button type="submit" variant="outline" disabled={command !== undefined || boundary?.state === 'loading'}>
-          {m.geography_review_boundary_open()}
-        </Button>
-      </form>
-      {boundary?.state === 'loading' && <p role="status">{m.access_loading()}</p>}
-      {boundary?.state === 'invalid' && <p role="status">{m.geography_review_invalid_ids()}</p>}
-      {boundary?.state === 'missing' && <p role="status">{m.geography_review_boundary_missing()}</p>}
-      {boundary?.state === 'unavailable' && <p role="status">{m.geography_review_read_failed()}</p>}
-      {boundary?.state === 'ready' && <BoundaryEvidence candidate={boundary.data} />}
-      <form onSubmit={prepare} className="space-y-3">
-        <fieldset disabled={command !== undefined} className="space-y-4">
-          <fieldset className="space-y-2">
-            <legend className="font-medium">{m.geography_review_geometry()}</legend>
-            {snapshot.points.map((point) => (
-              <label key={point.claimId} className="flex min-h-10 items-center gap-2 text-sm">
-                <input type="radio" name="geometry" value={point.claimId} required />
-                <span>
-                  <code dir="ltr">{point.coordinates.join(', ')}</code>
-                  {point.accuracyMeters !== null && (
-                    <span> · {m.geography_review_accuracy({ meters: String(point.accuracyMeters) })}</span>
-                  )}
-                  <code className="block break-all text-xs text-muted-foreground">{point.claimId}</code>
-                </span>
-              </label>
-            ))}
-            {boundary?.state === 'ready' && (
-              <label className="flex min-h-10 items-center gap-2 text-sm">
-                <input type="radio" name="geometry" value="boundary" required />
-                {m.geography_review_boundary()}
-              </label>
-            )}
-            <label className="flex min-h-10 items-center gap-2 text-sm">
-              <input type="radio" name="geometry" value="none" required />
-              {m.geography_review_no_geometry()}
-            </label>
-          </fieldset>
-          {snapshot.parents.length > 0 && (
-            <fieldset className="space-y-2">
-              <legend className="font-medium">{m.geography_review_parents()}</legend>
-              <p className="text-sm text-muted-foreground">{m.geography_review_parent_help()}</p>
-              {snapshot.parents.map((parent) => (
-                <label key={parent.claimId} className="grid max-w-md gap-1 text-sm">
-                  {m.geography_review_parent({ externalId: parent.externalId })}
-                  <code className="break-all text-xs text-muted-foreground">{parent.claimId}</code>
-                  <Input name={parent.claimId} maxLength={36} autoComplete="off" />
-                </label>
-              ))}
-            </fieldset>
-          )}
-          <label className="grid max-w-md gap-1 text-sm">
-            {m.geography_review_previous_source()}
-            <Input name="previous-source" maxLength={36} autoComplete="off" />
-          </label>
-        </fieldset>
-        {invalid && (
-          <p role="status" className="text-sm">
-            {m.geography_review_invalid_ids()}
-          </p>
-        )}
-        {!command && (
-          <Button ref={reviewButton} type="submit">
-            {m.geography_review_continue()}
-          </Button>
-        )}
-        {confirm && (
-          <div className="space-y-2">
-            <p role="status">
-              {command.state === 'confirm' ? m.geography_review_confirm_help() : m.geography_review_uncertain()}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Button ref={confirmation} type="button" onClick={() => void record(command.selection)}>
-                {command.state === 'confirm' ? m.geography_review_confirm() : m.geography_retry()}
-              </Button>
-              {command.state === 'confirm' && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    edited.current = true;
-                    setCommand(undefined);
-                    onBusy(false);
-                  }}
-                >
-                  {m.access_cancel()}
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
-        {command?.state === 'sending' && <p role="status">{m.geography_review_sending()}</p>}
-        {(command?.state === 'conflict' || command?.state === 'invalid') && (
-          <div className="space-y-2">
-            <p role="status">
-              {command.state === 'conflict' ? m.geography_review_conflict() : m.geography_review_invalid()}
-            </p>
-            <Button type="button" variant="outline" onClick={onReload}>
-              {m.geography_review_open()}
-            </Button>
-          </div>
-        )}
-        {command?.state === 'recorded' && (
-          <p role="status">{m.geography_review_recorded({ version: command.receipt.versionId })}</p>
-        )}
-      </form>
+      {!geometry && <p className="font-medium">{m.geography_review_no_geometry()}</p>}
     </section>
   );
 }

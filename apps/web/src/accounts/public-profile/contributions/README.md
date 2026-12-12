@@ -32,6 +32,11 @@ route's existing anonymous plan: `POST /v1/pages:read` for the named composition
 is Content's `author_posts.list` or `author_threads.list`; no cursor chain, row point reads or additional page bodies
 are retained. Collections and Realms keep their current readers.
 
+The native link and in-app movement use the same localized history address. Preserve unrelated query
+fields in order, including repeated keys and their original encoding, and keep the fragment. Starting
+or clearing a search replaces its own fields and drops the ordinary contribution cursor. Search hits
+restore focus only when the place, kind, thread, post, revision and destination still match.
+
 The live visit stores at most eight accepted predecessor cursor strings and one current coordinate (nine coordinates
 total), each within the route's 4096-character cursor limit. A direct cursor address starts with no predecessor.
 Only an admitted native replacement moves the history; failure keeps the exact attempted target for Retry and leaves

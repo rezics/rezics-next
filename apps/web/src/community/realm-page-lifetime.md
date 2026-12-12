@@ -180,10 +180,24 @@ the lifetime proof limits above.
 
 ## Public page composition
 
-The Realm name is the page heading when a Realm is available. Its description belongs in About. Starting a
-discussion, joining and managing a subscription are actions in the header. Reading destinations, including
-Categories and Tags, are independent of management. The public report action stays with the member's other
-actions. An authorized operator gets a separate entry outside the reading destinations.
+On the ID and named routes, lead with the disclosed avatar, Realm name, member count and About link.
+The name is the page heading. On an interior page it links to this Realm's localized Home, clearing the
+previous selection. Starting a discussion, joining and managing a subscription stay in the header.
+Keep Report in the member's actions and authorized management links outside reader navigation. About
+holds the full artwork, introduction, rules and any admitted schedule. Other public destinations reserve
+no banner space.
+
+Following the [forum and reading references](../../../../ref/web/reference-structure.md), put Categories,
+Tags and any admitted Polls beside Recent discussions. On a complete, empty public Home, place these
+links in the empty result instead. Preserve the [discussion continuation and return](realm-catalogue-navigation.md#realm-discussions-and-characters).
+The reading area distinguishes the complete Catalogue from Publications. It may preview up to two
+published subjects already disclosed by Home. Each opens with the same Realm and Home return address.
+Never infer catalogue membership, ordering or totals from that selection. Place reading and About beside
+the list when space permits and after it on a phone.
+
+Interior pages show peers as links with the current destination marked. A named menu opens the other
+group. Keep direct URLs and modified clicks. Recheck the visit before navigation and the same reader's
+poll admission before opening Polls. The Reading menu and its discussion counterpart confer no access.
 
 Show Join to visitors who can ask to join. An anonymous activation opens the shared account dialog with the
 current page as the return address. Follow is in the header's [More actions menu](../../../../docs/development/feature-design.md#shared-interface-components).
@@ -211,14 +225,18 @@ Unknown and unauthorized sections stay closed, including on a direct visit.
   workbench owns queue, appeal and case checks. Narrower operators can enter their task directly.
 - Overview links to permitted queues without estimating totals. It can show current membership, visibility,
   a confirmed empty rules selection and the next scheduled reading by UTC date. An available empty schedule
-  offers an add action. A missing observation supplies no work count.
+  offers an add action. A missing observation supplies no work count. Managers can inspect
+  [discussion openings](../insights/participation/README.md) independently of discussion-report access.
+  The Overview and shell menu expose the same admitted links, including on narrow screens.
 
 The optional `from` coordinate accepts this locale and this Realm's public addresses with validated reading
 operands. A direct visit or an invalid coordinate returns to the current Realm home. The opener can regain
 focus only for the matching reader, Realm, return address and still-admitted action. Selecting a section closes
 the phone menu and moves focus to its heading. A later interaction takes precedence.
 
-Keep opened editors above responsive navigation and hidden and inert across section changes. The native editor
+The root reading outlet treats only `section` as a window of the same management visit. The guards still run.
+A different Realm, locale, return origin or viewer crosses the boundary. Keep opened editors mounted, hidden
+and inert while visiting another section. The native editor
 owns drafts, request keys and uncertain outcomes. Leaving the workspace uses the editor's departure protection.
 Loss of a grant removes the corresponding controller. Reader replacement, including an equal session write,
 retires the old admission. Orphaning closes the workspace. After removal only the

@@ -8,10 +8,11 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useMatch, useRouterState } from '@tanstack/react-router';
-import { dismissMenuForNavigation } from '@rezics/ui/menu';
+import { dismissMenuForNavigation, type NavigationMenuOpener } from '@rezics/ui/menu';
 
 type Owner = {
   identity: object;
@@ -23,6 +24,7 @@ type ContextNavigation = {
   scope: object;
   active: object | null;
   workspace: boolean;
+  phone: RefObject<NavigationMenuOpener | null>;
   target: HTMLDivElement | null;
   register(owner: Owner): () => void;
   attach(target: HTMLDivElement | null): void | (() => void);
@@ -33,6 +35,7 @@ const ContextNavigation = createContext<ContextNavigation | null>(null);
 export function ShellContextNavigationProvider({ children }: { children: ReactNode }) {
   const routeKey = useLocation({ select: (location) => location.pathname });
   const scope = useMemo(() => ({}), [routeKey]);
+  const phone = useRef<NavigationMenuOpener | null>(null);
   const [owners, setOwners] = useState<readonly Owner[]>([]);
   const [target, setTarget] = useState<HTMLDivElement | null>(null);
   const register = useCallback((owner: Owner) => {
@@ -56,6 +59,7 @@ export function ShellContextNavigationProvider({ children }: { children: ReactNo
       scope,
       active: active?.identity ?? null,
       workspace: active?.workspace ?? false,
+      phone,
       target,
       register,
       attach,
@@ -63,6 +67,10 @@ export function ShellContextNavigationProvider({ children }: { children: ReactNo
     [scope, active, target, register, attach],
   );
   return <ContextNavigation value={value}>{children}</ContextNavigation>;
+}
+
+export function useShellPhoneNavigation() {
+  return useContext(ContextNavigation)?.phone;
 }
 
 export function useShellWorkspaceNavigation() {

@@ -116,6 +116,18 @@ let editorNavigation = false;
 let boundaryUnknownSent = false;
 let boundaryReadFails = false;
 
+/** The owner editor scenarios exercise the member command handlers below. */
+export function collectionStoryEditorOperations(id: string) {
+  if (!editorNavigation || id !== baseCollection.id) return [];
+  return [
+    'collection_member.update',
+    'collection_member.delete',
+    'collection_member.restore',
+    'collection_member.batch_remove',
+    'collection_member.transfer',
+  ];
+}
+
 export function setCollectionStoryMode(next: CollectionStoryMode, editor = false): void {
   mode = next;
   editorNavigation = editor;

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { footprintStoryBookId, prepareFootprints } from '../../../kernel/fake/footprints';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory } from '../../page';
 
@@ -29,6 +30,21 @@ export const Timeline: Story = {
   render: () => (
     <PageStory visitor="Signed In" path="/my/footprints" credentialMode="session" prepareFixture={timelineFixture} />
   ),
+  play: async ({ canvas }) => {
+    const timeline = within(await canvas.findByRole('region', { name: m.footprint_timeline() }));
+    await expect(timeline.getAllByRole('heading', { level: 3 })).toHaveLength(3);
+    await expect(timeline.getAllByRole('link')[0]).toHaveAttribute(
+      'href',
+      `/${getLocale()}/subjects/${footprintStoryBookId}`,
+    );
+    const row = within(timeline.getAllByRole('listitem')[1]!);
+    const remove = row.getByRole('button', { name: m.footprint_delete() });
+    await userEvent.click(remove);
+    await expect(row.getByText(m.footprint_confirm())).toBeVisible();
+    await userEvent.click(row.getByRole('button', { name: m.footprint_cancel() }));
+    await expect(remove).toHaveFocus();
+    await expect(timeline.getAllByRole('listitem')).toHaveLength(3);
+  },
 };
 
 export const Empty: Story = {
@@ -73,11 +89,12 @@ export const RetryCorrection: Story = {
     const canvas = within(canvasElement);
     const timeline = within(await canvas.findByRole('region', { name: m.footprint_timeline() }));
     await userEvent.click(timeline.getByRole('button', { name: m.footprint_edit() }));
+    await waitFor(() => expect(canvas.getByRole('heading', { level: 2, name: m.footprint_edit() })).toHaveFocus());
     const seconds = canvas.getByRole('spinbutton', { name: m.footprint_seconds() });
     await expect(seconds).toHaveValue(1800);
     await userEvent.clear(seconds);
     await userEvent.type(seconds, '2700');
-    await userEvent.click(canvas.getByRole('button', { name: m.footprint_save(), exact: true }));
+    await userEvent.click(canvas.getByRole('button', { name: m.footprint_save() }));
 
     const failure = within(await canvas.findByRole('alert'));
     await expect(failure.getByText(m.footprint_failed_retryable())).toBeVisible();
@@ -91,5 +108,24 @@ export const RetryCorrection: Story = {
       expect(totals.getByText(newDuration)).toBeVisible();
     });
     await expect(canvas.queryByRole('alert')).not.toBeInTheDocument();
+  },
+};
+
+export const FilteredPhone: Story = {
+  globals: { viewport: { value: 'phone390' } },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path="/my/footprints?fromDay=2026-11-25&beforeDay=2026-11-27"
+      credentialMode="session"
+      prepareFixture={timelineFixture}
+    />
+  ),
+  play: async ({ canvas }) => {
+    const timeline = within(await canvas.findByRole('region', { name: m.footprint_timeline() }));
+    await expect(timeline.getByText(m.footprint_empty())).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_personal_clear() }));
+    await expect(await canvas.findByRole('heading', { name: m.footprint_undated() })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.rw_personal_clear() })).toBeNull();
   },
 };

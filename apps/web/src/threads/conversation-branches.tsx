@@ -1,5 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
+import { ArrowDownIcon, ArrowUpIcon, ChevronsDownIcon, CircleCheckIcon } from 'lucide-react';
 import {
   createContext,
   useContext,
@@ -13,6 +14,7 @@ import {
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { replaceReadingFragment } from '../shell/reading-history';
+import { acceptedAnswerLabel } from './accepted-answer-card';
 import { ConversationInspection } from './conversation-presentation';
 import { threadLocation } from './thread-href';
 import {
@@ -75,6 +77,10 @@ export function ConversationBranches({
   renderPost,
   placeReturn,
   openingPostId,
+  afterOpening,
+  acceptedPostId,
+  pollReturn,
+  subjectReturn,
 }: {
   model: ConversationPageModel;
   thread: { id: string; title: string | null };
@@ -86,7 +92,12 @@ export function ConversationBranches({
   renderPost: (row: ConversationRow) => ReactNode;
   placeReturn?: string | undefined;
   openingPostId?: string | undefined;
+  afterOpening?: ReactNode;
+  acceptedPostId?: string | undefined;
+  pollReturn?: string | undefined;
+  subjectReturn?: string | undefined;
 }) {
+  const returnNavigation = useRef<HTMLElement>(null);
   const [stored, setVisit] = useState(() => initialVisit(scope));
   // Reset presentation in place: keying the region would discard mounted post editors.
   const visit = stored.scope === scope ? stored : initialVisit(scope);
@@ -95,7 +106,8 @@ export function ConversationBranches({
   live.current = { scope, current, isCurrent };
   const ownsVisit = () => live.current.scope === scope && live.current.current && live.current.isCurrent();
   const navigation: ParentNavigation = {
-    exactHref: (parentId) => threadLocation(getLocale(), thread, undefined, parentId, undefined, placeReturn),
+    exactHref: (parentId) =>
+      threadLocation(getLocale(), thread, undefined, parentId, undefined, placeReturn, pollReturn, subjectReturn),
   };
   const reveal = (collapsed: ReadonlySet<number>, row: ConversationRow) => {
     const next = new Set(collapsed);
@@ -114,12 +126,19 @@ export function ConversationBranches({
     if (!row) return;
     const target = conversationPostElement(listRef.current, row.anchorId);
     if (!target) return;
-    target.scrollIntoView?.({ block: 'start' });
     const origin = visit.focus.element;
-    // The ancestry controls and the Post share a row, but the controls sit outside the Post.
-    if (origin?.isConnected && target.closest('[data-conversation-row]')?.contains(origin))
+    const wrapper = target.closest<HTMLElement>('[data-conversation-row]');
+    // On a long opening the originating answer link may be several screens below the post's start.
+    if (origin?.isConnected && wrapper?.contains(origin)) {
+      origin.scrollIntoView?.({ block: 'center' });
       origin.focus({ preventScroll: true });
-    else target.focus({ preventScroll: true });
+    } else {
+      // Include the relationship controls and answer marker. A localized return bar may wrap on phones.
+      const destination = wrapper ?? target;
+      destination.style.setProperty('--conversation-return-height', `${returnNavigation.current?.offsetHeight ?? 0}px`);
+      destination.scrollIntoView?.({ block: 'start' });
+      target.focus({ preventScroll: true });
+    }
   }, [visit.focus, scope]);
   // External fragment navigation also opens a collapsed destination, without creating a
   // fabricated return point. The list's regular deep-link focus runs after this disclosure.
@@ -135,7 +154,7 @@ export function ConversationBranches({
     );
   }, [hash, scope, model]);
 
-  function follow(event: MouseEvent, origin: ConversationRow) {
+  function follow(event: MouseEvent, origin?: ConversationRow) {
     if (
       event.defaultPrevented ||
       event.button !== 0 ||
@@ -148,9 +167,9 @@ export function ConversationBranches({
     if (!ownsVisit()) return;
     const constructor = event.currentTarget.ownerDocument.defaultView?.Element;
     if (!constructor || !(event.target instanceof constructor)) return;
-    const link = (event.target as Element).closest('a');
+    const link = event.target.closest('a');
     const href = link?.getAttribute('href');
-    if (!href?.startsWith('#post-')) return;
+    if (!link || !href?.startsWith('#post-')) return;
     let id: string;
     try {
       id = decodeURIComponent(href.slice('#post-'.length));
@@ -158,15 +177,16 @@ export function ConversationBranches({
       return;
     }
     const destination = model.byId.get(id);
-    if (!destination || destination.index === origin.index) return;
+    if (!destination || destination.index === origin?.index) return;
     event.preventDefault();
-    const source = link as HTMLElement;
     setVisit((previous) => {
       if (previous.scope !== scope || !ownsVisit()) return previous;
       return {
         ...previous,
         collapsed: reveal(previous.collapsed, destination),
-        returns: [...previous.returns.slice(-(conversationDepth - 1)), { index: origin.index, element: source }],
+        returns: origin
+          ? [...previous.returns.slice(-(conversationDepth - 1)), { index: origin.index, element: link }]
+          : [],
         focus: { index: destination.index, element: null },
       };
     });
@@ -201,17 +221,47 @@ export function ConversationBranches({
   }
 
   const returnPoint = visit.returns.at(-1);
+  const openingRow = openingPostId ? model.byId.get(openingPostId) : undefined;
+  const readableReplies = current ? model.rows.filter((row) => row.readable && row !== openingRow) : [];
+  const first = readableReplies[0];
+  const last = readableReplies.at(-1);
+  const jumpClass =
+    'inline-flex min-h-9 min-w-0 items-center gap-1.5 rounded-sm text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11';
   return (
     <ParentNavigationContext.Provider value={navigation}>
-      <div data-slot="conversation-branches" className="min-w-0 space-y-3">
-        <ConversationInspection label={m.conversation_scope()} className="px-1">
-          <p className="text-xs leading-relaxed text-muted-foreground">{m.thread_branch_scope()}</p>
-        </ConversationInspection>
+      <div data-slot="conversation-branches" className="min-w-0">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 border-b pb-1">
+          {first ? (
+            <nav
+              aria-label={m.thread_posts_heading()}
+              data-slot="conversation-jumps"
+              className={cn(
+                'flex min-w-0 items-center gap-x-2 text-balance sm:flex-wrap sm:gap-x-4',
+                last !== first && 'max-sm:grid max-sm:grid-cols-2',
+              )}
+            >
+              <a href={`#${first.anchorId}`} onClick={(event) => follow(event)} className={jumpClass}>
+                <ArrowDownIcon aria-hidden="true" className="size-4 shrink-0" />
+                {m.rw_discussion_first_reply()}
+              </a>
+              {last && last !== first ? (
+                <a href={`#${last.anchorId}`} onClick={(event) => follow(event)} className={jumpClass}>
+                  <ChevronsDownIcon aria-hidden="true" className="size-4 shrink-0" />
+                  {m.rw_discussion_last_reply()}
+                </a>
+              ) : null}
+            </nav>
+          ) : null}
+          <ConversationInspection label={m.conversation_scope()} className="max-w-full open:basis-full">
+            <p className="text-xs leading-relaxed text-muted-foreground">{m.thread_branch_scope()}</p>
+          </ConversationInspection>
+        </div>
         {current && returnPoint ? (
           <nav
+            ref={returnNavigation}
             data-slot="conversation-return-navigation"
             aria-label={m.thread_branch_return_navigation()}
-            className="sticky top-20 z-10 flex min-w-0 flex-wrap items-center gap-1 rounded-xl bg-muted/50 p-2"
+            className="sticky top-[var(--shell-header-height,4rem)] z-10 flex min-w-0 flex-wrap items-center gap-1 border-b bg-background py-1"
           >
             <Button type="button" variant="outline" className={controlClass} onClick={returnToOrigin}>
               {m.thread_branch_return({ position: returnPoint.index + 1 })}
@@ -230,7 +280,7 @@ export function ConversationBranches({
         >
           {model.rows.map((row) => {
             const collapsed = visit.collapsed.has(row.index);
-            const opening = row.id === openingPostId;
+            const opening = row === openingRow;
             const regionId = `branch-content-${thread.id}-${row.index}`;
             return (
               <li
@@ -242,25 +292,44 @@ export function ConversationBranches({
                 data-slot={opening ? 'conversation-opening' : 'conversation-reply'}
                 hidden={conversationRowHidden(row, visit.collapsed)}
                 onClickCapture={(event) => follow(event, row)}
-                className={
-                  opening ? 'min-w-0 space-y-2 pb-3' : 'min-w-0 space-y-2 border-s-2 border-border py-3 ps-2 sm:ps-3'
-                }
-                style={{ marginInlineStart: `min(${Math.min(row.ancestors.length, 3) * 0.5}rem, 4vw)` }}
+                className={cn(
+                  'min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+var(--conversation-return-height,0px))] pt-2',
+                  opening && 'pb-2',
+                  row.ancestors.length > 0 && 'border-s-2 ps-2 sm:ps-3',
+                )}
+                style={{ marginInlineStart: `min(${Math.min(Math.max(row.ancestors.length - 1, 0), 3)}rem, 5vw)` }}
               >
                 <div
                   data-slot="conversation-row-controls"
-                  className="flex min-w-0 flex-wrap items-center gap-1 px-1 text-xs text-muted-foreground [overflow-wrap:anywhere]"
+                  className="flex min-w-0 flex-wrap items-center gap-x-2 px-1 text-xs text-muted-foreground [overflow-wrap:anywhere] sm:px-2"
                 >
                   {opening ? (
                     <span
                       data-slot="conversation-opening-label"
-                      className="inline-flex min-h-6 items-center rounded-full bg-muted px-2 font-semibold text-foreground"
+                      className="inline-flex min-h-6 items-center font-semibold text-foreground"
                     >
                       {m.conversation_opening()}
                     </span>
                   ) : null}
-                  <a href={`#${row.anchorId}`} className={cn(controlClass, 'inline-flex items-center hover:underline')}>
-                    {m.thread_branch_position({ position: row.index + 1 })}
+                  {current && row.readable && row.id === acceptedPostId ? (
+                    <span
+                      data-slot="accepted-reply"
+                      className="inline-flex items-center gap-1 font-semibold text-primary"
+                    >
+                      <CircleCheckIcon aria-hidden="true" className="size-4" />
+                      {acceptedAnswerLabel(getLocale())}
+                    </span>
+                  ) : null}
+                  <a
+                    href={`#${row.anchorId}`}
+                    aria-label={m.thread_branch_position({ position: row.index + 1 })}
+                    title={m.thread_branch_position({ position: row.index + 1 })}
+                    className={cn(
+                      controlClass,
+                      'inline-flex min-w-8 items-center font-medium tabular-nums hover:underline',
+                    )}
+                  >
+                    #{row.index + 1}
                   </a>
                   {row.relatedCount > 0 ? (
                     <Button
@@ -282,25 +351,28 @@ export function ConversationBranches({
                         : m.thread_branch_collapse({ count: row.relatedCount })}
                     </Button>
                   ) : null}
+                  {row.ancestors.length ? (
+                    <ConversationInspection
+                      label={m.conversation_reply_path()}
+                      className="ms-auto text-xs open:basis-full"
+                    >
+                      <nav aria-label={m.thread_branch_path()} className="min-w-0">
+                        <ol className="flex min-w-0 flex-wrap items-center gap-1">
+                          {row.ancestors.map((index) => (
+                            <li key={index} className="min-w-0">
+                              <a
+                                href={`#${model.rows[index]!.anchorId}`}
+                                className={`${controlClass} inline-flex items-center underline underline-offset-4`}
+                              >
+                                {m.thread_branch_position({ position: index + 1 })}
+                              </a>
+                            </li>
+                          ))}
+                        </ol>
+                      </nav>
+                    </ConversationInspection>
+                  ) : null}
                 </div>
-                {row.ancestors.length ? (
-                  <ConversationInspection label={m.conversation_reply_path()} className="px-2 [overflow-wrap:anywhere]">
-                    <nav aria-label={m.thread_branch_path()} className="min-w-0">
-                      <ol className="flex min-w-0 flex-wrap items-center gap-1">
-                        {row.ancestors.map((index) => (
-                          <li key={index} className="min-w-0">
-                            <a
-                              href={`#${model.rows[index]!.anchorId}`}
-                              className={`${controlClass} inline-flex items-center underline underline-offset-4`}
-                            >
-                              {m.thread_branch_position({ position: index + 1 })}
-                            </a>
-                          </li>
-                        ))}
-                      </ol>
-                    </nav>
-                  </ConversationInspection>
-                ) : null}
                 {row.continuation ? (
                   <a
                     href={
@@ -322,10 +394,17 @@ export function ConversationBranches({
                 <ol id={regionId} role="presentation" className="min-w-0 list-none">
                   {renderPost(row)}
                 </ol>
+                {opening && current ? afterOpening : null}
               </li>
             );
           })}
         </ol>
+        {first && openingRow?.readable ? (
+          <a href={`#${openingRow.anchorId}`} className={jumpClass} onClick={(event) => follow(event)}>
+            <ArrowUpIcon aria-hidden="true" className="size-4 shrink-0" />
+            {m.conversation_opening()}
+          </a>
+        ) : null}
       </div>
     </ParentNavigationContext.Provider>
   );
