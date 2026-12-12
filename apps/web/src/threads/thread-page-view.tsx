@@ -66,6 +66,7 @@ import { ThreadSubjects } from './thread-subjects';
 import { ThreadReading, type ThreadPageRefreshReason, type ThreadReadingPage } from './thread-reading';
 import { SavedDiscussions } from './saved-discussions';
 import { DiscussionPositionEntry, DiscussionPositionProvider, SaveDiscussionPosition } from './thread-reading-position';
+import { ThreadUnread } from './thread-unread';
 import { threadPageOperation, threadPageViewerMatches } from './thread-page-advice';
 import type { ThreadPageObservation } from './thread-page';
 import { ClosedErrorPage } from '../shell/closed';
@@ -212,6 +213,11 @@ export function ThreadReadingHeader({
           ) : null}
           {page.thread.availability === 'available' && page.thread.firstPost.availability === 'available' ? (
             <FavoriteButton />
+          ) : null}
+          {publicationReturnCurrent && page.thread.firstPost.availability === 'available' ? (
+            <ThreadUnread
+              target={{ thread: { id: page.thread.id, title }, placeReturn: origin, pollReturn: directoryReturn, subjectReturn }}
+            />
           ) : null}
           <DiscussionPositionEntry
             thread={{ id: page.thread.id, title }}
@@ -1479,6 +1485,7 @@ export function ThreadReadingPost({
           {editing ? null : acceptedAnswerAction}
           {editing ? null : <FavoriteButton postId={post.id} />}
           {editing ? null : <SaveDiscussionPosition postId={post.id} />}
+          {editing || post.availability !== 'available' ? null : <ThreadUnread postId={post.id} />}
           {acceptedAnswerFeedback ? <div className="basis-full">{acceptedAnswerFeedback}</div> : null}
         </FeedActionBar>
       }

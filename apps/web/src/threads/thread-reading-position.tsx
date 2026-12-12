@@ -16,6 +16,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { postCommandSessionSource } from './post-command-lifetime';
 import { threadLocation } from './thread-href';
+import { ThreadUnreadProvider } from './thread-unread';
 import type { DiscussionPosition, PositionIntent, PositionResult } from './thread-reading-position-request';
 
 type State =
@@ -167,7 +168,9 @@ export function DiscussionPositionProvider({
           : null
       }
     >
-      {children}
+      <ThreadUnreadProvider owner={owner} isCurrent={usable}>
+        {children}
+      </ThreadUnreadProvider>
     </PositionContext.Provider>
   );
 }

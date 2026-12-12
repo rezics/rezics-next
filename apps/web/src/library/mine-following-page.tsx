@@ -46,6 +46,7 @@ import {
   readFollowingReturn,
 } from './following-reading/return-context';
 import { FollowingReadingRow } from './following-reading/row';
+import { SubjectChangesDesk } from './following-reading/subject-changes-desk';
 import { FollowingWorkspace } from './following-reading/workspace';
 import { createFollowIntent, type FollowIntentOwner } from './mine-following-intent';
 
@@ -593,6 +594,9 @@ function MineFollowingPageState({
     readingOrigin.admissionKey(0),
     readingOrigin.admissionKey(1),
   ]);
+  const { session, subject } = readingOrigin;
+  // A fresh FULL response, even with the same destinations, must retire any previously disclosed history.
+  const changesVisit = useMemo(() => crypto.randomUUID(), [active, admission, session.csrfToken]);
   const matchingReturn = () => {
     if (!readingOrigin.subject || !origin.isCurrent()) return null;
     const frontier = readFollowingReturn(locale, readingOrigin.subject);
@@ -706,6 +710,31 @@ function MineFollowingPageState({
       {reading.suspended ? <p role="status">{m.following_reading_return_preparing()}</p> : null}
       {nextUnavailable && !addressRejected && !page.forbidden ? (
         <p role="status">{m.following_navigation_unavailable()}</p>
+      ) : null}
+      {kind === 'subject' &&
+      page.signedIn &&
+      !addressRejected &&
+      !page.forbidden &&
+      !page.cursorReset &&
+      !status &&
+      !navigation?.busy &&
+      !reading.suspended &&
+      readingOrigin.hydrated &&
+      readingOrigin.authoritative &&
+      readingOrigin.allowed[0] &&
+      subject &&
+      session.state === 'signed-in' &&
+      session.subject === subject &&
+      session.csrfToken ? (
+        <SubjectChangesDesk
+          key={changesVisit}
+          rows={active}
+          locale={locale}
+          reader={subject}
+          credential={() =>
+            reading.current() && readingOrigin.credential(0) === session.csrfToken ? session.csrfToken : null
+          }
+        />
       ) : null}
     </>
   );
