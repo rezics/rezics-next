@@ -133,7 +133,12 @@ export type Launcher = LauncherApi & {
     control?: ModrinthPackInstallControl,
   ): Promise<ModrinthPackPreview>;
   visualNovelInstallations(): Promise<VisualNovelInstallation[]>;
-  backupReviewedVisualNovel(id: string, revision: string, signal: AbortSignal): Promise<Snapshot>;
+  backupReviewedVisualNovel(
+    id: string,
+    revision: string,
+    signal: AbortSignal,
+    beginCommit?: () => void,
+  ): Promise<Snapshot>;
   editVisualNovelSettings(
     instanceId: string,
     patch: VisualNovelSettingsPatch,
@@ -602,9 +607,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
         await Promise.allSettled([
           backup,
           recording.handoff(result.code, result.state),
-          ...(result.state === 'drained'
-            ? completeSession.map(async (complete) => complete(completed))
-            : []),
+          ...(result.state === 'drained' ? completeSession.map(async (complete) => complete(completed)) : []),
         ]);
         if (!session) notify(null);
         hold.resolve();
@@ -1821,7 +1824,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
       beginCommit?: () => void,
     ) =>
       backup(id, label?.trim() ? humanText(label, 120, 'snapshot label') : undefined, selection, signal, beginCommit),
-    backupReviewedVisualNovel: (id, revision, signal) =>
+    backupReviewedVisualNovel: (id, revision, signal, beginCommit) =>
       withSaves(
         id,
         (saves, roots, instance) => {
@@ -1829,7 +1832,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
           if (instance.kind !== 'visual-novel' || visualNovelSettingsRevision(instance) !== revision) {
             throw new Error('Review the new installation settings before backing up.');
           }
-          return saves.create(roots, undefined, 'Reviewed agent backup', undefined, signal);
+          return saves.create(roots, undefined, 'Reviewed agent backup', undefined, signal, beginCommit);
         },
         true,
       ),

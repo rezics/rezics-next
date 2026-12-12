@@ -164,8 +164,8 @@ export function createCloud(ctx: Services) {
             break;
           }
           case 'backup':
-            await ctx.tasks.run({ kind: 'backup', instanceId, signal }, ({ signal }) =>
-              core.backupReviewedVisualNovel(instanceId, offer.revision, signal),
+            await ctx.tasks.run({ kind: 'backup', instanceId, signal }, ({ signal, commit }) =>
+              core.backupReviewedVisualNovel(instanceId, offer.revision, signal, commit),
             );
             break;
           case 'library': {

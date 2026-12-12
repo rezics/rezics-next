@@ -3,7 +3,7 @@ WITH input AS (
     SELECT :id::uuid AS id, :at::timestamptz AS at, :decision::text AS decision
 ), closed AS (
     UPDATE launcher.report AS report
-    SET resolved_at = input.at, decision = input.decision
+    SET resolved_at = input.at, decision = input.decision, reason = ''
     FROM launcher.release AS r, input
     WHERE report.id = input.id AND report.resolved_at IS NULL
       AND r.package_id = report.package_id AND r.id = report.release_id

@@ -9,20 +9,26 @@ ALTER TABLE launcher.package
     );
 
 CREATE TABLE launcher.publisher (
+    route integer NOT NULL DEFAULT 0 CHECK (route = 0),
     namespace text PRIMARY KEY,
-    account_id uuid NOT NULL,
+    account_id uuid,
     publisher text NOT NULL,
     public_key text NOT NULL
 );
 
+CREATE INDEX publisher_by_owner ON launcher.publisher (account_id, route, namespace);
+
 -- An author can replace their own pending submission. Only approval reserves the namespace.
 CREATE TABLE launcher.submission (
+    route integer NOT NULL DEFAULT 0 CHECK (route = 0),
     account_id uuid NOT NULL,
     package_id text NOT NULL,
     digest text NOT NULL,
     submitted_at timestamptz NOT NULL,
     PRIMARY KEY (account_id, package_id)
 );
+
+CREATE INDEX submission_expiration ON launcher.submission (submitted_at, account_id, package_id);
 
 ALTER TABLE launcher.release
     ADD COLUMN extension jsonb,
@@ -41,6 +47,7 @@ CREATE INDEX extension_history ON launcher.release (package_id, published_at DES
     WHERE extension IS NOT NULL;
 
 CREATE TABLE launcher.report (
+    route integer NOT NULL DEFAULT 0 CHECK (route = 0),
     id uuid PRIMARY KEY,
     package_id text COLLATE "C" NOT NULL,
     release_id text COLLATE "C" NOT NULL,
@@ -52,6 +59,7 @@ CREATE TABLE launcher.report (
     FOREIGN KEY (package_id, release_id) REFERENCES launcher.release (package_id, id),
     UNIQUE (reporter, package_id, release_id)
 );
+CREATE INDEX report_by_owner ON launcher.report (reporter, route, id);
 CREATE INDEX report_queue ON launcher.report (id) WHERE resolved_at IS NULL;
 
 -- migrate:down

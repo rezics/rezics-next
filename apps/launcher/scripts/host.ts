@@ -110,11 +110,13 @@ function usage() {
     'host --help | --commands',
     ...commands,
     'read-library-device accepts --revoke after the query file.',
+    'sync-preferences accepts --device after the request file for one browser approval.',
     'Use - for piped JSON. read-library and sync-preferences reserve standard input for the credential.',
   ].join('\n');
 }
 
 const [flag, directory, command, input, ...extra] = process.argv.slice(2);
+const approveSync = command === 'sync-preferences' && extra.length === 1 && extra[0] === '--device';
 const revokeDevice = command === 'read-library-device' && extra.length === 1 && extra[0] === '--revoke';
 const declaration = isAutomationCommand(command)
   ? automationDeclaration(command)
@@ -131,7 +133,7 @@ if (flag === '--help') {
   !directory ||
   !command ||
   !declaration ||
-  (extra.length > 0 && !revokeDevice) ||
+  (extra.length > 0 && !revokeDevice && !approveSync) ||
   (declaration.input === 'none' ? !!input : !input)
 ) {
   console.error(usage());
@@ -195,17 +197,19 @@ async function invoke(dataDir: string, command: string, input: string, revokeDev
     if (input === '-')
       throw new Error('Supply a sync request file. Standard input is reserved for the REZICS credential.');
     const request = record(await readJson(resolve(input)));
-    const result = await syncPreferences(catalogUrl, request, {
-      readCredential: readToken,
-      readLocal: async () => (await localAutomation(dataDir, { command: 'read-portable-preferences' })).value,
-      applyLocal: async (patch, expected) =>
-        (
-          await localAutomation(dataDir, {
-            command: 'apply-portable-preference',
-            argument: { patch, expected },
-          })
-        ).value,
-    });
+    const sync = (readCredential: () => Promise<string | undefined>) =>
+      syncPreferences(catalogUrl, request, {
+        readCredential,
+        readLocal: async () => (await localAutomation(dataDir, { command: 'read-portable-preferences' })).value,
+        applyLocal: async (patch, expected) =>
+          (
+            await localAutomation(dataDir, {
+              command: 'apply-portable-preference',
+              argument: { patch, expected },
+            })
+          ).value,
+      });
+    const result = approveSync ? await withSettingsApproval(request, sync) : await sync(readToken);
     console.log(JSON.stringify(result));
     return;
   }
@@ -351,6 +355,48 @@ async function readLibrary(dataDir: string, input: string, device?: { revoke: bo
       await report(async () => token, cancel.signal);
     } finally {
       if (device.revoke) await client.revoke(token);
+    }
+  } finally {
+    process.off('SIGINT', interrupt);
+    process.off('SIGTERM', interrupt);
+  }
+}
+
+async function withSettingsApproval<T>(
+  request: Record<string, unknown>,
+  sync: (readCredential: () => Promise<string | undefined>) => Promise<T>,
+) {
+  const { action, accountId } = request;
+  if (
+    typeof action !== 'string' ||
+    !['preview', 'pull-overlay', 'pull-favorites', 'push', 'clear'].includes(action) ||
+    typeof accountId !== 'string' ||
+    !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/iu.test(accountId)
+  )
+    throw new Error('Choose an account and a sync action.');
+  const client = createRezicsDeviceClient(process.env.REZICS_AUTH_URL, catalogUrl);
+  const scopes = ['app_data:read'];
+  if (action === 'push' || action === 'clear') scopes.push('app_data:write');
+  const cancel = new AbortController();
+  const interrupt = () => cancel.abort(new Error('The Launcher command was interrupted.'));
+  process.on('SIGINT', interrupt);
+  process.on('SIGTERM', interrupt);
+  try {
+    const session = await client.approveDevice(
+      'Launcher settings CLI',
+      scopes,
+      (code, url) => console.error(`Open ${url} and enter code ${code} to approve this settings command.`),
+      cancel.signal,
+    );
+    try {
+      cancel.signal.throwIfAborted();
+      if (accountId.toLowerCase() !== session.grant.accountId.toLowerCase())
+        throw new Error('The approved REZICS account does not match the request.');
+      return await sync(async () => session.token);
+    } finally {
+      await client
+        .revoke(session.grant.refresh, 'refresh_token')
+        .catch(() => console.error('Could not confirm sign-out. Revoke Launcher settings CLI in account security.'));
     }
   } finally {
     process.off('SIGINT', interrupt);

@@ -108,6 +108,12 @@ audit reads for existing receipts. Fresh installs require an exact published rel
   `POST /v1/launcher/reports/{reportId}:resolve` accepts `{ decision }` and checks that any claimed
   withdrawal or revocation actually occurred.
 
+Closing a report clears its private reason. Account erasure removes the account's reports and pending
+submissions. The registry removes its link to a publisher account while retaining the public signing key
+and reserved namespace for verification of published releases. A new account cannot claim that namespace.
+Each submission also removes up to 16 expired submissions using the expiration index. Approval always
+checks the seven-day deadline, even when there have been no new submissions.
+
 Both retirement decisions remove that release from ordinary discovery. They leave installed files,
 independent GitHub and file distribution, entitlement and commerce decisions under their existing owners.
 Neither publication nor a successful report installs, removes or executes code.
