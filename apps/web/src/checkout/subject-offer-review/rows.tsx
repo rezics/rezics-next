@@ -57,11 +57,6 @@ export function SubjectOfferRows({
                 )}
               </div>
             }
-            preview={
-              <span className="text-sm font-medium text-primary underline underline-offset-4">
-                {m.subject_purchase_review({}, { locale })}
-              </span>
-            }
             actions={
               <div className="flex min-w-0 max-w-md flex-wrap gap-2 @min-[40rem]/content-item:flex-col">
                 <Button

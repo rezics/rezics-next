@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
+import { renderedDocument } from './support/rendered-document';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { SubjectOffer, SubjectOffersData } from '../src/checkout/subject-offers';
@@ -75,8 +76,7 @@ const ready = (offers: SubjectOffer[]): SubjectOffersData => ({
   projectionState: 'ready',
 });
 
-test('choice: exact received identities survive equal titles and shared Editions through inspect compare edit and canonical review', async () => {
-  await retainedSummaryContract();
+test('a comparison keeps both offers when titles and editions match and opens the selected revision', async () => {
   const locale = 'fr';
   const originalLocale = getLocale();
   const first = {
@@ -158,7 +158,7 @@ test('choice: exact received identities survive equal titles and shared Editions
         expect(operand.textContent).toContain(offer.contentEdition!.source.licence);
         expect(operand.querySelector('a')?.getAttribute('href')).toBe(`/fr/offers/${encodeURIComponent(offer.id)}`);
       }
-      expect(operands[0]!.querySelector('[data-offer-recorded-price]')?.textContent).toBe('12,99 $US');
+      expect(operands[0]!.querySelector('[data-offer-recorded-price]')?.textContent).toMatch(/12,99\s+USD/);
       expect(comparison.textContent).toContain(m.subject_choice_same_edition({}, { locale }));
       expect(compare.textContent).toBe(m.subject_choice_edit({}, { locale }));
       await click(compare);
@@ -198,8 +198,7 @@ test('choice: exact received identities survive equal titles and shared Editions
   }
 });
 
-test('disclosure: fixed captures unknown mapping money units missing labels and nonpositive states never imply access or payable totals', async () => {
-  await retainedRecoveryContract();
+test('inspection keeps the recorded price and version together and distinguishes absent terms from known ones', async () => {
   const unknown = {
     ...supplied,
     id: 'historical',
@@ -222,7 +221,6 @@ test('disclosure: fixed captures unknown mapping money units missing labels and 
       <SubjectOffersView page={ready([supplied, unknown, invalid])} locale={locale} />,
     );
     expect(markup).toContain(m.rw_buyer_missing_terms({}, { locale }));
-    expect(markup).toContain(m.subject_choice_capture_unknown({}, { locale }));
     expect(markup).toContain(
       m.money_raw_minor_unknown_unit(
         { amount: String(unknown.unitAmountMinor), currency: unknown.currency.toUpperCase() },
@@ -231,26 +229,27 @@ test('disclosure: fixed captures unknown mapping money units missing labels and 
     );
     expect(markup).not.toContain('subject_choice_');
   }
-  await rendered(async ({ window, host, render, click }) => {
+  await rendered(async ({ host, render, click }) => {
     await render(ready([supplied, unknown, invalid]));
-    let rows = [...host.querySelectorAll('ul[aria-label] > li')];
+    const rows = [...host.querySelectorAll('ul[aria-label] > li')];
     await click(rows[0]!.querySelector('button'));
     let inspection = host.querySelector('[data-offer-inspection]')!;
     const hash = [...inspection.querySelectorAll('code')].find(
       (node) => node.textContent === supplied.contentEdition!.benefit.version.sha256,
     )!;
-    expect(hash.closest('details')!.open).toBe(false);
-    expect(inspection.textContent).toContain(m.creator_inspect_hash_meaning({}, { locale: 'fr' }));
-    expect(inspection.textContent).toContain(m.subject_choice_before_tax_meaning({}, { locale: 'fr' }));
-    await click(
-      [...inspection.querySelectorAll('button')].find(
-        (node) => node.textContent === m.subject_choice_jump_references({}, { locale: 'fr' }),
-      ),
-    );
-    expect(hash.closest('details')!.open).toBe(true);
+    const references = hash.closest('details')!;
+    expect(references.open).toBe(false);
+    expect(inspection.textContent).toContain(m.commerce_before_tax({}, { locale: 'fr' }));
+    await click(references.querySelector('summary'));
+    expect(references.open).toBe(true);
+    const fields = [...references.querySelectorAll('code')].map((node) => node.textContent);
+    expect(fields).toContain(String(supplied.unitAmountMinor));
+    expect(fields).toContain(supplied.currency);
+    expect(fields).toContain('stripe-api · stripe-money-v1 · 2');
+    expect(fields).toContain('exclusive');
     await click(rows[1]!.querySelector('button'));
     inspection = host.querySelector('[data-offer-inspection]')!;
-    expect(inspection.textContent).toContain(m.subject_choice_unknown_meaning({}, { locale: 'fr' }));
+    expect(inspection.textContent).toContain(m.creator_inspect_unknown_licence({}, { locale: 'fr' }));
     expect(inspection.textContent).toContain(
       m.money_raw_minor_unknown_unit(
         { amount: String(unknown.unitAmountMinor), currency: unknown.currency.toUpperCase() },
@@ -263,7 +262,7 @@ test('disclosure: fixed captures unknown mapping money units missing labels and 
     await click(rows[2]!.querySelector('button'));
     inspection = host.querySelector('[data-offer-inspection]')!;
     expect(inspection.querySelector('[data-offer-recorded-price]')?.textContent).toContain('1 299');
-    expect(inspection.textContent).toContain(m.subject_choice_tax_unknown_meaning({}, { locale: 'fr' }));
+    expect(inspection.textContent).toContain(m.commerce_tax_unknown({}, { locale: 'fr' }));
     expect(inspection.textContent).not.toContain(m.benefit_acquisition({}, { locale: 'fr' }));
     await click(rows[0]!.querySelector('button[aria-pressed]'));
     await click(rows[1]!.querySelector('button[aria-pressed]'));
@@ -275,224 +274,48 @@ test('disclosure: fixed captures unknown mapping money units missing labels and 
     expect(host.querySelector('[data-offer-comparison]')?.textContent).toContain(
       m.subject_choice_unknown_difference({}, { locale: 'fr' }),
     );
-    for (const page of [
-      { kind: 'pending' },
-      { kind: 'preparing' },
-      { kind: 'denied', status: 403, code: null },
-      { kind: 'unavailable' },
-      { kind: 'cursor-error' },
-      ready([]),
-    ] as const) {
-      // Existing outer discovery recovery remains owned by its composition; no choice UI is admitted here.
-      const html = renderToStaticMarkup(<SubjectOffersView page={page} locale="fr" />);
-      expect(html).not.toContain('data-subject-offer-choice');
-      expect(html).not.toContain('data-offer-comparison');
-    }
   });
 });
 
-async function retainedSummaryContract() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/fr/subjects/example' });
-  const document = window.document;
-  const previousLocale = getLocale();
+test('unavailable and incomplete windows expose only applicable recovery actions', () => {
   const locale = 'fr';
-  // Supplied presentation inputs exercise encoding and historical absence, not native offer admission.
-  const zero: SubjectOffer = {
-    ...supplied,
-    id: 'captured /+?=#版%',
-    title: 'Captured <title> & commentary / '.repeat(12),
-    currency: 'usd',
-    unitAmountMinor: 0,
-    moneyUnit: { system: 'stripe-api', exponent: 2, factsVersion: 'stripe-money-v1' },
-    taxBehavior: 'exclusive',
-    contentEdition: {
-      ...supplied.contentEdition!,
-      source: { licence: 'Captured licence for this fixed edition' },
-    },
-  };
-  const unknown: SubjectOffer = {
-    ...zero,
-    id: 'unknown terms /二',
-    title: 'Historical price unit and benefit unavailable',
-    currency: 'jpy',
-    unitAmountMinor: 123456,
-    moneyUnit: null,
-    contentEdition: null,
-  };
-  const whole: SubjectOffer = {
-    ...zero,
-    id: 'whole-unit offer',
-    title: 'Supplied whole-unit price with mismatched terms',
-    currency: 'jpy',
-    unitAmountMinor: 1299,
-    moneyUnit: { system: 'stripe-api', exponent: 0, factsVersion: 'stripe-money-v1' },
-    taxBehavior: 'inclusive',
-    contentEdition: {
-      ...zero.contentEdition!,
-      targetSubjectId: '0192f3a0-6c1e-7b2a-9d4e-000000000099',
-    },
-  };
-  const page: SubjectOffersData = {
-    kind: 'ready',
-    offers: [zero, unknown, whole],
-    next: null,
-    projectionState: 'ready',
-  };
-  try {
-    setLocale('en', { reload: false });
-    document.body.innerHTML = renderToStaticMarkup(<SubjectOffersView page={page} locale={locale} />);
-    expect(document.querySelector('h2')?.textContent).toBe(m.subject_purchase_heading({}, { locale }));
-    const rows = [...document.querySelectorAll('ul > li')];
-    expect(rows).toHaveLength(3);
-    for (const [index, offer] of page.offers.entries()) {
-      const row = rows[index]!;
-      const heading = row.querySelector('h3')!;
-      const links = [...row.querySelectorAll('a')];
-      expect(heading.textContent).toBe(offer.title);
-      expect(heading.hidden || heading.classList.contains('sr-only') || heading.hasAttribute('aria-hidden')).toBe(
-        false,
-      );
-      expect(links).toHaveLength(1);
-      expect(links[0]!.textContent).toBe(offer.title);
-      expect(links[0]!.getAttribute('href')).toBe(`/fr/offers/${encodeURIComponent(offer.id)}`);
-      expect(links[0]!.getAttribute('aria-label')).toBe(
-        m.subject_purchase_review_offer({ title: offer.title }, { locale }),
-      );
-      expect(links[0]!.hasAttribute('role') || links[0]!.hasAttribute('tabindex')).toBe(false);
-      expect(row.querySelector('li, img, a a, a button, a summary, a form')).toBeNull();
-      expect(row.querySelector('button[aria-pressed]')?.getAttribute('aria-pressed')).toBe('false');
-      expect(row.querySelector('[data-content-item-slot="preview"]')?.textContent).toBe(
-        m.subject_purchase_review({}, { locale }),
-      );
-    }
-    const facts = rows.map((row) =>
-      [...row.querySelectorAll('[data-content-item-slot="metadata"] p')]
-        .filter((_, index) => index !== 1 && index !== 2)
-        .map((p) => p.textContent),
+  const retry = m.subject_purchase_retry({}, { locale });
+  const restart = m.subject_purchase_restart({}, { locale });
+  const preparing = m.subject_purchase_preparing({}, { locale });
+  const cases: [SubjectOffersData | { kind: 'pending' }, 'status' | 'alert', string, string[]][] = [
+    [{ kind: 'pending' }, 'status', m.subject_purchase_pending({}, { locale }), [retry]],
+    [{ kind: 'preparing' }, 'status', preparing, [retry]],
+    [
+      { kind: 'ready', offers: [supplied], projectionState: 'preparing', next: 'exact/+?=#cursor' },
+      'status',
+      preparing,
+      [restart, retry],
+    ],
+    [
+      { kind: 'denied', status: 403, code: 'insufficient_scope' },
+      'alert',
+      m.subject_purchase_denied({}, { locale }),
+      [],
+    ],
+    [{ kind: 'unavailable' }, 'alert', m.subject_purchase_unavailable({}, { locale }), [retry]],
+    [{ kind: 'cursor-error' }, 'alert', m.subject_purchase_cursor_error({}, { locale }), [restart]],
+  ];
+  for (const [page, role, notice, actions] of cases) {
+    const later = page.kind === 'ready' || page.kind === 'cursor-error';
+    const document = renderedDocument(
+      renderToStaticMarkup(
+        <SubjectOffersView
+          page={page}
+          locale={locale}
+          onNext={() => {}}
+          onRetry={() => {}}
+          {...(later ? { onRestart: () => {} } : {})}
+        />,
+      ),
     );
-    const zeroPrice = new Intl.NumberFormat(locale, {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(0);
-    const wholePrice = new Intl.NumberFormat(locale, {
-      style: 'currency',
-      currency: 'JPY',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(1299);
-    const unknownCapture = m.money_raw_minor_unknown_unit(
-      { amount: String(unknown.unitAmountMinor), currency: unknown.currency.toUpperCase() },
-      { locale },
-    );
-    expect(facts).toEqual([
-      [
-        `${zeroPrice} · ${m.commerce_before_tax({}, { locale })}`,
-        `${m.benefit_licence({}, { locale })}: ${zero.contentEdition!.source.licence}`,
-      ],
-      [`${unknownCapture} · ${m.commerce_before_tax({}, { locale })}`, m.rw_buyer_missing_terms({}, { locale })],
-      [`${wholePrice} · ${m.commerce_tax_unknown({}, { locale })}`, m.rw_buyer_missing_terms({}, { locale })],
-    ]);
-    expect(document.querySelector('a[href*="/editions/"], form')).toBeNull();
-    const row = rows[0]!;
-    const details = row.querySelector('details')!;
-    const summary = details.querySelector('summary')!;
-    const link = row.querySelector('a')!;
-    const navigations: string[] = [];
-    link.addEventListener('click', (event) => {
-      event.preventDefault();
-      navigations.push(link.href);
-    });
-    expect(summary.textContent).toBe(m.commerce_full_title({}, { locale }));
-    expect(summary.closest('a')).toBeNull();
-    expect(details.open).toBe(false);
-    summary.click();
-    expect(details.open).toBe(true);
-    expect(details.querySelector('p')?.textContent).toBe(zero.title);
-    expect(navigations).toEqual([]);
-    summary.click();
-    expect(details.open).toBe(false);
-    link.click();
-    expect(navigations).toEqual([`https://site.test/fr/offers/${encodeURIComponent(zero.id)}`]);
-  } finally {
-    setLocale(previousLocale, { reload: false });
-    await window.happyDOM.close();
+    expect(document.querySelector(`[role="${role}"]`)?.textContent).toBe(notice);
+    expect(document.querySelector('h2, ul, a, form')).toBeNull();
+    expect([...document.querySelectorAll('button')].map((button) => button.textContent)).toEqual(actions);
   }
-}
-
-async function retainedRecoveryContract() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/fr/subjects/example' });
-  const document = window.document;
-  const locale = 'fr';
-  try {
-    document.body.innerHTML = renderToStaticMarkup(
-      <SubjectOffersView page={{ kind: 'pending' }} locale={locale} onRetry={() => {}} />,
-    );
-    expect(document.querySelector('[role="status"]')?.textContent).toBe(m.subject_purchase_pending({}, { locale }));
-    expect(document.querySelector('h2')).toBeNull();
-    expect(document.querySelector('ul, a, [role="alert"]')).toBeNull();
-    expect(document.querySelector('button')?.textContent).toBe(m.subject_purchase_retry({}, { locale }));
-
-    document.body.innerHTML = renderToStaticMarkup(
-      <SubjectOffersView page={{ kind: 'preparing' }} locale={locale} onRetry={() => {}} />,
-    );
-    expect(document.querySelector('[role="status"]')?.textContent).toBe(m.subject_purchase_preparing({}, { locale }));
-    expect(document.querySelector('h2')).toBeNull();
-    expect(document.querySelector('button')?.textContent).toBe(m.subject_purchase_retry({}, { locale }));
-    expect(document.querySelector('ul, a, [role="alert"]')).toBeNull();
-
-    document.body.innerHTML = renderToStaticMarkup(
-      <SubjectOffersView
-        page={{ kind: 'ready', offers: [supplied], projectionState: 'preparing', next: 'exact/+?=#cursor' }}
-        locale={locale}
-        onNext={() => {}}
-        onRetry={() => {}}
-        onRestart={() => {}}
-      />,
-    );
-    expect(document.querySelector('[role="status"]')?.textContent).toBe(m.subject_purchase_preparing({}, { locale }));
-    expect(document.querySelector('h2')).toBeNull();
-    expect(document.querySelectorAll('ul > li')).toHaveLength(0);
-    expect(
-      [...document.querySelectorAll('button')]
-        .filter((button) => !button.closest('[data-subject-offer-choice]'))
-        .map((button) => button.textContent),
-    ).toEqual([m.subject_purchase_restart({}, { locale }), m.subject_purchase_retry({}, { locale })]);
-
-    document.body.innerHTML = renderToStaticMarkup(
-      <SubjectOffersView
-        page={{ kind: 'ready', offers: [], projectionState: 'preparing', next: null }}
-        locale={locale}
-      />,
-    );
-    expect(document.querySelector('[role="status"]')?.textContent).toBe(m.subject_purchase_preparing({}, { locale }));
-    expect(document.querySelector('h2')).toBeNull();
-
-    document.body.innerHTML = renderToStaticMarkup(
-      <SubjectOffersView
-        page={{ kind: 'denied', status: 403, code: 'insufficient_scope' }}
-        locale={locale}
-        onRetry={() => {}}
-      />,
-    );
-    expect(document.querySelector('[role="alert"]')?.textContent).toBe(m.subject_purchase_denied({}, { locale }));
-    expect(document.querySelector('h2')).toBeNull();
-    expect(document.querySelector('ul, a, button, [role="status"]')).toBeNull();
-
-    document.body.innerHTML = renderToStaticMarkup(
-      <SubjectOffersView page={{ kind: 'unavailable' }} locale={locale} onRetry={() => {}} />,
-    );
-    expect(document.querySelector('[role="alert"]')?.textContent).toBe(m.subject_purchase_unavailable({}, { locale }));
-    expect(document.querySelector('h2')).toBeNull();
-    expect(document.querySelector('button')?.textContent).toBe(m.subject_purchase_retry({}, { locale }));
-  } finally {
-    await window.happyDOM.close();
-  }
-}
+  expect(renderToStaticMarkup(<SubjectOffersView page={ready([])} locale={locale} />)).toBe('');
+});

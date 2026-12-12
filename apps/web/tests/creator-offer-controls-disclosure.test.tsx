@@ -149,7 +149,7 @@ test('Offer identity, money, state and full title stay outside independent keybo
     ]);
     const row = p.rows()[0]!;
     expect(row.querySelector('a')?.getAttribute('href')).toBe(`/en/offers/${p.first.id}`);
-    expect(row.querySelector('[data-content-item-slot="metadata"]')!.textContent).toContain('$12.00 USD');
+    expect(row.querySelector('[data-content-item-slot="metadata"]')!.textContent).toContain('USD\u00a012.00');
     expect(row.querySelector('[data-content-item-slot="state"]')!.textContent).toBe(m.creator_offers_active());
     expect(p.rows()[1]!.querySelector('a, form')).toBeNull();
     const historyActions = p.rows()[1]!.querySelectorAll('[data-content-item-slot="actions"] button');
@@ -181,8 +181,12 @@ test('Offer identity, money, state and full title stay outside independent keybo
     expect(p.panel().hidden).toBe(true);
     expect(document.activeElement).toBe(p.toggle());
     expect(p.panel(p.rows()[2]!).hidden).toBe(true);
-    await p.show(p.data, false);
+    await p.show({ ...p.data, selling: false }, false);
     expect(p.rows()[0]!.querySelector('a')).toBeNull();
+    await p.click(p.toggle());
+    expect(p.price().disabled).toBe(true);
+    expect(p.button(m.creator_delist()).disabled).toBe(true);
+    expect(p.button(m.creator_reprice()).disabled).toBe(true);
     expect(p.rows()[0]!.querySelector('h2')!.textContent).toBe(p.first.title);
     expect(writes).toHaveLength(0);
   } finally {
@@ -306,7 +310,7 @@ test('Unavailable price rules preserve recorded unknowns and a separately usable
     });
     const facts = p.rows()[0]!.querySelector('[data-content-item-slot="metadata"]')!.textContent;
     expect(facts).toContain(m.money_raw_minor_unknown_unit({ amount: '1200', currency: 'USD' }));
-    expect(facts).not.toContain('$12.00');
+    expect(facts).not.toMatch(/USD\s+12\.00/);
     expect(facts).toContain('USD');
     expect(facts).toContain(m.commerce_tax_unknown());
     expect(facts).toContain(m.creator_offers_unknown());

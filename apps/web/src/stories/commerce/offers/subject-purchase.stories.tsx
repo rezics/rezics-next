@@ -119,11 +119,18 @@ async function inspectLongTitle({ canvasElement }: { canvasElement: HTMLElement 
   });
   await expect(link).toHaveAttribute('href', `/${getLocale()}/offers/${offer.id}`);
   const row = link.closest('li')!;
-  await expect(within(row).getByRole('heading', { name: offer.title.trim() })).toHaveStyle({
-    '-webkit-line-clamp': '2',
-  });
+  const title = within(row).getByRole('heading', { name: offer.title.trim() });
+  await expect(title).toBeVisible();
+  await expect(title.scrollHeight).toBeGreaterThan(title.clientHeight);
+  await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
   await expect(row).toHaveTextContent(
-    formatMinorAmount(getLocale(), offer.currency, offer.unitAmountMinor, offer.moneyUnit, 'summary')!,
+    formatMinorAmount(
+      getLocale(),
+      offer.currency,
+      offer.unitAmountMinor,
+      offer.moneyUnit,
+      'summary-with-code',
+    )!.replace(/\s+/g, ' '),
   );
   await expect(row).toHaveTextContent(offer.contentEdition!.source.licence);
   const details = row.querySelector('details')!;
@@ -148,6 +155,12 @@ async function inspectLongTitle({ canvasElement }: { canvasElement: HTMLElement 
   await userEvent.keyboard('{Enter}');
   const heading = await within(canvasElement).findByRole('heading', { level: 2, name: offer.title.trim() });
   await expect(heading).toHaveFocus();
+  const panel = within(heading.closest('section')!);
+  const references = panel.getByText(m.creator_inspect_references_heading(), { selector: 'summary' });
+  references.focus();
+  await userEvent.keyboard('{Enter}');
+  await expect(panel.getByText(offer.contentEdition!.benefit.version.sha256)).toBeVisible();
+  await expect(panel.getByText(String(offer.unitAmountMinor), { selector: 'code' })).toBeVisible();
   await userEvent.keyboard('{Escape}');
   await expect(inspect).toHaveFocus();
 }

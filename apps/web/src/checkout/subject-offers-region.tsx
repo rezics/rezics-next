@@ -129,25 +129,26 @@ export function SubjectOffersView({
     ) : null;
   const next = page.kind === 'ready' && page.projectionState === 'ready' ? page.next : null;
   const retry = page.kind === 'pending' || page.kind === 'unavailable' || preparing ? onRetry : undefined;
-  const controls = (next && onNext) || onRestart || retry ? (
-    <div className="flex flex-wrap gap-2">
-      {next && onNext && (
-        <Button type="button" variant="outline" onClick={() => onNext(next)}>
-          {m.subject_purchase_next({}, { locale: language })}
-        </Button>
-      )}
-      {onRestart && (
-        <Button type="button" variant="outline" onClick={onRestart}>
-          {m.subject_purchase_restart({}, { locale: language })}
-        </Button>
-      )}
-      {retry && (
-        <Button type="button" variant="outline" onClick={retry}>
-          {m.subject_purchase_retry({}, { locale: language })}
-        </Button>
-      )}
-    </div>
-  ) : null;
+  const controls =
+    (next && onNext) || onRestart || retry ? (
+      <div className="flex flex-wrap gap-2">
+        {next && onNext && (
+          <Button type="button" variant="outline" onClick={() => onNext(next)}>
+            {m.subject_purchase_next({}, { locale: language })}
+          </Button>
+        )}
+        {onRestart && (
+          <Button type="button" variant="outline" onClick={onRestart}>
+            {m.subject_purchase_restart({}, { locale: language })}
+          </Button>
+        )}
+        {retry && (
+          <Button type="button" variant="outline" onClick={retry}>
+            {m.subject_purchase_retry({}, { locale: language })}
+          </Button>
+        )}
+      </div>
+    ) : null;
   if (admitted)
     return (
       <section
@@ -158,9 +159,6 @@ export function SubjectOffersView({
         <h2 id="subject-purchase-heading" className="text-lg font-semibold">
           {m.subject_purchase_heading({}, { locale: language })}
         </h2>
-        <p className="max-w-prose text-sm text-muted-foreground">
-          {m.subject_choice_capture_labels_meaning({}, { locale: language })}
-        </p>
         <SubjectOfferChoice page={page} locale={language} version={pageVersion} current={current} origin={origin} />
         {controls}
       </section>

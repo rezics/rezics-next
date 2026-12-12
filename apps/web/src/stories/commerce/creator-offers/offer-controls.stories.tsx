@@ -156,11 +156,13 @@ export const ReviewRetainedPrice: Story = {
     await expect(panel.getByRole('heading', { level: 2 })).toHaveFocus();
     const price = panel.getByRole('region', { name: m.creator_inspect_price_heading() });
     await expect(price).toHaveTextContent(
-      formatMinorAmount(getLocale(), currency, 1550, moneyUnit, 'summary-with-code')!,
+      formatMinorAmount(getLocale(), currency, 1550, moneyUnit, 'summary-with-code')!.replace(/\s+/g, ' '),
     );
     const original = within(panel.getByRole('region', { name: m.creator_inspect_return_heading() }));
     await expect(
-      original.getByText(formatMinorAmount(getLocale(), currency, unitAmountMinor, moneyUnit, 'summary-with-code')!),
+      original.getByText(
+        formatMinorAmount(getLocale(), currency, unitAmountMinor, moneyUnit, 'summary-with-code')!.replace(/\s+/g, ' '),
+      ),
     ).toBeVisible();
     await expect(original.getByText(m.creator_inspect_acquisition_meaning(), { selector: 'dd' })).toBeVisible();
     const manage = original.getByRole('button', { name: m.creator_inspect_go_management() });

@@ -215,7 +215,7 @@ export const LongTitle: Story = {
         offer.unitAmountMinor,
         recordedMoneyUnit(offer),
         'summary-with-code',
-      )!,
+      )!.replace(/\s+/g, ' '),
     );
     await expect(within(row).getByText(m.creator_offers_active(), { exact: true })).toBeVisible();
     const summary = within(row).getByText(m.commerce_full_title(), { exact: true });

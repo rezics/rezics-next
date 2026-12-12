@@ -2,8 +2,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, type Locale } from '../../paraglide/runtime.js';
 import type { ContentEditionTerms } from '../benefit';
-import { formatMinorAmount } from '../money';
-import { recordedMoneyUnit } from '../money-schema';
+import { recordedMoneyUnit, recordedTaxBehavior } from '../money-schema';
 
 /** The sanitized terms shared by public discovery and private owned-offer reading. */
 type CapturedOffer = {
@@ -13,37 +12,33 @@ type CapturedOffer = {
   currency: string;
   unitAmountMinor: number;
   moneyUnit?: unknown;
+  taxBehavior?: unknown;
   contentEdition: ContentEditionTerms | null;
 };
 
+export function CapturedAccessTerms({ locale = getLocale() }: { locale?: Locale }) {
+  return (
+    <>
+      {' '}
+      <div className="min-w-0 space-y-2">
+        <dt className="font-semibold">{m.creator_inspect_delivery_label({}, { locale })}</dt>
+        <dd className="text-sm leading-relaxed">{m.creator_inspect_delivery_meaning({}, { locale })}</dd>
+      </div>
+      <div className="min-w-0 space-y-2">
+        <dt className="font-semibold">{m.creator_inspect_acquisition_label({}, { locale })}</dt>
+        <dd className="text-sm leading-relaxed">{m.creator_inspect_acquisition_meaning({}, { locale })}</dd>
+      </div>
+    </>
+  );
+}
+
 /** Only sanitized, already admitted captured terms. This component has no reader or catalogue port. */
-export function CapturedOfferTerms({
-  offer,
-  headingId,
-  locale = getLocale(),
-  origin = 'owned',
-}: {
-  offer: CapturedOffer;
-  headingId?: string;
-  locale?: Locale;
-  origin?: 'owned' | 'public';
-}) {
+export function CapturedOfferTerms({ offer, locale = getLocale() }: { offer: CapturedOffer; locale?: Locale }) {
   const terms = offer.contentEdition;
   if (terms === null) {
     return (
       <section className="min-w-0 space-y-4" aria-label={m.creator_inspect_terms_heading({}, { locale })}>
-        <h3
-          id={headingId}
-          tabIndex={-1}
-          className="text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          {m.creator_inspect_unknown_heading({}, { locale })}
-        </h3>
-        <p className="max-w-prose leading-relaxed">
-          {origin === 'public'
-            ? m.subject_choice_unknown_meaning({}, { locale })
-            : m.creator_inspect_unknown_meaning({}, { locale })}
-        </p>
+        <h3 className="text-lg font-semibold">{m.creator_inspect_unknown_heading({}, { locale })}</h3>
         <p className="max-w-prose text-sm text-muted-foreground">
           {m.creator_inspect_unknown_licence({}, { locale })} {m.creator_inspect_unknown_quantity({}, { locale })}
         </p>
@@ -52,13 +47,7 @@ export function CapturedOfferTerms({
   }
   return (
     <section className="@container min-w-0 space-y-5" aria-label={m.creator_inspect_terms_heading({}, { locale })}>
-      <h3
-        id={headingId}
-        tabIndex={-1}
-        className="text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        {m.creator_inspect_terms_heading({}, { locale })}
-      </h3>
+      <h3 className="text-lg font-semibold">{m.creator_inspect_terms_heading({}, { locale })}</h3>
       <dl className="grid min-w-0 gap-4 @min-[32rem]:grid-cols-2">
         <div className="min-w-0 space-y-2">
           <dt className="font-semibold">{m.creator_inspect_licence_label({}, { locale })}</dt>
@@ -66,14 +55,7 @@ export function CapturedOfferTerms({
             {terms.source.licence}
           </dd>
         </div>
-        <div className="min-w-0 space-y-2">
-          <dt className="font-semibold">{m.creator_inspect_delivery_label({}, { locale })}</dt>
-          <dd className="text-sm leading-relaxed">{m.creator_inspect_delivery_meaning({}, { locale })}</dd>
-        </div>
-        <div className="min-w-0 space-y-2">
-          <dt className="font-semibold">{m.creator_inspect_acquisition_label({}, { locale })}</dt>
-          <dd className="text-sm leading-relaxed">{m.creator_inspect_acquisition_meaning({}, { locale })}</dd>
-        </div>
+        <CapturedAccessTerms locale={locale} />
         <div className="min-w-0 space-y-2">
           <dt className="font-semibold">{m.creator_inspect_quantity_label({}, { locale })}</dt>
           <dd className="text-lg font-medium tabular-nums">{terms.quantity}</dd>
@@ -83,99 +65,103 @@ export function CapturedOfferTerms({
   );
 }
 
-/** Long identifiers and opaque references are a separate optional reading layer. */
-export function CapturedOfferReferences({
-  offer,
-  summaryId,
-  locale = getLocale(),
-}: {
-  offer: CapturedOffer;
-  summaryId?: string;
-  locale?: Locale;
-}) {
+/** Keep the exact recorded price, unit and references together for each version. */
+export function CapturedOfferReferences({ offer, locale = getLocale() }: { offer: CapturedOffer; locale?: Locale }) {
   const terms = offer.contentEdition;
   const unit = recordedMoneyUnit(offer);
-  const price = formatMinorAmount(locale, offer.currency, offer.unitAmountMinor, unit);
-  const summary = formatMinorAmount(locale, offer.currency, offer.unitAmountMinor, unit, 'summary');
   return (
-    <details className="min-w-0 border-t border-border pt-2">
-      <NativeDisclosureSummary
-        id={summaryId}
-        className="cursor-pointer content-center font-medium underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
+    <details className="@container min-w-0 border-t border-border pt-2">
+      <NativeDisclosureSummary className="cursor-pointer content-center font-medium underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
         {m.creator_inspect_references_heading({}, { locale })}
       </NativeDisclosureSummary>
-      <div className="min-w-0 space-y-4 pb-4">
-        <dl className="min-w-0 space-y-4 text-sm [&_dd]:mt-1 [&_dd]:break-words [&_dd]:[overflow-wrap:anywhere] [&_dt]:font-medium">
-          <div>
-            <dt>{m.creator_offers_offer_id({}, { locale })}</dt>
-            <dd>
-              <code>{offer.id}</code>
-            </dd>
-          </div>
-          <div>
-            <dt>{m.creator_offers_offer_revision({}, { locale })}</dt>
-            <dd>
-              <code>{offer.revision}</code>
-            </dd>
-          </div>
-          {price && price !== summary && (
-            <div>
-              <dt>{m.creator_inspect_price_label({}, { locale })}</dt>
-              <dd className="tabular-nums">{price}</dd>
-            </div>
-          )}
-          <div>
-            <dt>{m.creator_inspect_subject_reference({}, { locale })}</dt>
-            <dd>
-              <code>{offer.targetSubjectId}</code>
-            </dd>
-          </div>
-          {terms !== null && (
-            <>
-              <div>
-                <dt>{m.creator_offers_edition_locator({}, { locale })}</dt>
-                <dd>
-                  <code>{`${terms.benefit.resource.route}/${terms.benefit.resource.id}`}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>{m.creator_inspect_revision_reference({}, { locale })}</dt>
-                <dd>
-                  <code>{terms.benefit.version.revisionId}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>{m.creator_inspect_hash_label({}, { locale })}</dt>
-                <dd>
-                  <code>{terms.benefit.version.sha256}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>{m.creator_inspect_sale_reference({}, { locale })}</dt>
-                <dd>
-                  <code>{terms.saleTermsReference}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>{m.creator_inspect_creator_reference({}, { locale })}</dt>
-                <dd>
-                  <code>{terms.creatorAccountId}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>{m.creator_inspect_action_reference({}, { locale })}</dt>
-                <dd>
-                  <code>{terms.benefit.action}</code>
-                </dd>
-              </div>
-            </>
-          )}
-        </dl>
+      <dl className="grid min-w-0 gap-4 pb-4 text-sm @min-[30rem]:grid-cols-2 [&_dd]:mt-1 [&_dd]:break-words [&_dd]:[overflow-wrap:anywhere] [&_dt]:font-medium">
+        <div>
+          <dt>{m.creator_offers_offer_id({}, { locale })}</dt>
+          <dd>
+            <code>{offer.id}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>{m.creator_offers_offer_revision({}, { locale })}</dt>
+          <dd>
+            <code>{offer.revision}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>{m.subject_choice_raw_amount({}, { locale })}</dt>
+          <dd>
+            <code>{offer.unitAmountMinor}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>{m.subject_choice_currency({}, { locale })}</dt>
+          <dd>
+            <code>{offer.currency}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>{m.subject_choice_recorded_unit({}, { locale })}</dt>
+          <dd>
+            {unit ? (
+              <code>{`${unit.system} · ${unit.factsVersion} · ${unit.exponent}`}</code>
+            ) : (
+              m.subject_choice_unit_unknown({}, { locale })
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>{m.subject_choice_raw_tax({}, { locale })}</dt>
+          <dd>
+            <code>{recordedTaxBehavior(offer) ?? m.subject_choice_not_recorded({}, { locale })}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>{m.creator_inspect_subject_reference({}, { locale })}</dt>
+          <dd>
+            <code>{offer.targetSubjectId}</code>
+          </dd>
+        </div>
         {terms !== null && (
-          <p className="max-w-prose text-sm leading-relaxed">{m.creator_inspect_hash_meaning({}, { locale })}</p>
+          <>
+            <div>
+              <dt>{m.creator_offers_edition_locator({}, { locale })}</dt>
+              <dd>
+                <code>{`${terms.benefit.resource.route}/${terms.benefit.resource.id}`}</code>
+              </dd>
+            </div>
+            <div>
+              <dt>{m.creator_inspect_revision_reference({}, { locale })}</dt>
+              <dd>
+                <code>{terms.benefit.version.revisionId}</code>
+              </dd>
+            </div>
+            <div>
+              <dt>{m.creator_inspect_hash_label({}, { locale })}</dt>
+              <dd>
+                <code>{terms.benefit.version.sha256}</code>
+              </dd>
+            </div>
+            <div>
+              <dt>{m.creator_inspect_sale_reference({}, { locale })}</dt>
+              <dd>
+                <code>{terms.saleTermsReference}</code>
+              </dd>
+            </div>
+            <div>
+              <dt>{m.creator_inspect_creator_reference({}, { locale })}</dt>
+              <dd>
+                <code>{terms.creatorAccountId}</code>
+              </dd>
+            </div>
+            <div>
+              <dt>{m.creator_inspect_action_reference({}, { locale })}</dt>
+              <dd>
+                <code>{terms.benefit.action}</code>
+              </dd>
+            </div>
+          </>
         )}
-      </div>
+      </dl>
     </details>
   );
 }

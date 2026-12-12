@@ -5,7 +5,7 @@ import type { CreatorOffer } from '../creator-offers';
 import type { OfferDifference, OfferReviewStatus } from './observation';
 import { formatMinorAmount } from '../money';
 import { recordedMoneyUnit, recordedTaxBehavior } from '../money-schema';
-import { CapturedOfferReferences } from './captured-terms';
+import { CapturedAccessTerms, CapturedOfferReferences } from './captured-terms';
 import { sameOfferObservation } from './observation';
 
 function differenceLabel(value: OfferDifference): string {
@@ -141,12 +141,7 @@ export function OfferObservationSummary({
             <dt>{m.creator_inspect_quantity_label()}</dt>
             <dd>{terms.quantity}</dd>
           </div>
-          {original && (
-            <div>
-              <dt>{m.creator_inspect_acquisition_label()}</dt>
-              <dd>{m.creator_inspect_acquisition_meaning()}</dd>
-            </div>
-          )}
+          {original && <CapturedAccessTerms />}
         </>
       )}
     </dl>

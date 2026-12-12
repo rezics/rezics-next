@@ -57,7 +57,7 @@ test('Subject benefit entry into the actual offer/checkout/owned benefit journey
   expect(discovery).toEqual([{ subjectId, locale: 'en', query: { limit: 10 }, authorization: actor }]);
   const entry = renderToString(createElement(SubjectOffersView, { page: discovered, locale: 'en' }));
   expect(entry).toContain(`href="/en/offers/${subjectOfferFixture.id}"`);
-  expect(entry).toContain('$12.99');
+  expect(entry).toMatch(/USD\s+12\.99/);
   expect(entry).toContain(m.commerce_before_tax());
   expect(entry).not.toContain('/editions/');
   expect(entry).not.toContain('data-idempotency-key');

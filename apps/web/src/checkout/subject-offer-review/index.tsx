@@ -67,7 +67,9 @@ function ChoiceControls({
     >
       {!comparing && (
         <p role="status" aria-live="polite" aria-atomic="true" className="text-sm">
-          {count === 1 ? m.subject_choice_selection_one({}, { locale }) : m.subject_choice_selection_two({}, { locale })}
+          {count === 1
+            ? m.subject_choice_selection_one({}, { locale })
+            : m.subject_choice_selection_two({}, { locale })}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
@@ -116,6 +118,11 @@ export function SubjectOfferChoice({
     localizeHref(`/offers/${encodeURIComponent(offer.id)}`, { locale });
   return (
     <div className="min-w-0 space-y-5" data-subject-offer-choice="">
+      {labels.size > 1 && (
+        <p className="max-w-prose text-sm text-muted-foreground">
+          {m.subject_choice_capture_labels_meaning({}, { locale })}
+        </p>
+      )}
       <SubjectOfferRows
         offers={page.offers}
         locale={locale}

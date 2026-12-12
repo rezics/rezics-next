@@ -150,12 +150,11 @@ describe('exact owned offer and captured terms inspection', () => {
           expect(references.textContent).toContain(terms.benefit.version.revisionId);
           expect(references.textContent).toContain(terms.benefit.version.sha256);
           expect(references.textContent).toContain(terms.saleTermsReference);
-          expect(references.textContent).toContain(m.creator_inspect_hash_meaning());
+          const values = [...references.querySelectorAll('code')].map((node) => node.textContent);
+          expect(values).toContain(String(offer.unitAmountMinor));
+          expect(values).toContain(offer.currency);
           await act(async () => user.click(references.querySelector('summary')!));
           expect(references.open).toBe(false);
-          expect(references.textContent).toContain(
-            formatMinorAmount('en', offer.currency, offer.unitAmountMinor, offer.moneyUnit)!,
-          );
           expect(document.activeElement).toBe(references.querySelector('summary'));
         } else {
           expect(panel.textContent).toContain(m.creator_inspect_unknown_licence());

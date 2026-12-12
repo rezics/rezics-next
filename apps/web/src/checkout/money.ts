@@ -58,6 +58,7 @@ export function formatMinorAmount(
     const formatter = new Intl.NumberFormat(locale, {
       style: 'currency',
       currency: code,
+      currencyDisplay: presentation === 'summary-with-code' ? 'code' : 'symbol',
       minimumFractionDigits: exponent,
       maximumFractionDigits: exponent,
     });
@@ -73,8 +74,7 @@ export function formatMinorAmount(
       .formatToParts(signedWhole)
       .map((part) => (part.type === 'fraction' ? localizedFraction : part.value))
       .join('');
-    if (presentation === 'summary-with-code') return display.includes(code) ? display : `${display} ${code}`;
-    if (presentation === 'summary') return display;
+    if (presentation !== 'evidence') return display;
     return m.money_formatted_recorded_minor(
       {
         display,

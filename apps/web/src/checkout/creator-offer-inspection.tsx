@@ -7,7 +7,7 @@ import { ChangedOfferReview, OfferObservationSummary } from './creator-offer-rev
 import { offerDifferences } from './creator-offer-review/observation';
 import { formatMinorAmount } from './money';
 import { recordedMoneyUnit, recordedTaxBehavior } from './money-schema';
-import { CreatorOfferWorkspaceDisclosure, CreatorOfferWorkspacePanel } from './creator-offer-workspace';
+import { CreatorOfferWorkspacePanel } from './creator-offer-workspace';
 
 /** The inspection trigger and original management controls remain connected in the same keyed row. */
 export function CreatorOfferInspectionTrigger({
@@ -140,9 +140,6 @@ export function CreatorOfferInspection({
                   differences={retainedDifferences}
                 />
                 <CapturedOfferReferences offer={originalCommand} />
-                <CreatorOfferWorkspaceDisclosure title={m.creator_inspect_command_terms()}>
-                  <CapturedOfferTerms offer={originalCommand} />
-                </CreatorOfferWorkspaceDisclosure>
               </div>
             )}
             <div className="flex min-w-0 flex-wrap items-baseline gap-3">
