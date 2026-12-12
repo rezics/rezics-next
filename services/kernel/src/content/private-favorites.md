@@ -25,9 +25,11 @@ has gone or no longer matches. Respect focus changes while loading. Keep filter 
 URLs, history state, query keys, requests and persistent storage. A fresh load reads only the addressed page.
 
 Keep one note editor open at a time. Save or cancel before changing the list or following a source in the
-same tab. While editing a note, show only the draft in that row. On save or cancel, close the editor before showing the
-saved note and return focus to its edit control if the reader has not moved elsewhere. A failed save keeps the
-draft available for another attempt while the reader retains permission to edit.
+same tab. Show only the draft while its saved basis is unchanged. If a later read finds a different note,
+keep the draft and show the new authorized note alongside it, including when the note was cleared. Replacing
+that value takes a separate, explicit choice. Normal submission cannot overwrite a detected conflict.
+On save or cancel, close the editor and return focus to its edit control if the reader has not moved elsewhere.
+A failed save keeps the draft available for another attempt while the reader retains permission to edit.
 
 In Favorites, mark the selected row for removal and offer Undo before sending the command. Confirmation
 removes the saved entry and note. Undo cancels only the pending choice. Neither action changes the source.

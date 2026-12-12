@@ -80,7 +80,7 @@ export function FavoritesList({
 }) {
   const [filters, setFilters] = useState(initialFilters ?? allEntries);
   // A refresh can replace every row. Keep only the local edit, never a former source projection.
-  const [draft, setDraft] = useState<{ id: string; text: string | null } | null>(null);
+  const [draft, setDraft] = useState<{ id: string; text: string | null; base: string | null } | null>(null);
   const editor = canUpdate ? draft?.id : undefined;
   const editing = editor !== undefined;
   useLayoutEffect(() => {
@@ -302,9 +302,16 @@ export function FavoritesList({
                 rowRef={returnEntry === entry.id ? row : undefined}
                 onVisit={(event) => onVisit?.(event, entry.id, filters)}
                 draft={editor === entry.id ? (draft?.text ?? entry.note ?? '') : null}
-                onEdit={(text) =>
-                  setDraft(text === null ? null : { id: entry.id, text: text === (entry.note ?? '') ? null : text })
-                }
+                changed={draft?.id === entry.id && draft.text !== null && draft.base !== entry.note}
+                onEdit={(text) => {
+                  setDraft((previous) => {
+                    if (text === null) return null;
+                    const saved = entry.note ?? '';
+                    if (text === saved) return { id: entry.id, text: null, base: null };
+                    const dirty = previous?.id === entry.id && previous.text !== null && previous.text !== saved;
+                    return { id: entry.id, text, base: dirty ? previous.base : entry.note };
+                  });
+                }}
                 day={
                   sort === 'manual'
                     ? null
@@ -433,6 +440,7 @@ function FavoriteRow({
   rowRef,
   onVisit,
   draft,
+  changed,
   onEdit,
   entry,
   day,
@@ -447,6 +455,7 @@ function FavoriteRow({
   rowRef: Ref<HTMLLIElement> | undefined;
   onVisit: (event: MouseEvent<HTMLAnchorElement>) => void;
   draft: string | null;
+  changed: boolean;
   onEdit: (text: string | null) => void;
   entry: FavoriteEntry;
   day: string | null;
@@ -475,9 +484,18 @@ function FavoriteRow({
   const selectId = useId();
   const noteId = useId();
   const note = draft?.trim() ? draft : null;
-  useEffect(() => {
-    if (!canRemove) setRemoving(false);
-  }, [canRemove]);
+  const conflict = changed && note !== entry.note;
+  function saveNote() {
+    if (busy || !open || note === entry.note) return;
+    onCommand({ kind: 'annotate', id: entry.id, note }, () => {
+      saved.current = true;
+      onEdit(null);
+    });
+  }
+  // A changed note or a withdrawn source needs a fresh removal choice.
+  useLayoutEffect(() => {
+    setRemoving(false);
+  }, [canRemove, entry]);
   const target = entry.target;
   const Icon = !target ? Unlink : target.postId ? MessageCircle : MessagesSquare;
   const title = target?.title || m.threads_untitled();
@@ -607,11 +625,7 @@ function FavoriteRow({
                 className="max-w-xl space-y-2"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  if (busy) return;
-                  onCommand({ kind: 'annotate', id: entry.id, note }, () => {
-                    saved.current = true;
-                    onEdit(null);
-                  });
+                  if (!conflict) saveNote();
                 }}
               >
                 <label htmlFor={noteId} className="text-sm font-medium">
@@ -626,10 +640,35 @@ function FavoriteRow({
                   maxLength={favoriteNoteLimit}
                   onChange={(event) => onEdit(event.currentTarget.value)}
                 />
-                <p className="text-sm text-muted-foreground">{m.favorites_finish_edit()}</p>
-                <Button type="submit" size="sm" disabled={busy || note === entry.note} className={controlClass}>
-                  {m.favorites_save_note()}
-                </Button>
+                {conflict ? (
+                  <>
+                    <div className="space-y-2 border-s-2 ps-3 text-sm">
+                      <p role="alert">{m.favorites_note_changed()}</p>
+                      <p className="font-medium">{m.favorites_current_note()}</p>
+                      <p dir="auto" className="leading-relaxed wrap-anywhere whitespace-pre-wrap">
+                        {entry.note?.trim() ? entry.note : m.favorites_note_cleared()}
+                      </p>
+                    </div>
+                    <Button
+                      key="replace"
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      disabled={busy}
+                      className={controlClass}
+                      onClick={saveNote}
+                    >
+                      {m.favorites_replace_note()}
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm text-muted-foreground">{m.favorites_finish_edit()}</p>
+                    <Button type="submit" size="sm" disabled={busy || note === entry.note} className={controlClass}>
+                      {m.favorites_save_note()}
+                    </Button>
+                  </>
+                )}
                 <Button
                   type="button"
                   variant="ghost"

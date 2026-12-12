@@ -4,7 +4,7 @@ import { useOperationAdmission } from '../kernel/exposure';
 import { privateReaderFingerprint, samePrivateReader } from '../moderation/private-reader-origin';
 import { browserObservation } from '../session/observation';
 import { useSession } from '../session/query';
-import type { FavoriteCommand, FavoriteRead } from './contract';
+import type { FavoriteCommand, FavoriteEntry, FavoriteRead } from './contract';
 import { readFavorites, writeFavorite } from './transport';
 
 type FavoriteOperation = 'list' | 'states' | 'save' | 'update' | 'remove';
@@ -50,8 +50,8 @@ export type FavoriteMoveBatch = {
 
 export function useFavoriteCommand(
   reader: FavoritesReader | null,
-  allows: (command: FavoriteCommand) => boolean,
-  moveVisit?: object,
+  allows: (command: FavoriteCommand, expected: FavoriteEntry | undefined, replayingMove: boolean) => boolean,
+  visit: object,
 ) {
   const client = useQueryClient();
   const latestAllows = useRef(allows);
@@ -68,7 +68,7 @@ export function useFavoriteCommand(
     liveBatch.current = next;
     publishBatch(next);
   }
-  const owner = useMemo(() => ({}), [reader, moveVisit]);
+  const owner = useMemo(() => ({}), [reader, visit]);
   const active = useRef(owner);
 
   useLayoutEffect(() => {
@@ -84,16 +84,27 @@ export function useFavoriteCommand(
     };
   }, [owner]);
 
-  async function execute(command: FavoriteCommand, onSuccess?: () => void, moves?: FavoriteMoveBatch) {
+  async function execute(
+    command: FavoriteCommand,
+    onSuccess?: () => void,
+    moves?: FavoriteMoveBatch,
+    expected?: FavoriteEntry,
+  ) {
     if (
       active.current !== owner ||
       liveBatch.current !== batch ||
       !reader?.csrfToken ||
       !reader.current() ||
-      !latestAllows.current(command) ||
       pending.current
     )
       return;
+    // A deliberate replacement of a newly observed note is a new operation, even with identical draft text.
+    const identity = () => JSON.stringify([!!moves, command, command.kind === 'annotate' ? expected?.note : null]);
+    const allowed = () => latestAllows.current(command, expected, !!moves && retry.current?.command === identity());
+    if (!allowed()) {
+      if (moves && batch) setBatch({ ...moves, phase: 'stopped' });
+      return;
+    }
     const request = new AbortController();
     pending.current = request;
     const current = () => !request.signal.aborted && pending.current === request && reader.current();
@@ -103,23 +114,27 @@ export function useFavoriteCommand(
     let confirmed = moves?.confirmed ?? 0;
     function pause() {
       if (moves) setBatch({ ...moves, confirmed, phase: 'uncertain' });
-      else setFailed(true);
+      else {
+        setFailed(true);
+        // A toggle may have succeeded despite the lost response. Reconcile before offering another change.
+        if (!expected && retry.current?.command === identity()) void client.invalidateQueries({ queryKey: favoritesKey });
+      }
     }
     try {
       const csrfFingerprint = await privateReaderFingerprint(reader.csrfToken);
       for (;;) {
         if (!current()) return;
-        if (!latestAllows.current(command)) return pause();
-        const identity = JSON.stringify(command);
-        const idempotencyKey = retry.current?.command === identity ? retry.current.idempotencyKey : crypto.randomUUID();
-        retry.current = { command: identity, idempotencyKey };
+        if (!allowed()) return pause();
+        const key = identity();
+        const idempotencyKey = retry.current?.command === key ? retry.current.idempotencyKey : crypto.randomUUID();
+        retry.current = { command: key, idempotencyKey };
         const result = await writeFavorite({
           data: { ...command, idempotencyKey, subject: reader.subject, csrfFingerprint },
           signal: request.signal,
           headers: { 'x-csrf-token': reader.csrfToken },
         });
         // Count a verified receipt even if a concurrent list refresh failed. Gate the next write separately.
-        if (!current() || (!moves && !latestAllows.current(command))) return;
+        if (!current()) return;
         if (
           result.kind !== 'saved' ||
           !samePrivateReader(result.readerOrigin, { subject: reader.subject, csrfFingerprint })
@@ -132,6 +147,10 @@ export function useFavoriteCommand(
           return;
         }
         retry.current = null;
+        if (!moves && !allowed()) {
+          void client.invalidateQueries({ queryKey: favoritesKey });
+          return;
+        }
         if (!moves) break;
         confirmed++;
         const next = moves.ids[confirmed];
@@ -153,13 +172,13 @@ export function useFavoriteCommand(
     onSuccess?.();
   }
 
-  function run(command: FavoriteCommand, onSuccess?: () => void) {
+  function run(command: FavoriteCommand, onSuccess?: () => void, expected?: FavoriteEntry) {
     if (batch) return;
-    return execute(command, onSuccess);
+    return execute(command, onSuccess, undefined, expected);
   }
 
   function moveFirst(ids: readonly string[], onSuccess: () => void) {
-    if (!moveVisit || (batch && batch.phase !== 'uncertain')) return;
+    if (batch && batch.phase !== 'uncertain') return;
     // Prepending in reverse preserves manual order. Resume at the first unconfirmed entry.
     const moves: FavoriteMoveBatch = {
       ids: batch?.ids ?? [...ids].reverse(),

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Bookmark } from 'lucide-react';
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { favoriteBatchLimit, type FavoriteStates } from './contract';
@@ -15,7 +15,10 @@ import {
 
 type FavoriteContext = {
   reader: FavoritesReader;
-  states: FavoriteStates;
+  threadId: string;
+  states: FavoriteStates | null;
+  retry: () => void;
+  requestedPosts: readonly string[];
   isCurrent: () => boolean;
   pageOwner: string;
   busy: boolean;
@@ -59,17 +62,27 @@ export function ThreadFavoriteProvider({
     refetchOnReconnect: 'always',
   });
   const result = query.data;
-  const context =
-    reader?.current() &&
-    canRead &&
-    pageReady &&
-    !query.isError &&
-    result?.kind === 'states' &&
-    result.states.threadId === threadId
-      ? { reader, states: result.states, busy: query.isFetching, canSave, canRemove, isCurrent, pageOwner }
-      : reader && (readAdmission === 'unknown' || (canRead && query.isPending && query.isFetching))
-        ? 'checking'
-        : null;
+  const retryable = query.isError || result?.kind === 'unavailable';
+  const states = !retryable && result?.kind === 'states' && result.states.threadId === threadId ? result.states : null;
+  let context: FavoriteContext | 'checking' | null = null;
+  if (reader?.current() && pageReady && canRead && (states || retryable)) {
+    context = {
+      reader,
+      threadId,
+      states,
+      requestedPosts: ids,
+      busy: query.isFetching,
+      canSave,
+      canRemove,
+      isCurrent,
+      pageOwner,
+      retry: () => {
+        if (reader.current() && isCurrent() && !query.isFetching) void query.refetch();
+      },
+    };
+  } else if (reader && (readAdmission === 'unknown' || (canRead && query.isPending && query.isFetching))) {
+    context = 'checking';
+  }
   return <FavoritesContext.Provider value={context}>{children}</FavoritesContext.Provider>;
 }
 
@@ -77,37 +90,74 @@ export function FavoriteButton({ postId, showStatus = false }: { postId?: string
   const context = useContext(FavoritesContext);
   const unavailable = showStatus ? <p role="status">{m.favorites_content_unavailable()}</p> : null;
   if (context === 'checking') return showStatus ? <p role="status">{m.favorites_checking_content()}</p> : null;
-  if (!context || !context.states.threadId || !context.reader.csrfToken) return unavailable;
-  const saved = postId
-    ? (context.states.posts.find((post) => post.postId === postId)?.favoriteId ?? null)
-    : context.states.threadFavoriteId;
-  if (saved ? !context.canRemove : !context.canSave) return unavailable;
+  if (!context?.reader.csrfToken || (postId && !context.requestedPosts.includes(postId))) return unavailable;
+  const saved = !context.states
+    ? undefined
+    : postId
+      ? (context.states.posts.find((post) => post.postId === postId)?.favoriteId ?? null)
+      : context.states.threadFavoriteId;
+  if (saved !== undefined && (saved ? !context.canRemove : !context.canSave)) return unavailable;
   return (
     <FavoriteToggle
-      key={JSON.stringify([context.reader.id, context.pageOwner, context.states.threadId, postId])}
+      key={JSON.stringify([context.reader.id, context.pageOwner, context.threadId, postId])}
       context={context}
-      threadId={context.states.threadId}
       postId={postId}
       saved={saved}
+      showStatus={showStatus}
     />
   );
 }
 
 function FavoriteToggle({
   context,
-  threadId,
   postId,
   saved,
+  showStatus,
 }: {
   context: FavoriteContext;
-  threadId: string;
   postId: string | undefined;
-  saved: string | null;
+  saved: string | null | undefined;
+  showStatus: boolean;
 }) {
+  const { threadId } = context;
+  // Keep the receipt through a failed refresh, but retire it on an observed change of membership.
+  const [membership, setMembership] = useState({ saved });
+  useLayoutEffect(() => {
+    if (saved !== undefined && membership.saved !== saved) setMembership({ saved });
+  }, [membership, saved]);
   const command = useFavoriteCommand(
     context.reader,
-    ({ kind }) => context.isCurrent() && (kind === 'remove' ? context.canRemove : context.canSave),
+    (action) => {
+      if (saved === undefined || context.busy || !context.isCurrent()) return false;
+      if (action.kind === 'remove') return context.canRemove && action.id === saved;
+      return (
+        action.kind === 'save' &&
+        context.canSave &&
+        saved === null &&
+        action.threadId === threadId &&
+        action.postId === postId
+      );
+    },
+    membership,
   );
+  if (saved === undefined) {
+    if (postId && !showStatus) return null;
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span role="status">{m.favorites_state_failed()}</span>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-auto min-h-11 whitespace-normal sm:min-h-9"
+          disabled={context.busy}
+          onClick={context.retry}
+        >
+          {context.busy ? m.status_retrying() : m.status_retry()}
+        </Button>
+      </div>
+    );
+  }
   const subject = postId ? m.favorites_post() : m.favorites_discussion();
   const label = saved ? m.favorites_remove_target({ subject }) : m.favorites_save_target({ subject });
   return (
@@ -122,7 +172,7 @@ function FavoriteToggle({
         aria-busy={command.busy || context.busy || undefined}
         aria-disabled={command.busy || context.busy || undefined}
         onClick={() => {
-          if (context.busy) return;
+          if (command.busy || context.busy) return;
           void command.run(
             saved
               ? { kind: 'remove', id: saved }
