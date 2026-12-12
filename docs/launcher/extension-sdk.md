@@ -1,9 +1,9 @@
 # Launcher extension SDK v1
 
 Start with the smallest contribution that solves the player's problem. A single `manifest.json`
-is both the source and a valid local extension. The host validates, stores and activates its contents.
-A `.rezext` is the same UTF-8 JSON format. No project checkout, dependency install or build is needed to
-use an extension. The size limit is 256 KiB, including scripts.
+is both the source and a valid local extension. The host validates and stores each package. Activation depends
+on its enabled state, required extensions and safe mode. A `.rezext` is the same UTF-8 JSON format.
+Players can install these files without a project checkout or build. The size limit is 256 KiB, including scripts.
 
 ## Replace the local library layout
 
@@ -11,6 +11,125 @@ The [shelves example](../../examples/launcher/extensions/shelves/manifest.json) 
 by game kind and a compact reverse-alphabetical list. Install the manifest and select a layout in the
 local library. The host presents the existing installations. This contribution receives no file access
 and executes no scripts.
+
+## Compose a panel
+
+Start with one entry in `contributes.surfaces`. This example lets a player choose a smaller Mods
+view for a Minecraft installation and open its Saves tab. The full
+[Minecraft field kit](../../examples/launcher/extensions/minecraft-workspace/manifest.json) also
+reorders the Overview controls and adds a reminder to Packs.
+
+```json
+{
+  "id": "files",
+  "title": "Local mod files",
+  "game": "rezics.minecraft",
+  "slot": "mods",
+  "mode": "replace",
+  "blocks": [
+    { "kind": "widget", "id": "minecraft.mod-files" },
+    { "kind": "open", "slot": "saves" }
+  ]
+}
+```
+
+Run `extension-context` with `{"instanceId":"<local ID>"}` to inspect `surfaceSlots`,
+`surfaceWidgets` and active `surfaces`. Use `{}` for Downloads and REZICS online. An installed panel becomes
+available only when its game and slot are available. Game slots are `overview`, `mods`, `packs`,
+`content`, `models`, `journal`, `catalog`, `presets`, `settings`, `saves` and `logs`. Supply `game` for each of these. Both global slots, `downloads` and `online`,
+reject `game`. The launcher reserves Play, stop, permission reviews and recovery navigation.
+
+Visual novels expose the [reading journal](visual-novel-journal.md), [catalog](visual-novel-catalog.md) and [launch presets](visual-novel-presets.md) in their matching slots. Reusing a host panel leaves private notes and launch arguments in host custody.
+
+For Minecraft Java, `content` covers resource packs and shaders. The `models` slot covers
+[mod resources](minecraft-models.md#contribute-a-data-zip-collection). A `contributes.resources` entry describes the target mod and
+its ZIP resource folder. A `contributes.surfaces` entry controls how a panel is presented.
+Check `surfaceSlots` before offering navigation to either panel.
+
+- `extend` puts a section after the selected view. It can contain text, links to other game panels
+  and commands. Multiple extensions can add sections.
+- `replace` offers a player-selected alternative for one slot. The menu shows the title and full ID.
+  **Restore default** removes the preference for that slot. An unavailable provider falls back to
+  the default view. [Activation, storage and recovery](plugin-architecture.md#activation-and-recovery)
+
+Use 1 to 12 blocks in display order. Repeat text freely. Use each other control at most once.
+
+| Block                                               | Behavior                                                                                                  |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `{"kind":"text","text":"Back up before updating."}` | Plain text up to 2,048 characters.                                                                        |
+| `{"kind":"open","slot":"logs"}`                     | Open a different game panel. An absent destination disables the button.                                   |
+| `{"kind":"command","command":"release"}`            | Show the existing input and Run command controls for this extension's local command on the same target.   |
+| `{"kind":"default"}`                                | Include the original panel once in a replacement.                                                         |
+| `{"kind":"widget","id":"saves.history"}`            | Use a host control inside a replacement. A replacement can include widgets or the complete default panel. |
+
+| Widget                      | Slot       | Availability                                                                     |
+| --------------------------- | ---------- | -------------------------------------------------------------------------------- |
+| `minecraft.installation`    | `overview` | Minecraft Java preparation, verification, cancellation and retry                 |
+| `minecraft.accounts`        | `overview` | Minecraft Java account controls                                                  |
+| `minecraft.mod-files`       | `mods`     | Minecraft Java mod folder and manual files, with the loader requirement enforced |
+| `visual-novel.installation` | `overview` | Detected visual novel metadata and save locations                                |
+| `saves.history`             | `saves`    | Up to five recent local backups, read only                                       |
+
+The [visual novel example](../../examples/launcher/extensions/novel-workspace/manifest.json) changes
+Overview and Saves independently. The [Starlight example](../../examples/launcher/extensions/starlight-workspace/manifest.json)
+uses a detachable collection and wraps the original backup controls. In Downloads, it adds a reminder
+below active installations. To offer a selectable Downloads view, switch that entry to `replace` and
+add a `default` block after the reminder. Review the changed permissions. Add the game and loader below to
+try **Travel loadout** under **Game extensions**. The local `mods` slot exists while at least one
+eligible loader is active. Other commands and views in that tab stay outside the replacement.
+Managed releases omit local settings and third-party loaders. Use the reported slots for each installation.
+
+### Customize REZICS online
+
+Install the [Starlight travel kit](../../examples/launcher/extensions/starlight-workspace/manifest.json).
+While online, open **REZICS online** and choose **Travel shelf** in **REZICS online view**. The
+extension adds a preparation checklist around the [host shelf](rezics-shelf.md). Its collection and
+Downloads reminder work independently. **Restore default** clears only the online preference.
+
+```json
+{
+  "id": "travel-shelf",
+  "title": "Travel shelf",
+  "slot": "online",
+  "mode": "replace",
+  "blocks": [
+    { "kind": "text", "text": "Check which titles are installed before leaving." },
+    { "kind": "default" },
+    { "kind": "text", "text": "Test local play before switching to offline mode." }
+  ]
+}
+```
+
+An `online` replacement requires exactly one `default` block. Launcher keeps the browser controls
+and shelf mounted there, even when a provider disappears during approval. Use `extend` with text
+or a command to append a section below the selected view. Both global slots reject game navigation
+and widgets. A command must belong to the same extension and omit `game`.
+
+Extensions receive no account identity, device code, token, shelf rows, browser access or network
+capability from the slot. A command runs only when requested, with the player's explicit command
+input and the extension's settings. Never ask players to enter sign-in details in command fields.
+Launcher owns sign-in, consent and the option to return offline. Leaving the page cancels a pending
+shelf request.
+
+## Declare package dependencies
+
+A game target such as `example.starlight/game` controls the contribution that names it.
+A second command with no target can still run in the library without that game provider.
+When the entire package needs a compatible provider, add a top-level `dependencies` list beside
+`contributes`. The [Starlight loader](../../examples/launcher/extensions/starlight-loader/manifest.json)
+uses the following requirement.
+
+```json
+[{ "id": "example.starlight", "version": "^1.0.0" }]
+```
+
+This loader needs a compatible 1.x release of `example.starlight` and a matching game. Installing
+the loader first preserves the player's enabled choice while it waits. Review and install the
+game provider separately. Its arrival activates the waiting package automatically. Mark a
+requirement `"optional": true` only when the package can work without it. A `github` value is
+an unverified `owner/repo` suggestion. Launcher never follows that hint automatically or grants
+another package's permissions. See [dependency resolution](extension-dependencies.md) for version
+ranges, blocker chains and the impact of changes on other extensions.
 
 ## Try a game and a separately maintained loader
 
@@ -28,10 +147,12 @@ and executes no scripts.
    configuration. External edits require a new review.
 5. Invoke `example.starlight-loader/help`. Turn off the extension's `details` setting and compare the
    response. Disable the game extension and check that the loader and command disappear. Re-enable it
-   to recover both without reinstalling the loader.
+   to recover both without reinstalling the loader. Inspect `dependencyPlan` in `list-extensions`
+   at each step. For an offline check, use the [two-file fixture](agent-sdk.md#test-a-loader-with-its-game-provider).
 
 ## Editing with an agent
 
+Use the [agent walkthrough](agent-sdk.md) to scaffold, test and package an extension or run a local MCP server.
 Give the agent the [JSON Schema](../../packages/launcher-contract/extension.schema.json), the
 [example directory](../../examples/launcher/extensions/README.md) and a redacted fixture. The package also
 exports `@rezics/launcher-contract/extension.schema.json`. For [VS Code schema association](https://code.visualstudio.com/docs/languages/json#_json-schemas-and-settings),
@@ -53,16 +174,18 @@ letter and contains up to 48 lowercase letters, digits or hyphens. Every contrib
 `id` and a visible `title`. Other extensions reference it by `publisher.name/id`. Include only the
 nonempty contribution lists you use, up to 32 items per list.
 
-| Contribution | Activation and data                                                                                                                                                    |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `libraries`  | Choose `grid`, `list` or `compact`, sort by `name` or `kind`, optionally set `descending` or `groupBy` to group by kind.                                               |
-| `games`      | Match the executable filename on an imported game. Windows matching ignores case. A match supplies a target for other contributions.                                   |
-| `views`      | Plain text for `library`, `game` or `overlay`. Library views have no game target. Other views can target one game. Overlay text fits 500 characters, other text 4,096. |
-| `commands`   | Omit `game` for a library command. Supply a target for an instance command. Return text.                                                                               |
-| `settings`   | A boolean `default` for each setting. Scripts get their own extension's settings by local ID.                                                                          |
-| `loaders`    | Target a contributed game on a manually imported local instance. Each loader names one content directory and its file suffixes.                                        |
+| Contribution | Activation and data                                                                                                                                                     |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `libraries`  | Choose `grid`, `list` or `compact`, sort by `name` or `kind`, optionally set `descending` or `groupBy` to group by kind.                                                |
+| `games`      | Match an imported executable filename, ignoring case on Windows. The match supplies a game target. Set `collection: true` to offer a [provider collection](library.md). |
+| `surfaces`   | Compose a supported panel with text, navigation, commands and host controls. See [Compose a panel](#compose-a-panel).                                                   |
+| `views`      | Plain text for `library`, `game` or `overlay`. Library views have no game target. Other views can target one game. Overlay text fits 500 characters, other text 4,096.  |
+| `commands`   | Omit `game` for a library command. Supply a target for an instance command. Return text.                                                                                |
+| `settings`   | A boolean `default` for each setting. Scripts get their own extension's settings by local ID.                                                                           |
+| `resources`  | Declare a Minecraft mod's resource folder with `game: "rezics.minecraft"`, `modId`, `folder` and `format: "zip"`. See [mod resources](minecraft-models.md#contribute-a-data-zip-collection).                |
+| `loaders`    | Target a contributed game on a manually imported local instance. Each loader names one content directory and its file suffixes.                                         |
 
-Views and commands can also use `rezics.local`, `rezics.visual-novel` and `rezics.minecraft`. The
+Views, commands and surfaces can also use `rezics.local`, `rezics.visual-novel` and `rezics.minecraft`. The
 [Minecraft example](../../examples/launcher/extensions/minecraft-info/manifest.json) reads the version
 and loader. Built-in Minecraft mod management and managed game releases retain their own file handling.
 
@@ -82,11 +205,13 @@ extension ID, version and digest. `watching` confirms initial installation. `rel
 edit. `unchanged` means the same bytes were saved. `skipped` leaves the previous version installed after
 an unreadable, invalid or stale edit. Correct the file and save it again.
 
-Edit titles, content, scripts, settings defaults or library layouts inside the original contribution
-scope. The watcher stops with `review-required` when the extension ID changes, an installed copy is
-removed or replaced, or an edit expands that scope. Approval covers IDs within their original section,
-game targets and executables, view placement, and each loader's strategy, folder, state file and file
-suffixes. Inspect the new manifest and start a new session to adopt changed authority.
+Edit titles, content, scripts, settings defaults or layouts within the last accepted permission set.
+The watcher stops with `review-required` for changed identity, removed or replaced installations and
+[expanded permissions](extension-trust.md). Checks include the latest accepted save and the installed
+copy. After removing a widget, adding it again needs review. Review and install expanded permissions
+with [preview-extension and install-extension](commands.md#review-and-install) before restarting.
+Changes to declared dependencies and updates that would suspend currently active dependents also
+stop the watcher with `reason: "dependencies"`. Review those changes through the same commands.
 
 ## Recover an installation
 
@@ -105,19 +230,11 @@ inspect the reported record and remove the obstruction before starting again in 
 
 ## Content management
 
-Set `directory` relative to the executable, using up to six folder names separated by forward slashes.
-Declare lowercase dotted file suffixes in `extensions`. State files live **inside** that directory.
-The host scans matching files directly inside it. Keep it separate from saves and the Launcher profile.
-
-- `rename` toggles a `.disabled` suffix. It has no state file or ordering.
-- `list` reads one enabled filename per line in load order. Other matching files stay disabled.
-- `script` lets a pure function translate a different state format. The host still owns the files,
-  review, writes and recovery.
-
-See [both declarative strategies](../../examples/launcher/extensions/starlight-folders/manifest.json).
-For `list` and `script`, declare a UTF-8 `stateFile` ending in `.txt`, `.cfg`, `.ini` or `.json`.
-Keep output within 128 KiB. Return each matching filename exactly once on read. Preserve unrelated
-settings on write. The host reads the proposed result back and checks the requested enabled order.
+The [mod provider guide](mod-providers.md) covers file placement, ZIP imports, conflicts, ordered
+lists and recovery. Set `directory` relative to the executable with up to six portable folder names
+separated by forward slashes. Declare lowercase dotted file suffixes in `extensions`. Use the
+[folder examples](../../examples/launcher/extensions/starlight-folders/manifest.json) for `rename` and
+`list`. For custom state translation, use `script` with a separate UTF-8 state file.
 
 ## Script contract
 

@@ -1,0 +1,12 @@
+{
+  "manifest": "manifest.json",
+  "game": { "kind": "minecraft", "name": "Diorama studio" },
+  "checks": [
+    {
+      "kind": "resources",
+      "id": "wardrobe",
+      "expect": { "modId": "diorama", "folder": "config/diorama/wardrobe", "format": "zip" }
+    },
+    { "kind": "surfaces", "id": "guide" }
+  ]
+}

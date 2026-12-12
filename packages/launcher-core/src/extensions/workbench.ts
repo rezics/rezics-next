@@ -1,9 +1,17 @@
 import {
+  bundledPluginManifests,
+  bundledSurfaces,
+  gameSurfaceSlots,
+  globalSurfaceSlots,
   overlayPanelLimit,
+  surfaceWidgets,
+  type SurfaceWidget,
+  type SurfaceSlot,
   type CommandInvocation,
   type ExtensionCommand,
   type ExtensionEdit,
   type ExtensionLoader,
+  type MinecraftModelProvider,
   type ExtensionSource,
   type LoaderSelection,
   type OverlayPanel,
@@ -27,16 +35,30 @@ type Ports = {
 
 type Provider<T> = { owner: WorkbenchExtension; contribution: T };
 
+function surfaceSlotsFor(instance: StoredInstance | undefined, hasLoaders: boolean): SurfaceSlot[] {
+  if (!instance) return [...globalSurfaceSlots];
+  const plugins = Object.values(bundledPluginManifests).filter(
+    (plugin) => plugin.instanceKind === 'all' || plugin.instanceKind === instance.kind,
+  );
+  return gameSurfaceSlots.filter((slot) => {
+    if (slot === 'saves' || (slot === 'mods' && hasLoaders)) return true;
+    if (slot === 'settings' && instance.kind === 'local' && instance.openSource) return false;
+    return plugins.some((plugin) => Object.hasOwn(plugin.gamePanels, slot));
+  });
+}
+
 function resolveContributions(state: WorkbenchState, instance?: StoredInstance) {
   const context: WorkbenchContext = { views: [], commands: [], games: [], loaders: [], libraries: [] };
   const commands = new Map<string, Provider<ExtensionCommand>>();
   const loaders = new Map<string, Provider<ExtensionLoader>>();
   const targets = new Map<string, string>();
   if (instance) targets.set('rezics.' + instance.kind, 'builtin');
-  const active = state.safeMode ? [] : state.extensions.filter((entry) => entry.enabled);
+  const active = state.safeMode
+    ? []
+    : state.extensions.filter((entry) => entry.enabled && !entry.dependencyPlan?.blocked);
   // Resolve game registrations first so load order never determines which providers are visible.
   if (instance && instance.kind !== 'minecraft') {
-    for (const { manifest, revision } of active) {
+    for (const { manifest, revision, activationRevision } of active) {
       for (const game of manifest.contributes.games ?? []) {
         const executable = basename(instance.executable);
         if (
@@ -46,13 +68,18 @@ function resolveContributions(state: WorkbenchState, instance?: StoredInstance) 
         )
           continue;
         const id = manifest.id + '/' + game.id;
-        targets.set(id, revision);
+        targets.set(id, activationRevision ?? revision);
         context.games.push({ id, title: game.title, extension: manifest.id });
       }
     }
   }
   for (const owner of active) {
     const { id: extension, contributes } = owner.manifest;
+    if (instance?.kind === 'minecraft') {
+      for (const resource of contributes.resources ?? []) {
+        (context.resources ??= []).push({ ...resource, id: extension + '/' + resource.id, extension });
+      }
+    }
     if (!instance) {
       for (const library of contributes.libraries ?? []) {
         context.libraries.push({ ...library, id: extension + '/' + library.id, extension });
@@ -86,6 +113,22 @@ function resolveContributions(state: WorkbenchState, instance?: StoredInstance) 
         strategy: loader.strategy,
         ...('stateFile' in loader && { stateFile: loader.stateFile }),
       });
+    }
+  }
+  // The imported-game mod surface only exists once its loaders have resolved.
+  const surfaceSlots = surfaceSlotsFor(instance, loaders.size > 0);
+  context.surfaceSlots = surfaceSlots;
+  context.surfaceWidgets = (Object.keys(surfaceWidgets) as SurfaceWidget[]).filter((id) => {
+    const widget = surfaceWidgets[id];
+    return surfaceSlots.includes(widget.slot) && (!('game' in widget) || targets.has(widget.game));
+  });
+  context.surfaces = bundledSurfaces.filter(
+    ({ slot, game }) => surfaceSlots.includes(slot) && game && targets.has(game),
+  );
+  for (const { manifest } of active) {
+    for (const surface of manifest.contributes.surfaces ?? []) {
+      if (!surfaceSlots.includes(surface.slot) || (surface.game && !targets.has(surface.game))) continue;
+      context.surfaces.push({ ...surface, id: manifest.id + '/' + surface.id, extension: manifest.id });
     }
   }
   return { context, targets, commands, loaders };
@@ -129,6 +172,32 @@ export class Workbench {
   async context(instanceId?: string) {
     const instance = instanceId === undefined ? undefined : await this.ports.find(instanceId);
     return resolveContributions(await this.list(), instance).context;
+  }
+
+  async resourceProvider(instanceId: string, id: string): Promise<MinecraftModelProvider | undefined> {
+    const instance = await this.ports.find(instanceId);
+    if (instance.kind !== 'minecraft') return;
+    return this.registry.withSnapshot(async (state) => {
+      const resources = resolveContributions(state, instance).context.resources ?? [];
+      const selected = resources.find((entry) => entry.id === id);
+      if (!selected) return;
+      const { modId, folder, title, format } = selected;
+      const overlap = resources.find(
+        (peer) =>
+          peer.id !== id &&
+          (peer.folder === folder || peer.folder.startsWith(folder + '/') || folder.startsWith(peer.folder + '/')),
+      );
+      if (overlap)
+        throw new Error(
+          'Conflicting resource folders. Disable ' +
+            overlap.extension +
+            ' or ' +
+            selected.extension +
+            ' before editing.',
+        );
+      const owner = state.extensions.find((entry) => entry.manifest.id === selected.extension)!;
+      return { id, modId, folder, title, format, revision: owner.activationRevision ?? owner.revision };
+    });
   }
 
   async panels(instance: StoredInstance): Promise<OverlayPanel[]> {
@@ -182,6 +251,7 @@ export class Workbench {
           instance,
           owner: match.owner,
           loader: match.contribution,
+          peers: Array.from(loaders, ([id, { contribution }]) => ({ id, loader: contribution })),
           targetRevision: targets.get(match.contribution.game)!,
         });
       }),

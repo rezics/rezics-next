@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { MinecraftAuth } from '../src/minecraft-auth.ts';
 
 const protectedFixture = {
@@ -98,6 +98,238 @@ async function settledSignIn(auth: MinecraftAuth) {
   }
 }
 
+function asyncStorage() {
+  return {
+    isAvailable: async () => true,
+    encrypt: async (plain: string) => protectedFixture.encrypt(plain),
+    decrypt: async (encrypted: string) => protectedFixture.decrypt(encrypted),
+  };
+}
+
+async function currentAccounts(file: string, service: ReturnType<typeof provider>) {
+  await stored(file, {
+    version: 2,
+    clientId: 'test-app',
+    activeId: service.one.id,
+    profiles: [
+      { profile: service.one, token: 'synthetic-grant', expiresAt: Date.now() + 60_000 },
+      { profile: service.two },
+    ],
+  });
+  return readFile(file, 'utf8');
+}
+
+test('awaits asynchronous encryption before publishing an account selection or replacing the file', async () => {
+  await temporaryAuth(async (file) => {
+    const service = provider();
+    const initial = await currentAccounts(file, service);
+    const entered = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    const auth = new MinecraftAuth(
+      'test-app',
+      file,
+      {
+        ...asyncStorage(),
+        async encrypt(plain) {
+          entered.resolve();
+          await resume.promise;
+          return protectedFixture.encrypt(plain);
+        },
+      },
+      service.fetch,
+    );
+    const pending = auth.select(service.two.id);
+    await entered.promise;
+    expect(await readFile(file, 'utf8')).toBe(initial);
+    resume.resolve();
+    expect(await pending).toMatchObject({ persistent: true, activeId: service.two.id });
+    expect(await readFile(file, 'utf8')).not.toContain('synthetic-grant');
+    expect(await new MinecraftAuth('test-app', file, asyncStorage(), service.fetch).account()).toEqual(service.two);
+    expect(service.calls).toEqual([]);
+  });
+});
+
+test('the offline library survives a locked keychain and retries protected reads without overwriting it', async () => {
+  await temporaryAuth(async (file) => {
+    const service = provider();
+    const initial = await currentAccounts(file, service);
+    let available = false;
+    let locked = true;
+    const auth = new MinecraftAuth(
+      'test-app',
+      file,
+      {
+        ...asyncStorage(),
+        isAvailable: async () => available,
+        async decrypt(encrypted) {
+          if (locked) throw new Error('OS error with synthetic-grant');
+          return protectedFixture.decrypt(encrypted);
+        },
+      },
+      service.fetch,
+    );
+    const local = await auth.createOffline({ name: 'Harbor' });
+    expect(await auth.accounts()).toMatchObject({ persistent: false, activeId: local.id });
+    available = true;
+    await auth.editOffline(local.id, { name: 'Hilltop' });
+    const view = await auth.accounts();
+    expect(view.persistent).toBe(false);
+    expect(view.profiles.map((profile) => profile.name)).toEqual(['Hilltop']);
+    expect(JSON.stringify(view)).not.toContain('synthetic-grant');
+    await expect(auth.launchCredentials()).rejects.toThrow('link a Microsoft account');
+    locked = false;
+    const recovered = await auth.accounts();
+    expect(recovered.persistent).toBe(true);
+    expect(recovered.activeId).toBe(local.id);
+    expect(recovered.profiles.map((profile) => profile.name)).toEqual(['Primary', 'Secondary', 'Hilltop']);
+    expect(await readFile(file, 'utf8')).toBe(initial);
+    expect(service.calls).toEqual([]);
+  });
+});
+
+test('sign-in during a protected store outage stays session-only through selection and sign-out', async () => {
+  await temporaryAuth(async (file) => {
+    const service = provider();
+    const initial = await currentAccounts(file, service);
+    let locked = true;
+    const auth = new MinecraftAuth(
+      'test-app',
+      file,
+      {
+        ...asyncStorage(),
+        async decrypt(encrypted) {
+          if (locked) throw new Error('private keychain details');
+          return protectedFixture.decrypt(encrypted);
+        },
+      },
+      service.fetch,
+    );
+    await auth.begin();
+    expect(await settledSignIn(auth)).toEqual({ state: 'signed-in' });
+    locked = false;
+    const session = await auth.accounts();
+    expect(session.persistent).toBe(false);
+    expect(session.profiles.map((profile) => profile.id)).toEqual([service.two.id]);
+    expect(JSON.stringify(session)).not.toContain('secret');
+    await auth.select(service.two.id);
+    await auth.signOut();
+    expect(await auth.account()).toBeNull();
+    expect(await readFile(file, 'utf8')).toBe(initial);
+    expect(await new MinecraftAuth('test-app', file, asyncStorage(), service.fetch).account()).toEqual(service.one);
+  });
+});
+
+test('invalid protected envelopes and unsupported account records never become writable empty stores', async () => {
+  await temporaryAuth(async (file) => {
+    const service = provider();
+    for (const contents of [
+      '{malformed',
+      '{}',
+      '{"encrypted":""}',
+      JSON.stringify({ encrypted: protectedFixture.encrypt('bad JSON') }),
+      JSON.stringify({ encrypted: protectedFixture.encrypt('{"version":99}') }),
+    ]) {
+      await writeFile(file, contents);
+      const auth = new MinecraftAuth('test-app', file, asyncStorage(), service.fetch);
+      expect(await auth.accounts()).toEqual({ persistent: false, activeId: null, profiles: [] });
+      await auth.signOut();
+      expect(await readFile(file, 'utf8')).toBe(contents);
+    }
+  });
+});
+
+test('pending keychain writes and account removal refuse changed protected files', async () => {
+  await temporaryAuth(async (file) => {
+    const service = provider();
+    await currentAccounts(file, service);
+    const changed = '{"encrypted":"replaced-by-other-process"}';
+    const auth = new MinecraftAuth(
+      'test-app',
+      file,
+      {
+        ...asyncStorage(),
+        async encrypt(plain) {
+          await writeFile(file, changed);
+          return protectedFixture.encrypt(plain);
+        },
+      },
+      service.fetch,
+    );
+    await expect(auth.select(service.two.id)).rejects.toThrow('could not update the protected profile store');
+    expect(await auth.account()).toEqual(service.one);
+    expect(await readFile(file, 'utf8')).toBe(changed);
+
+    await stored(file, {
+      version: 2,
+      clientId: 'test-app',
+      activeId: service.one.id,
+      profiles: [{ profile: service.one }],
+    });
+    const restarted = new MinecraftAuth('test-app', file, asyncStorage(), service.fetch);
+    expect(await restarted.account()).toEqual(service.one);
+    await writeFile(file, changed);
+    await expect(restarted.signOut()).rejects.toThrow('could not update the protected profile store');
+    expect(await readFile(file, 'utf8')).toBe(changed);
+  });
+});
+
+test('approved sign-in and reconnect preserve an unreadable offline file and never activate a fallback account', async () => {
+  await temporaryAuth(async (file) => {
+    const service = provider();
+    const local = join(dirname(file), 'minecraft-offline-profiles.json');
+    const damaged = '{"profiles": "fixture-private-value"}';
+    await writeFile(local, damaged);
+    const auth = new MinecraftAuth('test-app', file, asyncStorage(), service.fetch);
+    for (const reconnect of [undefined, service.two.id]) {
+      await auth.begin(reconnect);
+      expect(await settledSignIn(auth)).toEqual({ state: 'signed-in' });
+      const accounts = await auth.accounts();
+      expect(accounts).toMatchObject({
+        persistent: true,
+        activeId: null,
+        offlineError: expect.stringContaining('Could not read offline'),
+        profiles: [{ id: service.two.id, state: 'ready' }],
+      });
+      expect(JSON.stringify(accounts)).not.toContain('fixture-private-value');
+      await expect(auth.launchCredentials()).rejects.toThrow('Could not read offline');
+      expect((await auth.launchCredentials(service.two.id)).profile).toEqual(service.two);
+      expect(await readFile(local, 'utf8')).toBe(damaged);
+    }
+    const restarted = new MinecraftAuth('test-app', file, asyncStorage(), service.fetch);
+    expect(await restarted.account()).toBeNull();
+    expect((await restarted.launchCredentials(service.two.id)).profile).toEqual(service.two);
+    await rm(local);
+    expect(await restarted.account()).toBeNull();
+    await expect(restarted.launchCredentials()).rejects.toThrow('Select or sign in');
+    expect(await restarted.select(service.two.id)).toMatchObject({ activeId: service.two.id });
+  });
+});
+
+test('asynchronous encryption errors do not expose native details or publish a failed sign-in', async () => {
+  await temporaryAuth(async (file) => {
+    const service = provider();
+    const initial = await currentAccounts(file, service);
+    const auth = new MinecraftAuth(
+      'test-app',
+      file,
+      {
+        ...asyncStorage(),
+        async encrypt(plain) {
+          throw new Error('storage error ' + plain);
+        },
+      },
+      service.fetch,
+    );
+    await auth.begin();
+    expect(await settledSignIn(auth)).toEqual({
+      state: 'failed',
+      message: 'Minecraft could not update the protected profile store.',
+    });
+    expect(await auth.account()).toEqual(service.one);
+    expect(await readFile(file, 'utf8')).toBe(initial);
+  });
+});
+
 test('uses the configured application, checks Java entitlement, and stores only the encrypted account', async () => {
   const home = await mkdtemp(join(tmpdir(), 'rezics-account-test-'));
   try {
@@ -176,7 +408,11 @@ test('migrates a protected legacy account, selects exact profiles and permits an
     });
     const auth = new MinecraftAuth('test-app', file, protectedFixture, service.fetch);
     const initial = await auth.accounts();
-    expect(initial).toEqual({ activeId: 'primary', profiles: [{ ...service.one, state: 'ready' }], persistent: true });
+    expect(initial).toEqual({
+      activeId: 'primary',
+      profiles: [{ ...service.one, kind: 'microsoft', state: 'ready', validUntil: expect.any(Number) }],
+      persistent: true,
+    });
     const encrypted = JSON.parse(await readFile(file, 'utf8'));
     expect(Object.keys(encrypted)).toEqual(['encrypted']);
     expect(JSON.parse(protectedFixture.decrypt(encrypted.encrypted))).toMatchObject({
@@ -194,8 +430,8 @@ test('migrates a protected legacy account, selects exact profiles and permits an
     expect(profiles).toEqual({
       activeId: 'secondary',
       profiles: [
-        { ...service.one, state: 'ready' },
-        { ...service.two, state: 'ready' },
+        { ...service.one, kind: 'microsoft', state: 'ready', validUntil: expect.any(Number) },
+        { ...service.two, kind: 'microsoft', state: 'ready', validUntil: expect.any(Number) },
       ],
       persistent: true,
     });
@@ -228,7 +464,7 @@ test('migrates a protected legacy account, selects exact profiles and permits an
 
     expect(await restarted.forget(service.one.id)).toEqual({
       activeId: null,
-      profiles: [{ ...service.two, state: 'ready' }],
+      profiles: [{ ...service.two, kind: 'microsoft', state: 'ready', validUntil: expect.any(Number) }],
       persistent: true,
     });
     await expect(restarted.launchCredentials()).rejects.toThrow('Select or sign in');
@@ -236,7 +472,9 @@ test('migrates a protected legacy account, selects exact profiles and permits an
     expect((await restarted.launchCredentials(service.two.id)).profile).toEqual(service.two);
 
     const changedApp = new MinecraftAuth('another-app', file, protectedFixture, service.fetch);
-    expect((await changedApp.accounts()).profiles).toEqual([{ ...service.two, state: 'needs-sign-in' }]);
+    expect((await changedApp.accounts()).profiles).toEqual([
+      { ...service.two, kind: 'microsoft', state: 'needs-sign-in' },
+    ]);
     await expect(changedApp.launchCredentials(service.two.id)).rejects.toThrow('expired');
     expect(service.calls).toHaveLength(before);
 
@@ -269,7 +507,7 @@ test('refreshes an expired selection online, distinguishes denial and recovers t
       throw new Error('https://fixture.invalid/?token=private-network-secret');
     });
     await expect(auth.launchCredentials()).rejects.toThrow('could not be reached');
-    expect((await auth.accounts()).profiles[0]?.state).toBe('ready');
+    expect((await auth.accounts()).profiles[0]?.state).toBe('renew-online');
 
     service.override();
     const before = service.calls.filter((route) => route === 'token').length;
@@ -288,7 +526,7 @@ test('refreshes an expired selection online, distinguishes denial and recovers t
     await expect(restarted.launchCredentials()).rejects.toThrow('expired');
     expect(await restarted.accounts()).toEqual({
       activeId: service.one.id,
-      profiles: [{ ...service.one, state: 'needs-sign-in' }],
+      profiles: [{ ...service.one, kind: 'microsoft', state: 'needs-sign-in' }],
       persistent: true,
     });
     const denied = service.calls.length;
@@ -322,7 +560,7 @@ test('cancels a pending login and keeps accounts in memory when protected storag
     expect(states).toEqual(['requesting', 'waiting', 'idle', 'requesting', 'waiting', 'saving', 'signed-in']);
     expect(await auth.accounts()).toEqual({
       activeId: service.two.id,
-      profiles: [{ ...service.two, state: 'ready' }],
+      profiles: [{ ...service.two, kind: 'microsoft', state: 'ready', validUntil: expect.any(Number) }],
       persistent: false,
     });
     await expect(readFile(file)).rejects.toThrow();
@@ -424,3 +662,35 @@ test('gives distinct safe errors for application, Xbox, profile, authorization a
     expect((await auth.accounts()).profiles).toEqual([]);
   });
 }, 9000);
+
+test('the host links an existing local player only after Microsoft, Xbox, Java entitlement and profile verification', async () => {
+  await temporaryAuth(async (file) => {
+    const service = provider();
+    const auth = new MinecraftAuth('test-app', file, undefined, service.fetch);
+    const player = await auth.createOffline({ name: 'Hilltop' });
+    service.override((route) => (route === 'mcstore' ? Response.json({ items: [] }) : undefined));
+    await auth.begin();
+    expect(await settledSignIn(auth)).toMatchObject({
+      state: 'failed',
+      message: expect.stringContaining('entitlement'),
+    });
+    await expect(auth.editOffline(player.id, { ownerId: service.two.id })).rejects.toThrow('saved Microsoft owner');
+    await expect(auth.launchCredentials()).rejects.toThrow('link a Microsoft account');
+    service.override();
+    await auth.begin();
+    expect(await settledSignIn(auth)).toEqual({ state: 'signed-in' });
+    expect(service.calls).toContain('profile');
+    const requests = service.calls.length;
+    expect((await auth.accounts()).activeId).toBe(player.id);
+    await expect(auth.launchCredentials()).rejects.toThrow('link a Microsoft account');
+    await auth.editOffline(player.id, { ownerId: service.two.id });
+    expect(await auth.launchCredentials()).toEqual({
+      profile: { id: player.id, name: player.name },
+      token: '',
+      offline: true,
+    });
+    await auth.forget(service.two.id);
+    await expect(auth.launchCredentials()).rejects.toThrow('link a Microsoft account');
+    expect(service.calls).toHaveLength(requests);
+  });
+});

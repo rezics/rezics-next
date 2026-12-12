@@ -1,0 +1,49 @@
+.command-palette[data-slot='dialog-content'] {
+  width: min(42rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  padding: 1.25rem 1rem 0.875rem;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.command-palette [data-slot='input-group']:focus-within {
+  border-color: var(--ring);
+  outline: 2px solid color-mix(in srgb, var(--ring) 45%, transparent);
+}
+.command-palette [cmdk-root] {
+  height: auto;
+  border-radius: 1rem;
+}
+.command-palette [cmdk-list] {
+  max-height: min(48dvh, 26rem);
+  overscroll-behavior: contain;
+}
+.command-palette [cmdk-item] {
+  padding-block: 0.625rem;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+.command-palette [cmdk-item][aria-selected='true'] {
+  background: color-mix(in srgb, var(--primary) 11%, var(--popover));
+  box-shadow: inset 3px 0 var(--primary);
+}
+.command-palette [cmdk-item][aria-selected='true'] > svg:first-child {
+  color: var(--primary);
+}
+.command-palette [aria-pressed='true'] {
+  color: var(--primary);
+  background: var(--muted);
+}
+.command-palette button:focus-visible,
+.command-palette output:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .command-palette [cmdk-item][aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

@@ -78,6 +78,7 @@ const pluginCommands = {
   'visual-novel': visualNovelCommands,
   'launch-diagnostics': launchDiagnosticsCommands,
   'game-footprints': gameFootprintsCommands,
+  'local-game': {},
 } satisfies { [Id in BundledPluginId]: PluginAutomationHandlers<Id> };
 
 type PluginCommand = { [Id in BundledPluginId]: BundledHostCommand<Id> }[BundledPluginId];

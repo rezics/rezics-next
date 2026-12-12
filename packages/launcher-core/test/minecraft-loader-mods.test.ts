@@ -268,11 +268,29 @@ test('imports only the instance loader manifest, validates all provided IDs and 
   await launcher.importMod(forgeId, forgeJar);
   await launcher.importMod(neoId, neoJar);
   await expect(launcher.importMod(forgeId, conflict)).rejects.toThrow('both provide mod secondary_mod');
+  const [file] = await readdir(modFolder(forgeId));
+  const bytes = await readFile(forgeJar);
   expect(await launcher.listInstalled(forgeId)).toEqual([
-    { id: 'local:primary_mod', title: 'primary_mod', version: '2.4.1', source: 'local', enabled: true },
+    {
+      id: 'local:primary_mod',
+      title: 'primary_mod',
+      version: '2.4.1',
+      source: 'local',
+      enabled: true,
+      modDetails: {
+        fileName: file,
+        jarIds: ['primary_mod', 'secondary_mod'],
+        requires: [],
+        conflicts: [],
+        integrity: {
+          algorithm: 'sha256',
+          digest: createHash('sha256').update(bytes).digest('hex'),
+          size: bytes.byteLength,
+        },
+      },
+    },
   ]);
   expect(await launcher.listInstalled(neoId)).toHaveLength(1);
-  const [file] = await readdir(modFolder(forgeId));
   await launcher.setPackageEnabled('local:primary_mod', false, forgeId);
   expect(await readdir(modFolder(forgeId))).toEqual([`${file}.disabled`]);
   await launcher.setPackageEnabled('local:primary_mod', true, forgeId);

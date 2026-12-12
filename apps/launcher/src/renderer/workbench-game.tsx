@@ -1,12 +1,13 @@
-import type { Instance, LoaderState, ModAction, ModFile, ModReview, WorkbenchContext } from '@rezics/launcher-contract';
+import type { Instance, LoaderState, ModAction, ModReview, WorkbenchContext } from '@rezics/launcher-contract';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { MetaLine } from '@rezics/ui/meta-line';
-import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pending, useAction } from './actions';
 import { Contributions, type ContributionsApi } from './workbench-library';
+import { ModFiles } from './workbench-mod-files';
+import { ChangeReview } from './workbench-mod-review';
 
 type GameApi = ContributionsApi &
   Pick<
@@ -15,137 +16,24 @@ type GameApi = ContributionsApi &
   >;
 type Loader = WorkbenchContext['loaders'][number];
 
-function Configuration({ title, value }: { title: string; value: string }) {
-  return (
-    <div className="grid min-w-0 content-start gap-1">
-      <h4 className="text-sm font-semibold">{title}</h4>
-      <pre dir="ltr" className="max-h-52 overflow-auto bg-muted p-2 text-xs">
-        {value
-          ? value.replace(/[\u202a-\u202e\u2066-\u2069]/gu, (char) => '\\u' + char.charCodeAt(0).toString(16))
-          : '(empty)'}
-      </pre>
-    </div>
-  );
-}
-
-function ChangeReview({
-  review,
-  pending,
-  apply,
-  cancel,
-}: {
-  review: ModReview;
-  pending: boolean;
-  apply: () => void;
-  cancel: () => void;
-}) {
-  const title = useRef<HTMLHeadingElement>(null);
-  useEffect(() => title.current?.focus(), []);
-  const enabled = review.mods.filter((mod) => mod.enabled);
-  return (
-    <section aria-label="Review mod changes" className="grid min-w-0 gap-3 border-t border-border pt-3 wrap-anywhere">
-      <h3 tabIndex={-1} ref={title}>
-        Review mod changes
-      </h3>
-      <p className="text-sm">{review.change}</p>
-      {review.before !== undefined && review.after !== undefined && (
-        <div className="grid min-w-0 gap-2 lg:grid-cols-2">
-          <Configuration title="Before" value={review.before} />
-          <Configuration title="After" value={review.after} />
-        </div>
-      )}
-      <div>
-        <h4 className="text-sm font-semibold">{review.orderable ? 'Resulting load order' : 'Enabled after changes'}</h4>
-        {enabled.length ? (
-          <ol className="max-h-48 list-decimal overflow-auto pl-6 text-sm">
-            {enabled.map(({ name }) => (
-              <li key={name}>{name}</li>
-            ))}
-          </ol>
-        ) : (
-          <p className="muted">No mods enabled.</p>
-        )}
-      </div>
-      <div className="actions">
-        <Button disabled={pending} onClick={apply}>
-          Apply changes
-        </Button>
-        <Button variant="outline" disabled={pending} onClick={cancel}>
-          Cancel
-        </Button>
-      </div>
-    </section>
-  );
-}
-
-function ModFiles({
-  state,
-  locked,
-  preview,
-}: {
-  state: LoaderState;
-  locked: boolean;
-  preview: (change: ModAction) => void;
-}) {
-  const active = state.mods.filter((mod) => mod.enabled);
-  function move(mod: ModFile, direction: 'up' | 'down') {
-    const up = direction === 'up';
-    const Icon = up ? ArrowUp : ArrowDown;
-    return (
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={`Move ${mod.name} ${direction}`}
-        disabled={locked || mod === (up ? active[0] : active.at(-1))}
-        onClick={() => preview({ action: 'move', name: mod.name, direction })}
-      >
-        <Icon aria-hidden="true" />
-      </Button>
-    );
-  }
-  return state.mods.length ? (
-    <ol className="rows" aria-label="Mod files">
-      {state.mods.map((mod) => {
-        const label = mod.enabled ? 'Disable' : 'Enable';
-        return (
-          <li className="row-item row-content" key={mod.name}>
-            <div className="row-text">
-              <strong>{mod.name}</strong>
-            </div>
-            <div className="actions">
-              <Badge variant={mod.enabled ? 'secondary' : 'outline'}>{mod.enabled ? 'Enabled' : 'Disabled'}</Badge>
-              {state.orderable && mod.enabled && (
-                <>
-                  {move(mod, 'up')}
-                  {move(mod, 'down')}
-                </>
-              )}
-              <Button
-                size="sm"
-                variant="outline"
-                aria-label={`${label} ${mod.name}`}
-                disabled={locked}
-                onClick={() => preview({ action: 'toggle', name: mod.name, enabled: !mod.enabled })}
-              >
-                {label}
-              </Button>
-            </div>
-          </li>
-        );
-      })}
-    </ol>
-  ) : (
-    <p className="muted">No matching mod files. Choose a local mod to import.</p>
-  );
-}
-
 function Loaders({ api, instanceId, loaders }: { api: GameApi; instanceId: string; loaders: Loader[] }) {
   const [state, setState] = useState<LoaderState>();
-  const [review, setReview] = useState<ModReview>();
+  const [review, setReview] = useState<{ plan: ModReview; action: ModAction | undefined }>();
+  const [progress, setProgress] = useState('');
+  const returnTo = useRef<HTMLElement | null>(null);
+  const manager = useRef<HTMLHeadingElement>(null);
   const [notice, setNotice] = useState('');
   const revision = useRef(0);
   const action = useAction();
   const busy = action.pending || !!review;
+  useLoadingFeedback(action.pending);
+  useEffect(() => {
+    if (busy || !returnTo.current) return;
+    const trigger = returnTo.current;
+    returnTo.current = null;
+    if (trigger.isConnected && !trigger.matches(':disabled')) trigger.focus();
+    else manager.current?.focus();
+  }, [busy]);
   useEffect(
     () =>
       api.onModFolderChanged((changed) => {
@@ -161,32 +49,42 @@ function Loaders({ api, instanceId, loaders }: { api: GameApi; instanceId: strin
   function read(loader: string) {
     void action.run(async () => {
       setNotice('');
-      setState(undefined);
+      setProgress('Reading mod files…');
+      if (loader !== state?.loader) setState(undefined);
       const request = revision.current;
-      const files = await api.readWorkbenchMods({ instanceId, loader });
-      if (request === revision.current) setState(files);
+      try {
+        const files = await api.readWorkbenchMods({ instanceId, loader });
+        if (request === revision.current) setState(files);
+      } catch (error) {
+        setState(undefined);
+        throw error;
+      }
     });
   }
 
   function preview(change?: ModAction) {
     if (!state) return;
+    returnTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const selection = { instanceId, loader: state.loader };
     void action.run(async () => {
       setNotice('');
       const request = revision.current;
+      setProgress(change ? 'Checking mod changes…' : 'Checking file names and contents…');
       const plan = change
         ? await api.previewWorkbenchMods({ ...selection, ...change })
         : await api.chooseWorkbenchMod(selection);
-      if (request === revision.current && plan) setReview(plan);
+      if (request === revision.current && plan) setReview({ plan, action: change });
     });
   }
 
   function apply(plan: ModReview) {
     void action.run(async () => {
       try {
+        setProgress(plan.imports?.length ? 'Verifying and importing files…' : 'Applying mod changes…');
         const result = await api.applyWorkbenchMods(plan.revision);
         setState(result);
-        setNotice('Mod changes applied.');
+        const count = plan.imports?.length;
+        setNotice(count ? (count === 1 ? 'Imported 1 mod.' : 'Imported ' + count + ' mods.') : 'Mod changes applied.');
       } catch (error) {
         setState(undefined);
         setNotice('Open the loader again to review its current files.');
@@ -204,13 +102,24 @@ function Loaders({ api, instanceId, loaders }: { api: GameApi; instanceId: strin
           <li key={loader.id} className="row-content row-item">
             <div className="row-text">
               <strong>{loader.title}</strong>
-              <MetaLine className="muted" items={[loader.extension, loader.directory, loader.stateFile]} />
+              <MetaLine
+                className="muted"
+                items={[
+                  loader.strategy === 'rename'
+                    ? 'File renaming'
+                    : loader.strategy === 'list'
+                      ? 'Ordered list'
+                      : 'Custom configuration',
+                  loader.stateFile ? loader.directory + '/' + loader.stateFile : loader.directory,
+                  loader.extension,
+                ]}
+              />
             </div>
             <Button
               size="sm"
               variant="outline"
               disabled={busy}
-              aria-label={`Manage mods with ${loader.title}`}
+              aria-label={(state?.loader === loader.id ? 'Rescan mods with ' : 'Manage mods with ') + loader.title}
               onClick={() => read(loader.id)}
             >
               {state?.loader === loader.id ? 'Rescan mods' : 'Manage mods'}
@@ -218,7 +127,7 @@ function Loaders({ api, instanceId, loaders }: { api: GameApi; instanceId: strin
           </li>
         ))}
       </ul>
-      {action.pending && <Pending>Checking mod files…</Pending>}
+      {action.pending && <Pending>{progress}</Pending>}
       <Failure error={action.error} />
       {notice && (
         <p className="muted" role="status">
@@ -228,13 +137,20 @@ function Loaders({ api, instanceId, loaders }: { api: GameApi; instanceId: strin
       {state && (
         <section className="grid min-w-0 gap-2 wrap-anywhere" aria-label="Mod manager">
           <div className="section-heading">
-            <h3>{loaders.find((loader) => loader.id === state.loader)?.title}</h3>
+            <h3 ref={manager} tabIndex={-1}>
+              {loaders.find((loader) => loader.id === state.loader)?.title}
+            </h3>
             <div className="actions">
               <Button size="sm" disabled={busy} onClick={() => preview()}>
                 Import mod
               </Button>
               {state.orderable && (
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => preview({ action: 'restore' })}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy || state.restore === 'missing' || state.restore === 'changed'}
+                  onClick={() => preview({ action: 'restore' })}
+                >
                   Restore configuration
                 </Button>
               )}
@@ -243,16 +159,34 @@ function Loaders({ api, instanceId, loaders }: { api: GameApi; instanceId: strin
               </Button>
             </div>
           </div>
-          {review ? (
+          {review && (
             <ChangeReview
-              review={review}
+              review={review.plan}
+              action={review.action}
               pending={action.pending}
-              apply={() => apply(review)}
+              apply={() => apply(review.plan)}
               cancel={() => setReview(undefined)}
             />
-          ) : (
-            <ModFiles state={state} locked={busy} preview={preview} />
           )}
+          <div className={review ? 'hidden' : 'grid min-w-0 gap-2'}>
+            {state.extensions?.length ? (
+              <p className="muted">
+                Accepts {state.extensions.join(', ')}.{' '}
+                {state.extensions.includes('.zip')
+                  ? 'ZIP files stay intact for this loader.'
+                  : 'To import several mods, choose a ZIP with only these file types and no folders.'}
+              </p>
+            ) : null}
+            {state.restore === 'missing' && (
+              <p className="muted">A restore point is saved when you change the configuration.</p>
+            )}
+            {state.restore === 'changed' && (
+              <p className="text-sm" role="status">
+                The configuration changed outside Launcher. Restore is unavailable to protect those edits.
+              </p>
+            )}
+            <ModFiles key={state.loader} state={state} locked={busy} preview={preview} />
+          </div>
         </section>
       )}
     </>

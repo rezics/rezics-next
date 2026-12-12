@@ -2,6 +2,19 @@ import { bundledPluginManifests, type BundledPluginId } from '@rezics/launcher-c
 import type { DesktopApi, DesktopRpc } from './desktop';
 
 export const hostDesktopCommands = [
+  'readGameLibrary',
+  'scanGameFolder',
+  'scanSteamCovers',
+  'beginRezicsShelf',
+  'finishRezicsShelf',
+  'openRezicsShelfVerification',
+  'cancelRezicsShelf',
+  'cancelGameFolderScan',
+  'importScannedGames',
+  'editGameLibrary',
+  'previewMarketplaceExample',
+  'searchMarketplace',
+  'copyMarketplaceLink',
   'listWorkbenchExtensions',
   'chooseWorkbenchExtension',
   'previewGitHubExtension',

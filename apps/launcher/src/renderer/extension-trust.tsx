@@ -1,0 +1,254 @@
+import {
+  reviewExtensionPermissions,
+  type ExtensionEdit,
+  type ExtensionOrigin,
+  type ExtensionPermission,
+  type ExtensionPermissionReview,
+  type ExtensionReview,
+  type WorkbenchExtension,
+} from '@rezics/launcher-contract';
+import { Button } from '@rezics/ui/shadcn/button';
+import { useId, useState } from 'react';
+
+function Origin({ source }: { source: ExtensionOrigin }) {
+  return (
+    <div className="grid gap-1 text-sm wrap-anywhere">
+      {source.kind === 'github' ? (
+        <>
+          <p>
+            GitHub · <strong>{source.repository}</strong> · {source.tag} · {source.asset}
+          </p>
+          <p className="muted">
+            Repository #{source.repositoryId} · Release #{source.releaseId} · Asset #{source.assetId}
+          </p>
+        </>
+      ) : (
+        <p>Local file · Only install files from authors you trust.</p>
+      )}
+      <p className="muted">
+        SHA-256 · <code>{source.sha256}</code>
+      </p>
+    </div>
+  );
+}
+
+function effect(permission: ExtensionPermission) {
+  switch (permission.kind) {
+    case 'libraries':
+      return 'Add a Library layout.';
+    case 'games':
+      return (
+        <>
+          Recognize games by <code>{permission.executable}</code>.
+        </>
+      );
+    case 'collection':
+      return (
+        <>
+          Add a collection for games matching <code>{permission.executable}</code>.
+        </>
+      );
+    case 'settings':
+      return 'Store a switch for this extension on this device.';
+    case 'resources':
+      return (
+        <>
+          Manage reviewed ZIP resources for <code>{permission.modId}</code> in <code>{permission.folder}</code> of a
+          Minecraft instance.
+        </>
+      );
+    case 'views':
+      return (
+        <>
+          Show text in {permission.location === 'game' ? 'game details' : permission.location}
+          {permission.game ? (
+            <>
+              {' '}
+              for <code>{permission.game}</code>
+            </>
+          ) : (
+            permission.location !== 'library' && ' for all games'
+          )}
+          .
+        </>
+      );
+    case 'surfaces':
+      if (permission.control)
+        return (
+          <>
+            Show {permission.control} in the {permission.slot} panel
+            {permission.game && (
+              <>
+                {' '}
+                for <code>{permission.game}</code>
+              </>
+            )}
+            .
+          </>
+        );
+      return (
+        <>
+          {permission.mode === 'replace' ? 'Replace' : 'Extend'} the {permission.slot} panel
+          {permission.game && (
+            <>
+              {' '}
+              for <code>{permission.game}</code>
+            </>
+          )}
+          .
+        </>
+      );
+    case 'commands':
+      return (
+        <>
+          Run a command with your input and this extension’s settings
+          {permission.game ? (
+            <>
+              {' '}
+              for <code>{permission.game}</code>. It also receives the game name and type
+              {permission.game === 'rezics.minecraft' && ', Minecraft version and loader'}.
+            </>
+          ) : (
+            ' in Library.'
+          )}
+        </>
+      );
+    case 'loaders':
+      return (
+        <>
+          List and import <code>{permission.extensions.join(', ')}</code> files in <code>{permission.directory}</code>{' '}
+          for <code>{permission.game}</code>.{' '}
+          {permission.strategy === 'rename' ? (
+            'Rename files to enable or disable mods.'
+          ) : (
+            <>
+              Read and edit{' '}
+              <code>
+                {permission.directory}/{permission.stateFile}
+              </code>
+              .
+              {permission.strategy === 'script' &&
+                ' A script receives this file’s contents, mod names, selections and extension settings.'}
+            </>
+          )}
+        </>
+      );
+  }
+}
+
+function PermissionList({ title, items }: { title: string; items: ExtensionPermission[] }) {
+  if (!items.length) return null;
+  return (
+    <div className="grid gap-1">
+      <h4 className="font-semibold">{title}</h4>
+      <ul className="grid list-disc gap-1 pl-5">
+        {items.map((item) => (
+          <li key={item.kind + '/' + item.id + (item.kind === 'surfaces' ? '/' + (item.control ?? '') : '')}>
+            <bdi>{item.title}</bdi> <code className="muted">({item.id})</code> · {effect(item)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function Permissions({ review, comparing }: { review: ExtensionPermissionReview; comparing: boolean }) {
+  const { added, retained, removed } = review;
+  const active = [...added, ...retained];
+  const scripts = active.some(
+    (item) => item.kind === 'commands' || (item.kind === 'loaders' && item.strategy === 'script'),
+  );
+  return (
+    <div className="grid gap-2 text-sm wrap-anywhere">
+      {comparing && !added.length && <p className="font-semibold">No additional permissions</p>}
+      <PermissionList title={comparing ? 'New permissions' : 'What this extension can do'} items={added} />
+      <PermissionList title="Permissions removed" items={removed} />
+      <PermissionList title="Permissions kept" items={retained} />
+      {scripts && (
+        <p className="muted">
+          Scripts have no direct access to files, credentials or the network.
+          {comparing && ' Script behavior can change even when permissions stay the same.'}
+        </p>
+      )}
+      {active.some((item) => item.kind === 'loaders') && (
+        <p className="muted">Review each change before Launcher writes mod files. Games may run code from mods.</p>
+      )}
+      <p className="muted">Permission model v{review.version}</p>
+    </div>
+  );
+}
+
+export function ExtensionTrust({ review, installed = false }: { review: ExtensionReview; installed?: boolean }) {
+  const { manifest, source, permissions } = review;
+  return (
+    <div className="grid gap-3 text-sm wrap-anywhere">
+      {manifest.description && (
+        <p className="whitespace-pre-wrap">
+          <bdi>{manifest.description}</bdi>
+        </p>
+      )}
+      <p>Declared publisher · {manifest.id.split('.')[0]} (unverified)</p>
+      <Origin source={source} />
+      <Permissions
+        review={installed || !permissions ? reviewExtensionPermissions(manifest) : permissions}
+        comparing={!installed && !!review.replaces}
+      />
+    </div>
+  );
+}
+
+export function ExtensionRollbackAction({
+  extension,
+  disabled,
+  edit,
+}: {
+  extension: WorkbenchExtension;
+  disabled: boolean;
+  edit: (change: ExtensionEdit) => void;
+}) {
+  const [reviewing, setReviewing] = useState<string>();
+  const details = useId();
+  const { manifest, revision, rollback } = extension;
+  if (!rollback) return null;
+  const open = reviewing === revision;
+  return (
+    <div className="grid gap-2 justify-items-start">
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={disabled}
+        aria-expanded={open}
+        aria-controls={open ? details : undefined}
+        onClick={() => setReviewing(open ? undefined : revision)}
+      >
+        {open ? 'Cancel rollback' : 'Review rollback to ' + rollback.version}
+      </Button>
+      {open && (
+        <section
+          id={details}
+          className="grid min-w-0 gap-3 border-l-2 border-border pl-3 text-sm wrap-anywhere"
+          aria-label="Review rollback"
+        >
+          <h4 className="font-semibold">
+            Restore {manifest.name} {rollback.version} from this device?
+          </h4>
+          <p>
+            This replaces {manifest.version} and its settings with the saved copy. It keeps the extension
+            {extension.enabled ? ' enabled' : ' disabled'} and leaves games and mods alone. This uses the only saved
+            copy.
+          </p>
+          <Origin source={rollback.source} />
+          <Permissions review={rollback.permissions} comparing />
+          <Button
+            className="justify-self-start"
+            size="sm"
+            disabled={disabled}
+            onClick={() => edit({ action: 'rollback', id: manifest.id, revision })}
+          >
+            Roll back to {rollback.version}
+          </Button>
+        </section>
+      )}
+    </div>
+  );
+}

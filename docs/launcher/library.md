@@ -1,0 +1,61 @@
+# The local game library
+
+Every installation has one stable identity. A collection holds references to that identity. Creating,
+renaming, filtering or removing a collection never changes an installation, a save or a running game.
+This rule applies to the default collection a game provider supplies as well as to a player's collections.
+
+## Navigation
+
+Library opens on the local device. The left side keeps a searchable game list while the right side changes
+between the library, a collection, a game and the extension manager. The game list can group by collection,
+by game type or by title. A separate filter selects properties known locally, with any match inside a facet
+and all active facets required. A saved search updates as games are added, reconfigured or archived.
+
+**All games** shows a portrait grid or a list. Sort by title, game type or most recent play.
+Games appear in batches of 60. Returning from a game restores focus to it in the current sort
+order. Use **Show previous games** or **Show more games** to expand around that position.
+Restoring from the device-wide archive opens the game from **All games**. Collection membership
+survives restoration. If an edit removes a game from the current search or collection while it is
+open, going back also reveals that game in **All games**.
+**Collections** shows square covers. Create a collection there, from a game's menu or by saving a
+search. Use the list options above the search field for grouping and game types. Use **Library filters**
+for installation, history, reading status, Minecraft loader, favorites, Subject links and release source.
+Select several values within a group to include any of them. Search matches normalized names, types,
+versions and loaders. Press Ctrl+F to focus it. Right-click a game or use its options menu to manage
+membership and cover art. The Settings page stores the theme, cover size and motion choice locally.
+
+The two built-in provider collections are visible before the first installation.
+
+- **Minecraft** offers **Accounts** and **Browse mods**. Its lower-right **+** adds a registered
+  instance, creates a new one, [imports an instance folder](minecraft-folder.md) or imports a pack.
+- **Visual novels** offers single and folder import through **+**. It also accepts registered novels.
+  [Reading progress](visual-novel-journal.md) shows counts per status and a shortcut to the most recently
+  played or updated title marked Reading. The shortcut opens its details. It never auto-starts a process.
+
+Removing a game from either collection records an exclusion across restart, play, archive and recovery.
+Choose **Add existing instances** to clear it. The game's actions and data remain available in **All games**.
+Imported games can belong to several collections at once. The home action offers [local game import](local-game.md)
+and [Steam and folder discovery](library-import.md) alongside the game providers' local fields.
+
+A saved filter for **Plan to read** includes an installation without a journal. If the summary index is
+unreadable, show an error and retry control. Never classify a failed read as an untouched title.
+Only status, route counts, rating and timestamp enter the local list. Private notes and route names stay
+out of library preferences. The [command reference](commands.md#organize-local-installations) covers agent edits.
+
+## Local storage and cost
+
+The profile stores preferences separately from the installation folders. Membership is keyed by collection
+and instance ID. Favorites use the same manual membership rules. Provider collections derive eligibility
+from active game contributions and retain exclusions when a provider disappears. A stale edit must reload.
+Corrupt preferences leave play available and cannot be silently overwritten.
+
+Local profile budgets are 128 custom collections, 32,768 explicit membership or exclusion edges and a
+4 MiB document. One library load scans the existing local instance records once. A basename index matches
+active game providers without sending executable paths to the renderer. A manual membership lookup uses
+an instance ID set. A dynamic collection scans the local games when its inputs change. The sidebar orders
+by title and stable ID. Bounded rendering keeps artwork and controls proportional to the visible page.
+The grid starts at 60 games. The sidebar initially expands groups until about 180 rows are visible.
+Players can expand other groups and request more rows independently. Overlapping views share pending
+cover reads. The browser profile stores selected, resized cover images in IndexedDB. Steam cache imports
+leave an existing custom image in place. Editing rewrites one checked document. Archiving hides matching references. Restore reveals the same
+membership. Removing a custom collection takes its rules and membership out of that document.

@@ -1,0 +1,372 @@
+import type { ExtensionLoader, ModAction } from '@rezics/launcher-contract';
+import { afterEach, expect, test } from 'bun:test';
+import { createHash } from 'node:crypto';
+import { createWriteStream } from 'node:fs';
+import { link, mkdir, mkdtemp, readFile, readdir, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import { ZipFile } from 'yazl';
+import { commitImport, stagePath } from '../src/extensions/mod-files.ts';
+import { inspectImport, prepareImport, publishImport } from '../src/extensions/mod-import.ts';
+import { planModChange, readLoader, type LoaderAccess } from '../src/extensions/mods.ts';
+import { Workbench } from '../src/extensions/workbench.ts';
+
+const roots: string[] = [];
+const selection = { instanceId: 'orbit', loader: 'local.orbit/packs' };
+const loader: ExtensionLoader = {
+  id: 'packs',
+  title: 'Packs',
+  game: 'local.orbit/game',
+  strategy: 'list',
+  directory: 'Data/Mods',
+  stateFile: 'active.txt',
+  extensions: ['.pak'],
+};
+const text = (path: string) => readFile(path, 'utf8');
+const sha = (bytes: string) => createHash('sha256').update(bytes).digest('hex');
+
+afterEach(async () => {
+  for (const path of roots.splice(0)) await rm(path, { recursive: true, force: true });
+});
+
+async function fixture() {
+  const temp = join(import.meta.dir, '../../../.temp');
+  await mkdir(temp, { recursive: true });
+  const root = await mkdtemp(join(temp, 'launcher-mod-'));
+  roots.push(root);
+  const game = join(root, 'orbit');
+  const directory = join(game, loader.directory);
+  const profile = join(root, 'profile');
+  const executable = join(game, 'Orbit.exe');
+  await mkdir(game);
+  await mkdir(profile);
+  await writeFile(executable, 'local game');
+  const access: LoaderAccess = {
+    instance: { id: selection.instanceId, name: 'Orbit', kind: 'local', executable, workingDirectory: game },
+    profile,
+    loader,
+    targetRevision: 'game',
+    owner: {
+      manifest: {
+        id: 'local.orbit',
+        name: 'Orbit',
+        version: '1.0.0',
+        schemaVersion: 1,
+        contributes: { games: [{ id: 'game', title: 'Orbit', executable: 'Orbit.exe' }], loaders: [loader] },
+      },
+      enabled: true,
+      revision: 'provider',
+      settings: {},
+      source: { kind: 'file', sha256: sha('source') },
+    },
+  };
+  const reopen = () =>
+    new Workbench({
+      profile,
+      fetcher: fetch,
+      find: async () => access.instance,
+      withClosedGame: async (_, use) => use(access.instance),
+      refreshPanels: async () => {},
+    });
+  const source = { kind: 'file', file: join(root, 'orbit.rezext') } as const;
+  const file = join(root, 'collection.ZIP');
+  const request = { ...selection, action: 'import', file } as const;
+  const config = join(directory, 'active.txt');
+  async function zip(entries: [string, string, number?][], compress = false) {
+    const zip = new ZipFile();
+    for (const [name, data, mode] of entries) {
+      zip.addBuffer(Buffer.from(data), name, { compress, ...(mode && { mode }) });
+    }
+    zip.end();
+    await pipeline(zip.outputStream, createWriteStream(file));
+  }
+  return { root, game, directory, access, config, request, file, zip, source, workbench: reopen(), reopen };
+}
+
+test('preview a ZIP offline, import exactly the reviewed files, enable, reorder and restore once', async () => {
+  const { game, directory, access, config, request, zip, source, workbench } = await fixture();
+  await writeFile(source.file, JSON.stringify(access.owner.manifest));
+  await workbench.install(source, (await workbench.preview(source)).revision);
+  const data = 'orbit'.repeat(40000);
+  await zip(
+    [
+      ['Wide.pak', data],
+      ['Sky.PAK', 'sky'],
+    ],
+    true,
+  );
+  const review = await workbench.previewMods(request);
+  expect(await readdir(game)).toEqual(['Orbit.exe']);
+  expect(review.imports).toEqual([
+    { name: 'Wide.pak', bytes: data.length, sha256: sha(data) },
+    { name: 'Sky.PAK', bytes: 3, sha256: sha('sky') },
+  ]);
+  expect(review.mods).toEqual([
+    { name: 'Sky.PAK', enabled: false },
+    { name: 'Wide.pak', enabled: false },
+  ]);
+  expect(review.restore).toBe('missing');
+  await expect(workbench.applyMods(request, 'unreviewed')).rejects.toThrow('plan has changed');
+  const imported = await workbench.applyMods(request, review.revision);
+  expect(imported.mods).toEqual(review.mods);
+  expect((await readdir(directory)).sort()).toEqual(['Sky.PAK', 'Wide.pak']);
+  expect(await text(join(directory, 'Wide.pak'))).toBe(data);
+  async function update(change: ModAction) {
+    const input = { ...selection, ...change };
+    return workbench.applyMods(input, (await workbench.previewMods(input)).revision);
+  }
+  await update({ action: 'toggle', name: 'Wide.pak', enabled: true });
+  await update({ action: 'toggle', name: 'Sky.PAK', enabled: true });
+  expect(await text(config)).toBe('Wide.pak\nSky.PAK\n');
+  await update({ action: 'move', name: 'Sky.PAK', direction: 'up' });
+  expect(await text(config)).toBe('Sky.PAK\nWide.pak\n');
+  expect((await workbench.readMods(selection)).restore).toBe('available');
+  await writeFile(config, 'Sky.PAK\n');
+  expect((await workbench.readMods(selection)).restore).toBe('changed');
+  await writeFile(config, 'Sky.PAK\nWide.pak\n');
+  await update({ action: 'restore' });
+  expect(await text(config)).toBe('Wide.pak\nSky.PAK\n');
+  expect((await workbench.readMods(selection)).restore).toBe('missing');
+});
+
+test('a changed ZIP invalidates the review and stale staged bytes leave the folder untouched', async () => {
+  const { access, directory, zip, request } = await fixture();
+  await zip([
+    ['a.pak', 'A'],
+    ['b.pak', 'B'],
+  ]);
+  const plan = await planModChange(access, request);
+  await zip([
+    ['a.pak', 'A'],
+    ['b.pak', 'C'],
+  ]);
+  expect((await planModChange(access, request)).review.revision).not.toBe(plan.review.revision);
+  await expect(plan.publish()).rejects.toThrow('files changed');
+  expect(await readdir(directory)).toEqual([]);
+});
+
+test('a late destination collision rolls back earlier files and preserves the other writer', async () => {
+  const { access, file, directory, zip } = await fixture();
+  await zip([
+    ['a.pak', 'A'],
+    ['b.pak', 'B'],
+  ]);
+  const { imports } = await inspectImport(file, loader, []);
+  // Insert a competing file after staging, just before exclusive publication.
+  const conflict = join(directory, 'b.pak');
+  await expect(publishImport(access, file, [], imports, () => writeFile(conflict, 'external'))).rejects.toThrow();
+  expect(await readdir(directory)).toEqual(['b.pak']);
+  expect(await text(conflict)).toBe('external');
+});
+
+test('reject linked, nested, duplicate, unsafe, damaged and excessive ZIP entries before creating any game files', async () => {
+  const { access, game, file, zip, request } = await fixture();
+  const bad: [string, string, number?][][] = [
+    [],
+    [['outside.pak', 'outside', 0o120777]],
+    [['Extra/a.pak', 'A']],
+    [
+      ['a.pak', 'A'],
+      ['A.PAK', 'B'],
+    ],
+    [
+      ['Café.pak', 'A'],
+      ['Cafe\u0301.pak', 'B'],
+    ],
+    [['CON.pak', 'A']],
+    [
+      ['a.pak', 'A'],
+      ['active.txt', 'overwrite'],
+    ],
+    Array.from({ length: 257 }, (_, i) => [i + '.pak', 'A']),
+  ];
+  for (const entries of bad) {
+    await zip(entries);
+    await expect(planModChange(access, request)).rejects.toThrow();
+  }
+  await zip([['foo.pak', 'damage probe']]);
+  const bytes = await readFile(file);
+  bytes[bytes.indexOf('damage probe')] ^= 1;
+  await writeFile(file, bytes);
+  await expect(planModChange(access, request)).rejects.toThrow('checksum');
+  await zip([['xx/a.pak', 'A']]);
+  await writeFile(file, Buffer.from((await readFile(file)).toString('latin1').replaceAll('xx/', '../'), 'latin1'));
+  await expect(planModChange(access, request)).rejects.toThrow();
+  expect(await readdir(game)).toEqual(['Orbit.exe']);
+});
+
+test('a loader that accepts ZIPs keeps the selected file intact and reserves disabled names', async () => {
+  const { access, directory, file, request } = await fixture();
+  access.loader = { ...loader, strategy: 'rename', extensions: ['.zip'] };
+  await writeFile(file, 'opaque game container');
+  const plan = await planModChange(access, request);
+  expect(plan.review.mods).toEqual([{ name: 'collection.ZIP', enabled: true }]);
+  await plan.publish();
+  expect(await text(join(directory, 'collection.ZIP'))).toBe('opaque game container');
+  await (
+    await planModChange(access, { ...selection, action: 'toggle', name: 'collection.ZIP', enabled: false })
+  ).publish();
+  await expect(planModChange(access, request)).rejects.toThrow('new file name');
+  expect(await readdir(directory)).toEqual(['collection.ZIP.disabled']);
+});
+
+test('content edits, linked game files and a relocated save root block stale mutations', async () => {
+  const { root, access, directory, config, game } = await fixture();
+  await mkdir(directory, { recursive: true });
+  const path = join(directory, 'a.pak');
+  await writeFile(path, 'one');
+  const enable = { ...selection, action: 'toggle', name: 'a.pak', enabled: true } as const;
+  const plan = await planModChange(access, enable);
+  await writeFile(path, 'new content');
+  expect((await planModChange(access, enable)).review.revision).not.toBe(plan.review.revision);
+  await expect(plan.publish()).rejects.toThrow('files changed');
+  const foreign = join(root, 'external.txt');
+  await writeFile(foreign, 'a.pak\n');
+  await link(foreign, config);
+  await expect(readLoader(access, selection)).rejects.toThrow('links');
+  expect(await text(foreign)).toBe('a.pak\n');
+  access.instance.saveDirectory = join(game, 'Saves');
+  await symlink(directory, access.instance.saveDirectory, 'junction');
+  await expect(readLoader(access, selection)).rejects.toThrow('save folder');
+});
+
+test('active loaders cannot share state, capture another loader’s config or claim the same files', async () => {
+  const { access, source, workbench } = await fixture();
+  async function install(peer: ExtensionLoader) {
+    const manifest = access.owner.manifest;
+    await writeFile(
+      source.file,
+      JSON.stringify({
+        ...manifest,
+        contributes: { ...manifest.contributes, loaders: [loader, { ...peer, id: 'other' }] },
+      }),
+    );
+    const review = await workbench.preview(source);
+    await workbench.install(source, review.revision);
+  }
+  const other: ExtensionLoader = {
+    ...loader,
+    strategy: 'list',
+    directory: 'data/mods',
+    extensions: ['.texture'],
+    stateFile: 'textures.txt',
+  };
+  await install(other);
+  expect((await workbench.readMods(selection)).extensions).toEqual(['.pak']);
+  for (const peer of [
+    { ...other, stateFile: 'ACTIVE.txt' },
+    { ...other, extensions: ['.pak'] },
+    { ...other, directory: 'Data/Mods/active.txt/Inner' },
+    { ...other, stateFile: 'config.ini', extensions: ['.txt'] },
+  ]) {
+    await install(peer);
+    await expect(workbench.readMods(selection)).rejects.toThrow('local.orbit/other');
+  }
+});
+async function interruptedImport(linkCount: number) {
+  const { access, directory, file, zip, source, workbench, reopen } = await fixture();
+  await writeFile(source.file, JSON.stringify(access.owner.manifest));
+  await workbench.install(source, (await workbench.preview(source)).revision);
+  await zip([
+    ['first.pak', 'alpha'],
+    ['second.pak', 'beta'],
+  ]);
+  const { imports } = await inspectImport(file, loader, []);
+  const { receipt } = await prepareImport(access, file, [], imports, async () => {});
+  // Stop between the same exclusive link operations used by publishImport.
+  const paths = receipt.entries.map(({ token, name }) => ({
+    stage: stagePath(directory, token),
+    target: join(directory, name),
+  }));
+  for (const entry of paths.slice(0, linkCount)) await link(entry.stage, entry.target);
+  const store = join(access.profile, 'workbench');
+  const receipts = async () => (await readdir(store)).filter((name) => name.startsWith('mod-import-'));
+  const before = join(store, (await receipts())[0]);
+  return { access, directory, receipt, paths, before, receipts, read: () => reopen().readMods(selection) };
+}
+
+test('restart rolls back interrupted publication and leaves unrelated files alone, even after a second interruption', async () => {
+  for (const count of [0, 1, 2]) {
+    const { directory, paths, receipts, read } = await interruptedImport(count);
+    if (count === 2) {
+      // A previous recovery removed the first pair and stopped before cleaning the second.
+      await unlink(paths[0].target);
+      await unlink(paths[0].stage);
+    }
+    await writeFile(join(directory, 'unrelated.pak'), 'mine');
+    await writeFile(join(directory, '.rezics-unknown.tmp'), 'not a stage');
+    expect((await read()).mods).toEqual([{ name: 'unrelated.pak', enabled: false }]);
+    expect(await receipts()).toEqual([]);
+    expect((await readdir(directory)).sort()).toEqual(['.rezics-unknown.tmp', 'unrelated.pak']);
+    expect(await text(join(directory, 'unrelated.pak'))).toBe('mine');
+    expect((await read()).mods).toHaveLength(1);
+  }
+});
+
+test('restart after commit keeps both mods and finishes interrupted cleanup, including the last marker', async () => {
+  for (const onlyAfter of [false, true]) {
+    const { access, directory, receipt, paths, before, receipts, read } = await interruptedImport(2);
+    await commitImport(access, directory, receipt);
+    await unlink(paths[0].stage);
+    if (onlyAfter) {
+      await unlink(paths[1].stage);
+      await unlink(before);
+    }
+    expect((await read()).mods.map(({ name }) => name)).toEqual(['first.pak', 'second.pak']);
+    expect(await receipts()).toEqual([]);
+    expect((await readdir(directory)).sort()).toEqual(['first.pak', 'second.pak']);
+    expect(await text(paths[0].target)).toBe('alpha');
+    expect(await text(paths[1].target)).toBe('beta');
+  }
+});
+
+test('recovery preserves changed files and same-content replacements, and stops before removing any pair', async () => {
+  for (const change of ['changed', 'replaced', 'committed', 'missing stage']) {
+    const { access, directory, receipt, paths, receipts, read } = await interruptedImport(2);
+    const second = paths[1];
+    if (change === 'committed') await commitImport(access, directory, receipt);
+    if (change === 'missing stage') await unlink(second.stage);
+    else if (change === 'replaced') {
+      await unlink(second.target);
+      await writeFile(second.target, 'beta');
+    } else await writeFile(second.target, 'user');
+    const prior = await readdir(directory);
+    const expected = await text(second.target);
+    await expect(read()).rejects.toThrow('Check second.pak');
+    expect(await readdir(directory)).toEqual(prior);
+    expect(await text(second.target)).toBe(expected);
+    expect(await text(paths[0].target)).toBe('alpha');
+    expect((await receipts()).length).toBeGreaterThan(0);
+  }
+});
+
+test('recovery rejects a damaged receipt or different loader scope without following saved paths', async () => {
+  const { before, paths, read, access, directory } = await interruptedImport(1);
+  const alternate = { ...access, loader: { ...loader, directory: 'OldMods' } };
+  await expect(readLoader(alternate, selection)).rejects.toThrow('scope changed');
+  const record = JSON.parse(await text(before));
+  record.entries[0].name = '../other.pak';
+  await writeFile(before, JSON.stringify(record));
+  const prior = await readdir(directory);
+  await expect(read()).rejects.toThrow('receipt is invalid');
+  expect(await readdir(directory)).toEqual(prior);
+  expect(await text(paths[0].target)).toBe('alpha');
+});
+test('a modified temporary file survives a failed pre-publication check', async () => {
+  const { access, file, directory, zip } = await fixture();
+  await zip([
+    ['a.pak', 'alpha'],
+    ['b.pak', 'beta'],
+  ]);
+  const { imports } = await inspectImport(file, loader, []);
+  let changed = '';
+  await expect(
+    publishImport(access, file, [], imports, async () => {
+      changed = (await readdir(directory))[0];
+      await writeFile(join(directory, changed), 'user content');
+      throw new Error('Interrupted');
+    }),
+  ).rejects.toThrow('Preserve the changed file');
+  expect(await readdir(directory)).toEqual([changed]);
+  expect(await text(join(directory, changed))).toBe('user content');
+});

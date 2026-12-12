@@ -75,17 +75,45 @@ function modrinthArtifact(version: ModVersion): Artifact {
   return { url: file.url, size: file.size, digest: file.hashes.sha512, algorithm: 'sha512' };
 }
 
-async function stageLocalMod(file: string, target: MinecraftModTarget, path: string) {
+export async function readLocalMod(file: string, target: MinecraftModTarget, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  const size = await localModSize(file, target);
+  const mod = await readMinecraftMod(file, target.loader);
+  const digest = await hashArtifactFile(file, size, 'sha256', signal);
+  if (!digest) throw new Error('The mod JAR changed during import.');
+  return { mod, integrity: fingerprint({ algorithm: 'sha256', size, digest }) };
+}
+
+async function localModSize(file: string, target: MinecraftModTarget) {
   const info = await fileInfo(file);
   if (extname(file).toLowerCase() !== '.jar' || !info?.isFile()) {
     throw new Error(`Select a local ${minecraftLoaderNames[target.loader]} mod JAR.`);
   }
   if (info.size < 1 || info.size > maxArtifactSize) throw new Error('The mod JAR is outside the supported size.');
+  return info.size;
+}
+
+async function stageLocalMod(file: string, target: MinecraftModTarget, path: string) {
+  const size = await localModSize(file, target);
   await copyFile(file, path);
-  const mod = await readMinecraftMod(path, target.loader);
-  const digest = await hashArtifactFile(path, info.size, 'sha256');
-  if (!digest) throw new Error('The mod JAR changed during import.');
-  return { mod, integrity: fingerprint({ algorithm: 'sha256', size: info.size, digest }) };
+  const result = await readLocalMod(path, target);
+  if (result.integrity.size !== size) throw new Error('The mod JAR changed during import.');
+  return result;
+}
+
+export function localModRecord({ mod, integrity }: Awaited<ReturnType<typeof readLocalMod>>) {
+  return {
+    id: `local:${mod.id}`,
+    jarIds: mod.ids,
+    title: mod.title,
+    version: mod.version,
+    releaseId: mod.version,
+    source: 'local',
+    integrity,
+    enabled: true,
+    requires: [],
+    conflicts: [],
+  } satisfies Installed;
 }
 
 type Candidate = {
@@ -486,21 +514,8 @@ export class Packages {
   importLocal(store: InstalledStore, file: string, target: MinecraftModTarget) {
     return store.edit(async (installed, stage) => {
       const artifact = join(stage, 'local.jar');
-      const { mod, integrity } = await stageLocalMod(file, target, artifact);
-      const id = `local:${mod.id}`;
-      const record: Installed = {
-        id,
-        jarIds: mod.ids,
-        title: mod.title,
-        version: mod.version,
-        releaseId: mod.version,
-        source: 'local',
-        integrity,
-        enabled: true,
-        requires: [],
-        conflicts: [],
-      };
-      return { next: replaceInstalled(installed, [record]), artifacts: new Map([[id, artifact]]) };
+      const record = localModRecord(await stageLocalMod(file, target, artifact));
+      return { next: replaceInstalled(installed, [record]), artifacts: new Map([[record.id, artifact]]) };
     });
   }
 

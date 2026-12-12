@@ -10,7 +10,7 @@ import {
   type ModrinthPackPreview,
   type PackageInstallControl,
 } from '@rezics/launcher-contract';
-import { parseMinecraftUpgradeSelection } from '@rezics/launcher-core';
+import { parseMinecraftUpgradeSelection, type Launcher } from '@rezics/launcher-core';
 import { randomUUID } from 'node:crypto';
 import type { PackDestination, WorldImportSource } from '../../shared/desktop';
 import type { PluginDesktopCommand } from '../../shared/desktop-commands';
@@ -32,6 +32,11 @@ import {
   text,
   worldVersionConfirmation,
 } from '../rpc-values';
+import { minecraftFolderDesktop } from './minecraft-folder';
+import { minecraftContentDesktop } from './minecraft-content';
+import { minecraftModelsDesktop } from './minecraft-models';
+import { minecraftJarDesktop } from './minecraft-jar-review';
+import { minecraftAccountDesktop } from './minecraft-accounts';
 import { inspectWorld } from './minecraft-world-automation';
 
 type MinecraftPort = Pick<
@@ -46,7 +51,8 @@ type MinecraftPort = Pick<
   | 'inspectMinecraftWorldArchive'
   | 'importMinecraftWorldFolder'
   | 'importMinecraftWorldArchive'
->;
+> &
+  Pick<Launcher, 'minecraftFolders' | 'minecraftContent' | 'minecraftModels' | 'minecraftJars'>;
 
 type CancellableRequest = { token: string; controller: AbortController };
 type PendingWorld = {
@@ -202,6 +208,11 @@ export function minecraftDesktop(
   }
 
   return {
+    ...minecraftFolderDesktop(core, pick),
+    ...minecraftContentDesktop(core, pick, openPath),
+    ...minecraftModelsDesktop(core, pick, openPath),
+    ...minecraftJarDesktop(core, pick),
+    ...minecraftAccountDesktop(core),
     listMinecraftVersions: () => core.listMinecraftVersions(),
     listFabricVersions: (version) => core.listFabricVersions(text(version, 32)),
     listForgeVersions: (version) => core.listForgeVersions(text(version, 32)),
@@ -517,17 +528,6 @@ export function minecraftDesktop(
       });
       if (!file) return false;
       await core.repairMod(instance, packageId, file);
-      return true;
-    },
-    async importMod(id) {
-      const instance = text(id);
-      const file = await pick({
-        title: 'Import a Minecraft mod',
-        properties: ['openFile'],
-        filters: [{ name: 'Minecraft JAR', extensions: ['jar'] }],
-      });
-      if (!file) return false;
-      await core.importMod(instance, file);
       return true;
     },
   };

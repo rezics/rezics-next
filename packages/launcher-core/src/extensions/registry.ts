@@ -1,6 +1,7 @@
 import {
   extensionIdPattern,
   maxExtensionBytes,
+  reviewExtensionPermissions,
   validateExtensionManifest,
   type ExtensionEdit,
   type ExtensionManifest,
@@ -15,6 +16,7 @@ import { open, readdir, unlink, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { lt } from 'semver';
 import { checkLocalDirectory, fileInfo, Locks, writeJson } from '../storage.ts';
+import { DependencyGraph } from './dependencies.ts';
 import { assertGitHubExtensionUpdate, fetchGitHubExtension, isGitHubExtensionSource } from './github.ts';
 import { checkScripts } from './runtime.ts';
 
@@ -76,7 +78,23 @@ export async function packExtension(manifest: string, file: string) {
   return { id: input.manifest.id, version: input.manifest.version, file, sha256: sha256(bytes) };
 }
 
-type Saved = { content: string; source: ExtensionOrigin; enabled: boolean; settings: Record<string, boolean> };
+type Copy = {
+  content: string;
+  source: ExtensionOrigin;
+  settings: Record<string, boolean>;
+  permissionVersion: number;
+  receipt: string;
+};
+type Saved = {
+  current: Copy;
+  previous?: Copy;
+  previousReceipt?: string;
+  enabled: boolean;
+  generation: string;
+  checksum: string;
+};
+// Two base64 documents plus bounded settings, origins and receipts.
+const recordLimit = maxExtensionBytes * 3;
 type Settings = { safeMode: boolean; favorites: string[] };
 const maximumInstalled = 48;
 
@@ -101,18 +119,65 @@ function settingsFor(manifest: ExtensionManifest, previous?: Record<string, bool
   );
 }
 
-function verifyUpdate(previous: WorkbenchExtension, source: ExtensionOrigin, manifest: ExtensionManifest) {
+function verifyUpdate(
+  previous: Pick<WorkbenchExtension, 'manifest' | 'source'>,
+  source: ExtensionOrigin,
+  manifest: ExtensionManifest,
+) {
   if (source.kind !== previous.source.kind)
     throw new Error('Remove the installed extension before changing its source.');
   if (source.kind === 'github' && previous.source.kind === 'github') {
     assertGitHubExtensionUpdate(previous.source, source);
     if (
       lt(manifest.version, previous.manifest.version) ||
-      (manifest.version === previous.manifest.version && previous.source.sha256 !== source.sha256)
+      (manifest.version === previous.manifest.version && previous.source.tag !== source.tag)
     ) {
       throw new Error('Choose a newer GitHub release for this extension.');
     }
   }
+}
+
+function sealCopy(
+  content: string,
+  source: ExtensionOrigin,
+  manifest: ExtensionManifest,
+  settings: Copy['settings'],
+): Copy {
+  const grants = reviewExtensionPermissions(manifest);
+  return {
+    content,
+    source,
+    settings,
+    permissionVersion: grants.version,
+    receipt: revisionOf(source, settings, grants),
+  };
+}
+
+function readCopy(id: string, copy: Copy) {
+  const { source, content, settings } = copy;
+  if (
+    typeof content !== 'string' ||
+    (!(source?.kind === 'file' && Object.keys(source).length === 2) && !isGitHubExtensionSource(source))
+  )
+    throw new Error('Invalid installed extension.');
+  const bytes = Buffer.from(content, 'base64');
+  if (bytes.length > maxExtensionBytes || bytes.toString('base64') !== content || source.sha256 !== sha256(bytes)) {
+    throw new Error('The installed extension has changed.');
+  }
+  const manifest = parse(bytes);
+  if (manifest.id !== id || (source.kind === 'github' && source.tag.replace(/^v/u, '') !== manifest.version)) {
+    throw new Error('The extension does not match its recorded origin.');
+  }
+  const expected = sealCopy(content, source, manifest, settingsFor(manifest, settings));
+  if (JSON.stringify(copy) !== JSON.stringify(expected)) throw new Error('Review the extension permissions again.');
+  return manifest;
+}
+
+function saveRecord(current: Copy, enabled: boolean, previous?: Copy): Saved {
+  // Even reverting settings or rolling back to identical bytes must invalidate outstanding reviews.
+  const generation = randomUUID();
+  const checksum = revisionOf(generation, enabled, current.receipt, previous?.receipt);
+  return { current, enabled, generation, checksum, ...(previous && { previous, previousReceipt: previous.receipt }) };
 }
 
 export class ExtensionRegistry {
@@ -132,30 +197,55 @@ export class ExtensionRegistry {
     return join(this.directory, 'extension-' + checkId(id) + '.json');
   }
 
+  private async initialRevision() {
+    const marker = join(this.directory, 'removal.json');
+    return (await fileInfo(marker)) ? sha256(await readBounded(marker, 128)) : undefined;
+  }
+
+  private async removeRecord(file: string) {
+    // A first-install approval must not become valid again after uninstall, even across restarts.
+    // Rotate a single profile marker before removal without keeping a history of removed IDs.
+    await writeJson(join(this.directory, 'removal.json'), randomUUID());
+    await unlink(file);
+  }
+
   private async read(id: string) {
     const path = this.path(id);
     if (!(await fileInfo(path))) return;
-    const saved = JSON.parse((await readBounded(path, maxExtensionBytes * 2)).toString()) as Saved;
+    const bytes = await readBounded(path, recordLimit);
+    const saved = JSON.parse(bytes.toString()) as Saved;
+    const { current, previous, enabled, generation, previousReceipt } = saved;
     if (
-      typeof saved.enabled !== 'boolean' ||
-      typeof saved.content !== 'string' ||
-      (saved.source.kind !== 'file' && !isGitHubExtensionSource(saved.source))
-    ) {
+      typeof enabled !== 'boolean' ||
+      typeof generation !== 'string' ||
+      saved.checksum !== revisionOf(generation, enabled, current.receipt, previousReceipt)
+    )
       throw new Error('Invalid installed extension.');
-    }
-    const bytes = Buffer.from(saved.content, 'base64');
-    if (bytes.length > maxExtensionBytes || saved.source.sha256 !== sha256(bytes)) {
-      throw new Error('The installed extension has changed.');
-    }
-    const manifest = parse(bytes);
-    if (manifest.id !== id) throw new Error('The extension ID does not match its installation.');
+    const manifest = readCopy(id, current);
     const extension: WorkbenchExtension = {
       manifest,
-      source: saved.source,
-      enabled: saved.enabled,
-      settings: settingsFor(manifest, saved.settings),
-      revision: revisionOf(saved),
+      source: current.source,
+      enabled,
+      settings: current.settings,
+      revision: sha256(bytes),
+      installationRevision: saved.checksum,
     };
+    if (previous || previousReceipt) {
+      try {
+        if (!previous || previous.receipt !== previousReceipt) throw new Error('Invalid previous copy.');
+        const prior = readCopy(id, previous);
+        verifyUpdate({ manifest: prior, source: previous.source }, current.source, manifest);
+        extension.rollback = {
+          version: prior.version,
+          source: previous.source,
+          permissions: reviewExtensionPermissions(prior, manifest),
+        };
+        return { saved, extension, prior };
+      } catch {
+        // Damage confined to the older copy must not disable a healthy installation.
+        return { saved, extension, damagedBackup: true };
+      }
+    }
     return { saved, extension };
   }
 
@@ -176,7 +266,7 @@ export class ExtensionRegistry {
 
   private async repairData(id: string) {
     const file = id === 'preferences' ? this.preferences : this.path(id);
-    const bytes = await readBounded(file, maxExtensionBytes * 2);
+    const bytes = await readBounded(file, recordLimit);
     return { file, bytes, revision: revisionOf(id, sha256(bytes)) };
   }
 
@@ -196,10 +286,10 @@ export class ExtensionRegistry {
     if (id === 'preferences') {
       // Remain suspended even across a restart until the player explicitly resumes extensions.
       await writeJson(data.file, { safeMode: true, favorites: [] });
-    } else await unlink(data.file);
+    } else await this.removeRecord(data.file);
   }
 
-  private async snapshot(): Promise<WorkbenchState> {
+  private async inspect() {
     await checkLocalDirectory(this.directory, 'workbench');
     const issues: string[] = [];
     const repairs: NonNullable<WorkbenchState['repairs']> = [];
@@ -214,23 +304,42 @@ export class ExtensionRegistry {
     });
     const ids = await this.installedIds();
     if (ids.length > maximumInstalled) issues.push('Too many installed extensions. Remove unused extensions.');
-    const extensions: WorkbenchExtension[] = [];
+    const records = new Map<string, NonNullable<Awaited<ReturnType<ExtensionRegistry['read']>>>>();
     for (const id of ids.slice(0, maximumInstalled)) {
       try {
         const current = await this.read(id);
-        if (current) extensions.push(current.extension);
+        if (current) records.set(id, current);
+        if (current?.damagedBackup) issues.push('The previous copy of ' + id + ' is damaged. Rollback is unavailable.');
       } catch {
         issues.push('Could not load ' + id + '. Check its installation in the workbench folder.');
         if (extensionIdPattern.test(id)) await offerRepair(id);
       }
     }
-    return {
+    const graph = new DependencyGraph([...records.values()].map((record) => record.extension));
+    const extensions: WorkbenchExtension[] = [];
+    for (const [id, { extension, prior }] of records) {
+      const dependencyPlan = graph.plan(id);
+      const restore = prior && graph.preview(prior);
+      extensions.push({
+        ...extension,
+        dependencyPlan,
+        activationRevision: revisionOf(graph.pins(id)),
+        revision: revisionOf(graph.pins(id, true), dependencyPlan, restore),
+        ...(extension.rollback && restore && { rollback: { ...extension.rollback, dependencyPlan: restore.plan } }),
+      });
+    }
+    const state: WorkbenchState = {
       ...settings,
       safeMode: settings.safeMode || process.env.REZICS_LAUNCHER_SAFE_MODE === '1',
       extensions,
       issues,
       ...(repairs.length && { repairs }),
     };
+    return { state, graph, records, ids };
+  }
+
+  private async snapshot() {
+    return (await this.inspect()).state;
   }
 
   list() {
@@ -275,30 +384,52 @@ export class ExtensionRegistry {
     return this.queue.run(
       'registry',
       async () => {
-        await checkLocalDirectory(this.directory, 'workbench');
-        const previous = (await this.read(manifest.id))?.extension;
+        const { graph, records, ids } = await this.inspect();
+        const installed = records.get(manifest.id);
+        if (!installed && (await fileInfo(this.path(manifest.id))))
+          throw new Error('Repair the installed extension before replacing it.');
+        const previous = installed?.extension;
         if (update && previous?.revision !== update.revision)
           throw new Error('The extension changed. Check for updates again.');
         if (previous) verifyUpdate(previous, result.source, manifest);
-        else if ((await this.installedIds()).length >= maximumInstalled)
-          throw new Error('Remove an extension to make space.');
+        else if (ids.length >= maximumInstalled) throw new Error('Remove an extension to make space.');
+        const permissions = reviewExtensionPermissions(manifest, previous?.manifest);
+        const candidate = graph.preview(manifest);
         const review: ExtensionReview = {
+          dependencyPlan: candidate.plan,
+          permissions,
           manifest,
           source: result.source,
-          revision: revisionOf(manifest.id, result.source, previous?.revision),
-          ...(previous && { replaces: previous.manifest.version }),
+          revision: revisionOf(
+            this.directory,
+            manifest.id,
+            result.source,
+            previous?.revision ?? (await this.initialRevision()),
+            permissions,
+            graph.pins(manifest.id, true),
+            candidate,
+          ),
+          ...(installed && {
+            replaces: installed.extension.manifest.version,
+            installationRevision: installed.saved.checksum,
+          }),
         };
         if (revision !== undefined) {
           if (revision !== review.revision)
             throw new Error('The extension or its installation changed. Review it again.');
-          const saved: Saved = {
-            content: Buffer.from(result.bytes).toString('base64'),
-            source: result.source,
-            enabled: previous?.enabled ?? true,
-            settings: settingsFor(manifest, previous?.settings),
-          };
+          // Reviewing identical bytes again does not consume the offline restore point.
+          if (installed?.extension.source.sha256 === result.source.sha256) return review;
+          const current = sealCopy(
+            Buffer.from(result.bytes).toString('base64'),
+            result.source,
+            manifest,
+            settingsFor(manifest, previous?.settings),
+          );
+          const saved = saveRecord(current, previous?.enabled ?? true, installed?.saved.current);
           signal?.throwIfAborted();
           await writeJson(this.path(manifest.id), saved);
+          // Capture the committed record under the lock. A later list may already see a replacement.
+          review.installationRevision = saved.checksum;
         }
         return review;
       },
@@ -331,13 +462,25 @@ export class ExtensionRegistry {
         }
         await writeJson(this.preferences, settings);
       } else {
-        const current = await this.read(change.id);
-        if (!current || current.extension.revision !== change.revision) {
+        const { records, state } = await this.inspect();
+        const current = records.get(checkId(change.id));
+        if (
+          !current ||
+          state.extensions.find((entry) => entry.manifest.id === change.id)?.revision !== change.revision
+        ) {
           throw new Error('The extension changed. Refresh the installed list.');
         }
         const { saved, extension } = current;
-        if (change.action === 'remove') await unlink(this.path(change.id));
-        else {
+        if (change.action === 'remove') await this.removeRecord(this.path(change.id));
+        else if (change.action === 'rollback') {
+          if (!saved.previous || !current.prior) throw new Error('No verified previous copy is available.');
+          await checkScripts(current.prior);
+          const refreshed = (await this.snapshot()).extensions.find((entry) => entry.manifest.id === change.id);
+          if (refreshed?.revision !== change.revision)
+            throw new Error('The extension changed. Review the previous copy again.');
+          await writeJson(this.path(change.id), saveRecord(saved.previous, saved.enabled));
+        } else {
+          let copy = saved.current;
           if (change.action === 'configure') {
             if (
               typeof change.key !== 'string' ||
@@ -345,11 +488,17 @@ export class ExtensionRegistry {
               typeof change.value !== 'boolean'
             )
               throw new Error('Choose an available extension setting.');
-            saved.settings = { ...extension.settings, [change.key]: change.value };
+            copy = sealCopy(copy.content, copy.source, extension.manifest, {
+              ...extension.settings,
+              [change.key]: change.value,
+            });
           } else if (change.action === 'enable' || change.action === 'disable')
             saved.enabled = change.action === 'enable';
           else throw new Error('Choose an extension action.');
-          await writeJson(this.path(change.id), saved);
+          await writeJson(
+            this.path(change.id),
+            saveRecord(copy, saved.enabled, current.prior ? saved.previous : undefined),
+          );
         }
       }
       return this.snapshot();

@@ -73,14 +73,35 @@ and appears with its ID and issue alongside the readable backups. Records with f
 remain readable. History reads only metadata and remains available while a live restore journal needs
 attention. The Host CLI's `list-backups` keeps its array of readable records and `backup-history` returns
 both the records and their issues.
-Staging and a journal keep interrupted restore operations recoverable. Recovery checks every
-journal entry against the instance's configured save roots before changing files. New restores record the
-identities of the original and staged directories so a directory replaced outside Launcher is preserved
-for review. Valid journals from earlier builds recover against the same configured save roots.
+
+## Interrupted restores
+
+The restore journal records the configured destinations, directory identities and SHA-256 digests
+of each incoming save tree and each original covered by **Before restore**. Recovery checks all roots
+before moving the first one. It checks the contents of a staged tree again before deleting it.
+New files, missing files, even equal-length edits, and unexpected staging entries can stop recovery.
+A partially published restore rolls back to its originals. A committed restore keeps the published
+saves and cleans up verified previous copies.
+
+If Launcher reports changed contents, close the game and pause any sync tools. Preserve separate
+copies of the live saves, the instance's `restore-journal.json`, the backup history and each adjacent
+`.rezics-restore-<operation>-<index>` folder. Keep the original directories in place. Recovery can
+retry when the conflicting changes have been identified, saved separately and resolved. Do not delete
+the journal to dismiss a warning. A changed or incomplete receipt may require manual recovery.
+
+Older journals can lack content digests. When recovery can restore the original locations but cannot
+verify the contents left in staging, it retains those files in a sibling folder ending in
+`.preserved`. An incomplete copy interrupted before its digest was recorded can also leave this
+folder. Inspect it for newer saves before deciding what to keep. The
+[recovery tests](../../packages/launcher-core/test/save-recovery.test.ts) exercise interrupted
+publication, changed files, multiple save roots and safe retries.
+
 On Linux and Windows, restore and recovery move save directories only to vacant destinations. Recovery
 returns a partially applied save to staging before moving the original back. A destination created
 after a check keeps its files and leaves the journal available for retry. Snapshots and portable exports
 use the same exclusive directory operation when they publish their completed data.
+
+## Portable backups
 
 Players can pin a backup they want to keep, unpin it and explicitly delete an unpinned backup. An export
 writes a new portable backup folder inside the selected directory. An import validates

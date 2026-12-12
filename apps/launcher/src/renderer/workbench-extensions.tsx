@@ -1,4 +1,10 @@
-import type { ExtensionEdit, ExtensionReview, WorkbenchExtension, WorkbenchState } from '@rezics/launcher-contract';
+import type {
+  ExtensionDependency,
+  ExtensionEdit,
+  ExtensionReview,
+  WorkbenchExtension,
+  WorkbenchState,
+} from '@rezics/launcher-contract';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -9,6 +15,18 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { FileUp, Star } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
+import type { MarketplaceApi, MarketplaceRepository } from '../shared/marketplace';
+import { ExtensionRollbackAction, ExtensionTrust } from './extension-trust';
+import { Marketplace, ShareExtension, TargetNotice } from './marketplace';
+import {
+  checkDependency,
+  dependencyImpact,
+  DependencyReview,
+  hasDependencyDetails,
+  InstalledDependencies,
+  type DependencyActions,
+} from './marketplace-dependencies';
+import { allExtensions, matchesExtension } from './marketplace-model';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import { ConfirmAction } from './confirm-action';
 import { useConnection } from './launcher-mode';
@@ -21,90 +39,29 @@ type ExtensionApi = Pick<
   | 'previewGitHubExtension'
   | 'installWorkbenchExtension'
   | 'editWorkbenchExtension'
->;
+> &
+  Partial<MarketplaceApi>;
 
-function Access({ manifest, source }: Pick<ExtensionReview, 'manifest' | 'source'>) {
-  const { games, loaders, commands, views, libraries } = manifest.contributes;
-  const scripts = commands?.length || loaders?.some((loader) => loader.strategy === 'script');
-  return (
-    <div className="grid gap-2 text-sm wrap-anywhere">
-      {manifest.description && <p className="whitespace-pre-wrap">{manifest.description}</p>}
-      <p>Declared publisher · {manifest.id.split('.')[0]}</p>
-      {source.kind === 'github' ? (
-        <p>
-          GitHub · {source.repository} · {source.tag} · {source.asset}
-        </p>
-      ) : (
-        <p>Local file</p>
-      )}
-      <p>
-        SHA-256 · <code>{source.sha256}</code>
-      </p>
-      <h4 className="font-semibold">What this extension can do</h4>
-      <ul className="grid list-disc gap-1 pl-5">
-        {libraries?.map((library) => (
-          <li key={library.id}>Add the “{library.title}” layout to Library.</li>
-        ))}
-        {games?.map((game) => (
-          <li key={game.id}>
-            Recognize {game.title} by <code>{game.executable}</code>.
-          </li>
-        ))}
-        {views?.map((view) => (
-          <li key={view.id}>
-            Display “{view.title}” in{' '}
-            {view.location === 'overlay' ? 'Overlay' : view.location === 'game' ? 'game details' : 'Library'}.
-          </li>
-        ))}
-        {commands?.map((command) => (
-          <li key={command.id}>Offer the command “{command.title}”.</li>
-        ))}
-        {loaders?.map((loader) => (
-          <li key={loader.id}>
-            Manage {loader.extensions.join(', ')} files in <code>{loader.directory}</code> for{' '}
-            <code>{loader.game}</code>.
-            {loader.strategy === 'rename' ? (
-              ' Enable or disable mods by renaming files.'
-            ) : (
-              <>
-                {' '}
-                Read and edit{' '}
-                <code>
-                  {loader.directory}/{loader.stateFile}
-                </code>
-                .
-              </>
-            )}
-          </li>
-        ))}
-        {manifest.contributes.settings && <li>Store settings for this extension.</li>}
-      </ul>
-      {scripts && (
-        <p className="muted">
-          Scripts receive only the data supplied by Launcher. They have no direct access to files, credentials or the
-          network.
-        </p>
-      )}
-      {loaders && (
-        <p className="muted">
-          Review changes before Launcher writes files. Only import mods you trust. Games may run mod code.
-        </p>
-      )}
-    </div>
-  );
-}
+type Candidate = ExtensionReview & { example?: boolean; requested?: ExtensionDependency };
 
 function Review({
   review,
+  state,
+  copy,
+  online,
   pending,
   install,
   cancel,
 }: {
-  review: ExtensionReview;
+  review: Candidate;
+  state: WorkbenchState | undefined;
+  copy: ExtensionApi['copyMarketplaceLink'];
+  online: boolean;
   pending: boolean;
   install: () => void;
   cancel: () => void;
 }) {
+  const disconnected = review.source.kind === 'github' && !online;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   return (
@@ -116,9 +73,23 @@ function Review({
         {review.manifest.id}
         {review.replaces && <> · Replaces version {review.replaces}</>}
       </p>
-      <Access {...review} />
+      {review.example && <Badge variant="secondary">Included example</Badge>}
+      {review.requested && (
+        <p className="muted wrap-anywhere">
+          Matches the requested dependency{' '}
+          <code>
+            {review.requested.id} {review.requested.version}
+          </code>
+          . Check the publisher and permissions independently.
+        </p>
+      )}
+      <DependencyReview plan={review.dependencyPlan} />
+      <ExtensionTrust review={review} />
+      {state && <TargetNotice manifest={review.manifest} state={state} />}
+      <ShareExtension source={review.source} copy={copy} />
+      {disconnected && <p role="status">Reconnect to verify and install this GitHub release.</p>}
       <div className="actions">
-        <Button disabled={pending} onClick={install}>
+        <Button disabled={pending || disconnected} onClick={install}>
           {review.replaces ? 'Replace extension' : 'Install extension'}
         </Button>
         <Button variant="outline" disabled={pending} onClick={cancel}>
@@ -131,7 +102,9 @@ function Review({
 
 function InstalledExtension({
   extension,
-  safeMode,
+  dependencies,
+  disable,
+  copy,
   favorite,
   locked,
   edit,
@@ -140,7 +113,9 @@ function InstalledExtension({
   toggleFavorite,
 }: {
   extension: WorkbenchExtension;
-  safeMode: boolean;
+  dependencies: DependencyActions;
+  disable: () => Promise<unknown>;
+  copy: ExtensionApi['copyMarketplaceLink'];
   favorite: boolean;
   locked: boolean;
   edit: (value: ExtensionEdit) => void;
@@ -148,10 +123,15 @@ function InstalledExtension({
   update: (() => void) | undefined;
   toggleFavorite: () => void;
 }) {
-  const { manifest, enabled, revision, source, settings } = extension;
+  const { state } = dependencies;
+  const { safeMode } = state;
+  const { dependencyPlan } = extension;
+  const impact = dependencyImpact(dependencyPlan);
+  const blocked = !!dependencyPlan?.blocked;
+  const { manifest, enabled, revision, source, settings, rollback } = extension;
   const { id, name, version } = manifest;
   return (
-    <li className="row-item pb-2">
+    <li className="row-item pb-2" id={'provider-' + id} tabIndex={-1}>
       <div className="row-content">
         <div className="row-text">
           <strong>{name}</strong>
@@ -161,8 +141,8 @@ function InstalledExtension({
           />
         </div>
         <div className="actions">
-          <Badge variant={enabled && !safeMode ? 'secondary' : 'outline'}>
-            {enabled ? (safeMode ? 'Paused' : 'Enabled') : 'Disabled'}
+          <Badge variant={enabled && !safeMode && !blocked ? 'secondary' : 'outline'}>
+            {!enabled ? 'Disabled' : safeMode ? 'Paused' : blocked ? 'Blocked' : 'Enabled'}
           </Badge>
           <Button
             variant="ghost"
@@ -174,35 +154,53 @@ function InstalledExtension({
           >
             <Star aria-hidden="true" fill={favorite ? 'currentColor' : 'none'} />
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={locked}
-            onClick={() =>
-              edit({
-                action: enabled ? 'disable' : 'enable',
-                id,
-                revision,
-              })
-            }
-          >
-            {enabled ? 'Disable' : 'Enable'}
-          </Button>
+          {enabled && impact ? (
+            <ConfirmAction
+              key={'disable-' + revision}
+              label="Disable"
+              title={'Disable ' + name + '?'}
+              description={impact}
+              disabled={locked}
+              confirm={disable}
+            />
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={locked}
+              onClick={() =>
+                edit({
+                  action: enabled ? 'disable' : 'enable',
+                  id,
+                  revision,
+                })
+              }
+            >
+              {enabled ? 'Disable' : 'Enable'}
+            </Button>
+          )}
           {source.kind === 'github' && (
             <Button variant="outline" size="sm" disabled={locked || !update} onClick={update}>
               Check for update
             </Button>
           )}
           <ConfirmAction
+            key={'remove-' + revision}
             label="Remove"
             title={`Remove ${name}?`}
-            description="This removes its settings and contributions. Your games and mod files stay on this device."
+            description={[
+              'This removes its settings and contributions. Your games and mod files stay on this device.',
+              impact,
+            ]
+              .filter(Boolean)
+              .join(' ')}
             disabled={locked}
             destructive
             confirm={remove}
           />
         </div>
       </div>
+      <InstalledDependencies plan={dependencyPlan} actions={dependencies} />
       {manifest.contributes.settings?.map((setting) => (
         <label key={setting.id} className="flex items-center gap-2 py-1 text-sm wrap-anywhere">
           <Checkbox
@@ -214,8 +212,19 @@ function InstalledExtension({
           {setting.title}
         </label>
       ))}
+      {hasDependencyDetails(rollback?.dependencyPlan) && (
+        <NativeDisclosure
+          label={'Dependencies after rollback to ' + rollback.version}
+          open={rollback.dependencyPlan.blocked || rollback.dependencyPlan.affected.length > 0}
+        >
+          <DependencyReview plan={rollback.dependencyPlan} />
+        </NativeDisclosure>
+      )}
+      <ExtensionRollbackAction key={extension.revision} extension={extension} disabled={locked} edit={edit} />
       <NativeDisclosure label="Source and permissions">
-        <Access {...extension} />
+        <ExtensionTrust review={extension} installed />
+        <TargetNotice manifest={manifest} state={state} />
+        <ShareExtension source={source} copy={copy} />
       </NativeDisclosure>
     </li>
   );
@@ -226,7 +235,16 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
   const online = useConnection();
   const [url, setUrl] = useState('');
   const [sha, setSha] = useState('');
-  const [review, setReview] = useState<ExtensionReview>();
+  const [review, setReview] = useState<Candidate>();
+  const [hint, setHint] = useState<ExtensionDependency>();
+  const usingHint = !!hint;
+  const [focus, setFocus] = useState<string>();
+  useEffect(() => {
+    if (!focus) return;
+    document.getElementById(focus)?.focus();
+    setFocus(undefined);
+  }, [focus]);
+  const [filter, setFilter] = useState(allExtensions);
   const [notice, setNotice] = useState('');
   const state = useRemote(api.listWorkbenchExtensions);
   const reload = state.reload;
@@ -236,23 +254,55 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
       api.onExtensionsChanged(() => {
         generation.current += 1;
         setReview(undefined);
+        if (usingHint) {
+          setHint(undefined);
+          setUrl('');
+          setSha('');
+        }
         reload();
       }),
-    [api, reload],
+    [api, reload, usingHint],
   );
   const action = useAction();
+  const failure = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (action.error) failure.current?.focus();
+  }, [action.error]);
   const locked = action.pending || !!review || state.pending;
   const installed = state.data;
+  const previewExample = api.previewMarketplaceExample;
   const favorites = installed?.favorites ?? [];
+  const visible =
+    installed?.extensions.filter((item) => matchesExtension(filter, item.manifest, favorites, item)) ?? [];
   const missing = favorites.filter((id) => !installed?.extensions.some(({ manifest }) => manifest.id === id));
 
-  function preview(read: () => Promise<ExtensionReview | null>, updating?: WorkbenchExtension) {
+  function preview(
+    read: () => Promise<ExtensionReview | null>,
+    options: {
+      updating?: WorkbenchExtension;
+      repository?: MarketplaceRepository;
+      example?: string;
+      requested?: ExtensionDependency;
+      hintedRepository?: string;
+    } = {},
+  ) {
+    const { updating, repository, example, requested, hintedRepository } = options;
     void action.run(async () => {
       setNotice('');
       const started = generation.current;
       const next = await read();
       if (!next) return;
       if (generation.current !== started) throw new Error('Extensions changed. Review this source again.');
+      if (
+        repository &&
+        (next.source.kind !== 'github' ||
+          next.source.repositoryId !== repository.id ||
+          next.source.repository.toLowerCase() !== repository.repository.toLowerCase())
+      )
+        throw new Error('The GitHub repository changed. Search again before reviewing the release.');
+      if (example && (next.manifest.id !== example || next.source.kind !== 'file'))
+        throw new Error('Choose the included example again.');
+      if (requested) checkDependency(next, requested, hintedRepository);
       if (updating) {
         if (next.manifest.id !== updating.manifest.id)
           throw new Error('This GitHub release belongs to another extension.');
@@ -261,17 +311,22 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
           return;
         }
       }
-      setReview(next);
+      setReview({ ...next, ...(example && { example: true }), ...(requested && { requested }) });
     });
   }
 
   function install(revision: string) {
     void action.run(async () => {
       try {
-        const { manifest } = await api.installWorkbenchExtension(revision);
-        setNotice(`Installed ${manifest.name} ${manifest.version}.`);
+        const { manifest, dependencyPlan } = await api.installWorkbenchExtension(revision);
+        setNotice(
+          `Installed ${manifest.name} ${manifest.version}.` +
+            (dependencyPlan?.blocked ? ' Waiting for required dependencies.' : ''),
+        );
+        setHint(undefined);
         setUrl('');
         setSha('');
+        setFilter(allExtensions);
       } finally {
         setReview(undefined);
         reload();
@@ -295,6 +350,37 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
       }
     });
   }
+  function dependencyActions(state: WorkbenchState): DependencyActions {
+    return {
+      state,
+      locked,
+      online,
+      inspect(id) {
+        setFilter(allExtensions);
+        setFocus('provider-' + id);
+      },
+      included: previewExample
+        ? (requested) => preview(() => previewExample(requested.id), { example: requested.id, requested })
+        : undefined,
+      chooseFile: (requested) => preview(api.chooseWorkbenchExtension, { requested }),
+      useHint(requested) {
+        setHint(requested);
+        setUrl('https://github.com/' + requested.github);
+        setSha('');
+        setNotice('');
+        setFocus(fields + '-github');
+      },
+      update(requested, updating) {
+        const { source } = updating;
+        if (source.kind !== 'github') return;
+        preview(() => api.previewGitHubExtension('https://github.com/' + source.repository, undefined, requested.id), {
+          requested,
+          updating,
+        });
+      },
+    };
+  }
+
   function toggleFavorite(id: string) {
     edit({
       action: 'favorites',
@@ -306,7 +392,11 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
     <section className="stack border-b border-border pb-5" aria-labelledby={fields}>
       <div className="section-heading">
         <h2 id={fields}>Launcher extensions</h2>
-        <Button variant="outline" disabled={locked} onClick={() => preview(api.chooseWorkbenchExtension)}>
+        <Button
+          variant="outline"
+          disabled={locked}
+          onClick={() => preview(api.chooseWorkbenchExtension, hint ? { requested: hint } : {})}
+        >
           <FileUp aria-hidden="true" /> Open .rezext file
         </Button>
       </div>
@@ -314,12 +404,48 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
         className="grid gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!locked && url.trim() && online)
-            preview(() => api.previewGitHubExtension(url.trim(), sha.trim().toLowerCase() || undefined));
+          if (!locked && url.trim() && online) {
+            preview(
+              async () => {
+                if (hint?.github) {
+                  const project = 'https://github.com/' + hint.github.toLowerCase();
+                  const entered = url.trim().toLowerCase();
+                  if (entered !== project && !entered.startsWith(project + '/'))
+                    throw new Error('Use a release from the suggested repository or clear the hint first.');
+                }
+                return api.previewGitHubExtension(url.trim(), sha.trim().toLowerCase() || undefined);
+              },
+              hint?.github ? { requested: hint, hintedRepository: hint.github } : {},
+            );
+          }
         }}
       >
         <Field>
           <FieldLabel htmlFor={fields + '-github'}>GitHub repository or release URL</FieldLabel>
+          {hint && (
+            <div className="actions text-sm wrap-anywhere">
+              <p>
+                Unverified hint for{' '}
+                <code>
+                  {hint.id} {hint.version}
+                </code>{' '}
+                · {hint.github}. Verify this repository before requesting a release.
+              </p>
+              <Button
+                variant="outline"
+                type="button"
+                size="sm"
+                disabled={locked}
+                onClick={() => {
+                  setHint(undefined);
+                  setUrl('');
+                  setSha('');
+                }}
+              >
+                Clear hint
+              </Button>
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             <Input
               type="url"
@@ -364,13 +490,20 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
       {review && (
         <Review
           review={review}
+          state={installed}
+          copy={api.copyMarketplaceLink}
+          online={online}
           pending={action.pending}
           install={() => install(review.revision)}
           cancel={() => setReview(undefined)}
         />
       )}
       {action.pending && <Pending>Working on the extension…</Pending>}
-      <Failure error={action.error} />
+      {action.error && (
+        <div ref={failure} tabIndex={-1}>
+          <Failure error={action.error} />
+        </div>
+      )}
       {notice && (
         <p className="muted wrap-anywhere" role="status">
           {notice}
@@ -380,6 +513,20 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
       <Failure error={state.error} retry={reload} />
       {installed && (
         <>
+          {previewExample && (
+            <Marketplace
+              api={api}
+              state={installed}
+              online={online}
+              locked={locked}
+              filter={filter}
+              setFilter={setFilter}
+              previewExample={(id) => preview(() => previewExample(id), { example: id })}
+              previewRepository={(repository) =>
+                preview(() => api.previewGitHubExtension('https://github.com/' + repository.repository), { repository })
+              }
+            />
+          )}
           <div className="section-heading">
             <h3>Installed on this device</h3>
             <Button
@@ -415,14 +562,19 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
             </div>
           ))}
           {!installed.extensions.length && <p className="muted">No Launcher extensions installed yet.</p>}
+          {installed.extensions.length > 0 && !visible.length && (
+            <p className="muted">No installed extensions match these filters.</p>
+          )}
           <ul className="rows">
-            {installed.extensions.map((item) => {
+            {visible.map((item) => {
               const { manifest, source, revision } = item;
               return (
                 <InstalledExtension
                   key={manifest.id}
                   extension={item}
-                  safeMode={installed.safeMode}
+                  dependencies={dependencyActions(installed)}
+                  disable={() => change({ action: 'disable', id: manifest.id, revision })}
+                  copy={api.copyMarketplaceLink}
                   locked={locked}
                   favorite={favorites.includes(manifest.id)}
                   edit={edit}
@@ -438,7 +590,7 @@ export function WorkbenchExtensions({ api, offline }: { api: ExtensionApi; offli
                                 undefined,
                                 manifest.id,
                               ),
-                            item,
+                            { updating: item },
                           )
                       : undefined
                   }

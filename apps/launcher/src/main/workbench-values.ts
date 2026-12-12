@@ -15,7 +15,13 @@ export function extensionEdit(input: unknown): ExtensionEdit {
   if (action === 'favorites' && Array.isArray(ids)) return { action, ids: ids.map((id) => text(id, 97)) };
   const target = { id: text(id, 97), revision: reviewRevision(revision, 'installed extension') };
   if (action === 'configure') return { action, ...target, key: text(key, 48), value: packageEnabled(value) };
-  if (action === 'enable' || action === 'disable' || action === 'remove' || action === 'quarantine')
+  if (
+    action === 'enable' ||
+    action === 'disable' ||
+    action === 'remove' ||
+    action === 'quarantine' ||
+    action === 'rollback'
+  )
     return { action, ...target };
   throw new Error('Choose an extension action.');
 }

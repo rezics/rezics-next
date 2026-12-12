@@ -1,11 +1,21 @@
-import type { Instance } from '@rezics/launcher-contract';
+import {
+  minecraftOfflineName,
+  minecraftOfflineNameHint,
+  type Instance,
+  type MinecraftAccounts,
+  type MinecraftOfflineProfile,
+  type MinecraftSavedAccount,
+} from '@rezics/launcher-contract';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { useEffect, useId } from 'react';
+import { UserRound, UserRoundPlus } from 'lucide-react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../renderer/actions';
 import { ConfirmAction } from '../renderer/confirm-action';
+import { useConnection } from '../renderer/launcher-mode';
 import type { DesktopApi } from '../shared/desktop';
 
 export type MinecraftAccountApi = Pick<
@@ -13,6 +23,8 @@ export type MinecraftAccountApi = Pick<
   | 'minecraftAccounts'
   | 'selectMinecraftAccount'
   | 'forgetMinecraftAccount'
+  | 'createMinecraftOfflineProfile'
+  | 'editMinecraftOfflineProfile'
   | 'beginMinecraftSignIn'
   | 'readMinecraftSignIn'
   | 'cancelMinecraftSignIn'
@@ -20,26 +32,193 @@ export type MinecraftAccountApi = Pick<
   | 'openMicrosoftSignIn'
 >;
 
-export function MinecraftAccount({ api }: { api: MinecraftAccountApi }) {
-  const accounts = useRemote(api.minecraftAccounts);
-  const signIn = useRemote(api.readMinecraftSignIn);
-  const reloadAccounts = accounts.reload;
-  const reloadSignIn = signIn.reload;
-  useEffect(
-    () =>
-      api.onMinecraftSignInChanged(() => {
-        reloadSignIn();
-        reloadAccounts();
-      }),
-    [api, reloadAccounts, reloadSignIn],
+function useAccounts(api: Pick<MinecraftAccountApi, 'minecraftAccounts' | 'onMinecraftSignInChanged'>) {
+  const remote = useRemote(api.minecraftAccounts);
+  const reload = remote.reload;
+  useEffect(() => api.onMinecraftSignInChanged(reload), [api, reload]);
+  useEffect(() => {
+    if (remote.error || remote.pending || !remote.data) return;
+    const expiry = Math.min(...remote.data.profiles.map((profile) => profile.validUntil ?? Infinity));
+    if (!Number.isFinite(expiry)) return;
+    const timer = setTimeout(reload, Math.max(1000, expiry - Date.now() + 50));
+    return () => clearTimeout(timer);
+  }, [remote.data, remote.pending, remote.error, reload]);
+  return remote;
+}
+
+function label(profile: Pick<MinecraftSavedAccount, 'name' | 'kind'>) {
+  return profile.name + (profile.kind === 'offline' ? ' · Offline' : ' · Microsoft');
+}
+
+function description(player: MinecraftSavedAccount, profiles: MinecraftSavedAccount[]) {
+  if (player.kind === 'microsoft') {
+    if (player.state === 'renew-online') return 'Expired. Launcher needs a connection to renew at launch.';
+    if (player.state === 'needs-sign-in') return 'Reconnect to authorize this Microsoft account.';
+    return player.validUntil ? `Verified until ${new Date(player.validUntil).toLocaleString()}.` : 'Verified.';
+  }
+  if (player.state === 'name-conflict') return 'This name matches a Microsoft player. Edit the offline name.';
+  if (player.state === 'link-required') return 'Edit this player to link a Microsoft account that owns Minecraft Java.';
+  const owner = profiles.find(({ id }) => id === player.ownerId);
+  if (player.state === 'needs-sign-in')
+    return `Reconnect ${owner?.name ?? 'the linked owner'} online to enable offline play.`;
+  return `Single-player with ${owner?.name ?? 'the linked owner'} verified until ${new Date(player.validUntil!).toLocaleString()}.`;
+}
+
+function NextPlayer({ data, override }: { data: MinecraftAccounts; override?: string | undefined }) {
+  const id = override ?? data.activeId;
+  const player = data.profiles.find((row) => row.id === id);
+  return (
+    <div className="grid gap-1 text-sm" role="status">
+      {data.playing && (
+        <p>
+          Playing now as <strong>{label(data.playing)}</strong>
+        </p>
+      )}
+      {player ? (
+        <>
+          <p>
+            {override ? 'Instance override' : 'Default for new sessions'} · <strong>{label(player)}</strong>
+          </p>
+          <p className="muted">{description(player, data.profiles)}</p>
+        </>
+      ) : data.offlineError ? null : override ? (
+        <p>The saved account was removed. Choose another account or use the default in Settings.</p>
+      ) : (
+        <p className="muted">No default player. Choose a saved player or add an account.</p>
+      )}
+    </div>
   );
+}
+
+function OfflineForm({
+  api,
+  data,
+  editing,
+  finish,
+  cancel,
+}: {
+  api: MinecraftAccountApi;
+  data: MinecraftAccounts;
+  editing: MinecraftOfflineProfile | null;
+  finish: () => void;
+  cancel: () => void;
+}) {
+  const id = useId();
+  const action = useAction();
+  const [name, setName] = useState(editing?.name ?? '');
+  const [ownerId, setOwnerId] = useState<string | null>(editing?.ownerId ?? null);
+  const owners = data.profiles.filter((profile) => profile.kind === 'microsoft');
+  const linked = owners.find((owner) => owner.id === ownerId);
+  const conflict = data.profiles.some((row) => row.id !== editing?.id && row.name.toLowerCase() === name.toLowerCase());
+  const invalid = !minecraftOfflineName.test(name);
+  const current = editing && data.profiles.find((row) => row.id === editing.id);
+  const stale =
+    editing && (current?.kind !== 'offline' || current.name !== editing.name || current.ownerId !== editing.ownerId);
+  const disabled = action.pending || !!stale;
+  const invalidOwner = !!ownerId && !linked;
+  const options = [
+    { label: 'Link later', value: 'none' },
+    ...owners.map((owner) => ({
+      label: owner.name + (owner.state === 'ready' ? ' · Verified' : ' · Reconnect'),
+      value: 'owner:' + owner.id,
+    })),
+  ];
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (disabled || invalid || conflict || invalidOwner) return;
+    void action.run(async () => {
+      if (editing) await api.editMinecraftOfflineProfile(editing.id, { name, ownerId });
+      else await api.createMinecraftOfflineProfile({ name, ownerId });
+      finish();
+    });
+  }
+  return (
+    <form className="grid max-w-xl gap-4 border-y py-4" aria-labelledby={id + '-title'} onSubmit={save}>
+      <h3 id={id + '-title'}>{editing ? 'Edit offline player' : 'New offline player'}</h3>
+      <Field>
+        <FieldLabel htmlFor={id + '-name'}>Player name</FieldLabel>
+        <Input
+          id={id + '-name'}
+          name="offlineName"
+          value={name}
+          required
+          maxLength={16}
+          autoComplete="off"
+          spellCheck={false}
+          disabled={disabled}
+          aria-invalid={!!name && (invalid || conflict)}
+          aria-describedby={id + '-hint'}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <FieldDescription id={id + '-hint'}>
+          {minecraftOfflineNameHint} {editing && 'Renaming keeps this player’s local identity.'}
+        </FieldDescription>
+        {conflict && <FieldError>Choose a different player name. This one is already saved.</FieldError>}
+      </Field>
+      <Field>
+        <FieldLabel htmlFor={id + '-owner'}>Microsoft owner</FieldLabel>
+        <Select
+          items={options}
+          value={invalidOwner ? null : ownerId ? 'owner:' + ownerId : 'none'}
+          disabled={disabled}
+          onValueChange={(value) => {
+            if (value) setOwnerId(value === 'none' ? null : value.slice('owner:'.length));
+          }}
+        >
+          <SelectTrigger id={id + '-owner'}>
+            <SelectValue placeholder="Choose an owner" />
+          </SelectTrigger>
+          <SelectContent alignItemWithTrigger={false}>
+            <SelectGroup>
+              {options.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+        <FieldDescription>
+          {linked?.state === 'ready'
+            ? 'The owner verifies Java ownership. Only the offline player enters the game.'
+            : linked
+              ? 'Reconnect this owner online before playing offline.'
+              : 'Save now without signing in. To play, sign in with an account that owns Minecraft Java and link it here.'}
+        </FieldDescription>
+        {invalidOwner && <FieldError>Select another owner or link later.</FieldError>}
+      </Field>
+      <Failure error={stale ? 'This player changed. Cancel and open the latest profile.' : action.error} />
+      <div className="actions">
+        <Button type="submit" disabled={disabled || invalid || conflict || invalidOwner}>
+          {editing ? 'Save player' : 'Create offline player'}
+        </Button>
+        <Button type="button" variant="ghost" disabled={action.pending} onClick={cancel}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function MinecraftAccount({ api, instance }: { api: MinecraftAccountApi; instance?: Instance }) {
+  const online = useConnection();
+  const accounts = useAccounts(api);
+  const data = accounts.data;
+  const offlineError = data?.offlineError;
+  const signIn = useRemote(api.readMinecraftSignIn);
+  const reloadSignIn = signIn.reload;
+  useEffect(() => api.onMinecraftSignInChanged(reloadSignIn), [api, reloadSignIn]);
+  const [editing, setEditing] = useState<MinecraftOfflineProfile | null>();
   const action = useAction();
   const cancel = useAction();
   const browser = useAction();
   const state = signIn.data?.state;
   const device = signIn.data?.state === 'waiting' && signIn.data.device;
   const signingIn = state === 'requesting' || state === 'waiting' || state === 'saving';
-  const disabled = action.pending || cancel.pending || !signIn.data || signingIn;
+  const disabled = action.pending || cancel.pending || signingIn || editing !== undefined;
+  const canConnect = online && !disabled && !!signIn.data;
+  const hasMicrosoft = data?.profiles.some((player) => player.kind === 'microsoft');
 
   function begin(accountId?: string) {
     void action.run(() => api.beginMinecraftSignIn(accountId));
@@ -51,71 +230,25 @@ export function MinecraftAccount({ api }: { api: MinecraftAccountApi }) {
         <h2 id="minecraft-account" tabIndex={-1}>
           Minecraft accounts
         </h2>
-        {accounts.data && !signingIn && (
-          <Button
-            size="sm"
-            variant={accounts.data.profiles.length ? 'outline' : 'default'}
-            disabled={disabled}
-            onClick={() => begin()}
-          >
-            {accounts.data.profiles.length ? 'Add Microsoft account' : 'Sign in with Microsoft'}
-          </Button>
+        {data && (
+          <div className="actions">
+            {!signingIn && (
+              <Button size="sm" variant="outline" disabled={!canConnect} onClick={() => begin()}>
+                {hasMicrosoft ? 'Add Microsoft account' : 'Sign in with Microsoft'}
+              </Button>
+            )}
+            <Button size="sm" variant="outline" disabled={disabled || !!offlineError} onClick={() => setEditing(null)}>
+              <UserRoundPlus aria-hidden="true" data-icon="inline-start" />
+              Add offline player
+            </Button>
+          </div>
         )}
       </div>
-      {accounts.pending && !accounts.data && <Pending>Checking accounts…</Pending>}
-      {accounts.data && (
-        <ul className="rows">
-          {accounts.data.profiles.map((profile) => {
-            const selected = profile.id === accounts.data?.activeId;
-            return (
-              <li className="row-item" key={profile.id}>
-                <div className="row-content">
-                  <div className="row-text">
-                    <div className="actions">
-                      <strong>{profile.name}</strong>
-                      {selected && <Badge variant="secondary">Default</Badge>}
-                    </div>
-                    {profile.state === 'needs-sign-in' && <span className="muted">Sign-in required</span>}
-                  </div>
-                  <div className="actions">
-                    {!selected && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={disabled}
-                        onClick={() =>
-                          void action.run(async () => {
-                            await api.selectMinecraftAccount(profile.id);
-                            accounts.reload();
-                          })
-                        }
-                      >
-                        Use as default
-                      </Button>
-                    )}
-                    <Button size="sm" variant="outline" disabled={disabled} onClick={() => begin(profile.id)}>
-                      Reconnect
-                    </Button>
-                    <ConfirmAction
-                      label="Remove account"
-                      title={`Remove ${profile.name}?`}
-                      description="The launcher will forget this profile’s sign-in. Sign in again to use it here."
-                      destructive
-                      disabled={disabled}
-                      confirm={async () => {
-                        await api.forgetMinecraftAccount(profile.id);
-                        accounts.reload();
-                      }}
-                    />
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {accounts.data && !accounts.data.persistent && accounts.data.profiles.length > 0 && (
-        <p className="muted">Saved accounts are available until Launcher closes on this device.</p>
+      {accounts.pending && !data && <Pending>Checking accounts…</Pending>}
+      <Failure error={accounts.error ?? offlineError} retry={accounts.reload} />
+      {data && <NextPlayer data={data} override={instance?.minecraft?.settings?.accountId} />}
+      {!online && !offlineError && (
+        <p className="muted">Microsoft sign-in needs a connection. Offline players can be managed on this device.</p>
       )}
       {signingIn && (
         <div className="stack">
@@ -150,8 +283,102 @@ export function MinecraftAccount({ api }: { api: MinecraftAccountApi }) {
         </div>
       )}
       {state === 'signed-in' && <p role="status">Microsoft sign-in completed.</p>}
+
+      {data && editing !== undefined && (
+        <OfflineForm
+          api={api}
+          data={data}
+          editing={editing}
+          finish={() => {
+            setEditing(undefined);
+            accounts.reload();
+          }}
+          cancel={() => setEditing(undefined)}
+        />
+      )}
+      {data && data.profiles.length > 0 && (
+        <ul className="rows" aria-label="Saved Minecraft players">
+          {data.profiles.map((player) => {
+            const selected = player.id === data.activeId;
+            const playing = player.id === data.playing?.id;
+            const offline = player.kind === 'offline';
+            return (
+              <li className="row-item" key={player.id}>
+                <div className="row-content">
+                  <UserRound className="row-icon" aria-hidden="true" />
+                  <div className="row-text">
+                    <div className="actions">
+                      <strong>{player.name}</strong>
+                      <Badge variant="outline">{offline ? 'Offline' : 'Microsoft'}</Badge>
+                      {selected && <Badge variant="secondary">Default</Badge>}
+                      {playing && <Badge>Playing</Badge>}
+                    </div>
+                    <span className="muted">{description(player, data.profiles)}</span>
+                  </div>
+                  <div className="actions" role="group" aria-label={label(player)}>
+                    {!selected && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={disabled || !!offlineError}
+                        onClick={() =>
+                          void action.run(async () => {
+                            await api.selectMinecraftAccount(player.id);
+                            accounts.reload();
+                          })
+                        }
+                      >
+                        Use as default
+                      </Button>
+                    )}
+                    {offline ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={disabled || playing}
+                        onClick={() => setEditing(player)}
+                      >
+                        Edit player
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={!canConnect || playing}
+                        onClick={() => begin(player.id)}
+                      >
+                        Reconnect
+                      </Button>
+                    )}
+                    <ConfirmAction
+                      label={offline ? 'Remove player' : 'Remove account'}
+                      title={`Remove ${player.name}?`}
+                      description={
+                        offline
+                          ? 'Worlds and backups stay on this device. Creating the same name later gives it a new player identity.'
+                          : 'Launcher will forget this sign-in. Offline players linked to it will need a verified owner before they can play.'
+                      }
+                      destructive
+                      disabled={disabled || playing}
+                      confirm={async () => {
+                        await api.forgetMinecraftAccount(player.id);
+                        accounts.reload();
+                      }}
+                    />
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {hasMicrosoft && !data?.persistent && (
+        <p className="muted">
+          Microsoft accounts are held in memory until Launcher closes. Offline players stay on this device.
+        </p>
+      )}
       {action.pending && !signingIn && <Pending>Updating account…</Pending>}
-      <Failure error={accounts.error} retry={accounts.reload} />
+
       <Failure error={signIn.error} retry={reloadSignIn} />
       <Failure
         error={
@@ -177,17 +404,16 @@ export function MinecraftInstanceAccount({
 }) {
   const id = useId();
   const action = useAction();
-  const remote = useRemote(api.minecraftAccounts);
-  const reload = remote.reload;
-  useEffect(() => api.onMinecraftSignInChanged(reload), [api, reload]);
+  const remote = useAccounts(api);
+  const offlineError = remote.data?.offlineError;
   const selected = instance.minecraft?.settings?.accountId;
   const profiles = remote.data?.profiles ?? [];
   const current = profiles.find((profile) => profile.id === remote.data?.activeId);
   const missing = !!selected && !!remote.data && !profiles.some((profile) => profile.id === selected);
   const defaultAccount = 'default';
   const items = [
-    { value: defaultAccount, label: current ? `Default (${current.name})` : 'Default account' },
-    ...profiles.map((profile) => ({ value: `profile:${profile.id}`, label: profile.name })),
+    { value: defaultAccount, label: current ? `Default (${label(current)})` : 'Default account' },
+    ...profiles.map((profile) => ({ value: `profile:${profile.id}`, label: label(profile) })),
   ];
   return (
     <section className="stack" aria-labelledby={`${id}-heading`}>
@@ -214,7 +440,11 @@ export function MinecraftInstanceAccount({
           <SelectContent alignItemWithTrigger={false}>
             <SelectGroup>
               {items.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
+                <SelectItem
+                  key={item.value}
+                  value={item.value}
+                  disabled={!!offlineError && item.value === defaultAccount}
+                >
                   {item.label}
                 </SelectItem>
               ))}
@@ -222,11 +452,8 @@ export function MinecraftInstanceAccount({
           </SelectContent>
         </Select>
       </Field>
-      {missing && <Failure error="The saved account was removed. Choose another account or use the default." />}
-      {!selected && remote.data && !current && (
-        <p className="muted">Sign in or choose a default account from Overview.</p>
-      )}
-      <Failure error={remote.error} retry={remote.reload} />
+      {remote.data && <NextPlayer data={remote.data} override={selected} />}
+      <Failure error={remote.error ?? offlineError} retry={remote.reload} />
       <Failure error={action.error} />
     </section>
   );
