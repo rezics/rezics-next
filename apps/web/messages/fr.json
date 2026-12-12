@@ -15215,6 +15215,7 @@
   "thread_portable_large_export": "Cet export dépasse la limite d’importation de {bytes} octets. Conservez le fichier complet. Pour en réutiliser une partie, exportez le texte brut et copiez les passages souhaités.",
   "thread_portable_links": "{count} liens dangereux ou contenant des identifiants ont été retirés ; leur texte visible reste présent.",
   "thread_portable_media_unavailable": "Ce média doit être joint à nouveau.",
+  "thread_portable_mentions": "Les mentions de comptes ont été remplacées par de simples @ ({count}). Ajoutez à nouveau les mentions souhaitées dans l’éditeur.",
   "thread_portable_preview": "Inspecter le texte importé",
   "thread_portable_privacy": "Fichiers locaux uniquement. Rien ne sera téléversé ni publié ici. Seul le corps du texte est exporté ; le titre et les choix de publication restent ici. Le texte brut perd la mise en forme.",
   "thread_portable_raw_warning": "La récupération brute conserve uniquement le texte et la structure. Elle n’est pas prête à être envoyée ni importée.",

@@ -15215,6 +15215,7 @@
   "thread_portable_large_export": "This export exceeds the {bytes}-byte import limit. Keep the full file. To reuse part of it, export plain text and copy the passages you need.",
   "thread_portable_links": "{count} unsafe links or links containing credentials were removed. Their visible text remains.",
   "thread_portable_media_unavailable": "This media must be attached again.",
+  "thread_portable_mentions": "Account mentions ({count}) now appear as plain @ signs. Add them again in the editor to mention someone.",
   "thread_portable_preview": "Inspect imported writing",
   "thread_portable_privacy": "Local files only. Nothing is uploaded or published here. Export includes only this editor body; the title and posting choices stay here. Plain text loses formatting.",
   "thread_portable_raw_warning": "Raw recovery keeps text and structure only. It is not ready to send or import.",

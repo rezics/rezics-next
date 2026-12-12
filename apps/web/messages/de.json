@@ -15215,6 +15215,7 @@
   "thread_portable_large_export": "Dieser Export überschreitet die Importgrenze von {bytes} Byte. Bewahre die vollständige Datei auf. Um Teile davon zu verwenden, exportiere den Text als Klartext und kopiere die gewünschten Abschnitte.",
   "thread_portable_links": "{count} unsichere Links oder Links mit Zugangsdaten wurden entfernt. Ihr sichtbarer Text bleibt erhalten.",
   "thread_portable_media_unavailable": "Dieses Medium muss erneut angehängt werden.",
+  "thread_portable_mentions": "Die Erwähnungen ({count}) erscheinen jetzt als einfache @-Zeichen. Füge sie im Editor erneut hinzu, um jemanden zu erwähnen.",
   "thread_portable_preview": "Importierten Text prüfen",
   "thread_portable_privacy": "Nur lokale Dateien. Hier wird nichts hochgeladen oder veröffentlicht. Der Export enthält nur den Editorinhalt; Titel und Beitragseinstellungen bleiben hier. Klartext verliert die Formatierung.",
   "thread_portable_raw_warning": "Die rohe Wiederherstellung behält nur Text und Struktur. Sie ist nicht zum Senden oder Importieren bereit.",

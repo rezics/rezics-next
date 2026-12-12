@@ -15215,6 +15215,7 @@
   "thread_portable_large_export": "导出的文件超过了 {bytes} 字节的导入上限。请保留完整文件。如需使用其中一部分，请导出纯文本并复制所需段落。",
   "thread_portable_links": "已移除 {count} 个不安全的链接或含有凭据的链接。它们的可见文字仍保留。",
   "thread_portable_media_unavailable": "此媒体必须重新附加。",
+  "thread_portable_mentions": "已将 {count} 处账号提及替换为普通的 @ 符号。请在编辑器中重新添加需要提及的账号。",
   "thread_portable_preview": "查看导入内容",
   "thread_portable_privacy": "仅限本地文件。此处不会上传或发布任何内容。导出仅含此编辑器的正文；标题与发帖选项留在此处。纯文本不保留格式。",
   "thread_portable_raw_warning": "原始恢复只保留文本和结构。它还不能发送或导入。",

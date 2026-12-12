@@ -15215,6 +15215,7 @@
   "thread_portable_large_export": "匯出的檔案超過 {bytes} 位元組的匯入上限。請保留完整檔案。如需使用部分內容，請匯出純文字並複製所需的段落。",
   "thread_portable_links": "已移除 {count} 個不安全或含有憑證的連結。其可見文字仍保留。",
   "thread_portable_media_unavailable": "此媒體必須重新附加。",
+  "thread_portable_mentions": "已將 {count} 處帳號提及替換為一般的 @ 符號。請在編輯器中重新加入需要提及的帳號。",
   "thread_portable_preview": "檢視匯入內容",
   "thread_portable_privacy": "僅處理本機檔案，不會上傳或發佈。匯出僅含此編輯器的正文；標題與發文選項留在此處。純文字不保留格式。",
   "thread_portable_raw_warning": "原始復原只保留文字與結構。它還不能送出或匯入。",
