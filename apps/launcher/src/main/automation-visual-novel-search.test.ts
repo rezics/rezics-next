@@ -1,5 +1,6 @@
 import type { Instance, VisualNovelSubjectMatch } from '@rezics/launcher-contract';
 import { expect, test } from 'bun:test';
+import { hostCli } from '../../scripts/host-fixture';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { sendAutomation } from './automation-transport';
@@ -20,7 +21,6 @@ test('an agent can look up 100 local entries, review ambiguous results and apply
   await mkdir(temporary, { recursive: true });
   const root = await mkdtemp(join(temporary, 'automation-vn-search-'));
   const dataDir = join(root, 'profile');
-  const script = resolve(import.meta.dir, '../../scripts/host.ts');
   const input = join(root, 'request.json');
   const requests: string[] = [];
   let active = 0;
@@ -77,26 +77,7 @@ test('an agent can look up 100 local entries, review ambiguous results and apply
   }) as typeof fetch;
   let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
 
-  async function run(command: string, args: string[]) {
-    const child = Bun.spawn([process.execPath, script, '--data-dir', dataDir, command, ...args], {
-      stdout: 'pipe',
-      stderr: 'pipe',
-      signal: AbortSignal.timeout(10_000),
-    });
-    const [code, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
-    return { code, stdout, stderr };
-  }
-
-  async function cli(command: string, value?: unknown[], expectedCode = 0) {
-    if (value) await writeFile(input, JSON.stringify(value));
-    const { code, stdout, stderr } = await run(command, value ? [input] : []);
-    expect(code, stderr).toBe(expectedCode);
-    return JSON.parse(stdout);
-  }
+  const { cli } = hostCli(dataDir, { request: input });
 
   try {
     host = await createLauncherHost({
@@ -175,10 +156,7 @@ test('an agent can look up 100 local entries, review ambiguous results and apply
     );
 
     const before = requests.length;
-    await writeFile(input, JSON.stringify([...queries, 'Too many']));
-    const oversized = await run('search-vn-batch', [input]);
-    expect(oversized.code).toBe(1);
-    expect(oversized.stderr).toContain('up to 100 visual novel queries');
+    await cli('search-vn-batch', [...queries, 'Too many'], /up to 100 visual novel queries/);
     expect(requests).toHaveLength(before);
 
     const controller = new AbortController();

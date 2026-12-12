@@ -1,5 +1,6 @@
 import type { Instance, Session } from '@rezics/launcher-contract';
 import { expect, test } from 'bun:test';
+import { hostScript, startCommand } from '../../scripts/host-fixture';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -12,7 +13,6 @@ test.skipIf(process.platform !== 'linux' || !['x64', 'arm64'].includes(process.a
     await mkdir(scratch, { recursive: true });
     const root = await mkdtemp(join(scratch, 'automation-open-source-release-'));
     const dataDir = join(root, 'profile');
-    const script = resolve(import.meta.dir, '../../scripts/host.ts');
     const command = join(root, 'rezics-launcher-host');
     const catalogUrl = 'https://catalog.example.test';
     const artifactUrl = 'https://artifacts.example.test';
@@ -114,19 +114,11 @@ while [ ! -f allow-exit ]; do sleep 0.05; done
         automation: {},
       });
 
-    async function invoke(args: string[], input?: object) {
-      const child = Bun.spawn([command, '--data-dir', dataDir, ...args], {
+    function invoke(args: string[], input?: object) {
+      return startCommand([command, '--data-dir', dataDir, ...args], {
         stdin: input ? new Blob([JSON.stringify(input)]) : 'ignore',
-        stdout: 'pipe',
-        stderr: 'pipe',
-        signal: AbortSignal.timeout(8_000),
-      });
-      const [code, stdout, stderr] = await Promise.all([
-        child.exited,
-        new Response(child.stdout).text(),
-        new Response(child.stderr).text(),
-      ]);
-      return { code, stdout, stderr };
+        timeout: 8_000,
+      }).done;
     }
 
     async function cli<T = unknown>(args: string[], input?: object): Promise<T> {
@@ -144,7 +136,7 @@ while [ ! -f allow-exit ]; do sleep 0.05; done
 
     try {
       const built = await Bun.build({
-        entrypoints: [script],
+        entrypoints: [hostScript],
         compile: { outfile: command, autoloadDotenv: false, autoloadBunfig: false },
         define: { REZICS_PACKAGED_LAUNCHER_HOST: 'true' },
       });

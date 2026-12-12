@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from 'bun:test';
+import { hostCli } from '../../scripts/host-fixture';
 import { createHash } from 'node:crypto';
 import { link, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -12,7 +13,6 @@ test('prepares, authorizes and starts a Minecraft fixture through a windowless h
   const directory = await mkdtemp(join(temp, 'automation-minecraft-'));
   const dataDir = join(directory, 'profile');
   const request = join(directory, 'request.json');
-  const script = resolve(import.meta.dir, '../../scripts/host.ts');
   const windows = process.platform === 'win32';
   const command = windows ? 'java.exe' : 'java';
   const java = join(directory, command);
@@ -100,43 +100,13 @@ test('prepares, authorizes and starts a Minecraft fixture through a windowless h
     return { versionId: version, javaMajor: 21 };
   });
 
-  async function cli(command: string, argument?: unknown, failure?: RegExp, partial = false) {
-    const input = typeof argument === 'string' ? argument : argument === undefined ? undefined : request;
-    if (input === request) await writeFile(request, JSON.stringify(argument));
-    const child = Bun.spawn(
-      [
-        process.execPath,
-        '--no-install',
-        '--no-env-file',
-        script,
-        '--data-dir',
-        dataDir,
-        command,
-        ...(input ? [input] : []),
-      ],
-      {
-        windowsHide: true,
-        stdout: 'pipe',
-        stderr: 'pipe',
-        signal: AbortSignal.timeout(8_000),
-      },
-    );
-    const [code, stdout, stderr] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
-    expect(stdout).not.toContain(privateDevice);
-    expect(stdout).not.toContain(privateAccess);
-    expect(stderr).not.toContain(privateDevice);
-    expect(stderr).not.toContain(privateAccess);
-    expect(code, stderr).toBe(failure ? 1 : partial ? 2 : 0);
-    if (failure) {
-      expect(stderr).toMatch(failure);
-      return;
-    }
-    return JSON.parse(stdout);
-  }
+  const { cli } = hostCli(dataDir, {
+    request,
+    timeout: 8_000,
+    windowsHide: true,
+    bunFlags: ['--no-install', '--no-env-file'],
+    privateValues: [privateDevice, privateAccess],
+  });
 
   async function observe(read: () => Promise<unknown>, key: string, value: string) {
     let result: unknown;
@@ -293,7 +263,7 @@ test('prepares, authorizes and starts a Minecraft fixture through a windowless h
     expect(requests).toBe(beforeOffline);
     await cli('forget-minecraft-account', local.id);
     await rm(java);
-    expect(await cli('check-minecraft-java', instanceId, undefined, true)).toMatchObject({
+    expect(await cli('check-minecraft-java', instanceId, 2)).toMatchObject({
       version,
       requiredMajor: 21,
       state: 'invalid',

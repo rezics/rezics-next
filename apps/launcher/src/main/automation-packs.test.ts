@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { hostCli } from '../../scripts/host-fixture';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -13,7 +14,6 @@ test.skipIf(process.platform === 'win32')(
     const root = await mkdtemp(join(scratch, 'automation-packs-'));
     const dataDir = join(root, 'profile');
     const json = join(root, 'pack command.json');
-    const script = resolve(import.meta.dir, '../../scripts/host.ts');
     const first = new URL('https://cdn.modrinth.com/data/fixture/versions/1/first.jar');
     const next = new URL('https://cdn.modrinth.com/data/fixture/versions/2/next.jar');
     const staged = Promise.withResolvers<void>();
@@ -49,28 +49,7 @@ test.skipIf(process.platform === 'win32')(
       return new Response(body);
     }) as typeof fetch;
 
-    async function call(command: string, argument: object | string) {
-      const input = typeof argument === 'string' ? argument : json;
-      if (input === json) await writeFile(json, JSON.stringify(argument));
-      const child = Bun.spawn([process.execPath, script, '--data-dir', dataDir, command, input], {
-        stdout: 'pipe',
-        stderr: 'pipe',
-        signal: AbortSignal.timeout(10_000),
-      });
-      const done = Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
-      return { child, done };
-    }
-
-    async function cli(command: string, input: object | string, failure?: RegExp) {
-      const { done } = await call(command, input);
-      const [code, stdout, stderr] = await done;
-      expect(code, stderr).toBe(failure ? 1 : 0);
-      if (failure) {
-        expect(stderr).toMatch(failure);
-        return;
-      }
-      return JSON.parse(stdout);
-    }
+    const { cli, startCli } = hostCli(dataDir, { request: json });
 
     async function archive(name: string, artifact: URL) {
       const body = bytes.get(artifact.href)!;
@@ -154,7 +133,7 @@ test.skipIf(process.platform === 'win32')(
         downloadBytes: Buffer.byteLength(bytes.get(next.href)!),
       });
       block = true;
-      const attempt = await call('install-minecraft-pack', replace);
+      const attempt = await startCli('install-minecraft-pack', replace);
       await Promise.race([
         staged.promise,
         attempt.done.then(() => {
@@ -162,9 +141,9 @@ test.skipIf(process.platform === 'win32')(
         }),
       ]);
       attempt.child.kill('SIGINT');
-      const [code, , error] = await attempt.done;
+      const { code, stderr } = await attempt.done;
       expect(code).toBe(1);
-      expect(error).toContain('The Launcher command was interrupted.');
+      expect(stderr).toContain('The Launcher command was interrupted.');
       await Promise.race([cancelled.promise, waitForAbort()]);
       expect((await cli('minecraft-pack', instanceId)).versionId).toBe('Original');
       expect(changes).toEqual([]);

@@ -1,24 +1,12 @@
 import { bundledPluginManifests } from '@rezics/launcher-contract';
 import { expect, test } from 'bun:test';
+import { hostCli, hostScript, startCommand } from '../../scripts/host-fixture';
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { createLauncherHost } from './host';
 
-const script = resolve(import.meta.dir, '../../scripts/host.ts');
-
-async function run(args: string[], stdin?: Buffer) {
-  const child = Bun.spawn([process.execPath, script, ...args], {
-    stdin: stdin ?? 'ignore',
-    stdout: 'pipe',
-    stderr: 'pipe',
-    signal: AbortSignal.timeout(10_000),
-  });
-  const [code, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  return { code, stdout, stderr };
+function run(args: string[], stdin?: Buffer) {
+  return startCommand([process.execPath, hostScript, ...args], { stdin: stdin ?? 'ignore' }).done;
 }
 
 test('the executable advertises its declared plugin commands and argument forms without a profile', async () => {
@@ -82,18 +70,7 @@ test.skipIf(process.platform === 'win32')(
     const subjectId = '018943aa-abcd-4abc-9abc-0123456789ab';
     const executable = join(root, 'fixture.sh');
 
-    async function cli(command: string, argument?: string | object, failure?: RegExp) {
-      const input = typeof argument === 'object' ? file : argument;
-      if (typeof argument === 'object') await writeFile(file, JSON.stringify(argument));
-      const { code, stdout, stderr } = await run(['--data-dir', dataDir, command, ...(input ? [input] : [])]);
-      expect(code, stderr).toBe(failure ? 1 : 0);
-      if (failure) {
-        expect(stderr).toMatch(failure);
-        expect(stdout).toBe('');
-        return;
-      }
-      return JSON.parse(stdout);
-    }
+    const { cli } = hostCli(dataDir, { request: file });
 
     async function exported(path: string) {
       expect(await cli('export-footprints', { file: path })).toEqual({ file: path });
