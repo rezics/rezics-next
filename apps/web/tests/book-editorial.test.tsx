@@ -48,6 +48,24 @@ test('the Zone form exposes only the exact references and localized notes for ea
   const guide = fields('guide', [first]);
   expect(guide).toContain('editorial-a-catalogueId');
   expect(guide).toContain('editorial-a-chapterId');
+
+  const pair = { catalogueId: first.workId, chapterId: second.workId };
+  const partial = fields('guide', [{ ...first, catalogueId: pair.catalogueId }, { ...second, chapterId: pair.chapterId }]);
+  expect(partial).toContain('選んだ章 (1/4)');
+  expect(partial).toContain('古典 (1/3)');
+  expect(partial).toContain('editorial-a-chapterId-pair');
+  expect(partial).toContain('editorial-b-catalogueId-pair');
+
+  const classics = Array.from({ length: 3 }, (_, i) => ({ ...first, id: 'classic-' + i }));
+  const chapters = Array.from({ length: 4 }, (_, i) => ({ ...second, ...pair, id: 'chapter-' + i }));
+  expect(fields('guide', classics)).toContain('古典の上限');
+  expect(fields('guide', chapters)).toContain('章の上限');
+  expect(fields('guide', [...chapters, ...classics])).toContain('選んだ章 (4/4)');
+  const excess = fields('guide', [...chapters, ...classics, first, { ...second, ...pair }]);
+  expect(excess).toContain('古典が多すぎます');
+  expect(excess).toContain('章が多すぎます');
+  expect(excess).toContain('editorial-b-chapterId');
+  expect(excess).toContain('First.');
 });
 
 test('the private daily plan orders draft notes by UTC day without changing entry order or linking to a reader', () => {
