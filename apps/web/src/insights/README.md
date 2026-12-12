@@ -1,5 +1,8 @@
 # Operational insights
 
+The admitted page shares the phone section menu and desktop rail with its workspace. The direct return
+link stays available beside the page title. When the visit loses access, remove its menu and private actions.
+
 A reviewer can see which discussion reports need a decision. An author can check when a particular Book was
 released or withdrawn and inspect that exact publication. These are private workspaces under the
 [Realm and Studio placement decision](../../../../ref/web/rezics-structure.md#data-that-changes-a-decision).
