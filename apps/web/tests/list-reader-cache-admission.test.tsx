@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, Component, createElement, StrictMode, type ReactNode } from 'react';
@@ -30,35 +31,18 @@ test('Mounted lists retire old admissions across ABA, error and removal while fr
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://rezics.test/en/library' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
+  const restoreDomGlobals = installLayoutGlobals(window, {
     location: window.location,
-    HTMLElement: window.HTMLElement,
     HTMLButtonElement: window.HTMLButtonElement,
     HTMLAnchorElement: window.HTMLAnchorElement,
     HTMLInputElement: window.HTMLInputElement,
-    Element: window.Element,
-    Node: window.Node,
     NodeFilter: window.NodeFilter,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
     ShadowRoot: window.ShadowRoot,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
     Event: window.Event,
     KeyboardEvent: window.KeyboardEvent,
     MouseEvent: window.MouseEvent,
     PointerEvent: window.PointerEvent,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  });
 
   const sessionIds = new Map([
     ['reader-a', 'a'.repeat(43)],
@@ -761,10 +745,7 @@ test('Mounted lists retire old admissions across ABA, error and removal while fr
     client.clear();
     host.remove();
     mock.restore();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     await window.happyDOM.close();
   }
 });

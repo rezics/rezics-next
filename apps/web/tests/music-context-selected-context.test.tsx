@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './select-interaction';
 import { m } from '../src/paraglide/messages.js';
 import { afterAll, expect, mock, test } from 'bun:test';
@@ -168,27 +169,10 @@ const [
 ]);
 
 const window = new Window({ url: `https://site.test/en/subjects/${anchor}/harbor-stage/music-context`, width: 390 });
-const globals = {
-  window,
-  document: window.document,
-  navigator: window.navigator,
-  HTMLElement: window.HTMLElement,
-  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  requestAnimationFrame: window.requestAnimationFrame.bind(window),
-  DocumentFragment: window.DocumentFragment,
-  Document: window.Document,
+const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLSelectElement: window.HTMLSelectElement,
-  Element: window.Element,
-  Node: window.Node,
-  MutationObserver: window.MutationObserver,
-  ResizeObserver: window.ResizeObserver,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  IS_REACT_ACT_ENVIRONMENT: true,
-};
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+});
 const { createRoot } = await import('react-dom/client');
 
 async function flush() {
@@ -208,10 +192,7 @@ async function until(predicate: () => boolean, detail?: () => string) {
 afterAll(async () => {
   mock.restore();
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 
 test('selected Context stays bound through the Subject entry, route, session, action and native reading', async () => {

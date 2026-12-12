@@ -1,3 +1,4 @@
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act, StrictMode, type ComponentProps } from 'react';
@@ -42,28 +43,7 @@ const review: OpenSourceReleaseReview = {
 
 test('reviews a cold activation, preserves warm state and reopens the confirmed receipt', async () => {
   const window = new Window();
-  const domGlobals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    Element: window.Element,
-    HTMLElement: window.HTMLElement,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(
-    Object.keys(domGlobals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  for (const [key, value] of Object.entries(domGlobals)) {
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  }
+  const restoreDomGlobals = installLayoutGlobals(window);
   const host = window.document.createElement('div');
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
@@ -172,9 +152,6 @@ test('reviews a cold activation, preserves warm state and reopens the confirmed 
   } finally {
     await act(async () => root.unmount());
     await window.happyDOM.abort();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

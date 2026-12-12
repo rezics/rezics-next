@@ -1,3 +1,4 @@
+import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
@@ -12,22 +13,11 @@ import type {
 
 test('the mounted Check-in keeps attendance independent and rechecks exact Realm selection for the current viewer', async () => {
   const window = new Window({ url: 'https://site.test/en/check-in' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
+  const restoreDomGlobals = installReactGlobals(window, {
     HTMLButtonElement: window.HTMLButtonElement,
-    Element: window.Element,
-    Node: window.Node,
     MutationObserver: window.MutationObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals)) {
-    Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
-  }
+  });
 
   const account = 'check-in-recipient';
   const otherAccount = 'another-recipient';
@@ -313,10 +303,7 @@ test('the mounted Check-in keeps attendance independent and rechecks exact Realm
       await tick();
     });
     await window.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     mock.module('../src/features/check-in/server', () => server);
     mock.module('../src/kernel/query', () => query);
     mock.restore();
