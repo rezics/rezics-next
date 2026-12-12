@@ -12068,6 +12068,8 @@
   "rw_zones_intro": "瀏覽公開區域，或直接開啟感興趣的章節。",
   "rw_zones_language": "主要語言",
   "rw_zones_preview": "預覽",
+  "rwcriteria_active_questions": "使用中的問題",
+  "rwcriteria_back_to_definition": "返回問題定義",
   "saved_filter_review_accepted_label": "接受時的標籤：",
   "saved_filter_review_accepted_release": "接受時的版本",
   "saved_filter_review_accepted_unavailable": "接受時的欄位詳細資料無法取得。已儲存的值仍會顯示。",
