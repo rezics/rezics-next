@@ -140,7 +140,7 @@ const status = (order: OrderPageData, settlement = order.settlement) => ({
 async function mount(render: () => ReactNode, token: string | null = 'csrf-A', enroll = true) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   client.setQueryData(['session'], viewer('A', token));
-  client.setQueryData(['exposure', 'anonymous'], ['purchases']);
+  client.setQueryData(['exposure', 'anonymous'], { state: 'ready', admitted: ['purchases'] });
   // Prepare exactly the installed lifetime/key; there is deliberately no legacy viewer entry.
   const lifetime = scoped.viewerExposureLifetime(client);
   const release = enroll ? lifetime.subscribe(() => {}) : () => {};

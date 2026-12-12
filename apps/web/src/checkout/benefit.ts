@@ -3,11 +3,17 @@ import * as v from 'valibot';
 import { readPageAuthors } from '../identity/read';
 import { locales, localizeHref } from '../paraglide/runtime.js';
 import { UUID } from './price';
+import { isMoneyUnit } from './money-schema';
 
 type NativeOffer = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['offers']>['get']>>['data']>['offer'];
 export type ContentEditionTerms = NonNullable<NativeOffer['contentEdition']>;
 type ContentPostTerms = NonNullable<NativeOffer['contentPost']>;
 export type CapturedBenefit = { kind: 'mapped'; terms: ContentEditionTerms } | { kind: 'unknown' | 'unavailable' };
+
+/** Discovery and checkout must agree about which captured terms a buyer can accept. */
+export function hasPurchaseTerms(moneyUnit: unknown, taxBehavior: unknown, benefit: CapturedBenefit | undefined) {
+  return isMoneyUnit(moneyUnit) && taxBehavior === 'exclusive' && benefit?.kind === 'mapped';
+}
 
 const id = v.pipe(v.string(), v.regex(UUID));
 const boundedText = v.pipe(v.string(), v.minLength(1), v.maxLength(256));

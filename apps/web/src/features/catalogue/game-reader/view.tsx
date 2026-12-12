@@ -553,27 +553,27 @@ function GameWindow({
       </details>
     </div>
   ) : null;
+  const header = lead ? (
+    <GameLeadMediaContext value={page?.admitted ? media : null}>
+      <GameLeadContext
+        value={
+          page?.admitted ? (
+            <GameLeadFactRows
+              page={page}
+              locale={locale}
+              spoiler={spoiler}
+              link={Link}
+              destinations={destinations}
+            />
+          ) : null
+        }
+      >
+        {lead}
+      </GameLeadContext>
+    </GameLeadMediaContext>
+  ) : null;
   return (
     <div className="min-w-0 space-y-6" aria-busy={busy}>
-      {lead ? (
-        <GameLeadMediaContext value={page?.admitted ? media : null}>
-          <GameLeadContext
-            value={
-              page?.admitted ? (
-                <GameLeadFactRows
-                  page={page}
-                  locale={locale}
-                  spoiler={spoiler}
-                  link={Link}
-                  destinations={destinations}
-                />
-              ) : null
-            }
-          >
-            {lead}
-          </GameLeadContext>
-        </GameLeadMediaContext>
-      ) : null}
       {page?.admitted &&
       page.destinationFields?.length &&
       !page.public.account &&
@@ -581,13 +581,16 @@ function GameWindow({
       page.public.subject.context === context &&
       page.public.subject.type === type ? (
         <GameExternalLinks
-          key={window.revision}
           subject={page.public.subject}
           fields={page.destinationFields}
           locale={locale}
           current={current}
-        />
-      ) : null}
+        >
+          {header}
+        </GameExternalLinks>
+      ) : (
+        header
+      )}
       <div
         className={cn(
           'min-w-0 space-y-6',

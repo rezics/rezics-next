@@ -6,6 +6,7 @@ import { createKernelClient } from '@rezics/client';
 import { subjectOfferFixture, subjectOffersStoryPage } from '../src/kernel/fake/subject-offers';
 import { mappedEntitlement } from '../src/kernel/fake/entitlements';
 import paid from '../src/kernel/recorded/order-paid.json';
+import { renderedDocument } from './support/rendered-document';
 import { locales, setLocale } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
 import type { SubjectOffersApi, SubjectOffersInput } from '../src/checkout/subject-offers';
@@ -56,7 +57,9 @@ test('Subject benefit entry into the actual offer/checkout/owned benefit journey
   const discovered = await loadSubjectOffers(api, currentRequest(), {}, input);
   expect(discovery).toEqual([{ subjectId, locale: 'en', query: { limit: 10 }, authorization: actor }]);
   const entry = renderToString(createElement(SubjectOffersView, { page: discovered, locale: 'en' }));
-  expect(entry).toContain(`href="/en/offers/${subjectOfferFixture.id}"`);
+  const buy = renderedDocument(entry).querySelector('[data-slot="subject-buy"]');
+  expect(buy?.querySelector('a')?.getAttribute('href')).toBe(`/en/offers/${subjectOfferFixture.id}`);
+  expect(buy?.querySelector('button')?.getAttribute('aria-label')).toBe(m.subject_purchase_channels());
   expect(entry).toMatch(/USD\s+12\.99/);
   expect(entry).toContain(m.commerce_before_tax());
   expect(entry).not.toContain('/editions/');
@@ -319,5 +322,24 @@ test('the composed purchase slot renders localized loading before the private ow
     expect(ssr).not.toContain('session-a');
     expect(client.getQueryCache().findAll({ queryKey: ['subject-offers'] })).toHaveLength(0);
     client.clear();
+  }
+});
+
+test('unusable discovery never makes an external-only primary button navigate', () => {
+  const channels = [{ platform: 'Bookshop', url: 'https://shop.example/42' }];
+  for (const state of ['preparing', 'partial-preparing', 'denied', 'unavailable', 'empty', 'mapped-price-unknown', 'unknown-mapping', 'ready'] as const) {
+    const view = (withChannels: boolean) =>
+      renderedDocument(
+        renderToString(createElement(SubjectOffersView, {
+          page: subjectOffersStoryPage(state),
+          canBuy: state !== 'ready',
+          locale: 'en',
+          channels: withChannels ? channels : [],
+        })),
+      ).querySelector('[data-slot="subject-buy"]');
+    expect(view(false)).toBeNull();
+    const buy = view(true);
+    expect(buy?.querySelectorAll('button')).toHaveLength(2);
+    expect(buy?.querySelector('a, form')).toBeNull();
   }
 });

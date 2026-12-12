@@ -130,7 +130,7 @@ async function mountPage() {
     await act(async () => {
       client.setQueryData(['session'], viewer);
       exposure.admit(admitted);
-      client.setQueryData(['exposure', 'anonymous'], admitted ? ['purchases'] : []);
+      exposure.admit(admitted, 'anonymous');
       root.render(
         <StrictMode>
           <QueryClientProvider client={client}>

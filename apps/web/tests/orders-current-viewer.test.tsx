@@ -367,7 +367,7 @@ test('The actual Orders history route retires replaced-buyer history and rejects
           client.setQueryData(['session'], session);
         }
         admit(admitted);
-        client.setQueryData(['exposure', 'anonymous'], []);
+        client.setQueryData(['exposure', 'anonymous'], { state: 'ready', admitted: [] });
         root!.render(tree());
       }),
     );

@@ -55,6 +55,7 @@ async function readOnce(id: string, locale: string): Promise<OfferPageData> {
   // Fail closed while the derived client/recordings await the wire-contract update.
   if (
     !offer ||
+    offer.id !== id ||
     !('revision' in offer) ||
     typeof offer.revision !== 'number' ||
     !Number.isSafeInteger(offer.revision) ||

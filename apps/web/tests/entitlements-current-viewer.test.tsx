@@ -401,7 +401,7 @@ test('actual list and detail retire viewer/admission/address lifetimes during re
           client.setQueryData(['session'], viewer);
         }
         admit(admitted);
-        client.setQueryData(['exposure', 'anonymous'], []);
+        client.setQueryData(['exposure', 'anonymous'], { state: 'ready', admitted: [] });
         if (root) root.render(tree());
       });
     });

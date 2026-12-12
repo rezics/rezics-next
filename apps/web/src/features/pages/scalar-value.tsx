@@ -91,8 +91,8 @@ export function inlineValue(
     const name = languageName(content, options.locale);
     return name === undefined ? null : <span>{name}</span>;
   }
-  // Game URLs stay inspectable in drafts and evidence. Only the current holder can offer navigation.
-  if (isGameDestinationProperty(property.id))
+  // Store and game URLs remain evidence in drafts. Only a current listing can offer navigation.
+  if (isGameDestinationProperty(property.id) || property.id === 'rezics:purchaseUrl')
     return (
       <bdi dir="ltr" className="break-all">
         {content}

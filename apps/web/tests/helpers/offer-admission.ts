@@ -10,7 +10,7 @@ export function offerAdmission(client: QueryClient) {
   }
   function admit(allowed: boolean, audience = 'viewer') {
     const admitted = allowed ? ['purchases'] : [];
-    if (audience === 'anonymous') return client.setQueryData(['exposure', 'anonymous'], admitted);
+    if (audience === 'anonymous') return client.setQueryData(['exposure', 'anonymous'], { state: 'ready', admitted });
     const current = lifetime.getSnapshot();
     if (current.state === 'signed-in')
       client.setQueryData(viewerKey(), { subject: current.observation.subject, admitted });

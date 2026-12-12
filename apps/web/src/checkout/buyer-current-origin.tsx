@@ -1,7 +1,7 @@
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { createContext, useContext, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { operationIsAdmitted, useOperationAdmission } from '../kernel/exposure';
+import { operationIsAdmitted, useOperationAdmission, type ExposureResult } from '../kernel/exposure';
 import { viewerExposureLifetime, viewerExposureQuery, type ViewerExposure } from '../kernel/viewer-exposure';
 import { AnonymousSessionContext, sessionQuery, useSession } from '../session/query';
 import { normalizeSessionObservation } from '../session/browser-state';
@@ -29,12 +29,15 @@ function observe(client: QueryClient, operation: Operation, anonymous: boolean):
   const csrfToken =
     state === 'signed-in' && typeof data?.csrfToken === 'string' && data.csrfToken ? data.csrfToken : null;
   if (state === 'signed-out') {
-    const exposure = client.getQueryState<readonly string[]>(['exposure', 'anonymous']);
+    const exposure = client.getQueryState<ExposureResult>(['exposure', 'anonymous']);
     return {
       state,
       subject: null,
       csrfToken: null,
-      admitted: exposure?.status === 'success' && operationIsAdmitted(operation, exposure.data),
+      admitted:
+        exposure?.status === 'success' &&
+        exposure.data?.state === 'ready' &&
+        operationIsAdmitted(operation, exposure.data.admitted),
     };
   }
   const lifetime = viewerExposureLifetime(client).getSnapshot();

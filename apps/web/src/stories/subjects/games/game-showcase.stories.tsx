@@ -12,6 +12,7 @@ import {
   gameRelated,
   gameReleases,
   gameSummary,
+  gameSource,
 } from '../../../kernel/fixtures/game-showcase';
 import {
   gameReviewTitles,
@@ -310,6 +311,31 @@ export const DownloadRelease: Story = {
     await expect(link.closest('[data-slot="game-external-links"]')).toHaveTextContent('1.0');
   },
 };
+export const StoreRelease: Story = {
+  name: 'Buy from the exact game release',
+  args: { entry: 'visitor' },
+  play: async ({ canvasElement }) => {
+    const release = gameReleases[1]!.id;
+    const address = subjectHref({ id: release, label: gameSummary(release, getLocale()).label.value }, getLocale());
+    const card = await waitFor(() => {
+      const link = canvasElement.querySelector<HTMLAnchorElement>(`[data-slot="game-edition-preview"] a[href="${address.href}"]`);
+      if (!link) throw new Error('Waiting for the card release');
+      return link;
+    }, { timeout: 15_000 });
+    await userEvent.click(card);
+    const buy = await within(canvasElement).findByRole('button', { name: m.offer_buy() }, { timeout: 15_000 });
+    await expect(canvasElement.querySelector('a[href^="https://store.north-quay.example/"]')).toBeNull();
+    await userEvent.click(buy);
+    const chooser = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    const store = chooser.getByRole('link', { name: /store\.north-quay\.example/ });
+    await expect(store).toHaveTextContent(m.game_reader_external_store());
+    await expect(store).toHaveAttribute('target', '_blank');
+    await expect(store).toHaveAttribute('href', 'https://store.north-quay.example/harbour/card');
+    const source = chooser.getAllByRole('link').find((item) => item.getAttribute('href') === gameSource);
+    await expect(source).toHaveTextContent(m.subject_source());
+  },
+};
+
 export const ExactReleaseReturn: Story = {
   args: { entry: 'release' },
   parameters: {

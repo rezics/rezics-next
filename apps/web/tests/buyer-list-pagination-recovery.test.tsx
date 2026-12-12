@@ -160,7 +160,7 @@ test('Current list recovery follows exact private address and retires without an
   const lifetime = viewerExposureLifetime(client);
   const viewer = (subject: string, csrfToken = `csrf-${subject}`) => ({ state: 'signed-in', subject, csrfToken });
   client.setQueryData(['session'], viewer('A'));
-  client.setQueryData(['exposure', 'anonymous'], []);
+  client.setQueryData(['exposure', 'anonymous'], { state: 'ready', admitted: [] });
   const release = lifetime.subscribe(() => {});
   const admit = (admitted = ['purchases']) => {
     const snapshot = lifetime.getSnapshot();
