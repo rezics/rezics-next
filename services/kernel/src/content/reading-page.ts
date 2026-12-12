@@ -11,7 +11,7 @@ import type { Static } from 'typebox';
 import { MAX_DOCUMENT_BYTES } from './document.ts';
 import { readAuthorErasureAdmission, type AuthorErasureAdmission } from './author-erasure-admission.ts';
 import { BoardSlowAdmissionUnavailableError, readBoardSlowMode } from './board-slow.ts';
-import { readThreadWatchState } from './watch.ts';
+import { readSubjectThreadWatchStates, readThreadWatchState } from './watch.ts';
 import {
   ContentNotFoundError,
   withThreadReadAdmission,
@@ -1092,22 +1092,79 @@ export async function createContentReadingCardBatch(
     reactionsAsOf = null;
   }
 
-  const initialWatch = new Map<string, ReadingWatchState>();
-  if (actor.kind === 'anonymous') {
-    for (const group of groups.values())
-      if (group.state === 'current') initialWatch.set(group.threadId, { state: 'sign_in_required' });
-  } else {
+  const observeWatches = async (previous?: ReadonlyMap<string, ReadingWatchState>, anchors?: AnchoredPosition[]) => {
+    const result = new Map<string, ReadingWatchState>();
+    const pending: SelectedThreadSource[] = [];
     for (const group of groups.values()) {
       if (group.state !== 'current') continue;
+      const before = previous?.get(group.threadId);
+      if (actor.kind === 'anonymous') result.set(group.threadId, { state: 'sign_in_required' });
+      else if (before && before.state !== 'current') result.set(group.threadId, before);
+      else pending.push(group);
+    }
+    const first = pending[0];
+    if (!first) return result;
+    const unavailable = { state: 'unavailable' as const, retryable: true as const };
+    const record = (id: string, observed: Awaited<ReturnType<typeof readThreadWatchState>>) => {
+      anchors?.push(observed.anchor);
+      const before = previous?.get(id);
+      result.set(
+        id,
+        before?.state === 'current' && before.watching !== observed.watching
+          ? unavailable
+          : { state: 'current', watching: observed.watching },
+      );
+    };
+    // Only the mounted, single-Subject interval supplies this exact scope.
+    // Community unions, parent Post cards and direct watches retain point reads.
+    if (
+      options.observeThreads &&
+      pending.length > 1 &&
+      first.subjectId &&
+      references.every(
+        (reference) =>
+          reference.type === 'content.thread' &&
+          reference.subjectId === first.subjectId &&
+          reference.placeId === first.placeId,
+      )
+    ) {
+      let current: Awaited<ReturnType<typeof readSubjectThreadWatchStates>>;
       try {
-        const observed = await readThreadWatchState(dependencies, actor, group.threadId, deadline);
-        initialWatch.set(group.threadId, { state: 'current', watching: observed.watching });
+        current = await readSubjectThreadWatchStates(
+          dependencies,
+          actor,
+          first.subjectId,
+          first.placeId,
+          pending.map(({ threadId }) => threadId),
+          deadline,
+        );
       } catch (error) {
         if (!(error instanceof ContentNotFoundError) && !selectedCardUnavailable(error)) throw error;
-        initialWatch.set(group.threadId, { state: 'unavailable', retryable: true });
+        for (const { threadId } of pending) result.set(threadId, unavailable);
+        return result;
+      }
+      for (const group of pending) {
+        const observed = current.get(group.threadId);
+        if (!observed) {
+          group.state = 'withheld';
+          continue;
+        }
+        if (threadWitness(observed.thread) !== group.witness) throw sourceChanged();
+        record(group.threadId, observed);
+      }
+      return result;
+    }
+    for (const { threadId } of pending) {
+      try {
+        record(threadId, await readThreadWatchState(dependencies, actor, threadId, deadline));
+      } catch (error) {
+        if (!(error instanceof ContentNotFoundError) && !selectedCardUnavailable(error)) throw error;
+        result.set(threadId, unavailable);
       }
     }
-  }
+    return result;
+  };
+  const initialWatch = await observeWatches();
 
   let actionState: 'current' | 'unavailable' = catalogueReady ? 'current' : 'unavailable';
   let actionResults: Awaited<ReturnType<typeof readViewerActions>>['resources'] = [];
@@ -1179,33 +1236,7 @@ export async function createContentReadingCardBatch(
           finalAnchors.push(current.anchor);
         }
 
-        const finalWatch = new Map<string, ReadingWatchState>();
-        for (const group of groups.values()) {
-          if (group.state !== 'current') continue;
-          const before = initialWatch.get(group.threadId);
-          if (!before) continue;
-          if (actor.kind === 'anonymous') {
-            finalWatch.set(group.threadId, before);
-            continue;
-          }
-          if (before.state !== 'current') {
-            finalWatch.set(group.threadId, before);
-            continue;
-          }
-          try {
-            const current = await readThreadWatchState(dependencies, actor, group.threadId, deadline);
-            finalAnchors.push(current.anchor);
-            finalWatch.set(
-              group.threadId,
-              current.watching === before.watching
-                ? { state: 'current', watching: current.watching }
-                : { state: 'unavailable', retryable: true },
-            );
-          } catch (error) {
-            if (!(error instanceof ContentNotFoundError) && !selectedCardUnavailable(error)) throw error;
-            finalWatch.set(group.threadId, { state: 'unavailable', retryable: true });
-          }
-        }
+        const finalWatch = await observeWatches(initialWatch, finalAnchors);
 
         const resourceCurrent = (source: ReadingCardActionSource) => {
           const group = groups.get(source.threadId);

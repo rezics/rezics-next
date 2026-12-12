@@ -217,8 +217,8 @@ charges those windows, current Source and Access work, and the closing proof. Ex
   known-zero/lower-bound/withheld, sparse, guest/private, dependency-failure and exact retry branches. Output length
   alone cannot bound authority/history work.
 - **Growth check:** independently grow unrelated threads and posts, selected contribution history, account
-  authority history, source repair backlog and other follow records at 256/1024/4096 while T, H, page limits
-  and admitted bytes stay fixed.
+  authority history, source repair backlog, signed-in watch history and other follow records at 256/1024/4096.
+  Keep T, H, page limits and admitted bytes fixed.
   Measure the complete consumer operation, including strict indexed plans, actual examined rows/blocks, SQL/control
   work, retained/materialized/serialized UTF-8 bytes and all owner phases. Keep producer repair measurements with
   its original owner. This journey measures how page consumers call it.
@@ -226,11 +226,14 @@ charges those windows, current Source and Access work, and the closing proof. Ex
   about a Character. It measures Home's seven Following slots, a full twenty-item Following page and twenty
   Subject discussions. It holds 1,024 completed policy frontiers on an adjacent route while growing pending
   frontiers on the selected policy route. The setup consumes native source events outside the measured reads.
-  The database pass charges each plan and retains the index evidence for activity, support and Subject queries.
+  The database pass charges each plan and retains the index evidence for activity, support, watch and Subject queries.
   An equivalent second pass counts application JSON operations and bytes without the database diagnostic notices.
-  The two passes must return the same keys and payload sizes. A first visit to each page is also charged
-  before scaling. Each scale keeps another reader's 4,096 follow records and 4,096 expired role assignments
-  on a neighboring resource fixed. The page must retain identical application statements, control counts,
+  The two passes must return the same keys and payload sizes. The fixture also charges the first visit to
+  each page and six visits at a fixed population before scaling. Commands use native database time.
+  The setup verifies that the selected resources have no future-dated grants and each fixed visit checks
+  the same indexed role-grant work. Across all scales, 4,096 other readers
+  watch the same selected discussion. Another reader's 4,096 follow records and a neighboring resource's
+  4,096 expired role assignments also stay fixed. The page must retain identical application statements, control counts,
   selected query byte sizes, selected relation rows and complete application payload sizes. Total examined
   rows and blocks may rise by at most 24 and 36 respectively. All protocol bytes, including live timestamps,
   statement preparation and schema refresh, remain subject to native constant-byte and catalogue checks.

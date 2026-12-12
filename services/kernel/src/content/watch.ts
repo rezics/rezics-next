@@ -6,7 +6,9 @@ import { ProblemError } from '../http/problem-error.ts';
 import { newId, routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { withConnection } from '../database/pool.ts';
-import { readThread, ContentNotFoundError } from './reads.ts';
+import { readSubjectThreads, readThread, ContentNotFoundError, type ThreadView } from './reads.ts';
+import { withReadConnection } from './read-connection.ts';
+import selectedWatches from './watch-selected.sql';
 import { withWritableNoticeRoute } from './notices.ts';
 
 type Dependencies = Readonly<{ pool: Pool; access: Access; tokens: KeyRing; clock: () => Date }>;
@@ -44,6 +46,48 @@ export async function readThreadWatchState(
     ),
   );
   return { watching: result.rowCount === 1, anchor: thread.anchor };
+}
+
+/** Reopen the bounded Subject interval before seeking only this actor's watch
+ * edges. A missing disclosure is distinct from an authorized unwatched thread. */
+export async function readSubjectThreadWatchStates(
+  dependencies: Dependencies,
+  actor: Actor,
+  subjectId: string,
+  placeId: string,
+  threadIds: readonly string[],
+  deadline: number,
+) {
+  if (actor.kind !== 'account') throw new ProblemError('forbidden');
+  if (threadIds.length < 1 || threadIds.length > 20 || new Set(threadIds).size !== threadIds.length)
+    throw new RangeError('Subject watch observations require 1 to 20 distinct threads');
+  const route = routeOf(actor.accountId);
+  if (route === null) throw new ProblemError('not_found');
+  const ids = [...threadIds];
+  const current = await readSubjectThreads(dependencies, ids, subjectId, placeId, { actor, deadline });
+  if (current.length !== ids.length) throw new ProblemError('dependency_unavailable');
+  const disclosed = new Map<string, { thread: ThreadView; anchor: ThreadAnchor; watching: boolean }>();
+  for (const [index, { value, anchor }] of current.entries()) {
+    if (!value || value.firstPost.availability === 'withheld') continue;
+    if (value.id !== ids[index] || value.placeId !== placeId || !value.subjectIds.includes(subjectId))
+      throw new ProblemError('dependency_unavailable');
+    disclosed.set(value.id, { thread: value, anchor, watching: false });
+  }
+  if (!disclosed.size) return disclosed;
+  const params = { route, thread_ids: [...disclosed.keys()], watcher_account_id: actor.accountId };
+  const result = await withReadConnection(dependencies.pool, deadline, ({ client }) =>
+    client.query<(typeof selectedWatches)['~reylo']['element']>(
+      selectedWatches.sql,
+      selectedWatches.params.map((name) => params[name as keyof typeof params]),
+    ),
+  );
+  for (const row of result.rows) {
+    if (!row.thread_id) throw new ProblemError('dependency_unavailable');
+    const entry = disclosed.get(row.thread_id);
+    if (!entry || entry.watching) throw new ProblemError('dependency_unavailable');
+    entry.watching = true;
+  }
+  return disclosed;
 }
 
 /** Watching requires current thread access; the personal edge is unique and PUT is naturally idempotent. */

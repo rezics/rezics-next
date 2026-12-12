@@ -9,6 +9,8 @@ import {
 } from '../../src/content/conversation-activity.ts';
 import type { Envelope } from '../../src/events/log.ts';
 import { deliverThread } from './support/feed-delivery.ts';
+import { exerciseSubjectWatches } from './support/subject-watch-page.ts';
+import watches from '../../src/content/watch-selected.sql';
 import { validateContentDocument } from '../../src/content/document.ts';
 import { threadTarget } from '../../src/content/commands.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -30,7 +32,14 @@ const pageSize = 20;
 const homeWidth = 7;
 const staleContinuationRows = 65;
 const adjacentRows = 4096;
-const axes = ['unrelated-content', 'selected-history', 'account-authority', 'repair-backlog', 'other-follows'] as const;
+const axes = [
+  'unrelated-content',
+  'selected-history',
+  'account-authority',
+  'repair-backlog',
+  'other-follows',
+  'watch-history',
+] as const;
 type Axis = (typeof axes)[number];
 type Population = {
   subjectIds: string[];
@@ -87,6 +96,16 @@ let selectedThreadIds: string[] = [];
 let representedHomePartitions: number[] = [];
 let activityAt = '';
 let staleThreadIds: string[] = [];
+let project: (envelopes: readonly Envelope[]) => Promise<void>;
+
+// Reads outside a command can use PostgreSQL time. Creating grants at future
+// instants would change the active authority population during the measurement.
+async function commandTime() {
+  const { rows } = await database.admin.query<{ at: string }>(
+    "SELECT date_trunc('milliseconds', clock_timestamp())::text AS at",
+  );
+  return new Date(rows[0]!.at).toISOString();
+}
 
 beforeAll(async () => {
   base = await createReactionRelayBase();
@@ -96,7 +115,7 @@ beforeAll(async () => {
   const authenticate = base.system.access.authenticate;
   base.system.access.authenticate = (token, context) => authenticate(token, { ...context, pool: database.pool });
   world = new RankingWorld(base, database.pool);
-  await world.time(world.start);
+  await world.time(await commandTime());
   boardId = base.mainTarget.boardId;
   realmId = base.mainTarget.realmId;
   contentRoute = routeOf(boardId)!;
@@ -117,17 +136,16 @@ beforeAll(async () => {
   // Deliver the committed openings to one inbox and project only the two native
   // consumers read here. No unrelated runner traffic overlaps a capture.
   const effects = [createConversationActivityEffect(database.pool), createSubjectThreadEffect(database.pool)];
-  const project = async (envelopes: readonly Envelope[]) => {
+  project = async (envelopes) => {
     for (const { events } of envelopes)
       for (const event of events)
         for (const effect of effects) if (effect.types.includes(event.type)) await effect.run(event);
   };
 
-  const start = Date.parse(world.start);
   for (let ordinal = 0; ordinal < keys.length; ordinal++) {
     const key = keys[ordinal]!;
     const target = targets[ordinal]!;
-    await world.time(new Date(start + ordinal * 1000).toISOString());
+    await world.time(await commandTime());
     const created = await world.capture(partitionOf(target.route), () =>
       world.command(
         'POST',
@@ -164,12 +182,24 @@ beforeAll(async () => {
   );
 
   const startThread = selected.at(-1)!;
+  await world.command('PUT', `/v1/threads/${startThread.id}/watch`, undefined, base.author, 204);
   sourceRoute = routeOf(startThread.id)!;
-  const firstReply = await world.reply(startThread, world.base.author, new Date(start + 41_000).toISOString());
+  const firstReply = await world.reply(startThread, world.base.author, await commandTime());
   await project(firstReply.envelopes);
-  const secondReply = await world.reply(startThread, world.base.author, new Date(start + 42_000).toISOString());
+  const secondReply = await world.reply(startThread, world.base.author, await commandTime());
   await project(secondReply.envelopes);
   activityAt = secondReply.value.post.createdAt;
+  const authority = await database.admin.query<{ roles: number; future: number }>(
+    `SELECT count(*)::int AS roles,
+      count(*) FILTER (WHERE lower(valid) > statement_timestamp())::int AS future
+     FROM access.resource_role_grant WHERE resource_id = ANY($1::uuid[])`,
+    [[subjectId, boardId, realmId, ...selected.flatMap(({ id, postId }) => [id, postId])]],
+  );
+  expect(authority.rows[0]!.roles).toBeGreaterThan(0);
+  expect(authority.rows[0]!.future).toBe(0);
+  if (process.env.REZICS_DISCUSSION_TIMING === '1')
+    console.info('conversation-authority', JSON.stringify(authority.rows[0]));
+
   for (const partition of partitions) {
     for (let page = 0; ; page++) {
       if (page === 50) throw new Error('Native conversation activity repair did not converge');
@@ -273,9 +303,14 @@ async function readSubject(limit: number, cursor?: string) {
 }
 
 async function addSparseSubjectRows(): Promise<string[]> {
-  const stale = Array.from({ length: staleContinuationRows }, (_, ordinal) => newId(sourceRoute));
+  const stale = Array.from({ length: staleContinuationRows }, () => newId(sourceRoute));
   const staleRoute = stale.map((id) => routeOf(id)!);
-  const staleAt = stale.map((_, ordinal) => new Date(Date.parse(world.start) + 19_900 - ordinal).toISOString());
+  // Tie the stale records just after the first page, ahead of every
+  // remaining candidate. Their thread IDs determine the cursor order.
+  const boundary = selected.length - pageSize;
+  const gapAt = Date.parse(selected[boundary]!.createdAt) - 1;
+  expect(gapAt).toBeGreaterThan(Date.parse(selected[boundary - 1]!.createdAt));
+  const staleAt = stale.map(() => new Date(gapAt).toISOString());
   await database.admin.query(
     `INSERT INTO content.subject_thread
        (route, subject_id, thread_route, thread_id, place_id, kind, last_activity_at, source_epoch, source_position)
@@ -323,6 +358,14 @@ async function seedAdjacentRows(population: Population) {
     [routeOf(neighboringBoard), neighboringBoard, targets, population.transactionIds.slice(0, targets.length)],
   );
   await database.admin.query('ANALYZE access.resource_role_grant');
+  // A popular thread on this exact route should not require walking other subscribers.
+  const watcherRoute = routeOf(world.base.author.accountId)!;
+  await database.admin.query(
+    `INSERT INTO content.thread_watch (route, thread_id, watcher_account_id, watch_id, created_at)
+     SELECT $1, $2, item.watcher, item.id, '2000-01-01T00:00:00Z'
+     FROM unnest($3::uuid[], $4::uuid[]) AS item(watcher,id)`,
+    [watcherRoute, selected.at(-1)!.id, targets.map(() => newId(watcherRoute)), targets.map(() => newId(watcherRoute))],
+  );
 }
 
 async function grow(axis: Axis, population: Population, start: number, scale: number): Promise<void> {
@@ -407,6 +450,15 @@ async function grow(axis: Axis, population: Population, start: number, scale: nu
          FROM unnest($3::uuid[], $4::uuid[]) AS item(subject_id, transaction_id)`,
       [routeOf(boardId), boardId, ids, transactions],
     );
+  } else if (axis === 'watch-history') {
+    const watcher = world.base.author.accountId;
+    const watcherRoute = routeOf(watcher)!;
+    await database.admin.query(
+      `INSERT INTO content.thread_watch (route, thread_id, watcher_account_id, watch_id, created_at)
+       SELECT $1, item.thread_id, $2, item.id, '2000-01-01T00:00:00Z'
+       FROM unnest($3::uuid[], $4::uuid[]) AS item(thread_id,id)`,
+      [watcherRoute, watcher, ids, ids.map(() => newId(watcherRoute))],
+    );
   } else if (axis === 'other-follows') {
     const reader = world.base.other.accountId;
     await database.admin.query(
@@ -426,6 +478,7 @@ async function grow(axis: Axis, population: Population, start: number, scale: nu
   else if (axis === 'selected-history') await database.admin.query('ANALYZE content.conversation_activity_episode');
   else if (axis === 'account-authority') await database.admin.query('ANALYZE access.resource_grant');
   else if (axis === 'other-follows') await database.admin.query('ANALYZE library.follow');
+  else if (axis === 'watch-history') await database.admin.query('ANALYZE content.thread_watch');
   else await database.admin.query('ANALYZE content.conversation_activity_board_frontier');
 }
 
@@ -498,6 +551,45 @@ function assertIndexedSnapshots(capture: Capture): void {
     ).toBe(true);
   }
 
+  const watchKeys = capture.statements.flatMap((sql, index) => (sql === watches.sql ? [index] : []));
+  expect(watchKeys).toHaveLength(2);
+  for (const nodes of plansFor(capture, watchKeys)) {
+    if (process.env.REZICS_DISCUSSION_TIMING === '1') {
+      console.info(
+        'conversation-watch-plan',
+        JSON.stringify(
+          nodes
+            .filter((node) => node['Relation Name'] === 'thread_watch')
+            .map((node) => ({
+              index: node['Index Name'],
+              kind: node['Node Type'],
+              loops: node['Actual Loops'],
+              rows: node['Actual Rows'],
+              removed: node['Rows Removed by Filter'] ?? 0,
+              route: /route/.test(String(node['Index Cond'])),
+              thread: /thread_id/.test(String(node['Index Cond'])),
+              viewer: /watcher_account_id/.test(String(node['Index Cond'])),
+            })),
+        ),
+      );
+    }
+    expect(
+      nodes.some((node) => {
+        const condition = String(node['Index Cond'] ?? '');
+        return (
+          node['Relation Name'] === 'thread_watch' &&
+          node['Index Name'] === 'thread_watch_identity_key' &&
+          node['Actual Loops'] === pageSize &&
+          /Index/.test(String(node['Node Type'])) &&
+          /route/.test(condition) &&
+          /thread_id/.test(condition) &&
+          /watcher_account_id/.test(condition)
+        );
+      }),
+      'both private watch observations use the full identity index',
+    ).toBe(true);
+  }
+
   const subjectPageStatements = capture.statements.flatMap((sql, statement) =>
     /(?:FROM|JOIN)\s+content\.subject_thread\b/i.test(sql) ? [statement] : [],
   );
@@ -546,7 +638,7 @@ function statementShape(capture: Capture) {
 }
 
 function selectedPlan(sql: string) {
-  return /\bcontent\.(?:conversation_activity_episode|conversation_activity_board_frontier|subject_thread)\b|\blibrary\.follow\b/i.test(
+  return /\bcontent\.(?:conversation_activity_episode|conversation_activity_board_frontier|subject_thread|thread_watch)\b|\blibrary\.follow\b/i.test(
     sql,
   );
 }
@@ -600,6 +692,9 @@ function assertBoundedGrowth(axis: Axis, samples: readonly Sample[]): void {
     expect(sample.cost.controlStatements, `${axis}: transaction/control work`).toBe(first.cost.controlStatements);
     expect(applicationShape(sample), axis + ' application payloads, keys and SQL').toEqual(shape);
     expect(sample.cost.rows, `${axis}: examined rows`).toBeLessThanOrEqual(first.cost.rows + 24);
+    const roles = sample.cost.relations['access.resource_role_grant']!;
+    expect(roles.rows).toBeCloseTo(first.cost.relations['access.resource_role_grant']!.rows, 6);
+    expect(roles.sequentialScans).toBe(0);
     expect(sample.cost.blocks, `${axis}: examined blocks`).toBeLessThanOrEqual(first.cost.blocks + 36);
     expect(sample.cost.backgroundStatements ?? 0, `${axis}: background runner statements`).toBe(
       first.cost.backgroundStatements ?? 0,
@@ -613,6 +708,7 @@ function assertBoundedGrowth(axis: Axis, samples: readonly Sample[]): void {
       'content.conversation_activity_board_frontier',
       'content.thread',
       'content.subject_thread',
+      'content.thread_watch',
       'library.follow',
     ]) {
       expect(sample.cost.relations[name]?.rows, axis + ' rows for ' + name).toBe(first.cost.relations[name]?.rows);
@@ -629,7 +725,33 @@ async function readPages() {
 }
 
 async function measureVisit(visit: number) {
-  const result = await captureDatabase(database, readPages, { includeBackends: true });
+  let sampled = false;
+  const result = await captureDatabase(database, readPages, {
+    includeBackends: true,
+    retainForegroundPlan: (sql) => {
+      if (sampled || visit !== 1 || !/FROM\s+access\.resource_role_grant/i.test(sql)) return false;
+      sampled = true;
+      return true;
+    },
+  });
+  if (visit === 1 && process.env.REZICS_DISCUSSION_TIMING === '1') {
+    const roles = result.capture.retainedForegroundPlans
+      .flatMap(({ document }) => planNodes(document))
+      .filter((node) => node['Relation Name'] === 'resource_role_grant');
+    console.info(
+      'conversation-role-plan',
+      JSON.stringify(
+        roles.map((node) => ({
+          index: node['Index Name'],
+          kind: node['Node Type'],
+          keyed: /resource_id/.test(String(node['Index Cond'])),
+          lowerBound: /lower/.test(String(node['Index Cond'])),
+          loops: node['Actual Loops'],
+          rows: node['Actual Rows'],
+        })),
+      ),
+    );
+  }
   const { cost } = result.capture;
   assertRawCosts(result.capture);
   if (process.env.REZICS_DISCUSSION_TIMING === '1')
@@ -644,6 +766,7 @@ async function measureVisit(visit: number) {
         rows: cost.rows,
         blocks: cost.blocks,
         roleRows: cost.relations['access.resource_role_grant']?.rows,
+        roleScans: cost.relations['access.resource_role_grant']?.sequentialScans,
         poolRequest: cost.requestBytes,
         poolResponse: cost.responseBytes,
         httpResponse: Object.values(result.value).reduce((sum, page) => sum + Buffer.byteLength(page.text), 0),
@@ -653,7 +776,7 @@ async function measureVisit(visit: number) {
 }
 
 test.serial(
-  'complete Home, Following and Subject conversation pages stay bounded across five independent histories',
+  'complete Home, Following and Subject conversation pages stay bounded across six independent histories',
   async () => {
     const cold = await measureVisit(0);
     const { home, following, firstPage } = cold.value;
@@ -690,12 +813,16 @@ test.serial(
     const population = makePopulation();
     await seedAdjacentRows(population);
     for (const axis of axes) await grow(axis, population, 0, scales[0]);
-    // The initial connection and permission plans change across the first
-    // complete visits even with all five populations held at 256. Charge
-    // that transition explicitly before varying any history.
+    // Charge the six fixed-population controls too. Their active grants
+    // and permission work must stay stable from the first indexed read.
+    let fixedRoles: number | undefined;
     for (let visit = 1; visit <= 6; visit++) {
       const current = await measureVisit(visit);
       expect(statementShape(current.capture)).toBe(statementShape(cold.capture));
+      const roles = current.capture.cost.relations['access.resource_role_grant']!;
+      fixedRoles ??= roles.rows;
+      expect(roles.rows).toBeCloseTo(fixedRoles, 6);
+      expect(roles.sequentialScans).toBe(0);
       for (const key of ['home', 'following', 'firstPage'] as const) {
         expect(Buffer.byteLength(current.value[key].text)).toBe(Buffer.byteLength(cold.value[key].text));
       }
@@ -862,6 +989,7 @@ test.serial(
               rows: cost.rows,
               blocks: cost.blocks,
               roleRows: cost.relations['access.resource_role_grant']?.rows,
+              roleScans: cost.relations['access.resource_role_grant']?.sequentialScans,
               sql: measurement.poolQueries,
               snapshots: measurement.snapshotReads,
               poolRequest: measurement.poolRequestBytes,
@@ -881,4 +1009,27 @@ test.serial(
     }
   },
   300_000,
+);
+
+test.serial(
+  'Subject watch checks retain viewer isolation, ordering and current Following visibility',
+  async () => {
+    const ordered = selected
+      .slice(-pageSize)
+      .reverse()
+      .map(({ id }) => id);
+    await exerciseSubjectWatches(
+      world,
+      subjectId,
+      ordered,
+      async () => {
+        const oldest = selected[0]!;
+        const reply = await world.reply(oldest, base.author, await commandTime());
+        await project(reply.envelopes);
+        return oldest.id;
+      },
+      async () => (await readFeed('following')).value.feedItems.map(({ key }: { key: { id: string } }) => key.id),
+    );
+  },
+  180_000,
 );
