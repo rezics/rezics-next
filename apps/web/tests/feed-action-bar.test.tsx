@@ -446,7 +446,7 @@ test('native share does not copy on success or cancellation; clipboard failure o
   expect(reads).toHaveLength(0);
 });
 
-test('Home uses actual FeedResults action slots, retains Continue and never invents feed scores', async () => {
+test('Home opens reading from the work and uses the same bottom action slots without invented scores', async () => {
   const content: FeedItem = {
     id: 'activity',
     occurredAt: null,
@@ -488,10 +488,13 @@ test('Home uses actual FeedResults action slots, retains Continue and never inve
     />,
   );
   expect(host.querySelectorAll('[data-slot="feed-action-bar"]')).toHaveLength(2);
-  expect(host.querySelectorAll('[data-slot="vote-unavailable"]')).toHaveLength(1);
-  expect(host.querySelectorAll('[data-slot="vote-control"]')).toHaveLength(1);
+  expect(host.querySelectorAll('[data-slot="vote-unavailable"]')).toHaveLength(2);
+  expect(host.querySelectorAll('[data-slot="vote-control"]')).toHaveLength(2);
   expect(score()).toBe('—');
-  expect(host.querySelector('a[href="/en/library/progress?subjectId=work"]')).not.toBeNull();
+  expect(host.querySelector('a[href="/en/library/progress?subjectId=work"]')).toBeNull();
+  expect(host.querySelectorAll('[data-slot="feed-card-menu"] button')).toHaveLength(2);
+  expect(host.querySelectorAll('[data-slot="feed-action-bar"] .lucide-bookmark')).toHaveLength(2);
+  expect(host.querySelector('[data-slot="feed-share-button"]')).toBeNull();
   expect(
     [...host.querySelectorAll('a')].some(
       (a) => a.textContent?.includes(m.feed_action_library()) && a.getAttribute('href')?.endsWith('?slot=collections'),
@@ -584,6 +587,7 @@ test.each([true, false])(
     for (let attempt = 0; attempt < 100 && !items().length; attempt++) await act(() => Bun.sleep(10));
     const entries = items();
     expect(entries[0]?.textContent).toBe(m.report_copy());
+    expect(entries[1]?.textContent).toBe(m.thread_reading_share());
     expect(entries[0]?.querySelector('[data-slot="menu-entry-icon"]')).not.toBeNull();
     if (reporting) {
       expect(entries.at(-1)?.textContent).toBe(m.report_action());
@@ -591,8 +595,22 @@ test.each([true, false])(
     } else {
       expect(entries.some((item) => item.textContent === m.report_action())).toBe(false);
     }
-    await click(entries[0] as unknown as Element);
-    expect(copied).toEqual(['https://site.test/en/subjects/work/a-book']);
+    const url = 'https://site.test/en/subjects/work/a-book';
+    if (reporting) {
+      const shared: ShareData[] = [];
+      Object.defineProperty(browser.navigator, 'share', {
+        configurable: true,
+        value: async (value: ShareData) => {
+          shared.push(value);
+        },
+      });
+      await click(entries[1] as unknown as Element);
+      expect(shared).toEqual([{ title: 'A book', url }]);
+      expect(copied).toEqual([]);
+    } else {
+      await click(entries[1] as unknown as Element);
+      expect(copied).toEqual([url]);
+    }
     expect(reads).toHaveLength(0);
     expect(writes).toHaveLength(0);
   },

@@ -967,7 +967,14 @@ test('The retained Realm appearance editor resolves a same-site image or exact r
     await eventually(() => expect(pageText()).toContain('Reading room rules'));
     expect(pageText()).toContain('Discuss the work and respect other readers.');
     const revisionHref = localizeUrl(new URL(rulesLink, window.location.origin)).pathname;
-    expect(link(m.realm_appearance_open_revision(), revisionHref).getAttribute('href')).toBe(revisionHref);
+    const rulesSelection = host.querySelector('[data-appearance-selection="rules"]')!;
+    const revisionLinks = rulesSelection.querySelectorAll('a');
+    expect(revisionLinks).toHaveLength(1);
+    expect(revisionLinks[0]!.textContent).toBe(m.realm_appearance_open_revision());
+    expect(revisionLinks[0]!.getAttribute('href')).toBe(revisionHref);
+    const revisionReference = rulesSelection.querySelector('details')!;
+    expect(revisionReference.open).toBe(false);
+    expect(revisionReference.querySelector('textarea')?.value).toBe(revisionHref);
     expect(selections[3]).toEqual({ kind: 'rules', realmId, postId: id, revisionId });
     await click(m.realm_appearance_use_selection());
     expect(commands).toHaveLength(0);

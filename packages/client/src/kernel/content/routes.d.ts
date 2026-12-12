@@ -28853,7 +28853,7 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
                 reaction: {
                     put: {
                         body: {
-                            kind: "insightful" | "laugh" | "like" | "love" | "sad";
+                            kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote";
                         };
                         params: {
                             id: string;
@@ -28864,7 +28864,7 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
                         };
                         response: {
                             200: {
-                                kind: "insightful" | "laugh" | "like" | "love" | "sad";
+                                kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote";
                             };
                             400: Response | {
                                 type: unknown;
@@ -29201,15 +29201,15 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
                 vendor: string;
                 types: {
                     input: {
-                        kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+                        kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
                     };
                     output: {
-                        kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+                        kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
                     };
                 } | undefined;
                 validate(value: unknown): {
                     value: {
-                        kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+                        kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
                     };
                     issues?: never;
                 } | {
@@ -29220,10 +29220,10 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
                 };
                 jsonSchema: {
                     input: () => import("typebox").TObject<{
-                        kind: import("typebox").TUnion<[import("typebox").TUnsafe<"insightful" | "laugh" | "like" | "love" | "sad">, import("typebox").TNull]>;
+                        kind: import("typebox").TUnion<[import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">, import("typebox").TNull]>;
                     }>;
                     output: () => import("typebox").TObject<{
-                        kind: import("typebox").TUnion<[import("typebox").TUnsafe<"insightful" | "laugh" | "like" | "love" | "sad">, import("typebox").TNull]>;
+                        kind: import("typebox").TUnion<[import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">, import("typebox").TNull]>;
                     }>;
                 };
             };
@@ -29319,7 +29319,7 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
             errors: unknown;
         };
         200: {
-            kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+            kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
         };
         308: {
             redirect: {
@@ -29385,7 +29385,7 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
             errors: unknown;
         };
         200: {
-            kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+            kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
         };
         308: {
             redirect: {
@@ -29475,15 +29475,15 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
                     vendor: string;
                     types: {
                         input: {
-                            kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+                            kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
                         };
                         output: {
-                            kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+                            kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
                         };
                     } | undefined;
                     validate(value: unknown): {
                         value: {
-                            kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+                            kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
                         };
                         issues?: never;
                     } | {
@@ -29494,10 +29494,10 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
                     };
                     jsonSchema: {
                         input: () => import("typebox").TObject<{
-                            kind: import("typebox").TUnion<[import("typebox").TUnsafe<"insightful" | "laugh" | "like" | "love" | "sad">, import("typebox").TNull]>;
+                            kind: import("typebox").TUnion<[import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">, import("typebox").TNull]>;
                         }>;
                         output: () => import("typebox").TObject<{
-                            kind: import("typebox").TUnion<[import("typebox").TUnsafe<"insightful" | "laugh" | "like" | "love" | "sad">, import("typebox").TNull]>;
+                            kind: import("typebox").TUnion<[import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">, import("typebox").TNull]>;
                         }>;
                     };
                 };
@@ -29663,15 +29663,15 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
                 vendor: string;
                 types: {
                     input: {
-                        kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+                        kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
                     };
                     output: {
-                        kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+                        kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
                     };
                 } | undefined;
                 validate(value: unknown): {
                     value: {
-                        kind: "insightful" | "laugh" | "like" | "love" | "sad" | null;
+                        kind: "downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote" | null;
                     };
                     issues?: never;
                 } | {
@@ -29682,10 +29682,10 @@ export declare function subjectReactionRoutes(routes: ReturnType<typeof createAp
                 };
                 jsonSchema: {
                     input: () => import("typebox").TObject<{
-                        kind: import("typebox").TUnion<[import("typebox").TUnsafe<"insightful" | "laugh" | "like" | "love" | "sad">, import("typebox").TNull]>;
+                        kind: import("typebox").TUnion<[import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">, import("typebox").TNull]>;
                     }>;
                     output: () => import("typebox").TObject<{
-                        kind: import("typebox").TUnion<[import("typebox").TUnsafe<"insightful" | "laugh" | "like" | "love" | "sad">, import("typebox").TNull]>;
+                        kind: import("typebox").TUnion<[import("typebox").TUnsafe<"downvote" | "insightful" | "laugh" | "like" | "love" | "sad" | "upvote">, import("typebox").TNull]>;
                     }>;
                 };
             };

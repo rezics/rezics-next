@@ -75,6 +75,14 @@ export const Creator: Story = {
     const breakdown = await view.findByText(m.rw_creator_breakdown({}, options), { selector: 'summary' });
     const details = breakdown.closest('details')!;
     const refunds = within(details).getByText(m.statements_refunds({}, options), { selector: 'dt' });
+    const accounting = within(view.getByRole('region', { name: m.statements_summary({}, options) }));
+    const usd = new Intl.NumberFormat(options.locale, { style: 'currency', currency: 'USD' });
+    await expect(accounting.getByText(usd.format(-3.15), { normalizer: (value) => value })).toBeVisible();
+    await expect(accounting.getByText(usd.format(-3.5), { normalizer: (value) => value })).toBeVisible();
+    await expect(accounting.getByText(m.statements_amount_note({}, options))).toBeVisible();
+    const units = accounting.getByText(m.rwstatement_units({}, options), { selector: 'summary' });
+    const recorded = within(units.closest('details')!);
+    const refundRecord = recorded.getByText(m.statements_refunds({}, options), { selector: 'dt' });
     await expect(refunds).not.toBeVisible();
     breakdown.focus();
     await expect(breakdown).toHaveFocus();
@@ -82,8 +90,11 @@ export const Creator: Story = {
     await userEvent.click(breakdown);
     await expect(details).toHaveAttribute('open');
     await waitFor(() => expect(refunds).toBeVisible());
-    const usd = new Intl.NumberFormat(options.locale, { style: 'currency', currency: 'USD' });
-    await expect(refunds.nextElementSibling?.textContent).toBe(
+    await expect(refunds.nextElementSibling?.textContent).toBe(usd.format(-12));
+    await expect(refundRecord).not.toBeVisible();
+    await userEvent.click(units);
+    await waitFor(() => expect(refundRecord).toBeVisible());
+    await expect(refundRecord.nextElementSibling?.textContent).toBe(
       m.money_formatted_recorded_minor(
         {
           display: usd.format(-12),
@@ -94,6 +105,9 @@ export const Creator: Story = {
         options,
       ),
     );
+    await userEvent.click(units);
+    await expect(refundRecord).not.toBeVisible();
+    await expect(refunds).toBeVisible();
     await expect(view.getByRole('link', { name: m.statements_lines({}, options) })).toHaveAttribute(
       'href',
       '#statement-lines',

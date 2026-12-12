@@ -50,6 +50,9 @@ export const Inventory: Story = {
     const view = within(canvasElement);
     const list = await view.findByRole('list', { name: m.own_drafts_title() });
     await expect(view.getByText(m.rw_drafts_queue_hint())).toBeVisible();
+    await expect(view.getByRole('searchbox', { name: m.rwdraftfind_label() })).toHaveAccessibleDescription(
+      m.rwdraftfind_scope(),
+    );
     await expect(within(list).getByRole('button', { name: m.own_drafts_inspect() })).toHaveAccessibleDescription(
       entry.title!,
     );
@@ -111,6 +114,7 @@ export const ViewerMismatch: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.own_drafts_denied())).toBeVisible();
+    await expect(canvas.queryByRole('searchbox', { name: m.rwdraftfind_label() })).not.toBeInTheDocument();
     await expect(
       canvas.queryByRole('heading', { name: entry.title ?? m.own_drafts_no_title() }),
     ).not.toBeInTheDocument();

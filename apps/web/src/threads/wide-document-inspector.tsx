@@ -20,7 +20,7 @@ import {
   type WideDocumentCopyState,
 } from './wide-document-copy';
 import { WideDocumentCode, WideDocumentCopyFeedback } from './wide-document-code';
-import { WideDocumentTable } from './wide-document-table';
+import { TableInspectionView, WideDocumentTable } from './wide-document-table';
 import { MAX_WIDE_CODE_BYTES, registerWideDocumentBlocks, type WideDocumentDescriptor } from './wide-document-reading';
 
 type TextDirection = 'ltr' | 'rtl' | 'auto';
@@ -337,19 +337,7 @@ function WideDocumentInspector({
               onCopy={onCopy}
             />
           ) : (
-            <div
-              className="wide-document-inspector-table-scroll"
-              role="region"
-              aria-label={m.wide_document_table_scroll({}, options)}
-              tabIndex={0}
-              lang={active.language}
-              dir={active.direction}
-            >
-              <table>
-                {active.caption !== undefined ? <caption>{active.caption}</caption> : null}
-                <tbody>{active.children}</tbody>
-              </table>
-            </div>
+            <TableInspectionView inspection={active} locale={locale} isCurrent={isCurrent} />
           )}
         </DialogContent>
       ) : null}

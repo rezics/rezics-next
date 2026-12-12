@@ -46,10 +46,20 @@ export const Manage: Story = {
     await userEvent.type(view.getByRole('textbox', { name: m.realm_appearance_rules_link() }), rulesLink);
     await userEvent.click(view.getByRole('button', { name: m.realm_appearance_preview() }));
     await view.findByText('A thoughtful reading room');
-    await expect(view.getByRole('link', { name: m.realm_appearance_open_revision() })).toHaveAttribute(
-      'href',
-      expect.stringContaining(rulesLink),
-    );
+    const read = view.getByRole('link', { name: m.realm_appearance_open_revision() });
+    await expect(read).toHaveAttribute('href', expect.stringContaining(rulesLink));
+    await expect(view.getByText(m.rwrealmrevision_return())).toBeVisible();
+    const reference = view.getByText(m.rwrealmrevision_address(), { selector: 'summary' });
+    reference.focus();
+    await userEvent.keyboard('{Enter}');
+    const address = view.getByRole('textbox', { name: m.rwrealmrevision_address() });
+    await expect(address).toHaveValue(read.getAttribute('href'));
+    await expect(address).toHaveAttribute('readonly');
+    await userEvent.tab();
+    await expect(address).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    await userEvent.keyboard('{Enter}');
+    await expect(view.queryByRole('textbox', { name: m.rwrealmrevision_address() })).toBeNull();
     await userEvent.click(view.getByRole('button', { name: m.realm_appearance_use_selection() }));
   },
 };

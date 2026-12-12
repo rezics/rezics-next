@@ -140,7 +140,7 @@ export function ThreadReadingHeader({
         <PublicationContext
           realm={page.realm}
           global={publication?.kind === 'global'}
-          returnHref={origin && publication?.kind === 'global' ? `${origin}#discussion-${page.thread.id}` : origin}
+          returnHref={origin && origin.split('?', 1)[0]?.endsWith('/discussions') ? `${origin}#discussion-${page.thread.id}` : origin}
           prominent
         />
         <ConversationKind kind={page.thread.kind} />

@@ -187,6 +187,9 @@ test('default Collection reader pages exact native facets for curated and saved 
   const dynamicFilter = JSON.stringify(dynamicRequest.body.filter);
   expect(dynamicFilter).toContain(keyword.id);
   expect(dynamicFilter).toContain(form.id);
+  await ownerPage.keyboard.press('Escape');
+  await dynamic.dialog.waitFor({ state: 'hidden' });
+  await ownerPage.locator('[data-saved-query-review] > summary').click();
   await ownerPage.getByRole('button', { name: m.saved_filter_review_open() }).click();
   await ownerPage.getByRole('button', { name: m.saved_filter_review_value_labels() }).click();
   await ownerPage.getByText(m.saved_filter_review_value_labels_ready()).waitFor();

@@ -57,8 +57,6 @@ function parse(event: CloudEvent): Change {
     position <= 0n ||
     position > maxPosition ||
     event.subject !== data.targetId ||
-    (data.targetKind === 'subject' &&
-      [data.previousKind, data.kind].some((kind) => kind === 'upvote' || kind === 'downvote')) ||
     !/^[0-9a-f-]{36}$/.test(event.id)
   )
     throw new TypeError('Invalid reaction count source envelope');

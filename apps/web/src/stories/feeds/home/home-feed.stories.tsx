@@ -84,10 +84,8 @@ async function checkReadingPage(canvasElement: HTMLElement, long = false) {
   await expect(row.querySelector('[data-slot="list-row-link"]')?.getAttribute('href')).toContain(
     `/${locale}/subjects/${work.id}/`,
   );
-  await expect(row.querySelector('[data-slot="home-work-collections"]')).toHaveAttribute(
-    'href',
-    `/${locale}/collections?subject=${work.id}`,
-  );
+  await expect(row.querySelector('[data-slot="feed-card-menu"] button')).toBeVisible();
+  await expect(row.querySelector('[data-slot="feed-action-bar"] [data-slot="feed-library-action"]')).toBeVisible();
   const explore = within(canvas.getByRole('navigation', { name: m.rw_home_explore() }));
   for (const [label, path] of [
     [m.rw_home_books(), 'books'],
@@ -131,10 +129,7 @@ export const SignedIn: Story = {
     const progress = progressView(session, getLocale());
     if (!progress || !session.unitLabel) throw new Error('Expected the recorded progress with its localized unit');
     await expect(rows[0]!.querySelector('[data-content-item-slot="state"]')).toHaveTextContent(progress.text);
-    await expect(rows[0]!.querySelector('[data-slot="home-resume"]')).toHaveAttribute(
-      'href',
-      `/${getLocale()}/library/progress/${session.id}`,
-    );
+    await expect(rows[0]!.querySelector('[data-slot="home-resume"]')).toBeNull();
     await expect(rows[0]!.querySelector('[data-slot="home-work-collections"]')).toBeNull();
     await waitFor(() =>
       expect(rows[0]!.querySelector('[data-slot="feed-library-action"]')).toHaveTextContent(
@@ -175,7 +170,9 @@ export const MemberStreamReturn: Story = {
     await canvas.findByRole('heading', { name: interfaceThreadTitle });
     const feed = canvas.getByRole('list', { name: m.home_feed_discovery() });
     const initial = [...feed.querySelectorAll('[data-feed-id]')].map((row) => row.getAttribute('data-feed-id'));
-    const resume = feed.querySelector('[data-slot="home-resume"]')?.getAttribute('href');
+    const resume = feed
+      .querySelector('[data-feed-source="continue"] [data-slot="list-row-link"]')
+      ?.getAttribute('href');
     if (!resume) throw new Error('Expected a current reading session before changing streams');
     const following = canvas.getByRole('button', { name: m.home_feed_following() });
     await userEvent.click(following);
@@ -192,7 +189,10 @@ export const MemberStreamReturn: Story = {
     await expect(
       [...restored.querySelectorAll('[data-feed-id]')].map((row) => row.getAttribute('data-feed-id')),
     ).toEqual(initial);
-    await expect(restored.querySelector('[data-slot="home-resume"]')).toHaveAttribute('href', resume);
+    await expect(restored.querySelector('[data-feed-source="continue"] [data-slot="list-row-link"]')).toHaveAttribute(
+      'href',
+      resume,
+    );
     await waitFor(() =>
       expect(restored.querySelector('[data-feed-source="following"] [data-slot="follow-control"]')).toHaveTextContent(
         m.library_following(),

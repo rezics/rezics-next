@@ -307,6 +307,26 @@ function feedCard(order: string, facts: Record<string, unknown>[], locale = 'zh-
   return document.querySelector('[data-book-section="chart"]')!;
 }
 
+function serialStart(workId: string, startedAt: string) {
+  return {
+    startedAt,
+    startChapter: {
+      workId,
+      editionId: null,
+      catalogueId: scheme,
+      occurrenceId: workId === work ? concept : work,
+      chapterRole: 'main',
+      releasedAt: startedAt,
+      title: 'The crossing',
+      releaseRevisionId: zoneId,
+      language: 'fr',
+      ...(workId === work ? { targetDocumentId: work } : { targetPostId: concept }),
+      targetRevisionId: genre.scheme,
+      targetSha256: 'b'.repeat(64),
+    },
+  };
+}
+
 test('Book cards keep first listing, main-story start and completion dates distinct across locales', () => {
   const listedAt = '2026-10-02T00:00:00.000001Z';
   const startedAt = '2026-10-01T23:59:59Z';
@@ -315,14 +335,26 @@ test('Book cards keep first listing, main-story start and completion dates disti
   expect(listed.textContent).toContain('首次上架');
   expect(listed.querySelector('time')?.getAttribute('datetime')).toBe(listedAt);
   expect(listed.textContent).not.toContain('開始連載');
-  const serial = feedCard('newSerials', [{ startedAt, chapterCount: 1234 }, { startedAt }]);
+  const serial = feedCard('newSerials', [
+    { ...serialStart(work, startedAt), chapterCount: 1234 },
+    serialStart(concept, startedAt),
+  ]);
   const cards = serial.querySelectorAll('[data-slot="cover-card-secondary"]');
   expect(cards).toHaveLength(2);
   expect(cards[0]!.textContent).toContain('開始連載');
   expect(cards[0]!.querySelector('time')?.getAttribute('datetime')).toBe(startedAt);
   expect(cards[0]!.textContent).toContain('1,234 章');
-  expect(cards[1]!.textContent).not.toContain('章');
-  expect(feedCard('newSerials', [{ startedAt, chapterCount: 1 }], 'en').textContent).toContain('1 chapter');
+  expect(cards[1]!.textContent).not.toMatch(/\d+ 章/u);
+  const opening = new URL(cards[0]!.querySelector('a[data-book-target]')!.getAttribute('href')!, 'https://example.org');
+  expect(opening.pathname).toBe('/zh-Hant/books/' + scheme + '/read');
+  expect(opening.searchParams.get('occurrence')).toBe(concept);
+  expect(opening.searchParams.get('release')).toBe(zoneId);
+  expect(opening.searchParams.get('bodyDocument')).toBe(work);
+  expect(opening.searchParams.get('bodyRevision')).toBe(genre.scheme);
+  expect(cards[1]!.querySelector('a[data-book-target]')?.getAttribute('href')).toContain('bodyPost=' + concept);
+  expect(feedCard('newSerials', [{ ...serialStart(work, startedAt), chapterCount: 1 }], 'en').textContent).toContain(
+    '1 chapter',
+  );
   const complete = feedCard('recentlyCompleted', [{ completionDay, startedAt }], 'en');
   expect(complete.querySelector('time')?.getAttribute('datetime')).toBe('2024-02-29');
   expect(complete.textContent).toContain('February 29, 2024');
@@ -351,7 +383,12 @@ test('invalid evidence cannot turn a partial Book order into a successful chart 
   const rating = { mean: 9, count: 5, scale };
   for (const chart of [
     feedCard('new', [{ listedAt }, { listedAt: '2026-02-30T00:00:00Z' }]),
-    feedCard('newSerials', [{ startedAt: listedAt, chapterCount: 0 }]),
+    feedCard('newSerials', [{ ...serialStart(work, listedAt), chapterCount: 0 }]),
+    feedCard('newSerials', [{ startedAt: listedAt }]),
+    feedCard('newSerials', [serialStart(concept, listedAt)]),
+    feedCard('newSerials', [
+      { startedAt: listedAt, startChapter: { ...serialStart(work, listedAt).startChapter, chapterRole: 'bonus' } },
+    ]),
     feedCard('recentlyCompleted', [{ completionDay: { year: 2026, month: 2 } }]),
     feedCard('topRatedCompleted', [{ rating }, { rating: { ...rating, mean: null, score: 9 } }]),
     feedCard('topRatedCompleted', [{ rating: { ...rating, count: 4 } }]),

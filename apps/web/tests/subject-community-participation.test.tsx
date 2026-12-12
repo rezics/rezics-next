@@ -71,12 +71,18 @@ const reader = (subject: string) => ({ state: 'signed-in' as const, subject, csr
 function view(
   contextId: string,
   readerId: string,
-  value: 'like' | 'insightful',
+  value: 'upvote' | 'downvote',
   transport: typeof preparedTransport = preparedTransport,
 ) {
   return (
     <QueryClientProvider client={client}>
       <SubjectCommunityInteractions
+        children={(actions, menu) => (
+          <>
+            {menu}
+            {actions}
+          </>
+        )}
         thread={{
           id: '01a17a3b-0884-721b-91ef-d7ffd7bb58e4',
           title: 'Review',
@@ -85,7 +91,7 @@ function view(
           createdAt: '2026-11-02T00:00:00.000Z',
           summary: 'Excerpt',
           licence: 'MIT',
-          reactions: { like: 2, love: 3, insightful: 4 },
+          reactions: { upvote: 2, downvote: 3 },
           viewerReaction: value,
           actions: { reply: 'available', reaction: 'available', watch: null, overflow: false },
         }}
@@ -201,6 +207,12 @@ function watchView(
   return (
     <QueryClientProvider client={client}>
       <SubjectCommunityInteractions
+        children={(actions, menu) => (
+          <>
+            {menu}
+            {actions}
+          </>
+        )}
         thread={{
           id: threadId,
           title: 'Review',
@@ -226,8 +238,8 @@ function watchView(
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
-function chips() {
-  return [...host.querySelectorAll<HTMLButtonElement>('button[data-slot="reaction-chip"]')];
+function arrows() {
+  return [...host.querySelectorAll<HTMLButtonElement>('button[data-slot="reaction-vote-button"]')];
 }
 
 beforeEach(() => {
@@ -340,8 +352,8 @@ test('native card watch can acknowledge, refresh current advice, and deliberatel
     refresh!.click();
     await tick();
   });
-  expect(host.querySelector('[aria-live="polite"]')?.textContent).toContain(m.thread_watch_confirm_started());
-  expect(host.querySelector('[aria-live="polite"]')?.textContent).toContain(m.thread_watch_refreshing());
+  expect(host.textContent).toContain(m.thread_watch_confirm_started());
+  expect(host.textContent).toContain(m.thread_watch_refreshing());
   expect(action(m.thread_watch_watch())).toBeUndefined();
   expect(action(m.thread_watch_stop())).toBeUndefined();
   refreshed.resolve(undefined);
@@ -373,16 +385,16 @@ test('community reaction keeps the exact command through uncertainty and reconci
       reads.push(input.data);
       return {
         ok: true,
-        counts: { love: 4 },
-        value: 'love',
+        counts: { downvote: 4 },
+        value: 'downvote',
         reactionsAsOf: { epoch: 1, position: '5' },
       };
     },
   };
-  await act(async () => root.render(view('context-one', 'reader-one', 'like', transport)));
+  await act(async () => root.render(view('context-one', 'reader-one', 'upvote', transport)));
   expect(reads).toHaveLength(0);
-  const love = chips().find((button) => button.textContent?.startsWith(m.reaction_love()));
-  await act(async () => love!.click());
+  const downvote = arrows()[1];
+  await act(async () => downvote!.click());
   await act(async () => tick());
   const retry = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
     (button) => button.textContent === m.editorial_retry(),
@@ -392,36 +404,36 @@ test('community reaction keeps the exact command through uncertainty and reconci
   await act(async () => tick());
   expect(writes).toHaveLength(2);
   expect(writes.map(({ data }) => data)).toEqual([
-    { target: 'thread', id: threadId, kind: 'love', expectedReader: 'reader-one' },
-    { target: 'thread', id: threadId, kind: 'love', expectedReader: 'reader-one' },
+    { target: 'thread', id: threadId, kind: 'downvote', expectedReader: 'reader-one' },
+    { target: 'thread', id: threadId, kind: 'downvote', expectedReader: 'reader-one' },
   ]);
   const key = (headers: HeadersInit) => new Headers(headers).get('Idempotency-Key');
   expect(key(writes[0]!.headers)).toBeTruthy();
   expect(key(writes[1]!.headers)).toBe(key(writes[0]!.headers));
-  expect(reads).toEqual([{ target: 'thread', id: threadId, kind: 'love', expectedReader: 'reader-one' }]);
+  expect(reads).toEqual([{ target: 'thread', id: threadId, kind: 'downvote', expectedReader: 'reader-one' }]);
   expect(
-    chips()
+    arrows()
       .filter((button) => button.getAttribute('aria-pressed') === 'true')
-      .map((button) => button.textContent),
-  ).toEqual([`${m.reaction_love()}4`]);
+      .map((button) => button.getAttribute('aria-label')),
+  ).toEqual([`${m.reaction_downvote()} 4`]);
 });
 
 test('mounted community reactions make no initial reads and discard writes after reader and Context replacement', async () => {
-  await act(async () => root.render(view('context-one', 'reader-one', 'like')));
+  await act(async () => root.render(view('context-one', 'reader-one', 'upvote')));
   expect(host.querySelectorAll('[data-slot="feed-action-bar"] [data-slot="reactions"]')).toHaveLength(1);
-  expect(host.querySelectorAll('[aria-label="Like 2"]')).toHaveLength(1);
+  expect(host.querySelectorAll('[aria-label="Upvote 2"]')).toHaveLength(1);
   expect(requests).toBe(0);
   expect(reads).toBe(0);
-  const love = chips().find((button) => button.textContent?.startsWith(m.reaction_love()));
-  expect(love).toBeDefined();
-  await act(async () => love!.click());
+  const downvote = arrows()[1];
+  expect(downvote).toBeDefined();
+  await act(async () => downvote!.click());
   expect(writes).toEqual([
-    { target: 'thread', id: '01a17a3b-0884-721b-91ef-d7ffd7bb58e4', kind: 'love', expectedReader: 'reader-one' },
+    { target: 'thread', id: '01a17a3b-0884-721b-91ef-d7ffd7bb58e4', kind: 'downvote', expectedReader: 'reader-one' },
   ]);
 
   await act(async () => {
     client.setQueryData(['session'], reader('reader-two'));
-    root.render(view('context-two', 'reader-two', 'insightful'));
+    root.render(view('context-two', 'reader-two', 'downvote'));
   });
   await act(async () => {
     pending.resolve({ ok: true });
@@ -430,10 +442,10 @@ test('mounted community reactions make no initial reads and discard writes after
   expect(reads).toBe(0);
   expect(requests).toBe(0);
   expect(
-    chips()
+    arrows()
       .filter((button) => button.getAttribute('aria-pressed') === 'true')
-      .map((button) => button.textContent),
-  ).toEqual([`${m.reaction_insightful()}4`]);
+      .map((button) => button.getAttribute('aria-label')),
+  ).toEqual([`${m.reaction_downvote()} 3`]);
 });
 
 test('Subject reviews and discussions distinguish admitted zero, unknown counts and visitor advice in one bar', async () => {
@@ -457,6 +469,12 @@ test('Subject reviews and discussions distinguish admitted zero, unknown counts 
         root.render(
           <QueryClientProvider client={client}>
             <SubjectCommunityInteractions
+              children={(actions, menu) => (
+                <>
+                  {menu}
+                  {actions}
+                </>
+              )}
               review={review}
               thread={thread}
               subject={{ id: 'subject', label: 'Subject' }}
@@ -476,14 +494,11 @@ test('Subject reviews and discussions distinguish admitted zero, unknown counts 
     expect(host.textContent).not.toContain(m.subject_reactions_unavailable());
     expect(host.querySelector('[data-slot="reactions"] button')).toBeNull();
     await show(null);
-    expect(host.querySelector('[data-slot="vote-control"] output')).toBeNull();
-    expect(host.querySelector('[data-slot="feed-action-bar"] [role="status"]')?.textContent).toBe(
-      m.subject_reactions_unavailable(),
+    expect(host.querySelector('[data-slot="vote-control"] output')?.getAttribute('aria-label')).toBe(
+      m.feed_action_votes_unavailable(),
     );
-    const reactLink = [...host.querySelectorAll('a')].find((link) => link.textContent === m.reaction_react());
-    expect(reactLink?.getAttribute('href')).toBe(
-      `/auth/sign-in?return_to=${encodeURIComponent(review ? href : `${href}#reply`)}`,
-    );
+    const reactLink = host.querySelector('[data-slot="vote-control"] a');
+    expect(reactLink?.getAttribute('href')).toBe(`/auth/sign-in?return_to=${encodeURIComponent(href)}`);
   }
   expect(requests).toBe(0);
   expect(writes).toHaveLength(0);
@@ -555,7 +570,7 @@ test('community body survives initial session preparation while private advice w
         licence: 'MIT',
         reactions: { like: 2 },
         viewerReaction: 'like' as const,
-        actions: { reply: 'available' as const, reaction: null, watch: null, overflow: false },
+        actions: { reply: 'available' as const, reaction: 'available' as const, watch: null, overflow: false },
       },
     ],
     next: null,

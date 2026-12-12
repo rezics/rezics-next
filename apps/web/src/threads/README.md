@@ -57,10 +57,11 @@ reads.
 
 Decision: The expanded reader stays in page flow on phones and uses a bounded side panel beside writing on desktop.
 
-On an editable published discussion Board, the author can explicitly check one anonymous Board opening page for
-related discussions with public replies. The browser matches the current draft title and selected Subjects locally
-and shows up to four published threads with readable public openings. The check sends only the Board ID. Following
-a result opens a separate tab, and Continue writing returns focus to the title in the original composer.
+An author can check for related discussions before publishing an ordinary discussion or question. This
+explicit request supplies only the publication place ID and reads one anonymous Active window of up to twenty
+openings and five pins. The browser compares the draft title and selected Subjects locally and shows up to four
+readable public matches. An empty sample cannot rule out duplicates. Opening a result in a new tab keeps the
+draft in place. Continue writing returns focus to the title. Changing the comparison inputs retires the result.
 
 ## Browser reader integration
 
@@ -114,16 +115,17 @@ defines admission and moderation.
 Global discussions open at `/discussions`. Realm discussions open from Realm Home. Both enter the ordinary
 Thread route. Following the [2026-12-12 forum observations](../../../../ref/web/reference-structure.md#outside-references),
 Global keeps the place and order visible above title, author and excerpt rows. On a phone the excerpt can wrap to
-two lines. Pinned discussions keep their own ordered group above the ordinary results. New and Hot request native
-order, reset the cursor on a switch and retain the previous selection and rows until the next window settles.
-One anonymous page supplies at most five pins and twenty ordinary results with one batched identity read.
-Only the optional native question statuses and Hot ranking time can augment those rows. Reply counts belong to
-the admitted Thread activity read.
+two lines. Both listings offer New, Hot, Active and Oldest, opening search and a question status selector
+when Content supplies that projection. Opening searches accept up to 256 UTF-16 code units. Changing the order
+retains the filters. Changing either restarts the native cursor. A sparse page can still have a next page.
+Global keeps the committed rows and selection together while loading. Its anonymous page supplies at most five
+first-page pins and twenty ordinary results with one batched identity read. Ranking time belongs to Active and
+Hot. Reply counts belong to the admitted Thread activity read.
 
-Opening a row carries its locale, sort and opaque cursor through the admitted publication return. The Global
-breadcrumb focuses the returning thread link, or the results if that row disappeared. An expired cursor offers
-a restart in the same order. Copy and Share omit return operands. Reply links keep the exact post locator.
-A matching Subject or Realm return still belongs to its own source.
+Opening a row carries its locale, publication place, order, filters and opaque cursor through the admitted
+return. The breadcrumb focuses the returning thread link or the results if that row disappeared. An expired
+cursor offers a restart with the same criteria. Copy and Share omit return operands. Reply links keep the
+exact post locator. A matching Subject or Realm home return still belongs to its own source.
 
 Read the opening before the accepted answer preview. The preview links to the selected revision even when the
 reply is on another page. Only a matching readable post and revision get the local jump and marker. First and
@@ -607,6 +609,10 @@ parent follow/return. `ThreadReading` composes `ConversationBranches` around its
 reply-selection callback and single composer. The model never sorts the canonical list or reads off-page ancestors.
 The existing native exact-post locator is used for missing parents; no new hierarchy producer or hydration seam is
 introduced. The priority post action and document renderer interfaces are unchanged.
+
+Find on this page matches readable post text outside spoilers and can narrow it by a disclosed participant.
+It includes collapsed replies on the loaded page, with numbered jumps and a return to matches. It never searches
+the editor, another page or private drafts. It makes no network request and writes no query into the URL.
 
 ## Local writing files
 

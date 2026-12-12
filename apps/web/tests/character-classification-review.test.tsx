@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createElement as h, type ReactNode } from 'react';
+import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import type { FactCommand, FactsCurrent } from '../src/features/catalogue/subject-facts';
 import type { CandidateTransport } from '../src/subject/candidate-review';
 
@@ -11,7 +12,6 @@ async function mounted(
     host: HTMLElement;
     render: (node: ReactNode) => Promise<void>;
     enter: (input: HTMLInputElement, value: string) => Promise<void>;
-    choose: (select: HTMLSelectElement, value: string) => Promise<void>;
   }) => Promise<void>,
 ) {
   const require = createRequire(import.meta.url);
@@ -30,6 +30,7 @@ async function mounted(
         name === 'window' ? window : name === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[name as keyof typeof window],
     });
   const { createRoot } = await import('react-dom/client');
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   setLocale('en', { reload: false });
   const host = window.document.createElement('main') as HTMLElement;
@@ -38,17 +39,11 @@ async function mounted(
   try {
     await run({
       host,
-      render: async (node) => act(async () => root.render(node)),
+      render: async (node) => act(async () => root.render(h(PageVisitBinding, { children: node }))),
       enter: async (input, value) => {
         await act(async () => {
           Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, value);
           input.dispatchEvent(new window.Event('input', { bubbles: true }));
-        });
-      },
-      choose: async (select, value) => {
-        await act(async () => {
-          select.value = value;
-          select.dispatchEvent(new window.Event('change', { bubbles: true }));
         });
       },
     });
@@ -81,7 +76,7 @@ const replacement = '00000000-0000-4000-8000-00000000d102';
 const evidence = 'https://archive.example/character/original';
 
 test('Character classifications review the changed set, copy evidence, repair a nested part, and return independent native outcomes', async () => {
-  await mounted(async ({ host, render, enter, choose }) => {
+  await mounted(async ({ host, render, enter }) => {
     const { CharacterClassifications } = await import('../src/features/catalogue/character-profile-classification');
     const { CatalogueCurrentReading } = await import('../src/features/catalogue/editor-lifetime');
     const { statementInput } = await import('../src/features/catalogue/statement-editor');
@@ -196,10 +191,9 @@ test('Character classifications review the changed set, copy evidence, repair a 
     expect(root.textContent).toContain('出典で明示された分類');
     expect(root.textContent).toContain(replacement);
     expect(root.textContent).not.toContain('A search label');
-    await choose(
-      field(root, keywords).querySelector<HTMLSelectElement>('select')!,
-      read.public.subject.statements[keywords]![0]!.id,
-    );
+    const source = selectTrigger(field(root, keywords));
+    await chooseSelect(source, m.facts_selected_value({ number: 1 }));
+    expect(selectValue(source)).toBe(read.public.subject.statements[keywords]![0]!.id);
     await act(async () => button(field(root, keywords), m.facts_edit_field()).click());
     await enter(field(root, keywords).querySelector<HTMLInputElement>('input[type="url"]')!, `${evidence}/edited`);
     await act(async () => button(field(root, gender), m.facts_edit_field()).click());
@@ -209,8 +203,9 @@ test('Character classifications review the changed set, copy evidence, repair a 
         .click(),
     );
     const reusePanel = root.querySelector('[data-fact-reuse]')!;
-    const check = reusePanel.querySelector<HTMLElement>('button[role="checkbox"], input[type="checkbox"]')!;
+    const check = reusePanel.querySelector<HTMLElement>('[role="checkbox"]')!;
     await act(async () => check.click());
+    expect(check.getAttribute('aria-checked')).toBe('true');
     await act(async () => button(root, m.facts_reuse_apply()).click());
     expect(field(root, gender).querySelectorAll('input[type="url"]').length).toBeGreaterThan(0);
     expect(root.textContent).toContain(m.classification_siblings_retained());

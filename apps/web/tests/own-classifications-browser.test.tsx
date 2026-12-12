@@ -70,6 +70,17 @@ function button(host: HTMLElement, label: string) {
   return value;
 }
 
+async function clearFalsePositive(container: Element) {
+  const control = container.querySelector<HTMLElement>('[role="checkbox"]')!;
+  const input = control.closest('label')!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+  expect(control.getAttribute('aria-checked')).toBe('true');
+  expect(input.checked).toBe(true);
+  await act(async () => input.click());
+  expect(input.checked).toBe(false);
+  expect(control.getAttribute('aria-checked')).toBe('false');
+  return control;
+}
+
 function workspace(
   page = classificationsPage(),
   commands: Partial<ClassificationCommands> = {},
@@ -145,8 +156,7 @@ test('first-of-20 inspection stays at its opener; disclosure preserves the edito
     expect(disclosure.open).toBe(false);
     expect(links[0]?.getAttribute('href')?.toLowerCase()).not.toContain('moved');
     expect(disclosure.querySelector('a')).toBeNull();
-    const draft = detail.querySelector<HTMLElement>('[role="checkbox"]')!;
-    await act(async () => draft.click());
+    const draft = await clearFalsePositive(detail);
     await act(async () => summary.click());
     await act(async () => summary.click());
     expect(detail.querySelector('[role="checkbox"]')).toBe(draft);
@@ -374,8 +384,7 @@ test('an acknowledged classification stays locked for reinspection without prote
     expect(host.querySelector('[data-protection]')?.textContent).toBe('false:false');
     const select = host.querySelector('[role="combobox"]');
     if (!select) throw new Error('Expected assessment selector');
-    const checkbox = host.querySelector<HTMLElement>('[role="checkbox"]')!;
-    await act(async () => checkbox.click());
+    await clearFalsePositive(host);
     expect(host.querySelector('[data-protection]')?.textContent).toBe('true:false');
     await act(async () => button(host, m.subject_classification_assessment_change()).click());
     expect(host.textContent).toContain(m.own_classifications_acknowledged());

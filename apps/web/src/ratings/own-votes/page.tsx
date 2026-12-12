@@ -161,7 +161,7 @@ export function CurrentViewerOwnVotesPage({
             candidate.dataset.ownVoteQuestion === outcome.pair.questionId,
         );
         row?.querySelector<HTMLButtonElement>('button')?.focus();
-      } else if (outcome.kind === 'refreshed') heading.current?.focus();
+      } else heading.current?.focus();
     },
   });
   const state = pendingCoordinate
@@ -257,8 +257,8 @@ export function OwnVotesWorkspace({
   const attempt = useRef(0);
   const selection = useRef<{ entry: OwnVoteEntry; active: boolean } | null>(null);
   const workspace = useRef<HTMLElement>(null);
-  const clearStatus = useRef<HTMLParagraphElement>(null);
-  const focusBeforeClear = useRef<Element | null>(null);
+  const removalStatus = useRef<HTMLParagraphElement>(null);
+  const focusBeforeRemoval = useRef<Element | null>(null);
   const selectionDeparture = useRef<OwnVotesDepartureControl | null>(null);
   const departure = confirmMovement ?? selectionDeparture;
   const movementOwner = useMemo(() => ({}), [state, page, returnIndex, cursor, locale]);
@@ -291,9 +291,9 @@ export function OwnVotesWorkspace({
       workspace.current?.querySelector<HTMLButtonElement>('[data-selected="true"] button')?.focus();
   }, [selectedPair]);
   useLayoutEffect(() => {
-    const status = clearStatus.current;
-    const before = focusBeforeClear.current;
-    focusBeforeClear.current = null;
+    const status = removalStatus.current;
+    const before = focusBeforeRemoval.current;
+    focusBeforeRemoval.current = null;
     if (!status || !before || !isCurrent()) return;
     const current = status.ownerDocument.activeElement;
     if (current === before || current === status.ownerDocument.body) status.focus({ preventScroll: true });
@@ -392,29 +392,31 @@ export function OwnVotesWorkspace({
     return focused && (focused === trigger || row?.contains(focused)) ? focused : null;
   }
 
-  function replaceFromReadback(readback: OwnVoteReadback, active: OwnVoteIntent, beforeClear?: Element | null) {
-    if (readback.kind === 'current') {
-      onUpdatePage((current) => {
-        const entry = current.votes.find((row) => votePairKey(row) === active.pair);
-        if (!entry) return current;
-        return replaceOwnVote(current, { ...entry, own: readback });
-      });
-      return;
-    }
-    if (readback.kind === 'cleared') {
-      const document = workspace.current?.ownerDocument;
-      const focused = document?.activeElement;
-      // The row and its dialog trigger are about to disappear. Leave a different live focus alone.
-      if (selectedFocus() || (beforeClear && (focused === beforeClear || focused === document?.body)))
-        focusBeforeClear.current = focused ?? null;
-      onUpdatePage((current) => removeOwnVote(current, active));
-      setSelectedPair(null);
-      setEditing(false);
-      setDraft('');
-    }
+  function replaceFromReadback(readback: Extract<OwnVoteReadback, { kind: 'current' }>, active: OwnVoteIntent) {
+    onUpdatePage((current) => {
+      const entry = current.votes.find((row) => votePairKey(row) === active.pair);
+      if (!entry) return current;
+      return replaceOwnVote(current, { ...entry, own: readback });
+    });
   }
 
-  async function send(active: OwnVoteIntent, beforeClear?: Element | null) {
+  function removeAfterAcknowledgement(active: OwnVoteIntent, beforeRemoval?: Element | null) {
+    const document = workspace.current?.ownerDocument;
+    const focused = document?.activeElement;
+    // The row and its controls are about to disappear. Leave a different live focus alone.
+    if (selectedFocus() || (beforeRemoval && (focused === beforeRemoval || focused === document?.body)))
+      focusBeforeRemoval.current = focused ?? null;
+    onUpdatePage((current) => removeOwnVote(current, active));
+    if (selection.current) selection.current.active = false;
+    selection.current = null;
+    setSelectedPair(null);
+    setEditing(false);
+    setDraft('');
+    setFeedback({ kind: active.method === 'DELETE' ? 'cleared' : 'review-missing' });
+    clearIntent();
+  }
+
+  async function send(active: OwnVoteIntent, beforeRemoval?: Element | null) {
     if (
       !selectedCurrent() ||
       !activeEntry ||
@@ -446,10 +448,8 @@ export function OwnVotesWorkspace({
           clearIntent();
           return;
         }
-        if (readback.kind === 'cleared' && active.method === 'DELETE') {
-          replaceFromReadback(readback, active, beforeClear);
-          setFeedback({ kind: 'cleared' });
-          clearIntent();
+        if (readback.kind === 'missing' || (readback.kind === 'cleared' && active.method === 'DELETE')) {
+          removeAfterAcknowledgement(active, beforeRemoval);
           return;
         }
         setAwaitingCommand(false);
@@ -479,7 +479,7 @@ export function OwnVotesWorkspace({
       intentRef.current = next;
       setIntent(next);
       setAwaitingCommand(true);
-      void send(next, method === 'DELETE' ? selectedFocus(clearTrigger) : undefined);
+      void send(next, selectedFocus(clearTrigger));
     } catch {
       setFeedback({ kind: 'rejected' });
     }
@@ -502,7 +502,7 @@ export function OwnVotesWorkspace({
     const currentAttempt = ++attempt.current;
     const ownsResult = () => selectedCurrent() && attempt.current === currentAttempt && intentRef.current === active;
     const wasUncertain = awaitingCommand;
-    const beforeClear = active.method === 'DELETE' ? selectedFocus() : undefined;
+    const beforeRemoval = selectedFocus();
     setBusy(true);
     setFeedback({ kind: 'reviewing' });
     try {
@@ -519,14 +519,9 @@ export function OwnVotesWorkspace({
         }
         return;
       }
-      if (!wasUncertain && (result.kind === 'cleared' || result.kind === 'missing') && active.method === 'DELETE') {
-        replaceFromReadback({ kind: 'cleared' }, active, beforeClear);
-        setFeedback({ kind: 'review-cleared' });
-        clearIntent();
-        return;
-      }
       if (result.kind === 'missing' || result.kind === 'cleared') {
-        setFeedback({ kind: wasUncertain ? 'review-missing' : 'readback-unavailable' });
+        if (wasUncertain) setFeedback({ kind: 'review-missing' });
+        else removeAfterAcknowledgement(active, beforeRemoval);
         return;
       }
       setFeedback({ kind: wasUncertain ? 'review-failed' : 'readback-unavailable' });
@@ -537,6 +532,12 @@ export function OwnVotesWorkspace({
     }
   }
 
+  const removalMessage =
+    feedback?.kind === 'cleared'
+      ? m.library_my_ratings_cleared()
+      : feedback?.kind === 'review-missing' && !awaitingCommand
+        ? m.library_my_ratings_review_missing()
+        : null;
   const message = (() => {
     if (!indexedPageValid) return m.library_my_ratings_unavailable();
     switch (visibleState) {
@@ -601,7 +602,7 @@ export function OwnVotesWorkspace({
             </p>
           ) : null}
           {visiblePage.votes.length === 0 ? (
-            feedback?.kind === 'cleared' || feedback?.kind === 'review-cleared' ? null : (
+            removalMessage ? null : (
               <p role="status">{visiblePage.next ? m.library_my_ratings_sparse() : m.library_my_ratings_empty()}</p>
             )
           ) : (
@@ -643,8 +644,7 @@ export function OwnVotesWorkspace({
                     onClear={(trigger) => startIntent('DELETE', undefined, trigger)}
                     onRetry={() => {
                       const active = intentRef.current;
-                      if (active && awaitingCommand)
-                        void send(active, active.method === 'DELETE' ? selectedFocus() : undefined);
+                      if (active && awaitingCommand) void send(active, selectedFocus());
                     }}
                     onReview={() => void reviewOriginal()}
                   />
@@ -652,9 +652,9 @@ export function OwnVotesWorkspace({
               }
             />
           )}
-          {feedback?.kind === 'cleared' || feedback?.kind === 'review-cleared' ? (
-            <p ref={clearStatus} role="status" tabIndex={-1}>
-              {m.library_my_ratings_cleared()}
+          {removalMessage ? (
+            <p ref={removalStatus} role="status" tabIndex={-1}>
+              {removalMessage}
             </p>
           ) : null}
           {feedback?.kind === 'rejected' ? (

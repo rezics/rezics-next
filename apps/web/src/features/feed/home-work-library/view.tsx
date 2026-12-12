@@ -2,7 +2,8 @@ import { bundledLibraryStateLabels } from '@rezics/definitions/bundled-display';
 import { localizedLibraryLabel } from '../../../library/profiles';
 import { AccountActionDialog } from '../../../session/account-action-dialog';
 import { createContext, useContext, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
-import { LibraryBigIcon } from 'lucide-react';
+import { pillClass } from '../action-bar';
+import { BookmarkIcon } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -183,7 +184,39 @@ export function HomeWorkLibraryAction({
       unavailable.push({ slot: 'actions', reason: m.collection_viewer_actions_unavailable({}, options) });
   }
   return (
-    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1" data-slot="home-work-library-action">
+    <div className="contents" data-slot="home-work-library-action">
+      {signedIn ? (
+        <a
+          href={href}
+          className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }), pillClass)}
+          title={m.favorites_save({}, options)}
+          data-slot="feed-library-action"
+        >
+          <BookmarkIcon aria-hidden />
+          <span className="sr-only">
+            {row?.entry.state === 'present'
+              ? m.collection_viewer_heading({}, options)
+              : m.feed_action_library({}, options)}
+          </span>
+        </a>
+      ) : (
+        <AccountActionDialog
+          returnTo={href}
+          trigger={
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              title={m.favorites_save({}, options)}
+              data-slot="feed-library-action"
+              className={pillClass}
+            >
+              <BookmarkIcon aria-hidden />
+              <span className="sr-only">{m.feed_action_library({}, options)}</span>
+            </Button>
+          }
+        />
+      )}
       {entry !== null ? (
         <span className="text-xs" data-slot="home-work-library-entry">
           {entry}
@@ -218,37 +251,6 @@ export function HomeWorkLibraryAction({
           ))}
         </span>
       ) : null}
-      {signedIn ? (
-        <a
-          href={href}
-          className={cn(
-            buttonVariants({ variant: 'secondary', size: 'sm' }),
-            'h-auto min-h-8 max-w-full whitespace-normal',
-          )}
-          data-slot="feed-library-action"
-        >
-          <LibraryBigIcon aria-hidden />
-          {row?.entry.state === 'present'
-            ? m.collection_viewer_heading({}, options)
-            : m.feed_action_library({}, options)}
-        </a>
-      ) : (
-        <AccountActionDialog
-          returnTo={href}
-          trigger={
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              data-slot="feed-library-action"
-              className="h-auto min-h-8 max-w-full whitespace-normal"
-            >
-              <LibraryBigIcon aria-hidden />
-              {m.feed_action_library({}, options)}
-            </Button>
-          }
-        />
-      )}
     </div>
   );
 }

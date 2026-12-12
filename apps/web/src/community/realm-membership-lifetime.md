@@ -15,6 +15,11 @@ Bootstrap data remains usable until this browser has observed a transition. Hydr
 the caller is command-ready; a remount with current standing does not refetch. `realm-participation` pins that
 first-paint edge and the failed-journey retry that reads standing without resending the command.
 
+A signed-in nonmember viewing the protected admission notice can reveal their own Account ID for private
+sharing with a Realm owner. The current Realm reader and session subject must agree. The field uses that
+subject only when it matches the [Members inspection format](members/page.tsx). Opening the disclosure
+performs no lookup or membership action. The browser handles copying, and changing accounts closes the disclosure.
+
 Membership command attempts keep their original action, idempotency key and CSRF token. A later explicit retry keeps
 that immutable intent; it never substitutes the replacement token. The retry itself must have a current caller and
 current native standing. Results, refresh rounds, leave checks, My Realms and Realm follow invalidations and router

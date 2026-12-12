@@ -138,8 +138,9 @@ export function RealmManagement({
       title.current?.focus({ preventScroll: true });
   }, [connected, requested, lifetime]);
 
-  const sectionLink = (section: Section, detail?: ReactNode) => {
-    const Icon = icons[section];
+  const sectionLink = (section: Section, detail?: ReactNode, variant?: 'return') => {
+    const asReturn = variant === 'return';
+    const Icon = asReturn ? ArrowLeftIcon : icons[section];
     const current = selected === section;
     return (
       <Link
@@ -151,6 +152,7 @@ export function RealmManagement({
         aria-current={current ? 'page' : undefined}
         className={cn(
           'flex min-h-10 min-w-0 items-center gap-3 rounded-lg px-2 py-2 text-sm font-medium wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11',
+          asReturn && 'w-fit gap-2 px-0 text-muted-foreground hover:text-foreground hover:underline',
           current && 'bg-sidebar-accent text-sidebar-accent-foreground',
           detail && 'gap-4 px-0 py-3 text-base',
         )}
@@ -165,10 +167,14 @@ export function RealmManagement({
       >
         <Icon
           aria-hidden
-          className={cn('size-4 shrink-0 text-muted-foreground', detail && 'size-5 self-start mt-0.5')}
+          className={cn(
+            'size-4 shrink-0 text-muted-foreground',
+            asReturn && 'rtl:rotate-180',
+            detail && 'size-5 self-start mt-0.5',
+          )}
         />
         <span className="min-w-0">
-          {labels[section]()}
+          {asReturn ? m.rw_realm_manage() : labels[section]()}
           {detail && <span className="mt-1 block text-sm font-normal text-muted-foreground">{detail}</span>}
         </span>
         {detail && <ChevronRightIcon aria-hidden className="ms-auto size-4 shrink-0" />}
@@ -265,10 +271,14 @@ export function RealmManagement({
             />
             <div className="min-w-0">
               <p className="font-semibold leading-snug">{realm.title}</p>
-              {allowed.length > 0 && (
-                <p className="mt-0.5 hidden text-xs font-medium text-muted-foreground md:block">
-                  {m.rw_realm_manage()}
-                </p>
+              {selected === 'bans' ? (
+                sectionLink('overview', undefined, 'return')
+              ) : (
+                allowed.length > 0 && (
+                  <p className="mt-0.5 hidden text-xs font-medium text-muted-foreground md:block">
+                    {m.rw_realm_manage()}
+                  </p>
+                )
               )}
             </div>
           </div>

@@ -13,10 +13,17 @@ import { TypeList, TypeListContext } from '../features/pages/type-list';
 import { OverviewContext } from '../features/pages/overview';
 import { SectionHeading } from '../library/section-heading';
 import { m } from '../paraglide/messages.js';
-import { BookChapterTarget, BookReviewTarget, chapterSource, type BookChapterDestination } from './book-targets';
+import {
+  bookChapterReader,
+  BookChapterTarget,
+  BookReviewTarget,
+  chapterSource,
+  type BookChapterDestination,
+} from './book-targets';
 import { isLocale, type Locale } from '../paraglide/runtime.js';
 import { Check, X } from 'lucide-react';
 import { bookFeedCaption } from './book-feed-caption';
+import { rememberBookOrigin, takeBookOrigin, type BookOrigin } from './book-origin';
 import { isZoneSubjectId } from './destinations';
 import type { ReceivedZonePage } from './receive';
 import { bookFilterHref, bookTabHref, matchesBookFilter, zoneMemberHref, zoneVisitHref, type ZoneVisit } from './visit';
@@ -63,29 +70,29 @@ function workHref({ visit, page }: BookContext, node: string, id: string, row?: 
 }
 
 /** Resolve focus only against mounted links from this read. A URL never supplies a title or grants a link. */
-export function restoreBookFocus(root: HTMLElement, visit: ZoneVisit): boolean {
-  if (!visit.focus) return false;
-  const [node, subject, row] = visit.focus.split('.');
+export function restoreBookFocus(root: HTMLElement, visit: ZoneVisit, origin?: BookOrigin): boolean {
+  if (!origin && !visit.focus) return false;
+  const [node, subject, row] = visit.focus?.split('.') ?? [];
   const section = [...root.querySelectorAll<HTMLElement>('[data-book-section]')].find(
-    (element) => element.dataset.bookSection === node,
+    (element) => element.dataset.bookSection === (origin?.section ?? node),
   );
   const link =
-    subject && section
-      ? [...section.querySelectorAll<HTMLAnchorElement>('a[href]')].find(
-          (element) =>
-            element.pathname === zoneMemberHref(visit, { id: subject }) &&
-            element.tabIndex >= 0 &&
-            (!row || element.closest<HTMLElement>('[data-book-row]')?.dataset.bookRow === row),
-        )
-      : undefined;
+    section &&
+    [...section.querySelectorAll<HTMLAnchorElement>('a[href]')].find((element) => {
+      if (element.tabIndex < 0) return false;
+      const candidate = element.closest<HTMLElement>('[data-book-row]')?.dataset.bookRow ?? null;
+      if (origin) return candidate === origin.row && (element.dataset.bookTarget ?? element.pathname) === origin.target;
+      return !!subject && (!row || candidate === row) && element.pathname === zoneMemberHref(visit, { id: subject });
+    });
   const target = link ?? section ?? root;
   target.focus({ preventScroll: true });
   target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  return !section || (!!subject && !link);
+  return !section || (Boolean(origin || subject) && !link);
 }
 
 export function BookPage({ context, children }: { context: BookContext; children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
+  const restored = useRef<{ page: ReceivedZonePage; focus: string | undefined } | null>(null);
   const [missing, setMissing] = useState(false);
   const { visit, page } = context;
   const [withdrawn, setWithdrawn] = useState(false);
@@ -106,12 +113,19 @@ export function BookPage({ context, children }: { context: BookContext; children
   }, [page]);
   useEffect(() => {
     const current = root.current;
-    if (current) setMissing(restoreBookFocus(current, visit));
+    if (!current || (restored.current?.page === page && restored.current.focus === visit.focus)) return;
+    restored.current = { page, focus: visit.focus };
+    setMissing(restoreBookFocus(current, visit, takeBookOrigin(current)));
   }, [page, visit.focus, withdrawn]);
   if (withdrawn) return <PageReadState failure={{ status: 202 }} locale={visit.locale} href={zoneVisitHref(visit)} />;
   return (
     <Books.Provider value={context}>
-      <div ref={root} tabIndex={-1} className="min-w-0 scroll-mt-24">
+      <div
+        ref={root}
+        tabIndex={-1}
+        className="min-w-0 scroll-mt-24"
+        onClick={(event) => rememberBookOrigin(event, { visit })}
+      >
         <p className="sr-only" role="status">
           {missing ? m.subject_relation_changed({}, { locale: isLocale(visit.locale) ? visit.locale : 'en' }) : null}
         </p>
@@ -483,6 +497,34 @@ function postedAt(value: unknown, locale: string) {
   );
 }
 
+function serialOpening(row: Record<string, unknown>, workId: string, locale: Locale) {
+  const chapter = row.startChapter;
+  if (
+    !isRecord(chapter) ||
+    chapter.workId !== workId ||
+    chapter.editionId !== null ||
+    chapter.chapterRole !== 'main' ||
+    chapter.releasedAt !== row.startedAt
+  )
+    return;
+  const target = chapterDestination(chapter);
+  const reader = target && bookChapterReader(target, locale);
+  if (!target || !reader) return;
+  return {
+    occurrence: target.occurrenceId,
+    link: (
+      <a
+        href={reader.href}
+        data-book-target={reader.targetKey}
+        className="mt-1 min-h-11 flex-col justify-center gap-0.5 rounded-sm text-primary underline-offset-4 hover:underline"
+      >
+        <span className="text-xs font-medium">{m.book_reader_open_chapter({}, { locale })}</span>
+        <bdi className="line-clamp-2 max-w-full">{target.title}</bdi>
+      </a>
+    ),
+  };
+}
+
 function BookFeed(props: Record<string, unknown>) {
   const context = useContext(Books);
   const value = useContext(OverviewContext);
@@ -554,10 +596,17 @@ function BookFeed(props: Record<string, unknown>) {
       }
       const evidence = caption?.(row);
       if (!evidence) return null;
+      const opening = read.order === 'newSerials' ? serialOpening(row, work.workId, locale) : undefined;
+      if (read.order === 'newSerials' && !opening) return null;
       return (
-        <li key={work.workId} className="min-w-0">
+        <li key={work.workId} data-book-row={opening?.occurrence} className="min-w-0">
           <CoverCard
-            secondary={evidence}
+            secondary={
+              <>
+                {evidence}
+                {opening?.link}
+              </>
+            }
             href={workHref(context, node, work.workId)}
             title={work.title}
             titleLang={work.lang}

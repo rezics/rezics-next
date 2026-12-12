@@ -93,7 +93,9 @@ async function surface() {
     );
   const rows = () => [...host.querySelectorAll<HTMLLIElement>('ul > li')];
   const toggle = (row = rows()[0]!) =>
-    row.querySelector<HTMLButtonElement>('[data-content-item-slot="trailing"] button[aria-controls]')!;
+    [...row.querySelectorAll<HTMLButtonElement>('[data-content-item-slot="actions"] button[aria-controls]')].find(
+      (control) => control.textContent === m.creator_offer_controls_manage(),
+    )!;
   const panel = (row = rows()[0]!) => document.getElementById(toggle(row).getAttribute('aria-controls')!)!;
   const price = () => panel().querySelector<HTMLInputElement>('input[name="price"]')!;
   const button = (name: string) =>
@@ -151,7 +153,9 @@ test('Offer identity, money, state and full title stay outside independent keybo
       m.money_formatted_recorded_minor({ display: '$12.00', amount: '1200', currency: 'USD', exponent: '2' }),
     );
     expect(row.querySelector('[data-content-item-slot="state"]')!.textContent).toBe(m.creator_offers_active());
-    expect(p.rows()[1]!.querySelector('a, form, [data-content-item-slot="trailing"] button[aria-controls]')).toBeNull();
+    expect(p.rows()[1]!.querySelector('a, form')).toBeNull();
+    const historyActions = p.rows()[1]!.querySelectorAll('[data-content-item-slot="actions"] button');
+    expect([...historyActions].map((control) => control.textContent)).toEqual([m.creator_inspect_open()]);
     expect(p.rows()[1]!.textContent).toContain(m.creator_offers_delisted());
     expect(p.panel().hidden).toBe(true);
     expect(p.toggle().getAttribute('aria-expanded')).toBe('false');
@@ -162,15 +166,19 @@ test('Offer identity, money, state and full title stay outside independent keybo
     await act(async () => p.user.tab());
     expect(document.activeElement).toBe(row.querySelector('[data-content-item-slot="preview"] summary'));
     await act(async () => p.user.tab());
-    const summary = row.querySelector<HTMLElement>('[data-content-item-slot="actions"] summary')!;
+    expect(document.activeElement?.textContent).toBe(m.creator_inspect_open());
+    await act(async () => p.user.tab());
+    expect(document.activeElement).toBe(p.toggle());
+    await act(async () => p.user.tab());
+    const summary = row.querySelector<HTMLElement>('[data-content-item-slot="trailing"] summary')!;
     expect(document.activeElement).toBe(summary);
     await p.click(summary);
     expect(summary.closest('details')?.querySelector('p')?.textContent).toBe(p.first.title);
     await act(async () => p.user.tab());
     expect(document.activeElement?.textContent).toBe(m.creator_offers_technical_details());
-    await act(async () => p.user.tab());
-    expect(document.activeElement?.textContent).toBe(m.creator_inspect_open());
-    await act(async () => p.user.tab());
+    await act(async () => p.user.tab({ shift: true }));
+    expect(document.activeElement).toBe(summary);
+    await act(async () => p.user.tab({ shift: true }));
     expect(document.activeElement).toBe(p.toggle());
     await act(async () => p.user.keyboard(' '));
     expect(p.panel().hidden).toBe(false);

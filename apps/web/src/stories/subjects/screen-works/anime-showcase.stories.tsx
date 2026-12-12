@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react';
+import { useCallback } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { View } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -90,13 +90,10 @@ function AnimeStory({
   realm?: boolean;
 }) {
   const locale = getLocale();
-  const [ready, setReady] = useState(false);
-  useLayoutEffect(() => {
+  const prepareFixture = useCallback(() => {
     selectAnimeShowcase(scenario);
-    setReady(true);
     return () => selectAnimeShowcase();
-  }, [scenario, locale, member, entry, realm]);
-  if (!ready) return null;
+  }, [scenario]);
   return (
     <WorkRatingSourcesContext.Provider
       value={
@@ -107,6 +104,7 @@ function AnimeStory({
     >
       <PageStory
         key={`${locale}:${member}:${entry}:${view}:${scenario}:${realm}`}
+        prepareFixture={prepareFixture}
         previewNewTabs
         visitor={member ? 'Signed In' : 'Signed Out'}
         accountId={member ? accounts.accounts[0]!.id : undefined}
@@ -140,6 +138,23 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+async function seriesReadsReady(canvasElement: HTMLElement) {
+  const page = within(canvasElement);
+  await waitFor(() => {
+    const counts = page.getByRole('group', { name: m.subject_reaction_counts_group() });
+    expect(counts).toHaveAttribute('aria-busy', 'false');
+    expect(counts.querySelector('[data-slot="reactions"]')).toHaveAccessibleName(m.reaction_reactions());
+    expect(within(counts).queryByRole('button')).toBeNull();
+    expect(page.queryByText(m.subject_reaction_recovery_failure())).toBeNull();
+    expect(page.queryByText(m.subject_reaction_recovery_pending())).toBeNull();
+    expect(page.queryByText(m.subject_purchase_pending())).toBeNull();
+    expect(page.queryByText(m.subject_purchase_unavailable())).toBeNull();
+    expect(page.queryByText(m.subject_purchase_denied())).toBeNull();
+    expect(page.queryByRole('button', { name: m.subject_purchase_retry() })).toBeNull();
+    expect(canvasElement.querySelector('[data-slot="subject-public-offers"]')).toBeNull();
+  });
+}
+
 export const Series: Story = {
   name: 'Anime · series',
   render: () => <AnimeStory />,
@@ -147,6 +162,7 @@ export const Series: Story = {
     const locale = getLocale();
     const slot = (name: string) => canvasElement.querySelector(`[data-slot="${name}"]`);
     await waitFor(() => expect(slot('screen-credit-highlights')).toBeVisible());
+    await seriesReadsReady(canvasElement);
     const highlights = slot('screen-credit-highlights') as HTMLElement;
     const directors = highlights.querySelector('[data-screen-field="schema:director"] dd') as HTMLElement;
     await expect(
@@ -214,6 +230,7 @@ export const Series: Story = {
     overview.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(activeTab('overview')).toHaveAttribute('aria-current', 'page'));
+    await seriesReadsReady(canvasElement);
   },
 };
 export const Film: Story = {
@@ -373,7 +390,10 @@ export const RatingSources: Story = {
     await expect(ratings.getByText(m.subject_ratings_provenance())).not.toBeVisible();
   },
 };
-export const SignedOut: Story = { render: () => <AnimeStory member={false} /> };
+export const SignedOut: Story = {
+  render: () => <AnimeStory member={false} />,
+  play: ({ canvasElement }) => seriesReadsReady(canvasElement),
+};
 export const Contents: Story = { render: () => <AnimeStory view="contents" /> };
 export const Characters: Story = { render: () => <AnimeStory view="characters" /> };
 export const Credits: Story = { render: () => <AnimeStory view="credits" /> };
@@ -395,6 +415,31 @@ export const SparseSeason: Story = {
     for (const slot of ['screen-credit-highlights', 'profile-group-cast', 'profile-group-credits', 'screen-metadata']) {
       await expect(canvasElement.querySelector(`[data-slot="${slot}"]`)).toBeNull();
     }
+  },
+};
+// Keep each failure visible until the reader chooses its own recovery action.
+export const FailedReactionCounts: Story = {
+  render: () => <AnimeStory scenario="failed-counts" />,
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    await expect(await page.findByText(m.subject_reactions_unavailable())).toBeVisible();
+    await expect(page.getByRole('button', { name: m.subject_reaction_counts_retry() })).toBeEnabled();
+  },
+};
+export const FailedOwnReaction: Story = {
+  render: () => <AnimeStory scenario="failed-own-reaction" />,
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    await expect(await page.findByText(m.subject_reaction_recovery_failure())).toBeVisible();
+    await expect(page.getByRole('button', { name: m.subject_reaction_recovery_retry() })).toBeEnabled();
+  },
+};
+export const FailedListings: Story = {
+  render: () => <AnimeStory scenario="failed-listings" />,
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    await expect(await page.findByText(m.subject_purchase_unavailable())).toBeVisible();
+    await expect(page.getByRole('button', { name: m.subject_purchase_retry() })).toBeEnabled();
   },
 };
 export const FailedEpisodeRetry: Story = {

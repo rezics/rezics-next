@@ -247,7 +247,7 @@ export function KnowledgeOrganizationPage({
               {command === 'preparing' && <p role="status">{copy.preparing}</p>}
               {command === 'idle' && (
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" className={control} onClick={actions.cancel}>
+                  <Button variant="outline" className={control} onClick={(event) => activate(event, actions.cancel)}>
                     {copy.cancel}
                   </Button>
                   {snapshot.state === 'ready' && page?.kind === 'outline' && (
@@ -312,7 +312,7 @@ export function KnowledgeOrganizationPage({
               <Button className={control} onClick={actions.confirm}>
                 {copy.confirm}
               </Button>
-              <Button variant="outline" className={control} onClick={actions.cancel}>
+              <Button variant="outline" className={control} onClick={(event) => activate(event, actions.cancel)}>
                 {copy.cancel}
               </Button>
             </div>

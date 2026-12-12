@@ -1,12 +1,18 @@
 import { CreatorCommerceNavigation } from './creator-commerce-navigation';
 import { ContentItem } from '@rezics/ui/content-item';
 import { EmptyState } from '@rezics/ui/empty-state';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Link } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
-import type { CreatorStatement, CreatorStatementsData, StatementFailure } from './creator-statements';
+import type {
+  CreatorStatement,
+  CreatorStatementLine,
+  CreatorStatementsData,
+  StatementFailure,
+} from './creator-statements';
 import { StatementDirectoryFrame } from './creator-statement-workspace';
 import { formatMinorAmount } from './money';
 import { recordedMoneyUnit } from './money-schema';
@@ -26,30 +32,50 @@ export function StatementAmount({
   currency,
   locale,
   moneyUnit,
-  presentation,
   emphasize = false,
 }: {
   value: number;
   currency: string;
   locale: string;
   moneyUnit?: unknown;
-  presentation?: 'evidence' | 'summary';
   emphasize?: boolean;
 }) {
-  const evidence = formatMinorAmount(locale, currency, value, moneyUnit, presentation);
-  const display = emphasize && evidence ? formatMinorAmount(locale, currency, value, moneyUnit, 'summary') : null;
-  // Emphasize only a separate localized price. Keep raw or unknown units intact.
+  const display = formatMinorAmount(locale, currency, value, moneyUnit, 'summary');
+  if (emphasize && display && moneyUnit) {
+    return <strong className="text-2xl font-semibold tracking-tight text-foreground tabular-nums">{display}</strong>;
+  }
+  return <span className="tabular-nums">{display ?? m.statements_amount_unavailable()}</span>;
+}
+
+/** Keep each source's exact recorded amounts together. Raw-only readings are already visible. */
+export function StatementAmountDetails({
+  source,
+  entries,
+  locale,
+}: {
+  source: CreatorStatement | CreatorStatementLine;
+  entries: readonly (readonly [string, number])[];
+  locale: string;
+}) {
+  const unit = recordedMoneyUnit(source);
+  if (!unit) return null;
+  const records = entries.flatMap(([label, value]) => {
+    const evidence = formatMinorAmount(locale, source.currency, value, unit);
+    const display = formatMinorAmount(locale, source.currency, value, unit, 'summary');
+    return evidence && evidence !== display ? [{ label, evidence }] : [];
+  });
+  if (!records.length) return null;
   return (
-    <span className="tabular-nums">
-      {display && evidence && evidence !== display && evidence.startsWith(display) ? (
-        <>
-          <strong className="text-xl font-semibold tracking-tight text-foreground">{display}</strong>
-          <span className="text-sm font-normal text-muted-foreground">{evidence.slice(display.length)}</span>
-        </>
-      ) : (
-        (evidence ?? m.statements_amount_unavailable())
-      )}
-    </span>
+    <NativeDisclosure label={m.rwstatement_units()}>
+      <dl className="space-y-3 text-start font-normal">
+        {records.map(({ label, evidence }) => (
+          <div key={label} className="space-y-1">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="select-all tabular-nums">{evidence}</dd>
+          </div>
+        ))}
+      </dl>
+    </NativeDisclosure>
   );
 }
 
@@ -202,7 +228,7 @@ export function CreatorStatementsPage({
                     key={statement.id}
                     title={`${statementMonth(statement.period, locale)} · ${statement.currency.toUpperCase()}`}
                     headingLevel={2}
-                    className="py-5 [&_[data-content-item-slot=trailing]]:basis-full"
+                    className="py-4 [&_h2]:text-xl [&_h2]:underline [&_h2]:decoration-1 [&_h2]:underline-offset-4 [&_[data-content-item-slot=trailing]]:basis-full"
                     href={statementHref(locale, statement.id, undefined, cursor)}
                     state={
                       <span className="text-sm font-medium">
@@ -210,7 +236,7 @@ export function CreatorStatementsPage({
                       </span>
                     }
                     trailing={
-                      <div className="min-w-0 space-y-1 @min-[40rem]/content-item:text-end">
+                      <div className="min-w-0 flex-1 space-y-1 @min-[40rem]/content-item:text-end">
                         <p className="text-sm text-muted-foreground">{m.statements_creator_share()}</p>
                         <p className="break-words font-semibold">
                           <StatementAmount
@@ -221,6 +247,11 @@ export function CreatorStatementsPage({
                             locale={locale}
                           />
                         </p>
+                        <StatementAmountDetails
+                          source={statement}
+                          entries={[[m.statements_creator_share(), statement.creatorShareMinor]]}
+                          locale={locale}
+                        />
                       </div>
                     }
                   />

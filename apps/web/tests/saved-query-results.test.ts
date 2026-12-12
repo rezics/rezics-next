@@ -27,6 +27,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
+const { LibraryApplicationBoundary } = await import('../src/session/library-application');
 const { DynamicCollectionPage } = await import('../src/library/dynamic-collection-page.tsx');
 const { loadEditableCollectionPage } = await import('../src/library/collection-load.ts');
 const { libraryNavigationQuery } = await import('../src/library/pins-read');
@@ -86,7 +87,11 @@ function renderPage(page: typeof savedPage & Record<string, unknown>, viewerId?:
         createElement(
           RouterContextProvider,
           { router },
-          createElement(DynamicCollectionPage, { page, ...(viewerId === undefined ? {} : { viewerId }) }),
+          createElement(
+            LibraryApplicationBoundary,
+            null,
+            createElement(DynamicCollectionPage, { page, ...(viewerId === undefined ? {} : { viewerId }) }),
+          ),
         ),
       ),
     );
@@ -325,6 +330,8 @@ test('a saved results page keeps unique subjects, omits counts, notes and the bu
   const text = html.replace(/<[^>]*>/g, ' ');
   expect(html).toContain('Saved query');
   expect(html).toContain('A book');
+  expect(html).toContain('data-saved-query-review');
+  expect(html.indexOf('A book')).toBeLessThan(html.indexOf('data-saved-query-review'));
   expect(html).toContain('/collections/saved/rule');
   expect(html).toContain('/collections/saved/publish');
   expect(html).not.toContain(m.library_collection_builtin_rule());
@@ -342,8 +349,10 @@ test('a saved results page keeps unique subjects, omits counts, notes and the bu
   );
   expect(noRuleUpdate).not.toContain('/collections/saved/rule');
   expect(noRuleUpdate).toContain('/collections/saved/publish');
-  expect(renderPage(savedPage, 'reader')).not.toContain('/collections/saved/rule');
-  expect(renderPage(savedPage, 'reader')).not.toContain('/collections/saved/publish');
+  const reader = renderPage(savedPage, 'reader');
+  expect(reader).not.toContain('data-saved-query-review');
+  expect(reader).not.toContain('/collections/saved/rule');
+  expect(reader).not.toContain('/collections/saved/publish');
   expect(renderPage({ ...savedPage, builtinKind: 'everything' })).toContain(m.library_collection_builtin_rule());
   expect(renderPage({ ...savedPage, builtinKind: 'everything' }, 'owner')).not.toContain('/publish');
 });

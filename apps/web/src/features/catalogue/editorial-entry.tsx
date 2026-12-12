@@ -1,7 +1,6 @@
 import { Children, Fragment, isValidElement, type ReactNode } from 'react';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
-import { miraSmPointerTarget } from './catalogue-control-target';
 import { m } from '../../paraglide/messages.js';
 import { useSession } from '../../session/query';
 import { identifierVisitHref } from './identifier-current-visit';
@@ -21,7 +20,7 @@ import { LiteraryProfileEntry } from './literary-profile-entry';
 import { AlbumProfileEntry } from './album-profile-entry';
 import { SubjectFactsEntry } from './subject-facts-entry';
 import { SubjectTermsEntry } from './subject-terms-entry';
-import { SubjectChangesLink } from './subject-changes-link';
+import { SubjectChangesLink, SubjectHistoryLink } from './subject-changes-link';
 import { ReleaseFidelityEntry } from './release-fidelity/entry';
 import { CatalogueFileProfileEntry } from './catalogue-file-profile/entry';
 import {
@@ -29,7 +28,6 @@ import {
   contributionHref,
   subjectContributionEntries,
   type CatalogueEntry,
-  type ContributionGroup,
 } from './catalogue-entry';
 
 function match<Props>(
@@ -94,28 +92,21 @@ export function collectEditorialEntries(children: ReactNode): { entries: Catalog
 
 export function contributionMenu(entries: CatalogueEntry[], locale: string, signedOut: boolean): MenuEntry[] {
   const o = { locale: locale as never };
-  const groups: { group: ContributionGroup; label: string }[] = [
-    { group: 'create', label: m.contribute_create({}, o) },
-    { group: 'edit', label: m.contribute_edit({}, o) },
-    { group: 'review', label: m.contribute_review({}, o) },
-    { group: 'read', label: m.contribute_read({}, o) },
-  ];
-  return groups.flatMap(({ group, label }) => {
-    const links = entries.filter((entry) => entry.group === group);
-    return links.length
-      ? [
-          {
-            type: 'submenu' as const,
-            label,
-            entries: links.map((entry) => ({
-              type: 'link' as const,
-              label: entry.label,
-              href: contributionHref(entry, signedOut),
-            })),
-          },
-        ]
-      : [];
-  });
+  const menu: MenuEntry[] = [];
+  const edit: MenuEntry[] = [];
+  const create: MenuEntry[] = [];
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    const href = contributionHref(entry, signedOut);
+    if (seen.has(href)) continue;
+    seen.add(href);
+    const section = entry.group === 'edit' ? edit : entry.group === 'create' ? create : menu;
+    section.push({ type: 'link', label: entry.label, href });
+  }
+  if (menu.length && (edit.length || create.length)) menu.push({ type: 'separator' });
+  if (edit.length) menu.push({ type: 'submenu', label: m.contribute_edit({}, o), entries: edit });
+  if (create.length) menu.push({ type: 'submenu', label: m.contribute_create({}, o), entries: create });
+  return menu;
 }
 
 /** One existing-shell entry; navigation performs no producer reads or permission mirroring. */
@@ -136,7 +127,13 @@ export function EditorialEntry({
 }) {
   const { state } = useSession();
   const collected = collectEditorialEntries(children);
-  const entries = [...collected.entries, ...subjectContributionEntries({ id, label, locale, context, realm })];
+  const address = { id, label, locale, context, realm };
+  const history = catalogueEntries.changes({ id, title: label, locale });
+  const showHistory = collected.entries.some((entry) => entry.href === history.href);
+  const entries = [
+    ...collected.entries.filter((entry) => entry.href !== history.href),
+    ...subjectContributionEntries(address),
+  ];
   entries.push(storyArcEntry({ locale, realm }));
   entries.push({
     group: 'edit',
@@ -147,17 +144,22 @@ export function EditorialEntry({
   return (
     <>
       {collected.retained}
-      <span data-slot="subject-contribute">
+      <span data-slot="subject-contribute" className="inline-flex max-w-full flex-wrap items-center gap-1">
         <Menu
           title={m.contribute_title({}, o)}
           backLabel={m.contribute_back({}, o)}
           trigger={
-            <Button variant="outline" size="sm" className={miraSmPointerTarget}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere max-md:min-h-11 pointer-coarse:min-h-11"
+            >
               {m.contribute_title({}, o)}
             </Button>
           }
           entries={contributionMenu(entries, locale, state === 'signed-out')}
         />
+        {showHistory && <SubjectHistoryLink {...address} />}
       </span>
     </>
   );

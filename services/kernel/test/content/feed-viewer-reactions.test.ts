@@ -4,12 +4,10 @@ import { ENABLED_CONTENT_VOTES } from '../../src/content/contract/bounds.ts';
 import { feedReactionAdviceFromOperations } from '../../src/content/feed-reaction-advice.ts';
 import { isReactionSetEnabled, REACTION_KINDS } from '../../src/content/reactions.ts';
 
-test('only thread and post votes are writable across the retained reaction vocabulary', () => {
+test('threads, posts and Subjects accept only the enabled votes', () => {
   expect(ENABLED_CONTENT_VOTES).toEqual(['upvote', 'downvote']);
   for (const target of ['thread', 'post', 'subject'] as const) {
-    expect(REACTION_KINDS.filter((kind) => isReactionSetEnabled(target, kind))).toEqual(
-      target === 'subject' ? [] : [...ENABLED_CONTENT_VOTES],
-    );
+    expect(REACTION_KINDS.filter((kind) => isReactionSetEnabled(target, kind))).toEqual([...ENABLED_CONTENT_VOTES]);
   }
 });
 

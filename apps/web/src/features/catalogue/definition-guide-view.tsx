@@ -335,13 +335,15 @@ function Constraints({
                 <ContentItemFrame key={id} as="div" className="min-w-0 p-3">
                   <details className="min-w-0">
                     <NativeDisclosureSummary className={summaryClassName}>
-                      {qualifier ? <Meaning values={qualifier.labels} locale={locale} /> : <code>{id}</code>}
+                      <Meaning values={qualifier?.labels} locale={locale} />
                     </NativeDisclosureSummary>
-                    {qualifier && (
+                    {qualifier ? (
                       <div className="mt-3 space-y-3">
                         <Meaning values={qualifier.descriptions} locale={locale} />
                         <Constraints definition={qualifier} release={release} locale={locale} qualifiers={false} />
                       </div>
+                    ) : (
+                      <code className="break-all">{id}</code>
                     )}
                   </details>
                 </ContentItemFrame>
@@ -532,10 +534,15 @@ export function DefinitionGuide({
 }) {
   const query = useQuery({
     queryKey: ['definition-guide', address, locale],
-    queryFn: () => transport.read(locale as GuideLocale),
+    queryFn: async ({ signal }) => {
+      const result = await transport.read(locale as GuideLocale);
+      signal.throwIfAborted();
+      return result;
+    },
     initialData: initial,
     retry: false,
-    staleTime: 0,
+    // A supplied route read also owns a switch between addresses on the same mounted observer.
+    staleTime: initial === undefined ? 0 : Infinity,
     gcTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,

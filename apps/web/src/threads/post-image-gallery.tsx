@@ -1,51 +1,51 @@
-import { createIsomorphicFn } from '@tanstack/react-start';
-import { lazy, Suspense, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
+import { m } from '../paraglide/messages.js';
 import type { DocumentImagePresentation } from './document-media';
 import { NativeDocumentImage } from './document-media-image';
-import { PhotoCarousel as ServerPhotoCarousel } from './post-photo-carousel';
-
-const PhotoCarousel = createIsomorphicFn()
-  .server(() => ServerPhotoCarousel)
-  .client(() => lazy(async () => ({ default: (await import('./post-photo-carousel')).PhotoCarousel })))();
 
 export type PostPhoto = Readonly<{ image: DocumentImagePresentation; alt: string }>;
 export type GalleryProps = { images: readonly PostPhoto[]; href: string; locale: string };
 
-function PhotoPreview({ images, href, locale }: GalleryProps) {
+export function PostImageGallery({ images, href, locale }: GalleryProps) {
+  const first = images[0];
+  if (!first) return null;
+  const single = images.length === 1;
+  const tiles = images.slice(0, 4);
   return (
-    <div className="flex overflow-hidden">
-      {images.map((photo, index) => (
+    <div
+      data-slot="post-image-gallery"
+      role="group"
+      aria-label={m.feed_photo_gallery({}, { locale: locale as never })}
+      className={
+        single
+          ? 'relative isolate z-20 w-full min-w-0'
+          : 'relative isolate z-20 grid aspect-[16/9] w-full min-w-0 grid-cols-2 grid-rows-2 gap-0.5 overflow-hidden rounded-2xl'
+      }
+      style={
+        single
+          ? ({
+              '--feed-image-ratio': Math.min(2, Math.max(0.75, first.image.width / first.image.height)),
+            } as CSSProperties)
+          : undefined
+      }
+    >
+      {tiles.map((photo, index) => (
         <div
           key={photo.image.id}
-          className="min-w-0 flex-none basis-full"
-          inert={index !== 0}
-          aria-hidden={index !== 0}
+          className={
+            tiles.length === 2 || (tiles.length === 3 && index === 0)
+              ? 'relative row-span-2 min-h-0 min-w-0'
+              : 'relative min-h-0 min-w-0'
+          }
         >
-          <NativeDocumentImage {...photo} locale={locale} feedHref={href} inspectable={false} />
+          <NativeDocumentImage {...photo} locale={locale} feedHref={href} tile={!single} inspectable={false} />
+          {index === 3 && images.length > 4 ? (
+            <span className="pointer-events-none absolute inset-0 z-30 grid place-items-center bg-black/45 text-xl font-semibold text-white">
+              +{new Intl.NumberFormat(locale).format(images.length - 4)}
+            </span>
+          ) : null}
         </div>
       ))}
-    </div>
-  );
-}
-
-export function PostImageGallery(props: GalleryProps) {
-  const first = props.images[0];
-  if (!first) return null;
-  const style = {
-    '--feed-image-ratio': Math.min(3, Math.max(0.85, first.image.width / first.image.height)),
-  } as CSSProperties;
-  return (
-    <div data-slot="post-image-gallery" className="relative isolate z-20 w-full min-w-0" style={style}>
-      {props.images.length === 1 ? (
-        <NativeDocumentImage {...first} locale={props.locale} feedHref={props.href} inspectable={false} />
-      ) : (
-        <Suspense fallback={<PhotoPreview {...props} />}>
-          <PhotoCarousel
-            key={JSON.stringify([props.href, props.images.map(({ image }) => [image.id, image.digest])])}
-            {...props}
-          />
-        </Suspense>
-      )}
     </div>
   );
 }

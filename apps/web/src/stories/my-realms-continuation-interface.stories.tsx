@@ -159,11 +159,8 @@ const meta = {
         if (realm.current.actions.manage.state === 'available')
           await expect(item.getByRole('link', { name: m.my_realms_manage({}, options) })).toBeVisible();
         else await expect(item.queryByRole('link', { name: m.my_realms_manage({}, options) })).toBeNull();
-        const media = [realm.current.avatar, realm.current.banner];
-        if (media.some((image) => image.state === 'none'))
-          await expect(item.getAllByText(m.realm_appearance_no_image({}, options))).not.toHaveLength(0);
-        if (media.some((image) => image.state === 'unavailable'))
-          await expect(item.getAllByText(m.realm_appearance_image_unavailable({}, options))).not.toHaveLength(0);
+        await expect(item.queryByText(m.realm_appearance_no_image({}, options))).toBeNull();
+        await expect(item.queryByText(m.realm_appearance_image_unavailable({}, options))).toBeNull();
       }
 
       if (page.realms.length === 0) {

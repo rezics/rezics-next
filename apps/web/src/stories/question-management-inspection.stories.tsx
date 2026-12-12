@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
+import { useState, type ComponentProps } from 'react';
 import { m } from '../paraglide/messages.js';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { PatternStory } from './page';
@@ -148,10 +149,47 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const RetiredDefinitionInspection: Story = {};
+export const RetiredDefinitionInspection: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const selected = await canvas.findByRole('heading', { name: 'Translation clarity' });
+    await expect(selected).toBeVisible();
+    await expect(selected).toHaveAccessibleDescription(
+      `${m.home_question_release()} · ${m.realm_question_management_retired()}`,
+    );
+    await expect(canvas.getByRole('button', { name: m.realm_question_restore() })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.realm_question_retire() })).toBeNull();
+    await expect(canvas.queryByRole('heading', { name: m.realm_question_caption_history() })).toBeNull();
+    await expect(canvas.queryByText(m.realm_question_history_empty())).toBeNull();
+    const directory = canvas.getByRole('region', { name: m.rwcriteria_active_questions() });
+    await expect(within(directory).getByRole('button', { name: /Translation accuracy/ })).toBeVisible();
+    await expect(directory.querySelector('[aria-current="page"]')).toBeNull();
+    const jump = canvas.queryByRole('button', { name: m.rwcriteria_active_questions() });
+    if (jump) {
+      await userEvent.click(jump);
+      await expect(within(directory).getByRole('heading')).toHaveFocus();
+      await userEvent.tab();
+      await expect(within(directory).getByRole('button', { name: m.rwcriteria_back_to_definition() })).toHaveFocus();
+      await userEvent.keyboard('{Enter}');
+      await expect(selected).toHaveFocus();
+    }
+  },
+};
 
 export const ActiveSelection: Story = {
-  args: { page: activePage, address: { selectedQuestionId: activeId, cursor: null } },
+  args: { page: activePage, address: { selectedQuestionId: activeId, cursor: null }, history: captionHistory },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('button', { name: m.realm_question_retire() })).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: 'Translation accuracy' })).toHaveAccessibleDescription(
+      `${m.home_question_release()} · ${m.realm_question_management_active()}`,
+    );
+    await expect(canvas.queryByRole('button', { name: m.realm_question_restore() })).toBeNull();
+    await expect(canvas.getByRole('button', { name: /Translation accuracy/ })).toHaveAttribute('aria-current', 'page');
+    // A late observation for the retired definition cannot supply this one's history.
+    await expect(canvas.queryByRole('heading', { name: m.realm_question_caption_history() })).toBeNull();
+    await expect(canvas.queryByText('Translation clarity')).toBeNull();
+  },
 };
 
 export const CreationReview: Story = {
@@ -169,7 +207,66 @@ export const CreationReview: Story = {
   },
 };
 
-export const CaptionHistory: Story = { args: { history: captionHistory } };
+export const CaptionHistory: Story = {
+  args: { history: captionHistory },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const history = within(await canvas.findByRole('region', { name: m.realm_question_caption_history() }));
+    await expect(history.getByText('Translation accuracy')).toBeVisible();
+    await expect(history.getByText('Translation clarity')).toBeVisible();
+    const back = canvas.getByRole('button', { name: m.rwcriteria_back_to_definition() });
+    await expect(back).toHaveAccessibleDescription('Translation clarity');
+    await userEvent.click(back);
+    await expect(canvas.getByRole('heading', { name: 'Translation clarity' })).toHaveFocus();
+  },
+};
+
+export const EmptyCaptionHistory: Story = {
+  args: {
+    history: { state: 'ready', questionId: retiredId, cursor: null, page: { labels: [], next: null } },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const history = within(await canvas.findByRole('region', { name: m.realm_question_caption_history() }));
+    await expect(history.getByText(m.realm_question_history_empty())).toBeVisible();
+    await expect(history.queryByRole('list')).toBeNull();
+    await expect(history.queryByRole('button')).toBeNull();
+  },
+};
+
+export const LoadingCaptionHistory: Story = {
+  args: { history: { state: 'loading', questionId: retiredId, cursor: null } },
+  play: async ({ canvasElement }) => {
+    const region = await within(canvasElement).findByRole('region', { name: m.realm_question_caption_history() });
+    await expect(region).toHaveAttribute('aria-busy', 'true');
+    await expect(within(region).getByText(m.home_questions_loading())).toBeVisible();
+    await expect(within(region).queryByText(m.realm_question_history_empty())).toBeNull();
+  },
+};
+
+function HistoryRetry(props: ComponentProps<typeof QuestionManagementContent>) {
+  const [retried, setRetried] = useState(false);
+  return (
+    <QuestionManagementContent
+      {...props}
+      history={retried ? captionHistory : { state: 'unavailable', questionId: retiredId, cursor: null }}
+      onRetryHistory={() => setRetried(true)}
+    />
+  );
+}
+
+export const UnavailableCaptionHistory: Story = {
+  render: (args) => <HistoryRetry {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const history = within(await canvas.findByRole('region', { name: m.realm_question_caption_history() }));
+    await expect(history.getByText(m.realm_question_history_unavailable())).toBeVisible();
+    await expect(history.queryByText(m.realm_question_history_empty())).toBeNull();
+    await userEvent.click(history.getByRole('button', { name: m.home_questions_retry() }));
+    await expect(await history.findByText('Translation clarity')).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: 'Translation clarity' })).toBeVisible();
+  },
+};
 
 export const StaleConflict: Story = {
   args: { commandStates: { caption: 'stale' }, requireFreshInspection: true, refreshingConflict: true },

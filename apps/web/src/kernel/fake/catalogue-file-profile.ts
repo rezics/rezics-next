@@ -225,41 +225,45 @@ export function catalogueFileProfileFixture(scenario: CatalogueFileScenario = 'r
       }
       if (url.pathname === `/v1/subjects/${catalogueFile}/relations` && request.method === 'GET')
         return json(relationPage(url.searchParams.get('property') ?? '', url.searchParams.get('cursor')));
-      if (url.pathname === `/v1/subjects/${catalogueEpisode}/links` && request.method === 'GET') {
-        const start = url.searchParams.get('cursor') ? Number(url.searchParams.get('cursor')) : 0;
-        const rows = [catalogueFile, catalogueFileTwo].slice(start, start + RELEASE_ASSOCIATION_LIMIT);
+      const episodeLinks = url.pathname === `/v1/subjects/${catalogueEpisode}/links`;
+      const fileLinks = url.pathname === `/v1/subjects/${catalogueFile}/links`;
+      if ((episodeLinks || fileLinks) && request.method === 'GET') {
+        const property = episodeLinks ? 'schema:encodesCreativeWork' : 'schema:associatedMedia';
+        const target = episodeLinks ? catalogueEpisode : catalogueFile;
+        const type = episodeLinks ? 'schema:MediaObject' : 'rezics:AnimeRelease';
+        const owners = episodeLinks ? [catalogueFile, catalogueFileTwo] : [catalogueRelease];
+        const requested = url.searchParams.get('property');
+        if ((requested && requested !== property) || (episodeLinks && active === 'concealed-episode'))
+          return json({ links: [], next: null, count: { value: 0, exact: true } });
+        const start = Number(url.searchParams.get('cursor') ?? 0);
+        const rows = owners.slice(start, start + RELEASE_ASSOCIATION_LIMIT);
         return json({
-          links: rows.map((id, index) => ({
-            subject: id,
-            property: 'schema:encodesCreativeWork',
-            statement: `00000000-0000-4000-8000-${(0xa400 + index).toString(16).padStart(12, '0')}`,
-            assertion: statement(
-              `00000000-0000-4000-8000-${(0xa400 + index).toString(16).padStart(12, '0')}`,
-              'schema:encodesCreativeWork',
-              'wikibase-item',
-              { type: 'value', content: catalogueEpisode },
-              digest,
-            ),
-            related: {
-              [id]: {
-                type: 'schema:MediaObject',
-                types: ['schema:MediaObject'],
-                label: { value: id === catalogueFileTwo ? 'Episode 1 file B' : 'Episode 1 file A', language: 'en' },
-              },
-            },
-            summary: {
+          links: rows.map((id, index) => {
+            const occurrence = (episodeLinks ? 0xa400 : 0xa500) + start + index;
+            const assertion = `00000000-0000-4000-8000-${occurrence.toString(16).padStart(12, '0')}`;
+            const label =
+              id === catalogueRelease ? 'Episode 1 Blu-ray' : id === catalogueFileTwo ? 'Episode 1 file B' : 'Episode 1 file A';
+            const summary = {
               id,
-              type: 'schema:MediaObject',
-              types: ['schema:MediaObject'],
-              label: { value: id === catalogueFileTwo ? 'Episode 1 file B' : 'Episode 1 file A', language: 'en' },
+              type,
+              types: [type],
+              label: { value: label, language: 'en' },
               creativeWork: true,
               cover: null,
-            },
-            type: 'schema:MediaObject',
-            label: id === catalogueFileTwo ? 'Episode 1 file B' : 'Episode 1 file A',
-          })),
+            };
+            return {
+              subject: id,
+              property,
+              statement: assertion,
+              assertion: statement(assertion, property, 'wikibase-item', { type: 'value', content: target }, digest),
+              related: { [id]: summary },
+              summary,
+              type,
+              label,
+            };
+          }),
           next: null,
-          count: { value: 2, exact: true },
+          count: { value: owners.length, exact: true },
         });
       }
       if (request.method === 'GET' && url.pathname.startsWith('/v1/subjects/')) {
@@ -273,7 +277,9 @@ export function catalogueFileProfileFixture(scenario: CatalogueFileScenario = 'r
                 ? 'schema:Episode'
                 : id === catalogueGroup
                   ? 'rezics:ReleaseGroup'
-                  : 'schema:MediaObject',
+                  : id === catalogueRelease
+                    ? 'rezics:AnimeRelease'
+                    : 'schema:MediaObject',
             labels: {
               en:
                 id === catalogueEpisode
@@ -281,7 +287,7 @@ export function catalogueFileProfileFixture(scenario: CatalogueFileScenario = 'r
                   : id === catalogueFileTwo
                     ? 'Episode 1 file B'
                     : id === catalogueRelease
-                      ? 'Japanese paperback'
+                      ? 'Episode 1 Blu-ray'
                       : 'Related file',
             },
             statements: {},

@@ -45,6 +45,7 @@ import { CommunityNativeByline, CommunityNativePresentation } from './subject-co
 import type { VerificationConfig } from '../../report/turnstile';
 import { SubjectReviewRow } from './subject-review-row';
 import { rememberBookReviewReturn, restoreBookReviewReturn, revealBookReviewReturn } from './subject-review-history';
+import { FeedCardHeader } from '../feed/thread-card-menu';
 import { SubjectCommunityInteractions } from './subject-community-interactions';
 import {
   GLOBAL,
@@ -776,8 +777,19 @@ export function SubjectCommunityRegion({
               returnTo,
             );
             const reader = community?.reader ?? null;
-            const interactions = (
+            const reviewDetails = review && !bookReviews && (
+              <details className="min-w-0 text-sm text-muted-foreground">
+                <DisclosureSummary className="w-fit cursor-pointer rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                  {m.subject_details({}, options)}
+                </DisclosureSummary>
+                <div className="mt-2 space-y-2">
+                  <SubjectCommunityPreview kind={kind} thread={thread} locale={locale} />
+                </div>
+              </details>
+            );
+            return (
               <SubjectCommunityInteractions
+                key={key}
                 review={review}
                 compact={compact}
                 thread={thread}
@@ -792,83 +804,79 @@ export function SubjectCommunityRegion({
                 {...(verification ? { verification } : {})}
                 {...(preparedTransport ? { preparedTransport } : {})}
                 {...(preparedWatch ? { preparedWatch } : {})}
-              />
-            );
-            const reviewDetails = review && !bookReviews && (
-              <details className="min-w-0 text-sm text-muted-foreground">
-                <DisclosureSummary className="w-fit cursor-pointer rounded-sm hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-                  {m.subject_details({}, options)}
-                </DisclosureSummary>
-                <div className="mt-2 space-y-2">
-                  <SubjectCommunityPreview kind={kind} thread={thread} locale={locale} />
-                </div>
-              </details>
-            );
-            return review ? (
-              <li key={key} data-row-key={key} className="min-w-0">
-                <SubjectReviewRow
-                  thread={thread}
-                  author={authors?.[thread.authorId]}
-                  href={threadHref}
-                  locale={locale}
-                  now={now}
-                  details={reviewDetails}
-                  actions={interactions}
-                  book={bookReviews}
-                  headingLevel={rowHeadingLevel}
-                />
-              </li>
-            ) : (
-              <ContentItem
-                key={key}
-                data-row-key={key}
-                headingLevel={rowHeadingLevel}
-                title={thread.title || m.threads_untitled({}, options)}
-                href={threadHref}
-                railPlacement="below"
-                metadata={
-                  <div className="min-w-0 [&_.truncate]:overflow-visible [&_.truncate]:whitespace-normal">
-                    {thread.nativeCard ? (
-                      <CommunityNativeByline
+              >
+                {(actions, menu) =>
+                  review ? (
+                    <li key={key} data-row-key={key} className="min-w-0">
+                      <SubjectReviewRow
+                        thread={thread}
                         author={authors?.[thread.authorId]}
-                        createdAt={thread.createdAt}
-                        now={now}
-                        locale={locale}
-                      />
-                    ) : (
-                      <Byline
-                        locale={locale}
-                        author={authors?.[thread.authorId]}
-                        createdAt={thread.createdAt}
-                        now={now}
-                        showAuthor
-                        size="sm"
-                      />
-                    )}
-                  </div>
-                }
-                preview={
-                  <div className="min-w-0 space-y-3">
-                    {thread.nativeCard ? (
-                      <CommunityNativePresentation
-                        card={thread.nativeCard}
-                        summary={thread.summary}
-                        locale={locale}
-                        now={now}
                         href={threadHref}
-                        retryHref={retryHref}
+                        locale={locale}
+                        now={now}
+                        details={reviewDetails}
+                        actions={actions}
+                        menu={menu}
+                        book={bookReviews}
+                        headingLevel={rowHeadingLevel}
                       />
-                    ) : (
-                      thread.summary && <p className="text-muted-foreground">{thread.summary}</p>
-                    )}
-                    {thread.card ? (
-                      <CommunityCardPresentation card={thread.card} locale={locale} now={now} href={threadHref} />
-                    ) : null}
-                    <SubjectCommunityPreview kind={kind} thread={thread} locale={locale} />
-                  </div>
+                    </li>
+                  ) : (
+                    <ContentItem
+                      key={key}
+                      data-row-key={key}
+                      headingLevel={rowHeadingLevel}
+                      title={thread.title || m.threads_untitled({}, options)}
+                      href={threadHref}
+                      railPlacement="below"
+                      context={
+                        <FeedCardHeader menu={menu}>
+                          <div className="min-w-0 [&_.truncate]:overflow-visible [&_.truncate]:whitespace-normal">
+                            {thread.nativeCard ? (
+                              <CommunityNativeByline
+                                author={authors?.[thread.authorId]}
+                                createdAt={thread.createdAt}
+                                now={now}
+                                locale={locale}
+                              />
+                            ) : (
+                              <Byline
+                                locale={locale}
+                                author={authors?.[thread.authorId]}
+                                createdAt={thread.createdAt}
+                                now={now}
+                                showAuthor
+                                size="sm"
+                              />
+                            )}
+                          </div>
+                        </FeedCardHeader>
+                      }
+                      preview={
+                        <div className="min-w-0 space-y-3">
+                          {thread.nativeCard ? (
+                            <CommunityNativePresentation
+                              card={thread.nativeCard}
+                              summary={thread.summary}
+                              locale={locale}
+                              now={now}
+                              href={threadHref}
+                              retryHref={retryHref}
+                            />
+                          ) : (
+                            thread.summary && <p className="text-muted-foreground">{thread.summary}</p>
+                          )}
+                          {thread.card ? (
+                            <CommunityCardPresentation card={thread.card} locale={locale} now={now} href={threadHref} />
+                          ) : null}
+                          <SubjectCommunityPreview kind={kind} thread={thread} locale={locale} />
+                        </div>
+                      }
+                      actions={actions}
+                    />
+                  )
                 }
-                actions={interactions}
-              />
+              </SubjectCommunityInteractions>
             );
           })}
         </FeedRows>

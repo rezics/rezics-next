@@ -39,16 +39,17 @@ export function HistoryComparisonReader({
   }, []);
   useLayoutEffect(() => {
     if (!isCurrent()) return;
-    if (open) target.current?.focus({ preventScroll: true });
+    if (open) target.current?.focus();
     else if (returnFocus.current) {
       returnFocus.current = false;
-      trigger.current?.focus({ preventScroll: true });
+      trigger.current?.focus();
     }
   }, [open]);
   async function read() {
     if (!client || pending.current || !live.current || !isCurrent()) return;
     const ticket = ++generation.current;
     pending.current = true;
+    if (open) target.current?.focus();
     setVisit(undefined);
     setFallback({ state: 'loading' });
     setOpen(true);
@@ -82,7 +83,15 @@ export function HistoryComparisonReader({
     historicalBindingCurrent(historicalReaderSource(client), visit.admission.binding, visit.provenance.actualReader);
   return (
     <div className="min-w-0 space-y-3" data-history-comparison="">
-      <Button ref={trigger} type="button" variant="outline" onClick={() => void read()} disabled={!client || open}>
+      <Button
+        ref={trigger}
+        type="button"
+        variant="outline"
+        className="h-auto max-w-full whitespace-normal"
+        aria-expanded={open}
+        onClick={() => void read()}
+        disabled={!client || open}
+      >
         {m.post_history_compare()}
       </Button>
       {open && isCurrent() ? (
@@ -98,7 +107,7 @@ export function HistoryComparisonReader({
           <p>
             {m.post_history_comparison_to()}: <span dir="ltr">{comparison.toRevisionId}</span>
           </p>
-          <Button type="button" variant="outline" onClick={close}>
+          <Button type="button" variant="outline" className="h-auto max-w-full whitespace-normal" onClick={close}>
             {m.post_history_comparison_close()}
           </Button>
           <ExactRevisionView
@@ -108,6 +117,11 @@ export function HistoryComparisonReader({
             readingIdentity={comparison}
             onRetry={() => void read()}
           />
+          {admitted && visit.page.state === 'ready' ? (
+            <Button type="button" variant="outline" className="h-auto max-w-full whitespace-normal" onClick={close}>
+              {m.post_history_comparison_done()}
+            </Button>
+          ) : null}
         </section>
       ) : null}
     </div>
