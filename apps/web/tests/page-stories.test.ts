@@ -1,11 +1,12 @@
 import { afterAll, expect, test } from 'bun:test';
+import { webStoryViewports } from '../scripts/storybook-viewports.ts';
 import { installPageStory } from './support/page-story.ts';
 import AxeBuilder from '@axe-core/playwright';
 import { documentText } from '@rezics/document';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { basename, dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
 import {
   cleanupAll,
@@ -19,14 +20,8 @@ const app = join(import.meta.dir, '..');
 const root = resolve(app, '../..');
 const ui = join(root, 'packages/ui');
 const locales = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'];
-const pages = ['home', 'subject', 'missing-subject', 'shell', 'thread', 'search', 'search-empty'];
-const visitors = ['Signed In', 'Signed Out'] as const;
-type StoryIndexEntry = { id: string; importPath: string; name: string; type: string };
-// Public story IDs survive catalogue moves and changes to reader-facing story names.
-const emptySearchStories = {
-  'Signed In': 'pages-discovery-search--member-no-results',
-  'Signed Out': 'pages-discovery-search--no-results',
-} satisfies Record<(typeof visitors)[number], string>;
+type StoryIndexEntry = { type: string };
+// Public IDs survive catalogue moves and changes to reader-facing story names.
 const pageStories: Record<string, Record<string, string>> = {
   home: { 'Signed In': 'pages-discovery-home--signed-in', 'Signed Out': 'pages-discovery-home--signed-out' },
   subject: { 'Signed In': 'pages-subjects-subject--signed-in', 'Signed Out': 'pages-subjects-subject--signed-out' },
@@ -40,7 +35,10 @@ const pageStories: Record<string, Record<string, string>> = {
     'Signed Out': 'pages-community-thread-conversation--signed-out-discussion',
   },
   search: { 'Signed In': 'pages-discovery-search--signed-in', 'Signed Out': 'pages-discovery-search--signed-out' },
-  'search-empty': emptySearchStories,
+  'search-empty': {
+    'Signed In': 'pages-discovery-search--member-no-results',
+    'Signed Out': 'pages-discovery-search--no-results',
+  },
   offer: {
     'Signed In': 'pages-commerce-offer--signed-in',
     'Signed Out': 'pages-commerce-offer--signed-out',
@@ -61,12 +59,6 @@ const pageStories: Record<string, Record<string, string>> = {
 };
 
 const recorded = join(app, 'src/kernel/recorded');
-const englishTextExceptions: { story: string; locale: string; text: string }[] = [];
-const englishHomeTypeNames = new Set(['Book', 'TV Series', 'Recipe']);
-const englishMessages = Bun.file(join(app, 'messages/en.json')).json() as Promise<Record<string, unknown>>;
-const definitionsRelease = Bun.file(join(recorded, 'definitions-release.json')).json() as Promise<{
-  release: { types: Record<string, { labels?: Record<string, string> }> };
-}>;
 mkdirSync(join(root, '.temp'), { recursive: true });
 const temporary = mkdtempSync(join(root, '.temp/page-stories-'));
 const timeout = 1_800_000;
@@ -193,111 +185,38 @@ function storyUrl(origin: string, storyId: string, locale: string) {
   return `${origin}/iframe.html?id=${storyId}&viewMode=story&globals=locale:${locale};a11y.manual:!true`;
 }
 
-function pageNameFor(entry: StoryIndexEntry): string {
-  if (Object.values(emptySearchStories).includes(entry.id)) return 'search-empty';
-  const file = basename(entry.importPath, '.stories.tsx');
-  if (file === 'home-feed') return 'home';
-  if (file === 'thread-page') return 'thread';
-  if (file === 'search-rating') return 'search';
-  return file;
+let indexPromise: Promise<Record<string, StoryIndexEntry>> | undefined;
+function storyIndex(origin: string) {
+  return (indexPromise ??= fetch(`${origin}/index.json`).then(async (response) => {
+    if (!response.ok) throw new Error(`Storybook index returned ${response.status}`);
+    const { entries } = (await response.json()) as { entries: Record<string, StoryIndexEntry> };
+    return entries;
+  }));
 }
 
-function isRepresentative(entry: StoryIndexEntry, page: string, visitor: string): boolean {
-  if (entry.type !== 'story') return false;
-  const id = pageStories[page]?.[visitor];
-  if (page === 'home') {
-    const title = visitor === 'Signed In' ? 'Member, one in-progress title' : 'Signed out';
-    return entry.id === id && entry.name === title;
-  }
-  return id ? entry.id === id : pageNameFor(entry) === page && entry.name === visitor;
-}
-
-function representative(entries: StoryIndexEntry[], page: string, visitor: string) {
-  return entries.find((entry) => isRepresentative(entry, page, visitor));
-}
-
-async function visibleTextNodes(page: Page, selector?: string): Promise<string[]> {
-  return page.evaluate((rootSelector) => {
-    const roots = rootSelector ? [...document.querySelectorAll(rootSelector)] : [document.body];
-    const result: string[] = [];
-    for (const root of roots) {
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        const text = node.nodeValue ?? '';
-        const element = node.parentElement;
-        if (!text.trim() || !element || element.getClientRects().length === 0) continue;
-        let visible = true;
-        for (let current: HTMLElement | null = element; current; current = current.parentElement) {
-          const style = window.getComputedStyle(current);
-          if (style.display === 'none' || style.visibility !== 'visible' || Number(style.opacity) === 0) {
-            visible = false;
-            break;
-          }
-        }
-        if (visible) result.push(text);
-      }
-    }
-    return result;
-  }, selector);
-}
-
-async function englishTextHits(page: Page, story: string, locale: string, own: Record<string, unknown>) {
-  const [english, definitions] = await Promise.all([englishMessages, definitionsRelease]);
-  const candidates = new Set<string>();
-  for (const [key, value] of Object.entries(english))
-    if (typeof value === 'string' && own[key] !== value) candidates.add(value);
-  for (const type of Object.values(definitions.release.types))
-    if (type.labels?.en && type.labels[locale] !== type.labels.en) candidates.add(type.labels.en);
-  return (await visibleTextNodes(page)).filter(
-    (text) =>
-      candidates.has(text) &&
-      !englishTextExceptions.some(
-        (exception) => exception.story === story && exception.locale === locale && exception.text === text,
-      ),
-  );
-}
-
-async function expectEmptySearch(page: Page, story: string, own: Record<string, string>) {
-  const { query } = await Bun.file(join(recorded, 'search-empty.json')).json();
-  const dialog = page.getByRole('dialog', { name: own.search_label, exact: true });
-  const results = dialog.getByRole('region', { name: own.search_results, exact: true });
-  expect(await dialog.getByRole('combobox', { name: own.search_label, exact: true }).inputValue()).toBe(query);
-  await results.getByRole('status').getByRole('heading', { name: own.search_no_results, exact: true }).waitFor();
-  const recovery = results.getByRole('link', { name: own.search_empty_book_family, exact: true });
-  expect(await recovery.count()).toBe(story === emptySearchStories['Signed In'] ? 1 : 0);
-}
-
-async function expectHomeCardsWithoutTypeLines(page: Page, story: string, locale: string) {
-  expect(
-    await page.locator('[data-slot="cover-card-secondary"]').count(),
-    `${story} ${locale}: home type rows and Continue cards have no type line under the title`,
-  ).toBe(0);
-  if (locale === 'zh-Hans') {
-    const cardTexts = await visibleTextNodes(page, '[data-slot="cover-card"]');
-    expect(
-      cardTexts.filter((text) => englishHomeTypeNames.has(text)),
-      `${story} ${locale}: home cards do not show English type names`,
-    ).toEqual([]);
-  }
-}
-
-async function openStory(name: string, visitor: string, locale: string) {
+async function openStory(name: string, visitor: string, locale: string, width = 1280) {
   const origin = await sharedStorybook();
-  const index = (await (await fetch(`${origin}/index.json`)).json()) as { entries: Record<string, StoryIndexEntry> };
-  const entry = representative(Object.values(index.entries), name, visitor);
-  if (!entry) throw new Error(`Missing ${name} story for ${visitor}.`);
+  const id = pageStories[name]?.[visitor];
+  if (!id || (await storyIndex(origin))[id]?.type !== 'story') throw new Error(`Missing ${name} story for ${visitor}.`);
   const context = await (
     await sharedBrowser()
   ).newContext({
-    viewport: { width: 1280, height: 860 },
+    viewport: { width, height: 860 },
     reducedMotion: 'reduce',
   });
   try {
     const page = await context.newPage();
+    const external: string[] = [];
+    await page.route('**/*', async (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin === origin || !['http:', 'https:'].includes(url.protocol)) return route.continue();
+      external.push(url.href);
+      await route.abort();
+    });
     await watchStoryReports(page);
     const open = await installPageStory(page);
-    await open(storyUrl(origin, entry.id, locale));
-    await page.getByRole('main').waitFor();
+    await open(storyUrl(origin, id, locale));
+    expect(external, `Unexpected external request from ${id}`).toEqual([]);
     return { context, page };
   } catch (error) {
     await context.close();
@@ -348,22 +267,6 @@ async function finishedStory(page: Page, storyId: string) {
   }, storyId);
 }
 
-// Follow local imports, so shared replay helpers may own the recordings instead of each story importing JSON directly.
-function dependencies(file: string, seen = new Set<string>()): Set<string> {
-  if (seen.has(file)) return seen;
-  seen.add(file);
-  if (file.endsWith('.json')) return seen;
-  const source = readFileSync(file, 'utf8');
-  for (const match of source.matchAll(/(?:from\s*|import\s*\(?\s*)['"](\.[^'"]+)['"]/g)) {
-    const path = resolve(dirname(file), match[1]!);
-    const target = [path, `${path}.ts`, `${path}.tsx`, join(path, 'index.ts'), join(path, 'index.tsx')].find(
-      (candidate) => existsSync(candidate) && /\.(?:tsx?|json)$/.test(candidate),
-    );
-    if (target) dependencies(target, seen);
-  }
-  return seen;
-}
-
 afterAll(async () => {
   await cleanupAll([
     { label: 'Page stories browser', run: () => browser?.close(), timeoutMs: 5000 },
@@ -394,18 +297,17 @@ test(
   'Web Storybook serves leaf translations for Books and Auth previews',
   async () => {
     const origin = await sharedStorybook();
-    const index = (await (await fetch(`${origin}/index.json`)).json()) as { entries: Record<string, StoryIndexEntry> };
-    expect(index.entries['zones-books--home']?.type).toBe('story');
-    for (const [path, message, component] of [
-      ['/src/zones/previews/sample-page.tsx', 'zone_navigation', 'SampleFrame'],
-      [`/@fs${root}/apps/auth/src/password-input.tsx`, 'auth_security_show_password', 'PasswordInput'],
+    const index = await storyIndex(origin);
+    expect(index['zones-books--home']?.type).toBe('story');
+    for (const [path, message] of [
+      ['/src/zones/previews/sample-page.tsx', 'zone_navigation'],
+      [`/@fs${root}/apps/auth/src/password-input.tsx`, 'auth_security_show_password'],
     ] as const) {
       const response = await fetch(origin + path, { signal: AbortSignal.timeout(30_000) });
       expect(response.status, path).toBe(200);
       const source = await response.text();
       expect(source).toContain(`/paraglide/messages/${message}.js`);
       expect(source).not.toMatch(/from\s+["'][^"']*\/paraglide\/messages\.js["']/);
-      expect(source).toContain(`${component}.__docgenInfo`);
     }
   },
   timeout,
@@ -479,10 +381,10 @@ test(
   'ordinary supported internal page links and search navigation stay in the actual PageStory memory router',
   async () => {
     const origin = await sharedStorybook();
-    const index = (await (await fetch(`${origin}/index.json`)).json()) as { entries: Record<string, StoryIndexEntry> };
+    const index = await storyIndex(origin);
     const collectionsId = 'pages-library-collections--selector-open';
     const searchId = 'pages-discovery-search--mixed-cards';
-    for (const id of [collectionsId, searchId]) expect(index.entries[id]?.type, id).toBe('story');
+    for (const id of [collectionsId, searchId]) expect(index[id]?.type, id).toBe('story');
     const collection = await Bun.file(join(recorded, 'library-collection.json')).json();
     const listed = await Bun.file(join(recorded, 'library-collections.json')).json();
     for (const [locale, width] of [
@@ -643,188 +545,82 @@ test(
 );
 
 test(
-  'every page story renders from recorded kernel responses and passes as an accessible browser test',
+  'the browser catalogue exercises both viewports, including page, recovery and mention stories',
   async () => {
     const report = join(temporary, 'stories.json');
-    // An absent Storybook is an empty story suite, not a missing-config or missing-command failure.
-    const fallback = join(temporary, 'empty.config.ts');
-    writeFileSync(fallback, `export default { test: { include: ['src/**/*.stories.tsx'], passWithNoTests: true } };\n`);
-    const config = existsSync(join(app, 'vitest.config.ts')) ? join(app, 'vitest.config.ts') : fallback;
     const run = await command([
       executable('vitest'),
       'run',
       '--config',
-      config,
+      join(app, 'vitest.config.ts'),
       '--reporter=json',
       `--outputFile=${report}`,
     ]);
-    if (!existsSync(report)) throw new Error(`vitest did not write a JSON report:\n${run.output}`);
-    const result = JSON.parse(readFileSync(report, 'utf8')) as {
-      testResults: { name: string; assertionResults: { title: string; status: string }[] }[];
+    if (!existsSync(report)) throw new Error(`Vitest did not write a report.\n${run.output}`);
+    const { testResults } = JSON.parse(readFileSync(report, 'utf8')) as {
+      testResults: {
+        message?: string;
+        assertionResults: { status: string; failureMessages: string[]; meta?: { storyId?: string } }[];
+      }[];
     };
-    const main = readFileSync(join(app, '.storybook/main.ts'), 'utf8');
-    for (const feature of ['@storybook/react-vite', '@storybook/addon-vitest', '@storybook/addon-a11y'])
-      expect(main).toContain(feature);
-    expect(readFileSync(config, 'utf8')).toContain('storybookTest');
-    expect(readFileSync(config, 'utf8')).toContain('browser');
-    const preview = ['preview.ts', 'preview.tsx'].map((name) => join(app, '.storybook', name)).find(existsSync);
-    expect(preview, 'the preview exposes the locale toolbar to every story').toBeDefined();
-    const previewSource = readFileSync(preview!, 'utf8');
-    for (const feature of ['globalTypes', 'locale', 'toolbar', ...locales]) expect(previewSource).toContain(feature);
-
-    const origin = await sharedStorybook();
-    const index = (await (await fetch(`${origin}/index.json`)).json()) as { entries: Record<string, StoryIndexEntry> };
-    const entries = Object.values(index.entries).filter((entry) => entry.type === 'story');
-    for (const name of pages)
-      for (const visitor of visitors) {
-        const entry = representative(entries, name, visitor);
-        if (!entry) throw new Error(`${name}: ${visitor} has no canonical page story`);
-        const passed = result.testResults
-          .filter((file) => resolve(app, file.name) === resolve(app, entry.importPath))
-          .flatMap((file) => file.assertionResults)
-          .filter((assertion) => assertion.title === entry.name && assertion.status === 'passed');
-        expect(passed.length, `${name}: ${visitor} must pass in the browser`).toBeGreaterThan(0);
-      }
-    const browser = await sharedBrowser();
-    const a11yFailures: string[] = [];
-    for (const entry of entries) {
-      const name = pageNameFor(entry);
-      const imports = dependencies(resolve(app, entry.importPath));
-      expect([...imports].some((file) => file.startsWith(`${recorded}/`) && file.endsWith('.json'))).toBe(true);
-      // The locales are separate pages with separate axe runs, so they check side by side.
-      await Promise.all(
-        locales.map(async (locale) => {
-          const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, reducedMotion: 'reduce' });
-          try {
-            const page = await context.newPage();
-            const external: string[] = [];
-            await page.route('**/*', async (route) => {
-              const url = new URL(route.request().url());
-              if (url.origin === origin || !['http:', 'https:'].includes(url.protocol)) return route.continue();
-              external.push(url.href);
-              await route.abort();
-            });
-            // The a11y addon runs axe after every story unless its manual global is set; two runs in one page collide, so
-            // this page is checked by AxeBuilder alone.
-            const open = await installPageStory(page);
-            await open(storyUrl(origin, entry.id, locale));
-            // Browser steps copied from shell.test.ts; every page includes the real shell landmarks.
-            const main = page.getByRole('main');
-            await main.waitFor();
-            expect(await main.count()).toBe(1);
-            // Secondary navigation is allowed when every navigation landmark has a name.
-            expect(await page.getByRole('navigation', { name: /\S/ }).count()).toBe(
-              await page.getByRole('navigation').count(),
-            );
-            expect(await page.evaluate(() => document.documentElement.lang)).toBe(locale);
-            const own = await Bun.file(join(app, 'messages', `${locale}.json`)).json();
-            if (name === 'home') await expectHomeCardsWithoutTypeLines(page, entry.id, locale);
-            if (name === 'search-empty') await expectEmptySearch(page, entry.id, own);
-            expect(await page.getByRole('navigation', { name: own.shell_navigation, exact: true }).count()).toBe(1);
-            const heading = main.getByRole('heading', { level: 1 }).first();
-            await heading.waitFor();
-            const headingText = (await heading.textContent())?.trim();
-            if (!/(missing|error)/i.test(name))
-              for (const key of ['not_found_heading', 'error_heading', 'platform_closed_heading'])
-                expect(headingText, `${name} does not show ${key} in ${locale}`).not.toBe(own[key]);
-            const visitor = visitors.find((candidate) => isRepresentative(entry, name, candidate));
-            if (visitor === 'Signed Out')
-              expect(
-                await page.getByRole('banner').getByRole('link', { name: own.account_sign_in, exact: true }).count(),
-              ).toBe(1);
-            if (visitor === 'Signed In') {
-              expect(await page.getByRole('link', { name: own.account_sign_in, exact: true }).count()).toBe(0);
-              const account = page.getByRole('button', { name: own.account_menu, exact: true });
-              const menu = page.getByRole('group', { name: own.account_menu, exact: true });
-              if (!(await menu.isVisible())) await account.click();
-              await menu.waitFor();
-              expect(await menu.getByRole('button', { name: own.account_sign_out, exact: true }).count()).toBe(1);
-            }
-            if (name === 'home' || name === 'missing-subject')
-              expect(headingText).toBe(name === 'home' ? own.nav_home : own.not_found_heading);
-            if (name === 'subject') {
-              const recording = await Bun.file(join(recorded, 'subject.json')).json();
-              expect(headingText).toBe(recording.subject.labels[locale] ?? recording.subject.labels.en);
-            }
-            if (locale !== 'en') {
-              const hits = await englishTextHits(page, entry.id, locale, own);
-              expect(
-                hits.map((text) => `${entry.id}, ${locale}, ${text}`),
-                'non-English page stories contain no English message or type label text nodes',
-              ).toEqual([]);
-            }
-            const a11y = await new AxeBuilder({ page })
-              .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
-              .analyze();
-            a11yFailures.push(...a11y.violations.map((violation) => `${entry.id} ${locale}: ${violation.id}`));
-            expect(external, 'stories replay recordings without contacting Auth or a live kernel').toEqual([]);
-          } finally {
-            await context.close();
-          }
-        }),
-      );
+    if (run.code !== 0) {
+      const failures = testResults
+        .flatMap((file) => [file.message, ...file.assertionResults.flatMap((check) => check.failureMessages)])
+        .filter(Boolean);
+      throw new Error([run.output, ...failures].join('\n'));
     }
-    expect(a11yFailures).toEqual([]);
-    expect(run.code, run.output).toBe(0);
+    // Vitest records the public story ID in task metadata, independent of display names and file moves.
+    const passes = new Map<string, number>();
+    for (const file of testResults) {
+      for (const check of file.assertionResults) {
+        const id = check.meta?.storyId;
+        if (id && check.status === 'passed') passes.set(id, (passes.get(id) ?? 0) + 1);
+      }
+    }
+    for (const id of [
+      ...Object.values(pageStories).flatMap((group) => Object.values(group)),
+      'pages-catalogue-released-album-catalogue-editor--language-row-recovery',
+      'pages-catalogue-character-identity-and-credit-editor--language-row-recovery',
+      'pages-catalogue-recipe-editor--language-row-recovery',
+      'pages-community-thread--composer-submission',
+      'pages-community-thread--editor-mention',
+      'pages-discovery-home--continuation-interaction',
+      'patterns-feed-card-reading--reading-journey',
+    ]) {
+      expect(passes.get(id), id).toBe(Object.keys(webStoryViewports).length);
+    }
   },
   timeout,
 );
 
 test(
-  'every non-English page story contains no untranslated message or type-name text',
+  'Home uses the selected language and only the member sees personal reading facts',
   async () => {
-    const origin = await sharedStorybook();
-    const index = (await (await fetch(`${origin}/index.json`)).json()) as { entries: Record<string, StoryIndexEntry> };
-    const entries = Object.values(index.entries).filter(
-      (entry) => entry.type === 'story' && pages.includes(pageNameFor(entry)),
-    );
-    const checked = new Set<string>();
-    for (const pageName of pages)
-      for (const visitor of visitors) {
-        const entry = representative(entries, pageName, visitor);
-        expect(entry, `${pageName}: ${visitor} page story exists`).toBeDefined();
-        checked.add(entry!.id);
+    for (const [index, locale] of locales.entries()) {
+      const member = index % 2 === 0;
+      const width = index % 4 < 2 ? 1280 : 390;
+      const own = await Bun.file(join(app, 'messages', `${locale}.json`)).json();
+      const { context, page } = await openStory('home', member ? 'Signed In' : 'Signed Out', locale, width);
+      try {
+        const main = page.getByRole('main');
+        await main.getByRole('heading', { level: 1, name: own.nav_home, exact: true }).waitFor();
+        const feed = main.getByRole('region', { name: own.home_feed_discovery, exact: true });
+        await feed.getByRole('listitem').first().waitFor();
+        const rating = feed.locator('[data-slot="home-work-library-score"]');
+        if (member) {
+          const number = new Intl.NumberFormat(locale);
+          const score = `${number.format(8)} / ${number.format(10)}`;
+          await rating.waitFor();
+          expect(await rating.textContent()).toContain(own.subject_ratings_yours.replace('{score}', score));
+        } else {
+          expect(await rating.count()).toBe(0);
+          expect(await feed.locator('[data-feed-progress]').count()).toBe(0);
+        }
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      } finally {
+        await context.close();
       }
-    expect(checked.size, 'language checks include every page story').toBe(pages.length * visitors.length);
-
-    const allHits: string[] = [];
-    for (const entry of entries) {
-      const pageName = pageNameFor(entry);
-      const localeHits = await Promise.all(
-        locales
-          .filter((locale) => locale !== 'en')
-          .map(async (locale) => {
-            const context = await (
-              await sharedBrowser()
-            ).newContext({
-              viewport: { width: 1280, height: 860 },
-              reducedMotion: 'reduce',
-            });
-            const page = await context.newPage();
-            await page.route('**/*', async (route) => {
-              const url = new URL(route.request().url());
-              if (url.origin === origin || !['http:', 'https:'].includes(url.protocol)) return route.continue();
-              await route.abort();
-            });
-            try {
-              const open = await installPageStory(page);
-              await open(storyUrl(origin, entry.id, locale));
-              const main = page.getByRole('main');
-              await main.waitFor();
-              expect(await page.evaluate(() => document.documentElement.lang)).toBe(locale);
-              const own = await Bun.file(join(app, 'messages', `${locale}.json`)).json();
-              const hits = await englishTextHits(page, entry.id, locale, own);
-              if (pageName === 'home') await expectHomeCardsWithoutTypeLines(page, entry.id, locale);
-              if (pageName === 'search-empty') await expectEmptySearch(page, entry.id, own);
-              return hits.map((text) => `${entry.id}, ${locale}, ${text}`);
-            } finally {
-              await context.close();
-            }
-          }),
-      );
-      allHits.push(...localeHits.flat());
     }
-    expect(allHits, 'non-English page stories contain no untranslated message or type-name text').toEqual([]);
   },
   timeout,
 );

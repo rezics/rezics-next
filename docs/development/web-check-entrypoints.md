@@ -196,7 +196,6 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/board-sort.test.ts`                          | 69, 120, 140, 174                                       | vite-dev-preview                   |
 | `apps/web/tests/bottom-sheets.test.ts`                       | 54, 120, 139, 174                                       | vite-dev-preview                   |
 | `apps/web/tests/bylines.test.ts`                             | 139, 188, 204, 237                                      | vite-dev-preview                   |
-| `apps/web/tests/catalogue-language-row-recovery.test.ts`     | 13                                                      | vitest-indirect                    |
 | `apps/web/tests/check-fresh.host.test.ts`                    | 12, 25                                                  | inspect                            |
 | `apps/web/tests/checkout-cost.test.ts`                       | 129, 280, 295                                           | vite-dev-preview                   |
 | `apps/web/tests/checkout.test.ts`                            | 234, 354, 374, 443                                      | vite-dev-preview                   |
@@ -232,13 +231,12 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/library-profiles.test.ts`                    | 308                                                     | inspect                            |
 | `apps/web/tests/library-progress.test.ts`                    | 306, 513, 533, 556, 625                                 | vite-dev-preview                   |
 | `apps/web/tests/library-rebuild.test.ts`                     | 248, 430, 450, 565                                      | vite-dev-preview                   |
-| `apps/web/tests/library-stories.test.ts`                     | 95, 107, 158, 188                                       | storybook-direct                   |
+| `apps/web/tests/library-stories.test.ts`                     | 98, 114, 165                                            | storybook-direct                   |
 | `apps/web/tests/library-subject-slot.test.ts`                | 81, 310, 327, 391                                       | vite-dev-preview                   |
 | `apps/web/tests/locale-labels.test.ts`                       | 159, 212, 231                                           | vite-dev-preview                   |
 | `apps/web/tests/localization-startup.test.ts`                | 18                                                      | inspect                            |
 | `apps/web/tests/media-reserve.test.ts`                       | 46, 153, 164                                            | vite-dev-preview                   |
 | `apps/web/tests/media.test.ts`                               | 61, 130, 150                                            | vite-dev-preview                   |
-| `apps/web/tests/mentions.test.ts`                            | 148                                                     | vitest-indirect                    |
 | `apps/web/tests/meta-separators.test.ts`                     | 69                                                      | inspect                            |
 | `apps/web/tests/mine-cards.test.ts`                          | 15, 27, 67                                              | storybook-direct                   |
 | `apps/web/tests/native-lifecycle.test.ts`                    | 88, 100                                                 | inspect                            |
@@ -257,9 +255,9 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/native/web-publication-wrapper.host.test.ts` | 57                                                      | inspect                            |
 | `apps/web/tests/network-isolation.test.ts`                   | 16, 20, 27                                              | inspect                            |
 | `apps/web/tests/new-thread-media-cost.test.ts`               | 85                                                      | inspect                            |
-| `apps/web/tests/new-thread-media.test.ts`                    | 215, 431, 451, 518                                      | vite-dev-preview                   |
+| `apps/web/tests/new-thread-media.test.ts`                    | 170, 401, 454                                           | vite-dev-preview                   |
 | `apps/web/tests/page-heading.test.ts`                        | 89, 126, 146, 180                                       | vite-dev-preview                   |
-| `apps/web/tests/page-stories.test.ts`                        | 50, 94, 105, 130                                        | inspect, storybook-direct          |
+| `apps/web/tests/page-stories.test.ts`                        | 74, 118, 133, 176                                       | storybook-direct, vitest-indirect          |
 | `apps/web/tests/platform-closed.test.ts`                     | 117, 322, 338, 403                                      | vite-dev-preview                   |
 | `apps/web/tests/post-delete.test.ts`                         | 194, 316, 336, 409                                      | vite-dev-preview                   |
 | `apps/web/tests/post-editing.test.ts`                        | 213, 469, 489, 560                                      | vite-dev-preview                   |
@@ -274,7 +272,7 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/recorder-isolation.test.ts`                  | 8, 16, 40                                               | inspect                            |
 | `apps/web/tests/refresh-errors.test.ts`                      | 37, 127, 147, 297                                       | vite-dev-preview                   |
 | `apps/web/tests/report.test.ts`                              | 146, 330, 350, 430                                      | vite-dev-preview                   |
-| `apps/web/tests/request-cost.test.ts`                        | 116, 232, 247                                           | vite-dev-preview                   |
+| `apps/web/tests/request-cost.test.ts`                        | 128, 251                                                | vite-dev-preview                   |
 | `apps/web/tests/request-languages.test.ts`                   | 151, 214, 229, 269                                      | vite-dev-preview                   |
 | `apps/web/tests/router-query.test.ts`                        | 12, 26, 34, 92                                          | vite-dev-preview                   |
 | `apps/web/tests/scaffold.test.ts`                            | 20, 40                                                  | vite-dev-preview                   |
@@ -326,7 +324,7 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/support/reaction-pages.ts`                   | 119, 343, 438, 643                                      | inspect                            |
 | `apps/web/tests/thread-board-rebuild.test.ts`                | 155, 198, 214, 252                                      | vite-dev-preview                   |
 | `apps/web/tests/thread-replies.test.ts`                      | 162, 170, 187                                           | storybook-direct                   |
-| `apps/web/tests/thread-urls.test.ts`                         | 34, 69, 73                                              | vite-dev-preview                   |
+| `apps/web/tests/thread-urls.test.ts`                         | 35, 68                                                  | vite-dev-preview                   |
 | `apps/web/tests/type-names.test.ts`                          | 88, 108, 127                                            | vite-dev-preview                   |
 | `apps/web/tests/upload-memory.test.ts`                       | 49                                                      | inspect                            |
 | `apps/web/tests/vite-config.test.ts`                         | 84                                                      | inspect                            |

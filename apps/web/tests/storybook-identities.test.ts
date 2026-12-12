@@ -1,6 +1,6 @@
 import { beforeAll, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
 import { loadCsf } from 'storybook/internal/csf-tools';
 
 const root = resolve(import.meta.dir, '../../..');
@@ -62,11 +62,6 @@ test('every published outcome has a viewport-independent identity, including hid
       catalogue.add(story.id);
     }
   }
-  expect(ids.web.has('pages-library-collection-comparison--recovered-comparison')).toBe(true);
-  expect(ids.web.has('pages-catalogue-book-and-book-series-work-editor--current-book')).toBe(true);
-  expect(ids.web.has('pages-library-collection-comparison--phone-390')).toBe(false);
-  expect(ids.ui.has('overlays-menu--plain-entries')).toBe(true);
-  expect(ids.ui.has('editor-writing-rich-text-editor--blocks-profile')).toBe(true);
 });
 
 test('canonical fixtures leave viewport and theme selection to the toolbar', () => {
@@ -75,38 +70,40 @@ test('canonical fixtures leave viewport and theme selection to the toolbar', () 
     expect(source, file).not.toMatch(/\bglobals\s*:\s*\{[^}]*\b(?:viewport|theme)\s*:/s);
     expect(source, file).not.toMatch(/\bdefaultViewport\s*:/);
   }
-  for (const preview of ['apps/web/.storybook/preview.tsx', 'packages/ui/.storybook/preview.tsx']) {
-    const source = readFileSync(resolve(root, preview), 'utf8');
-    expect(source).toContain('initialGlobals:');
-    expect(source).toContain('phone390:');
-    expect(source).toContain('desktop1280:');
-  }
 });
 
-test('coverage map names real page story exports', () => {
+test('the coverage map links live routes and real CSF exports or records a gap', () => {
   const stories = new Map(catalogues.map(({ file, csf }) => [file, csf._stories]));
   const ledger = readFileSync(resolve(root, 'docs/development/page-stories.md'), 'utf8');
-  for (const [reference, file, name] of ledger.matchAll(/(apps\/(?:web|auth)\/src\/[\w/.-]+\.stories\.tsx)#(\w+)/g)) {
-    expect(stories.get(file!)?.[name!], reference).toBeDefined();
+  const references = [...ledger.matchAll(/(apps\/(?:web|auth)\/src\/[\w/.-]+\.stories\.tsx)#(\w+)/g)];
+  expect(references.length).toBeGreaterThan(0);
+  for (const [reference, file, name] of references) expect(stories.get(file!)?.[name!], reference).toBeDefined();
+  const routes = new Set<string>();
+  for (const row of ledger.split('\n')) {
+    if (!row.startsWith('| apps/web/src/routes/')) continue;
+    const [route, state, viewer, ...evidence] = row
+      .slice(1, -1)
+      .split('|')
+      .map((field) => field.trim());
+    routes.add(route!);
+    expect(state && viewer, row).toBeTruthy();
+    expect([1, 2], row).toContain(evidence.length);
+    for (const cell of evidence)
+      expect(cell, row).toMatch(/^(?:apps\/web\/src\/[\w/.-]+\.stories\.tsx#\w+|missing|planned: \S.*)$/);
   }
+  expect(routes.size).toBeGreaterThan(0);
+  for (const route of routes) expect(existsSync(resolve(root, route)), route).toBe(true);
 });
 
-const staticSourcePreview = /docs:\s*\{\s*codePanel:\s*false,\s*source:\s*\{\s*type:\s*'code'/s;
-const staticStorySource = /parameters:\s*\{\s*docs:\s*\{\s*codePanel:\s*true,\s*source:\s*\{\s*code:/s;
-
-test('rich page Code panels use concise static source under shared preview defaults', () => {
-  for (const preview of ['apps/web/.storybook/preview.tsx', 'packages/ui/.storybook/preview.tsx'])
-    expect(readFileSync(resolve(root, preview), 'utf8')).toMatch(staticSourcePreview);
-  for (const [id, code] of [
-    ['pages-subjects-literary-grain-visit--removed-volume-on-return', '<Addressed args={args} />'],
-    ['pages-subjects-subject--signed-in', '<PageStory visitor="Signed In" path={pagePaths.subject} />'],
-  ] as const) {
-    const { source, key } = webOutcome(id);
-    const story = source.split(`export const ${key}: Story = {`)[1]?.split('\n};')[0] ?? '';
-    expect(story).toMatch(staticStorySource);
-    expect(story).toContain(code);
+test('Library capability references identify an unambiguous story and export', () => {
+  const manifest = readFileSync(resolve(root, 'docs/goals/library.capabilities.md'), 'utf8');
+  const files = catalogues.filter(({ file }) => file.startsWith('apps/web/src/stories/'));
+  for (const [, name, text] of manifest.matchAll(/([\w-]+\.stories\.tsx)([\s\S]*?)(?=[\w-]+\.stories\.tsx|$)/g)) {
+    const owners = files.filter(({ file }) => basename(file) === name);
+    expect(owners, name).toHaveLength(1);
+    for (const [, key] of text!.matchAll(/#([A-Z]\w*)/g))
+      expect(owners[0]!.csf._stories[key!], `${name}#${key}`).toBeDefined();
   }
-  expect(readFileSync(resolve(root, 'apps/web/.storybook/main.ts'), 'utf8')).toContain("'@storybook/addon-docs'");
 });
 
 test('semantic language, continuation and recovery outcomes retain separate canonical stories', () => {

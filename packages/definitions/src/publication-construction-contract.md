@@ -333,7 +333,7 @@ the ordinary mounted publication route and complete effect snapshots. It freezes
 replay/new-key/conflict/current denial, three independently refused hostile checker outcomes, cheap-limit/schema
 precedence, dense invalid and duplicate-heavy inputs, and the exact same-pattern reached-defect/excess ties. It
 also retains a schema-valid excess body whose native result must be 422 rather than the recorded erroneous 201.
-The companion `historical-construction-publication.test.ts` runs the unchanged existing native historical suite,
+The companion `definition-construction-publication.test.ts` covers native historical publication,
 including its original creator, fresh-process reads, 4097 bases/257 mappings and unpublished-cap no-effect refusal.
 Neither file changes the existing acceptance or injects a runtime work allowance.
 
