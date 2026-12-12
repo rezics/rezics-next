@@ -4873,8 +4873,11 @@ CREATE TABLE search.public_filter_pit (
     id text NOT NULL COLLATE pg_catalog."C",
     locator text NOT NULL,
     state text NOT NULL,
+    reader_scope text COLLATE pg_catalog."C",
+    reader_until bigint,
     CONSTRAINT public_filter_pit_locator_check CHECK ((octet_length(locator) <= 65536)),
-    CONSTRAINT public_filter_pit_state_check CHECK ((state = ANY (ARRAY['owned'::text, 'released'::text])))
+    CONSTRAINT public_filter_pit_reader_check CHECK ((((reader_scope IS NULL) AND (reader_until IS NULL) AND (state <> 'transferred'::text)) OR ((partition_no = 0) AND (reader_scope IS NOT NULL) AND ((octet_length(reader_scope) >= 1) AND (octet_length(reader_scope) <= 512)) AND (reader_until IS NOT NULL) AND (reader_until >= 0)))),
+    CONSTRAINT public_filter_pit_state_check CHECK ((state = ANY (ARRAY['owned'::text, 'released'::text, 'transferred'::text])))
 );
 
 
@@ -4891,10 +4894,12 @@ CREATE TABLE search.public_filter_pit_claim (
     retry_after bigint NOT NULL,
     state text DEFAULT 'new'::text NOT NULL,
     consumer_work text,
+    member_until bigint,
     home_published_at bigint,
     home_release_head bigint,
     CONSTRAINT public_filter_pit_claim_consumer_work_check CHECK ((octet_length(consumer_work) <= 1048576)),
     CONSTRAINT public_filter_pit_claim_home_view_check CHECK ((((home_published_at IS NULL) AND (home_release_head IS NULL)) OR ((home_published_at IS NOT NULL) AND (home_release_head IS NOT NULL) AND (home_published_at > 0) AND (home_release_head > 0) AND (home_published_at < deadline)))),
+    CONSTRAINT public_filter_pit_claim_member_until_check CHECK ((member_until > 0)),
     CONSTRAINT public_filter_pit_claim_state_check CHECK ((state = ANY (ARRAY['new'::text, 'opening'::text, 'retained'::text, 'handed'::text, 'closing'::text, 'uncertain'::text])))
 );
 
@@ -6693,6 +6698,19 @@ CREATE INDEX public_filter_pit_claim_physical_due ON search.public_filter_pit_cl
 --
 
 CREATE INDEX public_filter_pit_owned ON search.public_filter_pit USING btree (partition_no, observation, id) WHERE (state = 'owned'::text);
+
+--
+-- Name: public_filter_pit_reader; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX public_filter_pit_reader ON search.public_filter_pit USING btree (reader_scope, reader_until DESC, observation) WHERE ((state = 'owned'::text) AND (reader_scope IS NOT NULL) AND (reader_until > 0));
+
+
+--
+-- Name: public_filter_pit_siblings; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX public_filter_pit_siblings ON search.public_filter_pit USING btree (partition_no, id, observation) WHERE ((state = 'owned'::text) AND (reader_scope IS NOT NULL));
 
 
 --
