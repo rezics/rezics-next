@@ -10,6 +10,7 @@ logical growth; its baseline counts are not current runtime measurements.
 
 | Read when investigating                                        | Evidence and next decision                                                                                |
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| [Journey status](journey-status.md) | Find each of the 17 product and capacity decisions, the latest measured harm and the next acceptance evidence |
 | [Unified capacity model](unified-capacity.md) | Price shared visits, compare the three A offers and reject designs outside the resource budget |
 | [Shared Subject journeys](shared-subject-journeys.md) | Direct entry before adoption, community reuse, forum and reaction pressure, reading, withdrawal and capacity controls |
 | [Capacity and measurement](capacity.md)                        | CPU and admission budgets, stage accounting, load shaping, paired acceptance                              |
