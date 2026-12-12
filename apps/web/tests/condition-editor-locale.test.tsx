@@ -64,3 +64,23 @@ test('condition editor labels and errors follow the explicit reader locale while
     setLocale(previous, { reload: false });
   }
 });
+
+test('closed rule controls show the released Type and grouping labels while keeping exact operands', () => {
+  const value: FilterDocument = { and: [{ type: { in: ['schema:Book', 'schema:Movie'] } }] };
+  const metadata = conditionMetadata(recording.release);
+  for (const locale of ['en', 'ja'] as const) {
+    const html = renderToStaticMarkup(
+      createElement(ConditionEditor, { value, metadata, locale, issues: [], onChange() {} }),
+    );
+    const displayed = [...html.matchAll(/<span[^>]*data-slot="select-value"[^>]*>([^<]*)<\/span>/g)].map(
+      (match) => match[1],
+    );
+    expect(displayed).toContain(m.condition_and({}, { locale }));
+    expect(displayed).toContain(m.condition_leaf({}, { locale }));
+    for (const type of ['schema:Book', 'schema:Movie'] as const) {
+      expect(displayed).toContain(recording.release.types[type].labels[locale]);
+      expect(displayed).not.toContain(type);
+    }
+  }
+  expect(value).toEqual({ and: [{ type: { in: ['schema:Book', 'schema:Movie'] } }] });
+});
