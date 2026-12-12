@@ -10792,6 +10792,7 @@
   "realm_catalogue_context": "Explore all works in {realm}. The publications below are an editorial selection, not the complete catalogue.",
   "realm_catalogue_empty_destination": "Search opens all works belonging to {realm}, with no query.",
   "realm_catalogue_heading": "Complete catalogue",
+  "realm_catalogue_not_configured": "This Realm has no catalogue yet.",
   "realm_catalogue_publications_context": "These are selected editorial publications. This shelf has its own order and pages. That does not show the size or order of the complete catalogue.",
   "realm_catalogue_query_clear": "Clear query",
   "realm_catalogue_query_destination": "Search will look for “{query}” among works belonging to {realm}.",

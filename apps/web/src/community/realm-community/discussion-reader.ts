@@ -6,12 +6,13 @@ import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/pla
 import { problemCode } from '../../kernel/problem-code';
 import type { DiscussionPage } from '../../threads/publication-discussions';
 import { isPublicationScopeId } from '../../threads/publication-scope';
+import { isRealmContextId } from '../realm-context';
 import { discussionCursor, realmPlace, type RealmDiscussionSearch } from './discussion-address';
 
 const limit = 20;
 type NativeDiscussion = PublicationThreadsResponse['threads'][number];
 export type RealmDiscussionPage =
-  | (Extract<DiscussionPage, { state: 'ready' }> & { realmId: string; realmTitle: string })
+  | (Extract<DiscussionPage, { state: 'ready' }> & { realmId: string; realmTitle: string; hasCatalogue: boolean })
   | { state: 'unavailable' | 'denied' | 'expired' | 'closed' };
 
 function project(realmId: string, row: NativeDiscussion) {
@@ -114,6 +115,7 @@ export async function readRealmDiscussions(
       state: 'ready',
       realmId,
       realmTitle: realm.title,
+      hasCatalogue: isRealmContextId(realm.contextId),
       pinnedThreads,
       threads,
       next: page.next,

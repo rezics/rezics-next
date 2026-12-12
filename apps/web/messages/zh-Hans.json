@@ -10536,6 +10536,7 @@
   "realm_catalogue_context": "探索 {realm} 中的所有作品。下方的出版物是编辑挑选的，并非完整目录。",
   "realm_catalogue_empty_destination": "搜索会打开属于 {realm} 的所有作品，且不带查询。",
   "realm_catalogue_heading": "完整目录",
+  "realm_catalogue_not_configured": "这个 Realm 尚未设置目录。",
   "realm_catalogue_publications_context": "这些是编辑挑选的出版物。此书架有自己的排序和分页。这并不表示完整目录的规模或排序。",
   "realm_catalogue_query_clear": "清除查询",
   "realm_catalogue_query_destination": "搜索将在属于 {realm} 的作品中寻找“{query}”。",

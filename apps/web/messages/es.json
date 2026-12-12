@@ -10513,6 +10513,7 @@
   "realm_catalogue_context": "Explora todas las obras en {realm}. Las publicaciones de abajo son una selección editorial, no el catálogo completo.",
   "realm_catalogue_empty_destination": "La búsqueda abre todas las obras que pertenecen a {realm}, sin consulta.",
   "realm_catalogue_heading": "Catálogo completo",
+  "realm_catalogue_not_configured": "Este Realm aún no tiene catálogo.",
   "realm_catalogue_publications_context": "Estas son publicaciones editoriales seleccionadas. Esta estantería tiene su propio orden y sus propias páginas. Eso no muestra el tamaño ni el orden del catálogo completo.",
   "realm_catalogue_query_clear": "Borrar consulta",
   "realm_catalogue_query_destination": "La búsqueda buscará «{query}» entre las obras que pertenecen a {realm}.",

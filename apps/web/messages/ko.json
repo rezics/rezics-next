@@ -10513,6 +10513,7 @@
   "realm_catalogue_context": "{realm}의 모든 작품을 살펴보세요. 아래 게재 작품은 편집 선정이며, 전체 목록이 아닙니다.",
   "realm_catalogue_empty_destination": "검색은 검색어 없이 {realm}에 속한 모든 작품을 엽니다.",
   "realm_catalogue_heading": "전체 목록",
+  "realm_catalogue_not_configured": "이 Realm에는 아직 목록이 없습니다.",
   "realm_catalogue_publications_context": "편집 선정 게재 작품입니다. 이 서가는 자체 순서와 페이지가 있으며, 그것이 전체 목록의 크기나 순서를 보여 주지는 않습니다.",
   "realm_catalogue_query_clear": "검색어 지우기",
   "realm_catalogue_query_destination": "{realm}에 속한 작품에서 “{query}” 검색어를 찾습니다.",
