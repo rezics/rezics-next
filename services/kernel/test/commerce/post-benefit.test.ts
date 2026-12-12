@@ -3,6 +3,11 @@ import { createCurrentConsentReader } from '@rezics/auth/current-consent';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
 import { randomUUID } from 'node:crypto';
+import {
+  matchesContentPostBuyerFact,
+  usesPostListingBuyerPlan,
+  withPostListingBuyerPlan,
+} from '../../src/access/authenticated-benefit.ts';
 import { bootstrapLocalShowcaseBoardCreation } from '../../src/access/bootstrap-governance.ts';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
@@ -378,8 +383,27 @@ test('one Post purchase covers eligible history and future revisions while fixed
   );
   expect((await readPost(buyer.bearer, authored.postId, v3.post.revisionId)).status).toBe(200);
 
-  fake.refundRemaining(postOrder.checkoutSessionId!, 'remaining');
-  await commands.applyCheckoutSnapshot(await stripe.readCheckout(postOrder.checkoutSessionId!), randomUUID());
+  // Even a repeated exact lookup at the same live T observes an intervening refund.
+  const listingTime = await withConnection(native.database.pool, (client) => mintReadTime(client));
+  try {
+    const input = {
+      buyerAccountId: buyer.actor.accountId,
+      benefit: postOffer.contentPost.benefit,
+      time: listingTime,
+      deadline: Date.now() + TEST_REQUEST_DEADLINE_MS,
+    };
+    await withPostListingBuyerPlan(listingTime, async () => {
+      const current = await readBuyer(input);
+      expect(matchesContentPostBuyerFact(current, input)).toBe(true);
+      expect(matchesContentPostBuyerFact(current, { ...input, buyerAccountId: foreign.actor.accountId })).toBe(false);
+      fake.refundRemaining(postOrder.checkoutSessionId!, 'remaining');
+      await commands.applyCheckoutSnapshot(await stripe.readCheckout(postOrder.checkoutSessionId!), randomUUID());
+      expect(await readBuyer(input)).toBeNull();
+    });
+    expect(usesPostListingBuyerPlan(listingTime)).toBe(false);
+  } finally {
+    releaseOperationalTime(listingTime);
+  }
   expect(await currentBuyer(Date.now())).toMatchObject([{ buyerId: buyer.actor.accountId, id: null }]);
   for (const revisionId of [authored.revisionId, v2.post.revisionId, v3.post.revisionId]) {
     expect((await readPost(buyer.bearer, authored.postId, revisionId)).status).toBe(404);

@@ -154,6 +154,49 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
     } finally {
       await metadata.close();
     }
+    const listing = observeSql(pool, true);
+    try {
+      const display = () => world.call('GET', '/v1/threads/' + threadId + '/reading-page', member);
+      const result = await display();
+      expect(result.response.status, result.text).toBe(200);
+      expect(result.value?.replies.items).toMatchObject([top]);
+      const buyers = listing.records.filter(({ statement }) => statement.includes("content_post->'benefit'"));
+      expect(buyers).toHaveLength(8);
+      for (const id of [openingId, top.id])
+        expect(buyers.filter(({ parameters }) => parameters.includes(id))).toHaveLength(4);
+      for (const buyer of buyers) {
+        expect(buyer.preparedName).toBe('commerce_post_buyer_listing_v1');
+        const transaction = listing.records.filter(
+          ({ connectionId, statement }) =>
+            connectionId === buyer.connectionId &&
+            (statement === buyer.statement || /^(BEGIN|SET LOCAL|COMMIT|ROLLBACK)\b/.test(statement)),
+        );
+        const at = transaction.indexOf(buyer);
+        expect(transaction[at - 1]?.statement).toMatch(
+          /^BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL statement_timeout = '[1-9][0-9]*ms'$/,
+        );
+        expect(transaction[at + 1]?.statement).toBe('COMMIT');
+      }
+      const start = listing.records.length;
+      const ordinary = await world.call('GET', path + '?limit=2', member);
+      expect(ordinary.response.status, ordinary.text).toBe(200);
+      const other = listing.records.slice(start).filter(({ statement }) => statement === buyers[0]!.statement);
+      expect(other).toHaveLength(4);
+      for (const lookup of other) expect(lookup.preparedName).toBeUndefined();
+
+      // A warmed connection cannot substitute a previous result for the final observation.
+      listing.armFault({
+        match: { statement: buyers[0]!.statement, occurrence: 7 },
+        boundary: 'before',
+        error: new AccessUnavailableError('overloaded'),
+      });
+      const failed = await display();
+      expect(failed.response.status, failed.text).toBe(503);
+      expect(failed.value).not.toHaveProperty('replies');
+      expect(failed.text).not.toContain('Root reply');
+    } finally {
+      await listing.close();
+    }
     const parent = await create('Intermediate parent', top.id);
     const firstChild = await create('First nested reply', parent.id);
     const secondChild = await create('Second nested reply', parent.id);

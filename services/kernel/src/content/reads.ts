@@ -56,7 +56,11 @@ import { readContentAnchors } from './partition-anchors.ts';
 import { accessExplicitCheck, accessCheck } from './access-port.ts';
 import type { Access, AccessCheck, AccessClient, Actor, ReadDecisions, Resource } from '../request/access.ts';
 import { prepareReadDecisions } from './access-port.ts';
-import { contentPostBenefitForPost, type ContentPostBenefit } from '../access/authenticated-benefit.ts';
+import {
+  contentPostBenefitForPost,
+  withPostListingBuyerPlan,
+  type ContentPostBenefit,
+} from '../access/authenticated-benefit.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
@@ -3476,9 +3480,13 @@ async function publishedPostPage(
           selected.length > 1 &&
           selected.every((id) => source.get(id)!.posts.length === 1)
         ) {
-          const checks = await prepareSiblingPosts(dependencies.pool, context.deadline, selected, (id) =>
-            prepareCheck(source.get(id)!.posts[0]!, contentPostBenefitForPost(id)),
-          );
+          const siblings = () =>
+            prepareSiblingPosts(dependencies.pool, context.deadline, selected, (id) =>
+              prepareCheck(source.get(id)!.posts[0]!, contentPostBenefitForPost(id)),
+            );
+          const checks = readingPagePlans.getStore() && !context.work
+            ? await withPostListingBuyerPlan(time, siblings)
+            : await siblings();
           for (const [index, id] of selected.entries()) targets.set(id, checks[index]!);
         } else if (!guest) {
           for (const id of selected) {

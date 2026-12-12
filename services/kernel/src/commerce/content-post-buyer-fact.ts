@@ -3,12 +3,14 @@ import {
   contentPostBenefitBinding,
   copyContentPostBenefit,
   createContentPostBuyerFact,
+  usesPostListingBuyerPlan,
   type ContentPostBuyerFactReader,
 } from '../access/authenticated-benefit.ts';
 import { AccessUnavailableError, requireAccessDeadline, throwAccessUnavailable } from '../access/unavailable.ts';
 import type { KernelClock } from '../clock.ts';
 import { authoritativeTimeValue } from '../command/command.ts';
 import { withBoundedReadLifetime } from '../database/bounded-read-lifetime.ts';
+import { preparedStatementClient } from '../database/native-source-query.ts';
 import { hasQueryAccounting, retireConnection, withConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem.ts';
 import { routeOf } from '../route/route.ts';
@@ -41,7 +43,13 @@ export function createContentPostBuyerFactReader(config: {
         async (bounded) => {
           if (!batchSetup)
             await bounded.query(`SET LOCAL statement_timeout = '${Math.max(1, Math.floor(deadline - Date.now()))}ms'`);
-          const rows = await lookup.run(bounded, {
+          // Reuse only the plan on this connection. Every Post still binds
+          // its own input and observes a fresh, independently bounded snapshot.
+          const client =
+            batchSetup && usesPostListingBuyerPlan(time)
+              ? preparedStatementClient(bounded, lookup['~standard'].query.text, 'commerce_post_buyer_listing_v1')
+              : bounded;
+          const rows = await lookup.run(client, {
             route,
             account_id: buyerAccountId,
             at_ms: Date.parse(at),
