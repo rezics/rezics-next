@@ -1,3 +1,5 @@
+import { DEVICE_NAME_LIMIT, LAUNCHER_DEVICE_SCOPES } from './device.ts';
+
 /** Native private read contracts; lengths are UTF-16 code units, counts are entries. */
 export const securityResponseLimits = Object.freeze({
   id: 1024,
@@ -46,6 +48,10 @@ const session = object({
   user_agent: nullable(s(l.userAgent)),
   current: 5,
   revoke: advice,
+  device: object({
+    name: s(DEVICE_NAME_LIMIT),
+    scopes: array(LAUNCHER_DEVICE_SCOPES.length, s(Math.max(...LAUNCHER_DEVICE_SCOPES.map((scope) => scope.length)))),
+  }),
 });
 const inventory = (rows: number) => object({ kind: s(5), rows, limit: 2, truncated: 5 });
 const securityPage = object({

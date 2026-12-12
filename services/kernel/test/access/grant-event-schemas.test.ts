@@ -118,7 +118,6 @@ test('all eight concrete helper events have registered schemas for every return 
       'com.rezics.access.workflow-approvals-swept.v1',
       'com.rezics.access.credential-floor-advanced.v1',
       'com.rezics.access.website-session-floor-advanced.v1',
-      'com.rezics.access.device-session-floor-advanced.v1',
       'com.rezics.access.standing-parent.installed.v1',
     ].sort(),
   );

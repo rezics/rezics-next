@@ -32,16 +32,16 @@ current `gate:economy` identity grant on the Global Context, plus the regular na
 The account grant uses one temporal full-key probe. The group remains closed to platform-wide opening and to
 wildcard and broad-account grant admission. Govern individual grants through the ordinary Global access controls.
 
-OAuth Device Authorization uses the grant-only `device_authorization` group for the signed-in human at review
-and token exchange. Use the ordinary Global access controls to grant or revoke `gate:device_authorization` on
-an individual account. A bounded native snapshot checks the human's active account, authentication floor and
-exact temporal grant for each decision. Revoking the platform grant closes new exchanges. Device session
-revocation advances the existing account floor and invalidates already-issued tokens at that epoch.
-Admission uses one read-only checkout and at most two partition keys, one account key and one exact temporal grant.
+OAuth Device Authorization uses the grant-only `device_authorization` group at review, approval, exchange,
+renewal and each Launcher bearer admission. Assign `gate:device_authorization` directly to the human through
+ordinary Global access controls. The bounded native probe uses one read-only checkout and at most two partition
+keys, one active account and floor check and one exact temporal grant. Revoking the gate closes admission even
+for previously signed tokens. Product gates, scopes and resource grants remain independent.
 
-Issuer deployments provision `rezics-launcher` with the trusted Auth `registerClient` operation, using
-`create-or-match`, the first-party flag and the Launcher scope ceiling exported by `@rezics/auth-contract`.
-Operators separately assign the direct platform grant through Global access management.
+Provision `rezics-launcher` through trusted Auth `registerClient` using `create-or-match`, the first-party flag
+and `LAUNCHER_DEVICE_SCOPES` from `@rezics/auth-contract`. Each verified Launcher JWT requires one bounded
+[issuer status check](../../../../auth/README.md#grant-lifetime-and-enforcement) even on a signature cache hit.
+No live decision is cached. Removing or narrowing one device leaves the account floor and other devices intact.
 
 [Application Data](../../application-data/README.md) requires the direct `gate:application_data`
 Global identity grant plus the requested action scope on the signed-in owner's approved client.

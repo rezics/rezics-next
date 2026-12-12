@@ -25,6 +25,9 @@ test('only admitted browser documents reach the missing UI route; native, POST a
   expect(classify('/.well-known/openid-configuration')).toBe('native');
   expect(classify('/logout/confirm')).toBe('native');
   expect(classify('/token', 'POST')).toBe('native');
+  expect(classify('/device_authorization', 'POST')).toBe('native');
+  expect(classify('/device/reduce', 'POST')).toBe('native');
+  expect(classify('/device/status', 'POST')).toBe('native');
   expect(classify('/device/verify/inspect', 'POST')).toBe('native');
   expect(classify('/device/verify/decide', 'POST')).toBe('native');
   expect(classify('/consent', 'POST')).toBe('upstream');

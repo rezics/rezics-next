@@ -71,6 +71,16 @@ const checkout: AccessWork = Object.freeze({
   emptySeeks: 0,
 });
 
+/** Three fixed SHA-256 values and the expiration, one bodyless issuer verdict. */
+export const DEVICE_STATUS_WORK: AccessWork = Object.freeze({
+  keys: 0,
+  points: 1,
+  witnesses: 0,
+  rows: 1,
+  bytes: 208,
+  emptySeeks: 0,
+});
+
 /** Current identity reads, each on its own released native checkout. */
 export function authenticationIdentityWorkBound(delegated: boolean): AccessWork {
   return delegated
@@ -99,7 +109,11 @@ export function authenticationVerificationWorkBound(token: string): AccessWork {
  * come from the existing account-state and assignment producers.
  */
 export function authenticationWorkBound(token: string): AccessWork {
-  return addAccessWork(authenticationVerificationWorkBound(token), authenticationIdentityWorkBound(true));
+  return addAccessWork(
+    authenticationVerificationWorkBound(token),
+    authenticationIdentityWorkBound(true),
+    DEVICE_STATUS_WORK,
+  );
 }
 
 function producer(): AuthenticationWorkProducer {

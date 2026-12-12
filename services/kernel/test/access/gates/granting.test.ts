@@ -11,7 +11,6 @@ const { createDeviceAuthorizationAdmission } =
   await import('../../../src/access/gates/device-authorization-admission.ts');
 const { DEVICE_AUTHORIZATION_GATE_ACTION, DEVICE_AUTHORIZATION_GATE, readExposure } =
   await import('../../../src/access/gates/catalogue.ts');
-const { createProtocolSessionInvalidation } = await import('../../../src/access/auth-barriers.ts');
 
 const gates = ['gate:any', 'gate:moderation', 'gate:support'] as const;
 const group = 'gate:moderation';
@@ -172,7 +171,7 @@ test('platform gates are granted and revoked through the ordinary grant routes',
   expect(still.rows[0].n).toBe(0);
 }, 60_000);
 
-test('device authorization requires a direct Global grant and revokes a verified device source at the account floor', async () => {
+test('device authorization requires a direct Global grant and leaves other account sessions intact', async () => {
   const admit = createDeviceAuthorizationAdmission(pool);
   const request = (person: Person, epoch = decodeJwt(person.bearer).authn_epoch as number) => ({
     accountId: person.accountId,
@@ -200,27 +199,7 @@ test('device authorization requires a direct Global grant and revokes a verified
   await expectGranted(staff.bearer, recipient.accountId, [DEVICE_AUTHORIZATION_GATE_ACTION]);
   expect(await admit(request(recipient))).toBe(true);
 
-  const deviceProof = Object.freeze({
-    accountId: recipient.accountId,
-    previousEpoch: request(recipient).authnEpoch,
-    reason: 'session-revocation' as const,
-    deviceSessionId: 'test-launcher-session',
-  });
-  const createInvalidator = (protocol: 'website' | 'device') =>
-    createProtocolSessionInvalidation({ pool, access, protocol, verify: (input) => input === deviceProof });
-  const invalidate = createInvalidator('device');
   const boundary = () => ({ pool, deadline: Date.now() + 10_000 });
-  await expect(createInvalidator('website')(deviceProof)).rejects.toThrow('Auth binding denied');
-  await expect(invalidate({ ...deviceProof, accountId: staff.accountId })).rejects.toThrow('Auth binding denied');
   expect(await access.authenticate(recipient.bearer, boundary())).toMatchObject({ accountId: recipient.accountId });
-  const revoked = await invalidate(deviceProof);
-  expect(revoked).toMatchObject({
-    accountId: recipient.accountId,
-    minimumAuthnEpoch: deviceProof.previousEpoch + 1,
-  });
-  expect(await invalidate(deviceProof)).toEqual(revoked);
-  await expect(access.authenticate(recipient.bearer, boundary())).rejects.toMatchObject({ status: 401 });
   expect(await access.authenticate(staff.bearer, boundary())).toMatchObject({ accountId: staff.accountId });
-  expect(await admit(request(recipient))).toBe(false);
-  expect(await admit(request(recipient, revoked.minimumAuthnEpoch))).toBe(true);
 }, 60_000);
