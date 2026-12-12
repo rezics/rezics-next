@@ -6,24 +6,32 @@ export type HostedReadingDocumentPosition = Readonly<{
   offset: number;
 }>;
 
-export type HostedChapterAddress = Readonly<{
-  catalogueId: string;
-  publicationRevisionId: string;
-  occurrenceId: string;
-  bodyLanguage?: string;
-  targetPostId: string;
-  targetRevisionId: string;
-  targetSha256: string;
-}>;
+type HostedTargetSelector = (
+  | Readonly<{ targetDocumentId: string; targetPostId?: never }>
+  | Readonly<{ targetPostId: string; targetDocumentId?: never }>
+) &
+  Readonly<{ targetRevisionId: string; targetSha256: string }>;
+
+export type HostedChapterAddress = HostedTargetSelector &
+  Readonly<{
+    catalogueId: string;
+    publicationRevisionId: string;
+    occurrenceId: string;
+    bodyLanguage?: string;
+  }>;
 
 /** Project the chapter explicitly. A narrower type alone would still forward private fields at runtime. */
 export function hostedChapterAddress(source: HostedChapterAddress): HostedChapterAddress {
+  if (Object.hasOwn(source, 'targetDocumentId') === Object.hasOwn(source, 'targetPostId'))
+    throw new TypeError('Expected one chapter source');
   return {
     catalogueId: source.catalogueId,
     publicationRevisionId: source.publicationRevisionId,
     occurrenceId: source.occurrenceId,
     ...(source.bodyLanguage === undefined ? {} : { bodyLanguage: source.bodyLanguage }),
-    targetPostId: source.targetPostId,
+    ...('targetDocumentId' in source
+      ? { targetDocumentId: source.targetDocumentId }
+      : { targetPostId: source.targetPostId }),
     targetRevisionId: source.targetRevisionId,
     targetSha256: source.targetSha256,
   };
@@ -43,12 +51,46 @@ export type HostedReadingSelection = HostedReadingAddress & Readonly<{ subjectId
 /** Immutable chapter source of an explicit Progress session. It carries no reading position. */
 export type HostedProgressSource = HostedChapterAddress;
 
-export type HostedReadingChapterTarget = Readonly<{
-  threadId: string;
-  postId: string;
-  revisionId: string;
-  sha256: string;
-}>;
+export type HostedReadingChapterTarget =
+  | Readonly<{ catalogueId: string; documentId: string; revisionId: string; sha256: string }>
+  | Readonly<{ threadId: string; postId: string; revisionId: string; sha256: string }>;
+
+/** Compare immutable coordinates, keeping publication and source namespaces distinct. */
+export function sameHostedChapter(left: HostedChapterAddress, right: HostedChapterAddress): boolean {
+  return (
+    left.catalogueId === right.catalogueId &&
+    left.publicationRevisionId === right.publicationRevisionId &&
+    left.occurrenceId === right.occurrenceId &&
+    left.bodyLanguage === right.bodyLanguage &&
+    left.targetRevisionId === right.targetRevisionId &&
+    left.targetSha256 === right.targetSha256 &&
+    ('targetDocumentId' in left
+      ? !('targetPostId' in left) && !('targetPostId' in right) && left.targetDocumentId === right.targetDocumentId
+      : !('targetDocumentId' in right) && left.targetPostId === right.targetPostId)
+  );
+}
+
+/** A manuscript chapter must be a child of this Book, even if another Book shares its route. */
+export function matchesHostedReadingTarget(address: HostedChapterAddress, target: HostedReadingChapterTarget): boolean {
+  if (target.revisionId !== address.targetRevisionId || target.sha256 !== address.targetSha256) return false;
+  if ('targetDocumentId' in address)
+    return (
+      !('targetPostId' in address) &&
+      'documentId' in target &&
+      !('threadId' in target) &&
+      !('postId' in target) &&
+      target.catalogueId === address.catalogueId &&
+      target.documentId !== address.catalogueId &&
+      target.documentId === address.targetDocumentId
+    );
+  return (
+    'postId' in target &&
+    !('catalogueId' in target) &&
+    !('documentId' in target) &&
+    typeof target.threadId === 'string' &&
+    target.postId === address.targetPostId
+  );
+}
 
 export type HostedReadingDocument = Readonly<{
   encoding: 'base64';
@@ -83,15 +125,13 @@ export type HostedReadingValidation =
   | Readonly<{ ok: true; address: HostedChapterAddress }>
   | Readonly<{ ok: false; reason: 'not_found' | 'invalid_selection' | 'unavailable' }>;
 
-export type HostedCurrentChapter = Readonly<{
-  occurrenceId: string;
-  releaseRevisionId: string;
-  title: string;
-  language: string | null;
-  targetPostId: string;
-  targetRevisionId: string;
-  targetSha256: string;
-}>;
+export type HostedCurrentChapter = HostedTargetSelector &
+  Readonly<{
+    occurrenceId: string;
+    releaseRevisionId: string;
+    title: string;
+    language: string | null;
+  }>;
 
 /** Content validates save selections, projects exact current metadata for owner pages,
  * and rechecks current Access before exact resume. Private facts grant no read access. */

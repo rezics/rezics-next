@@ -14,8 +14,14 @@ import {
   type NativePostMetadata,
   type RetainContentRead,
 } from './reads.ts';
-import { hostedTargetKey } from './hosted-chapters-disclosure.ts';
-import type { HostedChapterTarget, HostedDependencies } from './hosted-chapters-model.ts';
+import { hostedDocumentId, hostedTargetKey, sameHostedTarget } from './hosted-target.ts';
+import type {
+  HostedChapterTarget,
+  HostedDependencies,
+  HostedDocumentTarget,
+  HostedPostTarget,
+} from './hosted-chapters-model.ts';
+import { prepareManuscriptOpening, prepareManuscriptPublicationSource } from './manuscript-disclosure.ts';
 import {
   observeIssuedRevisionDisclosure,
   revisionDisclosureReaderGate,
@@ -43,30 +49,117 @@ export type HostedPointDisclosureEligibility = Readonly<{
   final(client: AccessClient): Promise<boolean>;
 }>;
 
-function matches(value: NativePostMetadata | null, target: HostedChapterTarget): value is NativePostMetadata {
-  return (
-    value !== null &&
-    value.id === target.postId &&
-    value.threadId === target.threadId &&
-    value.revisionId === target.revisionId &&
-    value.sha256 === target.sha256 &&
-    value.visibility === 'published'
-  );
+type OpeningHead = { head_revision_id: string; sha256: string | null };
+
+/** Locate the exact opening in the Book snapshot. This is only a locator.
+ * Eligibility always requires the native anonymous observation below. */
+export async function hostedPublicationOpeningTarget(
+  client: AccessClient,
+  catalogueId: string,
+  threadId: string | null,
+): Promise<HostedChapterTarget | null> {
+  const route = routeOf(catalogueId);
+  if (threadId === null) {
+    const row = (
+      await client.query<OpeningHead>(
+        `SELECT m.head_revision_id,encode(r.body_sha256,'hex') AS sha256
+         FROM content.manuscript m
+         JOIN content.manuscript_revision r ON r.route=m.route AND r.catalogue_id=m.catalogue_id
+          AND r.document_id=m.document_id AND r.revision_id=m.head_revision_id
+         WHERE m.route=$1 AND m.catalogue_id=$2 AND m.document_id=$2
+           AND m.visibility='published' AND m.availability='available' AND NOT m.author_erased
+           AND r.availability='available'`,
+        [route, catalogueId],
+      )
+    ).rows[0];
+    return row?.sha256
+      ? { catalogueId, documentId: catalogueId, revisionId: row.head_revision_id, sha256: row.sha256 }
+      : null;
+  }
+  const row = (
+    await client.query<OpeningHead>(
+      `SELECT p.head_revision_id,encode(r.body_sha256,'hex') AS sha256
+       FROM content.thread t
+       JOIN content.post p ON p.route=t.route AND p.thread_id=t.thread_id AND p.post_id=t.first_post_id
+       JOIN content.revision r ON r.route=p.route AND r.thread_id=p.thread_id
+        AND r.post_id=p.post_id AND r.revision_id=p.head_revision_id
+       WHERE t.route=$1 AND t.thread_id=$2 AND p.post_id=$3
+         AND t.visibility='published' AND p.visibility='published'`,
+      [route, threadId, catalogueId],
+    )
+  ).rows[0];
+  return row?.sha256 ? { threadId, postId: catalogueId, revisionId: row.head_revision_id, sha256: row.sha256 } : null;
 }
 
-/** Prepare an anonymous current-public read of one exact stored Post revision. */
+type PreparedSource = HostedPointPublicEligibility & { authorId: string; licence: string };
+
+async function prepareManuscriptSource(
+  deps: HostedDependencies,
+  catalogueId: string,
+  target: HostedDocumentTarget,
+  context: ReadContext,
+  opening: boolean,
+): Promise<PreparedSource | null> {
+  const route = routeOf(catalogueId);
+  if (
+    route === null ||
+    target.catalogueId !== catalogueId ||
+    (target.documentId === catalogueId) !== opening ||
+    routeOf(target.documentId) !== route ||
+    routeOf(target.revisionId) !== route
+  )
+    return null;
+  try {
+    const observation = opening
+      ? await prepareManuscriptOpening(deps, catalogueId, context)
+      : await prepareManuscriptPublicationSource(deps, catalogueId, target, context);
+    const { authorId, licence } = observation.value;
+    const matchesSource = (value: typeof observation.value) =>
+      value.revisionId === target.revisionId &&
+      value.sha256 === target.sha256 &&
+      value.authorId === authorId &&
+      value.licence === licence &&
+      (!opening || ('visibility' in value && value.visibility === 'published'));
+    if (!matchesSource(observation.value)) return null;
+    return {
+      authorId,
+      licence,
+      async final() {
+        try {
+          return matchesSource((await observation.current()).value);
+        } catch (error) {
+          if (error instanceof ContentNotFoundError) return false;
+          throw error;
+        }
+      },
+    };
+  } catch (error) {
+    if (error instanceof ContentNotFoundError) return null;
+    throw error;
+  }
+}
+
+function matches(value: NativePostMetadata | null, target: HostedPostTarget): value is NativePostMetadata {
+  return exactMetadata(value, target) && value.visibility === 'published';
+}
+
+/** Check the native public opening or selected source. Manuscript eligibility
+ * proves a publishable revision, never independent reader access to a draft. */
 async function preparePublicSource(
   deps: HostedDependencies,
+  catalogueId: string,
   target: HostedChapterTarget,
   context: ReadContext,
   opening: boolean,
-): Promise<(HostedPointPublicEligibility & { authorId: string }) | null> {
+): Promise<PreparedSource | null> {
+  if (opening && hostedDocumentId(target) !== catalogueId) return null;
+  const publicContext: ReadContext = { actor: anonymous, deadline: context.deadline };
+  if ('documentId' in target) return prepareManuscriptSource(deps, catalogueId, target, publicContext, opening);
   const sourceRoute = routeOf(target.threadId);
   if (sourceRoute === null || routeOf(target.postId) !== sourceRoute || routeOf(target.revisionId) !== sourceRoute)
     return null;
 
   const expectedPartition = partitionOf(sourceRoute);
-  const publicContext: ReadContext = { actor: anonymous, deadline: context.deadline };
   const retained: { current?: Parameters<RetainContentRead<NativePostMetadata>>[0] } = {};
   let initial: Awaited<ReturnType<typeof readPostMetadata>>;
   try {
@@ -99,6 +192,7 @@ async function preparePublicSource(
   const recheck = retained.current;
   return {
     authorId: originalAuthor,
+    licence: originalLicence,
     async final() {
       try {
         const current = await recheck();
@@ -134,16 +228,19 @@ export async function prepareHostedPointPublicEligibility(
 ): Promise<HostedPointPublicEligibility | null> {
   const observations: HostedPointPublicEligibility[] = [];
   const seen = new Set<string>();
+  const catalogueId = hostedDocumentId(catalogueOpening);
   const openingKey = hostedTargetKey(catalogueOpening);
-  const opening = await preparePublicSource(deps, catalogueOpening, context, true);
+  const opening = await preparePublicSource(deps, catalogueId, catalogueOpening, context, true);
   if (!opening) return null;
   observations.push(opening);
   seen.add(openingKey);
 
   for (const target of newlySelectedTargets) {
+    if ('documentId' in target && (!('documentId' in catalogueOpening) || target.documentId === catalogueId))
+      return null;
     const key = hostedTargetKey(target);
     if (seen.has(key)) continue;
-    const observation = await preparePublicSource(deps, target, context, false);
+    const observation = await preparePublicSource(deps, catalogueId, target, context, false);
     if (!observation) return null;
     observations.push(observation);
     seen.add(key);
@@ -168,7 +265,7 @@ function disclosureSource(
   };
 }
 
-function exactMetadata(value: NativePostMetadata | null, target: HostedChapterTarget): value is NativePostMetadata {
+function exactMetadata(value: NativePostMetadata | null, target: HostedPostTarget): value is NativePostMetadata {
   return (
     value !== null &&
     value.id === target.postId &&
@@ -184,9 +281,9 @@ function homeOf(id: string): number | null {
 }
 
 /**
- * Observe one exact target through current anonymous public eligibility. Only
- * chapters can use exact Book-scoped consent. Record every native
- * home whose state can close the proof: source, account, Board, Realm.
+ * Observe one exact target through current native publication eligibility.
+ * Only included Posts can use exact Book-scoped consent. Retain the source
+ * and account homes, plus publication policy and Realm dependencies on the Post path.
  * The caller must have captured its fixed home vector before calling this.
  */
 export async function observeHostedPublicationActivationTarget(
@@ -203,18 +300,45 @@ export async function observeHostedPublicationActivationTarget(
   }>,
   context: ReadContext,
 ): Promise<HostedPublicationAuthorityObservation | null> {
-  const route = routeOf(input.target.threadId);
+  const bookRoute = routeOf(input.catalogueId);
   if (
-    route === null ||
-    routeOf(input.target.postId) !== route ||
-    routeOf(input.target.revisionId) !== route ||
-    routeOf(input.catalogueId) === null ||
-    routeOf(input.activationRevisionId) !== routeOf(input.catalogueId) ||
-    routeOf(input.occurrenceId) !== routeOf(input.catalogueId)
+    bookRoute === null ||
+    routeOf(input.activationRevisionId) !== bookRoute ||
+    routeOf(input.occurrenceId) !== bookRoute ||
+    (input.catalogueOpening && hostedDocumentId(input.target) !== input.catalogueId)
   )
     return null;
 
   const anonymousContext: ReadContext = { actor: anonymous, deadline: context.deadline };
+  if ('documentId' in input.target) {
+    const source = await prepareManuscriptSource(
+      deps,
+      input.catalogueId,
+      input.target,
+      anonymousContext,
+      input.catalogueOpening === true,
+    );
+    if (
+      !source ||
+      (input.expectedAuthorId !== undefined && source.authorId !== input.expectedAuthorId) ||
+      (input.expectedLicence !== undefined && source.licence !== input.expectedLicence) ||
+      !(await source.final())
+    )
+      return null;
+    const homes = await publicationAuthorityHomes(
+      deps,
+      input.catalogueId,
+      input.target,
+      source.authorId,
+      anonymousContext,
+      input.additionalAuthorityIds,
+    );
+    return homes && { authorId: source.authorId, licence: source.licence, homes };
+  }
+  const route = routeOf(input.target.threadId);
+  if (route === null || routeOf(input.target.postId) !== route || routeOf(input.target.revisionId) !== route)
+    return null;
+
   let metadata: NativePostMetadata | null = null;
   try {
     const current = await readPostMetadata(
@@ -224,8 +348,7 @@ export async function observeHostedPublicationActivationTarget(
       anonymousContext,
       input.target.revisionId,
     );
-    if (exactMetadata(current.value, input.target) && current.value.visibility === 'published')
-      metadata = current.value;
+    if (matches(current.value, input.target)) metadata = current.value;
   } catch (error) {
     if (!(error instanceof ContentNotFoundError)) throw error;
   }
@@ -241,10 +364,7 @@ export async function observeHostedPublicationActivationTarget(
       !observation ||
       observation.issuerAccountId !== (input.expectedAuthorId ?? observation.issuerAccountId) ||
       observation.licence !== (input.expectedLicence ?? observation.licence) ||
-      observation.target.threadId !== input.target.threadId ||
-      observation.target.postId !== input.target.postId ||
-      observation.target.revisionId !== input.target.revisionId ||
-      observation.target.sha256 !== input.target.sha256
+      !sameHostedTarget(observation.target, input.target)
     )
       return null;
     const membership: RevisionDisclosureMembership = {
@@ -291,23 +411,11 @@ async function publicationAuthorityHomes(
   context: ReadContext,
   additionalAuthorityIds: readonly string[] = [],
 ): Promise<readonly number[] | null> {
-  const route = routeOf(target.threadId);
-  if (route === null) return null;
-  const thread = (
-    await snapshot(deps, target.threadId, context, (client) =>
-      client.query<{ publication_place_id: string }>(
-        'SELECT publication_place_id FROM content.thread WHERE route=$1 AND thread_id=$2',
-        [route, target.threadId],
-      ),
-    )
-  ).value.rows[0];
-  if (!thread) return null;
-
   const homes = new Set<number>();
   for (const identity of [
     catalogueId,
-    target.threadId,
-    target.postId,
+    'documentId' in target ? target.catalogueId : target.threadId,
+    hostedDocumentId(target),
     target.revisionId,
     authorId,
     ...additionalAuthorityIds,
@@ -316,6 +424,23 @@ async function publicationAuthorityHomes(
     if (home === null) return null;
     homes.add(home);
   }
+  if ('documentId' in target) return [...homes].sort((a, b) => a - b);
+
+  const route = routeOf(target.threadId);
+  if (route === null) return null;
+  const thread = (
+    await snapshot(deps, target.threadId, context, (client) =>
+      client.query<{ publication_place_id: string; board_id: string }>(
+        'SELECT publication_place_id,board_id FROM content.thread WHERE route=$1 AND thread_id=$2',
+        [route, target.threadId],
+      ),
+    )
+  ).value.rows[0];
+  if (!thread) return null;
+  const policyHome = homeOf(thread.board_id);
+  if (policyHome === null) return null;
+  homes.add(policyHome);
+
   if (thread.publication_place_id !== GLOBAL_CONTEXT) {
     const realmId = thread.publication_place_id;
     const realmRoute = routeOf(realmId);
@@ -355,23 +480,32 @@ export async function prepareHostedPointDisclosureEligibility(
     for (const home of homes) requiredHomes.add(home);
     return true;
   }
-  const opening = await preparePublicSource(deps, catalogueOpening, context, true);
-  if (!opening || !(await retainHomes(catalogueOpening, opening.authorId))) return null;
+  const opening = await preparePublicSource(deps, catalogueId, catalogueOpening, context, true);
+  if (
+    !opening ||
+    ('documentId' in catalogueOpening && !(await opening.final())) ||
+    !(await retainHomes(catalogueOpening, opening.authorId))
+  )
+    return null;
 
   const privateObservations: Array<Readonly<{ disclosureId: string; source: RevisionDisclosureSource }>> = [];
   const seen = new Set([hostedTargetKey(catalogueOpening)]);
 
   for (const target of newlySelectedTargets) {
+    if ('documentId' in target && (!('documentId' in catalogueOpening) || target.documentId === catalogueId))
+      return null;
     const key = hostedTargetKey(target);
     if (seen.has(key)) continue;
     seen.add(key);
 
-    const publicObservation = await preparePublicSource(deps, target, context, false);
+    const publicObservation = await preparePublicSource(deps, catalogueId, target, context, false);
     if (publicObservation) {
+      if ('documentId' in target && !(await publicObservation.final())) return null;
       if (!(await retainHomes(target, publicObservation.authorId))) return null;
       continue;
     }
 
+    if ('documentId' in target) return null;
     const consent = await observeIssuedRevisionDisclosure(deps, { catalogueId, target }, context);
     if (!consent || !(await retainHomes(target, consent.issuerAccountId))) return null;
     privateObservations.push({ disclosureId: consent.disclosureId, source: disclosureSource(consent) });

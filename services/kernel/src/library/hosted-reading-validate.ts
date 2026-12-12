@@ -1,3 +1,4 @@
+import { routeOf } from '../route/route.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { isHostedReadingBodyLanguage } from './hosted-reading-language.ts';
 import {
@@ -19,7 +20,8 @@ export type HostedReadingRow = Readonly<{
   publication_revision_id: string;
   occurrence_id: string;
   body_language: string | null;
-  target_post_id: string;
+  target_post_id: string | null;
+  target_document_id: string | null;
   target_revision_id: string;
   target_sha256: string;
   document_block_id: string | null;
@@ -60,14 +62,21 @@ export function hostedReadingPositionFromRow(
 }
 
 export function addressFromRow(row: HostedReadingRow): HostedReadingAddress {
+  const chapter = validateHostedProgressSource(
+    {
+      catalogueId: row.catalogue_id,
+      publicationRevisionId: row.publication_revision_id,
+      occurrenceId: row.occurrence_id,
+      ...(row.body_language === null ? {} : { bodyLanguage: row.body_language }),
+      ...(row.target_post_id === null ? {} : { targetPostId: row.target_post_id }),
+      ...(row.target_document_id === null ? {} : { targetDocumentId: row.target_document_id }),
+      targetRevisionId: row.target_revision_id,
+      targetSha256: row.target_sha256,
+    },
+    'dependency_unavailable',
+  );
   return {
-    catalogueId: row.catalogue_id,
-    publicationRevisionId: row.publication_revision_id,
-    occurrenceId: row.occurrence_id,
-    ...(row.body_language == null ? {} : { bodyLanguage: row.body_language }),
-    targetPostId: row.target_post_id,
-    targetRevisionId: row.target_revision_id,
-    targetSha256: row.target_sha256,
+    ...chapter,
     documentPosition: hostedReadingPositionFromRow(row.document_block_id, row.document_offset),
   };
 }
@@ -81,85 +90,70 @@ export function parseHostedReadingPosition(value: unknown): HostedReadingDocumen
   return { blockId: value.blockId, offset: value.offset };
 }
 
-export function validateHostedProgressSource(value: unknown): HostedProgressSource {
-  if (!record(value)) throw new ProblemError('invalid_request');
-  const {
-    catalogueId,
-    publicationRevisionId,
-    occurrenceId,
-    bodyLanguage,
-    targetPostId,
-    targetRevisionId,
-    targetSha256,
-    ...other
-  } = value;
+export function validHostedDocumentAddress(
+  address: Extract<HostedProgressSource, { targetDocumentId: string }>,
+): boolean {
+  const route = routeOf(address.catalogueId);
+  return (
+    route !== null &&
+    address.targetDocumentId !== address.catalogueId &&
+    routeOf(address.targetDocumentId) === route &&
+    routeOf(address.targetRevisionId) === route &&
+    routeOf(address.publicationRevisionId) === route &&
+    routeOf(address.occurrenceId) === route
+  );
+}
+
+export function validateHostedProgressSource(
+  value: unknown,
+  failure: 'invalid_request' | 'dependency_unavailable' = 'invalid_request',
+): HostedProgressSource {
+  if (!record(value)) throw new ProblemError(failure);
+  const { catalogueId, publicationRevisionId, occurrenceId, bodyLanguage, targetRevisionId, targetSha256, ...source } =
+    value;
   if (
-    Object.keys(other).length ||
+    Object.keys(source).length !== 1 ||
     !hostedReadingUuid(catalogueId) ||
     !hostedReadingUuid(publicationRevisionId) ||
     !hostedReadingUuid(occurrenceId) ||
     (bodyLanguage !== undefined && !isHostedReadingBodyLanguage(bodyLanguage)) ||
-    !hostedReadingUuid(targetPostId) ||
     !hostedReadingUuid(targetRevisionId) ||
     typeof targetSha256 !== 'string' ||
     !DIGEST.test(targetSha256)
   )
-    throw new ProblemError('invalid_request');
-  return {
+    throw new ProblemError(failure);
+  const common = {
     catalogueId,
     publicationRevisionId,
     occurrenceId,
     ...(bodyLanguage === undefined ? {} : { bodyLanguage }),
-    targetPostId,
     targetRevisionId,
     targetSha256,
   };
+  if (hostedReadingUuid(source.targetPostId)) return { ...common, targetPostId: source.targetPostId };
+  const { targetDocumentId } = source;
+  if (!hostedReadingUuid(targetDocumentId)) throw new ProblemError(failure);
+  const document = { ...common, targetDocumentId };
+  if (!validHostedDocumentAddress(document)) throw new ProblemError(failure);
+  return document;
 }
 
 export function validateHostedReadingSave(value: unknown): HostedReadingSaveInput {
   if (!record(value)) throw new ProblemError('invalid_request');
-  const keys = Object.keys(value);
-  const allowed = [
-    'subjectId',
-    'catalogueId',
-    'publicationRevisionId',
-    'occurrenceId',
-    'bodyLanguage',
-    'targetPostId',
-    'targetRevisionId',
-    'targetSha256',
-    'documentPosition',
-    'expectedRevision',
-  ];
-  if (keys.some((key) => !allowed.includes(key)) || keys.length < 8 || keys.length > 10)
-    throw new ProblemError('invalid_request');
+  const { subjectId, documentPosition, expectedRevision, ...chapter } = value;
   if (
-    !hostedReadingUuid(value.subjectId) ||
-    !hostedReadingUuid(value.catalogueId) ||
-    !hostedReadingUuid(value.publicationRevisionId) ||
-    !hostedReadingUuid(value.occurrenceId) ||
-    (value.bodyLanguage !== undefined && !isHostedReadingBodyLanguage(value.bodyLanguage)) ||
-    !hostedReadingUuid(value.targetPostId) ||
-    !hostedReadingUuid(value.targetRevisionId) ||
-    typeof value.targetSha256 !== 'string' ||
-    !DIGEST.test(value.targetSha256) ||
-    (value.expectedRevision !== null &&
-      (typeof value.expectedRevision !== 'string' || !/^[1-9][0-9]{0,18}$/.test(value.expectedRevision)))
+    !hostedReadingUuid(subjectId) ||
+    (expectedRevision !== null &&
+      (typeof expectedRevision !== 'string' ||
+        !/^[1-9][0-9]{0,18}$/.test(expectedRevision) ||
+        BigInt(expectedRevision) > MAX_REVISION))
   )
     throw new ProblemError('invalid_request');
-  if (value.expectedRevision !== null && BigInt(value.expectedRevision as string) > MAX_REVISION)
-    throw new ProblemError('invalid_request');
   return {
-    subjectId: value.subjectId,
-    catalogueId: value.catalogueId,
-    publicationRevisionId: value.publicationRevisionId,
-    occurrenceId: value.occurrenceId,
-    ...(value.bodyLanguage === undefined ? {} : { bodyLanguage: value.bodyLanguage as string }),
-    targetPostId: value.targetPostId,
-    targetRevisionId: value.targetRevisionId,
-    targetSha256: value.targetSha256,
-    documentPosition: parseHostedReadingPosition(value.documentPosition ?? null),
-    expectedRevision: value.expectedRevision as string | null,
+    subjectId,
+    ...validateHostedProgressSource(chapter),
+    documentPosition: parseHostedReadingPosition(documentPosition),
+    expectedRevision,
   };
 }
 

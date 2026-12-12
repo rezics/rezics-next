@@ -1,9 +1,9 @@
-import { MAX_LANGUAGE_KEY_LENGTH } from '@rezics/definitions/language';
 import { Type, type Static } from 'typebox';
 import { Value } from 'typebox/value';
 import { HOSTED_READING_POSITION_BLOCK_MAX } from './contract/hosted-reading.ts';
 import { isHostedReadingBodyLanguage } from './hosted-reading-language.ts';
-import { HOSTED_READING_UUID } from './hosted-reading-validate.ts';
+import { hostedPassageAddress as address, hostedReadingId as id } from './hosted-reading-schema.ts';
+import { validHostedDocumentAddress } from './hosted-reading-validate.ts';
 
 export const PASSAGE_NOTEBOOK_FORMAT = 'https://rezics.com/formats/passage-notebook';
 export const PASSAGE_NOTEBOOK_VERSION = 1;
@@ -12,26 +12,6 @@ export const PASSAGE_NOTEBOOK_MAX_BYTES = 512 * 1024;
 
 const nameLimit = 96;
 const closed = { additionalProperties: false } as const;
-const id = Type.String({ minLength: 36, maxLength: 36, pattern: HOSTED_READING_UUID.source });
-const address = Type.Object(
-  {
-    catalogueId: id,
-    publicationRevisionId: id,
-    occurrenceId: id,
-    bodyLanguage: Type.Optional(Type.String({ minLength: 1, maxLength: MAX_LANGUAGE_KEY_LENGTH })),
-    targetPostId: id,
-    targetRevisionId: id,
-    targetSha256: Type.String({ minLength: 64, maxLength: 64, pattern: '^[0-9a-f]{64}$' }),
-    documentPosition: Type.Object(
-      {
-        blockId: Type.String({ minLength: 1, maxLength: HOSTED_READING_POSITION_BLOCK_MAX }),
-        offset: Type.Literal(0),
-      },
-      closed,
-    ),
-  },
-  closed,
-);
 const row = Type.Object(
   { sourceBookmarkId: id, name: Type.String({ minLength: 1, maxLength: nameLimit }), address },
   closed,
@@ -59,6 +39,7 @@ export function parsePassageNotebook(value: unknown): PassageNotebook | null {
     const { blockId } = documentPosition;
     if (
       identities.has(identity) ||
+      ('targetDocumentId' in address && !validHostedDocumentAddress(address)) ||
       (Object.hasOwn(address, 'bodyLanguage') && !isHostedReadingBodyLanguage(address.bodyLanguage)) ||
       blockId.length > HOSTED_READING_POSITION_BLOCK_MAX ||
       !blockId.isWellFormed() ||

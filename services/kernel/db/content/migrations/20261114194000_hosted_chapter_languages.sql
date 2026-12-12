@@ -12,6 +12,24 @@ CREATE TABLE content.hosted_chapter_language_key (
 );
 CREATE INDEX hosted_chapter_language_page ON content.hosted_chapter_language_key
   (route,catalogue_id,occurrence_id,first_version,language);
+-- Draft tombstones have a SQL NULL target. Every stored selection uses one
+-- complete, closed source variant, including the enclosing Book for originals.
+CREATE FUNCTION content.valid_hosted_language_target(catalogue uuid, target jsonb)
+RETURNS boolean LANGUAGE sql IMMUTABLE STRICT AS $$
+  SELECT jsonb_typeof(target->'sha256')='string' AND target->>'sha256' ~ '^[0-9a-f]{64}$'
+    AND target->>'revisionId' = (target->>'revisionId')::uuid::text
+    AND CASE WHEN target ? 'documentId' THEN
+      target - 'revisionId' - 'sha256' =
+        jsonb_build_object('catalogueId',catalogue,'documentId',(target->>'documentId')::uuid)
+      AND content.valid_hosted_stage_target(catalogue,'book/' || catalogue::text,
+                                           (target->>'documentId')::uuid,(target->>'revisionId')::uuid)
+    ELSE
+      target - 'revisionId' - 'sha256' =
+        jsonb_build_object('threadId',(target->>'threadId')::uuid,'postId',(target->>'postId')::uuid)
+      AND content.valid_hosted_stage_target(catalogue,'thread/' || (target->>'threadId'),
+                                           (target->>'postId')::uuid,(target->>'revisionId')::uuid)
+    END;
+$$;
 CREATE TABLE content.hosted_chapter_language_binding (
   route integer NOT NULL,
   catalogue_id uuid NOT NULL,
@@ -19,7 +37,7 @@ CREATE TABLE content.hosted_chapter_language_binding (
   language text COLLATE "C" NOT NULL,
   version bigint NOT NULL CHECK (version > 0),
   title text CHECK (length(title) BETWEEN 1 AND 256),
-  target jsonb,
+  target jsonb CHECK (target IS NULL OR content.valid_hosted_language_target(catalogue_id,target) IS TRUE),
   title_redacted boolean NOT NULL DEFAULT false,
   PRIMARY KEY (route,catalogue_id,occurrence_id,language,version),
   FOREIGN KEY (route,catalogue_id,occurrence_id,language)
@@ -47,13 +65,13 @@ CREATE TABLE content.hosted_publication_language_progress (
 );
 CREATE TABLE content.hosted_publication_language_target (
   route integer NOT NULL,catalogue_id uuid NOT NULL,stage_id uuid NOT NULL,
-  thread_id uuid NOT NULL,post_id uuid NOT NULL,target_revision_id uuid NOT NULL,body_sha256 bytea NOT NULL,
+  source_key text COLLATE "C" NOT NULL,document_id uuid NOT NULL,target_revision_id uuid NOT NULL,body_sha256 bytea NOT NULL,
   occurrence_id uuid NOT NULL,
-  PRIMARY KEY (route,catalogue_id,stage_id,thread_id,post_id,target_revision_id,body_sha256,occurrence_id),
+  PRIMARY KEY (route,catalogue_id,stage_id,source_key,document_id,target_revision_id,body_sha256,occurrence_id),
   FOREIGN KEY (route,catalogue_id,stage_id,occurrence_id)
     REFERENCES content.hosted_publication_staging_candidate(route,catalogue_id,stage_id,occurrence_id) ON DELETE CASCADE,
-  FOREIGN KEY (route,catalogue_id,stage_id,thread_id,post_id,target_revision_id,body_sha256)
-    REFERENCES content.hosted_publication_staging_target(route,catalogue_id,stage_id,thread_id,post_id,target_revision_id,body_sha256)
+  FOREIGN KEY (route,catalogue_id,stage_id,source_key,document_id,target_revision_id,body_sha256)
+    REFERENCES content.hosted_publication_staging_target(route,catalogue_id,stage_id,source_key,document_id,target_revision_id,body_sha256)
 );
 ALTER TABLE content.hosted_publication_staging_step DROP CONSTRAINT hosted_publication_staging_step_phase_check;
 ALTER TABLE content.hosted_publication_staging_step ADD CONSTRAINT hosted_publication_staging_step_phase_check
@@ -86,7 +104,7 @@ CREATE TABLE content.hosted_chapter_language_snapshot (
   first_version bigint NOT NULL CHECK (first_version >= 0),
   title text,
   title_redacted boolean NOT NULL DEFAULT false,
-  target jsonb NOT NULL,
+  target jsonb NOT NULL CHECK (content.valid_hosted_language_target(catalogue_id,target) IS TRUE),
   PRIMARY KEY (route,catalogue_id,namespace_id,occurrence_id,language),
   FOREIGN KEY (route,catalogue_id,namespace_id)
     REFERENCES content.hosted_chapter_language_namespace(route,catalogue_id,namespace_id) ON DELETE CASCADE,
@@ -119,17 +137,40 @@ RETURNS boolean LANGUAGE sql STABLE AS $$
   );
 $$;
 
+-- Lock only the actual opening. A private draft can own a namespace, but
+-- only the publication command can install that namespace on a release.
+CREATE FUNCTION content.lock_hosted_language_opening(p_route integer,p_catalogue uuid,terminal boolean)
+RETURNS boolean LANGUAGE plpgsql AS $$
+DECLARE source_thread uuid;
+BEGIN
+  SELECT thread_id INTO source_thread FROM content.hosted_catalogue
+    WHERE route=p_route AND catalogue_id=p_catalogue;
+  IF NOT FOUND THEN RETURN false; END IF;
+  IF source_thread IS NULL THEN
+    PERFORM 1 FROM content.manuscript m
+      WHERE m.route=p_route AND m.catalogue_id=p_catalogue AND m.document_id=p_catalogue
+        AND CASE WHEN terminal THEN m.availability='erased'
+                 ELSE m.availability='available' AND NOT m.author_erased AND m.visibility<>'taken_down' END
+      FOR UPDATE;
+  ELSE
+    PERFORM 1 FROM content.post p
+      WHERE p.route=p_route AND p.thread_id=source_thread AND p.post_id=p_catalogue
+        AND CASE WHEN terminal THEN (p.availability='erased' AND p.purge_started_at IS NOT NULL)
+                                 OR (p.availability='available' AND p.visibility='published' AND p.author_erased)
+                 ELSE p.availability='available' AND NOT p.author_erased END
+      FOR UPDATE;
+  END IF;
+  RETURN FOUND;
+END;
+$$;
+
 CREATE FUNCTION content.guard_hosted_language_namespace() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF TG_OP='INSERT' THEN
     IF NEW.state<>'open' OR NEW.publication_id IS NOT NULL THEN
       RAISE EXCEPTION 'Hosted language namespaces start private' USING ERRCODE='23514';
     END IF;
-    PERFORM 1 FROM content.hosted_catalogue c JOIN content.post p
-      ON p.route=c.route AND p.post_id=c.catalogue_id AND p.thread_id=c.thread_id
-      WHERE c.route=NEW.route AND c.catalogue_id=NEW.catalogue_id
-        AND p.availability='available' AND NOT p.author_erased FOR UPDATE OF p;
-    IF NOT FOUND THEN
+    IF NOT content.lock_hosted_language_opening(NEW.route,NEW.catalogue_id,false) THEN
       RAISE EXCEPTION 'Hosted language preparation requires current native authority' USING ERRCODE='23514';
     END IF;
     IF NEW.stage_id IS NOT NULL AND NOT EXISTS (
@@ -165,11 +206,7 @@ BEGIN
      AND EXISTS (SELECT 1 FROM content.hosted_structure_revision r
                  WHERE r.route=OLD.route AND r.catalogue_id=OLD.catalogue_id
                    AND r.revision_id=NEW.publication_id AND r.kind='publication') THEN
-    PERFORM 1 FROM content.hosted_catalogue c JOIN content.post p
-      ON p.route=c.route AND p.post_id=c.catalogue_id AND p.thread_id=c.thread_id
-      WHERE c.route=OLD.route AND c.catalogue_id=OLD.catalogue_id
-        AND p.availability='available' AND NOT p.author_erased FOR UPDATE OF p;
-    IF FOUND THEN RETURN NEW; END IF;
+    IF content.lock_hosted_language_opening(OLD.route,OLD.catalogue_id,false) THEN RETURN NEW; END IF;
   END IF;
   RAISE EXCEPTION 'Hosted language namespace transition is not admitted' USING ERRCODE='23514';
 END;
@@ -195,11 +232,7 @@ BEGIN
     RAISE EXCEPTION 'Hosted language identities are immutable' USING ERRCODE='23514';
   END IF;
   IF TG_OP='INSERT' THEN
-    PERFORM 1 FROM content.hosted_catalogue c JOIN content.post p
-      ON p.route=c.route AND p.post_id=c.catalogue_id AND p.thread_id=c.thread_id
-      WHERE c.route=NEW.route AND c.catalogue_id=NEW.catalogue_id
-        AND p.availability='available' AND NOT p.author_erased FOR UPDATE OF p;
-    IF NOT FOUND OR NEW.title_redacted THEN
+    IF NOT content.lock_hosted_language_opening(NEW.route,NEW.catalogue_id,false) OR NEW.title_redacted THEN
       RAISE EXCEPTION 'Hosted language insertion requires current native authority' USING ERRCODE='23514';
     END IF;
     IF TG_TABLE_NAME='hosted_chapter_language_snapshot' THEN
@@ -223,12 +256,7 @@ BEGIN
         (to_jsonb(OLD)-'title'-'title_redacted') THEN
     RAISE EXCEPTION 'Hosted language payload permits only one-way title redaction' USING ERRCODE='23514';
   END IF;
-  PERFORM 1 FROM content.hosted_catalogue c JOIN content.post p
-    ON p.route=c.route AND p.post_id=c.catalogue_id AND p.thread_id=c.thread_id
-    WHERE c.route=OLD.route AND c.catalogue_id=OLD.catalogue_id
-      AND ((p.availability='erased' AND p.purge_started_at IS NOT NULL)
-        OR (p.availability='available' AND p.visibility='published' AND p.author_erased)) FOR UPDATE OF p;
-  IF NOT FOUND THEN
+  IF NOT content.lock_hosted_language_opening(OLD.route,OLD.catalogue_id,true) THEN
     RAISE EXCEPTION 'Hosted language redaction requires terminal native authority' USING ERRCODE='23514';
   END IF;
   IF TG_TABLE_NAME='hosted_chapter_language_snapshot' THEN
@@ -262,6 +290,7 @@ DROP TRIGGER hosted_chapter_language_binding_guard ON content.hosted_chapter_lan
 DROP TRIGGER hosted_chapter_language_namespace_guard ON content.hosted_chapter_language_namespace;
 DROP FUNCTION content.guard_hosted_language_title();
 DROP FUNCTION content.guard_hosted_language_namespace();
+DROP FUNCTION content.lock_hosted_language_opening(integer,uuid,boolean);
 DROP FUNCTION content.hosted_language_cleanup_allowed(integer,uuid,uuid);
 DROP TABLE content.hosted_chapter_language_snapshot;
 DROP TABLE content.hosted_chapter_language_namespace;
@@ -274,5 +303,6 @@ DROP INDEX content.hosted_staging_language_occurrence;
 ALTER TABLE content.hosted_publication_staging_candidate DROP COLUMN body_languages;
 ALTER TABLE content.hosted_publication_staging DROP COLUMN language_occurrence_count;
 DROP TABLE content.hosted_chapter_language_binding;
+DROP FUNCTION content.valid_hosted_language_target(uuid,jsonb);
 DROP TABLE content.hosted_chapter_language_key;
 DROP SEQUENCE content.hosted_chapter_language_version;

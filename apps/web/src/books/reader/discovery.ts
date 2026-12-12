@@ -11,7 +11,7 @@ const schema = v.strictObject({
         revisionId: hostedId,
         kind: v.literal('publication'),
         sourceRevisionId: v.nullable(hostedId),
-        threadId: hostedId,
+        threadId: v.nullable(hostedId),
         title: v.optional(v.pipe(v.string(), v.maxLength(512))),
       }),
     ),

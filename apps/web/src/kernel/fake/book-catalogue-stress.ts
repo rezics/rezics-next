@@ -120,7 +120,10 @@ function cataloguePlacements(catalogue: Catalogue): CataloguePlacements {
 }
 
 type ChapterBody = {
-  target: Extract<HostedOccurrence, { kind: 'chapter'; availability: 'available' }>['target'];
+  target: Extract<
+    Extract<HostedOccurrence, { kind: 'chapter'; availability: 'available' }>['target'],
+    { postId: string }
+  >;
   document: NonNullable<HostedResolution['document']>;
 };
 const generatedChapters = new Map<string, Promise<ChapterBody>>();
@@ -234,6 +237,7 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
   }
   if (
     query.get('kind') !== 'publication' ||
+    query.has('targetDocumentId') ||
     (query.has('revisionId') && query.get('revisionId') !== catalogue.revision.revisionId)
   )
     return { status: 404, code: 'not_found' };
@@ -317,7 +321,7 @@ const readCheckpoint: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const catalogue = catalogueBySubject.get(subjectId)!;
   const chapter = cataloguePlacements(catalogue).chapters[stressCheckpointChapter - 1]!;
   const metadata = await occurrence(catalogue, chapter);
-  if (metadata.kind !== 'chapter' || metadata.availability !== 'available') return;
+  if (metadata.kind !== 'chapter' || metadata.availability !== 'available' || !('postId' in metadata.target)) return;
 
   return {
     status: 200,

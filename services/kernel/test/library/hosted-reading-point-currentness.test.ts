@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import type { Pool, PoolClient } from 'pg';
-import { hostedReadingFixture } from './support/hosted-reading-fixture.ts';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { withQueryAccounting } from '../../src/database/pool.ts';
+import readCheckpoint from '../../src/library/hosted-reading-read.sql';
+import { hostedReadingFixture, withChapterBodyReads, type ChapterBodyReads } from './support/hosted-reading-fixture.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { peekHostedReadingPort } from '../../src/library/hosted-reading-bind.ts';
 import type { HostedChapterAddress, HostedReadingPort } from '../../src/library/contract/hosted-reading.ts';
@@ -43,6 +45,7 @@ function controlHostedReadingPort() {
   mutablePort.readMetadata = (...args) =>
     new Promise<Awaited<ReturnType<HostedReadingPort['readMetadata']>>>((resolve, reject) => {
       let settled = false;
+      const inRead = AsyncLocalStorage.snapshot();
       calls.push({
         operation: 'metadata',
         address: args[1],
@@ -50,7 +53,7 @@ function controlHostedReadingPort() {
           if (settled) return;
           settled = true;
           try {
-            const value = await originalMetadata(...args);
+            const value = await inRead(() => originalMetadata(...args));
             await beforeResolve?.();
             resolve(value);
           } catch (error) {
@@ -63,6 +66,7 @@ function controlHostedReadingPort() {
   mutablePort.resolveExact = (...args) =>
     new Promise<Awaited<ReturnType<HostedReadingPort['resolveExact']>>>((resolve, reject) => {
       let settled = false;
+      const inRead = AsyncLocalStorage.snapshot();
       calls.push({
         operation: 'exact',
         address: args[1],
@@ -70,7 +74,7 @@ function controlHostedReadingPort() {
           if (settled) return;
           settled = true;
           try {
-            const value = await originalExact(...args);
+            const value = await inRead(() => originalExact(...args));
             await beforeResolve?.();
             resolve(value);
           } catch (error) {
@@ -82,9 +86,14 @@ function controlHostedReadingPort() {
     });
   return {
     calls,
-    waitForCalls(count: number) {
-      if (calls.length >= count) return Promise.resolve();
-      return new Promise<void>((resolve) => waiters.push({ count, resolve }));
+    async waitForCalls(count: number, response: Promise<{ status: number }>) {
+      if (calls.length >= count) return;
+      await Promise.race([
+        new Promise<void>((resolve) => waiters.push({ count, resolve })),
+        response.then(({ status }) => {
+          throw new Error(`Hosted Reading responded ${status} after ${calls.length}/${count} chapter calls`);
+        }),
+      ]);
     },
     restore() {
       mutablePort.readMetadata = originalMetadata;
@@ -93,110 +102,76 @@ function controlHostedReadingPort() {
   };
 }
 
-function watchChapterBodyReads(pool: Pool) {
-  let reads = 0;
-  const mutablePool = pool as unknown as { connect: () => Promise<PoolClient> };
-  const originalConnect = mutablePool.connect;
-  mutablePool.connect = async () => {
-    const client = await originalConnect.call(pool);
-    const mutableClient = client as unknown as { query: (...args: unknown[]) => Promise<unknown> };
-    const originalQuery = mutableClient.query;
-    mutableClient.query = (...args) => {
-      const statement = args[0];
-      const sql = typeof statement === 'string' ? statement : ((statement as { text?: string } | null)?.text ?? '');
-      const values = Array.isArray(args[1]) ? args[1] : [];
-      if (sql.includes('FROM input i JOIN content.revision r') && values[4] === true) reads += 1;
-      return Reflect.apply(originalQuery, client, args) as Promise<unknown>;
-    };
-    return client;
-  };
-  return {
-    reset() {
-      reads = 0;
-    },
-    count() {
-      return reads;
-    },
-    restore() {
-      mutablePool.connect = originalConnect;
-    },
-  };
-}
-
-function changePartitionAfterCheckpointSelection(pool: Pool, subjectId: string, change: () => Promise<void>) {
-  const mutablePool = pool as unknown as { connect: () => Promise<PoolClient> };
-  const originalConnect = mutablePool.connect;
+/** Move the owner home after the selection commits and releases its connection, before the final read. */
+async function changePartitionAfterCheckpointSelection<T>(
+  subjectId: string,
+  change: () => Promise<void>,
+  read: () => Promise<T>,
+) {
   let selected = false;
   let changed = false;
-  mutablePool.connect = async () => {
-    const client = await originalConnect.call(pool);
-    const mutableClient = client as unknown as { query: (...args: unknown[]) => Promise<unknown> };
-    const originalQuery = mutableClient.query;
-    mutableClient.query = async (...args) => {
-      const statement = args[0];
-      const sql = typeof statement === 'string' ? statement : ((statement as { text?: string } | null)?.text ?? '');
-      const values = Array.isArray(args[1]) ? args[1] : [];
-      const result = await Reflect.apply(originalQuery, client, args);
-      if (sql.includes('FROM library.hosted_reading') && values[2] === subjectId) selected = true;
-      if (sql.trim().toUpperCase() === 'COMMIT' && selected && !changed) {
-        changed = true;
-        await change();
-      }
-      return result;
-    };
-    return client;
-  };
-  return {
-    changed: () => changed,
-    restore() {
-      mutablePool.connect = originalConnect;
+  const result = await withQueryAccounting(
+    {
+      query(sql, values, dispatch) {
+        if (sql === readCheckpoint.sql && values[readCheckpoint.params.indexOf('subject_id')] === subjectId)
+          selected = true;
+        return dispatch();
+      },
+      async connection(dispatch) {
+        const result = await dispatch();
+        if (selected && !changed) {
+          changed = true;
+          await change();
+        }
+        return result;
+      },
     },
-  };
+    read,
+  );
+  expect(changed).toBe(true);
+  return result;
 }
 
-test('point resume and metadata bind saved and empty results to the current owner home', async () => {
+test('point resume and metadata bind saved and empty results to the current owner home', () =>
+  withChapterBodyReads(pointCurrentness),
+);
+
+async function pointCurrentness(bodyReads: ChapterBodyReads) {
   const ownerId = f.native.system.actors.other.actor.accountId;
   const ownerRoute = routeOf(ownerId)!;
   const subjectId = await f.subjectOnRoute(ownerRoute);
 
   const chapter = await f.native.thread('published', fromPlainText('Exact saved point chapter'));
   const target = f.target(chapter);
-  const occurrenceId = f.newOccurrenceId();
+  const opening = await f.native.thread('draft');
+  const catalogueId = opening.firstPost.id;
+  const occurrenceId = f.newOccurrenceIdFor(catalogueId);
   const structure = await f.native.call(
     'POST',
     '/v1/hostedCatalogues',
     {
-      postId: f.catalogueId,
-      threadId: f.threadId,
+      postId: catalogueId,
+      threadId: opening.id,
       placements: [{ occurrenceId, parentId: null, position: 0, title: 'Saved chapter', kind: 'chapter', target }],
     },
     { key: crypto.randomUUID() },
   );
   expect(structure.status).toBe(201);
+  await f.publishOpening(opening.firstPost, [subjectId]);
   const publication = await f.native.call(
     'POST',
-    `/v1/hostedCatalogues/${f.catalogueId}:publish`,
+    `/v1/hostedCatalogues/${catalogueId}:publish`,
     { expectedRevisionId: structure.value.revisionId, expectedPublicationId: null, occurrenceIds: [occurrenceId] },
     { key: crypto.randomUUID() },
   );
   expect(publication.status).toBe(200);
-  const catalogueState = await f.native.state(f.catalogueId);
-  const association = await f.native.revise(
-    {
-      id: f.catalogueId,
-      revisionId: String(catalogueState.head_revision_id),
-      visibility: 'published',
-    },
-    { subjectIds: [subjectId] },
-  );
-  expect(association.status).toBe(200);
-  await f.projectSubjectThread(f.threadId);
+  await f.projectSubjectThread(opening.id);
   const saved = await f.native.call(
     'PUT',
     '/v1/libraryHostedReading',
     {
       subjectId,
-      catalogueId: f.catalogueId,
+      catalogueId,
       publicationRevisionId: publication.value.revisionId,
       occurrenceId,
       targetPostId: target.postId,
@@ -212,8 +187,8 @@ test('point resume and metadata bind saved and empty results to the current owne
   expect(documentPosition).toEqual({ blockId: 'keep-this-position', offset: 27 });
 
   const partitionNo = partitionOf(ownerRoute);
-  const accountBefore = await f.native.pool.query<{ state: string; minimum_authn_epoch: string }>(
-    'SELECT state,minimum_authn_epoch::text FROM access.account WHERE route=$1 AND account_id=$2',
+  const accountBefore = await f.native.pool.query<{ state: string }>(
+    'SELECT state FROM access.account WHERE route=$1 AND account_id=$2',
     [ownerRoute, ownerId],
   );
   const partitionBefore = await f.native.pool.query<{ write_state: string; moved_to: string | null }>(
@@ -223,7 +198,6 @@ test('point resume and metadata bind saved and empty results to the current owne
   const account = accountBefore.rows[0]!;
   const partition = partitionBefore.rows[0]!;
   const controlled = controlHostedReadingPort();
-  const bodyReads = watchChapterBodyReads(f.native.pool);
   const getPath = `/v1/libraryHostedReading?subjectId=${subjectId}`;
   const metadataPath = `/v1/libraryHostedReading/metadata?subjectId=${subjectId}`;
   const ownerRead = (path: string) => f.native.call('GET', path, undefined, { other: true });
@@ -235,25 +209,26 @@ test('point resume and metadata bind saved and empty results to the current owne
     ]);
   const restorePartition = async () => updatePartition(partition.write_state, partition.moved_to);
   const restoreAccount = async () =>
-    f.native.pool.query('UPDATE access.account SET state=$3,minimum_authn_epoch=$4 WHERE route=$1 AND account_id=$2', [
+    f.native.pool.query('UPDATE access.account SET state=$3 WHERE route=$1 AND account_id=$2', [
       ownerRoute,
       ownerId,
       account.state,
-      account.minimum_authn_epoch,
     ]);
   try {
+    bodyReads.reset();
     const resumePending = ownerRead(getPath);
-    await controlled.waitForCalls(1);
+    await controlled.waitForCalls(1, resumePending);
     expect(controlled.calls[0]!.operation).toBe('exact');
     expect(controlled.calls[0]!.address).toStrictEqual(chapterAddress);
     await controlled.calls[0]!.finish();
     const resumed = await resumePending;
     expect(resumed.status).toBe(200);
     expect(resumed.value).toMatchObject({ state: 'saved', subjectId, address: saved.value.address });
+    expect(bodyReads.count()).toBeGreaterThan(0);
 
     bodyReads.reset();
     const metadataPending = ownerRead(metadataPath);
-    await controlled.waitForCalls(2);
+    await controlled.waitForCalls(2, metadataPending);
     expect(controlled.calls[1]!.operation).toBe('metadata');
     expect(controlled.calls[1]!.address).toStrictEqual(chapterAddress);
     await controlled.calls[1]!.finish();
@@ -277,14 +252,16 @@ test('point resume and metadata bind saved and empty results to the current owne
       `/v1/libraryHostedReading?subjectId=${absentSubject}`,
       `/v1/libraryHostedReading/metadata?subjectId=${absentSubject}`,
     ]) {
-      const finalHomeChange = changePartitionAfterCheckpointSelection(f.native.pool, absentSubject, async () => {
-        await updatePartition('moved', 'hosted-reading-point-test');
-      });
       try {
-        expect((await ownerRead(path)).status).toBe(503);
-        expect(finalHomeChange.changed()).toBe(true);
+        const response = await changePartitionAfterCheckpointSelection(
+          absentSubject,
+          async () => {
+            await updatePartition('moved', 'hosted-reading-point-test');
+          },
+          () => ownerRead(path),
+        );
+        expect(response.status).toBe(503);
       } finally {
-        finalHomeChange.restore();
         await restorePartition();
       }
     }
@@ -300,10 +277,9 @@ test('point resume and metadata bind saved and empty results to the current owne
     }
     expect(controlled.calls).toHaveLength(2);
 
-    const protectedTarget = await f.native.revise(chapter.firstPost, { visibility: 'protected' });
-    expect(protectedTarget.status).toBe(200);
+    await f.native.command(`/v1/posts/${target.postId}:erase`, { reason: 'Withdraw saved chapter source' }, 200);
     const hiddenResumePending = ownerRead(getPath);
-    await controlled.waitForCalls(3);
+    await controlled.waitForCalls(3, hiddenResumePending);
     bodyReads.reset();
     await controlled.calls[2]!.finish();
     const hiddenResume = await hiddenResumePending;
@@ -314,7 +290,7 @@ test('point resume and metadata bind saved and empty results to the current owne
     });
 
     const hiddenMetadataPending = ownerRead(metadataPath);
-    await controlled.waitForCalls(4);
+    await controlled.waitForCalls(4, hiddenMetadataPending);
     bodyReads.reset();
     await controlled.calls[3]!.finish();
     const hiddenMetadata = await hiddenMetadataPending;
@@ -325,21 +301,9 @@ test('point resume and metadata bind saved and empty results to the current owne
     });
     expect(bodyReads.count()).toBe(0);
 
-    const floorPending = ownerRead(getPath);
-    await controlled.waitForCalls(5);
-    await controlled.calls[4]!.finish(async () => {
-      await f.native.pool.query('UPDATE access.account SET minimum_authn_epoch=$3 WHERE route=$1 AND account_id=$2', [
-        ownerRoute,
-        ownerId,
-        BigInt(f.native.system.actors.other.actor.authnEpoch) + 1n,
-      ]);
-    });
-    expect((await floorPending).status).toBe(403);
-    await restoreAccount();
-
     const revokedPending = ownerRead(metadataPath);
-    await controlled.waitForCalls(6);
-    await controlled.calls[5]!.finish(async () => {
+    await controlled.waitForCalls(5, revokedPending);
+    await controlled.calls[4]!.finish(async () => {
       await f.native.pool.query("UPDATE access.account SET state='suspended' WHERE route=$1 AND account_id=$2", [
         ownerRoute,
         ownerId,
@@ -349,23 +313,32 @@ test('point resume and metadata bind saved and empty results to the current owne
     await restoreAccount();
 
     const movedPending = ownerRead(getPath);
-    await controlled.waitForCalls(7);
-    await controlled.calls[6]!.finish(async () => {
+    await controlled.waitForCalls(6, movedPending);
+    await controlled.calls[5]!.finish(async () => {
       await updatePartition('moved', 'hosted-reading-point-test');
     });
     expect((await movedPending).status).toBe(503);
     await restorePartition();
 
     const fencedPending = ownerRead(metadataPath);
-    await controlled.waitForCalls(8);
-    await controlled.calls[7]!.finish(async () => {
+    await controlled.waitForCalls(7, fencedPending);
+    await controlled.calls[6]!.finish(async () => {
       await updatePartition('fenced', null);
     });
     expect((await fencedPending).status).toBe(503);
+    await restorePartition();
+
+    // Advancing the minimum authentication epoch permanently revokes this credential.
+    const floorPending = ownerRead(getPath);
+    await controlled.waitForCalls(8, floorPending);
+    await controlled.calls[7]!.finish(() => f.invalidateReader(f.native.system.actors.other.actor.authnEpoch));
+    const stale = await floorPending;
+    expect(stale.status).toBe(403);
+    expect(stale.value).not.toHaveProperty('address');
+    expect(stale.value).not.toHaveProperty('resume');
   } finally {
+    controlled.restore();
     await restoreAccount();
     await restorePartition();
-    bodyReads.restore();
-    controlled.restore();
   }
-});
+}

@@ -6,18 +6,25 @@ export type HostedCommandContext = Readonly<{
     deadline: number;
     requestId: string;
 }>;
-/** Immutable metadata version; targets and bytes remain in their ordinary Post homes. */
+/** The outline records an exact source revision. It never owns the bytes. */
 export type HostedChapterLanguages = Readonly<{
     version: string;
     defaultLanguage: string | null;
     namespaceId?: string;
 }>;
-export type HostedChapterTarget = Readonly<{
+export type HostedPostTarget = Readonly<{
     threadId: string;
     postId: string;
     revisionId: string;
     sha256: string;
 }>;
+export type HostedDocumentTarget = Readonly<{
+    catalogueId: string;
+    documentId: string;
+    revisionId: string;
+    sha256: string;
+}>;
+export type HostedChapterTarget = HostedPostTarget | HostedDocumentTarget;
 export type HostedChapterRole = 'main' | 'bonus';
 type PlacementBase = Readonly<{
     occurrenceId: string;
@@ -144,17 +151,24 @@ export type HostedOwnerInventoryInput = Readonly<{
     limit?: number;
     cursor?: string;
 }>;
-export type HostedOwnerInventoryEntry = Readonly<{
+type HostedOwnerAddress = Readonly<{
     catalogueId: string;
-    threadId: string;
     createdAt: string;
-    postRevisionId: string;
-    postVisibility: 'draft' | 'published' | 'protected';
-    /** At most 512 characters from the retained native opening Post; absent for replies. */
-    title?: string;
     headRevisionId: string;
     publicationId: string | null;
 }>;
+export type HostedOwnerInventoryEntry = HostedOwnerAddress & (Readonly<{
+    threadId: string;
+    postRevisionId: string;
+    postVisibility: 'draft' | 'published' | 'protected';
+    /** Only opening Posts have a Thread title. */
+    title?: string;
+}> | Readonly<{
+    threadId: null;
+    documentRevisionId: string;
+    visibility: 'draft' | 'published';
+    title: string;
+}>);
 export type HostedOwnerInventoryView = Readonly<{
     scope: HostedOwnerInventoryScope;
     viewer: Readonly<{

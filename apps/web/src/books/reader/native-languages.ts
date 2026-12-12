@@ -10,7 +10,7 @@ import { carriesSession } from '../../session/csrf';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { bookLanguagePreferenceSchema } from './address';
 import { createHostedCatalogueApi, hostedId } from './native-api';
-import { bookPublicationFromNative, bookSelectionFromNative } from './native-mapper';
+import { bodyFromHostedTarget, bookPublicationFromNative, bookSelectionFromNative } from './native-mapper';
 import { nativeBookChapterAddressSchema, hostedBookViewerSchema } from './native-read';
 import { nativeBookPreference, type BookLanguagePage, type BookLanguageResult } from './languages';
 import { samePublication, type BookChapterAddress } from './source';
@@ -92,7 +92,7 @@ export const readNativeHostedBookLanguages = createServerFn({ method: 'GET' })
               selection: {
                 occurrenceId: selection.occurrenceId,
                 bodyLanguage: row.language,
-                body: { postId: row.target.postId, revisionId: row.target.revisionId, sha256: row.target.sha256 },
+                body: bodyFromHostedTarget(row.target),
               },
             })),
             nextCursor: page.nextCursor,
@@ -105,7 +105,7 @@ export const readNativeHostedBookLanguages = createServerFn({ method: 'GET' })
       });
       if (result.state !== 'ready') return result;
       const frozen = bookPublicationFromNative(result.value);
-      const selected = bookSelectionFromNative(result.value.occurrence);
+      const selected = bookSelectionFromNative(result.value.occurrence, publication.id);
       if (
         !frozen ||
         !samePublication(publication, frozen) ||

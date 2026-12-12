@@ -16,7 +16,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { StudioFailure } from './contract';
 import { HostedHistoryVisit, type HostedHistoryBinding, type HostedHistorySelection } from './hosted-history';
-import type { HostedHistoryEntry, HostedOutlineWindowPage } from './hosted-contract';
+import { hostedTargetId, type HostedHistoryEntry, type HostedOutlineWindowPage } from './hosted-contract';
 
 type HistoryProps = { binding: HostedHistoryBinding; inventory?: boolean };
 
@@ -382,7 +382,7 @@ function HistoryOutline({ page, title }: { page: HostedOutlineWindowPage; title:
                 {item.kind === 'chapter' ? (
                   <dl className="studio-help studio-break">
                     <dt>{m.book_reader_chapter({}, options)}</dt>
-                    <dd>{item.target.postId}</dd>
+                    <dd>{hostedTargetId(item.target)}</dd>
                     <dt>{m.studio_book_history_pinned({}, options)}</dt>
                     <dd>{item.target.revisionId}</dd>
                     <dt>{m.studio_revision_digest({}, options)}</dt>

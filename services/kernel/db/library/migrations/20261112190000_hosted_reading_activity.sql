@@ -44,6 +44,8 @@ CREATE INDEX hosted_reading_activity_idx
     catalogue_id,
     publication_revision_id,
     occurrence_id,
+    target_post_id,
+    target_document_id,
     target_revision_id,
     target_sha256,
     document_block_id,

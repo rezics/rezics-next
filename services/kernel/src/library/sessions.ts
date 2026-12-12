@@ -83,7 +83,7 @@ import { parseProgressSessionJournalPatch } from './progress-journal.ts';
 import { requireLibraryDomain } from './domain-binding.ts';
 import { peekHostedReadingPort } from './hosted-reading-bind.ts';
 import { validateHostedProgressSource } from './hosted-reading-validate.ts';
-import { hostedChapterAddress, type HostedProgressSource } from './contract/hosted-reading.ts';
+import { hostedChapterAddress, sameHostedChapter, type HostedProgressSource } from './contract/hosted-reading.ts';
 
 type Dependencies = { pool: Pool; access: Access; tokens: KeyRing; clock?: KernelClock };
 type Page = { limit?: number; cursor?: string; origin?: string; language?: string };
@@ -103,10 +103,14 @@ async function admitHostedProgressSource(
     deadline,
   );
   if (!result.ok) return undefined;
-  return {
+  const selected = {
     ...source,
-    ...(result.address.bodyLanguage === undefined ? {} : { bodyLanguage: result.address.bodyLanguage }),
+    ...(source.bodyLanguage === undefined && result.address.bodyLanguage !== undefined
+      ? { bodyLanguage: result.address.bodyLanguage }
+      : {}),
   };
+  if (!sameHostedChapter(selected, result.address)) return undefined;
+  return validateHostedProgressSource(selected, 'dependency_unavailable');
 }
 
 function boundedSessionReadOptions() {

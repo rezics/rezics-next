@@ -1,6 +1,15 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { fromPlainText } from '@rezics/document';
+import {
+  observeHostedPublicationActivationTarget,
+  prepareHostedPointDisclosureEligibility,
+} from '../../src/content/hosted-publication-point-eligibility.ts';
+import { prepareHostedChapterReleases } from '../../src/content/hosted-chapter-release-eligibility.ts';
+import { ContentNotFoundError } from '../../src/content/reads.ts';
+import { listHostedChapterReleases } from '../../src/content/hosted-chapter-releases.ts';
+import { observeSql } from './support/sql-observer.ts';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
-import type { HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
+import type { HostedDocumentTarget, HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
 import { routeOf } from '../../src/route/route.ts';
 
 setDefaultTimeout(240_000);
@@ -76,7 +85,9 @@ function stagePath(path: string, stageId: string): string {
   return `${path}/publicationPreparations/${stageId}`;
 }
 
-async function sealedCandidate(book: Awaited<ReturnType<typeof newBook>>) {
+async function sealedCandidate(
+  book: Pick<Awaited<ReturnType<typeof newBook>>, 'newId' | 'path' | 'created' | 'published'>,
+) {
   const stageId = book.newId();
   const started = await f.native.call('POST', `${book.path}:prepareRelease`, {
     stageId,
@@ -289,4 +300,312 @@ test('activation maps author denial, missing locators, extra fields and unsealed
   const incomplete = await f.native.call('POST', `${sealed.path}:activate`, {});
   expect(incomplete.status).toBe(412);
   expect(await selectedRelease(book.catalogueId)).toBe(book.published.revisionId);
+});
+
+function manuscript(title: string) {
+  return { title, body: fromPlainText(title), licence: 'MIT', subjectIds: [] };
+}
+
+async function original(subjectIds: string[] = []) {
+  const opening = (await f.native.command('/v1/manuscripts', {
+    ...manuscript('Opening'),
+    subjectIds,
+  })) as HostedDocumentTarget;
+  const { catalogueId } = opening;
+  const path = `/v1/hostedCatalogues/${catalogueId}`;
+  const author = `/v1/manuscripts/${catalogueId}`;
+  const structure = await f.native.call('GET', `${path}?kind=structure`);
+  expect(structure.status).toBe(200);
+  const newId = () => f.newOccurrenceIdFor(catalogueId);
+  const create = async (title: string) =>
+    (await f.native.command(`${author}/documents`, manuscript(title))) as HostedDocumentTarget;
+  const visibility = async (value: 'draft' | 'published', head = opening.revisionId) =>
+    (await f.native.command(`${author}/visibility`, { visibility: value }, 200, 'PUT', head)) as HostedDocumentTarget;
+  return { catalogueId, author, path, head: structure.value.revisionId as string, newId, create, visibility };
+}
+
+test('direct and point publication require a published original opening and preserve the pinned draft revision', async () => {
+  const { subject } = await f.native.command('/v1/subjects', { type: 'schema:Book', labels: { en: 'Original' } });
+  const book = await original([subject.id]);
+  const { catalogueId, path } = book;
+  const target = await book.create('First draft');
+  const occurrenceId = book.newId();
+  const placement = { occurrenceId, parentId: null, position: 0, kind: 'chapter', title: 'First', target };
+  const draft = await f.native.command(
+    `${path}:revise`,
+    { expectedRevisionId: book.head, placements: [placement] },
+    200,
+  );
+  const selection = {
+    expectedRevisionId: draft.revisionId,
+    expectedPublicationId: null,
+    occurrenceIds: [occurrenceId],
+  };
+  expect((await f.native.call('POST', `${path}:publish`, selection)).status).toBe(404);
+  expect(await selectedRelease(catalogueId)).toBeNull();
+  const opening = await book.visibility('published');
+  const next = await f.native.command(
+    `${book.author}/documents/${target.documentId}`,
+    manuscript('Second draft'),
+    200,
+    'PUT',
+    target.revisionId,
+  );
+  const metadata = async (revisionId: string) =>
+    (
+      await f.native.call(
+        'GET',
+        `${path}/occurrences/${occurrenceId}/metadata?kind=publication&revisionId=${revisionId}`,
+        undefined,
+        { anonymous: true },
+      )
+    ).value.occurrence;
+  const releases = async () =>
+    (
+      await listHostedChapterReleases(
+        {
+          pool: f.native.pool,
+          access: f.native.system.access,
+          tokens: f.native.system.tokenKeys,
+          clock: () => new Date(),
+        },
+        {
+          source: 'books',
+          order: 'latestChapters',
+          works: [{ workId: subject.id, catalogueId, language: null, editionId: null }],
+        },
+        { actor: { kind: 'anonymous' }, deadline: Date.now() + 60_000 },
+      )
+    ).value.items;
+  const observer = observeSql(f.native.pool);
+  try {
+    const direct = await f.native.command(`${path}:publish`, selection, 200);
+    expect(await metadata(direct.revisionId)).toMatchObject({ availability: 'available', title: 'First', target });
+    const rows = await releases();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      occurrenceId,
+      targetDocumentId: target.documentId,
+      targetRevisionId: target.revisionId,
+      targetSha256: target.sha256,
+      releaseRevisionId: direct.revisionId,
+    });
+    expect(rows[0]).not.toHaveProperty('targetPostId');
+    const repin = await f.native.command(
+      `${path}:revise`,
+      {
+        expectedRevisionId: draft.revisionId,
+        placements: [{ ...placement, target: next }],
+      },
+      200,
+    );
+    expect((await metadata(direct.revisionId)).target).toEqual(target);
+    const point = {
+      expectedRevisionId: repin.revisionId,
+      expectedPublicationId: direct.revisionId,
+      occurrenceId,
+      target: next,
+    };
+    const key = crypto.randomUUID();
+    const corrected = await f.native.call('POST', `${path}:replacePublishedChapter`, point, { key });
+    expect(corrected.status, JSON.stringify(corrected.value)).toBe(200);
+    expect((await metadata(corrected.value.revisionId)).target).toEqual(next);
+    expect((await releases())[0]).toMatchObject({
+      targetDocumentId: target.documentId,
+      targetRevisionId: next.revisionId,
+      releasedAt: rows[0]!.releasedAt,
+    });
+    expect((await metadata(direct.revisionId)).target).toEqual(target);
+    expect((await f.native.call('POST', `${path}:replacePublishedChapter`, point, { key })).value).toEqual(
+      corrected.value,
+    );
+    expect(
+      observer.records.filter(({ statement }) =>
+        /\b(?:FROM|JOIN|UPDATE|INTO)\s+content\.(?:thread|post|publication_policy|revision_disclosure)\b/i.test(
+          statement,
+        ),
+      ),
+    ).toHaveLength(0);
+    await book.visibility('draft', opening.revisionId);
+    expect(await releases()).toEqual([]);
+    const refused = await f.native.call('POST', `${path}:replacePublishedChapter`, {
+      ...point,
+      expectedPublicationId: corrected.value.revisionId,
+    });
+    expect(refused.status).toBe(404);
+    expect(await selectedRelease(catalogueId)).toBe(corrected.value.revisionId);
+  } finally {
+    await observer.close();
+  }
+});
+
+test('original evidence rejects a missing revision, wrong Book, stale licence and a revoked live head', async () => {
+  const book = await original();
+  const { catalogueId } = book;
+  const chapter = await book.create('Original');
+  const opening = await book.visibility('published');
+  const other = await original();
+  const foreign = await other.create('Other Book');
+  const deps = {
+    pool: f.native.pool,
+    access: f.native.system.access,
+    tokens: f.native.system.tokenKeys,
+    clock: () => new Date(),
+  };
+  const observe = (target: HostedDocumentTarget, expectedLicence = 'MIT') =>
+    observeHostedPublicationActivationTarget(
+      deps,
+      {
+        catalogueId,
+        activationRevisionId: book.newId(),
+        target,
+        occurrenceId: book.newId(),
+        expectedAuthorId: f.native.author.actor.accountId,
+        expectedLicence,
+      },
+      { actor: { kind: 'anonymous' }, deadline: Date.now() + 60_000 },
+    );
+  expect(await observe(chapter)).not.toBeNull();
+  expect(await observe(opening)).toBeNull();
+  expect(await observe(foreign)).toBeNull();
+  expect(await observe({ ...foreign, catalogueId })).toBeNull();
+  expect(await observe({ ...chapter, revisionId: book.newId() })).toBeNull();
+  expect(await observe({ ...chapter, sha256: '0'.repeat(64) })).toBeNull();
+  expect(await observe(chapter, 'ISC')).toBeNull();
+  await f.native.command(
+    `${book.author}/documents/${chapter.documentId}`,
+    manuscript('New head'),
+    200,
+    'PUT',
+    chapter.revisionId,
+  );
+  expect(await observe(chapter)).not.toBeNull();
+  const placement = {
+    occurrenceId: book.newId(),
+    parentId: null,
+    kind: 'chapter' as const,
+    title: 'First',
+    position: 0,
+    target: chapter,
+  };
+  const created = await f.native.command(
+    `${book.path}:revise`,
+    { expectedRevisionId: book.head, placements: [placement] },
+    200,
+  );
+  const sealed = await sealedCandidate({ ...book, created, published: { revisionId: null } });
+  await f.native.command(`${sealed.path}:startActivation`, {}, 200);
+  expect((await f.native.command(`${sealed.path}:advanceActivation`, {}, 200)).state).toBe('ready');
+  const deadline = Date.now() + 60_000;
+  const point = await prepareHostedPointDisclosureEligibility(deps, opening, catalogueId, [chapter], {
+    actor: f.native.author.actor,
+    deadline,
+  });
+  expect(point).not.toBeNull();
+  const direct = await prepareHostedChapterReleases(
+    deps,
+    catalogueId,
+    null,
+    book.newId(),
+    [{ ...placement, ordinal: 0 }],
+    null,
+    deadline,
+  );
+  const changed = await f.native.pool.query(
+    `UPDATE content.manuscript SET visibility='taken_down',security_revision=security_revision+1
+     WHERE route=$1 AND catalogue_id=$2 AND document_id=$3`,
+    [routeOf(catalogueId), catalogueId, chapter.documentId],
+  );
+  expect(changed.rowCount).toBe(1);
+  const client = await f.native.pool.connect();
+  try {
+    expect(await point!.final(client)).toBe(false);
+    await expect(direct(client)).rejects.toBeInstanceOf(ContentNotFoundError);
+  } finally {
+    client.release();
+  }
+  expect(await observe(chapter)).toBeNull();
+  expect((await f.native.command(`${sealed.path}:activate`, {}, 200)).state).toBe('restart');
+  const refused = await f.native.call('POST', `${sealed.path}:advanceActivation`, {});
+  expect(refused.status).toBe(412);
+  expect(refused.value.reason).toBe('chapter_not_eligible');
+  expect(await selectedRelease(catalogueId)).toBeNull();
+});
+
+test('mixed authority pages resume after a manuscript and restart if exact Post consent is revoked', async () => {
+  const book = await original();
+  const { catalogueId, path } = book;
+  await book.visibility('published');
+  const placements: HostedPlacement[] = [];
+  for (let position = 0; position < 19; position++) {
+    const title = `Chapter ${position + 1}`;
+    placements.push({
+      occurrenceId: book.newId(),
+      parentId: null,
+      position,
+      kind: 'chapter',
+      title,
+      target: await book.create(title),
+    });
+  }
+  const source = await f.native.thread('draft');
+  const target = f.target(source);
+  const grant = { catalogueId, target };
+  const consent = await f.native.command(`/v1/posts/${target.postId}:issueRevisionDisclosure`, grant, 200);
+  placements.push({
+    occurrenceId: book.newId(),
+    parentId: null,
+    position: placements.length,
+    kind: 'chapter',
+    title: 'Reused',
+    target,
+  });
+  const created = await f.native.command(`${path}:revise`, { expectedRevisionId: book.head, placements }, 200);
+  const published = await f.native.command(
+    `${path}:publish`,
+    {
+      expectedRevisionId: created.revisionId,
+      expectedPublicationId: null,
+      occurrenceIds: [placements[0]!.occurrenceId],
+    },
+    200,
+  );
+  const sealed = await sealedCandidate({ ...book, created, published });
+  const step = (operation: string) => f.native.command(`${sealed.path}:${operation}`, {}, 200);
+  await step('startActivation');
+  expect(await step('advanceActivation')).toMatchObject({
+    state: 'checking',
+    checkedTargetCount: '20',
+    totalTargetCount: '21',
+  });
+  const frontier = await f.native.pool.query(
+    `SELECT target_after_source_key,opening_source_key FROM content.hosted_publication_activation
+     WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3`,
+    [routeOf(catalogueId), catalogueId, sealed.stageId],
+  );
+  expect(frontier.rows[0]).toEqual({
+    target_after_source_key: `book/${catalogueId}`,
+    opening_source_key: `book/${catalogueId}`,
+  });
+  expect(await step('advanceActivation')).toMatchObject({ state: 'ready', checkedTargetCount: '21' });
+  await f.native.command(
+    `/v1/posts/${target.postId}:revokeRevisionDisclosure`,
+    { ...grant, disclosureId: consent.disclosureId },
+    200,
+  );
+  expect((await step('activate')).state).toBe('restart');
+  expect((await step('advanceActivation')).state).toBe('checking');
+  const refused = await f.native.call('POST', `${sealed.path}:advanceActivation`, {});
+  expect(refused.status).toBe(412);
+  expect(refused.value.reason).toBe('chapter_not_eligible');
+  expect(await selectedRelease(catalogueId)).toBe(published.revisionId);
+  await f.native.command(`/v1/posts/${target.postId}:issueRevisionDisclosure`, grant, 200);
+  expect((await step('advanceActivation')).state).toBe('ready');
+  // Consent renewal invalidated the pass vector. The next complete pass can publish.
+  expect((await step('activate')).state).toBe('restart');
+  expect((await step('advanceActivation')).state).toBe('checking');
+  expect((await step('advanceActivation')).state).toBe('ready');
+  const activated = await step('activate');
+  expect(activated.state).toBe('activated');
+  expect(await selectedRelease(catalogueId)).toBe(activated.publicationId);
 });

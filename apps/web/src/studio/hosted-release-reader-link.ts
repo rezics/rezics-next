@@ -1,5 +1,5 @@
 import type { PublicationRecord } from './contract';
-import type { HostedOwnerBook } from './hosted-contract';
+import { hostedChapterFor, hostedOpeningVisibility, type HostedOwnerBook } from './hosted-contract';
 
 export type HostedReleaseReaderAddress = Readonly<{ catalogueId: string; releaseRevisionId: string }>;
 /** Anonymous catalogue metadata admission, separate from the author's owner-only observation. */
@@ -12,6 +12,26 @@ export type HostedReleaseReaderBinding = Readonly<{
   subscribe: (listener: () => void) => () => void;
   snapshot: () => HostedReleaseReaderAddress | null;
 }>;
+
+/** The complete manifest must match the admitted release, including the Book of every manuscript pin. */
+export function publishedChapterEntries(
+  catalogueId: string,
+  releaseRevisionId: string,
+  publication: PublicationRecord | null | undefined,
+): PublicationRecord['entries'] {
+  if (
+    publication?.state !== 'published' ||
+    publication.publicationId !== releaseRevisionId ||
+    publication.revision !== releaseRevisionId ||
+    !publication.entries.every(({ document }) =>
+      'documentId' in document
+        ? !('postId' in document || 'threadId' in document) && hostedChapterFor(catalogueId, document)
+        : 'postId' in document && !('catalogueId' in document),
+    )
+  )
+    return [];
+  return publication.entries;
+}
 
 /** One author visit's projection. It owns no drafts, selection, bodies or publication commands. */
 export class HostedReleaseReaderLinkProjection implements HostedReleaseReaderBinding {
@@ -57,7 +77,7 @@ export class HostedReleaseReaderLinkProjection implements HostedReleaseReaderBin
       signal.aborted ||
       owner.catalogueId !== this.catalogueId ||
       evidence.catalogueId !== this.catalogueId ||
-      owner.postVisibility !== 'published' ||
+      hostedOpeningVisibility(owner) !== 'published' ||
       !evidence.nonempty ||
       owner.publicationId !== evidence.revisionId
     )
@@ -76,7 +96,7 @@ export class HostedReleaseReaderLinkProjection implements HostedReleaseReaderBin
     publication: PublicationRecord | null,
     signal: AbortSignal,
   ): Promise<void> => {
-    if (!publication || publication.state !== 'published') {
+    if (!owner.publicationId) {
       this.clear();
       return;
     }
@@ -84,8 +104,8 @@ export class HostedReleaseReaderLinkProjection implements HostedReleaseReaderBin
       owner,
       {
         catalogueId: this.catalogueId,
-        revisionId: publication.revision,
-        nonempty: publication.entries.length > 0,
+        revisionId: owner.publicationId,
+        nonempty: publishedChapterEntries(this.catalogueId, owner.publicationId, publication).length > 0,
       },
       signal,
     );

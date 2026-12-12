@@ -46,6 +46,8 @@ type FocusTicket = {
   cancel: () => void;
 };
 
+type CaseVisit = { reportId: string; relatedAnchorId?: string };
+
 type WindowState = {
   visitId: string;
   identity: QueueIdentity;
@@ -55,7 +57,7 @@ type WindowState = {
   mode: WorkbenchWindowMode;
   pending?: PendingTransition | undefined;
   transitionApproved: boolean;
-  reportId?: string | undefined;
+  caseVisit?: CaseVisit | undefined;
   focus?: FocusTicket | undefined;
 };
 
@@ -90,7 +92,7 @@ export type WorkbenchNavigationTarget = { pathname: string; search: Record<strin
 
 type FocusResult =
   | { kind: 'window' }
-  | { kind: 'case-return'; reportId?: string }
+  | ({ kind: 'case-return' } & CaseVisit)
   | { kind: 'appeal-return'; appealId: string };
 
 const histories = new WeakMap<QueryClient, WorkbenchQueueWindowHistory>();
@@ -185,11 +187,11 @@ function caseMatchesQueue(
 ) {
   const routeId = caseIdFromPath(target.pathname);
   const search = parseWorkbenchCaseSearch(target.search);
-  return (routeId === encodeURIComponent(expectedReportId) || routeId === expectedReportId) &&
-    search &&
+  return (
+    (routeId === encodeURIComponent(expectedReportId) || routeId === expectedReportId) &&
+    search !== null &&
     caseSearchMatchesQueue(identity, address, search)
-    ? expectedReportId
-    : null;
+  );
 }
 
 function queueAddressMatches(identity: QueueIdentity, address: WorkbenchAddress, target: WorkbenchSearch) {
@@ -417,6 +419,7 @@ export class WorkbenchQueueWindowHistory {
     search: WorkbenchSearch;
     fence: ReaderFence | null;
     reportId: string;
+    relatedAnchorId?: string;
   }) {
     const identity = identityOf(input.search);
     const state = this.state;
@@ -436,7 +439,10 @@ export class WorkbenchQueueWindowHistory {
       return false;
     }
     state.pending = { kind: 'case-open' };
-    state.reportId = input.reportId;
+    state.caseVisit = {
+      reportId: input.reportId,
+      ...(input.relatedAnchorId ? { relatedAnchorId: input.relatedAnchorId } : {}),
+    };
     state.transitionApproved = false;
     this.publish();
     return true;
@@ -458,7 +464,7 @@ export class WorkbenchQueueWindowHistory {
       state &&
       state.visitId === input.visitId &&
       state.mode === 'case' &&
-      state.reportId === input.reportId &&
+      state.caseVisit?.reportId === input.reportId &&
       address !== undefined &&
       sameFence(state.fence, fence) &&
       caseSearchMatchesQueue(state.identity, address, input.search)
@@ -470,7 +476,7 @@ export class WorkbenchQueueWindowHistory {
       !state ||
       !state.transitionApproved ||
       state.pending?.kind !== 'case-open' ||
-      state.reportId !== input.reportId ||
+      state.caseVisit?.reportId !== input.reportId ||
       address === undefined ||
       !sameFence(state.fence, fence) ||
       !caseSearchMatchesQueue(state.identity, address, input.search)
@@ -503,7 +509,7 @@ export class WorkbenchQueueWindowHistory {
       !state ||
       state.visitId !== input.visitId ||
       state.mode !== 'case' ||
-      state.reportId !== input.reportId ||
+      state.caseVisit?.reportId !== input.reportId ||
       address === undefined ||
       !sameFence(state.fence, fence) ||
       !caseSearchMatchesQueue(state.identity, address, input.search)
@@ -731,14 +737,8 @@ export class WorkbenchQueueWindowHistory {
         (isHistorySearch(next) || Boolean(next.historyReturn)),
       );
     } else if (allowed && pending.kind === 'case-open') {
-      const caseSearch = parseWorkbenchCaseSearch(target.search);
-      const targetReportId =
-        address === undefined ? null : caseMatchesQueue(state.identity, address, target, state.reportId ?? '');
-      allowed = Boolean(
-        targetReportId === state.reportId &&
-        caseSearch &&
-        caseSearchMatchesQueue(state.identity, address ?? null, caseSearch),
-      );
+      const reportId = state.caseVisit?.reportId;
+      allowed = !!reportId && address !== undefined && caseMatchesQueue(state.identity, address, target, reportId);
     } else if (allowed && pending.kind === 'case-return') {
       const next = workbenchTarget(target);
       allowed = Boolean(
@@ -895,7 +895,6 @@ export class WorkbenchQueueWindowHistory {
     state.pending = undefined;
     state.transitionApproved = false;
     const focus = this.consumeFocus(state, input.page.state);
-    if (pending?.kind === 'case-return') state.reportId = undefined;
     this.publish();
     return focus;
   }
@@ -911,6 +910,8 @@ export class WorkbenchQueueWindowHistory {
 
   private consumeFocus(state: WindowState, pageState: WorkbenchQueuePage['state']): FocusResult | null {
     const ticket = state.focus;
+    const visit = state.caseVisit;
+    state.caseVisit = undefined;
     if (!ticket) return null;
     state.focus = undefined;
     const document = ticket.source.ownerDocument;
@@ -919,10 +920,7 @@ export class WorkbenchQueueWindowHistory {
     const eligible = ticket.eligible();
     ticket.cancel();
     if (!eligible || !stillOwnsHandoff) return null;
-    if (ticket.kind === 'case-return' && pageState === 'ready') {
-      const reportId = state.reportId;
-      return { kind: 'case-return', ...(reportId ? { reportId } : {}) };
-    }
+    if (ticket.kind === 'case-return' && pageState === 'ready' && visit) return { kind: 'case-return', ...visit };
     return { kind: 'window' };
   }
 

@@ -29,11 +29,12 @@ publication places, threads, posts, media and Realms.
 - Discussion authors publish polls with text or catalogue Subject choices. Eligible readers cast, change,
   and withdraw a ballot while the poll is open. Closing, privacy, and both author and voter erasure follow
   the [community poll contract](../../services/kernel/src/content/README.md#community-polls).
-- Content owns the hosted-book structure and Post revision contracts for the first-public book library: authors
-  manage drafts, add, reorder and move ordered nested parts and chapters with stable occurrence identities, and
-  edit chapters with revision history and comparison. Explicit publication atomically freezes a public TOC selection
-  with its exact Post revisions; later draft edits leave that selection unchanged. Ordinary author and reader
-  authorization still applies, and unselected drafts stay private. [Native API acceptance](#acceptance) and
+- An author can [start a Book](../../services/kernel/src/content/manuscript.md) and save a private chapter
+  without a Thread, Post or posting permit. An author may instead start from a real Post or include one later.
+  Moving an occurrence preserves its identity and source. Authors compare revisions, select the exact text and
+  explicitly publish a frozen outline. A new save leaves the release intact. Unselected drafts stay private.
+  Readers need current access to each source, including any revocable permission for a private Post.
+  [Native API acceptance](#acceptance) and
   [Web's mounted author and reader acceptance](web.md#acceptance) are separate launch gates for complete books and
   hosted novels. Chapter body-language choice uses explicit draft associations and immutable publication selections
   of actual authored title/body alternatives under the [native contract](../../services/kernel/src/content/hosted-chapters.md#chapter-body-languages);
@@ -70,7 +71,7 @@ implemented, exposed, tested and promoted remain separate stages; documentation 
 
 Content includes Kernel content, community and rating services and their composed product outcomes: publication places, threads,
 posts, media, publication, reactions, ratings/reviews, Realm rating sorts, moderation, slow mode, watches, discovery
-and minimal in-app notices. Content owns hosted-book structures and Post revisions. Web owns the shared Studio and
+and minimal in-app notices. Content owns Book structures, manuscripts and Post revisions. Web owns the shared Studio and
 book reader, document package, editor, media transport and shared browser lifetimes. Accounts owns membership
 authority, preferences and lifecycle ports. Semantic owns Book/Series/Edition bibliography, subjects, Context and
 identity. Commerce owns personal Library, follows, Collections, financial and rights authority. Search owns public

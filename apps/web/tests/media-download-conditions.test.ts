@@ -41,6 +41,7 @@ function fixture(options: FixtureOptions = {}) {
     variant: string | null;
     authorization: string | null;
     knowledge?: Record<string, string>;
+    manuscript?: Record<string, string>;
   }> = [];
   const headCalls: string[] = [];
   const getCalls: GetCall[] = [];
@@ -54,7 +55,9 @@ function fixture(options: FixtureOptions = {}) {
     const outgoing = new Request(input, init);
     const url = new URL(outgoing.url);
     const knowledge = Object.fromEntries([...url.searchParams].filter(([name]) => name.startsWith('knowledge')));
+    const manuscript = Object.fromEntries([...url.searchParams].filter(([name]) => name.startsWith('manuscript')));
     authorizationCalls.push({
+      ...(Object.keys(manuscript).length ? { manuscript } : {}),
       ...(Object.keys(knowledge).length ? { knowledge } : {}),
       method: outgoing.method,
       path: url.pathname,
@@ -605,5 +608,37 @@ test('each download forwards the current caller; a prior 200 or matching validat
       expect(value.getCalls).toHaveLength(4);
       expectOneFreshAuthorization(value, index + 6, item.credential);
     }
+  });
+});
+
+test('byte transport rechecks exact manuscript selection before ranges, cache hits and HEAD', async () => {
+  await withFixture(async (value) => {
+    const selection = {
+      manuscriptCatalogueId: '00000000-0000-7000-8000-000000000001',
+      manuscriptDocumentId: '00000000-0000-7000-8000-000000000002',
+      manuscriptRevisionId: '00000000-0000-7000-8000-000000000003',
+      manuscriptSha256: 'f'.repeat(64),
+      manuscriptPublicationId: '00000000-0000-7000-8000-000000000004',
+      manuscriptOccurrenceId: '00000000-0000-7000-8000-000000000005',
+      manuscriptLanguage: 'zh-Hant',
+    };
+    const query = new URLSearchParams(selection).toString();
+    const variant = 'webp-320';
+    value.setDecision({ ...allowedDecision(), key: `m/${id}/${variant}`, mediaType: 'image/webp' }, variant);
+    for (const invalid of [
+      `${query}&manuscriptLanguage=fr`,
+      `manuscriptDocumentId=${selection.manuscriptDocumentId}`,
+      `${query}&knowledgeRepresentation=authoring&knowledgeDocumentId=${selection.manuscriptDocumentId}` +
+        `&knowledgeRevisionId=${selection.manuscriptRevisionId}&knowledgeSourceSha256=${selection.manuscriptSha256}`,
+    ])
+      expect((await value.send({ variant, query: invalid })).status).toBe(404);
+    expect(value.authorizationCalls).toEqual([]);
+    expect((await value.send({ query, variant, headers: { range: 'bytes=1-3' } })).status).toBe(206);
+    expect((await value.send({ query, variant, method: 'HEAD' })).status).toBe(200);
+    value.setKernelProblem(404, 'not_found');
+    expect((await value.send({ query, variant, headers: { 'if-none-match': etag } })).status).toBe(404);
+    expect(value.authorizationCalls.map((entry) => entry.manuscript)).toEqual([selection, selection, selection]);
+    expect(value.headCalls).toHaveLength(2);
+    expect(value.getCalls).toHaveLength(1);
   });
 });

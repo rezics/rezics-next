@@ -70,11 +70,7 @@ import insertRevision from './create-revision.sql';
 import updateHead from './update-head.sql';
 import publishOpeningThread from './publish-opening-thread.sql';
 import readReviewVote from './read-review-vote.sql';
-import {
-  BoardSlowAdmissionUnavailableError,
-  boardSlowAdmission,
-  type BoardSlowReceiptReference,
-} from './board-slow.ts';
+import { BoardSlowAdmissionUnavailableError, boardSlowAdmission } from './board-slow.ts';
 
 export type { ReviewVoteCitation } from './model.ts';
 
@@ -493,9 +489,7 @@ function containerAuthorization(
   itemId: string | null,
   context: RequestContext,
   revising: boolean,
-  receipt: BoardSlowReceiptReference,
   concealDepartedMember = false,
-  admitSlowMode = false,
 ) {
   const r = route(threadId);
   const resource = { route: r, id: revising ? itemId! : threadId };
@@ -505,7 +499,6 @@ function containerAuthorization(
   let realmRead: Awaited<ReturnType<typeof accessCheck>> | undefined;
   const participation = new WeakMap<AuthoritativeTime, RealmParticipationProof>();
   let currentPlaceId = GLOBAL_CONTEXT;
-  const slow = boardSlowAdmission(dependencies, actor, context, r, receipt);
   const limit = revising ? 33 : 32;
   // A non-author never held a revise receipt. Keep today's not_found ahead of
   // the authorship denial. The author's fresh key is refused in the body so an
@@ -530,14 +523,13 @@ function containerAuthorization(
   return {
     resource,
     validate,
-    slow,
     get current() {
       return current;
     },
     get placeId() {
       return currentPlaceId;
     },
-    wrap(base: CommandAuthorization, includeSlowMode = admitSlowMode): CommandAuthorization {
+    wrap(base: CommandAuthorization, admission?: ReturnType<typeof boardSlowAdmission>): CommandAuthorization {
       const actionCheck = commandActionCheck(dependencies, actor, base, context.deadline);
       return {
         ...base,
@@ -601,8 +593,8 @@ function containerAuthorization(
             throw error;
           }
           await actionCheck.prepare(attempt);
-          if (includeSlowMode)
-            await slow.prepare(prepared.thread.board_id, prepared.thread.publication_place_id!, attempt.time);
+          if (admission)
+            await admission.prepare(prepared.thread.board_id, prepared.thread.publication_place_id!, attempt.time);
           return evidence;
         },
         async authorize(tx, attempt, evidence) {
@@ -626,10 +618,9 @@ export function hostedPostAuthorization(
   threadId: string,
   postId: string,
   context: RequestContext,
-  receipt: BoardSlowReceiptReference,
 ): CommandAuthorization {
   account(actor);
-  const container = containerAuthorization(dependencies, actor, threadId, postId, context, true, receipt);
+  const container = containerAuthorization(dependencies, actor, threadId, postId, context, true);
   const base = container.wrap(
     resourceAuthorization({
       access: dependencies.access,
@@ -638,7 +629,6 @@ export function hostedPostAuthorization(
       anchor: { resource: container.resource, validate: container.validate },
       context: { pool: dependencies.pool, deadline: context.deadline, partition: partitionOf(route(postId)) },
     }),
-    false,
   );
   return {
     ...base,
@@ -1151,7 +1141,6 @@ export async function createPost(
     body.parentId ?? null,
     context,
     false,
-    commandOptions.receipt,
     true,
   );
   const inserted = new WeakMap<CommandTransaction, string>();
@@ -1169,13 +1158,14 @@ export async function createPost(
       manifest: createResourceCreationManifest(entries),
     },
   });
-  const preflightAuthorization = container.wrap(baseAuthorization, false);
-  const authorization = container.wrap(baseAuthorization, true);
+  const slow = boardSlowAdmission(dependencies, actor, context, r, commandOptions.receipt);
+  const preflightAuthorization = container.wrap(baseAuthorization);
+  const authorization = container.wrap(baseAuthorization, slow);
   try {
     const replay = await probeSlowModeReplay(dependencies.pool, commandOptions, preflightAuthorization);
     if (replay) return replay;
     const outcome = await runCommand(dependencies.pool, { ...commandOptions, authorization }, async (tx, command) => {
-      container.slow.assertAllowed(command.time);
+      slow.assertAllowed(command.time);
       if (container.current.posts.some((row) => erasedRow(row))) throw new ContentNotFoundError();
       if (
         body.visibility !== undefined &&
@@ -1217,7 +1207,7 @@ export async function createPost(
           itemId: value.itemId,
           revisionId: value.revisionId,
         });
-      await container.slow.claim(tx, command.time, {
+      await slow.claim(tx, command.time, {
         targetPostId: value.itemId,
         revisionId: value.revisionId,
         transactionId: command.transactionId,
@@ -1239,14 +1229,14 @@ export async function createPost(
       );
     });
     try {
-      await container.slow.finish(outcome);
+      await slow.finish(outcome);
     } catch {
       // Registered Content recovery finalizes the committed ticket after transient board-home failure.
     }
     return outcome;
   } catch (error) {
     try {
-      await container.slow.recoverLatest();
+      await slow.recoverLatest();
     } catch {
       throw new BoardSlowAdmissionUnavailableError();
     }
@@ -1335,15 +1325,7 @@ async function writePostRevision(
   const r = route(body.threadId);
   const value = { threadId: body.threadId, itemId: body.itemId, revisionId: newId(r) };
   const commandOptions = options(dependencies, actor, r, REVISE_POST, body, context);
-  const container = containerAuthorization(
-    dependencies,
-    actor,
-    body.threadId,
-    body.itemId,
-    context,
-    true,
-    commandOptions.receipt,
-  );
+  const container = containerAuthorization(dependencies, actor, body.threadId, body.itemId, context, true);
   const baseAuthorization = resourceAuthorization({
     access: dependencies.access,
     actor,
@@ -1351,15 +1333,16 @@ async function writePostRevision(
     anchor: { resource: container.resource, validate: container.validate },
     context: { pool: dependencies.pool, deadline: context.deadline, partition: partitionOf(r) },
   });
-  const preflightAuthorization = container.wrap(baseAuthorization, false);
-  const authorization = container.wrap(baseAuthorization, true);
+  const slow = boardSlowAdmission(dependencies, actor, context, r, commandOptions.receipt);
+  const preflightAuthorization = container.wrap(baseAuthorization);
+  const authorization = container.wrap(baseAuthorization, slow);
   try {
     const replay = await probeSlowModeReplay(dependencies.pool, commandOptions, preflightAuthorization);
     if (replay) return replay;
     const citations = proposedReviewCitations(revision);
     await requireReviewQuestions(dependencies, author, citations, context.deadline);
     const outcome = await runCommand(dependencies.pool, { ...commandOptions, authorization }, async (tx, command) => {
-      container.slow.assertAllowed(command.time);
+      slow.assertAllowed(command.time);
       const previous = container.current.posts[0]!;
       const threadSecurityRevision = container.current.thread.security_revision;
       if (previous.security_revision === null || threadSecurityRevision === null) throw new ContentNotFoundError();
@@ -1508,7 +1491,7 @@ async function writePostRevision(
       const indexSubjectIds = isFirstPost
         ? revisedSubjectIds
         : storedSubjectIds((await post(tx, container.current.thread.first_post_id!, value.threadId)).subject_ids);
-      await container.slow.claim(tx, command.time, {
+      await slow.claim(tx, command.time, {
         targetPostId: value.itemId,
         revisionId: value.revisionId,
         transactionId: command.transactionId,
@@ -1535,14 +1518,14 @@ async function writePostRevision(
       );
     });
     try {
-      await container.slow.finish(outcome);
+      await slow.finish(outcome);
     } catch {
       // Registered Content recovery finalizes the committed ticket after transient board-home failure.
     }
     return outcome;
   } catch (error) {
     try {
-      await container.slow.recoverLatest();
+      await slow.recoverLatest();
     } catch {
       throw new BoardSlowAdmissionUnavailableError();
     }

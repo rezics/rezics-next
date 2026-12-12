@@ -1,6 +1,12 @@
 import { expect, setDefaultTimeout, test } from 'bun:test';
-import { routeOf } from '../../src/route/route.ts';
-import type { OrderedHostedPlacement, HostedChapterTarget } from '../../src/content/hosted-chapters-model.ts';
+import { fromPlainText } from '@rezics/document';
+import { ensureHostedOccurrenceIdentities } from '../../src/content/hosted-chapters-store.ts';
+import { newId, routeOf } from '../../src/route/route.ts';
+import {
+  InvalidHostedStructureError,
+  type OrderedHostedPlacement,
+  type HostedChapterTarget,
+} from '../../src/content/hosted-chapters-model.ts';
 import {
   HostedVersionPublicationWriteError,
   type HostedVersionPublicationIndexRoots,
@@ -312,6 +318,26 @@ test('replacement changes one selected value without changing public placement o
   expect(plan.logicalWork.changedOccurrences).toBe(1);
 });
 
+test('public chapter replacement refuses a changed source or a new digest for the same revision', async () => {
+  const state = fixture();
+  const selection = replaceSelection('chapter-1024');
+  const chapter = selection.publicChapter;
+  if (chapter.kind !== 'chapter' || !('postId' in chapter.target)) throw new Error('Expected a Post chapter');
+  const source = chapter.target;
+  for (const target of [
+    { ...source, postId: 'another-post' },
+    { ...source, threadId: 'another-thread' },
+    { ...source, sha256: '1'.repeat(64) },
+    { catalogueId: source.threadId, documentId: source.postId, revisionId: source.revisionId, sha256: source.sha256 },
+  ]) {
+    const draftChapter = { ...chapter, target };
+    await expect(
+      writeHostedVersionPublicationPoint({ ...selection, draftChapter, changedPlacements: [draftChapter] }, state.port),
+    ).rejects.toBeInstanceOf(InvalidHostedStructureError);
+  }
+  expect(state.stagedOccurrences.size).toBe(0);
+});
+
 test('a mismatched publication snapshot is rejected before any index or occurrence write', async () => {
   const state = fixture();
   const stale = insertSelection('chapter-1024');
@@ -373,6 +399,7 @@ function nativeInsertionSelection(input: {
   partId: string;
   chapterId: string;
   anchor: OrderedHostedPlacement;
+  target: HostedChapterTarget;
 }): Extract<HostedPointSelection, { kind: 'publishChapter' }> {
   const selectedPart: OrderedHostedPlacement = {
     occurrenceId: input.partId,
@@ -389,7 +416,7 @@ function nativeInsertionSelection(input: {
     position: 0,
     ordinal: input.anchor.ordinal,
     title: 'New chapter',
-    target: target('revision-new'),
+    target: input.target,
   };
   return {
     kind: 'publishChapter',
@@ -423,38 +450,62 @@ function nativeReplacementSelection(input: {
   };
 }
 
-test('binds a legacy baseline insertion and replacement to native snapshots and rolls back stale pointer CAS', async () => {
+test('binds original and reused chapters to exact public snapshots and rolls back stale pointer CAS', async () => {
   const nativeFixture = await hostedChaptersFixture();
   const observer: SqlObserver = observeSql(nativeFixture.native.pool);
   try {
-    const route = routeOf(nativeFixture.catalogueId)!;
+    const { native } = nativeFixture;
+    const manuscript = (title: string) => ({ title, body: fromPlainText(title), licence: 'MIT', subjectIds: [] });
+    const opening = await native.command('/v1/manuscripts', manuscript('Original book'));
+    const catalogueId = opening.catalogueId as string;
+    const route = routeOf(catalogueId)!;
+    const path = `/v1/manuscripts/${catalogueId}`;
+    const source = await native.command(`${path}/documents`, manuscript('Original chapter'));
+    const original = {
+      catalogueId,
+      documentId: source.documentId,
+      revisionId: source.revisionId,
+      sha256: source.sha256,
+    };
+    const revision = await native.command(
+      `${path}/documents/${source.documentId}`,
+      manuscript('Revised chapter'),
+      200,
+      'PUT',
+      source.revisionId,
+    );
+    const replacementTarget = { ...original, revisionId: revision.revisionId, sha256: revision.sha256 };
+    const reused = nativeFixture.target(await native.thread());
+    await native.command(`${path}/visibility`, { visibility: 'published' }, 200, 'PUT', opening.revisionId);
+    const newPart = newId(route);
+    const newChapter = newId(route);
     const pointers = (
       await nativeFixture.native.pool.query<{ head_revision_id: string; publication_id: string | null }>(
         `SELECT head_revision_id,publication_id FROM content.hosted_catalogue
          WHERE route=$1 AND catalogue_id=$2`,
-        [route, nativeFixture.catalogueId],
+        [route, catalogueId],
       )
     ).rows[0]!;
     const draftId = pointers.head_revision_id;
-    const legacyPublicationId = nativeFixture.newOccurrenceId();
-    const generationId = nativeFixture.newOccurrenceId();
-    const stablePartId = nativeFixture.newOccurrenceId();
-    const stableChildId = nativeFixture.newOccurrenceId();
-    const topLevelIds = Array.from({ length: OLD_SIZE - 2 }, () => nativeFixture.newOccurrenceId());
+    const legacyPublicationId = newId(route);
+    const generationId = newId(route);
+    const stablePartId = newId(route);
+    const stableChildId = newId(route);
+    const topLevelIds = Array.from({ length: OLD_SIZE - 2 }, () => newId(route));
     const allIds = [stablePartId, stableChildId, ...topLevelIds];
     const values = new Map<string, NativeValue>();
     values.set(stablePartId, { kind: 'part', title: 'Stable part', chapterCount: 1n });
     values.set(stableChildId, {
       kind: 'chapter',
       title: 'Stable child',
-      target: target('revision-stable'),
+      target: reused,
       chapterCount: 1n,
     });
     topLevelIds.forEach((id, index) =>
       values.set(id, {
         kind: 'chapter',
         title: `Chapter ${index}`,
-        target: target(`revision-${index}`),
+        target: original,
         chapterCount: 1n,
       }),
     );
@@ -470,7 +521,34 @@ test('binds a legacy baseline insertion and replacement to native snapshots and 
     const chapterTree = buildTree([stableChildId, ...topLevelIds]);
 
     const baselineSnapshot = await transaction(nativeFixture.native.pool, async (tx) => {
-      const initial = await createHostedVersionGeneration(tx, nativeFixture.catalogueId, generationId, 'candidate');
+      const identities = [...values].map(([occurrenceId, value], ordinal): OrderedHostedPlacement => ({
+        occurrenceId,
+        parentId: null,
+        ordinal,
+        position: ordinal,
+        ...value,
+      }));
+      await ensureHostedOccurrenceIdentities(tx, catalogueId, [
+        ...identities,
+        {
+          occurrenceId: newPart,
+          kind: 'part',
+          title: 'New part',
+          parentId: null,
+          ordinal: OLD_SIZE,
+          position: OLD_SIZE,
+        },
+        {
+          occurrenceId: newChapter,
+          kind: 'chapter',
+          title: 'New chapter',
+          parentId: newPart,
+          ordinal: OLD_SIZE + 1,
+          position: 0,
+          target: original,
+        },
+      ]);
+      const initial = await createHostedVersionGeneration(tx, catalogueId, generationId, 'candidate');
       const write = createHostedVersionWrite<NativeValue>(tx, initial);
       writeNativeTree(write, 'sibling', siblingTree, values);
       writeNativeTree(write, 'preorder', preorderTree, values);
@@ -495,18 +573,18 @@ test('binds a legacy baseline insertion and replacement to native snapshots and 
         `INSERT INTO content.hosted_structure_revision
            (route,catalogue_id,revision_id,kind,source_revision_id,recorded_transaction_id,created_at)
          VALUES ($1,$2,$3,'publication',$4,$5,$6)`,
-        [route, nativeFixture.catalogueId, legacyPublicationId, draftId, nativeFixture.newOccurrenceId(), new Date()],
+        [route, catalogueId, legacyPublicationId, draftId, newId(route), new Date()],
       );
       await tx.query(
         `UPDATE content.hosted_catalogue SET publication_id=$3
          WHERE route=$1 AND catalogue_id=$2 AND head_revision_id=$4`,
-        [route, nativeFixture.catalogueId, legacyPublicationId, draftId],
+        [route, catalogueId, legacyPublicationId, draftId],
       );
       await tx.query(
         `INSERT INTO content.hosted_version_revision
          (route,catalogue_id,revision_id,revision_kind,generation_id,generation_kind,sequence)
          VALUES ($1,$2,$3,'publication',$4,'candidate',$5)`,
-        [route, nativeFixture.catalogueId, legacyPublicationId, baseline.generationId, baseline.sequence.toString()],
+        [route, catalogueId, legacyPublicationId, baseline.generationId, baseline.sequence.toString()],
       );
       return baseline;
     });
@@ -525,18 +603,19 @@ test('binds a legacy baseline insertion and replacement to native snapshots and 
       title: anchorValue.title,
       target: anchorValue.target,
     };
-    const insertRevisionId = nativeFixture.newOccurrenceId();
+    const insertRevisionId = newId(route);
     const inserted = await transaction(nativeFixture.native.pool, (tx) =>
       commitHostedVersionPublicationPoint(tx, {
-        catalogueId: nativeFixture.catalogueId,
+        catalogueId,
         revisionId: insertRevisionId,
-        recordedTransactionId: nativeFixture.newOccurrenceId(),
+        recordedTransactionId: newId(route),
         recordedAt: new Date().toISOString(),
         selection: nativeInsertionSelection({
           draftId,
           publicationId: legacyPublicationId,
-          partId: nativeFixture.newOccurrenceId(),
-          chapterId: nativeFixture.newOccurrenceId(),
+          partId: newPart,
+          chapterId: newChapter,
+          target: original,
           anchor,
         }),
       }),
@@ -555,12 +634,12 @@ test('binds a legacy baseline insertion and replacement to native snapshots and 
     const replacementId = topLevelIds[100]!;
     const oldReplacementValue = values.get(replacementId)!;
     if (oldReplacementValue.kind !== 'chapter') throw new Error('Expected a chapter replacement');
-    const replacementRevisionId = nativeFixture.newOccurrenceId();
+    const replacementRevisionId = newId(route);
     const replacement = await transaction(nativeFixture.native.pool, (tx) =>
       commitHostedVersionPublicationPoint(tx, {
-        catalogueId: nativeFixture.catalogueId,
+        catalogueId,
         revisionId: replacementRevisionId,
-        recordedTransactionId: nativeFixture.newOccurrenceId(),
+        recordedTransactionId: newId(route),
         recordedAt: new Date().toISOString(),
         selection: nativeReplacementSelection({
           draftId,
@@ -574,7 +653,7 @@ test('binds a legacy baseline insertion and replacement to native snapshots and 
             title: oldReplacementValue.title,
             target: oldReplacementValue.target,
           },
-          target: target('revision-replacement'),
+          target: replacementTarget,
         }),
       }),
     );
@@ -587,7 +666,7 @@ test('binds a legacy baseline insertion and replacement to native snapshots and 
     );
     expect(replacedOccurrence?.value.kind).toBe('chapter');
     if (replacedOccurrence?.value.kind !== 'chapter') throw new Error('Expected a replaced chapter occurrence');
-    expect(replacedOccurrence.value.target).toEqual(target('revision-replacement'));
+    expect(replacedOccurrence.value.target).toEqual(replacementTarget);
     const oldOccurrence = await readHostedVersionOccurrence<NativeValue>(
       nativeFixture.native.pool,
       baselineSnapshot,
@@ -600,17 +679,17 @@ test('binds a legacy baseline insertion and replacement to native snapshots and 
       (await readHostedVersionSiblingRoot(nativeFixture.native.pool, baselineSnapshot, stablePartId))?.rootNodeId,
     ).toBe(childSiblings.rootId);
 
-    const staleRevisionId = nativeFixture.newOccurrenceId();
+    const staleRevisionId = newId(route);
     await nativeFixture.native.pool.query(
       `UPDATE content.hosted_catalogue SET publication_id=$3 WHERE route=$1 AND catalogue_id=$2`,
-      [route, nativeFixture.catalogueId, legacyPublicationId],
+      [route, catalogueId, legacyPublicationId],
     );
     await expect(
       transaction(nativeFixture.native.pool, (tx) =>
         commitHostedVersionPublicationPoint(tx, {
-          catalogueId: nativeFixture.catalogueId,
+          catalogueId,
           revisionId: staleRevisionId,
-          recordedTransactionId: nativeFixture.newOccurrenceId(),
+          recordedTransactionId: newId(route),
           recordedAt: new Date().toISOString(),
           selection: nativeReplacementSelection({
             draftId,
@@ -622,21 +701,21 @@ test('binds a legacy baseline insertion and replacement to native snapshots and 
               ordinal: positions.get(replacementId)!,
               kind: 'chapter',
               title: oldReplacementValue.title,
-              target: target('revision-replacement'),
+              target: replacementTarget,
             },
-            target: target('revision-stale'),
+            target: original,
           }),
         }),
       ),
     ).rejects.toBeInstanceOf(HostedVersionPublicationWriteError);
     await nativeFixture.native.pool.query(
       `UPDATE content.hosted_catalogue SET publication_id=$3 WHERE route=$1 AND catalogue_id=$2`,
-      [route, nativeFixture.catalogueId, replacementRevisionId],
+      [route, catalogueId, replacementRevisionId],
     );
 
     const exactOldSnapshot = await readHostedVersionSnapshot(
       nativeFixture.native.pool,
-      nativeFixture.catalogueId,
+      catalogueId,
       generationId,
       baselineSnapshot.sequence,
     );
@@ -645,16 +724,14 @@ test('binds a legacy baseline insertion and replacement to native snapshots and 
       await nativeFixture.native.pool.query<{ head_revision_id: string; publication_id: string }>(
         `SELECT head_revision_id,publication_id FROM content.hosted_catalogue
          WHERE route=$1 AND catalogue_id=$2`,
-        [route, nativeFixture.catalogueId],
+        [route, catalogueId],
       )
     ).rows[0]!;
     expect(finalPointers).toEqual({ head_revision_id: draftId, publication_id: replacementRevisionId });
-    expect(
-      await readHostedVersionSnapshot(nativeFixture.native.pool, nativeFixture.catalogueId, generationId, 4n),
-    ).toBeNull();
+    expect(await readHostedVersionSnapshot(nativeFixture.native.pool, catalogueId, generationId, 4n)).toBeNull();
     const staleRevision = await nativeFixture.native.pool.query(
       `SELECT 1 FROM content.hosted_structure_revision WHERE route=$1 AND catalogue_id=$2 AND revision_id=$3`,
-      [route, nativeFixture.catalogueId, staleRevisionId],
+      [route, catalogueId, staleRevisionId],
     );
     expect(staleRevision.rows).toHaveLength(0);
 

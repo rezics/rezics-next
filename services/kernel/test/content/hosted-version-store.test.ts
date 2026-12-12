@@ -5,6 +5,7 @@ import {
   spliceVersionedOutlineSequence,
 } from '../../src/content/versioned-outline-sequence.ts';
 import type { VersionedOutlineSequenceReadWriteSet } from '../../src/content/versioned-outline-sequence.ts';
+import type { HostedPostTarget } from '../../src/content/hosted-chapters-model.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { HostedVersionHeadChangedError, type HostedVersionSnapshot } from '../../src/content/hosted-version-model.ts';
 import {
@@ -25,6 +26,7 @@ import createGeneration from '../../src/content/hosted-version-create-generation
 import commitVersion from '../../src/content/hosted-version-commit.sql';
 import readHead from '../../src/content/hosted-version-read-head.sql';
 import readNode from '../../src/content/hosted-version-read-node.sql';
+import readNodes from '../../src/content/hosted-version-read-nodes.sql';
 import readOccurrence from '../../src/content/hosted-version-read-occurrence.sql';
 import readSiblingRoot from '../../src/content/hosted-version-read-sibling-root.sql';
 import readSnapshot from '../../src/content/hosted-version-read-snapshot.sql';
@@ -41,32 +43,33 @@ afterEach(async () => {
   closeFixture = undefined;
 });
 
-type BookNodeValue = Readonly<{ label: string; count: bigint }>;
+type BookNodeValue = Readonly<{ label: string; count: bigint }> &
+  (Readonly<{ kind: 'part'; target?: never }> | Readonly<{ kind: 'chapter'; target: HostedPostTarget }>);
 type BookWrite = HostedVersionWrite<BookNodeValue>;
 
 test('keeps exact temporal state and private generations separate from the legacy Book format', async () => {
   const fixture = await hostedChaptersFixture();
   closeFixture = fixture.close;
   const { native } = fixture;
-  const observer = observeSql(native.pool);
-  activeObserver = observer;
-
-  const firstPart = fixture.newOccurrenceId();
-  const secondPart = fixture.newOccurrenceId();
+  const target = fixture.target(await native.thread());
+  const chapterId = fixture.newOccurrenceId();
+  const partId = fixture.newOccurrenceId();
   const legacyCreated = await native.command('/v1/hostedCatalogues', {
     postId: fixture.catalogueId,
     threadId: fixture.threadId,
     placements: [
-      { occurrenceId: firstPart, parentId: null, position: 0, title: 'First', kind: 'part' },
-      { occurrenceId: secondPart, parentId: null, position: 1, title: 'Second', kind: 'part' },
+      { occurrenceId: chapterId, parentId: null, position: 0, title: 'First', kind: 'chapter', target },
+      { occurrenceId: partId, parentId: null, position: 1, title: 'Second', kind: 'part' },
     ],
   });
   const path = `/v1/hostedCatalogues/${fixture.catalogueId}`;
   const legacyBefore = await native.call('GET', `${path}/children?kind=structure`);
   expect(legacyBefore.status).toBe(200);
+  expect(legacyBefore.value.items[0]).toMatchObject({ kind: 'chapter', target });
+  expect(legacyBefore.value.items[1]).toMatchObject({ kind: 'part' });
   expect(legacyBefore.value.items.map((item: { occurrenceId: string }) => item.occurrenceId)).toEqual([
-    firstPart,
-    secondPart,
+    chapterId,
+    partId,
   ]);
   const route = routeOf(fixture.catalogueId)!;
   const oldCatalogue = (
@@ -76,6 +79,9 @@ test('keeps exact temporal state and private generations separate from the legac
     )
   ).rows[0]!;
 
+  // The public create and read also use the version store. Measure only the private generations below.
+  const observer = observeSql(native.pool);
+  activeObserver = observer;
   const draftId = fixture.newOccurrenceId();
   const candidateId = fixture.newOccurrenceId();
   let draft = await createHostedVersionGeneration(native.pool, fixture.catalogueId, draftId, 'draft');
@@ -116,47 +122,65 @@ test('keeps exact temporal state and private generations separate from the legac
 
   const firstWrite = writeFor(draft);
   const siblingSet = sequence(firstWrite, 'sibling');
-  const topRoot = await insertVersionedOutlineSequenceNode(siblingSet, null, 0n, secondPart, {
+  const topRoot = await insertVersionedOutlineSequenceNode<BookNodeValue>(siblingSet, null, 0n, partId, {
+    kind: 'part',
     label: 'second',
     count: 2n,
   });
-  const childRoot = await insertVersionedOutlineSequenceNode(siblingSet, null, 0n, firstPart, {
-    label: 'superseded',
-    count: 3n,
+  const childRoot = await insertVersionedOutlineSequenceNode<BookNodeValue>(
+    siblingSet,
+    null,
+    0n,
+    chapterId,
+    { kind: 'chapter', target, label: 'superseded', count: 3n },
+    1n,
+  );
+  const stagedChild = (await siblingSet.readNode(chapterId))!;
+  siblingSet.writeNode({
+    ...stagedChild,
+    value: { kind: 'chapter', target, label: 'first', count: 9_007_199_254_740_995n },
   });
-  const stagedChild = (await siblingSet.readNode(firstPart))!;
-  siblingSet.writeNode({ ...stagedChild, value: { label: 'first', count: 9_007_199_254_740_995n } });
   const preorderSet = sequence(firstWrite, 'preorder');
-  let preorderRoot = await insertVersionedOutlineSequenceNode(
+  let preorderRoot = await insertVersionedOutlineSequenceNode<BookNodeValue>(
     preorderSet,
     null,
     0n,
-    secondPart,
+    partId,
     {
+      kind: 'part',
       label: 'preorder second',
+      count: 1n,
+    },
+    0n,
+  );
+  preorderRoot = await insertVersionedOutlineSequenceNode<BookNodeValue>(
+    preorderSet,
+    preorderRoot,
+    1n,
+    chapterId,
+    {
+      kind: 'chapter',
+      target,
+      label: 'preorder first',
       count: 1n,
     },
     1n,
   );
-  preorderRoot = await insertVersionedOutlineSequenceNode(preorderSet, preorderRoot, 1n, firstPart, {
-    label: 'preorder first',
-    count: 1n,
-  });
-  const chapterRoot = await insertVersionedOutlineSequenceNode(
+  const chapterRoot = await insertVersionedOutlineSequenceNode<BookNodeValue>(
     sequence(firstWrite, 'chapter'),
     null,
     0n,
-    secondPart,
-    { label: 'chapter-only index', count: 7n },
+    chapterId,
+    { kind: 'chapter', target, label: 'chapter-only index', count: 7n },
     1n,
   );
-  stageHostedVersionOccurrence(firstWrite, firstPart, {
-    parentOccurrenceId: secondPart,
+  stageHostedVersionOccurrence<BookNodeValue>(firstWrite, chapterId, {
+    parentOccurrenceId: partId,
     subtreeSize: 1n,
-    value: { label: 'final first', count: 2n },
+    value: { kind: 'chapter', target, label: 'final first', count: 2n },
   });
   stageHostedVersionSiblingRoot(firstWrite, null, topRoot);
-  stageHostedVersionSiblingRoot(firstWrite, secondPart, childRoot);
+  stageHostedVersionSiblingRoot(firstWrite, partId, childRoot);
   stageHostedVersionSnapshotRoots(firstWrite, {
     preorderRootId: preorderRoot,
     chapterRootId: chapterRoot,
@@ -168,33 +192,43 @@ test('keeps exact temporal state and private generations separate from the legac
 
   const snapshotOne = await snapshotAt(draftId, 1n);
   expect(snapshotOne).not.toBeNull();
-  const firstNode = await nodeAt(snapshotOne!, firstPart, 'sibling');
-  expect(firstNode).toMatchObject({ id: firstPart, treeParentId: null });
-  expect(firstNode?.value).toEqual({ label: 'first', count: 9_007_199_254_740_995n });
-  expect((await nodeAt(snapshotOne!, secondPart, 'chapter'))?.value).toEqual({
+  const firstNode = await nodeAt(snapshotOne!, chapterId, 'sibling');
+  expect(firstNode).toMatchObject({ id: chapterId, treeParentId: null, chapterWeight: 1n });
+  expect(firstNode?.value).toEqual({ kind: 'chapter', target, label: 'first', count: 9_007_199_254_740_995n });
+  expect((await nodeAt(snapshotOne!, chapterId, 'chapter'))?.value).toEqual({
+    kind: 'chapter',
+    target,
     label: 'chapter-only index',
     count: 7n,
   });
-  expect((await occurrenceAt(snapshotOne!, firstPart))?.parentOccurrenceId).toBe(secondPart);
-  expect((await siblingRootAt(snapshotOne!, secondPart))?.rootNodeId).toBe(firstPart);
+  expect((await occurrenceAt(snapshotOne!, chapterId))?.parentOccurrenceId).toBe(partId);
+  expect((await siblingRootAt(snapshotOne!, partId))?.rootNodeId).toBe(chapterId);
 
   const secondWrite = writeFor(snapshotOne!);
-  const previousChild = (await sequence(secondWrite, 'sibling').readNode(firstPart))!;
-  sequence(secondWrite, 'sibling').writeNode({ ...previousChild, value: { label: 'updated', count: 11n } });
-  stageHostedVersionOccurrence(secondWrite, firstPart, {
+  const previousChild = (await sequence(secondWrite, 'sibling').readNode(chapterId))!;
+  sequence(secondWrite, 'sibling').writeNode({
+    ...previousChild,
+    value: { kind: 'chapter', target, label: 'updated', count: 11n },
+  });
+  stageHostedVersionOccurrence<BookNodeValue>(secondWrite, chapterId, {
     parentOccurrenceId: null,
     subtreeSize: 1n,
-    value: { label: 'updated first', count: 3n },
+    value: { kind: 'chapter', target, label: 'updated first', count: 3n },
   });
   draft = await commitHostedVersionWrite(native.pool, secondWrite);
   const exactTwo = await snapshotAt(draftId, 2n);
   expect(exactTwo).not.toBeNull();
-  expect((await nodeAt(exactTwo!, firstPart, 'sibling'))?.value).toEqual({ label: 'updated', count: 11n });
-  expect((await occurrenceAt(exactTwo!, firstPart))?.parentOccurrenceId).toBeNull();
-  expect((await occurrenceAt(snapshotOne!, firstPart))?.parentOccurrenceId).toBe(secondPart);
+  expect((await nodeAt(exactTwo!, chapterId, 'sibling'))?.value).toEqual({
+    kind: 'chapter',
+    target,
+    label: 'updated',
+    count: 11n,
+  });
+  expect((await occurrenceAt(exactTwo!, chapterId))?.parentOccurrenceId).toBeNull();
+  expect((await occurrenceAt(snapshotOne!, chapterId))?.parentOccurrenceId).toBe(partId);
 
   const removalWrite = writeFor(exactTwo!);
-  const oldChildRoot = (await siblingRootAt(exactTwo!, secondPart))?.rootNodeId ?? null;
+  const oldChildRoot = (await siblingRootAt(exactTwo!, partId))?.rootNodeId ?? null;
   const siblingRemoval = await spliceVersionedOutlineSequence(
     sequence(removalWrite, 'sibling'),
     oldChildRoot,
@@ -209,8 +243,8 @@ test('keeps exact temporal state and private generations separate from the legac
     1n,
     null,
   );
-  stageHostedVersionOccurrence(removalWrite, firstPart, null);
-  stageHostedVersionSiblingRoot(removalWrite, secondPart, siblingRemoval.rootId);
+  stageHostedVersionOccurrence<BookNodeValue>(removalWrite, chapterId, null);
+  stageHostedVersionSiblingRoot(removalWrite, partId, siblingRemoval.rootId);
   stageHostedVersionSnapshotRoots(removalWrite, {
     preorderRootId: preorderRemoval.rootId,
     chapterRootId: null,
@@ -220,42 +254,54 @@ test('keeps exact temporal state and private generations separate from the legac
   draft = await commitHostedVersionWrite(native.pool, removalWrite);
   const exactThree = await snapshotAt(draftId, 3n);
   expect(exactThree).not.toBeNull();
-  expect(await occurrenceAt(exactThree!, firstPart)).toBeNull();
-  expect((await occurrenceAt(exactTwo!, firstPart))?.value).toEqual({ label: 'updated first', count: 3n });
-  expect((await nodeAt(snapshotOne!, firstPart, 'sibling'))?.value).toEqual({
+  expect(await occurrenceAt(exactThree!, chapterId)).toBeNull();
+  expect((await occurrenceAt(exactTwo!, chapterId))?.value).toEqual({
+    kind: 'chapter',
+    target,
+    label: 'updated first',
+    count: 3n,
+  });
+  expect((await nodeAt(snapshotOne!, chapterId, 'sibling'))?.value).toEqual({
+    kind: 'chapter',
+    target,
     label: 'first',
     count: 9_007_199_254_740_995n,
   });
-  expect((await nodeAt(exactTwo!, firstPart, 'sibling'))?.value).toEqual({ label: 'updated', count: 11n });
-  expect((await siblingRootAt(exactThree!, secondPart))?.rootNodeId).toBeNull();
+  expect((await nodeAt(exactTwo!, chapterId, 'sibling'))?.value).toEqual({
+    kind: 'chapter',
+    target,
+    label: 'updated',
+    count: 11n,
+  });
+  expect((await siblingRootAt(exactThree!, partId))?.rootNodeId).toBeNull();
   const currentMembership = writeFor(exactThree!);
   expect(
     await rankVersionedOutlineSequenceNode(
       sequence(currentMembership, 'preorder'),
       exactThree!.preorderRootId,
-      firstPart,
+      chapterId,
     ),
   ).toBeNull();
   expect(
     await rankVersionedOutlineSequenceNode(
       sequence(writeFor(exactTwo!), 'preorder'),
       exactTwo!.preorderRootId,
-      firstPart,
+      chapterId,
     ),
   ).toBe(1n);
 
   const candidateWrite = writeFor(candidate);
-  const candidateRoot = await insertVersionedOutlineSequenceNode(
+  const candidateRoot = await insertVersionedOutlineSequenceNode<BookNodeValue>(
     sequence(candidateWrite, 'sibling'),
     null,
     0n,
-    secondPart,
-    { label: 'private candidate', count: 99n },
+    partId,
+    { kind: 'part', label: 'private candidate', count: 99n },
   );
-  stageHostedVersionOccurrence(candidateWrite, secondPart, {
+  stageHostedVersionOccurrence<BookNodeValue>(candidateWrite, partId, {
     parentOccurrenceId: null,
     subtreeSize: 1n,
-    value: { label: 'candidate-only', count: 99n },
+    value: { kind: 'part', label: 'candidate-only', count: 99n },
   });
   stageHostedVersionSiblingRoot(candidateWrite, null, candidateRoot);
   stageHostedVersionSnapshotRoots(candidateWrite, {
@@ -265,9 +311,21 @@ test('keeps exact temporal state and private generations separate from the legac
     chapterCount: 0n,
   });
   candidate = await commitHostedVersionWrite(native.pool, candidateWrite);
-  expect((await nodeAt(candidate, secondPart, 'sibling'))?.value).toEqual({ label: 'private candidate', count: 99n });
-  expect((await nodeAt(exactThree!, secondPart, 'sibling'))?.value).toEqual({ label: 'second', count: 2n });
-  expect((await occurrenceAt(candidate, secondPart))?.value).toEqual({ label: 'candidate-only', count: 99n });
+  expect((await nodeAt(candidate, partId, 'sibling'))?.value).toEqual({
+    kind: 'part',
+    label: 'private candidate',
+    count: 99n,
+  });
+  expect((await nodeAt(exactThree!, partId, 'sibling'))?.value).toEqual({
+    kind: 'part',
+    label: 'second',
+    count: 2n,
+  });
+  expect((await occurrenceAt(candidate, partId))?.value).toEqual({
+    kind: 'part',
+    label: 'candidate-only',
+    count: 99n,
+  });
   expect((await headAt(draftId))?.sequence).toBe(3n);
   expect((await headAt(candidateId))?.sequence).toBe(1n);
 
@@ -280,32 +338,69 @@ test('keeps exact temporal state and private generations separate from the legac
   );
   const logicalNodeReadCalls = sequenceWork.reduce((total, work) => total + work.nodeReadCalls, 0);
   const logicalSnapshotProbes = sequenceWork.reduce((total, work) => total + work.snapshotProbeCount, 0);
+  // The sequence counts each probed ID, including absent nodes, even when one query reads a whole frontier.
+  const nodeBatches = observer.records.filter((record) => record.statement === readNodes.sql);
+  const batchedProbes = nodeBatches.reduce((count, { parameters }) => {
+    const ids = parameters[4];
+    if (!Array.isArray(ids)) throw new Error('Expected selected node IDs in the fifth SQL parameter');
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size).toBe(ids.length);
+    return count + ids.length;
+  }, 0);
+  expect(batchedProbes).toBeGreaterThan(0);
   const physical = {
-    nodeStatements: observer.records.filter((record) => record.statement === readNode.sql).length,
+    nodeProbes: observer.records.filter((record) => record.statement === readNode.sql).length + batchedProbes,
     occurrenceStatements: observer.records.filter((record) => record.statement === readOccurrence.sql).length,
     siblingRootStatements: observer.records.filter((record) => record.statement === readSiblingRoot.sql).length,
     snapshotStatements: observer.records.filter((record) => record.statement === readSnapshot.sql).length,
     headStatements: observer.records.filter((record) => record.statement === readHead.sql).length,
   };
-  expect(physical.nodeStatements).toBe(logicalSnapshotProbes);
-  expect(logicalNodeReadCalls).toBeGreaterThanOrEqual(physical.nodeStatements);
+  expect(physical.nodeProbes).toBe(logicalSnapshotProbes);
+  expect(logicalNodeReadCalls).toBeGreaterThanOrEqual(physical.nodeProbes);
   expect(physical.occurrenceStatements).toBe(logical.occurrences);
   expect(physical.siblingRootStatements).toBe(logical.siblingRoots);
   expect(physical.snapshotStatements).toBe(logical.snapshots);
   expect(physical.headStatements).toBe(logical.heads);
   expect(observer.records.filter((record) => record.statement === createGeneration.sql)).toHaveLength(2);
-  expect(observer.records.filter((record) => record.statement === commitVersion.sql)).toHaveLength(5);
+  const commits = observer.records.filter((record) => record.statement === commitVersion.sql);
+  expect(commits).toHaveLength(5);
+  const bindingJson = commits[0]!.parameters[12];
+  if (typeof bindingJson !== 'string') throw new Error('Expected permanent occurrence bindings in the commit');
+  const bindings: unknown = JSON.parse(bindingJson);
+  if (!Array.isArray(bindings)) throw new Error('Expected a list of permanent occurrence bindings');
+  expect(bindings).toHaveLength(2);
+  expect(bindings).toContainEqual({
+    occurrence_id: partId,
+    kind: 'part',
+    thread_id: null,
+    post_id: null,
+    document_id: null,
+    revision_id: null,
+    sha256: null,
+  });
+  expect(bindings).toContainEqual({
+    occurrence_id: chapterId,
+    kind: 'chapter',
+    thread_id: target.threadId,
+    post_id: target.postId,
+    document_id: null,
+    revision_id: target.revisionId,
+    sha256: target.sha256,
+  });
 
   const storeSql = new Set<string>([
     createGeneration.sql,
     commitVersion.sql,
     readHead.sql,
     readNode.sql,
+    readNodes.sql,
     readOccurrence.sql,
     readSiblingRoot.sql,
     readSnapshot.sql,
   ]);
   const storeReads = observer.records.filter((record) => storeSql.has(record.statement));
+  // A separate legacy manifest query would otherwise disappear from the known store statements.
+  expect(storeReads).toHaveLength(observer.records.length);
   expect(
     storeReads.every((record) =>
       /content\.hosted_(tree_generation|tree_snapshot_version|order_node_version|occurrence_state_version|sibling_root_version)/.test(
@@ -318,6 +413,7 @@ test('keeps exact temporal state and private generations separate from the legac
   ).toBe(false);
 
   const legacyAfter = await native.call('GET', `${path}/children?kind=structure`);
+  expect(legacyAfter.status).toBe(200);
   expect(legacyAfter.value).toEqual(legacyBefore.value);
   const currentCatalogue = (
     await native.pool.query<{ head_revision_id: string; publication_id: string | null }>(

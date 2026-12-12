@@ -1,3 +1,4 @@
+import { nativeBodyTarget } from '@rezics/reader/languages';
 import { releaseStoryChapter } from './hosted-book-release-story';
 import type { FakeRoute } from '../fake-modules';
 import detailRecording from '../recorded/library-progress-session.json';
@@ -66,9 +67,7 @@ export const routes: FakeRoute[] = [
             publicationRevisionId: publication.releaseRevisionId,
             occurrenceId: selection.occurrenceId,
             bodyLanguage: selection.bodyLanguage,
-            targetPostId: selection.body.postId,
-            targetRevisionId: selection.body.revisionId,
-            targetSha256: selection.body.sha256,
+            ...nativeBodyTarget(selection.body),
           },
         },
       };

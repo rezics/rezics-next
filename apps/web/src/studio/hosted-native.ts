@@ -5,6 +5,10 @@ import { getLocale } from '../paraglide/runtime.js';
 import type { StudioFailure, StudioResult } from './contract';
 import {
   hostedCommand,
+  hostedChapterFor,
+  hostedDraftPointRequest,
+  hostedRootAppendRequest,
+  hostedPublicationPointRequest,
   hostedBindLanguage,
   type HostedPublicationPointNative,
   type HostedDraftPointNative,
@@ -327,6 +331,7 @@ export function createHostedBookNative(
       }
     },
     async writePublicationPoint(input, signal) {
+      if (!v.is(hostedPublicationPointRequest, input)) return failure(400, true);
       if (signal.aborted) return unavailable();
       try {
         const resource = client.hostedCatalogues({ id: input.catalogueId });
@@ -343,6 +348,7 @@ export function createHostedBookNative(
       }
     },
     async writeDraftPoint(input, signal) {
+      if (!v.is(hostedDraftPointRequest, input)) return failure(400, true);
       if (signal.aborted) return unavailable();
       const { catalogueId, idempotencyKey } = input;
       try {
@@ -363,7 +369,9 @@ export function createHostedBookNative(
         return uncertain();
       }
     },
-    async appendRootChapter({ catalogueId, body, idempotencyKey }, signal) {
+    async appendRootChapter(input, signal) {
+      if (!v.is(hostedRootAppendRequest, input)) return failure(400, true);
+      const { catalogueId, body, idempotencyKey } = input;
       if (signal.aborted) return unavailable();
       try {
         const response = await client
@@ -393,6 +401,7 @@ export function createHostedBookNative(
       const body = v.safeParse(hostedBindLanguage, input);
       if (!body.success || !v.is(hostedId, catalogueId) || !v.is(hostedId, occurrenceId) || !v.is(hostedKey, key))
         return failure(400, true);
+      if (body.output.target && !hostedChapterFor(catalogueId, body.output.target)) return failure(400, true);
       const { makeDefault, ...binding } = body.output;
       return command(catalogueId, 'structure', null, signal, () =>
         client
@@ -407,6 +416,8 @@ export function createHostedBookNative(
     async revise(catalogueId, input, key, signal) {
       const body = v.safeParse(hostedRevise, input);
       if (!body.success || !v.is(hostedId, catalogueId) || !v.is(hostedKey, key)) return failure(400, true);
+      if (body.output.placements.some((item) => item.kind === 'chapter' && !hostedChapterFor(catalogueId, item.target)))
+        return failure(400, true);
       return command(catalogueId, 'structure', null, signal, () =>
         client.hostedCatalogues({ id: catalogueId }).$revise.post(body.output, commandOptions(signal, key)),
       );

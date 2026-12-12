@@ -559,21 +559,55 @@ export function resumeReplyImageUpload(
   return resumeImageUpload(mediaId, file, signal, onStage, intent, onResponseWait);
 }
 
-export type KnowledgeImageUploadOptions = Readonly<{
+type DocumentImageUploadOptions = Readonly<{
   reservation: MediaReservationIntent;
   onStage?: UploadStageUpdate;
   onResponseWait?: UploadResponseWait;
 }>;
 
-function knowledgeReservation(documentId: string, options: KnowledgeImageUploadOptions) {
+export type KnowledgeImageUploadOptions = DocumentImageUploadOptions;
+export type ManuscriptImageUploadOptions = DocumentImageUploadOptions;
+
+function documentReservation(
+  containerId: string,
+  purpose: 'knowledge-image' | 'manuscript-image',
+  options: DocumentImageUploadOptions,
+) {
   const intent = options.reservation;
-  if (
-    intent.body.purpose !== 'knowledge-image' ||
-    !('containerId' in intent.body) ||
-    intent.body.containerId !== documentId
-  )
+  if (intent.body.purpose !== purpose || !('containerId' in intent.body) || intent.body.containerId !== containerId)
     throw new UploadRefusal('unavailable');
   return intent;
+}
+
+/** The book is selected before upload. Saving binds the returned UUID to one document. */
+export async function uploadManuscriptImage(
+  catalogueId: string,
+  file: File,
+  signal: AbortSignal,
+  options: ManuscriptImageUploadOptions,
+): Promise<UploadedImage> {
+  const intent = documentReservation(catalogueId, 'manuscript-image', options);
+  return uploadImage(
+    { containerId: catalogueId },
+    file,
+    signal,
+    'manuscript-image',
+    intent,
+    options.onStage,
+    undefined,
+    options.onResponseWait,
+  );
+}
+
+export async function resumeManuscriptImageUpload(
+  catalogueId: string,
+  mediaId: string,
+  file: File,
+  signal: AbortSignal,
+  options: ManuscriptImageUploadOptions,
+): Promise<UploadedImage> {
+  const intent = documentReservation(catalogueId, 'manuscript-image', options);
+  return resumeImageUpload(mediaId, file, signal, options.onStage, intent, options.onResponseWait);
 }
 
 function knowledgeImage(image: UploadedImage): UploadedImage {
@@ -593,7 +627,7 @@ export async function uploadKnowledgeImage(
   signal: AbortSignal,
   options: KnowledgeImageUploadOptions,
 ): Promise<UploadedImage> {
-  const intent = knowledgeReservation(documentId, options);
+  const intent = documentReservation(documentId, 'knowledge-image', options);
   return knowledgeImage(
     await uploadImage(
       { containerId: documentId },
@@ -615,7 +649,7 @@ export async function resumeKnowledgeImageUpload(
   signal: AbortSignal,
   options: KnowledgeImageUploadOptions,
 ): Promise<UploadedImage> {
-  const intent = knowledgeReservation(documentId, options);
+  const intent = documentReservation(documentId, 'knowledge-image', options);
   return knowledgeImage(
     await resumeImageUpload(mediaId, file, signal, options.onStage, intent, options.onResponseWait),
   );

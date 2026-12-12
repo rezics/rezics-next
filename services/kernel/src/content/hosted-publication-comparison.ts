@@ -1,6 +1,6 @@
 import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import { decodeCursor, encodeCursor } from '../tokens/cursor.ts';
+import { readHostedReleaseCursor, writeHostedReleaseCursor } from './hosted-release-cursor.ts';
 import { discloseHostedBookTargetMetadata } from './hosted-book-revision-disclosure.ts';
 import {
   pageHostedLanguageNamespaceBindings,
@@ -143,12 +143,13 @@ async function deltaPage(client: AccessClient, selected: Source, previous: Sourc
   return { items, next };
 }
 
-function cursorFrontier(keys: readonly (string | number)[]): Frontier {
+function cursorFrontier(keys: readonly unknown[]): Frontier {
   const [side, ordinal, firstVersion, language] = keys;
   if (
     keys.length !== 4 ||
     (side !== 'selected' && side !== 'previous') ||
     typeof ordinal !== 'number' ||
+    !Number.isSafeInteger(ordinal) ||
     ordinal < 0 ||
     typeof firstVersion !== 'string' ||
     typeof language !== 'string'
@@ -184,9 +185,9 @@ export async function readHostedPublicationComparison(
   binding.operation = 'content.hosted-catalogue.release-comparison';
   binding.parameters = { ...binding.parameters, stageId, candidateGenerationId, expectedPublicationId };
   const now = deps.clock().getTime();
-  const decoded = query.cursor === undefined ? null : decodeCursor(deps.tokens, binding, query.cursor, now);
-  if (decoded && (!decoded.ok || decoded.epoch !== owner.epoch)) throw new InvalidHostedCursorError();
-  const start = decoded?.ok ? cursorFrontier(decoded.after) : ({ side: 'selected', ordinal: 0, after: null } as const);
+  const decoded = query.cursor === undefined ? null : readHostedReleaseCursor(deps.tokens, binding, query.cursor, now);
+  if (decoded && decoded.epoch !== owner.epoch) throw new InvalidHostedCursorError();
+  const start = decoded ? cursorFrontier(decoded.after) : ({ side: 'selected', ordinal: 0, after: null } as const);
 
   const requireCurrent = async (client: AccessClient) => {
     const row = (
@@ -256,6 +257,7 @@ export async function readHostedPublicationComparison(
               sourceRevisionId: before.target.revisionId,
             },
             context,
+            language,
           )
         : null;
     const disclosedAfter =
@@ -279,15 +281,11 @@ export async function readHostedPublicationComparison(
   const nextCursor =
     next === null
       ? null
-      : encodeCursor(
-          deps.tokens,
-          binding,
-          {
-            epoch: owner.epoch,
-            after: [next.side, next.ordinal, next.after?.firstVersion ?? '', next.after?.language ?? ''],
-          },
-          now,
-        );
+      : writeHostedReleaseCursor(deps.tokens, binding, {
+          epoch: owner.epoch,
+          after: [next.side, next.ordinal, next.after?.firstVersion ?? '', next.after?.language ?? ''],
+          issuedAt: decoded?.issuedAt ?? now,
+        });
   return {
     anchors,
     value: {

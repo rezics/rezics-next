@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { CursorBinding } from '../tokens/cursor.ts';
+import type { ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { ReadContext } from './model.ts';
 
 export function hostedViewerKey(context: ReadContext): string {
@@ -17,10 +17,11 @@ export function hostedSubjectCursorBinding(
   context: ReadContext,
   limit: number,
   includeTitle = false,
-): CursorBinding {
+): ListCursorBinding {
   return {
-    operation: 'content.hosted-catalogue.for-subject',
-    parameters: {
+    route: 'content.hosted-catalogue.for-subject',
+    viewer: context.actor.kind === 'anonymous' ? null : context.actor.accountId,
+    query: {
       subjectId,
       limit,
       viewer: hostedViewerKey(context),

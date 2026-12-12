@@ -1,3 +1,4 @@
+import { sameHostedSource, sameHostedTarget } from './hosted-target.ts';
 import { ContentNotFoundError, RevisionPreconditionError } from './commands.ts';
 import {
   HOSTED_DEPTH_LIMIT,
@@ -81,19 +82,6 @@ function memoized(reader: PointReader): PointReader {
   };
 }
 
-function sameTarget(left: HostedChapterTarget, right: HostedChapterTarget): boolean {
-  return (
-    left.threadId === right.threadId &&
-    left.postId === right.postId &&
-    left.revisionId === right.revisionId &&
-    left.sha256 === right.sha256
-  );
-}
-
-function samePost(left: HostedChapterTarget, right: HostedChapterTarget): boolean {
-  return left.threadId === right.threadId && left.postId === right.postId;
-}
-
 function chapter(value: OrderedHostedPlacement | null): value is Extract<OrderedHostedPlacement, { kind: 'chapter' }> {
   return value?.kind === 'chapter';
 }
@@ -107,7 +95,7 @@ function requireSelectedChapter(
   target: HostedChapterTarget,
 ): Extract<OrderedHostedPlacement, { kind: 'chapter' }> {
   if (!chapter(value)) throw new ContentNotFoundError();
-  if (!sameTarget(value.target, target)) throw new RevisionPreconditionError();
+  if (!sameHostedTarget(value.target, target)) throw new RevisionPreconditionError();
   return value;
 }
 
@@ -123,7 +111,7 @@ async function resolveReplacement(
   ]);
   const draftChapter = requireSelectedChapter(draftValue, input.target);
   if (!chapter(publicValue)) throw new ContentNotFoundError();
-  if (!samePost(publicValue.target, draftChapter.target)) throw new RevisionPreconditionError();
+  if (!sameHostedSource(publicValue.target, draftChapter.target)) throw new RevisionPreconditionError();
 
   return {
     kind: 'replacePublishedChapter',

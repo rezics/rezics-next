@@ -1,5 +1,5 @@
 import type { AccessClient } from '../request/access.ts';
-import type { HostedChapterTarget } from './hosted-chapters-model.ts';
+import type { HostedChapterTarget, HostedPostTarget } from './hosted-chapters-model.ts';
 import { type ContentReadDependencies } from './reads.ts';
 export type ProtectedWorkReleaseSource = Readonly<{
     workId: string;
@@ -10,10 +10,11 @@ export type ProtectedWorkReleaseSource = Readonly<{
     bodyLanguage: string;
     target: HostedChapterTarget;
 }>;
+export declare function isProtectedWorkPost(target: HostedChapterTarget): target is HostedPostTarget;
 declare const preparedSource: unique symbol;
 export type ProtectedWorkSourceGuard = Readonly<{
     [preparedSource]: true;
-    target: HostedChapterTarget;
+    target: HostedPostTarget;
     check(client: AccessClient): Promise<boolean>;
     recheck(): Promise<boolean>;
 }>;

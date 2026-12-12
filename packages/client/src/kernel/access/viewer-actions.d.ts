@@ -6,6 +6,7 @@ import { type AuthoritativeTime } from '../command/command.ts';
 import type { createApp } from '../http/app.ts';
 import { type MountedRoute } from '../http/request.ts';
 import { type Access, type AccessClient, type Actor, type AccountAuthorityKind } from './check.ts';
+import type { ActionCatalogue } from '../request/access.ts';
 /** Trusted owner read, shared with its ordinary resource reader. Absence and the
  * public floor are separate: a private resource may still have an explicit grant. */
 export type ViewerActionResource = Readonly<{
@@ -36,7 +37,7 @@ export type ViewerActionBindings = ReadonlyMap<string, readonly ViewerActionBind
 export declare function viewerActionBindingActions(binding: ViewerActionBinding): readonly string[];
 /** No module-maintained operation list: only mounted direct declarations and
  * explicit different authority anchors participate in this catalogue. */
-export declare function compileViewerActionBindings(routes: readonly MountedRoute[]): ViewerActionBindings;
+export declare function compileViewerActionBindings(routes: readonly MountedRoute[], actions?: ActionCatalogue): ViewerActionBindings;
 declare const reference: import("typebox").TObject<{
     type: import("typebox").TString;
     id: import("typebox").TString;

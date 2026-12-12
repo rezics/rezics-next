@@ -29,7 +29,7 @@ export class HostedInventoryVisit {
 
   constructor(
     private readonly native: Pick<HostedBookNative, 'listOwn'>,
-    private readonly source: HistoricalReaderSource,
+    readonly source: HistoricalReaderSource,
     private readonly accountId: string,
     cursor: string | null = null,
   ) {
@@ -60,6 +60,12 @@ export class HostedInventoryVisit {
       now.generation === this.origin.generation
     );
   };
+
+  /** Keep a new manuscript mounted through pagination and retry without retaining previous rows. */
+  authorViewer = () =>
+    this.isCurrent() && (this.state.kind !== 'failed' || this.state.error.kind === 'unavailable')
+      ? this.binding?.viewer
+      : undefined;
 
   private update(state: HostedInventoryState) {
     this.state = state;
@@ -127,7 +133,7 @@ export class HostedInventoryVisit {
       }
       // Sparse native pages can be empty and still have an exact raw-key continuation.
       if (cursor !== null) this.consumed.add(cursor);
-      this.binding = { scope: page.scope, viewer: page.viewer };
+      this.binding = { scope: page.scope, viewer: this.binding?.viewer ?? page.viewer };
       this.update({ kind: 'ready', cursor, page });
     } catch {
       if (!this.isCurrent() || request.signal.aborted) return this.retire();

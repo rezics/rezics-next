@@ -104,40 +104,30 @@ The ordinary page formula is `c = min(600, 6L + 3)`: a fixed 64-row/16-point/16-
 
 Hosted Book resume uses a private `hosted_reading` checkpoint independent of Progress sessions. The owner can
 save or read it at `PUT|GET /v1/libraryHostedReading` and clear it at `POST /v1/libraryHostedReading:clear`.
-The checkpoint stores the catalogue, publication revision, occurrence, optional exact body language, target
-Post, target revision, digest and optional document position. Library validates the block ID and offset on input
-and when reading storage, including export. Invalid input fails with `invalid_request`. A malformed stored pair
-fails with `dependency_unavailable` before disclosure of that chapter.
+The checkpoint stores the catalogue, publication revision, occurrence, optional exact body language and
+optional document position. Checkpoints, Progress sources and passage bookmarks all require one exact
+chapter source. A manuscript carries `targetDocumentId` for a child document of this catalogue. A reused
+Post carries `targetPostId` and can live on a different route. Both require `targetRevisionId` and
+`targetSha256`. An opening document, both source keys or neither key are invalid. Identical UUIDs in
+different source kinds refer to different chapters.
 
-Library sends Content only the exact chapter coordinates, adding the Subject for association checks. The block
-ID, offset and expected write revision stay in Library. Save compares the admitted chapter with the
-request and stores the reader's validated input. An omitted language stays omitted even when Content resolves
-a default. Progress can retain that resolved language for its own session. Passage bookmarks verify the block
-locally against the admitted chapter bytes.
+Library sends Content only the chapter coordinates, adding the Subject for association checks. The block ID,
+offset and expected write revision stay in Library. Library validates the block ID and offset on input and
+when reading storage, including export. Invalid input fails with `invalid_request`. A malformed stored
+address fails with `dependency_unavailable` before disclosure of that chapter. Save compares the admitted
+chapter with the request and stores the reader's validated input. An omitted language stays omitted even
+when Content resolves a default. Progress can retain that resolved language for its own session. Passage
+bookmarks verify the block locally against the admitted chapter bytes.
 
-Content rechecks current catalogue and target Access on each read. Get returns the saved address and an explicit
-unavailable resume when current authority withholds bytes. It never silently changes the selection.
-TOC withdrawal removes current `for_subject` discovery; historical exact reads remain on Content
-resolve. Ordinary Entry/Progress keep Book page units. Private facts grant no read access and join
-account erasure. Canonical Library export includes private checkpoints through
-`readHostedReadingExportPage`; required exact Post/revision/SHA and optional nullable `bodyLanguage` remain retained
-recovery evidence even when current disclosure withholds the body. The archive field is `target_post_id`;
-omission never infers a Post from the occurrence. Fewest tests: current discovery
-and empty TOC, CAS save/get/clear, withheld resume keeping the address, position bounds.
+Content rechecks current catalogue and target access on each read. Library matches the returned manuscript
+catalogue, document, revision and digest or the Post, revision and digest before returning a title or body.
+Get keeps the saved address and withholds the resume when access or identity no longer matches. A new
+publication never replaces a historical selection. Ordinary Entry and Progress keep Book page units.
+These private facts join account erasure and grant no access.
 
-The canonical checkpoint requires `targetPostId`. Save validates the supplied Post, revision, digest and language
-against Content's bounded exact frozen publication/occurrence selection; client operands never establish the Post.
-Stored Post identity remains available to the owner and export even when current disclosure withholds the body.
-Earlier development checkpoints require a bounded exact-binding conversion; unresolved rows remain unsupported
-evidence rather than entering the canonical reader with a guessed or nullable Post.
-Canonical installation declares the required Post directly; it never converts retained data inside a migration.
-For an existing stopped development database, explicitly execute
-`scripts/maintenance/hosted-reading-post-prepare.sql`, apply current Kernel migrations, then repeat
-`hosted-reading-post-advance.sql` until it examines zero rows and execute `hosted-reading-post-finish.sql`.
-Each advance commits at most 100 addressed rows and joins immutable occurrence/revision/digest by native keys.
-The partial missing-Post index is the resumable frontier; a failed batch rolls back without losing evidence.
-`hosted_reading_unsupported` retains unresolved metadata only; its checkpoint-fence foreign key cascades account
-erasure, and it supplies no reader or archive checkpoint. No application reader accepts a nullable Post.
+The owner archive preserves the saved source as exactly one of `target_document_id` and `target_post_id`
+alongside `target_revision_id`, `target_sha256` and optional nullable `bodyLanguage`. Export needs no live
+chapter disclosure. Restoring a passage notebook requires a new exact check for the receiving reader.
 
 Acceptance choice: focused source fixtures pin those states; native/browser acceptance stays in the
 dev verifier.
@@ -150,7 +140,10 @@ Decision: `GET /v1/libraryHostedReading/metadata?subjectId={id}` reads one owner
 
 Decision: point resume and metadata share list's locked account and active home admission before checkpoint selection and after Content, preserving the selected home epoch and exact saved address through unavailable responses.
 
-Decision: Hosted Book checkpoint save binds the selected Subject and requires its current native association with the catalogue: an indexed `subject_thread` row or the eligible same-home published opening Post's current Subject reference, with a nonempty current public release. Content still validates the exact supplied historical publication and target without requiring that publication to equal the current release pointer.
+Checkpoint save requires the selected Subject's current association with the Book and a nonempty
+public release. Content checks the opening's Subject references for original Books and retains the
+Thread association rules for Post catalogues. A historical selection still needs exact admission for
+its supplied publication, occurrence and chapter source.
 
 Decision: available hosted-reading occurrence positions use Content's nonnegative safe-integer read contract in point resume, point metadata and checkpoint-list responses; Library preserves the returned position exactly. Document block offsets retain their separate existing bound, and Content remains the owner of publication and full-replacement limits. The focused Library witness projects position 512 through the existing Content port over an admitted exact chapter selection because published manifests currently assign dense positions to at most 512 selected occurrences.
 

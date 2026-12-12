@@ -1,4 +1,5 @@
 import { expect, setDefaultTimeout, test } from 'bun:test';
+import { RevisionPreconditionError } from '../../src/content/commands.ts';
 import { issueRevisionDisclosure, revokeRevisionDisclosure } from '../../src/content/revision-disclosure.ts';
 import { prepareHostedPointDisclosureEligibility } from '../../src/content/hosted-publication-point-eligibility.ts';
 import { InvalidHostedStructureError } from '../../src/content/hosted-chapters-model.ts';
@@ -140,6 +141,38 @@ test('replacement keeps the exact public placement and selects only the requeste
   });
   expect(selection.draftChapter.target).toEqual(sourceTarget);
   expect(selection.changedPlacements).toEqual([selection.draftChapter]);
+});
+
+test('replacement preserves manuscript identity even when a different source has identical revision evidence', async () => {
+  const target = { catalogueId: 'book', documentId: 'chapter', revisionId: 'new', sha256: 'a'.repeat(64) };
+  const prior = { ...target, revisionId: 'old', sha256: 'b'.repeat(64) };
+  const replace = (current: HostedChapterTarget, requested: HostedChapterTarget = target) =>
+    selectHostedPublicationPoint(
+      reads(
+        new Map([['chapter', chapter('chapter', null, target)]]),
+        new Map([['chapter', chapter('chapter', null, current)]]),
+        { draft: 0, publication: 0 },
+      ),
+      {
+        kind: 'replacePublishedChapter',
+        input: {
+          expectedRevisionId: 'draft',
+          expectedPublicationId: 'release',
+          occurrenceId: 'chapter',
+          target: requested,
+        },
+      },
+    );
+  expect((await replace(prior)).changedPlacements).toEqual([chapter('chapter', null, target)]);
+  for (const other of [
+    { ...target, catalogueId: 'other' },
+    { ...target, documentId: 'other' },
+    { threadId: 'book', postId: 'chapter', revisionId: target.revisionId, sha256: target.sha256 },
+  ]) {
+    await expect(replace(other)).rejects.toBeInstanceOf(RevisionPreconditionError);
+    await expect(replace(prior, other)).rejects.toBeInstanceOf(RevisionPreconditionError);
+  }
+  await expect(replace(prior, { ...target, sha256: prior.sha256 })).rejects.toBeInstanceOf(RevisionPreconditionError);
 });
 
 test('point eligibility accepts exact private Book consent and rechecks revocation at commit', async () => {

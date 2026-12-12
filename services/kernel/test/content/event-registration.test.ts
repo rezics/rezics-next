@@ -30,6 +30,8 @@ const threadIndex = {
   activityAt: '2026-10-27T00:00:00.000Z',
 };
 const media = { mediaId, containerId };
+const manuscript = { catalogueId: containerId, documentId: itemId };
+const manuscriptDecision = { targetKind: 'manuscript' as const, targetId: itemId, securityRevision: '2' };
 const fixtures = {
   'com.rezics.content.conversation-activity.projected.v1': {
     postIds: [itemId],
@@ -114,6 +116,10 @@ const fixtures = {
     subject: itemId,
     authorId: actorId,
   },
+  'com.rezics.content.manuscript.restricted.v1': manuscriptDecision,
+  'com.rezics.content.manuscript.restored.v1': manuscriptDecision,
+  'com.rezics.content.manuscript.erasure-requested.v1': manuscript,
+  'com.rezics.content.manuscript.erased.v1': manuscript,
   'com.rezics.content.media.reserved.v1': { ...media, actorId },
   'com.rezics.content.media.uploaded.v1': { ...media, actorId },
   'com.rezics.content.media.available.v1': media,
@@ -123,8 +129,8 @@ const fixtures = {
   'com.rezics.content.media.collected.v1': media,
   'com.rezics.content.media.import-requested.v1': { mediaId },
   'com.rezics.content.media.taken-down.v1': { mediaId, securityRevision: '9223372036854775807' },
-  'com.rezics.content.moderation.appeal-created.v1': { appealId: itemId },
-  'com.rezics.content.moderation.appeal-resolved.v1': { appealId: itemId },
+  'com.rezics.content.moderation.appeal-created.v1': { appealId: itemId, partyRoute: 0 },
+  'com.rezics.content.moderation.appeal-resolved.v1': { appealId: itemId, partyRoute: 0 },
   'com.rezics.content.moderation.takedown.v1': {
     targetKind: 'post',
     targetId: itemId,

@@ -4,17 +4,14 @@ import { boundedReadWindow } from '../database/pool.ts';
 import { AuthenticationError } from '../access/contract/authentication.ts';
 import { routeOf } from '../route/route.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
-import {
-  ContentNotFoundError,
-  readPostMetadata,
-  snapshot,
-  type NativePostMetadata,
-  type RetainContentRead,
-} from './reads.ts';
+import { ContentNotFoundError, snapshot } from './reads.ts';
+import { prepareManuscriptOpening } from './manuscript-disclosure.ts';
+import { validateHostedTarget } from './hosted-target.ts';
 import { RevisionPreconditionError } from './commands.ts';
 import {
   discloseHostedTargetMetadata,
   hostedTargetKey,
+  prepareHostedPostOpening,
   prepareHostedTarget,
   prepareHostedTargetMetadata,
 } from './hosted-chapters-disclosure.ts';
@@ -75,11 +72,10 @@ export async function selectHostedCatalogue(
   const initial = await snapshot(deps, catalogueId, context, (client) => hostedCatalogue(client, catalogueId));
   if (!initial.value) throw new ContentNotFoundError();
   const catalogue = initial.value;
-  const observation: { current?: Parameters<RetainContentRead<NativePostMetadata>>[0] } = {};
-  const disclosed = await readPostMetadata(deps, catalogue.thread_id, catalogueId, context, undefined, (current) => {
-    observation.current = current;
-  });
-  if (!disclosed.value || !observation.current) throw new ContentNotFoundError();
+  const post =
+    catalogue.thread_id === null
+      ? null
+      : await prepareHostedPostOpening(deps, catalogueId, catalogue.thread_id, context);
   const revisionId =
     selection.revisionId ?? (selection.kind === 'structure' ? catalogue.head_revision_id : catalogue.publication_id);
   if (!revisionId) throw new ContentNotFoundError();
@@ -94,8 +90,11 @@ export async function selectHostedCatalogue(
   });
   if (!selected.value || selected.anchor.epoch !== initial.anchor.epoch) throw new ContentNotFoundError();
   if (selection.kind !== undefined && selected.value.kind !== selection.kind) throw new ContentNotFoundError();
+  const privateRead = requireRevise || selected.value.kind === 'structure';
+  const opening = post ?? (await prepareManuscriptOpening(deps, catalogueId, context, privateRead));
+  if (opening.anchor.epoch !== initial.anchor.epoch) throw new ContentNotFoundError();
   const revise =
-    requireRevise || selected.value.kind === 'structure'
+    post && privateRead
       ? await accessCheck(
           deps.access,
           context.actor,
@@ -104,16 +103,15 @@ export async function selectHostedCatalogue(
           { pool: deps.pool, deadline: context.deadline },
         )
       : null;
-  const current = observation.current;
   const finish = async (verify?: (client: AccessClient) => Promise<void>) => {
-    const result = await current(async (client) => {
+    const result = await opening.current(async (client) => {
       if (revise && !(await revise(client))) throw new ContentNotFoundError();
       const row = await hostedCatalogue(client, catalogueId);
       if (!row || row.thread_id !== catalogue.thread_id) throw new ContentNotFoundError();
       await verify?.(client);
     });
     if (!result.value || result.anchor.epoch !== initial.anchor.epoch) throw new ContentNotFoundError();
-    return { anchor: result.anchor, post: result.value };
+    return { anchor: result.anchor, opening: result.value };
   };
   // A private structure cannot expose placement existence before edit authority is checked.
   await finish();
@@ -189,11 +187,11 @@ export async function readHostedCatalogue(
   const title =
     selection.includeTitle === '1' &&
     selected.view.kind === 'publication' &&
-    final.post.visibility === 'published' &&
-    final.post.documentKind === 'opening'
-      ? final.post.title
+    final.opening.visibility === 'published' &&
+    (!('documentKind' in final.opening) || final.opening.documentKind === 'opening')
+      ? final.opening.title
       : null;
-  const currentReleaseAt = title !== null && final.post.authorId === releaseAuthor ? releasedAt : undefined;
+  const currentReleaseAt = title !== null && final.opening.authorId === releaseAuthor ? releasedAt : undefined;
   return {
     value: { ...selected.view, ...(title === null ? {} : { title }) },
     anchors: [final.anchor],
@@ -326,6 +324,7 @@ export async function resolveHostedOccurrence(
         anchors,
       };
     }
+    validateHostedTarget(body.target, catalogueId);
     placement = body;
   }
   let occurrence = available(placement);
@@ -341,7 +340,7 @@ export async function resolveHostedOccurrence(
           }
         : null;
     const target = membership
-      ? await readHostedBookTarget(deps, placement.target, membership, context)
+      ? await readHostedBookTarget(deps, placement.target, membership, context, placement.selectedLanguage)
       : await (async () => {
           const guard = await prepareHostedTarget(deps, placement.target, context);
           return (await guard?.final()) ?? null;
@@ -405,6 +404,7 @@ export async function resolveHostedOccurrenceMetadata(
       anchors.push((await selected.finish()).anchor);
       return { value: { ...selected.view, occurrence: unavailable(placement) }, anchors };
     }
+    validateHostedTarget(body.target, catalogueId);
     placement = body;
   }
   let occurrence = available(placement);
@@ -421,6 +421,7 @@ export async function resolveHostedOccurrenceMetadata(
               sourceRevisionId: placement.target.revisionId,
             },
             context,
+            placement.selectedLanguage,
           )
         : await discloseHostedTargetMetadata(deps, placement.target, context);
     if (!disclosed) occurrence = unavailable(placement);
@@ -556,7 +557,9 @@ async function page(
 
 const HOSTED_PAGE_DISCLOSURE_CONCURRENCY = 4;
 
-type HostedChapterPlacement = Extract<OrderedHostedPlacement, { kind: 'chapter' }>;
+type HostedChapterPlacement = Extract<OrderedHostedPlacement, { kind: 'chapter' }> & {
+  selectedLanguage?: string | null;
+};
 type HostedPageTargetGuard = Readonly<{
   final(): Promise<Readonly<{ anchor: AnchoredPosition }> | null>;
 }>;
@@ -636,14 +639,18 @@ async function disclosePage(
   initial: AnchoredPosition[],
   languageQuery: HostedBodyLanguageQuery,
 ) {
-  const choices = await boundedReadWindow(placements, HOSTED_PAGE_DISCLOSURE_CONCURRENCY, async (placement) =>
-    placement.kind === 'chapter'
-      ? ((await selectHostedChapterBody(deps, view, placement, languageQuery, context)) ?? placement)
-      : placement,
-  );
+  const choices = await boundedReadWindow(placements, HOSTED_PAGE_DISCLOSURE_CONCURRENCY, async (placement) => {
+    if (placement.kind !== 'chapter') return placement;
+    const selected = (await selectHostedChapterBody(deps, view, placement, languageQuery, context)) ?? placement;
+    validateHostedTarget(selected.target, catalogueId);
+    return selected;
+  });
   const targetAnchors = await discloseHostedPageTargets(
     choices,
-    (target) => prepareHostedTargetMetadata(deps, target, context),
+    async (target) => {
+      if ('documentId' in target && view.kind === 'publication') return null;
+      return prepareHostedTargetMetadata(deps, target, context);
+    },
     view.kind === 'publication'
       ? (placement) =>
           prepareHostedBookTargetMetadata(
@@ -656,6 +663,7 @@ async function disclosePage(
               sourceRevisionId: placement.target.revisionId,
             },
             context,
+            placement.selectedLanguage,
           )
       : undefined,
   );

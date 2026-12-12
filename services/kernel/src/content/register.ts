@@ -2,6 +2,7 @@ import { tryContentApplication } from './adapters/bind.ts';
 import { contentDeclaredEvents } from './declared-catalogue.ts';
 import { registerModerationDirectoryWork } from './moderation-directory-work.ts';
 import { createAccess } from './access-port.ts';
+import { MANUSCRIPT_ACTIONS } from './actions.ts';
 import resourceRoles from '../access/resource-roles.json';
 import { readMembershipRouteKey } from '../access/membership-work-config.ts';
 import {
@@ -12,7 +13,7 @@ import {
 } from '../access/auth-consent.ts';
 import type { KernelClock } from '../clock.ts';
 import type { Pool } from 'pg';
-import type { AccessRealmRoleReader } from '../request/access.ts';
+import type { AccessRealmRoleReader, ActionMetadata } from '../request/access.ts';
 import { createRealmMembership } from '../community/membership.ts';
 import { systemCommunityAmbient, type CommunityAmbient } from '../community/index.ts';
 import { contentEffects, contentNoticeEffects } from './relays.ts';
@@ -66,11 +67,12 @@ export function createContentWorkAccess(
   });
   const publicReads = new Set(['subject:read', 'board:read', 'thread:read', 'post:read', 'realm:read']);
   access = createAccess({
-    actions: new Map(
-      Object.values(resourceRoles.roles)
+    actions: new Map<string, ActionMetadata>([
+      ...Object.values(resourceRoles.roles)
         .flat()
-        .map((action) => [action, { anonymous: publicReads.has(action) }]),
-    ),
+        .map((action) => [action, { anonymous: publicReads.has(action) }] as const),
+      ...MANUSCRIPT_ACTIONS,
+    ]),
     clock,
     ...(pool ? { realmRoleReader } : {}),
   });

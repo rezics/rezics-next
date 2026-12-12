@@ -1,6 +1,6 @@
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import * as v from 'valibot';
-import type { ExactDocument, StudioResult } from './contract';
+import { sameBookSource, type BookDocument, type StudioResult } from './contract';
 
 // Runtime response validation for the generated hosted-catalogue client routes.
 export const hostedId = v.pipe(
@@ -14,12 +14,61 @@ const title = v.pipe(
   v.maxLength(512),
   v.check((value) => [...value].length <= 256),
 );
-const target = v.strictObject({
-  threadId: hostedId,
-  postId: hostedId,
+const exactRevision = {
   revisionId: hostedId,
   sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
-});
+};
+export const hostedPostTarget = v.strictObject({ threadId: hostedId, postId: hostedId, ...exactRevision });
+export const hostedDocumentTarget = v.strictObject({ catalogueId: hostedId, documentId: hostedId, ...exactRevision });
+export type HostedPostTarget = v.InferOutput<typeof hostedPostTarget>;
+export type HostedDocumentTarget = v.InferOutput<typeof hostedDocumentTarget>;
+export type HostedTarget = HostedPostTarget | HostedDocumentTarget;
+
+export function hostedTargetId(target: HostedTarget): string {
+  return 'documentId' in target ? target.documentId : target.postId;
+}
+
+export function sameHostedSource(left: HostedTarget, right: HostedTarget): boolean {
+  return (
+    sameBookSource(left, right) && ('documentId' in left || ('threadId' in right && left.threadId === right.threadId))
+  );
+}
+
+export function sameHostedTarget(left: HostedTarget, right: HostedTarget): boolean {
+  return sameHostedSource(left, right) && left.revisionId === right.revisionId && left.sha256 === right.sha256;
+}
+
+export function hostedBookDocument(target: HostedTarget): BookDocument {
+  return 'documentId' in target
+    ? {
+        catalogueId: target.catalogueId,
+        documentId: target.documentId,
+        revisionId: target.revisionId,
+        sha256: target.sha256,
+      }
+    : { postId: target.postId, revisionId: target.revisionId, sha256: target.sha256 };
+}
+
+/** Route bytes are part of each native identity. Reused Posts may come from a different home. */
+const routeBytes = (id: string) => id.slice(24, 28);
+
+export function hostedRoute(id: string): string {
+  return routeBytes(v.parse(hostedId, id));
+}
+
+export const hostedTarget = v.pipe(
+  v.union([hostedPostTarget, hostedDocumentTarget]),
+  v.check((target) => {
+    const home = routeBytes('documentId' in target ? target.catalogueId : target.threadId);
+    return routeBytes(hostedTargetId(target)) === home && routeBytes(target.revisionId) === home;
+  }),
+);
+
+/** An opening is a valid manuscript document, but can never occupy a chapter slot. */
+export function hostedChapterFor(catalogueId: string, target: HostedTarget): boolean {
+  return 'postId' in target || (target.catalogueId === catalogueId && target.documentId !== catalogueId);
+}
+
 const address = {
   occurrenceId: hostedId,
   parentId: nullableId,
@@ -27,10 +76,13 @@ const address = {
 };
 export const hostedPlacement = v.variant('kind', [
   v.strictObject({ ...address, title, kind: v.literal('part') }),
-  v.strictObject({ ...address, title, kind: v.literal('chapter'), target }),
+  v.strictObject({ ...address, title, kind: v.literal('chapter'), target: hostedTarget }),
 ]);
 const placements = v.pipe(v.array(hostedPlacement), v.maxLength(512));
-export const hostedCreate = v.strictObject({ postId: hostedId, threadId: hostedId, placements });
+export const hostedCreate = v.pipe(
+  v.strictObject({ postId: hostedId, threadId: hostedId, placements }),
+  v.check(({ placements }) => placements.every((entry) => entry.kind === 'part' || 'postId' in entry.target)),
+);
 export const hostedBindLanguage = v.strictObject({
   expectedRevisionId: hostedId,
   language: v.pipe(
@@ -38,7 +90,7 @@ export const hostedBindLanguage = v.strictObject({
     v.check((value) => canonicalLanguageKey(value) === value),
   ),
   title,
-  target: v.nullable(target),
+  target: v.nullable(hostedTarget),
   makeDefault: v.optional(v.boolean()),
 });
 export type HostedBindLanguage = v.InferOutput<typeof hostedBindLanguage>;
@@ -53,7 +105,12 @@ export const hostedPublish = v.strictObject({
   ),
 });
 export const hostedCommand = v.strictObject({ catalogueId: hostedId, revisionId: hostedId });
-export const hostedRootAppend = v.strictObject({ expectedRevisionId: hostedId, occurrenceId: hostedId, title, target });
+export const hostedRootAppend = v.strictObject({
+  expectedRevisionId: hostedId,
+  occurrenceId: hostedId,
+  title,
+  target: hostedTarget,
+});
 export type HostedRootAppend = v.InferOutput<typeof hostedRootAppend>;
 export type HostedCommandReceipt = v.InferOutput<typeof hostedCommand>;
 const revision = {
@@ -64,84 +121,55 @@ const revision = {
 };
 export const hostedRevision = v.strictObject(revision);
 /** Shared body-free occurrence wire for children and the private author preorder stream. */
-export const hostedPage = v.strictObject({
-  ...revision,
-  items: v.pipe(
-    v.array(
-      v.union([
-        v.strictObject({ ...address, kind: v.picklist(['part', 'chapter']), availability: v.literal('unavailable') }),
-        v.strictObject({
-          ...address,
-          kind: v.literal('part'),
-          availability: v.literal('available'),
-          title,
-          target: v.null(),
-        }),
-        v.strictObject({
-          ...address,
-          kind: v.literal('chapter'),
-          availability: v.literal('available'),
-          title,
-          target,
-          selectedLanguage: v.exactOptional(
-            v.nullable(
-              v.pipe(
-                v.string(),
-                v.check((value) => canonicalLanguageKey(value) === value),
+function outlinePage(maxPosition: number) {
+  const slot = { ...address, position: v.pipe(v.number(), v.safeInteger(), v.minValue(0), v.maxValue(maxPosition)) };
+  return v.pipe(
+    v.strictObject({
+      ...revision,
+      items: v.pipe(
+        v.array(
+          v.union([
+            v.strictObject({ ...slot, kind: v.picklist(['part', 'chapter']), availability: v.literal('unavailable') }),
+            v.strictObject({
+              ...slot,
+              kind: v.literal('part'),
+              availability: v.literal('available'),
+              title,
+              target: v.null(),
+            }),
+            v.strictObject({
+              ...slot,
+              kind: v.literal('chapter'),
+              availability: v.literal('available'),
+              title,
+              target: hostedTarget,
+              selectedLanguage: v.exactOptional(
+                v.nullable(
+                  v.pipe(
+                    v.string(),
+                    v.check((value) => canonicalLanguageKey(value) === value),
+                  ),
+                ),
               ),
-            ),
-          ),
-        }),
-      ]),
+            }),
+          ]),
+        ),
+        v.maxLength(20),
+      ),
+      nextCursor: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
+    }),
+    v.check(({ catalogueId, items }) =>
+      items.every(
+        (item) =>
+          item.availability === 'unavailable' || item.kind === 'part' || hostedChapterFor(catalogueId, item.target),
+      ),
     ),
-    v.maxLength(20),
-  ),
-  nextCursor: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
-});
+  );
+}
+
+export const hostedPage = outlinePage(511);
 /** A single author page is not a complete replacement tree. Native sibling addresses are safe integers. */
-const windowAddress = {
-  occurrenceId: hostedId,
-  parentId: nullableId,
-  position: v.pipe(v.number(), v.safeInteger(), v.minValue(0)),
-};
-export const hostedOutlineWindowPage = v.strictObject({
-  ...revision,
-  items: v.pipe(
-    v.array(
-      v.union([
-        v.strictObject({
-          ...windowAddress,
-          kind: v.picklist(['part', 'chapter']),
-          availability: v.literal('unavailable'),
-        }),
-        v.strictObject({
-          ...windowAddress,
-          kind: v.literal('part'),
-          availability: v.literal('available'),
-          title,
-          target: v.null(),
-        }),
-        v.strictObject({
-          ...windowAddress,
-          kind: v.literal('chapter'),
-          availability: v.literal('available'),
-          title,
-          target,
-          selectedLanguage: v.exactOptional(
-            v.nullable(
-              v.pipe(
-                v.string(),
-                v.check((value) => canonicalLanguageKey(value) === value),
-              ),
-            ),
-          ),
-        }),
-      ]),
-    ),
-    v.maxLength(20),
-  ),
-  nextCursor: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
-});
+export const hostedOutlineWindowPage = outlinePage(Number.MAX_SAFE_INTEGER);
 export const hostedOutlineWindowRequest = v.pipe(
   v.strictObject({
     revision: hostedRevision,
@@ -188,20 +216,41 @@ export const hostedSelection = v.strictObject({
   revisionId: v.optional(hostedId),
 });
 export const hostedKey = v.pipe(v.string(), v.uuid());
-const hostedOwnerBook = v.strictObject({
+const ownerMetadata = {
   catalogueId: hostedId,
-  threadId: hostedId,
-  // Native owner metadata is bounded in UTF-16 units, independently of outline titles.
-  title: v.optional(v.pipe(v.string(), v.maxLength(512))),
   createdAt: v.pipe(
     v.string(),
     v.check((value) => Number.isFinite(Date.parse(value))),
   ),
-  postRevisionId: hostedId,
-  postVisibility: v.picklist(['draft', 'protected', 'published']),
   headRevisionId: hostedId,
   publicationId: nullableId,
-});
+};
+const hostedOwnerBook = v.union([
+  v.strictObject({
+    ...ownerMetadata,
+    threadId: hostedId,
+    // Native Post metadata is bounded in UTF-16 units, independently of outline titles.
+    title: v.optional(v.pipe(v.string(), v.maxLength(512))),
+    postRevisionId: hostedId,
+    postVisibility: v.picklist(['draft', 'protected', 'published']),
+  }),
+  v.strictObject({
+    ...ownerMetadata,
+    threadId: v.null(),
+    title,
+    documentRevisionId: hostedId,
+    visibility: v.picklist(['draft', 'published']),
+  }),
+]);
+
+export function hostedOpeningVisibility(item: HostedOwnerBook) {
+  return item.threadId === null ? item.visibility : item.postVisibility;
+}
+
+export function hostedOpeningRevisionId(item: HostedOwnerBook): string {
+  return item.threadId === null ? item.documentRevisionId : item.postRevisionId;
+}
+
 // Coverage belongs to the native census, never to the number of visible rows.
 export const hostedOwnerScope = v.variant('kind', [
   v.strictObject({
@@ -220,18 +269,31 @@ export const hostedOwnerViewer = v.strictObject({
   authnEpoch: v.pipe(v.number(), v.integer(), v.minValue(0)),
 });
 export const hostedOwnerBinding = v.strictObject({ scope: hostedOwnerScope, viewer: hostedOwnerViewer });
-export const hostedOwnerInventoryResponse = v.strictObject({
-  scope: hostedOwnerScope,
-  viewer: hostedOwnerViewer,
-  items: v.pipe(v.array(hostedOwnerBook), v.maxLength(20)),
-  nextCursor: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
-});
-export const hostedOwnerBookResponse = v.strictObject({
-  scope: hostedOwnerScope,
-  viewer: hostedOwnerViewer,
-  item: hostedOwnerBook,
-});
-export type HostedTarget = v.InferOutput<typeof target>;
+/** A manuscript lives on its author's home. An explicitly reused Post may be on another route. */
+function ownerHome(viewer: HostedOwnerViewer, item: HostedOwnerBook): boolean {
+  if (item.threadId !== null) return true;
+  const route = routeBytes(viewer.accountId);
+  return [item.catalogueId, item.documentRevisionId, item.headRevisionId, item.publicationId].every(
+    (id) => id === null || routeBytes(id) === route,
+  );
+}
+export const hostedOwnerInventoryResponse = v.pipe(
+  v.strictObject({
+    scope: hostedOwnerScope,
+    viewer: hostedOwnerViewer,
+    items: v.pipe(v.array(hostedOwnerBook), v.maxLength(20)),
+    nextCursor: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
+  }),
+  v.check(({ viewer, items }) => items.every((item) => ownerHome(viewer, item))),
+);
+export const hostedOwnerBookResponse = v.pipe(
+  v.strictObject({
+    scope: hostedOwnerScope,
+    viewer: hostedOwnerViewer,
+    item: hostedOwnerBook,
+  }),
+  v.check(({ viewer, item }) => ownerHome(viewer, item)),
+);
 export type HostedPlacement = v.InferOutput<typeof hostedPlacement>;
 export type HostedRevision = v.InferOutput<typeof hostedRevision>;
 export type HostedSelection = v.InferOutput<typeof hostedSelection>;
@@ -250,12 +312,15 @@ export type HostedOwnerBinding = v.InferOutput<typeof hostedOwnerBinding>;
 export type HostedOwnerInventory = v.InferOutput<typeof hostedOwnerInventoryResponse>;
 export type HostedOwnedBook = v.InferOutput<typeof hostedOwnerBookResponse>;
 
-export const hostedRootAppendRequest = v.strictObject({
-  catalogueId: hostedId,
-  body: hostedRootAppend,
-  idempotencyKey: hostedKey,
-  expectedViewer: hostedOwnerViewer,
-});
+export const hostedRootAppendRequest = v.pipe(
+  v.strictObject({
+    catalogueId: hostedId,
+    body: hostedRootAppend,
+    idempotencyKey: hostedKey,
+    expectedViewer: hostedOwnerViewer,
+  }),
+  v.check(({ catalogueId, body }) => hostedChapterFor(catalogueId, body.target)),
+);
 export type HostedRootAppendRequest = v.InferOutput<typeof hostedRootAppendRequest>;
 /** Receipt-only command: never drains an outline or converts a window into an editable tree. */
 export interface HostedRootAppendNative {
@@ -274,14 +339,14 @@ export const hostedDraftPointInsert = v.strictObject({
   title,
   placement: v.variant('kind', [
     v.strictObject({ kind: v.literal('part') }),
-    v.strictObject({ kind: v.literal('chapter'), target }),
+    v.strictObject({ kind: v.literal('chapter'), target: hostedTarget }),
   ]),
 });
 export const hostedDraftPointUpdate = v.strictObject({
   expectedRevisionId: hostedId,
   occurrenceId: hostedId,
   title,
-  target: v.nullable(target),
+  target: v.nullable(hostedTarget),
 });
 export const hostedDraftPointRemove = v.strictObject({ expectedRevisionId: hostedId, occurrenceId: hostedId });
 export const hostedDraftPointMove = v.strictObject({
@@ -291,12 +356,20 @@ export const hostedDraftPointMove = v.strictObject({
   beforeOccurrenceId: nullableId,
 });
 const pointEnvelope = { catalogueId: hostedId, idempotencyKey: hostedKey, expectedViewer: hostedOwnerViewer };
-export const hostedDraftPointRequest = v.variant('kind', [
-  v.strictObject({ ...pointEnvelope, kind: v.literal('insert'), body: hostedDraftPointInsert }),
-  v.strictObject({ ...pointEnvelope, kind: v.literal('remove'), body: hostedDraftPointRemove }),
-  v.strictObject({ ...pointEnvelope, kind: v.literal('update'), body: hostedDraftPointUpdate }),
-  v.strictObject({ ...pointEnvelope, kind: v.literal('move'), body: hostedDraftPointMove }),
-]);
+export const hostedDraftPointRequest = v.pipe(
+  v.variant('kind', [
+    v.strictObject({ ...pointEnvelope, kind: v.literal('insert'), body: hostedDraftPointInsert }),
+    v.strictObject({ ...pointEnvelope, kind: v.literal('remove'), body: hostedDraftPointRemove }),
+    v.strictObject({ ...pointEnvelope, kind: v.literal('update'), body: hostedDraftPointUpdate }),
+    v.strictObject({ ...pointEnvelope, kind: v.literal('move'), body: hostedDraftPointMove }),
+  ]),
+  v.check((input) => {
+    if (input.kind === 'insert' && input.body.placement.kind === 'chapter')
+      return hostedChapterFor(input.catalogueId, input.body.placement.target);
+    if (input.kind === 'update' && input.body.target) return hostedChapterFor(input.catalogueId, input.body.target);
+    return true;
+  }),
+);
 export type HostedDraftPointRequest = v.InferOutput<typeof hostedDraftPointRequest>;
 export interface HostedDraftPointNative {
   writeDraftPoint(
@@ -311,24 +384,27 @@ const publicationPoint = {
   expectedRevisionId: hostedId,
   expectedPublicationId: hostedId,
   occurrenceId: hostedId,
-  target,
+  target: hostedTarget,
 };
-export const hostedPublicationPointRequest = v.variant('kind', [
-  v.strictObject({
-    ...pointEnvelope,
-    kind: v.literal('publish'),
-    body: v.strictObject({
-      ...publicationPoint,
-      parentId: nullableId,
-      beforeOccurrenceId: nullableId,
-      selectedAncestors: v.pipe(
-        v.array(v.strictObject({ occurrenceId: hostedId, beforeOccurrenceId: nullableId })),
-        v.maxLength(15),
-      ),
+export const hostedPublicationPointRequest = v.pipe(
+  v.variant('kind', [
+    v.strictObject({
+      ...pointEnvelope,
+      kind: v.literal('publish'),
+      body: v.strictObject({
+        ...publicationPoint,
+        parentId: nullableId,
+        beforeOccurrenceId: nullableId,
+        selectedAncestors: v.pipe(
+          v.array(v.strictObject({ occurrenceId: hostedId, beforeOccurrenceId: nullableId })),
+          v.maxLength(15),
+        ),
+      }),
     }),
-  }),
-  v.strictObject({ ...pointEnvelope, kind: v.literal('replace'), body: v.strictObject(publicationPoint) }),
-]);
+    v.strictObject({ ...pointEnvelope, kind: v.literal('replace'), body: v.strictObject(publicationPoint) }),
+  ]),
+  v.check(({ catalogueId, body }) => hostedChapterFor(catalogueId, body.target)),
+);
 export type HostedPublicationPointRequest = v.InferOutput<typeof hostedPublicationPointRequest>;
 export interface HostedPublicationPointNative extends HostedOutlineWindowNative {
   readMetadata(input: HostedSelection, signal: AbortSignal): Promise<StudioResult<HostedRevision>>;
@@ -352,6 +428,7 @@ export interface HostedBookNative {
     input: HostedBindLanguage,
     key: string,
     signal: AbortSignal,
+    expectedViewer?: HostedOwnerViewer,
   ): Promise<StudioResult<HostedBook>>;
   listHistory(
     catalogueId: string,
@@ -372,17 +449,21 @@ export interface HostedBookNative {
   ): Promise<StudioResult<HostedOwnedBook>>;
   read(input: HostedSelection, signal: AbortSignal): Promise<StudioResult<HostedBook>>;
   create(input: HostedCreate, key: string, signal: AbortSignal): Promise<StudioResult<HostedBook>>;
-  revise(catalogueId: string, input: HostedRevise, key: string, signal: AbortSignal): Promise<StudioResult<HostedBook>>;
+  revise(
+    catalogueId: string,
+    input: HostedRevise,
+    key: string,
+    signal: AbortSignal,
+    expectedViewer?: HostedOwnerViewer,
+  ): Promise<StudioResult<HostedBook>>;
   publish(
     catalogueId: string,
     input: HostedPublish,
     key: string,
     signal: AbortSignal,
+    expectedViewer?: HostedOwnerViewer,
   ): Promise<StudioResult<HostedBook>>;
 }
 
-/** Resolve a saved document through the shared document owner, never infer its thread from the book. */
-export type HostedTargetResolver = (
-  document: ExactDocument,
-  signal: AbortSignal,
-) => Promise<StudioResult<HostedTarget>>;
+/** Resolve a saved version through its owning source. Only an explicit Post has a Thread. */
+export type HostedTargetResolver = (document: BookDocument, signal: AbortSignal) => Promise<StudioResult<HostedTarget>>;
