@@ -325,7 +325,7 @@ afterAll(async () => {
   await server?.stop();
 });
 
-const editor = (page: Page) => page.locator('main').getByRole('textbox', { name: /^(thread|reply) body$/i });
+const editor = (page: Page) => page.locator('main').getByRole('textbox', { name: /^(thread body|reply)$/i });
 const title = (page: Page) => page.getByRole('textbox', { name: 'Title', exact: true });
 const send = (page: Page) => page.locator('main').getByRole('button', { name: 'Send', exact: true });
 const closedText = {
