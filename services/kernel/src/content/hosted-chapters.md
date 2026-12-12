@@ -17,7 +17,7 @@ grants, Subjects or bodies. Columns and individual articles continue to use ordi
 | `hosted_catalogue.move_draft_point`                 | `POST /v1/hostedCatalogues/{id}:moveDraftPoint`                                         | `expectedRevisionId`, `occurrenceId`, nullable `parentId`/`beforeOccurrenceId`                            |
 | `hosted_catalogue.bind_chapter_language`            | `POST /v1/hostedCatalogues/{id}/occurrences/{occurrenceId}:bindLanguage`                | expected draft head, canonical language, selected title/exact target or clear, optional declared default  |
 | `hosted_catalogue.occurrence_languages`             | `GET /v1/hostedCatalogues/{id}/occurrences/{occurrenceId}/languages`                    | exact revision/kind and bounded opaque page continuation                                                  |
-| `hosted_catalogue.occurrence_body`                  | `GET /v1/hostedCatalogues/{id}/occurrences/{occurrenceId}/body`                         | exact revision/kind; new language/preferred keys or pinned language plus complete Post/revision/SHA tuple |
+| `hosted_catalogue.occurrence_body`                  | `GET /v1/hostedCatalogues/{id}/occurrences/{occurrenceId}/body`                         | exact revision/kind, language preferences or pinned language plus manuscript or Post ID, revision and SHA |
 | `hosted_catalogue.publish`                          | `POST /v1/hostedCatalogues/{id}:publish`                                                | `expectedRevisionId`, nullable `expectedPublicationId`, `occurrenceIds`                                   |
 | `hosted_catalogue.prepare_release`                  | `POST /v1/hostedCatalogues/{id}:prepareRelease`                                         | caller-generated `stageId`, `expectedRevisionId`, nullable `expectedPublicationId`, `mode`                |
 | `hosted_catalogue.prepare_release_append_batch`     | `POST /v1/hostedCatalogues/{id}/publicationPreparations/{stageId}:appendSelectionBatch` | `batchId`, `occurrenceIds` (1–1,024)                                                                      |
@@ -113,10 +113,12 @@ order, and transactional authority/container checks unchanged.
 
 Chapter body-language choice is part of the first-public Book reader. Content owns an explicit draft language
 association for a stable chapter occurrence and the immutable publication selection of its alternatives. Each
-canonical language key selects an existing exact thread/Post/revision/SHA target and its authored chapter title.
-The existing canonical default target Post and occurrence kind remain permanent. Language associations do not
-retarget that default, infer translations, create another document model or copy body bytes into hosted storage.
-Ordinary Post editing, revisions, authorship, licence and source consent retain their existing owners.
+canonical language key selects an authored chapter title and an exact revision and digest of either a manuscript
+document in this Book or a reused Post in its source thread. The opening and another Book's documents cannot
+serve as manuscript alternatives, even on the same author's account. A language declaration can name the
+default only when its full target matches the chapter. Repinning the same source preserves language associations
+and moves the declared default with the chapter. Each alternative keeps its own pin. A reused Post retains its
+authorship, licence, current access checks and any required source consent.
 
 A binding change uses the expected draft head and the existing chapter-target attachment/authority machinery.
 An explicit release selection chooses an ancestor-closed set of occurrences. Each selected chapter carries its
@@ -133,10 +135,13 @@ supply no private language label, count or target metadata.
 Language preference is separate from an exact body address. While creating a chapter destination, try the explicit
 language, then the caller's preferred exact language keys in order, then the declared default, using only actual
 readable alternatives in the selected release. Report the actual selected language and title. Do not infer a
-translation from tag prefixes, UI locale, similar text or neighboring chapters. Once an address pins the exact
-Post/revision/digest, a preference never substitutes different bytes. Changing language explicitly creates a new
-exact selection. An unavailable pinned target remains unavailable; fallback applies only when creating a new
-selection. Existing single-language destinations retain the default body.
+translation from tag prefixes, UI locale, similar text or neighboring chapters.
+
+For exact body or metadata reads, send `targetRevisionId`, `targetSha256` and exactly one of `targetDocumentId`
+for a manuscript in the route's Book or `targetPostId` for a reused Post. The selected occurrence and language
+fix the full source identity in that release. A mismatch in source kind, identity, revision or digest leaves the
+body unavailable even with a matching preference. Changing language explicitly creates a new exact selection.
+Existing single-language destinations retain the default body.
 
 Publication retains language, selected title and exact target in its own immutable namespace, fully prepared under
 the existing bounded staging/target-proof process before activation. Activation selects only a complete namespace
