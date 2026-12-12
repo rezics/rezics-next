@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { BookReadActionContext } from '../books/reader/book-read-action-context';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import type { LibraryRestoreInput, LibraryRestoreReceipt } from './entries-read';
 import type { SubjectLabelStep } from './subject-label-step';
@@ -12,7 +12,16 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import { Menu } from '@rezics/ui/menu';
-import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import {
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from 'react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { m } from '../paraglide/messages.js';
 import { SubjectLabelNotice } from './subject-labels.tsx';
@@ -93,7 +102,7 @@ type SubjectSlotProps = {
   presentation?: 'book';
 };
 
-// The state action is the page's one filled primary button; every other control here is a secondary (outline) button.
+// The reading or state action takes the primary treatment.
 const buttonClass = buttonVariants({ variant: 'outline', className: 'ui-control' });
 const primaryClass = buttonVariants({ variant: 'default', className: 'ui-control' });
 const linkClass = 'text-sm text-primary underline-offset-4 hover:underline';
@@ -326,7 +335,8 @@ function SubjectLibrarySlotView({
   labelWriteCustody: { current: SubjectLabelOperationCustody | null };
   collectionLifetime: SlotLifetime;
 }) {
-  const bookLayout = presentation === 'book';
+  const reading = useContext(BookReadActionContext);
+  const bookLayout = presentation === 'book' || reading !== null;
   const queryClient = useQueryClient();
   const action = subjectHref({ id: subject.id, label: subject.label }, locale).href;
   const currentHref = useLocation({ select: (location) => location.publicHref });
@@ -618,7 +628,7 @@ function SubjectLibrarySlotView({
     memberFlight.current = false;
     pickerFlight.current = false;
   }
-  const stateOptions = (data.stateOptions ?? []).map(({ id, label }) => [id, label.text] as const);
+  const stateOptions = data.stateOptions ?? [];
   const historyProvenance = data.provenance?.csrfToken ? data.provenance : null;
   const entryReviewOrigin = JSON.stringify([
     entryIdentity,
@@ -632,7 +642,7 @@ function SubjectLibrarySlotView({
     subject.label,
     subject.typeLabel,
     locale,
-    (data.stateOptions ?? []).map(({ id, label }) => [id, label.text, label.lang]),
+    stateOptions.map(({ id, label }) => [id, label.text, label.lang]),
   ]);
   if (removalConflictObservation.current !== null && entryObservation !== removalConflictObservation.current) {
     removalConflictObservation.current = null;
@@ -677,7 +687,7 @@ function SubjectLibrarySlotView({
     setEntryStateLabel((current) => {
       if (entryStateBasisMatches(captureEntryStateBasis(loadedEntry), entry)) return current;
       return loadedEntry
-        ? ((data.stateOptions ?? []).find(({ id }) => id === loadedEntry.state)?.label.text ?? m.library_other())
+        ? (stateOptions.find(({ id }) => id === loadedEntry.state)?.label.text ?? m.library_other())
         : m.library_other();
     });
     if (data.undo && !uncertainRestore.current)
@@ -805,7 +815,7 @@ function SubjectLibrarySlotView({
     savedEntry?.subjectId === subject.id &&
     entryStateBasisMatches(captureEntryStateBasis(savedEntry), entry) &&
     entryLifetime.current('library_entry.get')
-      ? data.stateOptions?.find(({ id }) => id === savedEntry.state)
+      ? stateOptions.find(({ id }) => id === savedEntry.state)
       : undefined;
   useLayoutEffect(() => {
     if (!savedState || focusedSave.current === savedEntry) return;
@@ -894,7 +904,7 @@ function SubjectLibrarySlotView({
         setEntryUndo(undefined);
         setEntry(restored.entry);
         setEntryStateLabel(
-          (data.stateOptions ?? []).find(({ id }) => id === restored.entry.state)?.label.text ?? m.library_other(),
+          stateOptions.find(({ id }) => id === restored.entry.state)?.label.text ?? m.library_other(),
         );
         setEntryConflict(null);
         setActionResult('saved');
@@ -903,7 +913,7 @@ function SubjectLibrarySlotView({
         if (restored.entry) {
           setEntry(restored.entry);
           setEntryStateLabel(
-            (data.stateOptions ?? []).find(({ id }) => id === restored.entry!.state)?.label.text ?? m.library_other(),
+            stateOptions.find(({ id }) => id === restored.entry!.state)?.label.text ?? m.library_other(),
           );
         }
         setActionResult(undefined);
@@ -924,7 +934,7 @@ function SubjectLibrarySlotView({
     if (response.result === 'saved' && response.entry) {
       setEntry(response.entry);
       setEntryStateLabel(
-        (data.stateOptions ?? []).find(({ id }) => id === response.entry!.state)?.label.text ?? m.library_other(),
+        stateOptions.find(({ id }) => id === response.entry!.state)?.label.text ?? m.library_other(),
       );
       setEntryConflict(null);
       setActionResult('saved');
@@ -952,7 +962,7 @@ function SubjectLibrarySlotView({
     if (response.result === 'conflict' && 'entry' in response) {
       setEntry(response.entry ?? null);
       setEntryStateLabel(
-        (data.stateOptions ?? []).find(({ id }) => id === response.entry?.state)?.label.text ?? m.library_other(),
+        stateOptions.find(({ id }) => id === response.entry?.state)?.label.text ?? m.library_other(),
       );
       setActionResult('conflict');
       return;
@@ -1007,7 +1017,7 @@ function SubjectLibrarySlotView({
       }
       if (operation.response) uncertainEntry.current = null;
       if (response.result === 'conflict' && operation.input.action !== 'clear' && operation.input.state) {
-        const choice = (data.stateOptions ?? []).find(({ id }) => id === operation.input.state);
+        const choice = stateOptions.find(({ id }) => id === operation.input.state);
         setEntryConflict({
           state: operation.input.state,
           stateLabel: choice?.label.text ?? operation.review?.stateLabel ?? m.library_other(),
@@ -1071,7 +1081,7 @@ function SubjectLibrarySlotView({
     )
       return;
     const stateLabel =
-      (data.stateOptions ?? []).find(({ id }) => id === entry.state)?.label.text ??
+      stateOptions.find(({ id }) => id === entry.state)?.label.text ??
       (entryStateLabel !== m.library_other() ? entryStateLabel : m.library_entry_removal_state_unknown());
     const review = captureEntryRemovalReview({
       subject,
@@ -1143,7 +1153,7 @@ function SubjectLibrarySlotView({
       !entryStateBasisMatches(review.basis, entry)
     )
       return;
-    const choice = (data.stateOptions ?? []).find(
+    const choice = stateOptions.find(
       ({ id, label }) =>
         id === review.state && label.text === review.stateLabel && label.lang === review.stateLabelLanguage,
     );
@@ -1751,51 +1761,58 @@ function SubjectLibrarySlotView({
     void removeLabel(review);
   }
 
-  const hasLibraryOptions =
-    data.session === 'signed-in' || data.publicCollections !== null || !!data.publicCollectionsCount;
-  const libraryOptions = (
+  const canChooseState =
+    data.session === 'signed-in' && data.entryAvailable && stateOptions.length > 0 && entryPutAdmitted;
+  const continuing = entry
+    ? stateOptions.some(({ id, role }) => id === entry.state && role === 'active')
+    : reading?.resume;
+  const readAction = reading && (
+    <a
+      data-book-action="read"
+      href={reading.href}
+      onClick={reading.onClick}
+      className={cn(
+        primaryClass,
+        'h-auto min-h-11 min-w-0 rounded-full py-2 text-center whitespace-normal wrap-anywhere focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring',
+        canChooseState ? 'flex-1 rounded-e-none' : 'w-full',
+      )}
+    >
+      {continuing ? m.book_reader_checkpoint_resume() : m.book_subject_read()}
+    </a>
+  );
+  const libraryOptions = !bookLayout && (
     <>
       {data.session === 'signed-in' ? (
         <nav
           data-library-subject-links
           aria-label={m.library_subject_more_options()}
-          className={
-            bookLayout
-              ? 'flex flex-wrap gap-x-4 gap-y-2 empty:hidden'
-              : cn(
-                  'flex min-w-0 max-w-full flex-wrap items-stretch gap-2 empty:hidden max-sm:w-full',
-                  // The end-aligned collections popup needs a full row when it wraps below these links.
-                  'max-sm:[&+[data-public-collections]]:w-full',
-                )
-          }
+          className={cn(
+            'flex min-w-0 max-w-full flex-wrap items-stretch gap-2 empty:hidden max-sm:w-full',
+            // The end-aligned collections popup needs a full row when it wraps below these links.
+            'max-sm:[&+[data-public-collections]]:w-full',
+          )}
         >
           <Exposure operation="progress_session.create">
             <Link
               to="/library/progress"
               search={{ subjectId: subject.id }}
               state={subjectProgressEntryLocationState(returnTo) as never}
-              className={bookLayout ? linkClass : personalLinkClass}
-              aria-description={bookLayout ? undefined : subject.label}
+              className={personalLinkClass}
+              aria-description={subject.label}
             >
               {m.library_subject_start_progress()}
             </Link>
           </Exposure>
           <Exposure operation="copy.list">
-            {bookLayout ? (
-              <a className={linkClass} href={`/library/copies?subjectId=${encodeURIComponent(subject.id)}`}>
-                {m.library_subject_your_copies()}
-              </a>
-            ) : (
-              <Link
-                to="/library/copies"
-                search={{ subjectId: subject.id }}
-                preload={false}
-                className={personalLinkClass}
-                aria-description={subject.label}
-              >
-                {m.library_subject_your_copies()}
-              </Link>
-            )}
+            <Link
+              to="/library/copies"
+              search={{ subjectId: subject.id }}
+              preload={false}
+              className={personalLinkClass}
+              aria-description={subject.label}
+            >
+              {m.library_subject_your_copies()}
+            </Link>
           </Exposure>
         </nav>
       ) : null}
@@ -1856,7 +1873,7 @@ function SubjectLibrarySlotView({
           />
         </noscript>
       ) : null}
-      {data.session === 'signed-in' && data.entryAvailable && stateOptions.length > 0 && entryPutAdmitted ? (
+      {canChooseState ? (
         <Exposure operation="library_entry.put">
           <form
             method="get"
@@ -1874,7 +1891,8 @@ function SubjectLibrarySlotView({
               entry={entry}
               receivedLabel={entryStateLabel}
               bookLayout={bookLayout}
-              stateOptions={data.stateOptions ?? []}
+              readAction={readAction}
+              stateOptions={stateOptions}
               canRemove={entryDeleteAdmitted && removalConflictObservation.current === null}
               originKey={entryReviewOrigin}
               lifetime={entryLifetime}
@@ -1888,7 +1906,9 @@ function SubjectLibrarySlotView({
             />
           </form>
         </Exposure>
-      ) : null}
+      ) : (
+        readAction
+      )}
 
       {savedState ? (
         <div data-slot="book-library-save-result" className="flex min-w-0 flex-wrap items-center gap-x-3">
@@ -1964,7 +1984,7 @@ function SubjectLibrarySlotView({
         <EntryStateHistory
           key={entryReviewOrigin}
           entry={entry}
-          stateOptions={data.stateOptions ?? []}
+          stateOptions={stateOptions}
           provenance={historyProvenance}
           lifetime={entryLifetime}
           canReview={entryHistoryAdmissions.review}
@@ -1973,7 +1993,7 @@ function SubjectLibrarySlotView({
             if (!entryLifetime.current('library_entry.get', 'library_entry_state_history.list')) return;
             setEntry(current);
             setEntryStateLabel(
-              (data.stateOptions ?? []).find(({ id }) => id === current.state)?.label.text ?? m.library_other(),
+              stateOptions.find(({ id }) => id === current.state)?.label.text ?? m.library_other(),
             );
             setEntryConflict(null);
           }}
@@ -2086,7 +2106,7 @@ function SubjectLibrarySlotView({
         <Exposure operation="library_entry.put">
           <a
             data-library-sign-in
-            className={primaryClass}
+            className={reading ? buttonClass : primaryClass}
             href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`}
           >
             {m.library_sign_in()}
@@ -2094,17 +2114,7 @@ function SubjectLibrarySlotView({
         </Exposure>
       ) : null}
 
-      {bookLayout
-        ? hasLibraryOptions && (
-            <details data-slot="book-library-options" className="group/library relative min-w-0 max-w-full">
-              <NativeDisclosureSummary className="ui-control inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md px-2 text-sm font-medium text-muted-foreground no-underline hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-                {m.library_subject_more_options()}
-                <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-open/library:rotate-180" />
-              </NativeDisclosureSummary>
-              <div className="mt-1 grid min-w-0 gap-3 rounded-md bg-muted/40 p-3">{libraryOptions}</div>
-            </details>
-          )
-        : libraryOptions}
+      {libraryOptions}
       {data.session === 'signed-in' && data.labels === null ? (
         <Exposure operation="library_label.assignment_list" documentAdmitted={documentLabelOperations}>
           <p role="alert" className="basis-full text-sm text-muted-foreground">

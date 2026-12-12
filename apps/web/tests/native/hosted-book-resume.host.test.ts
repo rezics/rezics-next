@@ -382,28 +382,16 @@ nativeTest(
     const page = await openBookThroughEdition(books, stack.web, book, [first, revised], timing);
     page.setDefaultTimeout(25_000);
 
+    const workAddress = new URL(page.url());
+    const actions = page.locator('[data-slot="subject-primary-actions"]');
+    const read = actions.getByRole('link', { name: 'Read', exact: true });
     let started = performance.now();
-    await page.getByRole('link', { name: 'Read hosted books', exact: true }).click();
-    await page.waitForURL(
-      (url) => url.pathname === `/en/books/${book.id}/read` && url.searchParams.get('view') === 'catalogues',
-    );
-    console.info(`hosted-book-resume: selected Edition led to the exact Work chooser for ${book.id}`);
-    const chooser = page.locator('[data-slot="hosted-book-catalogues"]');
-    const chosen = chooser.locator(`[data-book-catalogue="${fixture.catalogueId}"]`);
-    await chosen.waitFor();
-    timing('Work to available catalogues', performance.now() - started);
-    started = performance.now();
-    const beforeChoice = stack.kernelRequests().length;
-    await chosen.click();
-    const reader = page.locator('[data-slot="hosted-book-reader"]');
-    const chapter = reader
-      .locator(`[data-occurrence="${fixture.occurrenceId}"] a[href*="view=chapter"]`)
-      .filter({ hasText: chapterTitle });
+    const beforeRead = stack.kernelRequests().length;
     try {
-      await chapter.waitFor();
-      timing('catalogue to chapter link', performance.now() - started);
+      await read.waitFor();
+      timing('Work to Read link', performance.now() - started);
       started = performance.now();
-      await chapter.click();
+      await read.click();
     } catch (error) {
       const root = await fixture.member.hostedCatalogues({ id: fixture.catalogueId }).children.get({
         query: { kind: 'publication', revisionId: fixture.publicationRevisionId, limit: '20' },
@@ -411,13 +399,13 @@ nativeTest(
       const state = await page.evaluate(() => ({
         path: location.pathname,
         heading: document.querySelector('main h1')?.textContent?.trim(),
-        outline: document.querySelector('main [data-slot="book-outline"]') !== null,
+        actions: document.querySelector('main [data-slot="subject-primary-actions"]')?.textContent?.trim(),
         statuses: [...document.querySelectorAll('main [role="status"]')].map((element) => element.textContent?.trim()),
       }));
       await stack.syncKernelRequests();
       const requests = stack
         .kernelRequests()
-        .slice(beforeChoice)
+        .slice(beforeRead)
         .filter(({ fixtureRequest }) => !fixtureRequest)
         .map(({ url, responseStatus }) => ({ path: url.split('?')[0], status: responseStatus }));
       throw new Error(
@@ -432,8 +420,9 @@ nativeTest(
     timing('chapter to first readable paragraph', performance.now() - started);
     started = performance.now();
     await page.evaluate(() => history.back());
-    await chapter.waitFor();
-    timing('Back to chapter list', performance.now() - started);
+    await read.waitFor();
+    expect(new URL(page.url()).pathname).toBe(workAddress.pathname);
+    timing('Back to Book overview', performance.now() - started);
     started = performance.now();
     await page.evaluate(() => history.forward());
     await chapterHeading.waitFor();
@@ -441,6 +430,10 @@ nativeTest(
     expect(chapterAddress.pathname).toBe(`/en/books/${fixture.catalogueId}/read`);
     expect(chapterAddress.searchParams.get('subject')).toBe(book.id);
     expect(chapterAddress.searchParams.get('occurrence')).toBe(fixture.occurrenceId);
+    expect(chapterAddress.searchParams.get('release')).toBe(fixture.publicationRevisionId);
+    expect(chapterAddress.searchParams.get('view')).toBe('chapter');
+    expect(chapterAddress.searchParams.get('catalogueReturn')).toBe('1');
+    expect(new URL(chapterAddress.searchParams.get('workReturn')!, stack.web).pathname).toBe(workAddress.pathname);
     console.info('hosted-book-resume: browser Back and Forward restored the exact chapter');
 
     const target = article.getByText(targetText, { exact: true });
@@ -662,6 +655,15 @@ nativeTest(
       expect(documents, 'The reader reopens the exact chapter without reloading the application').toBe(0);
     }
 
+    await page.goBack({ waitUntil: 'domcontentloaded' });
+    const resume = actions.getByRole('link', { name: 'Continue reading', exact: true });
+    const savedChapter = new URL((await resume.getAttribute('href')) ?? '', page.url());
+    expect(new URL(page.url()).pathname).toBe(workAddress.pathname);
+    expect(savedChapter.pathname).toBe(chapterAddress.pathname);
+    for (const field of ['subject', 'release', 'occurrence', 'bodyPost', 'bodyRevision', 'bodySha256']) {
+      expect(savedChapter.searchParams.get(field)).toBe(chapterAddress.searchParams.get(field));
+    }
+    expect(savedChapter.href).not.toContain(blockId);
     await page.close();
     const phone = await journey.context.newPage();
     started = performance.now();

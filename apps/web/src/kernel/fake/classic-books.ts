@@ -17,6 +17,7 @@ import { literaryReaderType } from '../../features/catalogue/literary-reader/mod
 import type { SubjectPageData } from '../../features/pages/subject';
 import type { CommunityKind } from '../../features/pages/subject-community';
 import type { FakeRoute } from '../fake-modules';
+import { bookFollowRoutes } from './book-follows';
 import {
   classicBookDefinitions,
   classicBooks,
@@ -503,7 +504,7 @@ function freshLibraryEntries() {
     classicBooks.map(({ id }) => [
       id,
       {
-        state: recordedBookState(1)!,
+        state: recordedBookState('active')!,
         revision: 1,
         incarnationId: classicFixtureId(id, 970),
       },
@@ -513,6 +514,7 @@ function freshLibraryEntries() {
 function classicBookVisit() {
   return {
     libraryEntries: freshLibraryEntries(),
+    follows: new Set<string>(),
     votes: new Map<string, { units: number; revision: number }>(),
     watches: new Set<string>(),
     favorites: new Map<string, string>(),
@@ -606,6 +608,7 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
 };
 
 export const routes: FakeRoute[] = [
+  ...bookFollowRoutes(isClassicBookSubject, () => selectedVisit.follows),
   ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({
     method,
     path: /^\/v1\/subjects\/([^/]+)\/ratings\/([^/]+)\/vote$/,

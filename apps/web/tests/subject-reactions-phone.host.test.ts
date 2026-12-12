@@ -6,7 +6,8 @@ import {
   createSubjectReactionPages,
   createThreadReactionPages,
   post,
-  subjectPath,
+  bookId,
+  bookPath,
   threadPath,
   thread,
 } from './support/reaction-pages';
@@ -38,13 +39,12 @@ type VisitLocale = 'en' | 'zh-Hans';
 
 function readingActions(page: Page, locale: VisitLocale) {
   const rail = page.locator('[data-slot="subject-primary-actions"]');
-  const summary = rail.locator('summary').filter({ hasText: m.subject_book_reading_actions({}, { locale }) });
   const menu = page.locator('[data-slot="book-more-actions"]').getByRole('button', {
     name: m.report_more({}, { locale }),
     exact: true,
   });
   const reactions = rail.locator('[data-slot="reactions"]');
-  return { rail, summary, menu, reactions };
+  return { rail, menu, reactions };
 }
 
 async function inside(container: Locator, target: Locator) {
@@ -63,46 +63,38 @@ async function insideViewport(page: Page, locator: Locator) {
   expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
 }
 
-async function checkCounts(reactions: Locator, locale: VisitLocale, populated: boolean, signedIn: boolean) {
-  const names = [
-    m.reaction_like({}, { locale }),
-    m.reaction_love({}, { locale }),
-    m.reaction_laugh({}, { locale }),
-    m.reaction_insightful({}, { locale }),
-    m.reaction_sad({}, { locale }),
-  ];
-  expect(await reactions.locator('a, button').count()).toBe(0);
-  expect(await reactions.getByRole('img').count()).toBe(populated ? names.length : 0);
-  if (!populated) return;
-  for (const [index, name] of names.entries()) {
-    const chip = reactions.getByRole('img', { name: `${name} ${9 - index}`, exact: true });
-    await inside(reactions, chip);
-    expect(await chip.getAttribute('data-pressed')).toBe(String(signedIn && index === names.length - 1));
-  }
-}
-
 test(
-  'historical Subject reaction counts and their overflow menu stay inside the phone viewport in both locales and session states',
+  'book actions stay in the phone toolbar in both locales and the footprint destination is member-only',
   async () => {
     for (const locale of ['en', 'zh-Hans'] as const) {
       for (const signedIn of [true, false]) {
-        for (const counts of [{}, kinds]) {
-          reset(counts, counts === kinds ? 'sad' : null);
-          const { page } = await open(`/${locale}${subjectPath.slice(3)}`, { width: 390, signedIn });
-          try {
-            const { rail, summary, menu, reactions } = readingActions(page, locale);
-            await insideViewport(page, menu);
-            await insideViewport(page, summary);
-            expect(await reactions.isVisible()).toBe(false);
-            await summary.click();
-            await insideViewport(page, rail);
-            await inside(page.locator('[data-book-lead]'), menu);
-            await inside(rail, reactions);
-            await checkCounts(reactions, locale, counts === kinds, signedIn);
-            expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-          } finally {
-            await page.context().close();
-          }
+        reset(kinds, 'sad');
+        const { page } = await open(`/${locale}${bookPath.slice(3)}`, { width: 390, signedIn });
+        try {
+          const { rail, menu, reactions } = readingActions(page, locale);
+          await insideViewport(page, menu);
+          await insideViewport(page, rail);
+          await inside(page.locator('[data-book-lead]'), menu);
+          expect(await reactions.count()).toBe(0);
+          expect(await rail.locator('[data-slot="subject-header-actions"]').count()).toBe(0);
+          await menu.click();
+          const sheet = page.getByRole('dialog', { name: m.report_more({}, { locale }) });
+          await sheet.waitFor();
+          await insideViewport(
+            page,
+            sheet.getByRole('button', { name: m.book_share_open({}, { locale }), exact: true }),
+          );
+          const footprint = sheet.getByRole('link', { name: m.footprint_add({}, { locale }), exact: true });
+          if (signedIn) {
+            await insideViewport(page, footprint);
+            const href = new URL((await footprint.getAttribute('href')) ?? '', page.url());
+            expect(href.pathname).toBe(`/${locale}/my/footprints`);
+            expect(href.searchParams.get('targetId')).toBe(bookId);
+            expect(href.searchParams.get('add')).toBe('true');
+          } else expect(await footprint.count()).toBe(0);
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+        } finally {
+          await page.context().close();
         }
       }
     }
@@ -111,23 +103,22 @@ test(
 );
 
 test(
-  'desktop reading actions and historical counts stay in the column below the book cover',
+  'desktop book actions stay beside the title and outside the cover column',
   async () => {
     reset(kinds, 'sad');
-    const { page } = await open(subjectPath, { width: 1280 });
+    const { page } = await open(bookPath, { width: 1280 });
     try {
-      const { rail, summary, menu, reactions } = readingActions(page, 'en');
+      const { rail, menu, reactions } = readingActions(page, 'en');
       const column = page.locator('[data-slot="book-cover-rail"]');
       const cover = await column.locator('[data-slot="book-lead-cover"]').boundingBox();
-      await summary.click();
       expect((await rail.boundingBox())!.y).toBeGreaterThanOrEqual(cover!.y + cover!.height - 1);
       await inside(page.locator('[data-book-lead]'), menu);
       const title = await page.locator('[data-book-lead] h1').boundingBox();
       const overflow = await menu.boundingBox();
       expect(overflow!.x).toBeGreaterThanOrEqual(title!.x + title!.width - 1);
       expect(Math.abs(overflow!.y - title!.y)).toBeLessThan(8);
-      await inside(column, reactions);
-      await checkCounts(reactions, 'en', true, true);
+      expect(await reactions.count()).toBe(0);
+      expect(await column.locator('[data-slot="book-more-actions"]').count()).toBe(0);
     } finally {
       await page.context().close();
     }
@@ -139,14 +130,9 @@ test(
   'the phone overflow menu stays reachable by keyboard and inside the viewport',
   async () => {
     reset(kinds, 'sad');
-    const { page } = await open(subjectPath, { width: 390 });
+    const { page } = await open(bookPath, { width: 390 });
     try {
-      const { summary, menu, reactions } = readingActions(page, 'en');
-      await summary.press('Enter');
-      await reactions.waitFor({ state: 'visible' });
-      await summary.press('Escape');
-      await reactions.waitFor({ state: 'hidden' });
-      expect(await summary.evaluate((node) => node === document.activeElement)).toBe(true);
+      const { menu } = readingActions(page, 'en');
       await menu.focus();
       await page.keyboard.press('Enter');
       const overflow = page.getByRole('dialog', { name: m.report_more({}, { locale: 'en' }) });
@@ -158,8 +144,12 @@ test(
       for (let index = 0; index < (await menuItems.count()); index += 1)
         await insideViewport(page, menuItems.nth(index));
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-      await page.keyboard.press('Escape');
+      await overflow.getByRole('button', { name: m.book_share_open(), exact: true }).press('Enter');
       await overflow.waitFor({ state: 'hidden' });
+      const share = page.getByRole('dialog', { name: m.book_share_title(), exact: true });
+      await share.getByRole('button', { name: m.book_share_copy(), exact: true }).waitFor();
+      await page.keyboard.press('Escape');
+      await share.waitFor({ state: 'hidden' });
       const menuHandle = await menu.elementHandle();
       await page.waitForFunction((element) => document.activeElement === element, menuHandle);
     } finally {

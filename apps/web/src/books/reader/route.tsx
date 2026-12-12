@@ -558,7 +558,7 @@ export function HostedBookVisitView({
       </section>
     );
   }
-  const catalogueReturnHref = catalogueReturn
+  const catalogueReturnHref = catalogueReturn && !workReturn
     ? hostedBookSubjectHref(catalogueReturn.subjectId, locale, catalogueReturn.cursor ?? undefined, workReturn)
     : null;
   const catalogueReturnLink = catalogueReturnHref ? (

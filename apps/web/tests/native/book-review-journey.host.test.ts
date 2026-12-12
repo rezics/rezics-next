@@ -394,11 +394,10 @@ nativeTest(
         overview.searchParams.set('realm', realm.realmId);
         await openBook(reviewer, overview, book.label);
         const reviewsPath = subjectHref(book.id, book.label, 'en', 'reviews');
-        await reviewer.locator('[data-slot="view-tabs"] a[data-view="reviews"]').click();
-        await reviewer.waitForURL(
-          (url) => url.pathname === reviewsPath && url.searchParams.get('realm') === realm.realmId,
-        );
-        await hydrated(reviewer);
+        const beforeTab = reviewer.url();
+        await reviewer.locator('[role="tab"][data-view="reviews"]').click();
+        await reviewer.locator('[role="tabpanel"] [data-slot="review-list"]').waitFor();
+        expect(reviewer.url()).toBe(beforeTab);
         const search = reviewer.getByRole('searchbox', { name: 'Search review text', exact: true });
         await search.fill(query);
         evidence.stage = `open the browser's exact filtered Book Reviews row at ${viewport.width}px`;

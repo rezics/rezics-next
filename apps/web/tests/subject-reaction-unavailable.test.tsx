@@ -242,9 +242,11 @@ function zoneOutcome(id: string) {
   };
   common.subject = id;
   const body = common.reads.r0!.body as {
-    subject: { id: string; statements: Record<string, Array<Record<string, unknown>>> };
+    subject: { id: string; type: string; statements: Record<string, Array<Record<string, unknown>>> };
   };
   body.subject.id = id;
+  // Use a non-book library profile whose header still presents historical reaction counts.
+  body.subject.type = 'schema:Recipe';
   const genre = body.subject.statements['schema:genre']?.[0];
   if (genre) {
     genre.property = { id: 'schema:genre', data_type: 'string' };
@@ -537,7 +539,7 @@ test('failed own-reaction reads stay unavailable while the actual Zone personal 
     id: subjectId,
     locale: 'en',
     overview: true,
-    subjectType: 'schema:Book',
+    subjectType: 'schema:Recipe',
   });
   expect(firstPersonal.reader).toEqual({ spoilerLevel: 2, suitability: 'show' });
   expect(firstPersonal.library?.provenance).toMatchObject({ viewer: 'reader-one', subjectId });
