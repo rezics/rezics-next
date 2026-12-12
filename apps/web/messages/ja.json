@@ -12285,6 +12285,8 @@
   "rwmutevisit_read_only": "ミュート中のディスカッションを確認できますが、このセッションではミュートを解除できません。",
   "rwmutevisit_unmuted": "このディスカッションはミュートされていません。通知設定が適用されます。",
   "rwmutevisit_updating": "ミュート設定を更新中…",
+  "rwmyrecovery_back": "百科事典に戻る",
+  "rwmyrecovery_scope": "取り下げた提案の項目と復元期限を確認できます。復元後に、現在公開されている値を確認してください。",
   "rwnoticeseen_accepted": "指定した範囲の通知を既読にするリクエストが受け付けられました。",
   "rwnoticeseen_find": "該当する通知へ移動",
   "rwnoticeseen_range": "最初に指定した通知までを既読にする",

@@ -24,7 +24,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { ArrowLeft, CircleUserRound } from 'lucide-react';
+import { ArrowLeft, ChevronRightIcon, CircleUserRound } from 'lucide-react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -55,7 +55,6 @@ import { observeVerificationRead, verificationQueryKey } from './verification-re
 import { AccountSafetyCard, AccountSafetySection } from './account-safety';
 import { PaymentMethodsLink } from '../checkout/payment-methods/settings-link';
 import { ContributionProgressSettings } from '../features/engagement/progression-settings';
-import { ProposalRecoverySettings } from '../features/catalogue/proposal-recovery-view';
 import {
   SectionsNavigation,
   SettingsReviewLinks,
@@ -603,7 +602,19 @@ function SettingsSections({
                 <ContributionProgressSettings accountId={page.accountId} csrfToken={csrfToken} />
               </>
             )}
-            <ProposalRecoverySettings accountId={page.accountId} csrfToken={csrfToken} locale={getLocale()} />
+            {selected === 'account' && owner.isCurrent() && (
+              <Link
+                to="/my/withdrawn-proposals"
+                preload={false}
+                onClick={(event) => {
+                  if (!owner.isCurrent()) event.preventDefault();
+                }}
+                className="inline-flex min-h-11 w-fit max-w-full items-center gap-2 rounded-md text-sm font-medium wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                {m.proposal_recovery_find()}
+                <ChevronRightIcon aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+              </Link>
+            )}
           </AccountSafetySection>
         )}
       </section>

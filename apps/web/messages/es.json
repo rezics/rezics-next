@@ -12285,6 +12285,8 @@
   "rwmutevisit_read_only": "Puedes ver las conversaciones silenciadas, pero no puedes quitarles el silencio en esta sesión.",
   "rwmutevisit_unmuted": "Esta conversación no está silenciada. Se aplican tus ajustes de notificaciones.",
   "rwmutevisit_updating": "Actualizando el estado de silencio…",
+  "rwmyrecovery_back": "Volver a la enciclopedia",
+  "rwmyrecovery_scope": "Consulta el campo y el plazo de recuperación de cada propuesta que retiraste. Después de recuperarla, comprueba qué valor está publicado.",
   "rwnoticeseen_accepted": "Se aceptó la solicitud original de marcar las notificaciones como leídas.",
   "rwnoticeseen_find": "Ir a la notificación afectada",
   "rwnoticeseen_range": "Marcar como leídas hasta la notificación original",
