@@ -1,4 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
+import { createContext, useContext } from 'react';
 import { isAtlasSource, type AtlasSource } from '@rezics/document/atlas';
 import { mapBlocks, type AtlasDrawing, type AtlasPost } from './source-model';
 import { useAtlasRemote, type AtlasResponse, type AtlasReaderIdentity } from './api';
@@ -46,8 +47,25 @@ function fetchSource({ postId, revisionId, occurrenceId }: AtlasSource, who: Atl
 function fetchPost({ postId, revisionId }: AtlasPost, who: AtlasReaderIdentity, signal: AbortSignal) {
   return load({ data: { ...who, post: { postId, revisionId } }, signal });
 }
+// A mounted preview can supply an already prepared set of drawings. Never fill holes in a preview
+// with live reads, and require every part of the occurrence identity before showing a drawing.
+const Prepared = createContext<readonly AtlasDrawing[] | null>(null);
+export const AtlasSourcePreview = Prepared.Provider;
 export function useAtlasSource(source: AtlasSource | null) {
-  return useAtlasRemote<AtlasDrawing, AtlasSource>(source, fetchSource);
+  const prepared = useContext(Prepared);
+  const remote = useAtlasRemote<AtlasDrawing, AtlasSource>(prepared ? null : source, fetchSource);
+  if (prepared === null || !source) return remote;
+  const drawing = prepared.find(
+    ({ source: item }) =>
+      item.postId === source.postId &&
+      item.revisionId === source.revisionId &&
+      item.occurrenceId === source.occurrenceId,
+  );
+  return {
+    status: drawing ? ('ready' as const) : ('unavailable' as const),
+    data: drawing ?? null,
+    retry: remote.retry,
+  };
 }
 export function useAtlasPost(post: AtlasPost | null) {
   return useAtlasRemote<{ maps: AtlasDrawing[] }, AtlasPost>(post, fetchPost);
