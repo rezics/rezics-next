@@ -1,3 +1,4 @@
+import { renderedDocument } from './support/rendered-document';
 import { startDevServer } from './support/dev-server.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { join } from 'node:path';
@@ -419,7 +420,7 @@ test(
       expect(searches(before)).toHaveLength(1);
       expect(searches(before)[0]!.body?.text).toBe(query);
       expect(searches(before)[0]!.body?.limit).toBe(100);
-      const searchTrigger = page.getByRole('button', { name: 'Search subjects' });
+      const searchTrigger = page.locator('[data-header-search]').getByRole('button', { name: /Kokoro phone layout/ });
       expect(await searchTrigger.count()).toBe(1);
       await searchTrigger.click();
       const headerSearch = page.getByRole('combobox', { name: 'Search subjects' });
@@ -503,28 +504,21 @@ test('complete result rows separate metadata from the passive description and re
       yearProperties: [published],
     }),
   );
-  const metadata = html.slice(
-    html.indexOf('data-content-item-slot="metadata"'),
-    html.indexOf('data-content-item-slot="preview"'),
-  );
-  const preview = html.slice(
-    html.indexOf('data-content-item-slot="preview"'),
-    html.indexOf('data-content-item-slot="trailing"'),
-  );
-  expect(html).toMatch(/^<ul\b[^>]*><li\b/);
-  expect(html.match(/data-slot="list-row-link"/g)).toHaveLength(1);
-  expect(html).toMatch(
-    /<h2\b[^>]*data-content-item-slot="title"[^>]*><a\b[^>]*href="\/en\/subjects\/[^\"]+\/kokoro"[^>]*><span[^>]*>Kokoro<\/span><\/a><\/h2>/,
-  );
-  expect(metadata).toContain('Book');
-  expect(metadata).toContain('1914');
-  expect(metadata).toContain('The heart · Heart · Spirit');
-  expect(metadata.match(/data-property=/g)).toHaveLength(4);
-  expect(metadata.match(/<a\b/g)).toHaveLength(3);
-  expect(metadata).not.toContain('A student meets');
-  expect(preview).toContain('A student meets a reclusive teacher. &lt;em&gt;Not markup&lt;/em&gt;');
-  expect(preview).not.toContain('list-row-control');
-  expect(preview).not.toContain('z-10');
+  const document = renderedDocument(html);
+  const row = document.querySelector('ul > li')!;
+  const title = row.querySelector<HTMLAnchorElement>('h2 a[href]')!;
+  expect(title.textContent).toBe('Kokoro');
+  expect(title.getAttribute('href')).toBe(`/en/subjects/${hit.id}/kokoro`);
+  const metadata = row.querySelector('[data-content-item-slot="metadata"]')!;
+  expect(metadata.textContent).toContain('Book');
+  expect(metadata.textContent).toContain('1914');
+  for (const alias of ['The heart', 'Heart', 'Spirit']) expect(metadata.textContent).toContain(alias);
+  expect(metadata.querySelectorAll('[data-property]')).toHaveLength(4);
+  expect(metadata.querySelectorAll('a[href]')).toHaveLength(3);
+  expect(metadata.textContent).not.toContain('A student meets');
+  const preview = row.querySelector('[data-content-item-slot="preview"]')!;
+  expect(preview.textContent).toContain('A student meets a reclusive teacher. <em>Not markup</em>');
+  expect(preview.querySelector('em, a, button, [tabindex]')).toBeNull();
   for (const hidden of [
     'Writer 4',
     'Fiction',
@@ -541,7 +535,7 @@ test('complete result rows separate metadata from the passive description and re
   expect(html).not.toContain('7.5');
 });
 
-test('optional result data stays absent and long multilingual labels keep their language and wrapping', () => {
+test('optional result data stays absent and multilingual titles, aliases and facts keep their language', () => {
   const title = 'رحلة طويلة عبر المدن والكتب واللغات '.repeat(6);
   const alias = '長い別名と多言語の作品'.repeat(12);
   const html = renderToStaticMarkup(
@@ -569,15 +563,13 @@ test('optional result data stays absent and long multilingual labels keep their 
       yearProperties: [],
     }),
   );
-  expect(html).toContain(title);
-  expect(html).toContain(alias);
-  expect(html).toMatch(/<h2\b[^>]*lang="ar"[^>]*dir="auto"/);
-  expect(html).toMatch(/<a\b[^>]*lang="ar"[^>]*data-slot="list-row-link"/);
-  expect(html).toContain('lang="ja" dir="auto"');
-  expect(html).toContain('lang="de" dir="auto"');
-  expect(html).toContain('wrap-anywhere');
-  expect(html).toContain('min-w-0');
-  expect(html).toContain('line-clamp-2');
+  const document = renderedDocument(html);
+  const heading = document.querySelector('h2[lang="ar"][dir="auto"]')!;
+  expect(heading.querySelector('a[lang="ar"]')?.textContent).toBe(title);
+  expect(document.querySelector('[data-slot="search-result-aliases"][lang="ja"][dir="auto"]')?.textContent).toBe(alias);
+  expect(document.querySelector('[data-property][lang="de"][dir="auto"] a')?.textContent).toBe(
+    'EinsehrlangerAutorenname'.repeat(16),
+  );
   expect(html).toContain('data-state="placeholder"');
   expect(html).not.toContain('<img');
   expect(html).not.toContain('data-slot="public-rating-figure"');

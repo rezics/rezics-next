@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { RecentPanel } from '../src/search/recent-panel';
+import { HeaderSearchView } from '../src/search/header-search/header-search';
+import { initialHeaderSearchState } from '../src/search/header-search/state';
 import { chromium, type Browser, type Page } from 'playwright';
 import { cleanupAll, ownBunProcess, type ProcessCustody } from './support/server-custody.ts';
 import emptySearch from '../src/kernel/recorded/search-empty.json';
@@ -46,6 +50,70 @@ beforeAll(async () => {
   browser = await chromium.launch();
 }, 180_000);
 
+test('Recent enlarges coarse targets and the phone GET field is usable before hydration', async () => {
+  const markup = renderToStaticMarkup(
+    <>
+      <HeaderSearchView id="native" locale="en" state={initialHeaderSearchState()} nativeEntry region={null} />
+      <RecentPanel
+        global={false}
+        history={{
+          entries: [
+            { id: '1', query: 'Kokoro', visitedAt: 1 },
+            {
+              id: '2',
+              query: 'Scoped',
+              scope: { id: 'library', kind: 'Library', name: 'Library', searchAction: '/library' },
+              visitedAt: 2,
+            },
+          ],
+          persistence: 'local',
+          sync: 'local-only',
+          remember() {},
+          remove() {},
+        }}
+      />
+    </>,
+  );
+  for (const hasTouch of [false, true]) {
+    const page = await browser!.newPage({ viewport: { width: 390, height: 844 }, hasTouch });
+    try {
+      await page.goto(`${origin}/iframe.html?id=patterns-search-recent--offline&viewMode=story`);
+      await page.getByRole('button', { name: 'Kokoro', exact: true }).waitFor();
+      // Use the installed stylesheet with static markup, without attaching a client search controller.
+      await page.evaluate((html) => {
+        const container = document.createElement('div');
+        container.id = 'static-search';
+        container.innerHTML = html;
+        document.body.append(container);
+      }, markup);
+      const panel = page.locator('#static-search');
+      await panel.getByRole('combobox').fill('Kokoro');
+      const trigger = panel.locator('button[aria-controls][aria-expanded]');
+      expect(await trigger.count()).toBe(1);
+      expect(await trigger.isVisible()).toBe(false);
+      const plain = panel.getByRole('button', { name: 'Kokoro', exact: true });
+      const height = await plain.evaluate((node) => node.getBoundingClientRect().height);
+      if (hasTouch) {
+        expect(height).toBeGreaterThanOrEqual(44);
+        const scoped = panel.getByRole('link', { name: 'Scoped Library' });
+        expect(await scoped.evaluate((node) => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(56);
+        const removals = panel.locator('li button[aria-label]');
+        expect(await removals.count()).toBe(2);
+        for (const action of await removals.all()) {
+          const bounds = await action.boundingBox();
+          expect(bounds!.height).toBeGreaterThanOrEqual(44);
+          expect(bounds!.width).toBeGreaterThanOrEqual(44);
+        }
+      } else {
+        expect(height).toBeGreaterThanOrEqual(24);
+        expect(height).toBeLessThan(44);
+      }
+    } finally {
+      await page.close();
+    }
+  }
+}, 120_000);
+
 // Use the existing PageStory route assembly, including AppShell's default ShellSearch and real filter registration.
 test('Header search stays centered and forms one coherent surface across desktop and phone', async () => {
   for (const locale of ['en', 'zh-Hans'])
@@ -67,7 +135,7 @@ test('Header search stays centered and forms one coherent surface across desktop
 
       // At the compact breakpoint the real AppShell trigger's name must match all of its visible text.
       await page.setViewportSize({ width: 980, height: 560 });
-      const compactTrigger = owner.locator('.header-search-trigger');
+      const compactTrigger = owner.locator('button[aria-keyshortcuts][aria-controls]');
       const compactName = (await compactTrigger.innerText()).replace(/\s+/gu, ' ').trim();
       expect(await compactTrigger.isVisible()).toBe(true);
       expect(await compactTrigger.getAttribute('aria-label')).toBe(compactName);
@@ -141,7 +209,7 @@ test('Header search stays centered and forms one coherent surface across desktop
       expect(await input.inputValue()).toBe(originalQuery);
 
       await page.setViewportSize({ width: 390, height: 844 });
-      const trigger = owner.locator('.header-search-trigger');
+      const trigger = owner.locator('button[aria-keyshortcuts][aria-controls]');
       await trigger.click();
       await owner.getByRole('search').waitFor();
       expect(await owner.getAttribute('role')).toBe('dialog');
@@ -170,7 +238,7 @@ test('Header search stays centered and forms one coherent surface across desktop
         await input.evaluate((element) => element.getBoundingClientRect().bottom <= window.visualViewport!.height),
       ).toBe(true);
       await back.click();
-      await page.waitForFunction(() => document.activeElement?.classList.contains('header-search-trigger'));
+      await owner.locator('button[aria-keyshortcuts][aria-controls]:focus').waitFor();
       expect(await input.inputValue()).toBe('A retained draft');
       await trigger.click();
       await page.keyboard.press('Escape');
@@ -211,7 +279,7 @@ test('the signed-in Subject shell trigger has its exact visible accessible name 
     await page.getByRole('main').getByRole('heading', { level: 1, name: 'The Little Prince' }).waitFor();
 
     const owner = page.locator('[data-header-search]');
-    const trigger = owner.locator('.header-search-trigger');
+    const trigger = owner.locator('button[aria-keyshortcuts][aria-controls]');
     const input = owner.locator('input[role="combobox"]');
     const help = owner.locator('[id$="-keyboard-help"]');
     await trigger.waitFor({ state: 'visible' });
@@ -235,7 +303,7 @@ test('the signed-in Subject shell trigger has its exact visible accessible name 
 
     await expandedInput.fill('Visible draft');
     await page.keyboard.press('Escape');
-    await page.waitForFunction(() => document.activeElement?.classList.contains('header-search-trigger'));
+    await owner.locator('button[aria-keyshortcuts][aria-controls]:focus').waitFor();
     const queryName = (await trigger.innerText()).replace(/\s+/gu, ' ').trim();
     expect(queryName).toBe('Visible draft Ctrl/⌘ K');
     expect(await trigger.getAttribute('aria-label')).toBe(queryName);
@@ -246,7 +314,6 @@ test('the signed-in Subject shell trigger has its exact visible accessible name 
   }
 }, 120_000);
 
-// Extend the same real default composition, retaining every original geometry/filter/phone assertion above.
 async function keyboardJourney(page: Page, locale: string) {
   const owner = page.locator('[data-header-search]');
   const input = owner.getByRole('combobox');
@@ -332,7 +399,7 @@ async function keyboardJourney(page: Page, locale: string) {
       await trigger.click();
       await input.fill(quotedDraft);
       await page.keyboard.press('Escape');
-      await page.waitForFunction(() => document.activeElement?.classList.contains('header-search-trigger'));
+      await owner.locator('button[aria-keyshortcuts][aria-controls]:focus').waitFor();
       const quotedName = `${quotedDraft} Ctrl/⌘ K`;
       const quotedTrigger = owner.getByRole('button', { name: quotedName, exact: true });
       expect(await quotedTrigger.getAttribute('aria-label')).toBe(quotedName);
@@ -350,7 +417,7 @@ async function keyboardJourney(page: Page, locale: string) {
   });
   await page.waitForFunction(() => document.activeElement?.getAttribute('role') === 'combobox');
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => document.activeElement?.classList.contains('header-search-trigger'));
+  await owner.locator('button[aria-keyshortcuts][aria-controls]:focus').waitFor();
 
   // Keyboard entry still submits the real GET form to its localized route with retained filters, never cursor.
   await page.keyboard.press('Control+k');
