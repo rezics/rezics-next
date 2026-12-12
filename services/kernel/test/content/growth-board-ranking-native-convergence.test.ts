@@ -7,11 +7,13 @@ import {
   type GrowthDatabase,
   type GrowthReport,
 } from '../support/growth.ts';
+import type { NativeDiscussionPlace } from './support/native-board-host.ts';
 import { createReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
 import {
   RankingWorld,
   expectedOrder,
   plus,
+  rankingPartitions,
   sorts,
   startInlineRankingRuntime,
   type RankedThread,
@@ -23,8 +25,10 @@ const candidateLimit = 200;
 const pageSize = 3;
 const refreshBatch = 500;
 const relations = [
-  'content.board',
-  'content.board_thread',
+  'community.realm',
+  'community.realm_revision',
+  'content.publication_policy',
+  'content.publication_policy_thread',
   'content.thread',
   'content.post',
   'content.revision',
@@ -44,7 +48,8 @@ type Fixture = {
   world: RankingWorld;
   db: GrowthDatabase;
   runtime: RankingRuntime;
-  boardId: string;
+  place: NativeDiscussionPlace;
+  refreshPlace: NativeDiscussionPlace;
   sourcePartition: number;
   population: RankedThread[];
   at: string;
@@ -57,16 +62,18 @@ async function fixture(): Promise<Fixture> {
   try {
     db = await openGrowthDatabase(base.system.database.pool.options.connectionString!);
     const world = new RankingWorld(base, db.pool);
-    const boardId = await world.board();
-    const first = await world.thread(boardId, world.start);
-    runtime = await startInlineRankingRuntime(world, [partitionOf(routeOf(boardId)!)]);
+    const place = await world.place();
+    const refreshPlace = await world.place();
+    const first = await world.thread(place, world.start);
+    runtime = await startInlineRankingRuntime(world, rankingPartitions(place, refreshPlace));
     await runtime.consume(first.envelopes);
     await runtime.consume((await world.react(first.thread, base.other, 'upvote')).envelopes);
     return {
       world,
       db,
       runtime,
-      boardId,
+      place,
+      refreshPlace,
       sourcePartition: partitionOf(routeOf(first.thread.id)!),
       population: [first.thread],
       at: plus(world.start, 371),
@@ -100,7 +107,7 @@ async function close(f: Fixture): Promise<void> {
 async function grow(f: Fixture, scale: number): Promise<void> {
   const envelopes = [];
   while (f.population.length < scale) {
-    const created = await f.world.thread(f.boardId, f.world.start, f.sourcePartition);
+    const created = await f.world.thread(f.place, f.world.start, f.sourcePartition);
     const reaction = await f.world.react(created.thread, f.world.base.other, 'upvote');
     f.population.push(created.thread);
     envelopes.push(...created.envelopes, ...reaction.envelopes);
@@ -119,7 +126,7 @@ async function grow(f: Fixture, scale: number): Promise<void> {
       totals: string;
     }>(
       `SELECT
-       (SELECT count(*) FROM content.board_thread WHERE route=$1 AND board_id=$2) AS candidates,
+       (SELECT count(*) FROM content.publication_policy_thread WHERE route=$1 AND board_id=$2) AS candidates,
        (SELECT count(*) FROM content.thread
          WHERE route >= $3*16 AND route < ($3+1)*16 AND board_id=$2) AS threads,
        (SELECT count(*) FROM content.reaction
@@ -127,8 +134,8 @@ async function grow(f: Fixture, scale: number): Promise<void> {
        (SELECT count(*) FROM content.reaction_total
          WHERE route >= $3*16 AND route < ($3+1)*16 AND target_id=ANY($6::uuid[]) AND kind='upvote') AS totals`,
       [
-        routeOf(f.boardId),
-        f.boardId,
+        routeOf(f.place.policyId),
+        f.place.policyId,
         f.sourcePartition,
         routeOf(f.world.base.other.accountId),
         f.world.base.other.accountId,
@@ -146,10 +153,10 @@ async function refreshAll(f: Fixture): Promise<void> {
     await f.runtime.refresh(f.at);
     const due = (
       await f.db.admin.query<{ count: string }>(
-        `SELECT count(*) FROM content.board_thread
+        `SELECT count(*) FROM content.publication_policy_thread
         WHERE route >= $1*16 AND route < ($1+1)*16 AND active_rank<>0
           AND rank_refreshed_at <= $2::timestamptz - INTERVAL '10 minutes'`,
-        [partitionOf(routeOf(f.boardId)!), f.at],
+        [partitionOf(routeOf(f.place.policyId)!), f.at],
       )
     ).rows[0]!;
     if (Number(due.count) === 0) return;
@@ -184,7 +191,7 @@ test.serial(
       const selected: RankedThread[] = [];
       // A fixed newer neighbourhood is readable by anonymous and independently authenticated readers.
       for (let index = 0; index < 8; index++) {
-        const created = await f.world.thread(f.boardId, plus(f.world.start, 360), f.sourcePartition);
+        const created = await f.world.thread(f.place, plus(f.world.start, 360), f.sourcePartition);
         selected.push(created.thread);
         await f.runtime.consume(created.envelopes);
         if (index === 0) {
@@ -197,7 +204,7 @@ test.serial(
         await f.world.time(f.at);
         const values = [];
         for (const sort of sorts) {
-          const page = await f.world.page(f.boardId, sort, undefined, undefined, pageSize);
+          const page = await f.world.page(f.place, sort, undefined, undefined, pageSize);
           expect(page.threads.map(({ id }) => id)).toEqual(expectedOrder(selected, sort, f.at).slice(0, pageSize));
           expect(page.next).toEqual(expect.any(String));
           if (sort === 'newest') expect(page.rankRefreshedAt).toBeNull();
@@ -218,7 +225,7 @@ test.serial(
       rawGuards(name, report);
       for (const sample of report.samples)
         for (const cost of sample.repetitions) {
-          const candidates = cost.relations['content.board_thread']!;
+          const candidates = cost.relations['content.publication_policy_thread']!;
           const raw = JSON.stringify({ scale: sample.scale, cost, relationSizes: sample.relationSizes });
           // Three fixed HTTP operations: retain the original 2Q candidate bound for each sort, additively.
           expect(candidates, raw).toBeDefined();
@@ -229,7 +236,7 @@ test.serial(
             Object.entries(cost.relations)
               .filter(([name]) => name.startsWith('index:board_thread_'))
               .reduce((sum, [, relation]) => sum + relation.blocks, 0);
-          const footprint = sample.relationSizes!['content.board_thread']!;
+          const footprint = sample.relationSizes!['content.publication_policy_thread']!;
           expect(footprint, raw).toBeDefined();
           // Charge the complete measured relation, including the fixed selected neighbourhood.
           const bound = sorts.length * (2 * candidateLimit + 2 * Math.ceil(Math.log2(2 + footprint.reltuples)));
@@ -238,14 +245,13 @@ test.serial(
       // The read metric covers exactly its three pages. Authenticated privacy/replay controls are outside it.
       for (const person of [f.world.base.author, f.world.base.other])
         for (const sort of sorts) {
-          const page = await f.world.page(f.boardId, sort, person.bearer);
+          const page = await f.world.page(f.place, sort, person.bearer);
           expect(page.threads.map(({ id }) => id)).toEqual(expectedOrder(selected, sort, f.at).slice(0, pageSize));
         }
-      const refreshBoard = await f.world.board();
-      const first = await f.world.thread(refreshBoard, f.world.start, f.sourcePartition);
+      const first = await f.world.thread(f.refreshPlace, f.world.start, f.sourcePartition);
       await f.runtime.consume(first.envelopes);
       await f.runtime.consume((await f.world.react(first.thread, f.world.base.other, 'upvote')).envelopes);
-      await rankRefreshGrowth({ ...f, boardId: refreshBoard, population: [first.thread] });
+      await rankRefreshGrowth({ ...f, place: f.refreshPlace, population: [first.thread] });
     } finally {
       await close(f);
     }
@@ -260,7 +266,7 @@ async function rankRefreshGrowth(f: Fixture): Promise<void> {
     due = [];
     const envelopes = [];
     for (let index = 0; index < refreshBatch; index++) {
-      const created = await f.world.thread(f.boardId, plus(f.world.start, 360), f.sourcePartition);
+      const created = await f.world.thread(f.place, plus(f.world.start, 360), f.sourcePartition);
       due.push(created.thread);
       envelopes.push(...created.envelopes);
       const reaction = await f.world.react(created.thread, f.world.base.other, 'upvote');
@@ -271,9 +277,9 @@ async function rankRefreshGrowth(f: Fixture): Promise<void> {
     // Assert the prepared batch is actually due. Previously completed batches remain at the fixed refresh clock.
     const row = (
       await f.db.admin.query<{ count: string }>(
-        `SELECT count(*) FROM content.board_thread WHERE route=$1 AND board_id=$2
+        `SELECT count(*) FROM content.publication_policy_thread WHERE route=$1 AND board_id=$2
           AND thread_id=ANY($3::uuid[]) AND rank_refreshed_at <= $4::timestamptz - INTERVAL '10 minutes'`,
-        [routeOf(f.boardId), f.boardId, due.map(({ id }) => id), f.at],
+        [routeOf(f.place.policyId), f.place.policyId, due.map(({ id }) => id), f.at],
       )
     ).rows[0]!;
     expect(Number(row.count)).toBe(refreshBatch);
@@ -287,9 +293,9 @@ async function rankRefreshGrowth(f: Fixture): Promise<void> {
         score: number;
         rank_refreshed_at: Date;
       }>(
-        `SELECT thread_id,score,rank_refreshed_at FROM content.board_thread
+        `SELECT thread_id,score,rank_refreshed_at FROM content.publication_policy_thread
           WHERE route=$1 AND board_id=$2 AND thread_id=ANY($3::uuid[]) ORDER BY thread_id`,
-        [routeOf(f.boardId), f.boardId, due.map(({ id }) => id)],
+        [routeOf(f.place.policyId), f.place.policyId, due.map(({ id }) => id)],
       )
     ).rows;
     expect(rows).toHaveLength(refreshBatch);
@@ -324,7 +330,7 @@ async function rankRefreshGrowth(f: Fixture): Promise<void> {
   expect(new Set(outcomes.flatMap(({ ids }) => ids)).size).toBe(outcomes.length * refreshBatch);
   for (const sample of report.samples) {
     const raw = JSON.stringify(sample);
-    expect(sample.cost.relations['content.board_thread']!.rows, raw).toBeGreaterThanOrEqual(refreshBatch);
+    expect(sample.cost.relations['content.publication_policy_thread']!.rows, raw).toBeGreaterThanOrEqual(refreshBatch);
     expect(sample.cost.relations['content.reaction_total']!.rows, raw).toBeGreaterThanOrEqual(refreshBatch);
     // Preserve the documented <= 2B + 2 statement ceiling with B=500, with no removed DBOS/catalogue work.
     expect(sample.cost.statements, raw).toBeLessThanOrEqual(2 * refreshBatch + 2);
