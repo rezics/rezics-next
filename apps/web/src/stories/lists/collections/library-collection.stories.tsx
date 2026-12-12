@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useCallback } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { PageStory, PatternStory, libraryCollectionReady, pagePaths, pageReady } from '../../page';
+import { displayTypeLabel } from '../../../subject/definitions';
 import { pickText } from '@rezics/composition';
 import { defaultCoverRatio, parseListPresentation } from '@rezics/ui/cover';
 import { CollectionReadMembers } from '../../../library/collection-reading';
@@ -102,24 +103,24 @@ async function collectionReadyWithHover(context: { canvasElement: HTMLElement })
 
 async function bookRowFactsReady(context: { canvasElement: HTMLElement }) {
   const locale = getLocale();
-  const type = pickText(definitionsRecording.release.types['schema:Book'].labels, locale).text;
+  const released = pickText(definitionsRecording.release.types['schema:Book'].labels, locale);
+  const type = displayTypeLabel(released.text, released.lang ?? locale);
   for (const member of collectionStoryMembers) {
     const link = await within(context.canvasElement).findByRole('link', { name: member.subject.label.value });
     const row = link.closest('[data-slot="list-row"], [data-slot="collection-member-card"]')!;
     await expect(within(row as HTMLElement).getByText(type, { exact: true })).toBeVisible();
     const details = row.querySelector('[data-slot="member-list-row-facts"]');
     await expect(details).toBeVisible();
-    const facts = within(details as HTMLElement);
     const author = member.facts['schema:author']![0]!;
-    if (author.kind === 'item')
-      await expect(facts.getByText(pickText(author.labels, locale).text, { exact: true })).toBeVisible();
     const publication = member.facts['schema:datePublished']?.[0];
-    if (publication?.kind === 'time')
-      await expect(
-        facts.getByText(new Intl.NumberFormat(locale, { useGrouping: false }).format(publication.year), {
-          exact: true,
-        }),
-      ).toBeVisible();
+    const expected = [
+      ...(author.kind === 'item' ? [pickText(author.labels, locale).text] : []),
+      ...(publication?.kind === 'time'
+        ? [new Intl.NumberFormat(locale, { useGrouping: false }).format(publication.year)]
+        : []),
+    ];
+    await expect(details).toHaveAttribute('data-context-state', 'supplied');
+    await expect(details!.textContent).toBe(expected.join(' · '));
     const image = row.querySelector('img');
     if (member.subject.cover)
       await expect(image).toHaveAttribute('src', expect.stringContaining(member.subject.cover.media));
@@ -129,8 +130,9 @@ async function bookRowFactsReady(context: { canvasElement: HTMLElement }) {
 
 async function compactCollectionReady(context: { canvasElement: HTMLElement }) {
   await collectionReadyWithHover(context);
-  await bookRowFactsReady(context);
   const canvas = within(context.canvasElement);
+  await expect(await canvas.findByRole('button', { name: m.library_collection_add_items() })).toBeVisible();
+  await bookRowFactsReady(context);
   await expect(canvas.queryByRole('button', { name: m.reaction_like() })).toBeNull();
   await expect(canvas.queryByRole('button', { name: m.library_subject_save() })).toBeNull();
   await expect(canvas.queryByText(m.library_collection_social_unavailable())).toBeNull();
@@ -154,8 +156,11 @@ async function compactCollectionReady(context: { canvasElement: HTMLElement }) {
     expect(hero!.getBoundingClientRect().height).toBeLessThanOrEqual(view.innerHeight * 0.55);
     expect(member!.getBoundingClientRect().bottom).toBeLessThanOrEqual(view.innerHeight);
     const filter = within(toolbar!).getByRole('button', { name: m.collection_filters() }).getBoundingClientRect();
-    for (const link of within(toolbar!).getAllByRole('link')) {
-      const rect = link.getBoundingClientRect();
+    for (const name of [m.rw_collections_page_order(), m.library_layout()]) {
+      const control = within(toolbar!).getByRole('combobox', { name });
+      await expect(control).toBeVisible();
+      await expect(control).toBeEnabled();
+      const rect = control.getBoundingClientRect();
       expect(Math.abs(rect.top + rect.height / 2 - filter.top - filter.height / 2)).toBeLessThanOrEqual(1);
     }
     expect(context.canvasElement.scrollWidth).toBeLessThanOrEqual(view.innerWidth);
@@ -573,7 +578,10 @@ export const SuppliedBookFactsIllustrative: Story = {
       ...illustratedBook,
       subject: {
         ...subjectOf(illustratedBook.subject)!,
-        typeLabel: pickText(definitionsRecording.release.types['schema:Book'].labels, locale).text,
+        typeLabel: displayTypeLabel(
+          pickText(definitionsRecording.release.types['schema:Book'].labels, locale).text,
+          locale,
+        ),
       },
       facts: { 'schema:datePublished': [{ kind: 'time', year: illustratedYear }] },
     };

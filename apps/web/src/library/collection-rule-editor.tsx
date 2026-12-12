@@ -3,7 +3,16 @@ import { PersonalToolReturn, personalToolLink } from './personal-tool-return';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { collectionTextIssue } from './collection-text-input';
 import { CollectionTextInputHelp, collectionTextInputAttributes } from './collection-text-input-field';
-import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import type { FilterDocument, OwnerLeaf } from '@rezics/filter';
 import type { GeoSearchCriteria } from '@rezics/geo-contract';
 import { parseFilter } from '@rezics/filter';
@@ -270,6 +279,16 @@ function OwnerFields({
       )}
     </FieldGroup>
   );
+}
+
+function focusRuleSection(event: MouseEvent<HTMLAnchorElement>) {
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
+    return;
+  const target = event.currentTarget.ownerDocument.getElementById(event.currentTarget.hash.slice(1));
+  if (!target) return;
+  event.preventDefault();
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: 'start' });
 }
 
 const alwaysCurrent = () => true;
@@ -828,7 +847,7 @@ function RuleForm({
         </div>
       ) : null}
       <PageHeading>{base.state === 'new' ? m.library_rule_new() : m.library_rule_edit()}</PageHeading>
-      <form noValidate onSubmit={(event) => void submit(event)} className="min-w-0">
+      <form method="post" noValidate onSubmit={(event) => void submit(event)} className="min-w-0">
         <CollectionRuleWorkspace
           context={
             base.state === 'new' ? (
@@ -838,10 +857,10 @@ function RuleForm({
                   {m.library_rule_private()}
                 </p>
                 <div className="flex flex-wrap gap-x-5">
-                  <a href="#rule-conditions" className={personalToolLink}>
+                  <a href="#rule-conditions" onClick={focusRuleSection} className={personalToolLink}>
                     {m.library_rule_conditions()}
                   </a>
-                  <a href="#rule-draft-review" className={personalToolLink}>
+                  <a href="#rule-draft-review" onClick={focusRuleSection} className={personalToolLink}>
                     {m.library_rule_review_heading()}
                   </a>
                 </div>

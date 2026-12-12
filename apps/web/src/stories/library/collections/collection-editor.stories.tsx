@@ -201,6 +201,16 @@ export const OwnerEdit: Story = {
     await expect(main.getAllByRole('checkbox')).toHaveLength(4);
     await userEvent.type(title, ' — 冬の読書会');
     const first = firstRow(canvasElement);
+    const departure = within(first).getByRole('link');
+    departure.focus();
+    await userEvent.keyboard('{Enter}');
+    const body = within(canvasElement.ownerDocument.body);
+    const prompt = await body.findByRole('alertdialog', { name: m.library_collection_draft_navigation_title() });
+    const stay = within(prompt).getByRole('button', { name: m.library_collection_draft_navigation_stay() });
+    await waitFor(() => expect(stay).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(departure).toHaveFocus());
+    await expect(title).toHaveValue('Books I come back to — 冬の読書会');
     const move = rowAction(first, m.rw_collections_move());
     await userEvent.click(move);
     const position = within(first).getByRole('spinbutton');
@@ -208,6 +218,10 @@ export const OwnerEdit: Story = {
     await userEvent.clear(position);
     await userEvent.type(position, '4{Enter}');
     await waitFor(() => expect(first.parentElement?.lastElementChild).toBe(first));
+    await expect(canvasElement.ownerDocument.querySelector('[role="alertdialog"]')).toBeNull();
+    await expect(move).toHaveFocus();
+    await expect(firstRow(canvasElement)).toHaveTextContent('The Tale of Genji');
+    await expect(first).toHaveTextContent(m.collection_workbench_page_position({ position: 4 }));
     await expect(title).toHaveValue('Books I come back to — 冬の読書会');
     const review = within(canvasElement.querySelector<HTMLElement>('[data-collection-save-actions-slot]')!).getByRole(
       'button',

@@ -23,6 +23,8 @@ test('new and saved rule drafts protect navigation, preserve originals and retir
     ShadowRoot: window.ShadowRoot,
     NodeFilter: window.NodeFilter,
     HTMLInputElement: window.HTMLInputElement,
+    HTMLTextAreaElement: window.HTMLTextAreaElement,
+    scrollTo: window.scrollTo.bind(window),
     HTMLAnchorElement: window.HTMLAnchorElement,
     HTMLFormElement: window.HTMLFormElement,
     Element: window.Element,
@@ -118,12 +120,16 @@ test('new and saved rule drafts protect navigation, preserve originals and retir
         .click();
     });
   };
-  const inputs = () => [...host.querySelectorAll('input')];
-  const edit = async (index: number, value: string) => {
+  const field = (name: 'title' | 'description' | 'label-search') =>
+    host.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[id$="-${name}"]:is(input,textarea)`)!;
+  const edit = async (name: Parameters<typeof field>[0], value: string) => {
     await act(async () => {
-      const input = inputs()[index]!;
+      const input = field(name);
       input.focus();
-      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+      Object.getOwnPropertyDescriptor(
+        input instanceof HTMLTextAreaElement ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(input, value);
       input.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
   };
@@ -134,8 +140,9 @@ test('new and saved rule drafts protect navigation, preserve originals and retir
   }
   const submit = async () => {
     await act(async () => {
-      host.querySelector('form')!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+      host.querySelector('form')!.requestSubmit();
     });
+    expect(alert()).toBeNull();
   };
   const depart = async () => {
     await act(async () => {
@@ -154,23 +161,27 @@ test('new and saved rule drafts protect navigation, preserve originals and retir
       await router.load();
       root.render(createElement(RouterProvider, { router }));
     });
-    await settle(() => inputs().length >= 3);
-    await edit(2, 'choice search');
+    await settle(() => !!field('label-search'));
+    await edit('label-search', 'choice search');
     await click(m.search_apply());
     host.querySelector('details')!.open = true;
     expect(unload()).toBe(false);
-    await edit(0, '  Exact e\u0301  ');
-    await edit(1, 'Description\u0301 ');
+    await edit('title', '  Exact e\u0301  ');
+    await edit('description', 'Description\u0301 ');
+    await act(async () => host.querySelector<HTMLAnchorElement>('a[href="#rule-draft-review"]')!.click());
+    expect(document.activeElement).toBe(host.querySelector('#rule-draft-review'));
+    expect(alert()).toBeNull();
+    expect(unload()).toBe(true);
     await depart();
     await click(m.library_rule_draft_navigation_stay());
-    expect(inputs()[0]!.value).toBe('  Exact e\u0301  ');
-    expect(inputs()[1]!.value).toBe('Description\u0301 ');
+    expect(field('title').value).toBe('  Exact e\u0301  ');
+    expect(field('description').value).toBe('Description\u0301 ');
     expect(calls).toHaveLength(0);
-    await edit(0, '');
+    await edit('title', '');
     expect(unload()).toBe(true);
-    await edit(1, '');
+    await edit('description', '');
     expect(unload()).toBe(false);
-    await edit(0, 'Sent');
+    await edit('title', 'Sent');
     await submit();
     await submit();
     expect(calls).toHaveLength(1);
@@ -228,7 +239,7 @@ test('new and saved rule drafts protect navigation, preserve originals and retir
     await submit();
     await act(async () => finish({ ok: false, reason: 'conflict' }));
     expect(unload()).toBe(true);
-    await click(m.library_collection_reload());
+    await click(m.library_rule_review_current_read());
     expect(unload()).toBe(true);
     await selectLabel('a');
     expect(unload()).toBe(false);
