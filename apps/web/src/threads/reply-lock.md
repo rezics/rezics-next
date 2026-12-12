@@ -26,6 +26,10 @@ to existing comments. The composer stays mounted so readers can copy their work 
 request with its original key. A lock observation alone cannot grant permission to post. An explicit denial or a withheld reply
 action on the current guest page also hides the sign-in invitation if the separate lock read fails.
 
+The account draft list checks disclosed discussion replies in one bounded read. A locked thread loses its
+publish action. Opening drafts, review drafts and permitted edits or erasure keep their existing actions.
+Resuming a draft reads the exact saved revision without granting publication.
+
 Kernel can return `409 thread_locked` after the page was read, including on first publication of an existing
 reply draft. The thread reader checks the lock again. Profile and draft editors retain the text and stop
 new submission or publication for the current editor visit. Draft saving remains available. A fresh visit
