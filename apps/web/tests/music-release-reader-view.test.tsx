@@ -25,6 +25,21 @@ mock.module('../src/features/catalogue/music-release-reader/actions', () => ({
 const { MusicReleaseOverview } = await import('../src/features/catalogue/music-release-reader/entry');
 const { MusicReleaseReader } = await import('../src/features/catalogue/music-release-reader/view');
 const { m } = await import('../src/paraglide/messages.js');
+const { browserObservation } = await import('../src/session');
+
+const reader = '00000000-0000-4000-8000-00000000b307';
+const session = { state: 'signed-in', subject: reader, csrfToken: 'music-reader' };
+
+async function replaceExposure(client: QueryClient) {
+  const snapshot = browserObservation(client).getSnapshot();
+  if (snapshot.state !== 'signed-in') throw new Error('Expected an admitted release reader');
+  expect(snapshot.observation.subject).toBe(reader);
+  const key = ['exposure', 'viewer', reader, snapshot.observation.id];
+  await act(async () => {
+    client.setQueryData(key, { subject: reader, admitted: [] });
+    client.setQueryData(key, { subject: reader, admitted: [] });
+  });
+}
 
 async function ui() {
   const { Window } = await import(
@@ -293,6 +308,11 @@ test('retirement discards delayed controls across session/provider/source A/B/A 
     };
     await mounted.render(props);
     await mounted.select(1);
+    // A different viewer's exposure does not own this anonymous selection.
+    await act(async () => {
+      mounted.client.setQueryData(['exposure', 'viewer', reader, 1], { subject: reader, admitted: [] });
+    });
+    expect(mounted.host.querySelector('[data-slot="music-release-inspection"]')).not.toBeNull();
     await mounted.click(m.work_parts_more());
     await act(async () => {
       mounted.client.setQueryData(['session'], { state: 'signed-in', subject: recordingId, csrfToken: 'changed' });
@@ -321,6 +341,7 @@ test('retirement discards delayed controls across session/provider/source A/B/A 
 
 test('production entry explicitly reloads the current Subject before reading a fresh first window', async () => {
   const mounted = await ui();
+  mounted.client.setQueryData(['session'], session);
   try {
     const fixture = musicReleaseExample();
     const addresses: MusicReleaseAddress[] = [];
@@ -333,7 +354,7 @@ test('production entry explicitly reloads the current Subject before reading a f
       ...musicAddress,
       locale: 'en',
       source: {},
-      reader: null,
+      reader,
       recoverCurrentPage: async () => {
         props = { ...props, source: {} };
         await mounted.renderOverview(props);
@@ -350,12 +371,10 @@ test('production entry explicitly reloads the current Subject before reading a f
     await mounted.renderOverview({ ...props, source: {} });
     expect(mounted.host.querySelectorAll('[data-slot="music-release-row"]').length).toBe(0);
     expect(addresses.length).toBe(2);
-    // Equal successful exposure replacement retires the source even for an anonymous reader.
+    // Equal successful exposure replacement retires the bound viewer's source.
     await mounted.click(m.music_release_recover());
-    await act(async () => {
-      mounted.client.setQueryData(['exposure', 'viewer'], { allowed: [] });
-      mounted.client.setQueryData(['exposure', 'viewer'], { allowed: [] });
-    });
+    expect(mounted.host.querySelectorAll('[data-slot="music-release-row"]')).toHaveLength(2);
+    await replaceExposure(mounted.client);
     expect(mounted.host.querySelectorAll('[data-slot="music-release-row"]').length).toBe(0);
     const before = addresses.length;
     response = { ok: false, reason: 'invalid' };
@@ -370,8 +389,9 @@ test('production entry explicitly reloads the current Subject before reading a f
 
 test('a replacement during failed or retired recovery cannot silently admit the old body or its pending request', async () => {
   const mounted = await ui();
+  mounted.client.setQueryData(['session'], session);
   const replacement = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  replacement.setQueryData(['session'], { state: 'signed-out' });
+  replacement.setQueryData(['session'], session);
   try {
     const fixture = musicReleaseExample();
     let finish!: () => void;
@@ -381,7 +401,7 @@ test('a replacement during failed or retired recovery cannot silently admit the 
       ...musicAddress,
       locale: 'en',
       source: {},
-      reader: null,
+      reader,
       initial: await fixture.read(),
       transport: async (address) => {
         addresses.push(address);
@@ -407,10 +427,7 @@ test('a replacement during failed or retired recovery cannot silently admit the 
       busy.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
     });
     expect(attempts).toBe(1);
-    await act(async () => {
-      mounted.client.setQueryData(['exposure', 'viewer'], { allowed: [] });
-      mounted.client.setQueryData(['exposure', 'viewer'], { allowed: [] });
-    });
+    await replaceExposure(mounted.client);
     props = { ...props, source: {} };
     await mounted.render(props);
     await act(async () => {

@@ -21,7 +21,7 @@ function member(value: unknown, key: string): unknown {
  * client catches up. Use its real Eden proxy/transport without casting an undelivered
  * client type. Every response crosses the owner's closed decoder before becoming data.
  */
-export function createNativeEditionApi(client?: KernelClient): EditionApi {
+export function createNativeEditionApi(client?: KernelClient, options?: { includeIdentity: boolean }): EditionApi {
   async function read<T>(
     id: string,
     authorization: string,
@@ -37,8 +37,12 @@ export function createNativeEditionApi(client?: KernelClient): EditionApi {
       const endpoint = revision ? member(resource, 'revision') : resource;
       const get = member(endpoint, 'get');
       if (typeof get !== 'function') return { state: 'unavailable', status: 503, reason: 'source' };
+      const headers =
+        !revision && options?.includeIdentity
+          ? { authorization, 'rezics-edition-identity': 'true' }
+          : { authorization };
       const result: unknown = await Reflect.apply(get, endpoint, [
-        { headers: { authorization }, fetch: { redirect: 'manual', cache: 'no-store' } },
+        { headers, fetch: { redirect: 'manual', cache: 'no-store' } },
       ]);
       const status = member(result, 'status');
       if (status === 401 || status === 403) return { state: 'refused', status };

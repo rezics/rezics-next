@@ -458,18 +458,21 @@ export function PublicationFacts({
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  <SelectItem value={null}>{m.correction_choose({}, o)}</SelectItem>
+                  <SelectItem value={null} data-value="">
+                    {m.correction_choose({}, o)}
+                  </SelectItem>
                   {fields(currentProfile?.fields ?? profile.fields).map((property) => (
                     <SelectItem
                       className="[&>span]:min-w-0 [&>span]:shrink [&>span]:whitespace-normal [overflow-wrap:anywhere]"
                       key={property}
                       value={property}
+                      data-value={property}
                     >
                       {name(property) || property}
                     </SelectItem>
                   ))}
                   {field && currentProfile && !currentProfile.fields.includes(field) && (
-                    <SelectItem value={field} disabled>
+                    <SelectItem value={field} data-value={field} disabled>
                       {name(field) || field}
                     </SelectItem>
                   )}

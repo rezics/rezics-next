@@ -8,7 +8,20 @@ test('publication hands keyboard focus to admitted results and cancels supersede
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://site.test/en/editions/new' });
-  const constructors = ['HTMLElement', 'Element', 'Node', 'MutationObserver', 'ResizeObserver'];
+  const constructors = [
+    'HTMLElement',
+    'HTMLInputElement',
+    'HTMLButtonElement',
+    'HTMLFormElement',
+    'Element',
+    'Node',
+    'Document',
+    'DocumentFragment',
+    'ShadowRoot',
+    'MutationObserver',
+    'ResizeObserver',
+    'Event',
+  ];
   const globals = {
     window,
     document: window.document,
@@ -16,6 +29,8 @@ test('publication hands keyboard focus to admitted results and cancels supersede
     IS_REACT_ACT_ENVIRONMENT: true,
     ...Object.fromEntries(constructors.map((key) => [key, Reflect.get(window, key)])),
     getComputedStyle: window.getComputedStyle.bind(window),
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   };
   const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(globals))
@@ -26,7 +41,7 @@ test('publication hands keyboard focus to admitted results and cancels supersede
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { EditionPublicationPanel } = await import('../src/content-editions/edition-create-view');
-  const { publicationFixture, subjectId } =
+  const { creatorId, publicationFixture, subjectId } =
     await import('../src/stories/content/editions/edition-publication-fixtures');
   const { m } = await import('../src/paraglide/messages.js');
   const { userEvent } = await import('storybook/test');
@@ -35,7 +50,7 @@ test('publication hands keyboard focus to admitted results and cancels supersede
   document.body.append(outside, host);
   const root = createRoot(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(['session'], { state: 'signed-in', subject: 'owner', csrfToken: 'csrf' });
+  client.setQueryData(['session'], { state: 'signed-in', subject: creatorId, csrfToken: 'csrf' });
   const mount = async () => {
     await act(async () => root.render(null));
     const fixture = await publicationFixture('selection');
@@ -72,7 +87,11 @@ test('publication hands keyboard focus to admitted results and cancels supersede
     await press(m.edition_publication_accept_review());
     expect(focused()).toBe(m.edition_publication_draft_heading());
     expect(button(m.edition_publication_publish()).disabled).toBe(true);
-    await act(async () => userEvent.click(host.querySelector('[type="checkbox"]')!));
+    const confirmation = host.querySelector<HTMLElement>('[role="checkbox"]')!;
+    expect(confirmation.getAttribute('aria-checked')).toBe('false');
+    await act(async () => userEvent.click(confirmation));
+    expect(confirmation.getAttribute('aria-checked')).toBe('true');
+    expect(button(m.edition_publication_publish()).disabled).toBe(false);
     await press(m.edition_publication_publish());
     expect(focused()).toBe(m.edition_publication_published_heading());
     expect(fixture.calls.filter((call) => call.path.endsWith(':publish'))).toHaveLength(1);

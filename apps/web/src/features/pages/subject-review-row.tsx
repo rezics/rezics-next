@@ -156,6 +156,7 @@ export function SubjectReviewRow({
   now,
   details,
   actions,
+  menu,
   book = false,
   headingLevel,
 }: {
@@ -166,6 +167,7 @@ export function SubjectReviewRow({
   now: string;
   details: ReactNode;
   actions: ReactNode;
+  menu?: ReactNode;
   book?: boolean;
   headingLevel: 2 | 3;
 }) {
@@ -175,7 +177,6 @@ export function SubjectReviewRow({
       ? suppliedProfile
       : undefined;
   const options = { locale: locale as never };
-  const { lastActivityAt } = subjectCommunityActivity(thread);
   const count = new Intl.NumberFormat(locale);
   const stats = [
     profile?.reviewCount === undefined
@@ -188,11 +189,11 @@ export function SubjectReviewRow({
   return (
     <ContentItemFrame
       data-slot="subject-review"
-      className="grid min-w-0 gap-4 py-3 sm:py-4 md:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] md:gap-7 lg:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]"
+      className="relative grid min-w-0 gap-4 py-3 sm:py-4 md:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] md:gap-7 lg:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]"
     >
       <div
         data-slot="community-native-author"
-        className="flex min-w-0 flex-wrap items-start justify-between gap-3 self-start md:flex-col"
+        className="flex min-w-0 flex-wrap items-start justify-between gap-3 self-start pe-10 md:flex-col md:pe-0"
       >
         <Byline
           author={author}
@@ -220,7 +221,7 @@ export function SubjectReviewRow({
       <div data-slot="subject-review-content" className="min-w-0 space-y-3">
         <div
           data-slot="subject-review-metadata"
-          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
+          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 md:pe-10"
         >
           <SubjectReviewScore thread={thread} locale={locale} book={book} />
           <time
@@ -230,6 +231,7 @@ export function SubjectReviewRow({
           >
             {timeText(thread.createdAt, now, locale)}
           </time>
+          <div className="absolute end-0 top-3 sm:top-4">{menu}</div>
         </div>
         {thread.title && (
           <ContentItemHeading
@@ -263,13 +265,6 @@ export function SubjectReviewRow({
           </a>
         )}
         {actions ? <ListRowControl data-content-item-slot="actions">{actions}</ListRowControl> : null}
-        {lastActivityAt ? (
-          <p data-slot="conversation-activity" className="text-sm text-muted-foreground">
-            <time dateTime={lastActivityAt} title={fullDateTime(lastActivityAt, locale)}>
-              {m.board_thread_last_activity({ time: timeText(lastActivityAt, now, locale) }, options)}
-            </time>
-          </p>
-        ) : null}
         {details}
       </div>
     </ContentItemFrame>

@@ -1,5 +1,5 @@
 import type { FeedItem, FeedPage } from '../pages/home-feed-read';
-import { isEnabledContentVote } from '@rezics/client';
+import { ENABLED_CONTENT_VOTES, isEnabledContentVote } from '@rezics/client';
 import type { FeedReaction } from './vote-control';
 
 type FeedOrigin = { key: string; reader: string | null; isCurrent(): boolean };
@@ -22,7 +22,38 @@ export function homeFeedReaction(
   },
 ): FeedReaction | undefined {
   const summary = item.summary;
-  if (item.destination.kind === 'subject') return;
+  if (item.destination.kind === 'subject') {
+    const projection = 'subjectReactions' in summary ? summary.subjectReactions : undefined;
+    const id = item.destination.id;
+    if (
+      !projection ||
+      item.key.owner !== 'semantic' ||
+      item.key.id !== id ||
+      summary.id !== id ||
+      projection.target?.targetKind !== 'subject' ||
+      projection.target.targetId !== id
+    )
+      return;
+    const { counts, viewer, action } = projection;
+    const current = input.origin?.isCurrent() ?? true;
+    const guest = current && !input.signedIn && action === 'sign_in';
+    const member = current && input.signedIn && viewer?.state === 'available';
+    const complete = counts.state === 'available';
+    return {
+      target: { kind: 'subject', id },
+      counts: complete ? counts.values : {},
+      completeCounts: complete,
+      value: member && isEnabledContentVote(viewer.kind) ? viewer.kind : null,
+      ...(input.origin ? { reactionOrigin: input.origin } : {}),
+      sourceWatermark: complete ? counts.asOf : null,
+      personalReady: guest || (member && action === 'allowed'),
+      signInAllowed: guest,
+      allowedKinds: action === 'denied' ? [] : ENABLED_CONTENT_VOTES,
+      optimistic: false,
+      settleWithRead: false,
+      allowDiscard: true,
+    };
+  }
   if (!input.hasReactionFreshness || input.reactionsAsOf === undefined) return;
   if (!('reactionTarget' in summary) || !summary.reactionTarget || !('reactions' in summary) || !summary.reactions)
     return;
@@ -98,6 +129,7 @@ export function homeFeedReactionStatus(
   item: FeedItem,
   reaction: FeedReaction | undefined,
 ): HomeFeedReactionStatus | undefined {
-  if (item.destination.kind !== 'thread' && item.destination.kind !== 'post') return;
+  if (item.destination.kind !== 'thread' && item.destination.kind !== 'post' && item.destination.kind !== 'subject')
+    return;
   return reaction?.allowedKinds?.length === 0 ? 'denied' : reaction?.personalReady ? undefined : 'unavailable';
 }

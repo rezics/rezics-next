@@ -52,14 +52,32 @@ test('two files for one episode stay distinct from the release, and a concealed 
   const fixture = catalogueFileProfileFixture('ready');
   const page = await fixture.read();
   if (!page.ok || !page.stream) throw new Error('Expected file streams');
-  const episode = page.streams.find((stream) => stream.kind === 'episode');
-  const group = page.streams.find((stream) => stream.kind === 'group');
-  const release = page.streams.find((stream) => stream.kind === 'release');
-  expect(episode).toBeDefined();
-  expect(group).toBeDefined();
-  expect(release).toMatchObject({ kind: 'release', property: 'schema:exampleOfWork' });
-  expect(catalogueFile).not.toBe(catalogueFileTwo);
-  expect(catalogueFile).not.toBe(catalogueRelease);
+  const episode = page.streams.find((stream) => stream.key === 'forward:schema:encodesCreativeWork');
+  const group = page.streams.find((stream) => stream.key === 'forward:rezics:releaseGroup');
+  const release = page.streams.find((stream) => stream.key === 'inverse:schema:associatedMedia');
+  expect(episode?.kind).toBe('episode');
+  expect(group?.kind).toBe('group');
+  expect(release?.kind).toBe('release');
+  expect(page.streams.find((stream) => stream.key === 'inverse:schema:exampleOfWork')?.kind).toBe('release');
+
+  const files = await fixture.client.subjects({ id: catalogueEpisode }).links.get({
+    query: {
+      context: page.public.subject.context,
+      property: 'schema:encodesCreativeWork',
+      language: 'en',
+      limit: RELEASE_ASSOCIATION_LIMIT,
+    },
+  });
+  expect(files.data?.links.map((link) => link.subject)).toEqual([catalogueFile, catalogueFileTwo]);
+  for (const link of files.data!.links) {
+    expect(link.summary?.type).toBe('schema:MediaObject');
+    expect(link.assertion?.value).toEqual({ type: 'value', content: catalogueEpisode });
+    expect(link.subject).not.toBe(catalogueRelease);
+  }
+  const edition = await fixture.read(release!.key, undefined, catalogueRelease);
+  if (!edition.ok) throw new Error('Expected the release that includes this file');
+  expect(edition.detail?.subject).toMatchObject({ id: catalogueRelease, type: 'rezics:AnimeRelease' });
+  expect(await fixture.read(episode!.key, undefined, catalogueRelease)).toMatchObject({ ok: false, reason: 'invalid' });
   const concealed = await catalogueFileProfileFixture('concealed-episode').read();
   if (!concealed.ok) throw new Error('Expected concealed episode');
   expect(concealed.public.related[catalogueEpisode]?.labels).toEqual({});
@@ -74,7 +92,7 @@ test('precise file correction uses the selected assertion; a stale read does not
   const page = await fixture.read();
   if (!page.ok) throw new Error('Expected current file');
   const key = '00000000-0000-4000-8000-00000000a280';
-  const original = page.public.subject.statements['wdt:P4092']![0]!;
+  const original = structuredClone(page.public.subject.statements['wdt:P4092']![0]!);
   const result = await fixture.propose({
     id: catalogueFile,
     key,
@@ -90,7 +108,7 @@ test('precise file correction uses the selected assertion; a stale read does not
   expect(page.public.subject.statements['wdt:P4092']![0]).toEqual(original);
   const post = fixture.calls.find((call) => call.method === 'POST')!;
   expect(post.path).toBe(`/v1/subjects/${catalogueFile}/candidates`);
-  expect(fixture.receipts.get(key)).toMatchObject({ candidate: '00000000-0000-4000-8000-00000000a299' });
+  expect(fixture.receipts.get(JSON.stringify(key))).toMatchObject({ candidate: '00000000-0000-4000-8000-00000000a299' });
   fixture.setScenario('stale');
   expect(await fixture.read()).toEqual({ ok: false, reason: 'stale' });
 });
@@ -133,7 +151,7 @@ test('file companion entry needs current type admission and eight locales keep t
   );
   expect(html).toContain('/file');
   expect(html).toContain(`fileSource=${catalogueFile}`);
-  expect(html).toContain('Open a fresh Global correction visit');
+  expect(html).toContain(m.catalogue_file_global_correction_entry({}, { locale: 'en' }));
   const origin: CatalogueFileCorrectionOrigin = {
     subject: catalogueFile,
     type: 'schema:MediaObject',
@@ -221,7 +239,7 @@ test('selected Context refusal offers a fresh Global visit without the selected 
   const html = renderToStaticMarkup(
     createElement(CatalogueFileProfileContextUnavailable, { locale: 'en', returnHref, globalHref }),
   );
-  expect(html).toContain('correction writer supports Global only');
+  expect(html).toContain(m.catalogue_file_context_unsupported({}, { locale: 'en' }));
   expect(html).toContain(`href="${returnHref}"`);
   expect(html).toContain(`href="${globalHref.replaceAll('&', '&amp;')}"`);
 });

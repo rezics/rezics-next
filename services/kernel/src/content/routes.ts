@@ -82,7 +82,7 @@ import { mediaImportRoutes } from './media-import-routes.ts';
 import { reportRoutes } from './report-routes.ts';
 import { isErasedPlaceholder } from './model.ts';
 import type { Anchored, AnchoredPosition, ReadContext } from './model.ts';
-import { clearReaction, isReactionSetEnabled, setReaction, type ReactionKind } from './reactions.ts';
+import { REACTION_KINDS, clearReaction, isReactionSetEnabled, setReaction, type ReactionKind } from './reactions.ts';
 import { readThreadWatchState, unwatchThread, watchThread } from './watch.ts';
 import { watchRoutes } from './watch-routes.ts';
 import { readThreadReadingPosition, setThreadReadingPosition } from './thread-reading-position.ts';
@@ -236,7 +236,7 @@ const writeSecurity = [{ bearerAuth: [] }];
 function writeRate() {
   return memoizedValue(writeRate, () => defineRateLimit({ family: 'write', units: 1 }));
 }
-const subjectReactionKinds: ReadonlySet<string> = new Set(['like', 'love', 'laugh', 'insightful', 'sad']);
+const subjectReactionKinds: ReadonlySet<string> = new Set(REACTION_KINDS);
 function reactionInput() {
   return memoizedValue(reactionInput, () => strictContentSchema(ReactionInputSchema()));
 }

@@ -1,3 +1,5 @@
+import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
+import { selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act } from 'react';
@@ -5,45 +7,21 @@ import type { PeopleRead } from '../src/features/catalogue/people-profile';
 import type { CreateAuthority } from '../src/features/catalogue/identity-intake';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
+const { window, contributor } = installCatalogueCreationDom();
 
 test('People correction focus stays current and profile creation keeps authority separate from definitions', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.test/en/subjects/person/people' });
-  const globals = {
-    window,
-    ...Object.fromEntries(
-      [
-        'document',
-        'navigator',
-        'HTMLElement',
-        'HTMLInputElement',
-        'HTMLSelectElement',
-        'Element',
-        'Node',
-        'MutationObserver',
-        'ResizeObserver',
-        'Document',
-        'DocumentFragment',
-      ].map((key) => [key, Reflect.get(window, key)]),
-    ),
-    getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  window.history.replaceState(null, '', '/en/subjects/person/people');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { PeopleProfileEditor } = await import('../src/features/catalogue/people-profile-view');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { peopleProfileFixture } = await import('../src/kernel/fake/catalogue-people-profile');
-  const { readPeopleProfile } = await import('../src/features/catalogue/people-profile');
+  const { peopleProfiles, readPeopleProfile } = await import('../src/features/catalogue/people-profile');
   const { m } = await import('../src/paraglide/messages.js');
   const testing = createRequire(require.resolve('storybook/test'));
   const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
-  const user = userEvent.setup({ document: window.document });
+  const { user, choose } = contributor();
   const fixture = peopleProfileFixture('ready', 'en', 'person');
   const initial = await fixture.transport.load();
   if (!initial.ok) throw new Error('Expected a current Person profile');
@@ -158,11 +136,13 @@ test('People correction focus stays current and profile creation keeps authority
     await waitFor(() =>
       expect(within(host).getByRole('alert').textContent).toBe(m.identity_intake_authority_refused_permission()),
     );
-    const type = within(host).getByRole('combobox', { name: m.catalogue_create_type() }) as HTMLSelectElement;
-    expect(Array.from(type.options).map((option) => option.value)).toEqual(
-      expect.arrayContaining(['schema:Person', 'schema:Organization']),
-    );
-    await act(async () => user.selectOptions(type, 'schema:Person'));
+    const type = () => within(host).getByRole('combobox', { name: m.catalogue_create_type() });
+    const profiles = peopleProfiles(createFixture.release, 'en');
+    for (const id of ['schema:Organization', 'schema:Person']) {
+      const profile = profiles.find((item) => item.id === id)!;
+      await choose(type(), profile.label);
+      expect(selectValue(type())).toBe(id);
+    }
     const label = within(host).getByRole('textbox', { name: m.catalogue_create_label() });
     await act(async () => user.type(label, 'Retained profile draft'));
     expect(
@@ -174,9 +154,7 @@ test('People correction focus stays current and profile creation keeps authority
     await waitFor(() =>
       expect(within(host).getByRole('alert').textContent).toBe(m.identity_intake_authority_unknown()),
     );
-    expect((within(host).getByRole('combobox', { name: m.catalogue_create_type() }) as HTMLSelectElement).value).toBe(
-      'schema:Person',
-    );
+    expect(selectValue(type())).toBe('schema:Person');
     expect((within(host).getByRole('textbox', { name: m.catalogue_create_label() }) as HTMLInputElement).value).toBe(
       'Retained profile draft',
     );
@@ -184,9 +162,7 @@ test('People correction focus stays current and profile creation keeps authority
   } finally {
     await act(async () => root.unmount());
     client.clear();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    outside.remove();
+    host.remove();
   }
 });

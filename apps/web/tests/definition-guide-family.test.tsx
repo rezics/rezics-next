@@ -1,3 +1,4 @@
+import { selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import type { ReactNode } from 'react';
@@ -21,7 +22,14 @@ async function mounted(run: (mountedSurface: Awaited<ReturnType<typeof surface>>
     'document',
     'navigator',
     'HTMLElement',
-    'HTMLSelectElement',
+    'HTMLInputElement',
+    'HTMLButtonElement',
+    'NodeFilter',
+    'ShadowRoot',
+    'Document',
+    'ResizeObserver',
+    'requestAnimationFrame',
+    'cancelAnimationFrame',
     'Element',
     'Node',
     'DocumentFragment',
@@ -76,15 +84,12 @@ async function surface() {
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
   };
-  const change = async (select: HTMLSelectElement, value: string) => {
-    await act(async () => {
-      select.value = value;
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
-  };
   const changeText = async (input: HTMLInputElement, value: string) => {
     await act(async () => {
-      input.value = value;
+      // The native setter leaves React's previous-value tracker intact until the input event.
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+      if (!setter) throw new Error('Missing input setter');
+      setter.call(input, value);
       input.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
   };
@@ -102,7 +107,6 @@ async function surface() {
     client,
     host,
     render,
-    change,
     changeText,
     keyboardClick,
     pointerClick,
@@ -473,6 +477,7 @@ test('pinned long names and exact regex, target, unit and field references remai
     const codes = [...host.querySelectorAll('code')].map((code) => code.textContent);
     expect(codes).toContain(pattern);
     expect(codes).toContain(fieldId);
+    expect(codes).toContain('missing:qualifier');
     expect(codes.filter((value) => value === exact)).toHaveLength(2);
     expect(host.textContent).toContain(m.guide_maximum());
     expect(host.textContent).toContain('999');
@@ -504,7 +509,8 @@ test('loading, failure eligibility, empty and missing meaning stay distinct and 
           />,
         );
       await show(read);
-      const id = host.querySelector('select')!.id;
+      const id = selectTrigger(host).id;
+      expect(id).not.toBe('');
       await show();
       expect(host.querySelector('[role="status"]')!.textContent).toBe(m.guide_loading());
       expect(host.querySelector('[role="alert"], select, button')).toBeNull();
@@ -516,7 +522,7 @@ test('loading, failure eligibility, empty and missing meaning stay distinct and 
       ] as const) {
         await show({ ok: false, reason });
         expect(host.querySelector('[role="alert"]')!.textContent).toBe(meaning);
-        expect(host.querySelector('[role="status"], select')).toBeNull();
+        expect(host.querySelector('[role="status"], select, [role="combobox"]')).toBeNull();
         expect(host.querySelector('button') !== null).toBe(eligible);
         if (eligible) await act(async () => host.querySelector('button')!.click());
       }
@@ -525,7 +531,7 @@ test('loading, failure eligibility, empty and missing meaning stay distinct and 
       expect(host.querySelector('[role="status"]')!.textContent).toBe(m.guide_empty());
       expect(host.querySelector('[role="alert"], select, button')).toBeNull();
       await show(read);
-      expect(host.querySelector('select')!.id).toBe(id);
+      expect(selectTrigger(host).id).toBe(id);
       const back =
         '/en/subjects/00000000-0000-4000-8000-000000000001/a-book/edit?property=schema%3Aauthor&statement=uncertain#value';
       await render(<DefinitionGuideLink locale="en" address={{ ...address, returnTo: back }} field />);
@@ -757,7 +763,7 @@ test('initial and retired-address completions stay silent across departure and r
       exact: async () => ({ ok: false, reason: 'no-match' }),
     };
     const show = (address: GuideAddress, initial?: GuideRead) =>
-      render(<DefinitionGuide address={address} locale="en" transport={transport} initial={initial} />);
+      render(<DefinitionGuide address={address} locale="en" transport={transport} {...(initial ? { initial } : {})} />);
     await show(fixture.address);
     const back = host.querySelector('a')!;
     back.focus();
@@ -772,6 +778,8 @@ test('initial and retired-address completions stay silent across departure and r
     await act(async () => oldCompletion({ ok: false, reason: 'unavailable' }));
     await show(fixture.address, read);
     expect(document.activeElement).toBe(back);
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(host.textContent).toContain(read.release.digest);
     expect(reads).toBe(2);
   });
 });

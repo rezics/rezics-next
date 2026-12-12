@@ -4,6 +4,7 @@ import { human, selectManagementStory } from '../../../accounts/management/story
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
+import { directoryLinkName } from '../managed-accounts/support';
 import { selectVerificationStory, viewport } from '../verification/fixtures';
 
 function directory(mode: Parameters<typeof selectManagementStory>[0], reviewer = false) {
@@ -46,6 +47,14 @@ export const SignedIn: Story = {
     );
     await expect(main.queryByRole('link', { name: m.av_review_title() })).toBeNull();
     const identity = main.getByRole('region', { name: m.managed_your_account() });
+    const personal = within(identity);
+    await expect(personal.getByRole('heading', { level: 2, name: m.managed_your_account() })).toBeVisible();
+    await expect(personal.getByRole('link', { name: directoryLinkName(human) })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/accounts/${human.id}`,
+    );
+    const profile = personal.getByRole('link', { name: `${m.acctdirectory_profile()} · @${human.handle}` });
+    await expect(profile).toHaveAttribute('href', `/${getLocale()}/@${human.handle}`);
     const organizations = main.getByRole('region', { name: m.managed_organizations_title() });
     const directory = identity.closest('article')!;
     expect(directory.scrollWidth).toBeLessThanOrEqual(directory.clientWidth + 1);
