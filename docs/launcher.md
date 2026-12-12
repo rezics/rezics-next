@@ -68,6 +68,7 @@ empty match list or a row error. Equal trimmed queries share one lookup, up to f
 run concurrently per batch, and interruption cancels the in-flight lookups. The batch sends query
 text or a Subject ID through the shared public Subject client. The agent chooses which results to
 apply separately through `link-vn`.
+For cross-device profiles, saves and reviewed transfers, see [Data and sync](launcher/cloud-sync.md).
 On first use, choose **Sign in to REZICS** or **Offline mode**. Both open the local Library.
 The [startup contract](launcher/workbench.md#startup-and-identity) separates the remembered choice, network
 availability and account authority. The local Subject link joins records on the device. Agents can use authorized
@@ -308,7 +309,7 @@ responsibilities. The
 ## Local saves
 
 The [local save contract](launcher/saves.md) owns backup, world selection, import, restore and crash recovery.
-The [cloud sync inventory](launcher/cloud-sync.md) tracks the separate work needed for cross-device saves.
+Use [Cloud saves](launcher/cloud-sync.md) to move a reviewed backup between explicitly linked installations.
 
 ## Online package distribution
 
