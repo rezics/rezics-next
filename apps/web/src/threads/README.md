@@ -146,7 +146,11 @@ Thread activity gives the public reply count once, including zero and lower boun
 discussion link still jumps to the first readable reply or the conversation heading.
 
 Global, Realm and Subject discussion rows offer Save and Watch from the current reading window. The
-first personal read belongs to opening the corresponding control. A Subject quotation has its own
+first personal read belongs to opening the corresponding control. Save opens the same collection picker
+on a card, on the discussion header and on each available post. An open discussion uses one batched read
+for its bookmark indicators. Confirming an addition or removal targets the selected destination and the
+exact discussion or post. Dismissing the picker preserves membership and returns focus to its trigger.
+A Subject quotation has its own
 destination and never inherits a Thread action. A report requires the source's report admission and
 verification configuration. Sharing uses the canonical discussion address, without the caller's list
 or account coordinates. A visitor can share the public conversation they are reading.
