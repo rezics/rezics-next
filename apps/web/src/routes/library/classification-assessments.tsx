@@ -1,6 +1,8 @@
 import { useRef, useEffect, useCallback } from 'react';
 import { ClassificationWindows } from '../../ratings/own-classifications/window-navigation';
-import { createFileRoute, useLocation } from '@tanstack/react-router';
+import { personalToolLink } from '../../library/personal-tool-return';
+import { ArrowLeftIcon } from 'lucide-react';
+import { createFileRoute, Link, useLocation } from '@tanstack/react-router';
 import { useHistoryCurrentOrigin } from '../../library/history-current-origin';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
@@ -87,52 +89,58 @@ function ClassificationAssessmentsRoute() {
   if (departureOwner.current.episode !== episode || departureOwner.current.initial !== initial)
     departureOwner.current = { episode, initial };
   return (
-    <ClassificationsReader
-      key={readerKey}
-      initial={initial}
-      windows={windows}
-      frontier={frontier ?? { cursor: null, selected: null }}
-      locale={locale}
-      subject={origin.subject}
-      state={state}
-      isCurrent={() => address.isCurrent() && origin.current(0)}
-      read={read}
-      onNext={(next, keyboard) => {
-        if (!address.isCurrent() || !origin.current(0)) return;
-        windows.stage(next, keyboard ?? false);
-        void navigate({
-          search: (current) => {
-            const updated: Record<string, unknown> = { ...current };
-            delete updated.cursor;
-            delete updated.selectedSubjectId;
-            delete updated.selectedAssociationId;
-            return { ...updated, ...classificationSearch(next) };
+    <div className="mx-auto min-w-0 max-w-4xl">
+      <Link to="/library" className={`${personalToolLink} text-muted-foreground hover:text-foreground`}>
+        <ArrowLeftIcon aria-hidden="true" className="size-4 shrink-0" />
+        {m.nav_library()}
+      </Link>
+      <ClassificationsReader
+        key={readerKey}
+        initial={initial}
+        windows={windows}
+        frontier={frontier ?? { cursor: null, selected: null }}
+        locale={locale}
+        subject={origin.subject}
+        state={state}
+        isCurrent={() => address.isCurrent() && origin.current(0)}
+        read={read}
+        onNext={(next, keyboard) => {
+          if (!address.isCurrent() || !origin.current(0)) return;
+          windows.stage(next, keyboard ?? false);
+          void navigate({
+            search: (current) => {
+              const updated: Record<string, unknown> = { ...current };
+              delete updated.cursor;
+              delete updated.selectedSubjectId;
+              delete updated.selectedAssociationId;
+              return { ...updated, ...classificationSearch(next) };
+            },
+            hash: location.hash,
+          });
+        }}
+        commands={{
+          confirmMovement: {
+            get current() {
+              return departureControl.current?.confirm ?? null;
+            },
           },
-          hash: location.hash,
-        });
-      }}
-      commands={{
-        confirmMovement: {
-          get current() {
-            return departureControl.current?.confirm ?? null;
-          },
-        },
-        csrfToken: () => origin.credential(0) ?? null,
-        send: (intent, signal) =>
-          executeClassificationIntent({ data: intent, signal, headers: { 'x-csrf-token': intent.csrfToken } }),
-        review: (intent, signal) =>
-          reviewClassificationIntent({ data: intent, signal, headers: { 'x-csrf-token': intent.csrfToken } }),
-        departure: (dirty, locked, current, retire) => (
-          <OwnVotesDeparture
-            owner={departureOwner.current}
-            dirty={dirty}
-            locked={locked}
-            isCurrent={current}
-            onLeave={retire}
-            confirmMovement={departureControl}
-          />
-        ),
-      }}
-    />
+          csrfToken: () => origin.credential(0) ?? null,
+          send: (intent, signal) =>
+            executeClassificationIntent({ data: intent, signal, headers: { 'x-csrf-token': intent.csrfToken } }),
+          review: (intent, signal) =>
+            reviewClassificationIntent({ data: intent, signal, headers: { 'x-csrf-token': intent.csrfToken } }),
+          departure: (dirty, locked, current, retire) => (
+            <OwnVotesDeparture
+              owner={departureOwner.current}
+              dirty={dirty}
+              locked={locked}
+              isCurrent={current}
+              onLeave={retire}
+              confirmMovement={departureControl}
+            />
+          ),
+        }}
+      />
+    </div>
   );
 }

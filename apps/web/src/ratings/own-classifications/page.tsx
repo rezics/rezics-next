@@ -1,8 +1,15 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { Button } from '@rezics/ui/shadcn/button';
+import { PageHeading } from '../../shell/page-heading';
+import { subjectHref } from '../../subject/subject-href';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
-import { classificationAddressKey, classificationPair, indexOwnClassifications } from './inventory';
+import {
+  classificationAddressKey,
+  classificationPair,
+  classificationSearch,
+  indexOwnClassifications,
+} from './inventory';
 import type { ClassificationCommands } from './editor';
 import { ClassificationInspection, ClassificationAvailability, OwnState, classificationControl } from './inspection';
 import { classificationActionAllowed } from './intent';
@@ -140,6 +147,11 @@ export function OwnClassificationsWorkspace({
     commands?.retire?.();
     onNext(target, keyboard);
   }
+  const path = `/${options.locale}/library/classification-assessments`;
+  function visitHref(address: ClassificationFrontier) {
+    const search = new URLSearchParams(classificationSearch(address));
+    return search.size ? `${path}?${search}` : path;
+  }
   const feedback = () => {
     if (state === 'signed-out') return m.own_classifications_signed_out({}, options);
     if (state === 'denied') return m.own_classifications_denied({}, options);
@@ -150,14 +162,29 @@ export function OwnClassificationsWorkspace({
     return m.own_classifications_unavailable({}, options);
   };
   return (
-    <main className="mx-auto min-w-0 max-w-4xl space-y-6 p-4">
-      <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold">
+    <article className="mx-auto min-w-0 max-w-4xl space-y-4 pt-1 text-foreground wrap-anywhere">
+      <PageHeading ref={heading} tabIndex={-1}>
         {m.own_classifications_title({}, options)}
-      </h1>
-      <p>{m.own_classifications_intro({}, options)}</p>
+      </PageHeading>
       {!admitted ? (
         <div role="status" className="space-y-3">
           <p>{feedback()}</p>
+          {state === 'signed-out' ? (
+            <a
+              className={buttonVariants({ className: control })}
+              href={`/auth/sign-in?return_to=${encodeURIComponent(visitHref(frontier))}`}
+            >
+              {m.account_sign_in({}, options)}
+            </a>
+          ) : null}
+          {state === 'invalid-address' || state === 'stale-continuation' || state === 'moved-home' ? (
+            <a
+              className={buttonVariants({ variant: 'outline', className: control })}
+              href={state === 'stale-continuation' ? visitHref({ ...frontier, cursor: null }) : path}
+            >
+              {m.library_collections_first_page({}, options)}
+            </a>
+          ) : null}
           {state === 'unavailable' && current() ? (
             <Button className={control} onClick={() => current() && void onRetry(frontier)}>
               {m.own_classifications_retry({}, options)}
@@ -166,7 +193,9 @@ export function OwnClassificationsWorkspace({
         </div>
       ) : (
         <>
-          <p role="status">{m.own_classifications_coverage({}, options)}</p>
+          <p role="status" className="text-sm leading-relaxed text-muted-foreground">
+            {m.own_classifications_coverage({}, options)}
+          </p>
           {admitted.items.length === 0 ? (
             <p role="status">
               {admitted.next === null
@@ -174,26 +203,49 @@ export function OwnClassificationsWorkspace({
                 : m.own_classifications_sparse({}, options)}
             </p>
           ) : null}
-          <ol key={generation} className="divide-y divide-border" aria-label={m.own_classifications_title({}, options)}>
-            {admitted.items.map((row) => {
+          <ol
+            key={generation}
+            className="divide-y divide-border border-y"
+            aria-label={m.own_classifications_title({}, options)}
+          >
+            {admitted.items.map((row, position) => {
               const pair = classificationPair(row);
               const expanded = selected === row;
+              const titleId = `${detailId}-title-${position}`;
               return (
-                <li key={pair} className="min-w-0 space-y-3 py-4 wrap-anywhere">
-                  {row.state === 'available' ? (
-                    <>
-                      <p className="font-semibold">{row.subject.label ?? m.subject_value_unlabelled({}, options)}</p>
-                      <p>{row.target.label ?? m.subject_value_unlabelled({}, options)}</p>
-                    </>
-                  ) : (
-                    <p>{m.own_classifications_withheld({}, options)}</p>
-                  )}
-                  <OwnState row={row} locale={locale} />
-                  {!expanded ? <ClassificationAvailability row={row} locale={locale} /> : null}
+                <li
+                  key={pair}
+                  className="grid min-w-0 items-center gap-x-6 gap-y-3 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)]"
+                >
+                  <div className="min-w-0 space-y-2">
+                    <h2 id={titleId} className="text-base leading-snug font-semibold sm:text-lg">
+                      {row.state === 'available'
+                        ? [row.subject, row.target].map((summary, index) => (
+                            <span key={index}>
+                              {index ? ' · ' : null}
+                              <a
+                                className="rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                                href={subjectHref({ id: summary.id, label: '' }, locale).href}
+                                onClick={(event) => {
+                                  if (!current()) event.preventDefault();
+                                }}
+                              >
+                                {summary.label ?? m.subject_value_unlabelled({}, options)}
+                              </a>
+                            </span>
+                          ))
+                        : m.own_classifications_withheld({}, options)}
+                    </h2>
+                    <OwnState row={row} locale={locale} />
+                    <div className="text-sm text-muted-foreground empty:hidden">
+                      <ClassificationAvailability row={row} locale={locale} />
+                    </div>
+                  </div>
                   {row.state === 'available' || (commands && classificationActionAllowed(row, 'DELETE')) ? (
                     <Button
-                      className={control}
-                      variant="outline"
+                      className={`${control} justify-self-start`}
+                      variant={expanded ? 'secondary' : 'outline'}
+                      aria-describedby={titleId}
                       ref={expanded ? opener : undefined}
                       aria-expanded={expanded}
                       aria-controls={expanded ? detailId : undefined}
@@ -205,7 +257,7 @@ export function OwnClassificationsWorkspace({
                         }
                       }}
                       onClick={() => {
-                        void changeSelection(pair);
+                        void changeSelection(expanded ? null : pair);
                       }}
                     >
                       {m.subject_classification_assessment_inspect({}, options)}
@@ -215,6 +267,7 @@ export function OwnClassificationsWorkspace({
                     <ClassificationInspection
                       key={`${generation}:${pair}`}
                       id={detailId}
+                      titleId={titleId}
                       row={row}
                       commands={commands}
                       locale={locale}
@@ -230,14 +283,18 @@ export function OwnClassificationsWorkspace({
               );
             })}
           </ol>
-          <div key={`navigation:${generation}`} className="flex flex-wrap gap-3">
+          <div key={`navigation:${generation}`} className="flex flex-wrap items-center gap-2 empty:hidden">
             {previous ? (
-              <Button className={control} onClick={(event) => void move(previous.cursor, event.detail === 0)}>
+              <Button
+                variant="outline"
+                className={control}
+                onClick={(event) => void move(previous.cursor, event.detail === 0)}
+              >
                 {m.library_collections_previous({}, options)}
               </Button>
             ) : null}
             {frontier.cursor !== null ? (
-              <Button className={control} onClick={(event) => void move(null, event.detail === 0)}>
+              <Button variant="ghost" className={control} onClick={(event) => void move(null, event.detail === 0)}>
                 {m.library_collections_first_page({}, options)}
               </Button>
             ) : null}
@@ -249,6 +306,6 @@ export function OwnClassificationsWorkspace({
           </div>
         </>
       )}
-    </main>
+    </article>
   );
 }

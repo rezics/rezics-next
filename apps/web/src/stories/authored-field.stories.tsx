@@ -3,6 +3,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
+import subject from '../kernel/recorded/subject.json';
+import { pickText } from '@rezics/composition';
+import { subjectHref } from '../subject/subject-href';
 import { fromPlainText } from '@rezics/document';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { AuthoredField } from '../features/catalogue/authored-field-view';
@@ -43,8 +46,13 @@ function EditorExample({ scenario }: { scenario: AuthoredScenario | 'loading' })
   );
 }
 function Example({ scenario = 'ready' }: { scenario?: AuthoredScenario | 'loading' }) {
+  const locale = getLocale();
+  const href = subjectHref(
+    { id: subject.subject.id, label: pickText(subject.subject.labels, locale).text },
+    locale,
+  ).href;
   return (
-    <PatternStory visitor="Signed In">
+    <PatternStory visitor="Signed In" path={`${href}/authored?property=schema%3Aabstract`}>
       <AppShell>
         <EditorExample scenario={scenario} />
       </AppShell>
@@ -86,14 +94,33 @@ async function compose(canvasElement: HTMLElement, language = 'en', licence = 'C
   await userEvent.click(canvas.getByRole('checkbox', { name: m.authored_original() }));
   return canvas;
 }
+async function previewAndReview(canvas: ReturnType<typeof within>) {
+  await userEvent.click(canvas.getByRole('button', { name: m.authored_preview_draft() }));
+  const preview = await canvas.findByRole('region', { name: m.authored_preview_step() });
+  await expect(preview).toHaveFocus();
+  await expect(preview).toHaveTextContent('A quiet story about friendship.');
+  await userEvent.click(within(preview).getByRole('button', { name: m.authored_continue_review() }));
+  const review = await canvas.findByRole('region', { name: m.authored_continue_review() });
+  await expect(review).toHaveFocus();
+  return within(review);
+}
+async function propose(canvas: ReturnType<typeof within>) {
+  const review = await previewAndReview(canvas);
+  await userEvent.click(review.getByRole('button', { name: m.authored_submit_contribution() }));
+}
 async function submit(canvasElement: HTMLElement) {
   const canvas = await compose(canvasElement);
-  await userEvent.click(canvas.getByRole('button', { name: m.correction_submit() }));
+  await propose(canvas);
   return canvas;
+}
+async function showComposition(canvas: ReturnType<typeof within>) {
+  const compose = canvas.getByRole('button', { name: m.authored_compose_step() });
+  if (!compose.hasAttribute('aria-current')) await userEvent.click(compose);
 }
 async function review(canvasElement: HTMLElement) {
   const canvas = await submit(canvasElement);
   await canvas.findByText(m.authored_submitted());
+  await showComposition(canvas);
   await userEvent.click(canvas.getByRole('button', { name: m.correction_review() }));
   const candidate = await canvas.findByRole('region', { name: m.authored_candidate() });
   await expect(within(candidate).getByText('A quiet story about friendship.')).toBeVisible();
@@ -109,7 +136,25 @@ export const Ready: Story = {
     await expect(canvas.getByRole('textbox', { name: m.authored_text() })).toHaveTextContent(
       'A quiet story about friendship.',
     );
-    await expect(canvas.getByRole('button', { name: m.correction_submit() })).toBeEnabled();
+    const jump = canvas.getByRole('button', { name: m.authored_replacement() });
+    jump.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('form', { name: m.authored_replacement() })).toHaveFocus();
+    const review = await previewAndReview(canvas);
+    await expect(review.getByRole('button', { name: m.authored_submit_contribution() })).toBeEnabled();
+    await userEvent.click(review.getByRole('button', { name: m.authored_edit_draft() }));
+    await expect(canvas.getByRole('textbox', { name: m.authored_language() })).toHaveValue('en');
+  },
+};
+export const AdviceUnavailable: Story = {
+  args: { scenario: 'actions-unavailable' },
+  play: async ({ canvasElement }) => {
+    const canvas = await compose(canvasElement);
+    await previewAndReview(canvas);
+    await userEvent.click(canvas.getByRole('button', { name: m.authored_check_actions() }));
+    await expect(await canvas.findByRole('region', { name: m.authored_continue_review() })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.authored_submit_contribution() })).toBeNull();
+    await expect(canvas.getByText(m.authored_actions_unavailable())).toBeVisible();
   },
 };
 export const Loading: Story = { args: { scenario: 'loading' } };
@@ -144,7 +189,7 @@ export const Denied: Story = {
 export const InvalidLanguage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await compose(canvasElement, 'not_a_language');
-    await userEvent.click(canvas.getByRole('button', { name: m.correction_submit() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.authored_preview_draft() }));
     await canvas.findByText(m.authored_invalid());
     await expect(canvas.getByRole('textbox', { name: m.authored_language() })).toHaveAttribute('aria-invalid', 'true');
   },
@@ -152,7 +197,7 @@ export const InvalidLanguage: Story = {
 export const InvalidLicence: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await compose(canvasElement, 'en', 'Unknown-Licence');
-    await userEvent.click(canvas.getByRole('button', { name: m.correction_submit() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.authored_preview_draft() }));
     await canvas.findByText(m.authored_invalid());
   },
 };
@@ -161,6 +206,7 @@ export const Invalid: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await submit(canvasElement);
     await canvas.findByText(m.correction_invalid());
+    await showComposition(canvas);
     await expect(canvas.getByRole('textbox', { name: m.authored_language() })).toHaveValue('en');
   },
 };
@@ -169,11 +215,12 @@ export const Conflict: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await submit(canvasElement);
     await canvas.findByText(m.correction_stale());
+    await showComposition(canvas);
     await expect(canvas.getByRole('textbox', { name: m.authored_text() })).toHaveTextContent(
       'A quiet story about friendship.',
     );
     await expect(canvas.getByRole('button', { name: m.authored_review_draft() })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.correction_submit() })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: m.authored_preview_draft() })).toBeDisabled();
     await expect(canvas.getByRole('textbox', { name: m.authored_licence() })).toHaveValue('CC-BY-4.0');
     await expect(canvas.getByRole('textbox', { name: m.authored_citation() })).toHaveValue(
       'https://example.org/original-notes',
@@ -188,15 +235,16 @@ export const Conflict: Story = {
     await expect(canvas.getByRole('textbox', { name: m.authored_text() })).toHaveTextContent(
       'A quiet story about friendship.',
     );
-    await waitFor(() => expect(canvas.getByRole('button', { name: m.correction_submit() })).toBeEnabled());
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.authored_preview_draft() })).toBeEnabled());
     // Finish on the actual rejection so the conflict capture includes the retained, frozen draft.
-    await userEvent.click(canvas.getByRole('button', { name: m.correction_submit() }));
+    await propose(canvas);
     await canvas.findByText(m.correction_stale());
+    await showComposition(canvas);
     await expect(canvas.getByRole('textbox', { name: m.authored_text() })).toHaveTextContent(
       'A quiet story about friendship.',
     );
     await expect(canvas.getByRole('button', { name: m.authored_review_draft() })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.correction_submit() })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: m.authored_preview_draft() })).toBeDisabled();
     await expect(canvas.getByRole('textbox', { name: m.authored_language() })).toBeDisabled();
   },
 };
@@ -215,7 +263,7 @@ export const Unavailable: Story = {
       'Existing default correction composition preserves submission and recovery with usable wrapped phone controls',
       async () => {
         const canvas = within(canvasElement);
-        const selected = await canvas.findByRole('region', { name: m.authored_selected() });
+        let selected = await canvas.findByRole('region', { name: m.authored_selected() });
         const article = canvas.getByRole('article');
         const bounds = article.getBoundingClientRect();
         await expect(bounds.width).toBeLessThanOrEqual(canvasElement.ownerDocument.documentElement.clientWidth);
@@ -232,15 +280,15 @@ export const Unavailable: Story = {
           await expect(element.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
           await expect(element.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
         };
-        const property = canvas.getByRole('combobox', { name: m.candidate_field() });
-        const reload = within(selected).getByRole('button', { name: m.authored_reload_current_text() });
+        let property = canvas.getByRole('combobox', { name: m.candidate_field() });
+        let reload = within(selected).getByRole('button', { name: m.authored_reload_current_text() });
         for (const control of [
           property,
           reload,
           canvas.getByRole('textbox', { name: m.authored_language() }),
           canvas.getByRole('textbox', { name: m.authored_licence() }),
           canvas.getByRole('textbox', { name: m.authored_citation() }),
-          canvas.getByRole('button', { name: m.correction_submit() }),
+          canvas.getByRole('button', { name: m.authored_preview_draft() }),
         ])
           await target(control);
         const original = canvas.getByRole('checkbox', { name: m.authored_original() });
@@ -266,13 +314,21 @@ export const Unavailable: Story = {
         }
         await expect(property.textContent).not.toBe('');
         await chooseCurrentSelectOption(property);
+        selected = await canvas.findByRole('region', { name: m.authored_selected() });
+        reload = within(selected).getByRole('button', { name: m.authored_reload_current_text() });
         await waitFor(() => expect(reload).toBeEnabled());
         await userEvent.click(reload);
+        selected = await canvas.findByRole('region', { name: m.authored_selected() });
+        reload = within(selected).getByRole('button', { name: m.authored_reload_current_text() });
         await waitFor(() => expect(reload).toBeEnabled());
         await within(selected).findByText('An aviator meets a young traveller in the desert.');
 
         await submit(canvasElement);
         await canvas.findByText(m.correction_unavailable());
+        await showComposition(canvas);
+        property = canvas.getByRole('combobox', { name: m.candidate_field() });
+        selected = await canvas.findByRole('region', { name: m.authored_selected() });
+        reload = within(selected).getByRole('button', { name: m.authored_reload_current_text() });
         const retry = canvas.getByRole('button', { name: m.correction_retry() });
         await target(retry);
         await expect(property).toBeDisabled();
@@ -299,6 +355,8 @@ export const Unavailable: Story = {
         const candidate = await canvas.findByRole('region', { name: m.authored_candidate() });
         await within(candidate).findByText('A quiet story about friendship.');
         await userEvent.click(reload);
+        selected = await canvas.findByRole('region', { name: m.authored_selected() });
+        reload = within(selected).getByRole('button', { name: m.authored_reload_current_text() });
         await waitFor(() => expect(reload).toBeEnabled());
         await within(selected).findByText('An aviator meets a young traveller in the desert.');
         await expect(within(selected).queryByText('A quiet story about friendship.')).toBeNull();
@@ -316,9 +374,12 @@ export const Unavailable: Story = {
         await userEvent.click(canvas.getByRole('button', { name: m.candidate_adopt() }));
         const adoption = await canvas.findAllByRole('button', { name: m.candidate_adopt() });
         await userEvent.click(adoption.at(-1)!);
+        selected = await canvas.findByRole('region', { name: m.authored_selected() });
+        reload = within(selected).getByRole('button', { name: m.authored_reload_current_text() });
         await within(selected).findByText('A quiet story about friendship.');
         await target(reload);
         await userEvent.click(reload);
+        selected = await canvas.findByRole('region', { name: m.authored_selected() });
         await within(selected).findByText('A quiet story about friendship.');
         await expect(within(selected).queryByText('An aviator meets a young traveller in the desert.')).toBeNull();
         await contained(article);
@@ -446,7 +507,7 @@ async function independentForms(canvasElement: HTMLElement) {
   await expect(firstLanguage.id).not.toBe(secondLanguage.id);
   await userEvent.type(firstLanguage, 'en');
   await expect(secondLanguage).toHaveValue('');
-  await userEvent.click(first.getByRole('button', { name: m.correction_submit() }));
+  await userEvent.click(first.getByRole('button', { name: m.authored_preview_draft() }));
   await first.findByText(m.authored_invalid());
   await expect(second.queryByText(m.authored_invalid())).toBeNull();
   const errors = first.getByRole('alert');
@@ -510,7 +571,7 @@ export const Associations: Story = {
         local.getByRole('combobox', { name: m.candidate_field() }),
         ...local.getAllByRole('textbox').filter((element) => element.tagName === 'INPUT'),
         local.getByRole('checkbox', { name: m.authored_original() }),
-        ...local.getAllByRole('button', { name: m.correction_submit() }),
+        ...local.getAllByRole('button', { name: m.authored_preview_draft() }),
         ...local.getAllByRole('link'),
         selected.querySelector('summary')!,
       ]) {

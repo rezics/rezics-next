@@ -123,50 +123,53 @@ export function saveSubjectChangesReturn(
   stored = { ...visit, key, stop };
   return true;
 }
+function currentReturn(reader: string, locale: string) {
+  if (!stored) return undefined;
+  if (!stored.lease.current() || stored.lease.reader !== reader || stored.locale !== locale) {
+    clear(stored.key);
+    return undefined;
+  }
+  return stored;
+}
+
 export function subjectChangesReturnForReview(
   address: CurrentCandidateAddress,
   reader: string,
+  locale: string,
 ): SubjectChangesReturn | undefined {
-  if (!stored) return undefined;
-  if (!stored.lease.current() || stored.lease.reader !== reader) {
-    clear(stored.key);
-    return undefined;
-  }
-  return validAddress(address) &&
-    !('kind' in stored.address) &&
-    stored.lease.reader === reader &&
-    stored.subject === address.subject &&
-    stored.address.subject === address.subject &&
-    stored.address.property === address.property &&
-    stored.address.candidate === address.candidate &&
-    stored.address.context === address.context
-    ? stored
+  const visit = currentReturn(reader, locale);
+  if (!visit || !validAddress(address) || 'kind' in visit.address) return undefined;
+  const saved = visit.address;
+  return saved.subject === address.subject &&
+    saved.property === address.property &&
+    saved.candidate === address.candidate &&
+    saved.context === address.context
+    ? visit
     : undefined;
 }
+
 export function subjectChangesReturnForCorrection(
   address: CurrentCorrectionAddress,
   reader: string,
+  locale: string,
 ): SubjectChangesReturn | undefined {
-  if (!stored) return undefined;
-  if (!stored.lease.current() || stored.lease.reader !== reader) {
-    clear(stored.key);
-    return undefined;
-  }
-  if (!validReturnAddress(address) || !('kind' in stored.address) || stored.lease.reader !== reader) return undefined;
-  const saved = stored.address;
-  if (saved.kind !== address.kind || saved.subject !== address.subject) return undefined;
+  const visit = currentReturn(reader, locale);
+  if (!visit || !validReturnAddress(address) || !('kind' in visit.address)) return undefined;
+  const saved = visit.address;
+  if (saved.subject !== address.subject || saved.kind !== address.kind) return undefined;
   if (saved.kind === 'property' && address.kind === 'property') {
-    return saved.property === address.property && saved.context === address.context ? stored : undefined;
+    return saved.property === address.property && saved.context === address.context ? visit : undefined;
   }
-  return saved.kind === address.kind ? stored : undefined;
+  return visit;
 }
-export function takeSubjectChangesReturn(subject: string, reader: string): SubjectChangesReturn | undefined {
-  if (!stored) return undefined;
-  if (!stored.lease.current() || stored.lease.reader !== reader || stored.subject !== subject) {
-    clear(stored.key);
-    return undefined;
-  }
-  const result = stored;
-  clear(result.key);
-  return result;
+
+export function takeSubjectChangesReturn(
+  subject: string,
+  reader: string,
+  locale: string,
+): SubjectChangesReturn | undefined {
+  const visit = currentReturn(reader, locale);
+  if (!visit) return undefined;
+  clear(visit.key);
+  return visit.subject === subject ? visit : undefined;
 }

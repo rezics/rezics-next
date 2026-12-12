@@ -132,7 +132,10 @@ export async function loadAccess(
         }),
       caller,
     );
-    if (!result.error && result.data) return { status: 'ready', page: result.data };
+    if (!result.error && result.data) {
+      if (result.data.resource.id !== resourceId) return { status: 'denied' };
+      return { status: 'ready', page: result.data };
+    }
     if ([400, 401, 403, 404].includes(result.status)) return { status: 'denied' };
     return {
       status: accessPreparing(result.status, result.error) ? 'preparing' : 'unavailable',

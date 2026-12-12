@@ -9,7 +9,7 @@ import type { Days } from './activity';
 import type { Result, Scope } from './contract';
 import { loadInsights } from './server';
 import { InsightsView } from './view';
-import { observeInsights } from './visit';
+import { observeInsights, sameInsightsSource } from './visit';
 
 type Props = { scope: Scope; days: Days; onDays: (days: Days) => void };
 
@@ -44,15 +44,7 @@ function Visit({ scope, days, onDays }: Props) {
       setState(undefined);
     };
     const stop = router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
-      // Both period choices are derived from the same server observation.
-      const from = new URLSearchParams(fromLocation?.searchStr);
-      const to = new URLSearchParams(toLocation.searchStr);
-      if (
-        fromLocation?.pathname !== toLocation.pathname ||
-        from.get('catalogueId') !== to.get('catalogueId') ||
-        from.get('revisionId') !== to.get('revisionId')
-      )
-        retire();
+      if (!sameInsightsSource(fromLocation, toLocation)) retire();
     });
     const release = readerSessionSource(client).subscribe(retire);
     const restore = (event: PageTransitionEvent) => {

@@ -13,7 +13,7 @@ import type { FactsCurrent } from '../subject-facts';
 
 const control = cn(
   buttonVariants({ variant: 'link' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+  'h-auto min-h-10 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
   'underline',
 );
 
@@ -134,6 +134,14 @@ export function PeopleBiographyAssertion({
     <details className="min-w-0 space-y-2" open={open} onToggle={toggle}>
       <NativeDisclosureSummary className={control}>{m.value_why({}, o)}</NativeDisclosureSummary>
       <dl className="grid min-w-0 gap-2">
+        {field.kind === 'biography' && (
+          <div className="text-sm">
+            <dt className="text-muted-foreground">{m.catalogue_statement_id({}, o)}</dt>
+            <dd>
+              <code className="break-all">{fact.id}</code>
+            </dd>
+          </div>
+        )}
         <div>
           <dt lang={propertyLabel.lang ?? undefined} className="text-sm text-muted-foreground">
             {propertyLabel.text || m.candidate_value_unavailable({}, o)}

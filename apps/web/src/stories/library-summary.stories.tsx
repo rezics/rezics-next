@@ -53,15 +53,19 @@ function render(summary: ShelfSummaryState, page = empty) {
 export const ReadyZeroFirstUse: Story = {
   render: () => render(zero),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByText(m.library_empty_title())).toBeVisible();
-    await expect(canvas.getAllByRole('link', { name: m.library_browse() })).toHaveLength(1);
+    const canvas = within(await within(canvasElement).findByRole('main'));
+    await expect(await canvas.findByRole('heading', { name: m.library_empty_title(), level: 3 })).toBeVisible();
+    const browse = canvas.getByRole('link', { name: m.library_browse() });
+    await expect(browse).toBeVisible();
+    await expect(browse).toHaveAttribute('href', `/${getLocale()}/search`);
+    await expect(canvas.queryByRole('group', { name: m.library_layout() })).toBeNull();
     const trigger = await canvas.findByRole('button', {
       name: `${m.library_shelf_address_state()} ${m.library_state_all()}`,
     });
     trigger.focus();
     await userEvent.keyboard('{Enter}');
     const options = await within(document.body).findByRole('navigation', { name: m.library_shelf_address_state() });
+    await waitFor(() => expect(options).toBeVisible());
     await expect(within(options).getAllByRole('link')).toHaveLength(6);
     await expect(options.querySelector('a[aria-current="page"]')).toHaveTextContent(m.library_state_all());
     await expect(options.querySelector('a[href$="/library/collections"]')).toBeNull();

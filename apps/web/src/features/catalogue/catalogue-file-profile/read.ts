@@ -6,6 +6,7 @@ import {
   encodedBytes,
   emptyVisit,
   FILE_VISIT_CAPS,
+  fileAssociationTarget,
   fileGroups,
   fileStreams,
   fileUuid,
@@ -90,16 +91,6 @@ function factRows(read: SubjectRead, release: Release, properties: string[], loc
     const statements = selectedStatements(read.subject.statements[property]);
     if (!statements.length) return [];
     return [{ property, label: pickText(release.properties[property]?.labels ?? {}, locale), statements }];
-  });
-}
-
-function listedOnPage(rows: FileRow[], detail: string, current: string): boolean {
-  if (detail === current) return false;
-  return rows.some((row) => {
-    if (row.holder === detail) return true;
-    if (row.statement && relatedTarget(row.statement) === detail) return true;
-    if (row.summary?.id === detail) return true;
-    return Object.hasOwn(row.related, detail);
   });
 }
 
@@ -255,7 +246,7 @@ export async function readCatalogueFileProfile(
     }
     let detail: SubjectRead | undefined;
     if (query.detail) {
-      const listed = listedOnPage(rows, query.detail, query.id);
+      const listed = rows.find((row) => fileAssociationTarget(release, query.id, stream, row) === query.detail);
       if (!listed) return { ok: false, reason: 'invalid' };
       const selected = await client.subjects({ id: query.detail }).get({ headers });
       visit = recordComponent(visit, {
@@ -267,7 +258,12 @@ export async function readCatalogueFileProfile(
         byteCap: FILE_VISIT_CAPS.detail.bytes,
       });
       if (selected.status === 200 && selected.data) {
-        if (selected.data.subject.id !== query.detail) return { ok: false, reason: 'stale' };
+        if (
+          selected.data.subject.id !== query.detail ||
+          selected.data.subject.context !== candidateContext ||
+          selected.data.subject.type !== listed.summary?.type
+        )
+          return { ok: false, reason: 'stale' };
         detail = selected.data;
       }
     } else {
