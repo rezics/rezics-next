@@ -171,7 +171,7 @@ function CatalogueReview({
   const commandSource = useRef<HTMLButtonElement | null>(null);
   const receipt = useRef<HTMLDivElement>(null);
   const locked = ['sending', 'uncertain', 'confirmed', 'failed'].includes(page.action.state);
-  const appeals = useRef<HTMLDivElement>(null);
+  const [appealDetail, setAppealDetail] = useState(false);
   const [appealUnresolved, setAppealUnresolved] = useState(false);
   const unsettled = page.action.state === 'sending' || page.action.state === 'uncertain';
   const dirty = !locked && page.reason.length > 0;
@@ -233,12 +233,10 @@ function CatalogueReview({
     <Button
       ref={refreshButton}
       type="button"
-      className={`${control} group-has-[[data-catalogue-appeals]_article]/catalogue:hidden`}
+      className={control}
       variant="outline"
-      disabled={dirty || appealUnresolved}
-      onClick={() => {
-        if (!appeals.current?.querySelector('article')) onRefresh();
-      }}
+      disabled={dirty || appealUnresolved || appealDetail}
+      onClick={onRefresh}
     >
       {m.moderation_queue_refresh()}
     </Button>
@@ -258,7 +256,7 @@ function CatalogueReview({
 
   return (
     <section
-      className="group/catalogue mx-auto w-full min-w-0 max-w-6xl space-y-5 py-3 wrap-anywhere sm:py-6"
+      className="mx-auto w-full min-w-0 max-w-6xl space-y-5 py-3 wrap-anywhere sm:py-6"
       aria-labelledby="catalogue-reports-heading"
     >
       <header className="space-y-3 border-b pb-4">
@@ -418,15 +416,14 @@ function CatalogueReview({
                 </section>
                 <CatalogueTarget page={page} selected={selected} onRetrySubject={onRetrySubject} />
                 {manuscript && readerOrigin && !locked ? (
-                  <div ref={appeals} data-catalogue-appeals="">
-                    <ManuscriptAppeals
-                      key={selected.id}
-                      documentId={selected.target.id}
-                      reportId={selected.id}
-                      readerOrigin={readerOrigin}
-                      onUnresolvedChange={setAppealUnresolved}
-                    />
-                  </div>
+                  <ManuscriptAppeals
+                    key={selected.id}
+                    documentId={selected.target.id}
+                    reportId={selected.id}
+                    readerOrigin={readerOrigin}
+                    onUnresolvedChange={setAppealUnresolved}
+                    onDetailChange={setAppealDetail}
+                  />
                 ) : null}
                 <dl className="grid min-w-0 gap-3 border-t pt-4 text-sm sm:grid-cols-2">
                   <div className="min-w-0">

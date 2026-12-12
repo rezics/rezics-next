@@ -785,16 +785,23 @@ test('refresh keeps the inspected Subject report when the new queue still admits
   const other = { ...report, id: id(402), target: { ...report.target, id: id(302) } };
   const initial = await preparedPage(cache, origin, [report, other]);
   let admitted = [report, other];
+  let unavailable = true;
   const journey = createCatalogueReportsJourney({
     cache,
     initial,
-    readPage: () => preparedPage(cache, origin, admitted),
+    readPage: async () => {
+      if (unavailable) throw new Error('Queue unavailable');
+      return preparedPage(cache, origin, admitted);
+    },
     readSubject: async (subjectId) => ({ subjectId, readerOrigin: origin, result: { state: 'unavailable' } }),
     action: async () => ({ ok: false, state: 'uncertain' }),
   });
   try {
     await journey.select(other.id);
     await journey.refresh();
+    expect(journey.snapshot()).toMatchObject({ state: 'error', reports: [] });
+    unavailable = false;
+    await journey.retryPage();
     expect(journey.snapshot()).toMatchObject({ state: 'loaded', selectedId: other.id });
     admitted = [report];
     await journey.refresh();

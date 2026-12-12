@@ -82,6 +82,8 @@ export function createCatalogueReportsJourney({
   let reports = initial.result.state === 'loaded' ? initial.result.reports : [];
   let next = initial.result.state === 'loaded' ? initial.result.next : null;
   let selectedId = reports[0]?.id ?? null;
+  // A failed refresh can retry the same queue. Only a fresh result may select this ID again.
+  let retrySelection: string | null = null;
   let subject: CatalogueSubjectState = { state: 'idle' };
   let account: CatalogueAccountState = { state: 'idle' };
   let manuscript: CatalogueManuscriptState = { state: 'idle' };
@@ -108,6 +110,7 @@ export function createCatalogueReportsJourney({
     reports = [];
     next = null;
     selectedId = null;
+    retrySelection = null;
     subject = { state: 'idle' };
     account = { state: 'idle' };
     manuscript = { state: 'idle' };
@@ -260,7 +263,8 @@ export function createCatalogueReportsJourney({
     const cursor = initial.cursor ?? undefined;
     const attempt = ++pageGeneration;
     const ticket = owner.ticket();
-    const retainedReportId = selectedId;
+    const retainedReportId = selectedId ?? retrySelection;
+    retrySelection = retainedReportId;
     selectionGeneration++;
     selectedId = null;
     subject = { state: 'idle' };
@@ -287,6 +291,7 @@ export function createCatalogueReportsJourney({
       )
         return owner.retire();
       if (!owner.owns(ticket) || attempt !== pageGeneration) return;
+      if (page.result.state !== 'error') retrySelection = null;
       clearPage(page.result, retainedReportId);
     } catch {
       if (owner.owns(ticket) && attempt === pageGeneration) {
