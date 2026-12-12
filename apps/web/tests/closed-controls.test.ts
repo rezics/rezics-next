@@ -1,9 +1,8 @@
 import { afterAll, expect, test } from 'bun:test';
-import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { startDevServer } from './support/dev-server.ts';
 import { chromium, type Browser, type Page } from 'playwright';
-import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
+import { sessionCookieName as sessionCookie, websiteIssuer } from './support/website-issuer.ts';
 import { createStoryRecordedKernelFetch, storyViewerId } from '../src/kernel/fake';
 import { operationGroups, operationIsAdmitted, type GatedOperation } from '../src/kernel/exposure';
 import subject from '../src/kernel/recorded/subject.json';
@@ -13,10 +12,6 @@ import progress from '../src/kernel/recorded/library-progress-session.json';
 
 const app = join(import.meta.dir, '..');
 const timeout = 1_200_000;
-const clientId = 'rezics-website';
-const sessionCookie = '__Host-rezics_session';
-const loginCookie = '__Host-rezics_login';
-const resource = 'https://api.rezics.test';
 const scopes = [
   'thread:create',
   'post:create',
@@ -28,137 +23,20 @@ const scopes = [
   'order:create',
   'order:read',
 ];
-const clientKeys = await generateKeyPair('ES256', { extractable: true });
-const clientJwk = { ...(await exportJWK(clientKeys.privateKey)), alg: 'ES256', kid: 'website-1' };
-const issuerKeys = await generateKeyPair('ES256', { extractable: true });
-const issuerJwk = { ...(await exportJWK(issuerKeys.publicKey)), alg: 'ES256', kid: 'issuer-1', use: 'sig' };
-
-type Grant = {
-  challenge: string;
-  nonce: string;
-  redirectUri: string;
-  scope: string;
-  sub: string;
-  expiresIn: number;
-};
-type Family = { sub: string; current: string; expiresIn: number; revoked: boolean };
+const website = await websiteIssuer(scopes);
 type KernelCall = { method: string; path: string; authorization: string | null };
-const codes = new Map<string, Grant>();
-const families = new Map<string, Family>();
-const assertions = new Set<string>();
 const calls: KernelCall[] = [];
 let admitted: string[] = [];
 let exposureMode: 'ok' | 'failed' | 'slow' = 'ok';
 let releaseExposure: (() => void) | undefined;
 const recorded = createStoryRecordedKernelFetch();
 const json = (body: unknown, status = 200) => Response.json(body, { status });
-let accessCount = 0;
 const fake = Bun.serve({
   port: 0,
   hostname: '127.0.0.1',
   async fetch(request) {
     const url = new URL(request.url);
-    const issuer = `${url.origin}/auth`;
-    const tokenEndpoint = `${issuer}/token`;
-    const verifyClient = async (form: URLSearchParams) => {
-      if (form.get('client_assertion_type') !== 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer') return false;
-      try {
-        const { payload, protectedHeader } = await jwtVerify(form.get('client_assertion') ?? '', clientKeys.publicKey, {
-          issuer: clientId,
-          subject: clientId,
-          audience: issuer,
-          algorithms: ['ES256'],
-          maxTokenAge: '120s',
-        });
-        if (
-          protectedHeader.kid !== clientJwk.kid ||
-          payload.aud !== issuer ||
-          !payload.jti ||
-          assertions.has(payload.jti) ||
-          !payload.exp ||
-          !payload.iat ||
-          payload.exp - payload.iat > 120
-        )
-          return false;
-        assertions.add(payload.jti);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    const issue = async (family: Family, nonce?: string) => {
-      accessCount += 1;
-      const access = `access-${accessCount}`;
-      const refresh = `refresh-${accessCount}`;
-      family.current = refresh;
-      families.set(refresh, family);
-      const body: Record<string, unknown> = {
-        access_token: access,
-        token_type: 'Bearer',
-        expires_in: family.expiresIn,
-        refresh_token: refresh,
-        scope: ['openid', 'offline_access', ...scopes].join(' '),
-      };
-      if (nonce !== undefined)
-        body.id_token = await new SignJWT({ nonce })
-          .setProtectedHeader({ alg: 'ES256', kid: 'issuer-1' })
-          .setIssuer(issuer)
-          .setSubject(family.sub)
-          .setAudience(clientId)
-          .setIssuedAt()
-          .setExpirationTime('5m')
-          .sign(issuerKeys.privateKey);
-      return json(body);
-    };
-
-    if (url.pathname === '/auth/.well-known/openid-configuration')
-      return json({
-        issuer,
-        authorization_endpoint: `${issuer}/authorize`,
-        token_endpoint: tokenEndpoint,
-        jwks_uri: `${issuer}/jwks`,
-        revocation_endpoint: `${issuer}/revoke`,
-        end_session_endpoint: `${issuer}/end-session`,
-        response_types_supported: ['code'],
-        code_challenge_methods_supported: ['S256'],
-        id_token_signing_alg_values_supported: ['ES256'],
-        token_endpoint_auth_methods_supported: ['private_key_jwt'],
-        token_endpoint_auth_signing_alg_values_supported: ['ES256'],
-      });
-    if (url.pathname === '/auth/jwks') return json({ keys: [issuerJwk] });
-    if (url.pathname === '/auth/token' && request.method === 'POST') {
-      const form = new URLSearchParams(await request.text());
-      if (!(await verifyClient(form))) return json({ error: 'invalid_client' }, 401);
-      if (form.get('grant_type') === 'authorization_code') {
-        const code = form.get('code') ?? '';
-        const grant = codes.get(code);
-        codes.delete(code);
-        const verifier = form.get('code_verifier') ?? '';
-        if (
-          !grant ||
-          form.get('redirect_uri') !== grant.redirectUri ||
-          createHash('sha256').update(verifier).digest('base64url') !== grant.challenge
-        )
-          return json({ error: 'invalid_grant' }, 400);
-        return issue({ sub: grant.sub, current: '', expiresIn: grant.expiresIn, revoked: false }, grant.nonce);
-      }
-      if (form.get('grant_type') === 'refresh_token') {
-        const family = families.get(form.get('refresh_token') ?? '');
-        if (!family || family.revoked || family.current !== form.get('refresh_token')) {
-          if (family) family.revoked = true;
-          return json({ error: 'invalid_grant' }, 400);
-        }
-        return issue(family);
-      }
-      return json({ error: 'unsupported_grant_type' }, 400);
-    }
-    if (url.pathname === '/auth/revoke' && request.method === 'POST') {
-      const form = new URLSearchParams(await request.text());
-      if (!(await verifyClient(form))) return json({ error: 'invalid_client' }, 401);
-      const family = families.get(form.get('token') ?? '');
-      if (family) family.revoked = true;
-      return new Response(null, { status: 200 });
-    }
+    if (url.pathname.startsWith('/auth/')) return website.handle(request, url);
     calls.push({
       method: request.method,
       path: url.pathname,
@@ -185,10 +63,7 @@ function site(): Promise<string> {
       env: {
         KERNEL_ORIGIN: fake.url.origin,
         AUTH_ISSUER: `${fake.url.origin}/auth`,
-        WEBSITE_CLIENT_ID: clientId,
-        WEBSITE_CLIENT_KEY: JSON.stringify(clientJwk),
-        API_RESOURCE: resource,
-        WEBSITE_SCOPES: scopes.join(' '),
+        ...website.clientEnv,
       },
       warmUpPaths: [],
     });
@@ -197,34 +72,8 @@ function site(): Promise<string> {
   return started;
 }
 
-const cookieValue = (response: Response, name: string) =>
-  response.headers
-    .getSetCookie()
-    .find((line) => line.startsWith(`${name}=`))
-    ?.split(';')[0]!
-    .slice(name.length + 1);
-
-async function signIn(returnTo: string) {
-  const origin = await site();
-  const start = await fetch(`${origin}/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`, { redirect: 'manual' });
-  const params = new URL(start.headers.get('location')!).searchParams;
-  const code = `code-${randomUUID()}`;
-  codes.set(code, {
-    challenge: params.get('code_challenge')!,
-    nonce: params.get('nonce')!,
-    redirectUri: params.get('redirect_uri')!,
-    scope: params.get('scope')!,
-    sub: storyViewerId,
-    expiresIn: 3600,
-  });
-  const answer = await fetch(`${params.get('redirect_uri')}?code=${code}&state=${params.get('state')}`, {
-    redirect: 'manual',
-    headers: { cookie: `${loginCookie}=${cookieValue(start, loginCookie)}` },
-  });
-  expect(answer.status, 'OpenID fixture completes sign-in').toBe(303);
-  const value = cookieValue(answer, sessionCookie);
-  expect(value, 'OpenID fixture creates a session').toBeDefined();
-  return value!;
+async function signIn(path: string) {
+  return (await website.signIn(await site(), path, storyViewerId)).session;
 }
 
 let browser: Browser | undefined;
