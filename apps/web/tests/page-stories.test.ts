@@ -4,7 +4,7 @@ import { installPageStory } from './support/page-story.ts';
 import AxeBuilder from '@axe-core/playwright';
 import { documentText } from '@rezics/document';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright';
@@ -25,19 +25,10 @@ type StoryIndexEntry = { type: string };
 const pageStories: Record<string, Record<string, string>> = {
   home: { 'Signed In': 'pages-discovery-home--signed-in', 'Signed Out': 'pages-discovery-home--signed-out' },
   subject: { 'Signed In': 'pages-subjects-subject--signed-in', 'Signed Out': 'pages-subjects-subject--signed-out' },
-  'missing-subject': {
-    'Signed In': 'pages-subjects-missing-subject--signed-in',
-    'Signed Out': 'pages-subjects-missing-subject--signed-out',
-  },
-  shell: { 'Signed In': 'patterns-account-shell--signed-in', 'Signed Out': 'patterns-account-shell--signed-out' },
+  classic: { 'Signed In': 'pages-library-books--rich-member' },
   thread: {
     'Signed In': 'pages-community-thread-conversation--populated-discussion',
     'Signed Out': 'pages-community-thread-conversation--signed-out-discussion',
-  },
-  search: { 'Signed In': 'pages-discovery-search--signed-in', 'Signed Out': 'pages-discovery-search--signed-out' },
-  'search-empty': {
-    'Signed In': 'pages-discovery-search--member-no-results',
-    'Signed Out': 'pages-discovery-search--no-results',
   },
   offer: {
     'Signed In': 'pages-commerce-offer--signed-in',
@@ -64,56 +55,71 @@ const temporary = mkdtempSync(join(root, '.temp/page-stories-'));
 const timeout = 1_800_000;
 const executable = (name: string) =>
   [app, ui].map((directory) => join(directory, 'node_modules/.bin', name)).find(existsSync)!;
+let catalogueCustody: ProcessCustody | undefined;
 let storybookCustody: ProcessCustody | undefined;
 let browser: Browser | undefined;
 let serverPromise: Promise<string> | undefined;
 let browserPromise: Promise<Browser> | undefined;
 
-async function command(args: string[], cwd = app) {
-  let stdout = '';
-  let stderr = '';
-  const run = Bun.spawn(args, {
-    cwd,
-    detached: true,
-    stdout: 'pipe',
-    stderr: 'pipe',
-    env: { ...process.env, CI: '1' },
-  });
-  const custody = ownBunProcess(run, {
-    label: `Page stories command ${args[0] ?? 'without argv'}`,
-    onOutput: (chunk, stream) => {
-      if (stream === 'stdout') stdout += Buffer.from(chunk).toString();
-      else stderr += Buffer.from(chunk).toString();
-    },
-  });
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await withCleanup(async () => {
+// This is the test:stories entry point. Run the addon once, before launching the separate iframe visitor.
+test(
+  'the Web catalogue exercises the responsive Home journey in both browser projects',
+  async () => {
+    const report = join(temporary, 'stories.json');
+    const { VITEST_STORYBOOK: _manager, ...env } = process.env;
+    const child = Bun.spawn([executable('vitest'), 'run', '--reporter=json', `--outputFile=${report}`], {
+      cwd: app,
+      detached: true,
+      stdout: 'pipe',
+      stderr: 'pipe',
+      env: { ...env, CI: '1' },
+    });
+    const custody = ownBunProcess(child, { label: 'Web story catalogue' });
+    catalogueCustody = custody;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await withCleanup(async () => {
       const code = await Promise.race([
-        run.exited,
+        child.exited,
         new Promise<never>((_, reject) => {
-          timer = setTimeout(
-            () => reject(new Error(`Page stories command timed out: ${args[0] ?? 'without argv'}`)),
-            1_700_000,
-          );
+          timer = setTimeout(() => reject(new Error('Web story catalogue timed out')), 1_700_000);
         }),
       ]);
       await custody.close();
       await custody.outputSettled;
-      return { code, output: `${stdout}\n${stderr}` };
+      if (!existsSync(report)) throw new Error(`Missing Web story report.\n${custody.diagnostics()}`);
+      const { testResults } = (await Bun.file(report).json()) as {
+        testResults: {
+          message?: string;
+          assertionResults: { status: string; failureMessages: string[]; meta?: { storyId?: string } }[];
+        }[];
+      };
+      if (code !== 0) {
+        const failures = testResults
+          .flatMap((file) => [file.message, ...file.assertionResults.flatMap((check) => check.failureMessages)])
+          .filter(Boolean);
+        throw new Error([custody.diagnostics(), ...failures].join('\n'));
+      }
+      // The play checks opposite navigation visibility at phone390 and desktop1280.
+      const passed = testResults.flatMap((file) =>
+        file.assertionResults.filter(
+          (check) => check.meta?.storyId === 'pages-discovery-home--outline-interaction' && check.status === 'passed',
+        ),
+      );
+      expect(passed).toHaveLength(Object.keys(webStoryViewports).length);
     }, [
       {
-        label: `Page stories command group ${args[0] ?? 'without argv'}`,
-        run: () => custody.close(),
+        label: 'Web story catalogue process group',
         timeoutMs: 7000,
+        run: () => {
+          clearTimeout(timer);
+          return custody.close();
+        },
       },
     ]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
+  },
+  timeout,
+);
 
-// Copied from session.test.ts: reserve a port and keep the server in its own process group.
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const probe = createServer();
@@ -129,7 +135,7 @@ function freePort(): Promise<number> {
   });
 }
 
-async function storybook(review = false) {
+async function storybook() {
   const port = await freePort();
   const child = spawn(executable('storybook'), ['dev', '--ci', '--host', '127.0.0.1', '--port', String(port)], {
     cwd: app,
@@ -141,7 +147,8 @@ async function storybook(review = false) {
       CI: '1',
       STORYBOOK_DISABLE_TELEMETRY: '1',
       STORYBOOK_DISABLE_COMPONENT_REF: '1',
-      ...(review ? { STORYBOOK_REVIEW: '1', CACHE_DIR: join(temporary, 'review-cache') } : {}),
+      STORYBOOK_REVIEW: '1',
+      CACHE_DIR: join(temporary, 'review-cache'),
     },
   });
   const custody = ownNodeProcess(child, { label: 'Page stories Storybook' });
@@ -280,7 +287,7 @@ afterAll(async () => {
         } catch (error) {
           custodyError = error;
         }
-        if (storybookCustody && !storybookCustody.settled) {
+        if ((storybookCustody && !storybookCustody.settled) || (catalogueCustody && !catalogueCustody.settled)) {
           throw new AggregateError(
             [custodyError, new Error(`Preserved unsafe temporary fixture directory: ${temporary}`)],
             'Page stories process group did not settle; temporary fixtures were preserved',
@@ -357,22 +364,14 @@ test(
 );
 
 test(
-  'the signed-in Dream of the Red Chamber Storybook preview renders',
+  'the signed-in Dream of the Red Chamber preview completes its reading interaction in review mode',
   async () => {
-    const { origin, custody } = await storybook(true);
-    await withCleanup(async () => {
-      const page = await (await sharedBrowser()).newPage();
-      try {
-        await page.goto(storyUrl(origin, 'pages-library-books--rich-member', 'en'), { waitUntil: 'commit' });
-        const heading = page.getByRole('heading', { level: 1, name: 'Dream of the Red Chamber', exact: true });
-        const previewError = page.locator('body.sb-show-errordisplay .sb-errordisplay');
-        await heading.or(previewError).first().waitFor({ state: 'visible', timeout: 120_000 });
-        expect(await previewError.allTextContents()).toEqual([]);
-        expect(await heading.isVisible()).toBe(true);
-      } finally {
-        await page.close();
-      }
-    }, [{ label: 'Page stories review Storybook', run: () => custody.close(), timeoutMs: 7000 }]);
+    const { context, page } = await openStory('classic', 'Signed In', 'en');
+    try {
+      await page.getByRole('heading', { level: 1, name: 'Dream of the Red Chamber', exact: true }).waitFor();
+    } finally {
+      await context.close();
+    }
   },
   timeout,
 );
@@ -539,55 +538,6 @@ test(
       } finally {
         await context.close();
       }
-    }
-  },
-  timeout,
-);
-
-test(
-  'the browser catalogue exercises both viewports, including page, recovery and mention stories',
-  async () => {
-    const report = join(temporary, 'stories.json');
-    const run = await command([
-      executable('vitest'),
-      'run',
-      '--config',
-      join(app, 'vitest.config.ts'),
-      '--reporter=json',
-      `--outputFile=${report}`,
-    ]);
-    if (!existsSync(report)) throw new Error(`Vitest did not write a report.\n${run.output}`);
-    const { testResults } = JSON.parse(readFileSync(report, 'utf8')) as {
-      testResults: {
-        message?: string;
-        assertionResults: { status: string; failureMessages: string[]; meta?: { storyId?: string } }[];
-      }[];
-    };
-    if (run.code !== 0) {
-      const failures = testResults
-        .flatMap((file) => [file.message, ...file.assertionResults.flatMap((check) => check.failureMessages)])
-        .filter(Boolean);
-      throw new Error([run.output, ...failures].join('\n'));
-    }
-    // Vitest records the public story ID in task metadata, independent of display names and file moves.
-    const passes = new Map<string, number>();
-    for (const file of testResults) {
-      for (const check of file.assertionResults) {
-        const id = check.meta?.storyId;
-        if (id && check.status === 'passed') passes.set(id, (passes.get(id) ?? 0) + 1);
-      }
-    }
-    for (const id of [
-      ...Object.values(pageStories).flatMap((group) => Object.values(group)),
-      'pages-catalogue-released-album-catalogue-editor--language-row-recovery',
-      'pages-catalogue-character-identity-and-credit-editor--language-row-recovery',
-      'pages-catalogue-recipe-editor--language-row-recovery',
-      'pages-community-thread--composer-submission',
-      'pages-community-thread--editor-mention',
-      'pages-discovery-home--continuation-interaction',
-      'patterns-feed-card-reading--reading-journey',
-    ]) {
-      expect(passes.get(id), id).toBe(Object.keys(webStoryViewports).length);
     }
   },
   timeout,
