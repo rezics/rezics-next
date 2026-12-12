@@ -306,6 +306,7 @@ async function directoryJourney({ canvasElement }: { canvasElement: HTMLElement 
   await userEvent.click(main.getByRole('link', { name: m.managed_back() }));
   await userEvent.click(await main.findByRole('link', { name: directoryLinkName(human) }));
   await expect(await main.findByRole('link', { name: m.managed_delete_self() })).toBeVisible();
+  await userEvent.click(main.getByText(m.managed_changes_title(), { selector: 'summary' }));
   await expect(main.getByText(m.managed_operation_status())).toBeVisible();
   await inspect();
   await userEvent.click(main.getByRole('link', { name: m.managed_back() }));
