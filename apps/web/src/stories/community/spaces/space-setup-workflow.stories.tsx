@@ -85,7 +85,10 @@ export const RetryPreservesWork: Story = {
         await expect(command).toEqual(previous);
         if (command.step !== 'realm') return { kind: 'failure', status: 400, reason: 'invalid' } as const;
         const { title, summary, visibility, contextId } = command;
-        return { kind: 'realm', realm: { ...recorded, address: null, title, summary, visibility, contextId } } as const;
+        return {
+          kind: 'realm',
+          realm: { ...recorded, address: null, title, summary, visibility, contextId: contextId ?? null },
+        } as const;
       },
     };
     return render({ initial: emptySetup, transport });
@@ -93,11 +96,92 @@ export const RetryPreservesWork: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.type(await canvas.findByRole('textbox', { name: m.realm_setup_title() }), 'Reading Circle');
-    const search = canvas.getByRole('searchbox', { name: m.realm_setup_context_label() });
+    await userEvent.click(canvas.getByText(m.setup_context_optional()));
+    const search = await canvas.findByRole('searchbox', { name: m.realm_setup_context_label() });
     await userEvent.type(search, 'Reading');
     await userEvent.click(await canvas.findByRole('button', { name: /Reading/u }));
     await userEvent.click(canvas.getByRole('button', { name: m.realm_setup_create_realm() }));
     await userEvent.click(await canvas.findByRole('button', { name: m.realm_setup_retry() }));
     await expect(await canvas.findByRole('link', { name: m.realm_setup_home() })).toBeVisible();
+  },
+};
+
+export const ConfigureLater: Story = {
+  ...ConfiguredRealm,
+  tags: ['interaction'],
+  render: () => {
+    const initial = { ...configured, realm: { ...recorded, contextId: null } };
+    return render({
+      initial,
+      transport: {
+        ...initialTransport,
+        async command(command) {
+          if (command.step !== 'settings' || command.contextId !== recorded.contextId || command.head !== recorded.head)
+            return { kind: 'failure', reason: 'invalid', status: 400 };
+          return { kind: 'realm', realm: { ...recorded, head: crypto.randomUUID() } };
+        },
+      },
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const save = await view.findByRole('button', { name: m.realm_setup_save_settings() });
+    const toggle = view.getByText(m.setup_context_optional());
+    await userEvent.click(toggle);
+    const reference = await view.findByRole('textbox', { name: m.realm_setup_reference() });
+    await userEvent.type(reference, 'bad');
+    await expect(save).toBeDisabled();
+    await userEvent.clear(reference);
+    await userEvent.click(toggle);
+    await expect(save).toBeDisabled();
+    await expect(view.getByText(m.setup_context_incomplete())).toBeVisible();
+    await userEvent.click(view.getByRole('button', { name: m.setup_context_discard() }));
+    await expect(save).toBeEnabled();
+    await userEvent.click(toggle);
+    await userEvent.type(await view.findByRole('textbox', { name: m.realm_setup_reference() }), recorded.contextId);
+    await userEvent.click(view.getByRole('button', { name: m.realm_setup_resolve() }));
+    await view.findByText('Reading');
+    await userEvent.click(save);
+    await expect(await view.findByText(m.setup_context_configured())).toBeVisible();
+    await expect(await view.findByText(m.realm_setup_saved_hint())).toBeVisible();
+  },
+};
+
+export const UnreadableSavedContext: Story = {
+  ...ConfiguredRealm,
+  tags: ['interaction'],
+  render: () => {
+    let reads = 0;
+    return render({
+      initial: configured,
+      transport: {
+        ...initialTransport,
+        contexts: {
+          async resolve() {
+            reads++;
+            return null;
+          },
+          async search() {
+            throw new Error('Unexpected directory read');
+          },
+        },
+        async command(command) {
+          if (command.step !== 'settings' || 'contextId' in command || reads !== 1 || command.title === recorded.title)
+            return { kind: 'failure', reason: 'invalid', status: 400 };
+          return { kind: 'realm', realm: { ...recorded, head: crypto.randomUUID(), title: command.title } };
+        },
+      },
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await userEvent.type(await view.findByRole('textbox', { name: m.realm_setup_title() }), ' club');
+    await userEvent.click(view.getByText(m.setup_context_configured()));
+    await view.findByText(m.setup_context_denied());
+    const save = view.getByRole('button', { name: m.realm_setup_save_settings() });
+    await expect(save).toBeEnabled();
+    await userEvent.click(save);
+    await expect(await view.findByText(m.realm_setup_saved_hint())).toBeVisible();
+    await expect(view.getByText(m.setup_context_configured())).toBeVisible();
   },
 };
