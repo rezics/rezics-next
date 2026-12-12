@@ -17,6 +17,7 @@ export const publicCacheSamples: Record<string, string> = {
   '/@{$handle}': agentPath,
   '/@{$handle}_/$view': '/en/@helper/reviews',
   '/books': '/en/books',
+  '/catalogue/': '/en/catalogue/',
   '/collections/': '/en/collections/',
   '/collections/$id': `/en/collections/${collection.collection.id}`,
 };

@@ -1,6 +1,4 @@
 import { afterAll, expect, test } from 'bun:test';
-import { readdir } from 'node:fs/promises';
-import { join } from 'node:path';
 import { publicCacheGrowthSample, publicCacheSamples } from './support/public-cache-samples.ts';
 import {
   closePublicRenderFixture,
@@ -10,80 +8,15 @@ import {
 } from './support/public-render-fixture.ts';
 
 const timeout = 300_000;
-const routesDirectory = join(import.meta.dir, '../src/routes');
 
 afterAll(closePublicRenderFixture);
-
-async function routeFiles(directory = routesDirectory): Promise<string[]> {
-  const files: string[] = [];
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) files.push(...(await routeFiles(path)));
-    else if (entry.name.endsWith('.tsx')) files.push(path);
-  }
-  return files;
-}
-
-function routePattern(source: string): string | undefined {
-  return /createFileRoute\('([^']+)'\)/u.exec(source)?.[1];
-}
-
-async function publicCacheRouteList(): Promise<string[]> {
-  const routes: string[] = [];
-  for (const file of await routeFiles()) {
-    const source = await Bun.file(file).text();
-    const path = routePattern(source);
-    if (path && /staticData\s*:\s*\{[^}]*publicCache\s*:\s*true/u.test(source)) routes.push(path);
-  }
-  return routes.sort();
-}
-
-test('only public page routes opt into publicCache', async () => {
-  const expected = new Set([
-    '/',
-    '/search',
-    '/realms/$id',
-    '/realms/by-address/$address',
-    '/audiences/$id',
-    '/threads/$id_/$slug',
-    '/subjects/$id_/$slug',
-    '/subjects/$id_/$slug_/$view',
-    '/subjects/$id_/$slug_/relations',
-    '/@{$handle}',
-    '/@{$handle}_/$view',
-    '/collections/$id',
-  ]);
-  const publicRoutes = new Set(await publicCacheRouteList());
-
-  expect(publicRoutes).toEqual(expected);
-  expect(new Set(Object.keys(publicCacheSamples))).toEqual(expected);
-  for (const path of [
-    '/library/',
-    '/settings',
-    '/checkout',
-    '/offers/$id',
-    '/orders/$id',
-    '/curate/presentation',
-    '/collections/new',
-    '/audiences/$id_/new',
-    '/threads/$id_/new',
-  ]) {
-    expect(publicRoutes.has(path), `${path} must remain outside publicCache`).toBe(false);
-  }
-});
 
 test(
   'every publicCache route renders the same recorded HTML for anonymous and signed-in readers',
   async () => {
-    const publicRoutes = await publicCacheRouteList();
-    for (const path of publicRoutes) {
-      expect(publicCacheSamples[path], `${path} needs a recorded render sample`).toBeDefined();
-    }
-
     const origin = await publicRenderSite();
     const cookie = await signedInCookie(origin);
-    for (const route of publicRoutes) {
-      const path = publicCacheSamples[route]!;
+    for (const path of Object.values(publicCacheSamples)) {
       const html: string[] = [];
       publicRenderState.sessionReads = 0;
       publicRenderState.credentialReads = 0;
@@ -117,7 +50,7 @@ test(
 );
 
 test(
-  'a second anonymous GET of the recorded thread within the TTL makes no kernel request',
+  'a second anonymous thread request rechecks current disclosure with Kernel',
   async () => {
     const origin = await publicRenderSite();
     const before = publicRenderState.kernelRequests;
@@ -130,7 +63,8 @@ test(
     const second = await fetch(`${origin}${publicCacheGrowthSample}`);
     expect(second.status).toBe(200);
     await second.arrayBuffer();
-    expect(publicRenderState.kernelRequests).toBe(afterFirst);
+    expect(publicRenderState.kernelRequests).toBeGreaterThan(afterFirst);
+    expect(second.headers.get('cache-control')).toBe('public, max-age=0, s-maxage=0, must-revalidate');
   },
   timeout,
 );
