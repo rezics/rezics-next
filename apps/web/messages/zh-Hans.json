@@ -12462,6 +12462,7 @@
   "rwgeoarea_sources": "{place}的资料来源",
   "rwgeoentry_another": "审查其他候选项",
   "rwgeoentry_proposal": "提议的地点数据",
+  "rwgeoorigin_area": "地图上原先选择的区域",
   "rwgraphfact_back": "返回陈述 {number}",
   "rwgraphfact_review": "查看依据",
   "rwguilder_draft": "如需查看未保存的更改，请切回原来的编辑器标签页。",

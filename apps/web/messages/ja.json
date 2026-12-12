@@ -12462,6 +12462,7 @@
   "rwgeoarea_sources": "{place}の出典",
   "rwgeoentry_another": "別の候補を審査",
   "rwgeoentry_proposal": "提案された場所のデータ",
+  "rwgeoorigin_area": "地図で選択した元の地域",
   "rwgraphfact_back": "ステートメント {number} に戻る",
   "rwgraphfact_review": "根拠を見る",
   "rwguilder_draft": "未保存の変更を確認するには、元の編集タブに戻ってください。",

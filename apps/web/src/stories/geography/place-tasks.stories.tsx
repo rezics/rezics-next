@@ -129,8 +129,9 @@ const saved: GeoSubscription = {
   enrolledAt: null,
 };
 
-function subscriptionFixture() {
+function subscriptionFixture(uncertainPause: boolean) {
   let rows = [saved];
+  let pending: string | undefined;
   const read = () => ({ kind: 'ready' as const, accountId: viewer, csrfToken: 'illustrative', subscriptions: rows });
   const initial = read();
   const port: SubscriptionPort = {
@@ -141,7 +142,16 @@ function subscriptionFixture() {
       const subscription = rows.find((row) => row.id === itemId);
       return subscription ? { kind: 'ready', subscription } : { kind: 'gone' };
     },
-    async write(_, __, { command }) {
+    async write(_, __, { command, key }) {
+      if (uncertainPause && command.kind === 'state') {
+        const attempt = JSON.stringify([command, key]);
+        if (!pending) {
+          pending = attempt;
+          return { kind: 'uncertain' };
+        }
+        if (pending !== attempt) return { kind: 'conflict' };
+        pending = undefined;
+      }
       if (command.kind === 'create') {
         rows = [
           { ...saved, id: id(15 + rows.length), condition: command.condition, revision: 1, state: 'active' },
@@ -168,9 +178,18 @@ function subscriptionFixture() {
   return { initial, port };
 }
 
-function SubscriptionVisit({ changed = false }: { changed?: boolean }) {
-  const [fixture] = useState(subscriptionFixture);
-  const search = parseSearch(useLocation().searchStr);
+function SubscriptionVisit({ changed = false, uncertainPause = false }: { changed?: boolean; uncertainPause?: boolean }) {
+  const [fixture] = useState(() => subscriptionFixture(uncertainPause));
+  const location = useLocation();
+  const search = parseSearch(location.searchStr);
+  if (location.pathname.endsWith('/geography')) {
+    return (
+      <main>
+        <PageHeading>{m.geography_title()}</PageHeading>
+        <code>{location.searchStr}</code>
+      </main>
+    );
+  }
   return (
     <SubscriptionInventory
       {...fixture}
@@ -207,14 +226,30 @@ function FollowAreaVisit() {
   );
 }
 
+function mapReturn(canvas: ReturnType<typeof within>) {
+  const link = canvas.getByRole<HTMLAnchorElement>('link', { name: m.geography_view_map() });
+  expect(link.closest('form')).toBeNull();
+  const url = new URL(link.href);
+  expect(url.pathname).toMatch(/\/geography$/u);
+  expect(url.search).toBe('?area=' + area);
+  expect(url.hash).toBe('');
+  expect(link).toHaveAccessibleDescription(m.rwgeoorigin_area() + ' ' + area);
+  return link;
+}
+
 export const FollowArea: Story = {
   render: FollowAreaVisit,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     expect(await canvas.findByLabelText(m.geo_subscription_area_id())).toHaveValue(area);
+    mapReturn(canvas);
     fits(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.settings_notification_save() }));
-    await canvas.findByRole('link', { name: area });
+    const subject = await canvas.findByRole('link', { name: area });
+    const areaRow = subject.closest('li');
+    if (!areaRow) throw new Error('Missing saved area.');
+    expect(within(areaRow).getByText(m.rwgeoorigin_area())).toBeVisible();
+    mapReturn(canvas);
     await userEvent.click(canvas.getByRole('button', { name: m.geo_subscription_pause() }));
     await waitFor(() => expect(canvas.getAllByRole('button', { name: m.geo_subscription_resume() })).toHaveLength(2));
     const create = canvas.getByRole('button', { name: m.geo_subscription_new_heading() });
@@ -228,6 +263,7 @@ export const FollowArea: Story = {
     await userEvent.click(edit);
     expect(await canvas.findByLabelText(m.geo_subscription_latitude())).toHaveValue(25.033);
     expect(canvas.getByLabelText(m.geo_subscription_longitude())).toHaveValue(121.5654);
+    mapReturn(canvas);
     await userEvent.click(canvas.getByRole('button', { name: m.action_cancel() }));
     await waitFor(() => expect(edit).toHaveFocus());
     const remove = within(row).getByRole('button', { name: m.library_collection_delete() });
@@ -255,10 +291,53 @@ export const CancelAreaPrefill: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.action_cancel() }));
     const create = await canvas.findByRole('button', { name: m.geo_subscription_new_heading() });
     await waitFor(() => expect(create).toHaveFocus());
+    expect(canvas.queryByRole('link', { name: area })).toBeNull();
+    mapReturn(canvas);
     await userEvent.keyboard('{Enter}');
     expect(await canvas.findByLabelText(m.geo_subscription_area_id())).toHaveValue('');
     expect(canvas.getByRole('heading', { name: m.geo_subscription_new_heading() })).toHaveFocus();
     fits(canvasElement);
+  },
+};
+
+export const OriginalAreaFromDraft: Story = {
+  render: FollowAreaVisit,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = await canvas.findByLabelText(m.geo_subscription_area_id());
+    await userEvent.clear(input);
+    await userEvent.type(input, id(32));
+    mapReturn(canvas);
+    await userEvent.click(canvas.getByRole('combobox', { name: m.geo_subscription_condition() }));
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await body.findByRole('option', { name: m.geo_subscription_fixed_radius() }));
+    await userEvent.type(canvas.getByLabelText(m.geo_subscription_latitude()), '25.033');
+    await userEvent.type(canvas.getByLabelText(m.geo_subscription_longitude()), '121.5654');
+    await userEvent.type(canvas.getByLabelText(m.geo_subscription_radius_meters()), '1500');
+    mapReturn(canvas).focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('heading', { name: m.geography_title() });
+    expect(canvas.getByText('?area=' + area)).toBeVisible();
+  },
+};
+
+export const RetryBeforeReturning: Story = {
+  render: () => (
+    <PatternStory path={'/geography/subscriptions?area=' + area} visitor="Signed In">
+      <SubscriptionVisit uncertainPause />
+    </PatternStory>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.settings_notification_save() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.geo_subscription_pause() }));
+    await canvas.findByText(m.geo_subscription_uncertain());
+    expect(canvas.queryByRole('link')).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.guide_retry() }));
+    await waitFor(() => expect(canvas.getAllByRole('button', { name: m.geo_subscription_resume() })).toHaveLength(2));
+    await userEvent.click(mapReturn(canvas));
+    await canvas.findByRole('heading', { name: m.geography_title() });
+    expect(canvas.getByText('?area=' + area)).toBeVisible();
   },
 };
 
@@ -422,6 +501,9 @@ export const InventoryViewerChanged: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(m.geo_subscription_denied());
+    expect(canvas.queryByText(m.rwgeoorigin_area())).toBeNull();
+    expect(canvas.queryByText(area)).toBeNull();
+    expect(canvas.queryByRole('link', { name: m.geography_view_map() })).toBeNull();
     expect(canvas.queryByText(/121\.5654/u)).toBeNull();
     expect(canvas.queryByLabelText(m.geo_subscription_area_id())).toBeNull();
     expect(canvas.queryByRole('button', { name: m.geo_subscription_resume() })).toBeNull();

@@ -12462,6 +12462,7 @@
   "rwgeoarea_sources": "Sources pour {place}",
   "rwgeoentry_another": "Examiner une autre proposition",
   "rwgeoentry_proposal": "Données proposées pour ce lieu",
+  "rwgeoorigin_area": "Zone d’origine sur la carte",
   "rwgraphfact_back": "Revenir à l’énoncé {number}",
   "rwgraphfact_review": "Voir les sources",
   "rwguilder_draft": "Pour retrouver les modifications non enregistrées, revenez à l’onglet d’origine de l’éditeur.",

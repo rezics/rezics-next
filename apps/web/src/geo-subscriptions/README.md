@@ -12,6 +12,11 @@ session witness. Current Inbox visibility and the optional area-subscription pre
 
 The ordinary visit starts with saved conditions. **Follow this area** opens the prefilled editor above them.
 The prefill belongs to that first draft. After saving or cancelling, **New subscription** starts blank.
+For a ready inventory, keep the original map area ID separate from the draft and identify matching saved
+conditions. **View on map** opens Geography with only that validated area ID, even after changing the draft
+or saving a radius. Geography checks access there. The inventory never looks up a name or puts a radius in a
+link. Withhold map and Subject links during a write and until an uncertain command settles.
+
 At the 20-condition limit, keep edit and delete available and explain how to make room. Only one editor owns
 a draft. Switching condition type preserves both drafts and submits only the visible fields. Latitude and longitude
 are labelled separately and serialized as longitude then latitude. The inventory supplies area IDs, so link each
