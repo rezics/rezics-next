@@ -25,7 +25,10 @@ of the same row. A status change reveals the row under All and a new UTC period 
 The response and private reader binding are specific to that
 visit. Leaving the page, changing account or restoring a saved browser page requires a fresh read.
 
-A positive lower bound confirms replies. Only an exact zero confirms no public replies. A zero lower
+The title opens the conversation. A positive public count, including a positive lower bound,
+links to the replies heading in that same conversation. Back can return to the count link when the
+fresh read still confirms replies. No post or position is inferred from last activity.
+Only an exact zero confirms no public replies. A zero lower
 bound and a withheld or missing observation stay unconfirmed. The last activity time can include the
 opening. These counts cannot tell an author who read a work, whether the author has replied or how
 many replies are unread. The publication and moderation periods below do not apply to this page.
