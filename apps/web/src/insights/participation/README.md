@@ -56,6 +56,13 @@ bars for partial coverage or two empty periods. Continuations replace the page a
 A sparse page can continue. An expired cursor requires starting again. No membership trends, replies,
 private performance, readership or reach are inferred.
 
+**Previous page** rereads the last known cursor using the selected duration, period and validated Realm
+return. **Start from the first page** covers the cursorless predecessor and remains available on direct
+later-page visits. A period switch keeps the prior coordinates. A page change resets the question filter.
+Back and Forward use the exact history entry. The browser keeps at most eight entries with up to eight
+prior cursors each in memory, scoped to the reader, session generation, locale and Realm. A new tab or
+reload starts without prior coordinates. Refusal or closure clears this manager’s trail for that Realm.
+
 ## Admission and cost
 
 The signed-in route has a private, non-indexed head and no private loader or query payload. Each server read

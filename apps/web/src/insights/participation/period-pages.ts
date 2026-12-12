@@ -1,0 +1,67 @@
+import { useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { localizeHref } from '../../paraglide/runtime.js';
+import { participationHref, type Filters } from './address';
+import type { Result } from './contract';
+
+type History = AnyRouter['history'];
+type Entry = { owner: string; key: string; index: number; cursor: string; before: string[] };
+type Move = 'next' | 'previous' | 'period';
+const entries = new WeakMap<History, Entry[]>();
+const limit = 8;
+
+// The period controls and the paging anchors can serialize the same operands in different orders.
+function address(href: string) {
+  const url = new URL(href, 'https://activity.invalid');
+  url.searchParams.sort();
+  return url.href;
+}
+
+export function usePeriodPages(owner: string, result: Result | undefined, replacing: boolean) {
+  const { history } = useRouter();
+  const key = useLocation({ select: (location) => location.state.__TSR_key });
+  // Keep the activated link mounted with its rows while the replacement read is pending.
+  const [displayed, setDisplayed] = useState(key);
+  if (!replacing && displayed !== key) setDisplayed(key);
+  const pending = useRef<(() => void) | undefined>(undefined);
+  const refused = result?.kind === 'denied' || result?.kind === 'closed';
+  useLayoutEffect(() => {
+    if (refused) entries.set(history, (entries.get(history) ?? []).filter((entry) => entry.owner !== owner));
+    return () => pending.current?.();
+  }, [history, owner, refused]);
+
+  const page = result?.kind === 'ready' ? result : undefined;
+  const cursor = page?.selection.cursor;
+  const recent = entries.get(history) ?? [];
+  const before = recent.find(
+    (entry) => entry.owner === owner && entry.key === displayed && entry.cursor === cursor,
+  )?.before ?? [];
+  const previous = before.at(-1);
+
+  function track(move: Move, filters: Filters) {
+    pending.current?.();
+    const from = history.location.state;
+    if (!page || !cursor || replacing || !key || key !== from.__TSR_key) return;
+    const target = move === 'period' ? cursor : move === 'next' ? page.next : previous;
+    const prior = move === 'period' ? before : move === 'next' ? [...before, cursor].slice(-limit) : before.slice(0, -1);
+    // First already covers a cursorless predecessor. No direct entry invents a prior window.
+    if (!target || !prior.length) return;
+    const expected = address(localizeHref(participationHref(page.selection.realmId, filters, target)));
+    const index = from.__TSR_index + 1;
+    const stop = history.subscribe(({ action, location }) => {
+      stop();
+      pending.current = undefined;
+      const destination = location.state.__TSR_key;
+      if (action.type !== 'PUSH' || !destination || location.state.__TSR_index !== index || address(location.href) !== expected)
+        return;
+      const retained = recent.filter((entry) => entry.index < index).slice(1 - limit);
+      retained.push({ owner, key: destination, index, cursor: target, before: prior });
+      entries.set(history, retained);
+    });
+    pending.current = stop;
+  }
+
+  return { previous, track };
+}
+
+export type PeriodPages = ReturnType<typeof usePeriodPages>;

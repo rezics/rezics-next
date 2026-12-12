@@ -12576,6 +12576,7 @@
   "rwqueuechoice_unavailable": "Impossible de vérifier le contexte. Relancez la recherche ou choisissez Global.",
   "rwquoteplace_back": "Revenir à la citation {number}",
   "rwrealmcounts_followers": "Abonnés du Realm",
+  "rwrealmperiod_previous": "Page précédente",
   "rwrealmrevision_address": "Adresse de la révision",
   "rwrealmrevision_return": "Utilisez le bouton Précédent du navigateur pour retrouver l’apparence et les règles enregistrées du Realm.",
   "rwreplies_all": "Tout",
