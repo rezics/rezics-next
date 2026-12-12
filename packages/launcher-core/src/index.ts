@@ -61,6 +61,7 @@ import type { MinecraftModTarget } from './modrinth.ts';
 import { ModrinthRequests } from './modrinth-requests.ts';
 import { OpenSourceGames } from './open-source-release/verified-artifact.ts';
 import { overlayExtensionRevision, overlayExtensionViews, Packages, selectOverlayPanels } from './packages.ts';
+import { atlasDestinations, gameAtlases } from './game-atlas.ts';
 import { createRezicsLibraryReader } from './rezics-library.ts';
 import { Workbench } from './extensions/workbench.ts';
 import { GameLibraryStore } from './library.ts';
@@ -165,7 +166,7 @@ export { minecraftWorldImportName } from './world-transfer.ts';
 
 const preparationInProgress = 'Wait for Minecraft preparation to finish before playing.';
 
-function openUrl(base: URL, instance: StoredInstance, destination: DestinationId) {
+function openUrl(base: URL, instance: StoredInstance, destination: Exclude<DestinationId, 'atlas'>) {
   const subject = instance.subjectId;
   if (subject && destination === 'info') {
     return new URL(`/subjects/${encodeURIComponent(subject)}`, base).href;
@@ -236,6 +237,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
     throw new Error('Invalid REZICS website origin.');
   }
   const instances = new Instances(root, options.linuxRenameDirectory);
+  const atlases = gameAtlases(instances, web, options.locale);
   const fetcher = options.fetch ?? fetch;
   const modrinth = new ModrinthRequests(fetcher, options.launcherVersion);
   const packages = new Packages(options.catalogUrl, options.launcherVersion, fetcher, modrinth);
@@ -280,6 +282,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
   const gameWork = new Set<Promise<unknown>>();
   let gameStarts = 0;
   let session: Session | null = null;
+  let sessionAtlasVersion: string | null = null;
   let latestEditedPanels: OverlayPanel[] = [];
   let activeProcess:
     | { sessionId: string; child: ChildProcess; stopped: () => void; stopping?: Promise<void> }
@@ -1465,6 +1468,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
               .then(selectOverlayPanels)
               .catch(() => []);
             if (latestEditedPanels === previousPanels) latestEditedPanels = storedPanels;
+            const atlas = await atlases.read(id).catch(() => null);
+            sessionAtlasVersion = atlas?.version ?? null;
             const current: Session = {
               sessionId,
               instanceId: id,
@@ -1475,6 +1480,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
                 { id: 'info', label: 'Game info' },
                 { id: 'guide', label: 'Find guides' },
                 { id: 'community', label: 'Community' },
+                ...atlasDestinations(atlas),
               ],
               panels: [...latestEditedPanels, ...contributedPanels].slice(0, overlayPanelLimit),
             };
@@ -1533,6 +1539,21 @@ export function createLauncher(options: LauncherOptions): Launcher {
       }
       return diagnostics.copy(id, paths);
     },
+    readGameAtlas: (id) => locks.run(instanceLock(id), () => atlases.read(id)),
+    setGameAtlas: (id, version, href) =>
+      locks.run(instanceLock(id), async () => {
+        const atlas = await atlases.set(id, version, href);
+        if (session?.instanceId === id) {
+          sessionAtlasVersion = atlas.version;
+          const other = session.destinations.filter((item) => item.id !== 'atlas');
+          notify({ ...session, destinations: [...other, ...atlasDestinations(atlas)] });
+        }
+        return atlas;
+      }),
+    openGameAtlas: (id, version) =>
+      locks.run(instanceLock(id), async () => options.openExternal(await atlases.resolve(id, version))),
+    discoverGameAtlases: (id, subject) =>
+      locks.run(instanceLock(id), async () => options.openExternal(await atlases.discover(id, subject))),
     async openDestination(sessionId, destination) {
       const current = session;
       if (
@@ -1542,6 +1563,14 @@ export function createLauncher(options: LauncherOptions): Launcher {
         !current.destinations.some(({ id }) => id === destination)
       ) {
         throw new Error('This game session or destination is no longer available.');
+      }
+      if (destination === 'atlas') {
+        const version = sessionAtlasVersion;
+        return locks.run(instanceLock(current.instanceId), async () => {
+          const href = await atlases.resolve(current.instanceId, version);
+          if (session?.sessionId !== sessionId) throw new Error('This game session has ended.');
+          await options.openExternal(href);
+        });
       }
       const instance = await instances.find(current.instanceId);
       if (session?.sessionId !== sessionId) throw new Error('This game session has ended.');
