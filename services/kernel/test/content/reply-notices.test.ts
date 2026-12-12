@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { createReplyNoticeEffect } from '../../src/content/reply-notices.ts';
 import { effectWorkflowId, launchWork, registerEffects, shutdownWork } from '../../src/events/effects.ts';
+import { BATCH_ENVELOPES, readCommittedProjectionEnvelope } from '../../src/events/log.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { replyNoticeFixture } from './support/reply-notice-fixture.ts';
 
@@ -23,9 +24,15 @@ afterAll(async () => {
   }
 });
 async function deliver(postId: string) {
-  const envelope = await f.envelope(postId);
+  // The point fixture contains the publication at its original sequence.
+  // DBOS dispatch consumes the complete transaction, including earlier events.
+  const published = await f.envelope(postId);
+  const index = published.events.findIndex(Boolean);
+  const envelope = await readCommittedProjectionEnvelope(f.db.pool, published, BATCH_ENVELOPES, 'projector');
+  if (!envelope || index < 0) throw new Error('Missing committed publication envelope');
+  expect(envelope.events[index]?.id).toBe(published.events[index]!.id);
+  expect(envelope.events[index]?.type).toBe('com.rezics.content.post.published.v1');
   await effects.enqueue([envelope]);
-  const index = envelope.events.findIndex(Boolean);
   await DBOS.retrieveWorkflow(effectWorkflowId(envelope, index, 'content_reply_notice')).getResult();
 }
 
