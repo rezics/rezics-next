@@ -1,3 +1,4 @@
+import { priceFeed } from '../feed-visit-trial.ts';
 import type { Actor } from '../request/access.ts';
 import { createFeedApplication } from './application/index.ts';
 import { createNativeFeedPorts } from './adapters/feed-native.ts';
@@ -62,12 +63,12 @@ export function createFeedReads(deps: FeedDependencies): FeedReads {
     list(requestActor, query, deadline, languages) {
       actor = requestActor;
       const kind = readFeedKind(query.kind);
-      return application.list(
+      return priceFeed('application')(application.list(
         toFeedActor(requestActor),
         { ...query, ...(kind === undefined ? {} : { kind }) },
         deadline,
         languages,
-      ) as Promise<FeedPage>;
+      )) as Promise<FeedPage>;
     },
   };
 }

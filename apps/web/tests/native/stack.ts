@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { feedCost, type FeedCost } from '../../../../services/kernel/src/feed-visit-trial.ts';
 import { partTrial, type PartTrial } from '../../../../services/kernel/src/content/hosted-part-trial.ts';
 import type { Access, AccessConfig } from '../../../../services/kernel/src/request/access.ts';
 import { fork, spawn, type ChildProcess } from 'node:child_process';
@@ -92,6 +93,9 @@ export type NativeKernelRequest = {
   responseStatus?: number;
   threadHandleMs?: number;
   j3Path?: PartTrial;
+  correction?: { start: number; end?: number };
+  j3Wall?: { start: number; end?: number; authenticated: number; authMs: number };
+  feedCost?: FeedCost;
   feedHandleMs?: number;
   feedProofMs?: number;
   feedProof?: {
@@ -1365,6 +1369,7 @@ async function startStack(): Promise<
         Object.assign(overrides, {
           [name]: (...args: unknown[]) => {
             const observed = accessRequest.getStore();
+            const authStart = observed?.j3Wall && name === 'authenticate' ? performance.now() : undefined;
             const record = (value: unknown): unknown => {
               if (!observed) return value;
               const proof = (observed.access ??= { actorId: null, authenticated: false, authorized: false });
@@ -1372,6 +1377,10 @@ async function startStack(): Promise<
                 const actor = value as { accountId: string };
                 proof.actorId = actor.accountId;
                 proof.authenticated = true;
+                if (observed.j3Wall && authStart !== undefined) {
+                  observed.j3Wall.authenticated++;
+                  observed.j3Wall.authMs += performance.now() - authStart;
+                }
               }
               if (name === 'authorize' || name === 'authorizePage') proof.authorized ||= value === true;
               if (name === 'authorizeExplicit') proof.authorized ||= (value as { allowed: boolean }).allowed;
@@ -1509,6 +1518,13 @@ async function startStack(): Promise<
               }
               return discovery.search(...args);
             },
+            ...(process.env.NATIVE_WEB_OBSERVE_FEED_VISIT === '1' && {
+              // Mirror server.ts for the F1 stack, including the retained owner and its final disclosure.
+              feedDiscovery: (...args: Parameters<DefaultDiscoverySearch['feed']>) => {
+                if (!discovery) throw new Error('Native mixed Discovery has not composed Access');
+                return discovery.feed(...args);
+              },
+            }),
           }),
           ...(commerce
             ? {
@@ -1762,11 +1778,20 @@ async function startStack(): Promise<
             ? { arm: j3PathArm, started: 0, closed: 0, sql: 0, readMs: 0, handleMs: 0 }
             : undefined;
           if (pathProbe) observed.j3Path = pathProbe;
+          if ((j3PathArm === 'scalar' || j3PathArm === 'batch') && !observed.fixtureRequest &&
+              request.method === 'GET' && (url.pathname.startsWith('/v1/hostedCatalogues/') ||
+                url.pathname === '/v1/libraryHostedReading/metadata'))
+            observed.j3Wall = { start: performance.now(), authenticated: 0, authMs: 0 };
           const pathStart = pathProbe ? performance.now() : 0;
+          if (!observed.fixtureRequest) observed.correction = { start: performance.now() };
+          const cost: FeedCost | undefined = feed ? { start, overflow: 0, spans: [] } : undefined;
+          if (cost) observed.feedCost = cost;
           const response = await accessRequest.run(observed, () => pathProbe
             ? partTrial.run(pathProbe, () => sourceApp.handle(request))
-            : sourceApp.handle(request));
+            : cost ? feedCost.run(cost, () => sourceApp.handle(request)) : sourceApp.handle(request));
           if (pathProbe) pathProbe.handleMs = performance.now() - pathStart;
+          if (observed.correction) observed.correction.end = performance.now();
+          if (observed.j3Wall) observed.j3Wall.end = performance.now();
           if (feed) {
             const ended = performance.now();
             observed.feedHandleMs = ended - start;

@@ -1,3 +1,4 @@
+import { priceFeed } from '../feed-visit-trial.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { resolveSubject } from './subject-anchor.ts';
 import type { AccountActor } from '../request/access.ts';
@@ -78,16 +79,16 @@ export async function readContinueOwnerPage(
   const collectionId = builtinCollectionId(input.actor.accountId, {
     kind: 'everything',
   });
-  const query = await openOwnerQuery(deps, {
+  const query = await priceFeed('continueSource')(openOwnerQuery(deps, {
     actor: input.actor,
     collectionId,
     deadline: input.deadline,
     work,
     logical: true,
-  });
+  }));
   try {
     const observation = query.source.observation;
-    const version = await input.readVersion();
+    const version = await priceFeed('continueVersion')(input.readVersion());
     let floor: OwnerActivitySeek | null = null;
     if (cursor?.ok) {
       if (
@@ -120,7 +121,7 @@ export async function readContinueOwnerPage(
         if (!deps.routeKey || deps.routeKey.byteLength < 32) throw unavailable();
         const missing = selected.filter((row) => !selectionSummaries.has(row.subjectId));
         if (missing.length) {
-          const current = await readSubjectSummaries(
+          const current = await priceFeed('continueSummaries')(readSubjectSummaries(
             {
               pool: deps.pool,
               access: deps.access,
@@ -130,7 +131,7 @@ export async function readContinueOwnerPage(
             },
             missing.map((row) => row.subjectId),
             { languages: input.languages ?? [] },
-          );
+          ));
           for (const row of missing) selectionSummaries.set(row.subjectId, current.get(row.subjectId) ?? null);
         }
         selected = selected.filter((row) => selectionSummaries.get(row.subjectId)?.type === input.kind);
@@ -138,16 +139,16 @@ export async function readContinueOwnerPage(
       return selected;
     }
     async function readGroup(runtime: typeof query, subjectId: string) {
-      const membership = await runtime.native.containsSubject({
+      const membership = await priceFeed('continueMembership')(runtime.native.containsSubject({
         ...runtime.context,
         source: runtime.source,
         subjectId,
         allowance: work.remaining(),
-      });
+      }));
       work.native(membership.work);
       if (membership.result === 'not_proven') throw unavailable();
       if (!membership.result) return null;
-      const complete = await runtime.originals(subjectId);
+      const complete = await priceFeed('continueOriginals')(runtime.originals(subjectId));
       if (!complete.length) throw unavailable();
       const originals: string[] = [];
       for (const original of complete) {
@@ -158,10 +159,10 @@ export async function readContinueOwnerPage(
           statements: 128,
           bytes: 1024 * 1024,
         });
-        const resolved = await resolveSubject(deps, input.actor, original, runtime.context.at, {
+        const resolved = await priceFeed('continueResolve')(resolveSubject(deps, input.actor, original, runtime.context.at, {
           pool: deps.pool,
           deadline: input.deadline,
-        });
+        }));
         if (resolved?.subjectId === subjectId) originals.push(original);
       }
       if (!originals.length) return null;
@@ -178,7 +179,7 @@ export async function readContinueOwnerPage(
       const facts = await input.snapshot(async (client) => {
         const facts = [];
         for (const original of originals)
-          facts.push(await readContinueOriginalFacts(client, input.actor.accountId, original));
+          facts.push(await priceFeed('continueFacts')(readContinueOriginalFacts(client, input.actor.accountId, original)));
         return facts;
       });
       work.consume({
@@ -245,7 +246,7 @@ export async function readContinueOwnerPage(
     let summaries: Awaited<ReturnType<typeof readSubjectSummaries>> | null = null;
     if (input.view === 'FULL') {
       if (!deps.routeKey || deps.routeKey.byteLength < 32) throw unavailable();
-      summaries = await readSubjectSummaries(
+      summaries = await priceFeed('continueSummaries')(readSubjectSummaries(
         {
           pool: deps.pool,
           access: deps.access,
@@ -255,27 +256,27 @@ export async function readContinueOwnerPage(
         },
         shown.map((row) => row.subjectId),
         { languages: input.languages ?? [] },
-      );
+      ));
     }
-    const final = await openOwnerQuery(deps, {
+    const final = await priceFeed('continueSource')(openOwnerQuery(deps, {
       actor: input.actor,
       collectionId,
       deadline: input.deadline,
       work,
       logical: true,
-    });
+    }));
     try {
       if (!isDeepStrictEqual(final.source.observation, observation)) throw new ProblemError('semantic_not_ready');
       for (const row of shown) {
         const current = await readGroup(final, row.subjectId);
         if (JSON.stringify(current) !== JSON.stringify(row)) throw new ProblemError('semantic_not_ready');
       }
-      if ((await input.readVersion()) !== version) throw new ProblemError('semantic_not_ready');
+      if ((await priceFeed('continueVersion')(input.readVersion())) !== version) throw new ProblemError('semantic_not_ready');
     } finally {
       final.close();
     }
     if (input.kind !== undefined && shown.length) {
-      const finalSummaries = await readSubjectSummaries(
+      const finalSummaries = await priceFeed('continueSummaries')(readSubjectSummaries(
         {
           pool: deps.pool,
           access: deps.access,
@@ -285,7 +286,7 @@ export async function readContinueOwnerPage(
         },
         shown.map((row) => row.subjectId),
         { languages: input.languages ?? [] },
-      );
+      ));
       for (const row of shown)
         if (
           finalSummaries.get(row.subjectId)?.type !== input.kind ||

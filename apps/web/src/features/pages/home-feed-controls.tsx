@@ -38,6 +38,7 @@ export function HomeFeedControls({
   stream,
   signedIn,
   busy,
+  replaceLoadingHome = false,
   onSelect,
   hasFilters,
   open,
@@ -53,6 +54,7 @@ export function HomeFeedControls({
   stream: FeedStream;
   signedIn: boolean;
   busy: boolean;
+  replaceLoadingHome?: boolean;
   onSelect: ((stream: FeedStream) => void) | undefined;
   hasFilters: boolean;
   open: boolean;
@@ -205,8 +207,8 @@ export function HomeFeedControls({
               variant="ghost"
               className={streamButton}
               aria-pressed={stream === 'following'}
-              aria-disabled={busy}
-              onClick={() => !busy && onSelect('following')}
+              aria-disabled={busy && !replaceLoadingHome}
+              onClick={() => (!busy || replaceLoadingHome) && onSelect('following')}
             >
               {m.home_feed_following({}, options)}
             </Button>

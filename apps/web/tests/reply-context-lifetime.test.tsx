@@ -402,6 +402,67 @@ test('the off-page parent is a direct link with the exact target before any prev
   expect(requests).toHaveLength(0);
 });
 
+test('a current member may leave the exact public reply while their own page is still pending', async () => {
+  const { authoredReadingPage } = await import('../src/kernel/fake/thread-reading-page');
+  const current = page();
+  const reply = current.posts.posts[1]!;
+  const composed = authoredReadingPage(current.thread);
+  const source = { ...current, linkedPostUnavailable: false, composed };
+  const original = window.location.href;
+  const exact = `${window.location.pathname}?post=${reply.id}#post-${reply.id}`;
+  router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: [exact] }),
+  });
+  const received: string[] = [];
+  let live = true;
+  const activate = async (index = 0, ctrlKey = false) => {
+    const link = context(index).querySelector<HTMLAnchorElement>('a[href*="post="]')!;
+    let handled = false;
+    host.addEventListener('click', (event) => {
+      handled = event.defaultPrevented;
+      event.preventDefault();
+    }, { once: true });
+    await act(async () => {
+      const click = new window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ctrlKey });
+      link.dispatchEvent(click as unknown as Event);
+    });
+    return handled;
+  };
+  try {
+    window.history.replaceState(null, '', exact);
+    await paint({ page: source, isPageCallbackCurrent: () => live, onNextPage: (href) => received.push(href) });
+    expect(await activate(0, true)).toBe(false);
+    expect(await activate(1)).toBe(false); // Another row has the same parent.
+    const link = context().querySelector<HTMLAnchorElement>('a[href*="post="]')!;
+    const href = link.getAttribute('href')!;
+    const destination = new URL(href, original);
+    expect(destination.searchParams.has('cursor')).toBe(false);
+    expect(destination.searchParams.get('post')).toBe(parentId);
+    expect(destination.hash).toBe('#post-' + parentId);
+    expect(await activate()).toBe(true);
+    expect(received).toEqual([href]);
+    window.history.replaceState(null, '', original);
+    expect(await activate()).toBe(false);
+    window.history.replaceState(null, '', exact);
+    link.setAttribute('href', href.replace('?post=', '?cursor=foreign&post='));
+    await activate();
+    link.setAttribute('href', href);
+    live = false;
+    await activate();
+    live = true;
+    await paint({ page: { ...source, linkedPostUnavailable: true } });
+    expect(await activate()).toBe(false);
+    await paint({ page: source, readerSubject: id(2) });
+    expect(await activate()).toBe(false);
+    expect(received).toEqual([href]);
+    expect(lookups).toHaveLength(0);
+    expect(requests).toHaveLength(0);
+  } finally {
+    window.history.replaceState(null, '', original);
+  }
+});
+
 test('explicit recovery shares one pending read, refreshes settled previews and supports retry', async () => {
   await paint();
   const current = reader!;

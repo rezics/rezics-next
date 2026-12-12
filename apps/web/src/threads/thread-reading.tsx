@@ -18,7 +18,8 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import { useLocation } from '@tanstack/react-router';
+import { useLocation, useRouter } from '@tanstack/react-router';
+import { beginPostArrival, nativePostArrival, type ArrivalScript } from './post-arrival';
 import { PenLineIcon } from 'lucide-react';
 import type { ThreadReadingPost } from './thread-page-view';
 import { ThreadPageNavigation } from './thread-page-navigation';
@@ -105,6 +106,7 @@ export function focusThreadPostLocation(
   if (!HTMLElementConstructor || !(target instanceof HTMLElementConstructor)) return;
   target.scrollIntoView({ block: 'start' });
   target.focus({ preventScroll: true });
+  return target;
 }
 
 /** Remove obsolete page disclosure while keeping each keyed post component mounted for local drafts. */
@@ -308,6 +310,21 @@ export function ThreadReading({
     observer.observe(element, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled', 'aria-disabled'] });
     return () => observer.disconnect();
   }, [pageCurrent, page, posts.posts, cursor, linkedPost]);
+  const nonce = useRouter({ warn: false })?.options.ssr?.nonce;
+  const nativeArrival = useRef<ArrivalScript>(null);
+  const arrival = useRef<ReturnType<typeof beginPostArrival> | undefined>(undefined);
+  const directPost = linkedPost &&
+    location.hash.replace(/^#/, '') === `post-${linkedPost}` && !parseHistoryReturnIntent(location.searchStr)
+    ? linkedPost : undefined;
+  useLayoutEffect(() => {
+    if (!directPost) return;
+    const ticket = beginPostArrival(window, directPost, nativeArrival.current);
+    arrival.current = ticket;
+    return () => {
+      ticket.release();
+      arrival.current = undefined;
+    };
+  }, [directPost, location.href, location.state.__TSR_key]);
   const permalinkPage = useRef({ posts: posts.posts, threadId: thread.id, pageCurrent, isPageCallbackCurrent });
   permalinkPage.current = { posts: posts.posts, threadId: thread.id, pageCurrent, isPageCallbackCurrent };
   const focusedLocation = useRef<string | undefined>(undefined);
@@ -324,13 +341,33 @@ export function ThreadReading({
     // The history reader owns focus until restoration completes or the reader moves elsewhere.
     const history = parseHistoryReturnIntent(location.searchStr);
     if (history && location.hash.replace(/^#/, '') === `post-${history.postId}`) return;
-    focusThreadPostLocation(
+    const ticket = arrival.current;
+    const list = postList.current;
+    if (ticket) {
+      const doc = list?.ownerDocument;
+      const active = doc?.activeElement;
+      if (!ticket.current() || (active && active !== doc?.body && active !== doc?.documentElement &&
+        active !== conversationPostElement(list, location.hash.replace(/^#/, '')))) {
+        ticket.release();
+        return;
+      }
+    }
+    const target = focusThreadPostLocation(
       location.hash,
       current.threadId,
       current.posts,
-      postList.current,
+      list,
       current.pageCurrent,
       current.isPageCallbackCurrent,
+    );
+    if (!list || !target) return ticket?.release();
+    ticket?.verify(target, () =>
+      current.isPageCallbackCurrent() &&
+      permalinkPage.current.pageCurrent &&
+      permalinkPage.current.posts === current.posts &&
+      postList.current === list &&
+      list.contains(target) &&
+      target.id === location.hash.replace(/^#/, ''),
     );
   }, [location, pageCurrent, pageCallbackRevision]);
   const displayTitle = thread.title;
@@ -412,6 +449,19 @@ export function ThreadReading({
   const observationMatches = !page.composed || threadPageViewerMatches(page.composed, signedInViewer ?? null);
   // A public page can stay readable while the signed-in reader gets a cursor of their own.
   const cursorPending = session === 'signed-in' && page.composed?.viewer.kind === 'anonymous';
+  // A public cursor cannot be used as a member. A live member following an exact public reply's
+  // parent sends only the ordinary post address. Its own loader locates and admits the destination.
+  const publicParentSource =
+    cursorPending &&
+    page.viewerId === undefined &&
+    page.composed?.target.threadId === thread.id &&
+    page.composed.target.boardId === thread.boardId &&
+    page.linkedPostUnavailable === false &&
+    linkedPost &&
+    location.hash.replace(/^#/, '') === `post-${linkedPost}` &&
+    branches.byId.get(linkedPost)?.readable
+      ? linkedPost
+      : undefined;
   const comments = conversationActivity(page.conversationActivity);
   const replyAvailable =
     !page.composed ||
@@ -656,6 +706,22 @@ export function ThreadReading({
 
   return (
     <article data-slot="thread-reading" className="mx-auto w-full min-w-0 text-foreground [overflow-wrap:anywhere]">
+      {pageCurrent &&
+      page.composed?.viewer.kind === 'anonymous' &&
+      page.composed.target.threadId === thread.id &&
+      page.composed.target.boardId === thread.boardId &&
+      page.viewerId === undefined &&
+      page.linkedPostUnavailable === false &&
+      linkedPost &&
+      branches.byId.get(linkedPost)?.readable &&
+      !parseHistoryReturnIntent(location.searchStr) ? (
+        <script
+          ref={nativeArrival}
+          nonce={nonce}
+          data-reply={linkedPost}
+          dangerouslySetInnerHTML={{ __html: nativePostArrival }}
+        />
+      ) : null}
       <div
         className={
           summary
@@ -719,8 +785,15 @@ export function ThreadReading({
             {posts.posts.length ? (
               <ConversationBranches
                 model={branches}
+                publicParentSource={publicParentSource}
                 onOpenParent={
-                  pageCurrent && observationMatches && client && parentReader && session === 'signed-in' && readerSubject && readerSubject === signedInViewer
+                  pageCurrent &&
+                  (observationMatches || publicParentSource !== undefined) &&
+                  client &&
+                  parentReader &&
+                  session === 'signed-in' &&
+                  readerSubject &&
+                  readerSubject === signedInViewer
                     ? onNextPage
                     : undefined
                 }

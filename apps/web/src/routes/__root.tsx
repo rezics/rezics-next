@@ -274,6 +274,7 @@ export function Root({ children }: { children: ReactNode }) {
   }, [router, session, rereadPage]);
   useLayoutEffect(() => {
     document.documentElement.dataset.hydrated = '';
+    if (/\/changes\/?$/u.test(location.pathname)) performance.mark('w2-hydrated');
     retireNativeSearchComposition();
   }, []);
   return (

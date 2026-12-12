@@ -1,3 +1,4 @@
+import { priceFeed } from '../../feed-visit-trial.ts';
 import {
   FEED_CONTINUE_WIDTH,
   FEED_LANES,
@@ -92,13 +93,13 @@ export function createFeedApplication(
             (!account.scopes.includes('library_entry:list') || !account.scopes.includes('progress_session:list')))
         )
           return ports.refuse('forbidden');
-        admissions.push(ports.admission.following(account, deadline));
+        admissions.push(priceFeed('admitFollow')(ports.admission.following(account, deadline)));
         if (stream === 'home') {
-          admissions.push(ports.admission.personalLibrary(account, deadline));
-          admissions.push(ports.admission.readingProgress(account, deadline));
+          admissions.push(priceFeed('admitLibrary')(ports.admission.personalLibrary(account, deadline)));
+          admissions.push(priceFeed('admitProgress')(ports.admission.readingProgress(account, deadline)));
         }
       }
-      if (stream === 'home') admissions.push(ports.admission.discovery(actor, query.kind, deadline));
+      if (stream === 'home') admissions.push(priceFeed('admitDiscovery')(ports.admission.discovery(actor, query.kind, deadline)));
       // Each owner admits its own boundary. Drain all reads and keep the same denial precedence.
       for (const admission of await Promise.allSettled(admissions))
         if (admission.status === 'rejected') throw admission.reason;
@@ -109,7 +110,7 @@ export function createFeedApplication(
         limit,
       };
       const position: FeedPosition = query.cursor
-        ? await ports.cursor.decode(actor, bindingQuery, languages, query.cursor, now)
+        ? await priceFeed('cursorIn')(ports.cursor.decode(actor, bindingQuery, languages, query.cursor, now))
         : initialFeedPosition({ stream, personal, boundary: now.toISOString() });
       const question =
         query.ratingQuestionId === undefined
@@ -167,7 +168,7 @@ export function createFeedApplication(
         try {
           if (lane === 'discovery') {
             if (!ports.discovery) throw new FeedRefusedError('dependency_unavailable');
-            const page = await ports.discovery.page({
+            const page = await priceFeed(selectedFollowing === undefined ? 'firstDiscovery' : 'freshDiscovery')(ports.discovery.page({
               actor,
               limit: widths.discovery,
               languages,
@@ -180,7 +181,7 @@ export function createFeedApplication(
               ...(query.kind === undefined ? {} : { kind: query.kind }),
               ...(realm ? { realmId: realm.realmId } : {}),
               ...(position.discovery ? { cursor: position.discovery } : {}),
-            });
+            }));
             retainedDiscovery = page.retainedDiscovery;
             discoveryAsOf = page.asOf;
             lanes.discovery = [...page.candidates];
@@ -189,7 +190,7 @@ export function createFeedApplication(
           }
           if (lane === 'continue') {
             if (!ports.continuation) throw new FeedRefusedError('dependency_unavailable');
-            const page = await ports.continuation.page(
+            const page = await priceFeed(selectedFollowing === undefined ? 'firstContinue' : 'freshContinue')(ports.continuation.page(
               actor,
               {
                 limit: FEED_CONTINUE_WIDTH,
@@ -200,7 +201,7 @@ export function createFeedApplication(
               },
               deadline,
               languages,
-            );
+            ));
             const presented = ports.presentation
               ? page.subjects.map((row) => ports.presentation!.present(row))
               : page.subjects;
@@ -222,7 +223,7 @@ export function createFeedApplication(
           }
           if (!account) return;
           if (!ports.following) throw new FeedRefusedError('dependency_unavailable');
-          const page = await ports.following.page({
+          const page = await priceFeed(selectedFollowing === undefined ? 'firstFollowing' : 'freshFollowing')(ports.following.page({
             actor: account,
             limit: widths.following,
             ...(selectedFollowing === undefined ? {} : { selectedActivityIds: selectedFollowing }),
@@ -232,7 +233,7 @@ export function createFeedApplication(
             ...(query.kind === undefined ? {} : { kind: query.kind }),
             ...(position.following ? { cursor: position.following } : {}),
             ...(realm ? { realm } : {}),
-          });
+          }));
           lanes.following = [...page.candidates];
           next.following = page.next;
         } catch (error) {
@@ -296,11 +297,11 @@ export function createFeedApplication(
           feedItems = rewindFeedLanes(feedItems, affected);
         };
 
-        const conversation = await ports.finish.beginConversation(feedItems, deadline);
+        const conversation = await priceFeed('conversation')(ports.finish.beginConversation(feedItems, deadline));
         if (conversation.rewind)
           rewind(conversation.rewind, conversation.error ?? new FeedRefusedError('dependency_unavailable'));
 
-        const context = await ports.finish.contentContext(feedItems, actor, languages, deadline);
+        const context = await priceFeed('context')(ports.finish.contentContext(feedItems, actor, languages, deadline));
         feedItems = context.items;
         if (context.rewind) rewind(context.rewind, context.error ?? new FeedRefusedError('dependency_unavailable'));
 
@@ -308,7 +309,7 @@ export function createFeedApplication(
         // those operands before reaction and activity enrichment can change the selected rows.
         const viewerRead =
           account && stream === 'home'
-            ? ports.finish.preparePersonalActions(feedItems, account, languages, deadline)
+            ? priceFeed('personal')(ports.finish.preparePersonalActions(feedItems, account, languages, deadline))
             : undefined;
 
         const discoveryIds = feedItems.filter(({ source }) => source === 'discovery').map(({ id }) => id);
@@ -316,11 +317,11 @@ export function createFeedApplication(
         // a new key. Keep Search's full FINAL behind enrichment and viewer preparation.
         const selectedDiscovery =
           viewerRead && retainedDiscovery && !realm && discoveryIds.length
-            ? Promise.allSettled([retainedDiscovery.current(discoveryIds)] as const).then(([result]) => result)
+            ? Promise.allSettled([priceFeed('currentDiscovery')(retainedDiscovery.current(discoveryIds))] as const).then(([result]) => result)
             : undefined;
 
         const enrichCards = async () => {
-          const reactions = await ports.finish.reactions(feedItems, actor, deadline);
+          const reactions = await priceFeed('reactions')(ports.finish.reactions(feedItems, actor, deadline));
           feedItems = reactions.items;
           let reactionsAsOf = reactions.reactionsAsOf;
           if (reactions.rewind) {
@@ -328,22 +329,22 @@ export function createFeedApplication(
             reactionsAsOf = undefined;
           }
 
-          const advice = await ports.finish.reactionAdvice(feedItems, actor, deadline, stream);
+          const advice = await priceFeed('advicePlan')(ports.finish.reactionAdvice(feedItems, actor, deadline, stream));
           feedItems = advice.items;
 
-          const subject = await ports.finish.subjectReactions(feedItems, actor, deadline);
+          const subject = await priceFeed('subjectReactions')(ports.finish.subjectReactions(feedItems, actor, deadline));
           feedItems = subject.items;
           if (subject.rewind) rewind(subject.rewind, subject.error ?? new FeedRefusedError('dependency_unavailable'));
 
           await realm?.finish();
           await realmPopulation?.finish();
 
-          const follows = await ports.finish.followSupport(feedItems, actor, deadline);
+          const follows = await priceFeed('followSupport')(ports.finish.followSupport(feedItems, actor, deadline));
           if (follows.items.length < feedItems.length) next.following = position.following;
           feedItems = follows.items;
           if (follows.rewind) rewind(follows.rewind, follows.error ?? new FeedRefusedError('dependency_unavailable'));
 
-          const confirmed = await ports.finish.confirmConversation(feedItems, deadline);
+          const confirmed = await priceFeed('confirmConversation')(ports.finish.confirmConversation(feedItems, deadline));
           feedItems = confirmed.items;
           if (confirmed.rewind)
             rewind(confirmed.rewind, confirmed.error ?? new FeedRefusedError('dependency_unavailable'));
@@ -356,7 +357,7 @@ export function createFeedApplication(
           try {
             const current = await selectedDiscovery;
             if (current?.status === 'rejected') throw current.reason;
-            await retainedDiscovery.finish();
+            await priceFeed('finalDiscovery')(retainedDiscovery.finish());
             discoveryFinished = true;
           } catch (error) {
             rewind(new Set<FeedLane>(['discovery']), error);
@@ -382,9 +383,9 @@ export function createFeedApplication(
             const loadCurrentDiscovery = async () => {
               const current = await selectedDiscovery;
               if (current?.status === 'rejected') throw current.reason;
-              const candidates = current?.value ?? (await discovery.current(discoveryIds));
+              const candidates = current?.value ?? (await priceFeed('currentDiscovery')(discovery.current(discoveryIds)));
               await viewerRead;
-              await discovery.finish();
+              await priceFeed('finalDiscovery')(discovery.finish());
               discoveryFinished = true;
               return candidates;
             };
@@ -411,7 +412,7 @@ export function createFeedApplication(
             if (item.source === 'continue') next.resume = position.resume;
             return false;
           });
-          feedItems = await ports.finish.reopenSelected(feedItems, actor, bindingQuery, languages, deadline);
+          feedItems = await priceFeed('reopenCards')(ports.finish.reopenSelected(feedItems, actor, bindingQuery, languages, deadline));
           await realm?.finish();
           await realmPopulation?.finish();
           await publishDiscovery();
@@ -422,7 +423,7 @@ export function createFeedApplication(
           cards,
           viewerRead,
           cards.then(async ({ advice }) => {
-            const publishCurators = await ports.followingCurators?.prepare(feedItems, languages, deadline);
+            const publishCurators = await priceFeed('curators')(ports.followingCurators?.prepare(feedItems, languages, deadline));
             if (viewerRead || (stream === 'home' && advice.hasTargets) || publishCurators) await reopenSelected();
             if (publishCurators) feedItems = publishCurators(feedItems);
           }),
@@ -432,11 +433,11 @@ export function createFeedApplication(
         if (viewer.status === 'rejected') throw viewer.reason;
         if (admission.status === 'rejected') throw admission.reason;
         const { advice, reactionsAsOf } = enriched.value;
-        const viewerPersonalActions = await viewer.value?.(feedItems);
-        if (advice.finish) feedItems = await advice.finish(feedItems);
+        const viewerPersonalActions = await priceFeed('personalFinal')(viewer.value?.(feedItems));
+        if (advice.finish) feedItems = await priceFeed('adviceFinal')(advice.finish(feedItems));
         await question?.finish();
         await publishDiscovery();
-        const viewerFollows = account ? await ports.finish.viewerFollows?.(feedItems, account, deadline) : undefined;
+        const viewerFollows = account ? await priceFeed('viewerFollows')(ports.finish.viewerFollows?.(feedItems, account, deadline)) : undefined;
 
         return {
           feedItems,
@@ -446,11 +447,11 @@ export function createFeedApplication(
           asOf: personal ? position.boundary : (discoveryAsOf ?? position.boundary),
           ...(reactionsAsOf === undefined ? {} : { reactionsAsOf }),
           next: feedHasReadyFrontier(next, sources)
-            ? await ports.cursor.encode(actor, bindingQuery, languages, next, now)
+            ? await priceFeed('cursorOut')(ports.cursor.encode(actor, bindingQuery, languages, next, now))
             : null,
         };
       } finally {
-        await retainedDiscovery?.close();
+        await priceFeed('closeDiscovery')(retainedDiscovery?.close());
       }
     },
   };

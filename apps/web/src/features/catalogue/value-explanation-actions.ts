@@ -1,6 +1,25 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
-import { readAnonymousValueSubject, readValueExplanation, valueRequest, type ValueRead } from './value-explanation';
+import {
+  readAnonymousValueSubject,
+  readValueAddress,
+  readValueExplanation,
+  valueRequest,
+  type ValueAddressRead,
+  type ValueRead,
+} from './value-explanation';
+
+export const loadValueAddress = createServerFn({ method: 'POST', strict: false })
+  .validator(valueRequest)
+  .handler(async ({ data }): Promise<ValueAddressRead> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const { env } = await import('cloudflare:workers');
+    const { prepareSession, viewerCredential } = await import('../../session/request');
+    const { kernelClient } = await import('../../kernel/client');
+    const request = getRequest();
+    await prepareSession(request, env as Partial<import('../../session/client').SessionEnv>);
+    return readValueAddress(kernelClient(data.locale), data, viewerCredential(request) ?? undefined);
+  });
 
 export const loadValueExplanation = createServerFn({ method: 'POST', strict: false })
   .validator(valueRequest)

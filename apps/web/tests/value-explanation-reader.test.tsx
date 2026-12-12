@@ -66,7 +66,7 @@ mock.module('../src/subject/load-reader', () => ({
   loadReader: async () => ({ spoilerLevel: 0, suitability: 'blur' }),
 }));
 const { ValueExplanationSession } = await import('../src/features/catalogue/value-explanation-session');
-const { loadValueExplanation } = await import('../src/features/catalogue/value-explanation-actions');
+const { loadValueAddress, loadValueExplanation } = await import('../src/features/catalogue/value-explanation-actions');
 const { m } = await import('../src/paraglide/messages.js');
 
 test('prepared value entry, refresh, reader retirement and public reentry cannot reuse private continuations', async () => {
@@ -98,7 +98,11 @@ test('prepared value entry, refresh, reader retirement and public reentry cannot
   window.document.body.append(host);
   const { createRoot } = await import('react-dom/client');
   const root = createRoot(host as unknown as HTMLElement);
-  let episode: ValueRead = await loadValueExplanation({ data: fixture.address });
+  const address = await loadValueAddress({ data: fixture.address });
+  expect(address).toEqual({ kind: 'ready', id: fixture.id, label: expect.any(String) });
+  expect(fixture.calls).toHaveLength(1);
+  expect(fixture.calls[0]?.authorization).toBe('Bearer ' + alice);
+  let episode: ValueRead | { kind: 'global-visit'; visit: string } = { kind: 'global-visit', visit: 'first' };
   const render = () =>
     act(async () =>
       root.render(
@@ -129,6 +133,10 @@ test('prepared value entry, refresh, reader retirement and public reentry cannot
     const healthy = envelopes.length;
     await render();
     expect(envelopes).toHaveLength(healthy);
+    episode = { kind: 'global-visit', visit: 'second' };
+    await render();
+    expect(envelopes).toHaveLength(healthy + 1);
+    expect(envelopes.at(-1)?.data).toMatchObject({ expectedReader: alice, cursor: undefined, session: undefined });
     const staleMore = savedClick(button(m.value_more()));
     pause();
     await act(async () => button(m.value_more()).click());

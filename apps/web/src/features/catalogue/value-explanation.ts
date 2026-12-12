@@ -202,6 +202,43 @@ function selectedSlot(statement: Statement, definitions: GuideRelease): Candidat
   };
 }
 
+/** Only the current Subject owns the title and Context for this address. */
+async function currentValueSubject(client: KernelClient, input: ValueRequest, authorization?: string) {
+  valueRequest(input);
+  if (input.realm !== undefined) return { kind: 'invalid' as const };
+  const headers = {
+    ...(authorization ? { authorization } : {}),
+    ...(input.session ? { 'rezics-session-token': input.session } : {}),
+  };
+  const endpoint = client.subjects({ id: input.id });
+  const current = await endpoint.get({ headers, fetch: { cache: 'no-store', redirect: 'manual' } });
+  if (current.status !== 200 || !current.data) return valueFailure(current.status);
+  const { subject } = current.data;
+  if (subject.id !== input.id || (input.context && input.context !== subject.context))
+    return { kind: 'unavailable' as const };
+  const title = pageText(subject.labels, input.locale, originalLanguage(subject));
+  return { kind: 'ready' as const, headers, endpoint, read: current.data, responseHeaders: current.headers, title };
+}
+
+export type ValueAddressRead = Failure | { kind: 'ready'; id: string; label: string };
+
+/** The route can redirect or report a missing Subject. Only the observed reader loads the explanation. */
+export async function readValueAddress(
+  client: KernelClient,
+  input: ValueRequest,
+  authorization?: string,
+): Promise<ValueAddressRead> {
+  try {
+    if (input.expectedReader !== undefined || input.cursor !== undefined || input.session !== undefined)
+      return { kind: 'invalid' };
+    const current = await currentValueSubject(client, input, authorization);
+    if (current.kind !== 'ready') return current;
+    return { kind: 'ready', id: current.read.subject.id, label: current.title.text };
+  } catch {
+    return { kind: 'unavailable' };
+  }
+}
+
 /** One current read establishes the fact. One bounded slot page can add metadata, never replace it. */
 export async function readValueExplanation(
   client: KernelClient,
@@ -215,20 +252,10 @@ export async function readValueExplanation(
   } = {},
 ): Promise<ValueRead> {
   try {
-    valueRequest(input);
-    if (input.realm !== undefined) return { kind: 'invalid' };
-    const headers = {
-      ...(options.authorization ? { authorization: options.authorization } : {}),
-      ...(input.session ? { 'rezics-session-token': input.session } : {}),
-    };
-    const endpoint = client.subjects({ id: input.id });
-    const current = await endpoint.get({ headers, fetch: { cache: 'no-store', redirect: 'manual' } });
-    if (current.status !== 200 || !current.data) return valueFailure(current.status);
-    const { subject, related } = current.data;
-    if (subject.id !== input.id) return { kind: 'unavailable' };
-    // Realm visits use the selected page reader. A Context alone cannot override this Subject read.
-    if (input.context && input.context !== subject.context) return { kind: 'unavailable' };
-    const title = pageText(subject.labels, input.locale, originalLanguage(subject));
+    const current = await currentValueSubject(client, input, options.authorization);
+    if (current.kind !== 'ready') return current;
+    const { endpoint, headers, read, title } = current;
+    const { subject, related } = read;
     const page: ValuePage = {
       id: subject.id,
       title,
@@ -252,8 +279,8 @@ export async function readValueExplanation(
     }
     page.statement = selected;
     // No document point reads or parser: only the current response's authorized representation is eligible.
-    page.documents = Reflect.get(current.data, 'documents');
-    const session = new Headers(current.headers).get('rezics-session-token') ?? input.session;
+    page.documents = Reflect.get(read, 'documents');
+    const session = new Headers(current.responseHeaders).get('rezics-session-token') ?? input.session;
     const boundHeaders = { ...headers, ...(session ? { 'rezics-session-token': session } : {}) };
     async function lookUpPublicFactHref(selected: Statement) {
       if (subject.context !== candidateContext) return;

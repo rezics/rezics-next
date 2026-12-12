@@ -229,6 +229,10 @@ export function HomeFeed({
           stream={stream}
           signedIn={signedIn}
           busy={busy}
+          replaceLoadingHome={
+            signedIn && result.state === 'loading' && input?.stream === 'home' && !input.cursor &&
+            !input.kind && !input.realmId && !input.ratingQuestionId
+          }
           onSelect={onSelect}
           hasFilters={hasFilters}
           open={filtersOpen}

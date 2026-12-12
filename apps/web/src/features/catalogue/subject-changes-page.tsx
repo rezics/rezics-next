@@ -700,7 +700,9 @@ function SubjectChangesReader({
       setFocusResult({ kind: 'batch', rows, next: page.next });
     };
     try {
+      if (exact) performance.mark('w2-list-start');
       const result = await currentTransport.current.list(cursor, session.current);
+      if (exact) performance.mark('w2-list-end');
       if (!operation.current()) return;
       if (exact && result.kind === 'ready') {
         // A linked revision can predate this window. Never follow private cursors to locate it.
@@ -754,7 +756,9 @@ function SubjectChangesReader({
   async function readDetail(revision: number, operation: { current: () => boolean }, explicit: boolean) {
     dispatch({ type: 'detail-start', revision });
     try {
+      if (exact) performance.mark('w2-detail-start');
       const result = await currentTransport.current.detail(revision, session.current);
+      if (exact) performance.mark('w2-detail-end');
       if (!operation.current()) return;
       if (result.kind === 'ready') session.current = result.session ?? session.current;
       dispatch({ type: 'detail', result });

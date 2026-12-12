@@ -674,8 +674,30 @@ test('The default home route renders a bounded mixed discovery Following and Con
     request = new Request('https://rezics.example/en', {
       headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
     });
+    // The first private Home is deliberately late, even after the transport sees abort.
+    let releaseHome!: () => void;
+    pause = new Promise<void>((resolve) => { releaseHome = resolve; });
     await setSession({ state: 'signed-in', csrfToken: 'csrf-a', subject: 'viewer-a' });
     await render();
+    await settle();
+    expect(query().get('stream')).toBe('home');
+    expect(lastFeed().headers.has('authorization')).toBe(true);
+    expect(button(m.nav_home()).getAttribute('aria-disabled')).toBe('true');
+    expect(button(m.home_feed_following()).getAttribute('aria-disabled')).not.toBe('true');
+    pause = undefined;
+    await click(m.home_feed_following());
+    await settle();
+    expect(query().get('stream')).toBe('following');
+    const here = calls.length;
+    const followingRows = () => [...host.querySelectorAll<HTMLElement>('[data-feed-id]')].map((r) => r.dataset.feedId);
+    const expected = followingRows();
+    await act(async () => { releaseHome(); });
+    await settle();
+    expect(calls).toHaveLength(here);
+    expect(button(m.home_feed_following()).getAttribute('aria-pressed')).toBe('true');
+    expect(followingRows()).toEqual(expected);
+    expect(host.querySelector('[data-feed-source="continue"]')).toBeNull();
+    await click(m.nav_home());
     await settle();
     await click(m.home_kinds_load());
     await choose(nativeKind);

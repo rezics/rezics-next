@@ -5,7 +5,7 @@ import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from 
 import { correction, createCorrection } from './character-correction-fixture.ts';
 import { nativeTest } from './lifecycle.ts';
 import { citation } from './linked-reading-fixture.ts';
-import { startNativeWebStack, type NativeWebStack } from './stack.ts';
+import { startNativeWebStack, type NativeKernelRequest, type NativeWebStack } from './stack.ts';
 
 const network = { offline: false, latency: 40, downloadThroughput: 10_000_000 / 8, uploadThroughput: 2_000_000 / 8 };
 const views = [
@@ -58,6 +58,26 @@ async function openReader(auth: NativeAuthStack, stack: NativeWebStack, view: Vi
     await cdp.send('Network.clearBrowserCache');
     await cdp.send('Network.emulateNetworkConditions', network);
     page.setDefaultTimeout(20_000);
+    await page.addInitScript(() => {
+      if (window !== top || !/\/changes\/?$/u.test(location.pathname)) return;
+      performance.setResourceTimingBufferSize(4096);
+      performance.addEventListener('resourcetimingbufferfull', () => performance.mark('w2-full'), { once: true });
+      performance.mark('w2-document');
+      if (!PerformanceObserver.supportedEntryTypes.includes('longtask')) return;
+      let remaining = 128;
+      const monitor = new PerformanceObserver((list) => {
+        for (const item of list.getEntries()) {
+          if (remaining-- === 0) {
+            performance.mark('w2-full');
+            monitor.disconnect();
+            return;
+          }
+          performance.measure('w2-busy', { start: item.startTime, duration: item.duration });
+        }
+      });
+      monitor.observe({ type: 'longtask', buffered: true });
+      performance.mark('w2-monitor');
+    });
     return { context, page };
   } catch (error) {
     await context.close();
@@ -145,6 +165,85 @@ async function explanation(page: Page, fixture: Fixture, { step, phase }: Receip
   }
 }
 
+// Record clock domains independently. The host brackets the browser sample after
+// both visibility clocks. No URL, query, DOM, identity or payload crosses this boundary.
+async function observeHistory(page: Page, start: number) {
+  const sent = performance.now() - start;
+  const browser = await page.evaluate(() => {
+    const marks = (name: string) => performance.getEntriesByName('w2-' + name, 'mark');
+    const once = (name: string) => marks(name).length === 1 ? marks(name)[0]!.startTime : null;
+    const [doc] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+    const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+    const scripts = resources.filter((resource) => {
+      const url = new URL(resource.name, location.href);
+      return url.origin === location.origin && /\.m?js$/u.test(url.pathname);
+    });
+    const list = once('list-start');
+    function price(rows: PerformanceResourceTiming[]) {
+      return rows.reduce((cost, row) => {
+        cost.count++;
+        cost.transfer += row.transferSize;
+        cost.encoded += row.encodedBodySize;
+        cost.decoded += row.decodedBodySize;
+        cost.local += Number(row.transferSize === 0);
+        cost.last = Math.max(cost.last, row.responseEnd);
+        return cost;
+      }, { count: 0, transfer: 0, encoded: 0, decoded: 0, local: 0, last: 0 });
+    }
+    const early = list === null ? null : price(scripts.filter((r) => r.responseEnd <= list));
+    const busy = performance.getEntriesByName('w2-busy', 'measure');
+    return {
+      document: once('document'),
+      response: doc?.responseStart,
+      responseEnd: doc?.responseEnd,
+      documentBytes: doc?.transferSize,
+      interactive: doc?.domInteractive,
+      client: once('client'),
+      hydrated: once('hydrated'),
+      list,
+      listEnd: once('list-end'),
+      detail: once('detail-start'),
+      detailEnd: once('detail-end'),
+      full: marks('full').length > 0 || resources.length >= 4096,
+      all: price(scripts),
+      early,
+      crossing: list === null ? null : scripts.filter((r) => r.startTime < list && r.responseEnd > list).length,
+      otherEarlyBytes: list === null || !early ? null : resources.reduce(
+        (sum, r) => sum + (r.responseEnd <= list ? r.transferSize : 0), 0,
+      ) - early.transfer,
+      long: once('monitor') === null || list === null ? null : busy.reduce(
+        (sum, r) => sum + Math.max(0, Math.min(list - r.startTime, r.duration)), 0,
+      ),
+      age: performance.now(),
+    };
+  });
+  return { sent, received: performance.now() - start, browser };
+}
+
+function historyOwners(fixture: Fixture, records: readonly NativeKernelRequest[]) {
+  const rows = records.filter((row) => !row.fixtureRequest);
+  if (rows.length > 64) return null;
+  const origin = Math.min(...rows.map((row) => row.correction?.start ?? Infinity));
+  const subject = '/v1/subjects/' + fixture.character.id;
+  const revisions = subject + '/revisions';
+  return rows.map((row) => {
+    const path = row.url.split('?', 1)[0];
+    const kind = row.method === 'POST' && path === '/v1/viewerActions' ? 'actions'
+      : row.method !== 'GET' ? 'other'
+      : path === subject ? 'subject'
+      : path === revisions ? 'list'
+      : path === revisions + '/' + fixture.revision ? 'detail'
+      : 'other';
+    const time = row.correction;
+    return {
+      kind,
+      status: row.responseStatus ?? null,
+      at: time ? time.start - origin : null,
+      ms: time?.end !== undefined ? time.end - time.start : null,
+    };
+  });
+}
+
 async function visit(
   stack: NativeWebStack,
   fixture: Fixture,
@@ -158,6 +257,7 @@ async function visit(
   const pending = new Set<Request>();
   const relevant = (request: Request) => ['document', 'xhr', 'fetch'].includes(request.resourceType());
   let started = 0;
+  let unattributed = 0;
   let aborted = 0;
   let lost = 0;
   let missing = 0;
@@ -179,6 +279,7 @@ async function visit(
   function observe(response: Response) {
     if (phase !== 'withdrawn' || !relevant(response.request())) return;
     if (response.status() === 204 || (response.status() >= 300 && response.status() < 400)) return;
+    if (!pending.has(response.request())) unattributed++;
     bodies++;
     void response.text().then(
       (text) => {
@@ -226,18 +327,30 @@ async function visit(
     // elapsed time in the ledger, including any timeout or unread response.
     const until = performance.now() + 5_000;
     let quiet = false;
+    let snapshotRestarts = 0;
+    let clock: Awaited<ReturnType<typeof observeHistory>> | undefined;
+    let owners: ReturnType<typeof historyOwners> = null;
     try {
       do {
         const prior = started;
+        const settled = () => pending.size === 0 && started === prior && bodies === inspected;
         // Use the host clock so a backgrounded reader cannot stall the receipt.
         await Bun.sleep(2 * network.latency);
-        quiet = !pending.size && started === prior && bodies === inspected;
+        if (!settled() && performance.now() < until) continue;
+        if (phase === 'withdrawn') {
+          const content = await page.content().catch(() => undefined);
+          if (content === undefined) unread++;
+          else domLeak ||= withdrawnEvidence.some((part) => content.includes(part));
+        }
+        // Snapshotting the DOM and the Kernel log both yield to late browser traffic.
+        // A new request belongs to this document even when it also finishes during the snapshot.
+        if (step === 'history') clock = await observeHistory(page, start).catch(() => undefined);
+        const sampled = await stack.sampleKernelRequests();
+        receipt.stop = sampled.length;
+        if (step === 'history') owners = historyOwners(fixture, sampled.slice(receipt.start, receipt.stop));
+        quiet = settled();
+        if (!quiet) snapshotRestarts++;
       } while (!quiet && performance.now() < until);
-      if (phase === 'withdrawn') {
-        const content = await page.content().catch(() => undefined);
-        if (content === undefined) unread++;
-        else domLeak = withdrawnEvidence.some((part) => content.includes(part));
-      }
     } catch {
       quiet = false;
     } finally {
@@ -248,8 +361,8 @@ async function visit(
     }
     const drainMs = performance.now() - start - elapsed;
     unread += lost + missing + unfinished + (bodies - inspected);
-    quiet &&= pending.size === 0;
-    receipt.stop = (await stack.sampleKernelRequests()).length;
+    quiet &&= pending.size === 0 && unattributed === 0;
+    if (receipt.stop === undefined) receipt.stop = (await stack.sampleKernelRequests()).length;
     receipt.ok = stage === 'complete' && quiet && !domLeak && exposed === 0 && unread === 0;
     console.info(
       'correction-visit',
@@ -267,6 +380,9 @@ async function visit(
         fromAckAtStart: acknowledged === undefined ? undefined : start - acknowledged,
         bodies,
         drainMs,
+        snapshotRestarts,
+        unattributed,
+        ...(step === 'history' ? { history: { clock: clock ?? null, owners } } : {}),
         started,
         aborted,
         pending: pending.size,

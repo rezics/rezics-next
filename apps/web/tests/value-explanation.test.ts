@@ -3,7 +3,7 @@ import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { valueExplanationFixture, valueCursor, valueLastCursor } from '../src/kernel/fake/value-explanation';
-import { readValueExplanation, type ValueRead } from '../src/features/catalogue/value-explanation';
+import { readValueAddress, readValueExplanation, type ValueRead } from '../src/features/catalogue/value-explanation';
 import { resolveValueEvidence, valueEvidenceHref } from '../src/features/catalogue/value-evidence';
 import { explainSubjectSources } from '../src/features/catalogue/subject-sources';
 import { m } from '../src/paraglide/messages.js';
@@ -13,6 +13,50 @@ import type { NativeRevisionDetail } from '../src/features/catalogue/subject-cha
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { ValueExplanationPage } = await import('../src/features/catalogue/value-explanation-page');
 const html = (result: ValueRead) => renderToStaticMarkup(createElement(ValueExplanationPage, { result, locale: 'en' }));
+
+test('the Global address uses one current Subject and carries no explanation into the reader', async () => {
+  const fixture = valueExplanationFixture('recorded');
+  const address = await readValueAddress(fixture.client, fixture.address, 'Bearer value-viewer');
+  expect(address).toEqual({ kind: 'ready', id: fixture.id, label: expect.any(String) });
+  expect(fixture.calls).toHaveLength(1);
+  expect(fixture.calls[0]).toMatchObject({
+    method: 'GET',
+    path: '/v1/subjects/' + fixture.id,
+    authorization: 'Bearer value-viewer',
+    session: null,
+    query: '',
+  });
+
+  // The first Subject held a citation. The observed reader must see its withdrawal.
+  fixture.read.subject.statements = {};
+  const result = await fixture.transport();
+  if (result.kind !== 'ready') throw new Error('Expected current Subject');
+  expect(result.page.statement).toBeUndefined();
+  expect(result.page.change).toBeUndefined();
+  expect(result.page.competition).toBeUndefined();
+  expect(fixture.calls).toHaveLength(2);
+  expect(fixture.calls[1]?.path).toBe(fixture.calls[0]?.path);
+  if (address.kind === 'ready') expect(address.label).toBe(result.page.title.text);
+});
+
+test('a value address cannot start a Realm, continue a reading or redirect on mismatched authority', async () => {
+  const { client, calls, address, selected } = valueExplanationFixture();
+  for (const extra of [
+    { cursor: valueCursor },
+    { session: 'value-session' },
+    { expectedReader: null },
+    { realm: selected.id, context: selected.id },
+  ])
+    expect(await readValueAddress(client, { ...address, ...extra })).toEqual({ kind: 'invalid' });
+  expect(calls).toHaveLength(0);
+  expect(await readValueAddress(client, { ...address, context: selected.id })).toEqual({ kind: 'unavailable' });
+  expect(calls).toHaveLength(1);
+  expect(calls[0]?.authorization).toBeNull();
+  const hidden = valueExplanationFixture('concealed');
+  expect(await readValueAddress(hidden.client, hidden.address)).toEqual({ kind: 'missing' });
+  const failed = valueExplanationFixture('error');
+  expect(await readValueAddress(failed.client, failed.address)).toEqual({ kind: 'unavailable' });
+});
 
 test('Explain why a currently selected value is being read through existing current APIs with honest incomplete or denied states', async () => {
   const fixture = valueExplanationFixture();

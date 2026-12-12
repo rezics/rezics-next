@@ -188,6 +188,8 @@ async function diagnostics(page: Page, gestures: boolean, f2: boolean, address?:
         ? {
             sampled: Math.round(performance.now()),
             destination: expected ? {
+              hydrated: document.documentElement.hasAttribute('data-hydrated'),
+              readyPhase: ['loading', 'interactive', 'complete'].indexOf(document.readyState),
               located: !!anchored && location.hash === '#post-' + expected &&
                 new URL(location.href).searchParams.get('post') === expected,
               focused: !!anchored && (focus === anchored || anchored.contains(focus)),
@@ -195,6 +197,15 @@ async function diagnostics(page: Page, gestures: boolean, f2: boolean, address?:
               top: geometry ? Math.round(geometry.top) : null,
               enabled: !!anchored?.querySelector('button[data-slot="reaction-vote-button"]:enabled:not([aria-disabled="true"])'),
             } : undefined,
+            // Navigation times, focus and observed intersections remain distinct from text and controls.
+            addressEvents: performance
+              .getEntriesByType('mark')
+              .filter(({ name }) => ['f2-parse', 'f2-show', 'f2-restore', 'f2-pop', 'f2-focus', 'f2-inside', 'f2-outside'].includes(name))
+              .slice(-24)
+              .map(({name, startTime}) => [
+                ['f2-parse', 'f2-show', 'f2-restore', 'f2-pop', 'f2-focus', 'f2-inside', 'f2-outside'].indexOf(name),
+                Math.round(startTime),
+              ]),
             events: performance
               .getEntriesByType('mark')
               .filter(({ name }) => ['f2-click', 'f2-pop', 'f2-mount', 'f2-control'].includes(name))
@@ -624,7 +635,60 @@ async function readReply(page: Page, view: View, visit: number, window: ReplyWin
       if (event.isTrusted && event.target instanceof Element && event.target.closest('a[href]'))
         performance.mark('f2-click');
     }, { capture: true, passive: true });
-    globalThis.window.addEventListener('popstate', () => performance.mark('f2-pop'));
+    const view = globalThis.window;
+    const address = () => {
+      const post = new URLSearchParams(view.location.search).get('post');
+      if (!post || view.location.hash !== '#post-' + post) return null;
+      return document.getElementById('post-' + post);
+    };
+    let observed: Element | null = null;
+    const observer = new IntersectionObserver((entries) => {
+      for (const item of entries) {
+        if (item.target !== observed || observed !== address()) continue;
+        const rect = item.boundingClientRect;
+        performance.mark(rect.height > 0 && rect.bottom > 0 && rect.top < view.innerHeight ? 'f2-inside' : 'f2-outside',
+          { startTime: item.time });
+      }
+    });
+    const attach = () => {
+      const target = address();
+      if (target === observed) return;
+      observer.disconnect();
+      observed = target;
+      if (target) observer.observe(target);
+    };
+    const reset = () => {
+      observer.disconnect();
+      observed = null;
+    };
+    document.addEventListener('DOMContentLoaded', () => {
+      performance.mark('f2-parse');
+      attach();
+    });
+    view.addEventListener('pageshow', (e) => {
+      performance.mark(e.persisted ? 'f2-restore' : 'f2-show');
+      attach();
+    });
+    view.addEventListener('pagehide', reset);
+    view.addEventListener('popstate', () => {
+      performance.mark('f2-pop');
+      reset();
+      attach();
+    });
+    view.addEventListener('focusin', (e) => {
+      attach();
+      if (observed && e.target instanceof Node && observed.contains(e.target)) performance.mark('f2-focus');
+    }, true);
+    new PerformanceObserver((list) => {
+      if (list.getEntriesByName('f2-mount').length) attach();
+    }).observe({ type: 'mark' });
+    // An allowlisted event is sent before a native departure can lose the source-document marks.
+    for (const code of ['fallback', 'account', 'public', 'dispatch'])
+      view.addEventListener('f2-parent-' + code, () => console.debug('f2-parent-' + code));
+    view.addEventListener('click', (e) => {
+      if (e.isTrusted && e.target instanceof Element && e.target.closest('[data-slot="reply-context"] a[href]'))
+        console.debug(e.defaultPrevented ? 'f2-parent-consumed' : 'f2-parent-native');
+    }, { passive: true });
   });
   const trial = { ...view, journey: 'F2', visit, history };
   const post = page.locator(`#post-${window.target.id}`);
@@ -647,14 +711,31 @@ async function readReply(page: Page, view: View, visit: number, window: ReplyWin
     await post.getByRole('button', { name: 'View parent post', exact: true }).click();
     await visible(post.getByText(window.parentText, { exact: true }));
   }, window.target.id);
-  await timed(page, trial, 'earlier-parent', async () => {
-    await post.getByRole('link', { name: 'Go to the parent post', exact: true }).click();
-    await visible(parent.getByText(window.parentText, { exact: true }));
-  }, window.parent.id);
-  await timed(page, trial, 'back-to-reply', async () => {
+  const parentTrial = { ...trial, fallback: 0, account: 0, public: 0, dispatch: 0, consumed: 0, native: 0, textMs: -1 };
+  const record = (message: import('playwright').ConsoleMessage) => {
+    if (message.type() !== 'debug') return;
+    const text = message.text();
+    for (const key of ['fallback', 'account', 'public', 'dispatch', 'consumed', 'native'] as const)
+      if (text === 'f2-parent-' + key) parentTrial[key]++;
+  };
+  page.on('console', record);
+  try {
+    await timed(page, parentTrial, 'earlier-parent', async () => {
+      const start = performance.now();
+      await post.getByRole('link', { name: 'Go to the parent post', exact: true }).click();
+      await visible(parent.getByText(window.parentText, { exact: true }));
+      parentTrial.textMs = performance.now() - start;
+    }, window.parent.id);
+  } finally {
+    page.off('console', record);
+  }
+  const firstReturn = { ...trial, textMs: -1 };
+  await timed(page, firstReturn, 'back-to-reply', async () => {
+    const start = performance.now();
     await page.goBack({ waitUntil: 'commit' });
     await page.waitForURL((url) => url.searchParams.get('post') === window.target.id);
     await visible(post.getByText(window.targetText, { exact: true }));
+    firstReturn.textMs = performance.now() - start;
   }, window.target.id);
   const memberReady = (row: Locator) =>
     visible(row.locator('button[data-slot="reaction-vote-button"]:enabled:not([aria-disabled="true"])'));

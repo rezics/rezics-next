@@ -19,7 +19,7 @@ export const ValueExplanationSession = candidateSession(function ValueExplanatio
   id: string;
   address: Omit<ValueAddress, 'id'>;
   locale: string;
-  episode: ValueRead | { kind: 'realm-visit' };
+  episode: ValueRead | { kind: 'realm-visit' } | { kind: 'global-visit'; visit: string };
   embedded?: boolean;
   link?: PageLink | undefined;
   onRead?: (result: ValueRead) => void;

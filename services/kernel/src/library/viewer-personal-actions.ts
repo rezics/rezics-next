@@ -1,3 +1,4 @@
+import { priceFeed } from '../feed-visit-trial.ts';
 import type { Pool } from 'pg';
 import type { Access, Actor } from '../request/access.ts';
 import { withReadTransaction } from '../semantic/read.ts';
@@ -224,8 +225,8 @@ async function readActionProjection(
   questionId: string,
   question: ViewerQuestion | null,
 ): Promise<Map<string, InternalActionState>> {
-  const subject = await readActionBatch(dependencies, runtime, actor, groups.subject, deadline, questionId, question);
-  const typed = await readActionBatch(dependencies, runtime, actor, groups.typed, deadline, questionId, question);
+  const subject = await priceFeed('subjectActions')(readActionBatch(dependencies, runtime, actor, groups.subject, deadline, questionId, question));
+  const typed = await priceFeed('typedActions')(readActionBatch(dependencies, runtime, actor, groups.typed, deadline, questionId, question));
   return combineActionStates(rows, subject, typed);
 }
 
@@ -310,7 +311,7 @@ async function currentFacts(
   deadline: number,
 ): Promise<boolean> {
   try {
-    return await viewerFactsCurrent({ pool: dependencies.pool, access: runtime.access }, actor, prepared, deadline);
+    return await priceFeed('factsCurrent')(viewerFactsCurrent({ pool: dependencies.pool, access: runtime.access }, actor, prepared, deadline));
   } catch {
     return false;
   }
@@ -337,18 +338,18 @@ export async function readViewerPersonalActionsPage(
   } catch {
     return unavailablePage('currentness');
   }
-  const prepared = await prepareViewerFacts(
+  const prepared = await priceFeed('factsPrepare')(prepareViewerFacts(
     { pool: dependencies.pool, access: initialRuntime.access, bookCompletion: bookCompletion === true },
     accountActor,
     rows.map(({ rowKey, subjectId }) => ({ rowKey, subjectId })),
     questionId,
     deadline,
-  );
-  const observed = await withReadTransaction(
+  ));
+  const observed = await priceFeed('factsRead')(withReadTransaction(
     dependencies.pool,
     (client) => readViewerFacts(client, accountActor, prepared),
     deadline,
-  );
+  ));
   if (observed.state !== 'current') return observed;
   const facts = bookCompletion
     ? await attachViewerBookCompletion(

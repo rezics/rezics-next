@@ -1,5 +1,5 @@
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
-import { loadValueExplanation } from '../../features/catalogue/value-explanation-actions';
+import { loadValueAddress } from '../../features/catalogue/value-explanation-actions';
 import { ValueExplanationPage } from '../../features/catalogue/value-explanation-page';
 import { ValueExplanationSession } from '../../features/catalogue/value-explanation-session';
 import { valueExplanationHref, valueRequest } from '../../features/catalogue/value-explanation';
@@ -31,10 +31,10 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/value')({
       }
       return { kind: 'realm-visit' as const };
     }
-    const result = await loadValueExplanation({ data: { id: params.id, ...deps, locale: getLocale() } });
+    const result = await loadValueAddress({ data: { id: params.id, ...deps, locale: getLocale() } });
     if (result.kind === 'missing') throw notFound();
     if (result.kind === 'ready') {
-      const identity = { id: result.page.id, label: result.page.title.text };
+      const identity = { id: result.id, label: result.label };
       if (subjectHref(identity, getLocale()).params.slug !== params.slug)
         throw redirect(
           canonicalRedirect(
@@ -44,7 +44,8 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/value')({
           ),
         );
     }
-    return result;
+    // A repeated URL starts a new reader lifetime even when the title is unchanged.
+    return { kind: 'global-visit' as const, visit: crypto.randomUUID() };
   },
   head: () => ({ meta: [{ title: m.value_why() }, { name: 'robots', content: 'noindex,nofollow' }] }),
   pendingComponent: () => <ValueExplanationPage locale={getLocale()} />,

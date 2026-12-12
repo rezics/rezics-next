@@ -84,6 +84,7 @@ export function ConversationBranches({
   findPage,
   findKey,
   onOpenParent,
+  publicParentSource,
   thread,
   scope,
   current,
@@ -102,6 +103,7 @@ export function ConversationBranches({
   findPage?: ConversationFindPage | undefined;
   findKey?: string | undefined;
   onOpenParent?: ((href: string) => void) | undefined;
+  publicParentSource?: string | undefined;
   thread: { id: string; title: string | null };
   scope: object;
   current: boolean;
@@ -130,6 +132,9 @@ export function ConversationBranches({
   const navigation: ParentNavigation = {
     exactHref,
     follow(event, parentId) {
+      // Private measurement. The old document can disappear before diagnostics samples it.
+      window.dispatchEvent(new Event(!onOpenParent ? 'f2-parent-fallback' :
+        publicParentSource ? 'f2-parent-public' :  'f2-parent-account'));
       if (
         !onOpenParent ||
         event.defaultPrevented ||
@@ -142,12 +147,29 @@ export function ConversationBranches({
         event.currentTarget.hasAttribute('download')
       )
         return;
+      if (publicParentSource !== undefined) {
+        // Only the exact reply that survived the public locator can supply this relationship.
+        // Other links on the page retain native behavior while the member read is pending.
+        const row = model.byId.get(publicParentSource);
+        if (!row?.readable || row.stop !== 'missing' || row.parentId !== parentId || model.byId.has(parentId))
+          return;
+        const source = conversationPostElement(listRef.current, row.anchorId);
+        const here = source?.ownerDocument.defaultView?.location;
+        if (
+          !source?.contains(event.currentTarget) ||
+          !here ||
+          here.hash !== `#${row.anchorId}` ||
+          new URLSearchParams(here.search).get('post') !== row.id
+        )
+          return;
+      }
       event.preventDefault();
       if (!ownsVisit()) return;
       const href = exactHref(parentId);
       if (event.currentTarget.getAttribute('href') !== href) return;
       // Keep the exact locator and go through the normal router departure decision and page loader.
       onOpenParent(href);
+      window.dispatchEvent(new Event('f2-parent-dispatch'));
     },
   };
   const reveal = (collapsed: ReadonlySet<number>, row: ConversationRow) => {

@@ -1,4 +1,5 @@
 import { expect } from 'bun:test';
+import { fromPlainText } from '@rezics/document';
 import type { FeedPage } from '@rezics/client';
 import type { BrowserContext, Locator, Page } from 'playwright';
 import { grantOrdinaryOwnerActions } from '../../../../services/importer/src/dev-fixtures/seed/ordinary-owner-grants.ts';
@@ -26,6 +27,7 @@ const emit = (kind: string, data: object) => console.info('feed-visit-' + kind, 
 const home = '[data-home-feed-mounted="true"]';
 const route = '/v1/feedItems';
 const timings: { start: number; sampledStart: number; stop: number; slot: number; pending: number[] }[] = [];
+const signIns: { start: number; stop: number }[] = [];
 const done = new Set<number>();
 const plan: { mode: string; device: View['device']; visit: number; action: string }[] = [];
 const actions = ['open-home', 'home-settled', 'following', 'next', 'previous', 'thread', 'thread-upvote',
@@ -49,8 +51,15 @@ async function contextFor({ device, member }: View) {
   });
   if (member) {
     await stack.authPersona('bob', 'renew');
-    const journey = await auth.signIn('bob', { context, sessionOnly: true });
-    await journey.continueOnPage().close();
+    const start = (await stack.sampleKernelRequests()).length;
+    try {
+      // The callback can navigate before the setup page closes. A route without a
+      // Home loader avoids an unrelated anonymous read before the timed opening.
+      const journey = await auth.signIn('bob', { context, sessionOnly: true, returnTo: '/en/catalogue/new' });
+      await journey.continueOnPage().close();
+    } finally {
+      signIns.push({ start, stop: (await stack.sampleKernelRequests()).length });
+    }
   }
   const source = await context.newPage();
   const cdp = await context.newCDPSession(source);
@@ -150,7 +159,8 @@ function put<T>(who: string, path: string, body?: object, method = 'POST') {
   return nativeFollowingJson<T>(stack, who, path, { method, key: fixtureKey(), ...(body ? { body } : {}) });
 }
 
-async function newRealm(title: string, character: string, separate = false) {
+async function newRealm(title: string, character?: string) {
+  const separate = character === undefined;
   const scopes = [...questionRealmOwnerScopes, 'realm:publish', ...(separate ? ['context:create'] : [])];
   const creator = await stack.authPersona('editor', scopes);
   const write = async <T>(path: string, body: object) => {
@@ -164,17 +174,40 @@ async function newRealm(title: string, character: string, separate = false) {
     ? (await write<{ context: { id: string } }>('/v1/contexts', { labels: { en: title } })).context.id
     : GLOBAL_CONTEXT;
   const { realm } = await write<{ realm: { realmId: string } }>('/v1/realms', { title, visibility: 'public', contextId });
-  const { publication } = await write<{ publication: { subjectId: string; verdict: string } }>(
-    '/v1/realms/' + realm.realmId + '/publications', { subjectId: character });
-  expect(publication.subjectId === character && publication.verdict === 'adopt').toBe(true);
+  if (character !== undefined) {
+    const { publication } = await write<{ publication: { subjectId: string; verdict: string } }>(
+      '/v1/realms/' + realm.realmId + '/publications', { subjectId: character });
+    expect(publication.subjectId === character && publication.verdict === 'adopt').toBe(true);
+  }
   await put('bob', '/v1/follows/' + realm.realmId, undefined, 'PUT');
   return realm.realmId;
+}
+
+// A second adoption would also be a Following activity. Use one independent untagged
+// discussion so the two twenty-Thread pages and the single surviving row are provable.
+async function publishSurvivor(placeId: string) {
+  const title = 'Surviving discussion';
+  const response = await stack.kernel('/v1/threads', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(fixtureKey()) },
+    body: JSON.stringify({
+      placeId, subjectIds: [], title, body: fromPlainText('Which route does Mara take?'),
+      licence: 'CC0-1.0', visibility: 'published',
+    }),
+  }, 'alice');
+  expect(response.status).toBe(201);
+  const { thread } = await response.json() as { thread: Thread };
+  expect(thread.title === title && !!thread.id && !!thread.firstPost.id).toBe(true);
+  return thread;
 }
 
 async function delivered(expected: Thread[], publicId?: string) {
   const started = performance.now();
   let calls = 0;
   let ready = false;
+  const observed = {
+    first: 0, second: 0, notReady: 0, short: 0, nonThread: 0, wrongOrder: 0, noNext: 0, firstValid: 0, secondValid: 0,
+  };
   const get = async (stream: 'following' | 'home', cursor?: string) => {
     calls++;
     const query = new URLSearchParams({ stream, limit: '20' });
@@ -184,9 +217,19 @@ async function delivered(expected: Thread[], publicId?: string) {
     if (response.status !== 200) throw new Error('Native lane refused');
     return await response.json() as FeedPage;
   };
-  const matches = (page: FeedPage, offset: number) =>
-    page.sources.following === 'ready' && page.feedItems.length === 20 &&
-    page.feedItems.every((r, i) => r.source === 'following' && r.key.kind === 'thread' && r.key.id === expected[i + offset]?.id);
+  const matches = (page: FeedPage, offset: number) => {
+    observed[offset === 0 ? 'first' : 'second']++;
+    if (page.sources.following !== 'ready') observed.notReady++;
+    else if (page.feedItems.length !== 20) observed.short++;
+    else if (page.feedItems.some((r) => r.source !== 'following' || r.key.kind !== 'thread')) observed.nonThread++;
+    else if (page.feedItems.some((r, i) => r.key.id !== expected[i + offset]?.id)) observed.wrongOrder++;
+    else {
+      observed[offset === 0 ? 'firstValid' : 'secondValid']++;
+      if (offset === 0 && !page.next) observed.noNext++;
+      return true;
+    }
+    return false;
+  };
   try {
     while (performance.now() - started < 180_000) {
       const first = await get('following');
@@ -201,7 +244,7 @@ async function delivered(expected: Thread[], publicId?: string) {
     }
     throw new Error('Native delivery did not settle');
   } finally {
-    emit('setup', { ready, calls, initial: !!publicId, elapsed: performance.now() - started });
+    emit('setup', { ready, calls, initial: !!publicId, elapsed: performance.now() - started, observed });
   }
 }
 
@@ -238,7 +281,7 @@ async function prepare(signal: AbortSignal) {
     posts.unshift(await publishCharacterThread(stack, realm, character, 'Tide conversation ' + (i + 1)));
   emit('phase', { stage: 'delivery' });
   await delivered(posts, publicId);
-  return { posts, book, publicId, character, realm };
+  return { posts, book, publicId, realm };
 }
 
 type Proof = { order: string; rows: number; lanes: number[]; next: boolean; valid: boolean };
@@ -433,10 +476,13 @@ async function report() {
     const stream = !values.length ? 'home' : values.length === 1 && ['home', 'following'].includes(values[0]!)
       ? values[0]! : 'other';
     const info = {
+      // Remain unclaimed and count as extra even if an untimed sign-in caused the request.
+      signIn: signIns.some(({ start, stop }) => start <= index && index < stop),
       slot: w?.slot ?? -1, gap: !!w && index < w.sampledStart, stream, member: !!r.authorization, cursor: query.has('cursor'),
       eligible: query.get('limit') === '20' && [...query.keys()].every((k) => ['stream','limit','cursor'].includes(k)),
       status: r.responseStatus ?? null, pending: w?.pending.includes(index) ?? null,
       handler: r.feedHandleMs ?? null, comparison: r.feedProofMs ?? null,
+      priceVersion: 1, price: r.feedCost?.spans ?? null, priceLost: r.feedCost?.overflow ?? null,
       lanes: r.feedProof?.lanes ?? null, rows: r.feedProof?.rows ?? null,
       next: r.feedProof?.next ?? null, privacy: r.feedProof?.privacy ?? false,
     };
@@ -512,8 +558,8 @@ nativeTest('F1 full Home, impatient switch, repeated history and a sparse return
     }
     for (const actor of ['editor', 'alice', 'bob']) await stack.authPersona(actor, 'renew');
     emit('phase', { stage: 'sparse' });
-    const other = await newRealm('Tide returns', fixture.character, true);
-    const survivor = await publishCharacterThread(stack, other, fixture.character, 'Surviving discussion');
+    const other = await newRealm('Tide returns');
+    const survivor = await publishSurvivor(other);
     const sparse = [survivor, ...fixture.posts];
     await delivered(sparse);
     await session('sparse', 'desktop', sparse);

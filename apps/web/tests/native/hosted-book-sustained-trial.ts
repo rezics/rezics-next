@@ -1,3 +1,4 @@
+import { chapterWall } from './hosted-book-sustained-wall.ts';
 import { randomUUID } from 'node:crypto';
 import { serializeDocument } from '@rezics/document';
 import type { KernelClient } from '@rezics/client';
@@ -241,6 +242,8 @@ type Frames = {
   transport: {
     visits: number; bodies: number; requests: number;
     admissionEndMs: number | null; bodyStartMs: number | null; bodyEndMs: number | null;
+    entryStartMs: number | null; entrySentMs: number | null; entryHeadersMs: number | null;
+    bodySentMs: number | null; bodyHeadersMs: number | null;
     wireBytes: number;
   };
 };
@@ -348,6 +351,11 @@ async function watch(page: Page, chapter: Chapter, action: Action, priorText: st
             transport: {
               visits: visits.length, bodies: bodies.length, requests: resources.length,
               admissionEndMs: visit ? visit.responseEnd - origin : null,
+              entryStartMs: visit ? visit.startTime - origin : null,
+              entrySentMs: visit?.requestStart ? visit.requestStart - origin : null,
+              entryHeadersMs: visit?.responseStart ? visit.responseStart - origin : null,
+              bodySentMs: body?.requestStart ? body.requestStart - origin : null,
+              bodyHeadersMs: body?.responseStart ? body.responseStart - origin : null,
               bodyStartMs: body ? body.startTime - origin : null,
               bodyEndMs: body ? body.responseEnd - origin : null,
               wireBytes: resources.reduce((sum, r) => sum + r.transferSize, 0),
@@ -398,10 +406,114 @@ function observe(page: Page) {
 }
 type Counts = ReturnType<typeof observe>;
 
-function paid(rows: readonly NativeKernelRequest[], f: Fixture, chapter: Chapter, version: string) {
+// Proofs stay inside this driver. Export only the fixed reason names and counts.
+function descriptor(row: NativeKernelRequest, path: string, params: Record<string, string>) {
+  const { pathname, searchParams } = new URL(row.url, stack.web);
+  return row.method === 'GET' && pathname === path && searchParams.size === Object.keys(params).length &&
+    Object.entries(params).every(([k, v]) => searchParams.getAll(k).length === 1 && searchParams.get(k) === v);
+}
+
+// A language switch can leave an explicit preference on later navigation.
+// It never changes the selected publication or the navigated occurrence.
+function neighbour(row: NativeKernelRequest, slot: string, version: string, direction: string) {
+  const url = new URL(row.url, stack.web);
+  const params: Record<string, string> = { kind: 'publication', direction, revisionId: version, limit: '1' };
+  for (const key of ['language', 'preferredLanguages']) {
+    const value = url.searchParams.get(key);
+    if (value) params[key] = value;
+  }
+  return descriptor(row, slot + '/navigation', params);
+}
+
+function belongsToReader(row: NativeKernelRequest, f: Fixture) {
+  return row.method === 'GET' && !!row.authorization &&
+    row.access?.authenticated === true && row.access.actorId === f.member;
+}
+
+function exactSelection(chapter: Chapter) {
+  return { targetPostId: chapter.post.postId, targetRevisionId: chapter.post.revisionId,
+    targetSha256: chapter.post.sha256, ...(chapter.language ? { language: chapter.language } : {}) };
+}
+
+// This link is emitted only after unavailable saved metadata and a successful
+// independent public catalogue read. Inspect the actual panel after timing.
+async function showsRecovery(page: Page, f: Fixture) {
+  const wanted = hostedBookHref(f.catalogueId, 'en', { subject: f.subjectId, view: 'contents' });
+  return save(page).evaluate((button, href) => {
+    const panel = button.closest('section');
+    const links = panel?.querySelectorAll('a[href]');
+    return links?.length === 1 && links[0]!.getAttribute('href') === href &&
+      links[0]!.getClientRects().length > 0 && links[0]!.textContent?.trim() === 'All contents' &&
+      !!panel?.querySelector('[role="status"]')?.textContent?.includes(
+        'Your saved chapter is currently unavailable. The checkpoint is kept.',
+      );
+  }, wanted);
+}
+
+function recoveryProof(
+  rows: readonly NativeKernelRequest[], f: Fixture, chapter: Chapter, action: Action,
+  version: string, current: string, rendered: boolean,
+) {
+  if (action !== 'current-next') return 'not-offered';
+  if (current === f.release || version !== current || chapter !== f.chapters[2]) return 'selection';
+  if (!rendered) return 'panel';
+  if (rows.length !== 8) return 'count';
+  if (rows.slice(0, 7).some(row => !belongsToReader(row, f) || row.responseStatus !== 200)) return 'reader';
+  const base = '/v1/hostedCatalogues/' + f.catalogueId;
+  const slot = base + '/occurrences/' + chapter.occurrenceId;
+  const exact = exactSelection(chapter);
+  if (!descriptor(rows[0]!, base, { kind: 'publication', includeTitle: '1', ifReleaseId: version,
+    occurrenceId: chapter.occurrenceId, ...exact }) ||
+    !descriptor(rows[1]!, slot + '/body', { kind: 'publication', revisionId: version,
+      currentStructureRevisionId: f.head, ...exact })) return 'admission';
+  const middle = rows.slice(2, 5);
+  if (!middle.some(row => descriptor(row, base + '/occurrences/' + f.parts.at(-1)!.occurrenceId + '/partPath',
+    { revisionId: version })) || !['previous', 'next'].every(direction => middle.some(row =>
+    neighbour(row, slot, version, direction))))
+    return 'neighbours';
+  if (!descriptor(rows[5]!, base, { kind: 'publication' })) return 'closure';
+  if (!descriptor(rows[6]!, '/v1/libraryHostedReading/metadata', { subjectId: f.subjectId })) return 'owner';
+  const last = rows[7]!;
+  // Kernel actorOf returns anonymous on a missing Authorization header. A
+  // missing access tap on a credentialed request is never anonymous proof.
+  if (!descriptor(last, base, { kind: 'publication' }) || last.responseStatus !== 200 ||
+      last.authorization !== null || last.session !== null || last.idempotencyKey !== null ||
+      last.ifMatch !== null || last.body !== undefined ||
+      (last.access !== undefined && (last.access.authenticated !== false || last.access.actorId !== null)))
+    return 'public';
+  return 'proved';
+}
+
+// The selected release still owns exact bytes and navigation. The ancestor
+// path follows current placement unless the selected occurrence is omitted.
+function placementProof(
+  rows: readonly NativeKernelRequest[], path: NativeKernelRequest, f: Fixture, chapter: Chapter,
+  action: Action, version: string, current: string,
+) {
+  if (action !== 'old-next' && action !== 'old-previous') return version === current;
+  const omitted = action === 'old-next';
+  if (version !== f.release || version === current || chapter !== (omitted ? f.second : f.first)) return false;
+  const slot = '/v1/hostedCatalogues/' + f.catalogueId + '/occurrences/' + chapter.occurrenceId;
+  const exact = { kind: 'publication', revisionId: version, ...exactSelection(chapter) };
+  const placed = { kind: 'publication', revisionId: current, ...(chapter.language ? { language: chapter.language } : {}) };
+  const at = rows.indexOf(path);
+  const body = rows.findIndex(row => descriptor(row, slot + '/body', exact));
+  const admission = rows.findIndex(row => descriptor(row, slot + '/metadata', exact));
+  const placement = rows.findIndex(row => descriptor(row, slot + '/metadata', placed));
+  if (!(0 <= admission && admission < body && body < placement && placement < at)) return false;
+  if (![admission, body, placement].every(i => belongsToReader(rows[i]!, f) &&
+      rows[i]!.responseStatus === (i === placement && omitted ? 404 : 200))) return false;
+  const nav = rows.filter(row => new URL(row.url, stack.web).pathname === slot + '/navigation');
+  return nav.length === 2 && ['previous', 'next'].every(direction => nav.some(row =>
+    belongsToReader(row, f) && row.responseStatus === 200 && rows.indexOf(row) > placement &&
+    neighbour(row, slot, version, direction)));
+}
+
+function paid(rows: readonly NativeKernelRequest[], f: Fixture, chapter: Chapter, version: string,
+              recovery?: NativeKernelRequest) {
   const cost = {
     openingHead: 0, closingHead: 0, openingPinned: 0, closingPinned: 0,
-    requestedEntry: 0, guardRequests: 0, guardedBody: 0, finalAfterGuard: 0, unknownReader: 0,
+    requestedEntry: 0, guardRequests: 0, guardedBody: 0, finalAfterGuard: 0, unknownReader: 0, publicRecovery: 0,
     all: 0, catalogue: 0, title: 0, metadata: 0, exactBody: 0, otherBody: 0, previous: 0, next: 0,
     path: 0, languages: 0, privateRead: 0, ownerRead: 0, writes: 0, unexpectedActor: 0, outstanding: 0, refusals: 0,
   };
@@ -414,6 +526,12 @@ function paid(rows: readonly NativeKernelRequest[], f: Fixture, chapter: Chapter
     else if (row.responseStatus >= 400) cost.refusals++;
     if (!['GET', 'HEAD', 'OPTIONS'].includes(row.method)) cost.writes++;
     if (row.access?.actorId && row.access.actorId !== f.member) cost.unexpectedActor++;
+    // Keep the proved recovery in both totals. It never satisfies a reader cut.
+    if (row === recovery) {
+      cost.publicRecovery++;
+      cost.catalogue++;
+      continue;
+    }
     const member = row.access?.authenticated === true && row.access.actorId === f.member;
     if ((pathname === base || pathname.startsWith(base + '/') || pathname === '/v1/libraryHostedReading/metadata') &&
         !member) cost.unknownReader++;
@@ -509,6 +627,7 @@ async function turn(
   action: Action,
   chapter: Chapter,
   version = f.release,
+  current = f.release,
 ) {
   await stack.syncKernelRequests();
   const before = stack.kernelRequests().length;
@@ -564,29 +683,47 @@ async function turn(
     let flushed = true;
     await stack.syncKernelRequests().catch(() => { flushed = false; });
     const requests = stack.kernelRequests().slice(before);
-    const cost = paid(requests, f, chapter, version);
-    const paths = requests.filter((row) => !row.fixtureRequest &&
-      new URL(row.url, stack.web).pathname.endsWith('/partPath'));
+    const traffic = requests.filter(row => !row.fixtureRequest);
+    const rendered = action === 'current-next' && elapsed !== null && await showsRecovery(page, f).catch(() => false);
+    const recovery = recoveryProof(traffic, f, chapter, action, version, current, rendered);
+    const cost = paid(requests, f, chapter, version, recovery === 'proved' ? traffic.at(-1) : undefined);
+    const paths = traffic.filter(row => new URL(row.url, stack.web).pathname.endsWith('/partPath'));
     const pathCost = { submitted: paths.length, confirmed: 0, sql: 0, closedSql: 0, readMs: 0, handleMs: 0 };
+    const omitted = action === 'old-next';
+    const historical = omitted || action === 'old-previous';
+    const expectedPath = omitted ? version : current;
+    const reasons = { count: Number(paths.length !== (action === 'denied' ? 0 : 1)), unflushed: Number(!flushed),
+      missing: 0, arm: 0, lifecycle: 0, sql: 0, status: 0, actor: 0, ancestor: 0, placement: 0, revision: 0 };
     for (const row of paths) {
       const observation = row.j3Path;
-      if (!observation) continue;
+      if (!observation) {
+        reasons.missing++;
+        continue;
+      }
       pathCost.sql += observation.sql;
       pathCost.readMs += observation.readMs;
       pathCost.handleMs += observation.handleMs;
       const url = new URL(row.url, stack.web);
-      if (observation.arm === pathArm && observation.started === 1 && observation.closed === 1 &&
-          observation.sql > 0 && Number.isSafeInteger(observation.sql) && row.responseStatus === 200 &&
-          row.method === 'GET' && row.access?.authenticated && row.access.actorId === f.member &&
-          url.pathname === '/v1/hostedCatalogues/' + f.catalogueId + '/occurrences/' +
-            f.parts.at(-1)?.occurrenceId + '/partPath' && url.searchParams.get('revisionId') === version) {
+      const ancestor = '/v1/hostedCatalogues/' + f.catalogueId + '/occurrences/' +
+        f.parts.at(-1)!.occurrenceId + '/partPath';
+      if (observation.arm !== pathArm) reasons.arm++;
+      else if (observation.started !== 1 || observation.closed !== 1) reasons.lifecycle++;
+      else if (!Number.isSafeInteger(observation.sql) || observation.sql <= 0) reasons.sql++;
+      else if (row.method !== 'GET' || row.responseStatus !== 200) reasons.status++;
+      else if (!belongsToReader(row, f)) reasons.actor++;
+      else if (url.pathname !== ancestor) reasons.ancestor++;
+      else if (!placementProof(traffic, row, f, chapter, action, version, current)) reasons.placement++;
+      else if (!descriptor(row, ancestor, { revisionId: expectedPath })) reasons.revision++;
+      else {
         pathCost.confirmed++;
         pathCost.closedSql += observation.sql;
       }
     }
     // Missing measurements stay visible without changing the underlying visit outcome.
     const measured = action === 'denied' ? paths.length === 0 : paths.length === 1 && pathCost.confirmed === 1;
-    report('path-price', { action, ...pathCost, measured, flushed });
+    const coordinate = action === 'denied' ? 'none' : !historical ? 'current' : omitted ? 'retained' : 'current-placement';
+    report('path-price', { action, ...pathCost, measured, flushed, coordinate, reasons });
+    report('wall', { action, ...chapterWall(requests, action, f, chapter, version, flushed) });
     const browser = Object.fromEntries(Object.keys(counts).map((k) =>
       [k, counts[k as keyof Counts] - prior[k as keyof Counts]]));
     const oldRelease = action === 'old-next' || action === 'old-previous' || action === 'denied';
@@ -599,7 +736,11 @@ async function turn(
       : cost.guardedBody === 1 && cost.finalAfterGuard >= 1 && cost.closingHead > 0 &&
         (ordinary ? cost.catalogue === 2 && cost.metadata === 0 : cost.catalogue >= 2);
     // Count every submitted guard even when an unrelated or failed body never qualified.
-    const paidBody = cost.unknownReader === 0 && cost.requestedEntry === 1 &&
+    const confirmedRecovery = action === 'current-next'
+      ? recovery === 'proved' && cost.publicRecovery === 1 && cost.catalogue === 3 && cost.closingHead === 1 &&
+        cost.finalAfterGuard === 1 && cost.privateRead === 1 && cost.ownerRead === 1
+      : recovery === 'not-offered' && cost.publicRecovery === 0;
+    const paidBody = confirmedRecovery && cost.unknownReader === 0 && cost.requestedEntry === 1 &&
       cost.guardRequests === (oldRelease ? 0 : 1) && (action === 'denied'
       ? cost.exactBody === 0 && cost.otherBody === 0 && cost.metadata > 0 && cost.title > 0 && cost.catalogue >= 2
       : cost.exactBody === 1 && cost.path > 0 && cost.previous > 0 && cost.next > 0 && cost.privateRead > 0 &&
@@ -608,7 +749,7 @@ async function turn(
       cost.outstanding === 0 && counts.errors === prior.errors && counts.documents === prior.documents &&
       cost.otherBody === 0 && (action === 'denied' || cost.ownerRead > 0);
     valid &&= safe;
-    report('turn', { action, activation, valid, throughFramesMs: ended, throughControlsMs: elapsed, frames, browser, cost });
+    report('turn', { action, activation, valid, throughFramesMs: ended, throughControlsMs: elapsed, frames, browser, cost, recovery });
     requireProof(safe);
   }
   return valid;
@@ -704,8 +845,9 @@ async function run() {
     await memory(0);
     const windowStart = stack.kernelRequests().length;
     let presentationFailures = 0;
+    let currentPublication = f.release;
     const step = async (action: Action, chapter: Chapter, version?: string) => {
-      if (!(await turn(page, f, counts, action, chapter, version))) presentationFailures++;
+      if (!(await turn(page, f, counts, action, chapter, version, currentPublication))) presentationFailures++;
     };
     phase('navigation');
     for (let cycle = 1; cycle <= runs; cycle++) {
@@ -729,6 +871,7 @@ async function run() {
     phase('supersede');
     const { client: fresh } = await f.coordinator('alice');
     const changed = await f.publish(fresh, f.release);
+    currentPublication = changed;
     const omitted = await f.guest.hostedCatalogues({ id: f.catalogueId })
       .occurrences({ occurrenceId: f.second.occurrenceId }).metadata.get({ query: { kind: 'publication', revisionId: changed } });
     requireProof(omitted.status === 404);
