@@ -11,6 +11,7 @@ import {
   mayRetryRealmClaim,
   type RealmClaimAdapter,
   type RealmClaimRead,
+  type RealmClaimState,
 } from './realm-claim';
 import {
   createRealmClaimCallerLifetime,
@@ -19,6 +20,7 @@ import {
 } from './realm-claim-caller-lifetime';
 import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
 import { RealmClaimDate } from './realm-claim-date';
+import { ClaimHistory, claimAction } from './realm-claim-layout';
 
 /** The same management region is mounted in Space/Realm home and Pattern stories. */
 export function RealmClaimControls(props: RealmClaimControlsProps) {
@@ -41,6 +43,12 @@ type RealmClaimControlsProps = {
   lifetime?: RealmClaimCallerLifetime;
   connectionRevision?: number;
 };
+
+// A previous submission can identify the exact request, but cannot replace a later personal read.
+function currentReceipt(state: RealmClaimState) {
+  if (state.recovered) return state.recovered;
+  return state.recovery === 'submitted' || state.recovery === 'unused' ? state.request : null;
+}
 
 function RealmClaimControlsContent({
   realmId,
@@ -113,15 +121,20 @@ function RealmClaimControlsContent({
   const orphan = current?.snapshot.ownershipState === 'orphaned' ? current.snapshot : null;
   const suppliedReceipt = state.recovered ?? state.request;
   const receipt = active && suppliedReceipt?.realmId === realmId ? suppliedReceipt : null;
+  const linkedReceipt = !state.busy && current?.admission === 'allowed' ? receipt : null;
   const request =
-    !state.busy &&
-    orphan &&
-    receipt?.realmId === realmId &&
-    receipt.orphanedAt === orphan.orphanedAt &&
-    current?.admission === 'allowed'
-      ? receipt
+    orphan && linkedReceipt && linkedReceipt.orphanedAt === orphan.orphanedAt && linkedReceipt === currentReceipt(state)
+      ? linkedReceipt
       : null;
   const owned = current?.snapshot.ownershipState === 'owned';
+  const lookupUnavailable =
+    !state.busy &&
+    orphan &&
+    current?.admission === 'allowed' &&
+    (state.recovery === 'unavailable' ||
+      state.recovery === 'unchecked' ||
+      (state.recovery === 'none' && state.outcome === 'pending'));
+  const canRetry = mayRetryRealmClaim(state);
   const receiptHeading = useRef<HTMLHeadingElement>(null);
   const receiptFocus = useRef<{
     control: typeof control;
@@ -257,7 +270,11 @@ function RealmClaimControlsContent({
   if (recoveryOnly && !orphan && !state.intent) return null;
   return (
     <section aria-labelledby={`${id}-heading`} aria-busy={state.busy}>
-      <ContentItemFrame as="div" data-slot="content-item-frame" className="w-full min-w-0 space-y-4 p-5 sm:p-6">
+      <ContentItemFrame
+        as="div"
+        data-slot="content-item-frame"
+        className="w-full min-w-0 space-y-4 p-4 [overflow-wrap:anywhere] before:inset-0 sm:p-6"
+      >
         <header className="min-w-0 space-y-2">
           <ContentItemHeading level={2} id={`${id}-heading`} className="text-lg font-semibold">
             {m.realm_claim_heading()}
@@ -268,11 +285,9 @@ function RealmClaimControlsContent({
             </p>
           ) : null}
         </header>
-        {orphan ? (
-          <section aria-labelledby={`${id}-episode`} className="min-w-0 space-y-3 rounded-xl bg-muted/40 p-4">
-            <ContentItemHeading level={3} id={`${id}-episode`} className="text-base font-semibold">
-              {m.realm_claim_orphaned()}
-            </ContentItemHeading>
+        {orphan && !request ? (
+          <div className="min-w-0 space-y-3 text-sm leading-relaxed">
+            <p>{m.realm_claim_orphaned()}</p>
             <p className="text-sm leading-relaxed text-muted-foreground">{m.realm_claim_eligibility()}</p>
             {orphan.orphanedAt && orphan.claimEligibleAt ? (
               <dl className="grid min-w-0 gap-4 text-sm sm:grid-cols-2">
@@ -290,20 +305,42 @@ function RealmClaimControlsContent({
                 </div>
               </dl>
             ) : null}
-          </section>
+          </div>
         ) : null}
-        <section aria-label={m.realm_claim_request()} className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-4">
+          {request ? (
+            <div role="status" className="space-y-2">
+              <h3
+                ref={receiptHeading}
+                tabIndex={-1}
+                className="text-base font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+              >
+                {request.state === 'approved'
+                  ? m.realm_claim_status_approved()
+                  : request.state === 'withdrawn'
+                    ? m.realm_claim_status_withdrawn()
+                    : m.realm_claim_pending()}
+              </h3>
+              <p className="text-sm leading-relaxed">
+                {request.state === 'approved'
+                  ? m.realm_claim_status_approved_help()
+                  : request.state === 'withdrawn'
+                    ? m.realm_claim_status_withdrawn_help()
+                    : m.realm_claim_review_help()}
+              </p>
+            </div>
+          ) : null}
           {current?.admission === 'unavailable' ? (
             <p role="status" className="text-sm">
               {m.realm_claim_admission_unavailable()}
             </p>
           ) : null}
-          {orphan && current?.admission === 'allowed' && ['unchecked', 'unavailable'].includes(state.recovery) ? (
+          {lookupUnavailable ? (
             <p role="status" className="text-sm">
-              {m.realm_claim_status_recovery_unknown()}
+              {canRetry ? m.realm_claim_status_recovery_unknown() : m.rwclaimvisit_lookup()}
             </p>
           ) : null}
-          {active && state.outcome === 'uncertain' ? (
+          {active && state.outcome === 'uncertain' && !lookupUnavailable ? (
             <p role="alert" className="text-sm">
               {m.realm_claim_uncertain()}
             </p>
@@ -315,12 +352,12 @@ function RealmClaimControlsContent({
           ) : null}
           {(active && state.outcome === 'refused') || current?.admission === 'denied' ? (
             <p role="alert" className="text-sm">
-              {m.realm_claim_refused()}
+              {state.outcome === 'refused' ? m.realm_claim_refused() : m.rwclaimvisit_denied()}
             </p>
           ) : null}
           {orphan && current?.admission === 'signed-out' ? (
             <Button
-              className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+              className={claimAction}
               nativeButton={false}
               render={<a href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`} />}
             >
@@ -328,18 +365,27 @@ function RealmClaimControlsContent({
             </Button>
           ) : null}
           <div className="flex flex-wrap gap-2">
+            {linkedReceipt ? (
+              <Button
+                className={claimAction}
+                nativeButton={false}
+                render={<a href={localizeHref(`/realms/${realmId}/claim-requests/${linkedReceipt.requestId}`)} />}
+              >
+                {m.realm_claim_status_open()}
+              </Button>
+            ) : null}
             {current?.admission === 'allowed' && mayRequestRealmClaim(state) ? (
               <Button
-                className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                className={claimAction}
                 disabled={!ready}
                 onClick={(event) => activateClaim(event, control.submit)}
               >
                 {m.realm_claim_request()}
               </Button>
             ) : null}
-            {current?.admission === 'allowed' && mayRetryRealmClaim(state) ? (
+            {current?.admission === 'allowed' && canRetry ? (
               <Button
-                className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                className={claimAction}
                 disabled={!ready}
                 onClick={(event) => activateClaim(event, control.retry)}
               >
@@ -349,7 +395,7 @@ function RealmClaimControlsContent({
             {state.reviewed && (state.outcome === 'conflict' || state.outcome === 'refused') ? (
               <Button
                 variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                className={claimAction}
                 disabled={state.busy}
                 onClick={() => control.review()}
               >
@@ -358,70 +404,40 @@ function RealmClaimControlsContent({
             ) : null}
             <Button
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal text-start"
-              disabled={!ready || state.busy}
+              className={claimAction}
+              disabled={!ready}
+              aria-disabled={!ready || state.busy}
               onClick={() => void control.refresh()}
             >
               {state.busy ? m.realm_claim_working() : m.realm_claim_refresh()}
             </Button>
           </div>
-        </section>
+        </div>
         {request ? (
-          <div role="status" className="space-y-3 rounded-xl bg-muted p-4 text-sm">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {state.request === request ? m.realm_claim_request() : m.realm_claim_status_heading()}
-            </p>
-            <h3 ref={receiptHeading} tabIndex={-1} className="font-semibold">
-              {request.state === 'approved'
-                ? m.realm_claim_status_approved()
-                : request.state === 'withdrawn'
-                  ? m.realm_claim_status_withdrawn()
-                  : m.realm_claim_pending()}
-            </h3>
-            <p>
-              {request.state === 'approved'
-                ? m.realm_claim_status_approved_help()
-                : request.state === 'withdrawn'
-                  ? m.realm_claim_status_withdrawn_help()
-                  : m.realm_claim_review_help()}
-            </p>
-            <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
-              <div className="min-w-0">
-                <dt className="text-muted-foreground">{m.realm_claim_orphaned_at()}</dt>
-                <dd>
-                  <RealmClaimDate value={request.orphanedAt} />
-                </dd>
-              </div>
-              <div className="min-w-0">
-                <dt className="text-muted-foreground">{m.realm_claim_requested_at()}</dt>
-                <dd>
-                  <RealmClaimDate value={request.requestedAt} />
-                </dd>
-              </div>
-              {'approvedAt' in request && request.approvedAt ? (
-                <div>
-                  <dt className="text-muted-foreground">{m.realm_claim_status_approved_at()}</dt>
-                  <dd>
-                    <RealmClaimDate value={request.approvedAt} />
-                  </dd>
-                </div>
-              ) : null}
-            </dl>
+          <div className="min-w-0 space-y-4 border-t pt-5 text-sm">
+            <ClaimHistory
+              orphanedAt={request.orphanedAt}
+              claimEligibleAt={orphan?.claimEligibleAt}
+              requestedAt={request.requestedAt}
+              approvedAt={request.state === 'approved' ? request.approvedAt : null}
+              withdrawnAt={request.state === 'withdrawn' ? request.withdrawnAt : undefined}
+            />
             <details className="min-w-0">
-              <NativeDisclosureSummary className="cursor-pointer font-medium underline underline-offset-4">
+              <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium underline underline-offset-4">
                 {m.community_management_details_claim_summary()}
               </NativeDisclosureSummary>
               <div className="space-y-3 pt-2">
                 <dl className="space-y-1 text-sm">
                   <div>
                     <dt className="text-muted-foreground">{m.realm_claim_reference()}</dt>
-                    <dd className="select-all break-all font-mono">{request.requestId}</dd>
+                    <dd dir="ltr" className="select-all break-all font-mono">{request.requestId}</dd>
                   </div>
                 </dl>
+                <p className="text-sm leading-relaxed text-muted-foreground">{m.rwclaimvisit_reference_help()}</p>
                 <Button
                   ref={copyButton}
                   variant="outline"
-                  className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                  className={claimAction}
                   onClick={async (event) => {
                     copyFocus.current?.cancel();
                     const read = state.read;
@@ -429,7 +445,6 @@ function RealmClaimControlsContent({
                     const attempt = ++copyAttempt.current;
                     const canPublish = () => {
                       const latest = control.getSnapshot();
-                      const selected = latest.recovered ?? latest.request;
                       return (
                         copyAttempt.current === attempt &&
                         copyContext.current.control === control &&
@@ -442,7 +457,7 @@ function RealmClaimControlsContent({
                         latest.read.snapshot.realmId === realmId &&
                         latest.read.snapshot.ownershipState === 'orphaned' &&
                         latest.read.snapshot.orphanedAt === request.orphanedAt &&
-                        selected === request &&
+                        currentReceipt(latest) === request &&
                         request.realmId === realmId
                       );
                     };
@@ -478,7 +493,7 @@ function RealmClaimControlsContent({
                     />
                     <Button
                       variant="outline"
-                      className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+                      className={claimAction}
                       onClick={() => {
                         copyFocus.current?.cancel();
                         setCopy(null);
@@ -491,28 +506,7 @@ function RealmClaimControlsContent({
                 ) : null}
               </div>
             </details>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal text-start"
-                nativeButton={false}
-                render={<a href={localizeHref(`/realms/${realmId}/claim-requests/${request.requestId}`)} />}
-              >
-                {m.realm_claim_status_open()}
-              </Button>
-            </div>
-          </div>
-        ) : null}
-        {!state.busy && !request && receipt && current?.admission === 'allowed' ? (
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal text-start"
-              nativeButton={false}
-              render={<a href={localizeHref(`/realms/${realmId}/claim-requests/${receipt.requestId}`)} />}
-            >
-              {m.realm_claim_status_open()}
-            </Button>
+            <p className="leading-relaxed text-muted-foreground">{m.realm_claim_orphaned()}</p>
           </div>
         ) : null}
       </ContentItemFrame>

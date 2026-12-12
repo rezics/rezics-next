@@ -65,6 +65,12 @@ adapter results. The review and status unit suites retain their native transport
 
 ## Reading a request and deciding a claim
 
+On the Realm, place the disclosed result and exact request link before a single history of the
+episode. A successful submission establishes pending status until the next personal lookup. If that
+lookup fails or returns no request, the submitted reference can still open the exact receipt during
+the same admitted visit. Do not present the old pending state as current or offer a new submission.
+Keep help about the reference and submission date inside Request details on both surfaces.
+
 The requester opens one private receipt. Show its outcome, explanation and available actions before the
 dated history. Keep the request and Realm references together under Request details. An earlier pending
 request has no withdrawal control. Only show an eligibility date from the same episode. A requester
